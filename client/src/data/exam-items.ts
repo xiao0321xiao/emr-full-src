@@ -31,9 +31,8 @@ export const EXAM_CATEGORIES = [
 export type ExamCategory = (typeof EXAM_CATEGORIES)[number];
 
 // 扩充项目（独立数组，避免超大数组字面量触发 TS 类型推导上限）
-export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
-  // —— 生化-肾脏与蛋白 ——
-  {
+const EXAM_ITEMS_EXPANSION_P1: ExamItem[] = [
+{
     id: 'lab_217',
     name: '尿转铁蛋白',
     code: 'L-BIO-001',
@@ -43,7 +42,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_218',
     name: '尿β2微球蛋白',
     code: 'L-BIO-002',
@@ -53,7 +52,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_219',
     name: '尿N-乙酰-β-D-氨基葡萄糖苷酶',
     code: 'L-BIO-003',
@@ -63,7 +62,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_220',
     name: '尿视黄醇结合蛋白',
     code: 'L-BIO-004',
@@ -73,7 +72,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_221',
     name: '尿免疫球蛋白G',
     code: 'L-BIO-005',
@@ -83,7 +82,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_222',
     name: '尿α2巨球蛋白',
     code: 'L-BIO-006',
@@ -93,7 +92,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_223',
     name: '尿渗透压',
     code: 'L-BIO-007',
@@ -103,7 +102,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_224',
     name: '血清渗透压',
     code: 'L-BIO-008',
@@ -113,7 +112,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_225',
     name: '尿蛋白电泳',
     code: 'L-BIO-009',
@@ -123,7 +122,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_226',
     name: '尿游离轻链κ',
     code: 'L-BIO-010',
@@ -133,7 +132,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_227',
     name: '尿游离轻链λ',
     code: 'L-BIO-011',
@@ -143,7 +142,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_228',
     name: '血清游离轻链κ',
     code: 'L-BIO-012',
@@ -153,7 +152,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_229',
     name: '血清游离轻链λ',
     code: 'L-BIO-013',
@@ -163,7 +162,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_230',
     name: '血清免疫固定电泳',
     code: 'L-BIO-014',
@@ -173,7 +172,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_231',
     name: '尿免疫固定电泳',
     code: 'L-BIO-015',
@@ -183,7 +182,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_232',
     name: '内生肌酐清除率试验',
     code: 'L-BIO-016',
@@ -193,8 +192,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 生化-酶学与代谢 ——
-  {
+{
     id: 'lab_233',
     name: 'α-L-岩藻糖苷酶',
     code: 'L-ENZ-001',
@@ -204,7 +202,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_234',
     name: '5-核苷酸酶',
     code: 'L-ENZ-002',
@@ -214,7 +212,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_235',
     name: '单胺氧化酶',
     code: 'L-ENZ-003',
@@ -224,7 +222,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_236',
     name: '铜蓝蛋白',
     code: 'L-ENZ-004',
@@ -234,7 +232,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_237',
     name: '酸性磷酸酶',
     code: 'L-ENZ-005',
@@ -244,7 +242,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_238',
     name: '甘胆酸',
     code: 'L-ENZ-006',
@@ -254,7 +252,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_239',
     name: '前白蛋白',
     code: 'L-ENZ-007',
@@ -264,7 +262,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_240',
     name: '转铁蛋白',
     code: 'L-ENZ-008',
@@ -274,7 +272,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_241',
     name: '转铁蛋白饱和度',
     code: 'L-ENZ-009',
@@ -284,7 +282,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_242',
     name: '乳酸脱氢酶同工酶',
     code: 'L-ENZ-010',
@@ -294,7 +292,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_243',
     name: '碱性磷酸酶同工酶',
     code: 'L-ENZ-011',
@@ -304,7 +302,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_244',
     name: '淀粉酶同工酶',
     code: 'L-ENZ-012',
@@ -314,7 +312,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_245',
     name: '谷氨酸脱氢酶',
     code: 'L-ENZ-013',
@@ -324,7 +322,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_246',
     name: '精氨酸酶',
     code: 'L-ENZ-014',
@@ -334,7 +332,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_247',
     name: '鸟氨酸氨基甲酰转移酶',
     code: 'L-ENZ-015',
@@ -344,7 +342,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_248',
     name: '血清假性胆碱酯酶',
     code: 'L-ENZ-016',
@@ -354,7 +352,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_249',
     name: '血丙酮酸',
     code: 'L-ENZ-017',
@@ -364,7 +362,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_250',
     name: '血乳酸',
     code: 'L-ENZ-018',
@@ -374,7 +372,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_251',
     name: '糖化白蛋白',
     code: 'L-ENZ-019',
@@ -384,7 +382,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_252',
     name: '1,5-脱水葡萄糖醇',
     code: 'L-ENZ-020',
@@ -394,7 +392,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_253',
     name: '血β-羟丁酸',
     code: 'L-ENZ-021',
@@ -404,7 +402,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_254',
     name: '游离甘油',
     code: 'L-ENZ-022',
@@ -414,7 +412,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_255',
     name: '血清果糖胺定量',
     code: 'L-ENZ-023',
@@ -424,7 +422,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_256',
     name: '乳酸清除率测定',
     code: 'L-ENZ-024',
@@ -434,8 +432,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  // —— 生化-心肌标志物 ——
-  {
+{
     id: 'lab_257',
     name: '高敏肌钙蛋白I',
     code: 'L-CARD-001',
@@ -445,7 +442,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_258',
     name: '高敏肌钙蛋白T',
     code: 'L-CARD-002',
@@ -455,7 +452,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_259',
     name: '肌酸激酶同工酶质量测定',
     code: 'L-CARD-003',
@@ -465,7 +462,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_260',
     name: '心脏型脂肪酸结合蛋白',
     code: 'L-CARD-004',
@@ -475,7 +472,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_261',
     name: '缺血修饰白蛋白',
     code: 'L-CARD-005',
@@ -485,7 +482,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_262',
     name: '可溶性ST2',
     code: 'L-CARD-006',
@@ -495,7 +492,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_263',
     name: '半乳糖凝集素3',
     code: 'L-CARD-007',
@@ -505,7 +502,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_264',
     name: '肌钙蛋白I定量',
     code: 'L-CARD-008',
@@ -515,7 +512,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_265',
     name: '肌红蛋白定量',
     code: 'L-CARD-009',
@@ -525,7 +522,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_266',
     name: 'N端前脑钠肽定量',
     code: 'L-CARD-010',
@@ -535,8 +532,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-炎症与免疫球蛋白 ——
-  {
+{
     id: 'lab_267',
     name: '超敏C反应蛋白',
     code: 'L-IMM-001',
@@ -546,7 +542,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_268',
     name: '白介素1β',
     code: 'L-IMM-002',
@@ -556,7 +552,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_269',
     name: '白介素2',
     code: 'L-IMM-003',
@@ -566,7 +562,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_270',
     name: '白介素4',
     code: 'L-IMM-004',
@@ -576,7 +572,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_271',
     name: '白介素5',
     code: 'L-IMM-005',
@@ -586,7 +582,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_272',
     name: '白介素8',
     code: 'L-IMM-006',
@@ -596,7 +592,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_273',
     name: '白介素10',
     code: 'L-IMM-007',
@@ -606,7 +602,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_274',
     name: '白介素17',
     code: 'L-IMM-008',
@@ -616,7 +612,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_275',
     name: '肿瘤坏死因子α',
     code: 'L-IMM-009',
@@ -626,7 +622,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_276',
     name: '干扰素γ',
     code: 'L-IMM-010',
@@ -636,7 +632,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_277',
     name: '可溶性白介素2受体',
     code: 'L-IMM-011',
@@ -646,7 +642,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_278',
     name: '免疫球蛋白G定量',
     code: 'L-IMM-012',
@@ -656,7 +652,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_279',
     name: '免疫球蛋白A定量',
     code: 'L-IMM-013',
@@ -666,7 +662,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_280',
     name: '免疫球蛋白M定量',
     code: 'L-IMM-014',
@@ -676,7 +672,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_281',
     name: '免疫球蛋白E定量',
     code: 'L-IMM-015',
@@ -686,7 +682,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_282',
     name: '补体C1q',
     code: 'L-IMM-016',
@@ -696,7 +692,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_283',
     name: '补体因子B',
     code: 'L-IMM-017',
@@ -706,7 +702,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_284',
     name: '甘露糖结合凝集素',
     code: 'L-IMM-018',
@@ -716,7 +712,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_285',
     name: '血清蛋白电泳',
     code: 'L-IMM-019',
@@ -726,7 +722,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_286',
     name: 'κ/λ轻链比值',
     code: 'L-IMM-020',
@@ -736,8 +732,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-自身抗体ANA谱 ——
-  {
+{
     id: 'lab_287',
     name: '抗Sm抗体',
     code: 'L-ANA-001',
@@ -747,7 +742,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_288',
     name: '抗U1-RNP抗体',
     code: 'L-ANA-002',
@@ -757,7 +752,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_289',
     name: '抗核糖体P蛋白抗体',
     code: 'L-ANA-003',
@@ -767,7 +762,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_290',
     name: '抗组蛋白抗体',
     code: 'L-ANA-004',
@@ -777,7 +772,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_291',
     name: '抗着丝点抗体',
     code: 'L-ANA-005',
@@ -787,7 +782,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_292',
     name: '抗增殖细胞核抗原抗体',
     code: 'L-ANA-006',
@@ -797,7 +792,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_293',
     name: '抗PM-Scl抗体',
     code: 'L-ANA-007',
@@ -807,7 +802,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_294',
     name: '抗Mi-2抗体',
     code: 'L-ANA-008',
@@ -817,7 +812,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_295',
     name: '抗Ku抗体',
     code: 'L-ANA-009',
@@ -827,7 +822,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_296',
     name: '抗核小体抗体',
     code: 'L-ANA-010',
@@ -837,7 +832,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_297',
     name: '抗线粒体抗体',
     code: 'L-ANA-011',
@@ -847,7 +842,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_298',
     name: '抗线粒体M2抗体',
     code: 'L-ANA-012',
@@ -857,7 +852,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_299',
     name: '抗平滑肌抗体',
     code: 'L-ANA-013',
@@ -867,7 +862,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_300',
     name: '抗肝肾微粒体抗体',
     code: 'L-ANA-014',
@@ -877,7 +872,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_301',
     name: '抗可溶性肝抗原肝胰抗原抗体',
     code: 'L-ANA-015',
@@ -887,7 +882,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_302',
     name: '抗肝细胞胞质1型抗体',
     code: 'L-ANA-016',
@@ -897,7 +892,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_303',
     name: '抗sp100抗体',
     code: 'L-ANA-017',
@@ -907,7 +902,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_304',
     name: '抗gp210抗体',
     code: 'L-ANA-018',
@@ -917,7 +912,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_305',
     name: '抗Ro52抗体',
     code: 'L-ANA-019',
@@ -927,7 +922,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_306',
     name: '抗核抗体滴度与核型分析',
     code: 'L-ANA-020',
@@ -937,8 +932,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-ANCA与血管炎 ——
-  {
+{
     id: 'lab_307',
     name: '核周型抗中性粒细胞胞浆抗体',
     code: 'L-VAS-001',
@@ -948,7 +942,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_308',
     name: '胞浆型抗中性粒细胞胞浆抗体',
     code: 'L-VAS-002',
@@ -958,7 +952,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_309',
     name: '抗蛋白酶3抗体',
     code: 'L-VAS-003',
@@ -968,7 +962,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_310',
     name: '抗髓过氧化物酶抗体',
     code: 'L-VAS-004',
@@ -978,7 +972,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_311',
     name: '抗肾小球基底膜抗体',
     code: 'L-VAS-005',
@@ -988,7 +982,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_312',
     name: '抗内皮细胞抗体',
     code: 'L-VAS-006',
@@ -998,7 +992,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_313',
     name: '抗凝血酶原抗体',
     code: 'L-VAS-007',
@@ -1008,7 +1002,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_314',
     name: '抗β2糖蛋白1抗体',
     code: 'L-VAS-008',
@@ -1018,7 +1012,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_315',
     name: '狼疮抗凝物',
     code: 'L-VAS-009',
@@ -1028,8 +1022,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  // —— 免疫-神经与肌肉抗体 ——
-  {
+{
     id: 'lab_316',
     name: '抗乙酰胆碱受体抗体',
     code: 'L-NEU-001',
@@ -1039,7 +1032,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_317',
     name: '抗骨骼肌抗体',
     code: 'L-NEU-002',
@@ -1049,7 +1042,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_318',
     name: '抗电压门控钙通道抗体',
     code: 'L-NEU-003',
@@ -1059,7 +1052,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_319',
     name: '抗NMDA受体抗体',
     code: 'L-NEU-004',
@@ -1069,7 +1062,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_320',
     name: '抗水通道蛋白4抗体',
     code: 'L-NEU-005',
@@ -1079,7 +1072,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_321',
     name: '抗髓鞘少突胶质细胞糖蛋白抗体',
     code: 'L-NEU-006',
@@ -1089,7 +1082,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_322',
     name: '抗神经节苷脂抗体',
     code: 'L-NEU-007',
@@ -1099,7 +1092,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_323',
     name: '抗髓鞘碱性蛋白抗体',
     code: 'L-NEU-008',
@@ -1109,7 +1102,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_324',
     name: '抗Hu抗体',
     code: 'L-NEU-009',
@@ -1119,7 +1112,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_325',
     name: '抗Yo抗体',
     code: 'L-NEU-010',
@@ -1129,7 +1122,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_326',
     name: '抗Ri抗体',
     code: 'L-NEU-011',
@@ -1139,8 +1132,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-糖尿病自身抗体 ——
-  {
+{
     id: 'lab_327',
     name: '谷氨酸脱羧酶抗体',
     code: 'L-DM-001',
@@ -1150,7 +1142,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_328',
     name: '胰岛细胞抗体',
     code: 'L-DM-002',
@@ -1160,7 +1152,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_329',
     name: '胰岛素自身抗体',
     code: 'L-DM-003',
@@ -1170,7 +1162,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_330',
     name: '蛋白酪氨酸磷酸酶抗体',
     code: 'L-DM-004',
@@ -1180,7 +1172,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_331',
     name: '锌转运体8抗体',
     code: 'L-DM-005',
@@ -1190,8 +1182,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-甲状腺自身抗体 ——
-  {
+{
     id: 'lab_332',
     name: '促甲状腺激素受体抗体',
     code: 'L-THY-001',
@@ -1201,7 +1192,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_333',
     name: '甲状腺微粒体抗体',
     code: 'L-THY-002',
@@ -1211,7 +1202,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_334',
     name: '甲状腺刺激性抗体',
     code: 'L-THY-003',
@@ -1221,8 +1212,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-肿瘤标志物补充 ——
-  {
+{
     id: 'lab_335',
     name: '糖类抗原50',
     code: 'L-TUM-001',
@@ -1232,7 +1222,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_336',
     name: '糖类抗原CA50定量',
     code: 'L-TUM-002',
@@ -1242,7 +1232,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_337',
     name: '胃蛋白酶原I',
     code: 'L-TUM-003',
@@ -1252,7 +1242,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_338',
     name: '胃蛋白酶原II',
     code: 'L-TUM-004',
@@ -1262,7 +1252,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_339',
     name: '胃蛋白酶原I/II比值',
     code: 'L-TUM-005',
@@ -1272,7 +1262,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_340',
     name: '胃泌素释放肽前体',
     code: 'L-TUM-006',
@@ -1282,7 +1272,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_341',
     name: '胃泌素17',
     code: 'L-TUM-007',
@@ -1292,7 +1282,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_342',
     name: '人绒毛膜促性腺激素',
     code: 'L-TUM-008',
@@ -1302,7 +1292,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_343',
     name: '游离β人绒毛膜促性腺激素',
     code: 'L-TUM-009',
@@ -1312,7 +1302,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_344',
     name: '甲胎蛋白异质体',
     code: 'L-TUM-010',
@@ -1322,7 +1312,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_345',
     name: '异常凝血酶原',
     code: 'L-TUM-011',
@@ -1332,7 +1322,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_346',
     name: '前列腺酸性磷酸酶',
     code: 'L-TUM-012',
@@ -1342,7 +1332,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_347',
     name: '卵巢癌风险预测指数',
     code: 'L-TUM-013',
@@ -1352,7 +1342,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_348',
     name: '组织多肽特异抗原',
     code: 'L-TUM-014',
@@ -1362,7 +1352,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_349',
     name: '肿瘤相关物质联合检测',
     code: 'L-TUM-015',
@@ -1372,7 +1362,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_350',
     name: '骨碱性磷酸酶',
     code: 'L-TUM-016',
@@ -1382,7 +1372,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_351',
     name: 'Ⅰ型胶原交联羧基端肽',
     code: 'L-TUM-017',
@@ -1392,7 +1382,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_352',
     name: 'Ⅰ型前胶原氨基端前肽',
     code: 'L-TUM-018',
@@ -1402,7 +1392,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_353',
     name: '骨钙素',
     code: 'L-TUM-019',
@@ -1412,7 +1402,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_354',
     name: '抗酒石酸酸性磷酸酶5b',
     code: 'L-TUM-020',
@@ -1422,7 +1412,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_355',
     name: '细胞角蛋白18',
     code: 'L-TUM-021',
@@ -1432,7 +1422,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_356',
     name: '循环肿瘤细胞检测',
     code: 'L-TUM-022',
@@ -1442,7 +1432,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_357',
     name: '循环肿瘤DNA检测',
     code: 'L-TUM-023',
@@ -1452,7 +1442,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_358',
     name: '人附睾蛋白4复核定量',
     code: 'L-TUM-024',
@@ -1462,7 +1452,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_359',
     name: '糖类抗原72-4复核定量',
     code: 'L-TUM-025',
@@ -1472,8 +1462,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 免疫-激素全套 ——
-  {
+{
     id: 'lab_360',
     name: '促甲状腺激素释放激素',
     code: 'L-HOR-001',
@@ -1483,7 +1472,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_361',
     name: '甲状腺素结合球蛋白',
     code: 'L-HOR-002',
@@ -1493,7 +1482,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_362',
     name: '反三碘甲状腺原氨酸',
     code: 'L-HOR-003',
@@ -1503,7 +1492,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_363',
     name: '甲状旁腺激素',
     code: 'L-HOR-004',
@@ -1513,7 +1502,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_364',
     name: '尿游离皮质醇',
     code: 'L-HOR-005',
@@ -1523,7 +1512,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_365',
     name: '皮质醇下午采血',
     code: 'L-HOR-006',
@@ -1533,7 +1522,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_366',
     name: '皮质醇午夜采血',
     code: 'L-HOR-007',
@@ -1543,7 +1532,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_367',
     name: '血管紧张素II',
     code: 'L-HOR-008',
@@ -1553,7 +1542,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_368',
     name: '醛固酮肾素比值',
     code: 'L-HOR-009',
@@ -1563,7 +1552,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_369',
     name: '尿香草扁桃酸',
     code: 'L-HOR-010',
@@ -1573,7 +1562,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_370',
     name: '血儿茶酚胺',
     code: 'L-HOR-011',
@@ -1583,7 +1572,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_371',
     name: '尿儿茶酚胺',
     code: 'L-HOR-012',
@@ -1593,7 +1582,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_372',
     name: '尿17-羟皮质类固醇',
     code: 'L-HOR-013',
@@ -1603,7 +1592,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_373',
     name: '尿17-酮类固醇',
     code: 'L-HOR-014',
@@ -1613,7 +1602,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_374',
     name: '雄烯二酮',
     code: 'L-HOR-015',
@@ -1623,7 +1612,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_375',
     name: '性激素结合球蛋白',
     code: 'L-HOR-016',
@@ -1633,7 +1622,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_376',
     name: '游离睾酮指数',
     code: 'L-HOR-017',
@@ -1643,7 +1632,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_377',
     name: '抑制素B',
     code: 'L-HOR-018',
@@ -1653,7 +1642,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_378',
     name: '抗缪勒管激素',
     code: 'L-HOR-019',
@@ -1663,7 +1652,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_379',
     name: '胰高血糖素',
     code: 'L-HOR-020',
@@ -1673,7 +1662,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_380',
     name: '瘦素',
     code: 'L-HOR-021',
@@ -1683,7 +1672,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_381',
     name: '脂联素',
     code: 'L-HOR-022',
@@ -1693,7 +1682,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_382',
     name: '胃饥饿素',
     code: 'L-HOR-023',
@@ -1703,7 +1692,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_383',
     name: '胰岛素样生长因子1',
     code: 'L-HOR-024',
@@ -1713,7 +1702,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_384',
     name: '胰岛素样生长因子结合蛋白3',
     code: 'L-HOR-025',
@@ -1723,7 +1712,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_385',
     name: '促红细胞生成素',
     code: 'L-HOR-026',
@@ -1733,7 +1722,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_386',
     name: '25-羟基维生素D',
     code: 'L-HOR-027',
@@ -1743,7 +1732,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_387',
     name: '1,25-二羟基维生素D',
     code: 'L-HOR-028',
@@ -1753,7 +1742,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_565',
     name: '性激素六项',
     code: 'L-HOR-029',
@@ -1766,8 +1755,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['性激素六项', '生殖激素六项'],
   },
-  // —— 凝血与纤溶 ——
-  {
+{
     id: 'lab_388',
     name: '凝血酶原时间活动度',
     code: 'L-COA-001',
@@ -1777,7 +1765,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_389',
     name: '凝血因子II活性',
     code: 'L-COA-002',
@@ -1787,7 +1775,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_390',
     name: '凝血因子V活性',
     code: 'L-COA-003',
@@ -1797,7 +1785,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_391',
     name: '凝血因子VII活性',
     code: 'L-COA-004',
@@ -1807,7 +1795,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_392',
     name: '凝血因子VIII活性',
     code: 'L-COA-005',
@@ -1817,7 +1805,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_393',
     name: '凝血因子IX活性',
     code: 'L-COA-006',
@@ -1827,7 +1815,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_394',
     name: '凝血因子X活性',
     code: 'L-COA-007',
@@ -1837,7 +1825,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_395',
     name: '凝血因子XI活性',
     code: 'L-COA-008',
@@ -1847,7 +1835,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_396',
     name: '凝血因子XII活性',
     code: 'L-COA-009',
@@ -1857,7 +1845,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_397',
     name: '凝血因子XIII活性',
     code: 'L-COA-010',
@@ -1867,7 +1855,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_398',
     name: '血管性血友病因子抗原',
     code: 'L-COA-011',
@@ -1877,7 +1865,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_399',
     name: '血管性血友病因子活性',
     code: 'L-COA-012',
@@ -1887,7 +1875,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_400',
     name: '蛋白C活性',
     code: 'L-COA-013',
@@ -1897,7 +1885,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_401',
     name: '蛋白S活性',
     code: 'L-COA-014',
@@ -1907,7 +1895,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_402',
     name: '纤溶酶原活性',
     code: 'L-COA-015',
@@ -1917,7 +1905,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_403',
     name: 'α2-抗纤溶酶活性',
     code: 'L-COA-016',
@@ -1927,7 +1915,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_404',
     name: '组织型纤溶酶原激活物',
     code: 'L-COA-017',
@@ -1937,7 +1925,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_405',
     name: '纤溶酶原激活物抑制物1',
     code: 'L-COA-018',
@@ -1947,7 +1935,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_406',
     name: '血栓弹力图',
     code: 'L-COA-019',
@@ -1957,7 +1945,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_407',
     name: '血小板聚集率',
     code: 'L-COA-020',
@@ -1967,7 +1955,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_408',
     name: '血小板膜糖蛋白检测',
     code: 'L-COA-021',
@@ -1977,7 +1965,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_409',
     name: '抗Xa因子活性',
     code: 'L-COA-022',
@@ -1987,8 +1975,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  // —— 血型与输血 ——
-  {
+{
     id: 'lab_410',
     name: 'ABO血型正反定型',
     code: 'L-BLD-001',
@@ -1998,7 +1985,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_411',
     name: 'Rh血型鉴定',
     code: 'L-BLD-002',
@@ -2008,7 +1995,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_412',
     name: 'Rh表型分型',
     code: 'L-BLD-003',
@@ -2018,7 +2005,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_413',
     name: '交叉配血试验',
     code: 'L-BLD-004',
@@ -2028,7 +2015,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_414',
     name: '不规则抗体筛选',
     code: 'L-BLD-005',
@@ -2038,7 +2025,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_415',
     name: '不规则抗体鉴定',
     code: 'L-BLD-006',
@@ -2048,7 +2035,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_416',
     name: '直接抗人球蛋白试验',
     code: 'L-BLD-007',
@@ -2058,7 +2045,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_417',
     name: '间接抗人球蛋白试验',
     code: 'L-BLD-008',
@@ -2068,7 +2055,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_418',
     name: '新生儿溶血病检测',
     code: 'L-BLD-009',
@@ -2078,7 +2065,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_419',
     name: '血型抗体效价测定',
     code: 'L-BLD-010',
@@ -2088,8 +2075,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 微生物与感染 ——
-  {
+{
     id: 'lab_420',
     name: '血培养需氧厌氧双瓶',
     code: 'L-MIC-001',
@@ -2099,7 +2085,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_421',
     name: '导尿标本培养加药敏',
     code: 'L-MIC-002',
@@ -2109,7 +2095,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_422',
     name: '痰培养加药敏',
     code: 'L-MIC-003',
@@ -2119,7 +2105,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '痰',
   },
-  {
+{
     id: 'lab_423',
     name: '脑脊液培养加药敏',
     code: 'L-MIC-004',
@@ -2129,7 +2115,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '脑脊液',
   },
-  {
+{
     id: 'lab_424',
     name: '脓液培养加药敏',
     code: 'L-MIC-005',
@@ -2139,7 +2125,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '脓液',
   },
-  {
+{
     id: 'lab_425',
     name: '分泌物培养加药敏',
     code: 'L-MIC-006',
@@ -2149,7 +2135,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '分泌物',
   },
-  {
+{
     id: 'lab_426',
     name: '咽拭子培养',
     code: 'L-MIC-007',
@@ -2159,7 +2145,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '咽拭子',
   },
-  {
+{
     id: 'lab_427',
     name: '真菌培养加鉴定',
     code: 'L-MIC-008',
@@ -2169,7 +2155,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_428',
     name: '真菌药敏试验',
     code: 'L-MIC-009',
@@ -2179,7 +2165,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_429',
     name: '结核分枝杆菌培养',
     code: 'L-MIC-010',
@@ -2189,7 +2175,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '痰',
   },
-  {
+{
     id: 'lab_430',
     name: '结核分枝杆菌核酸检测',
     code: 'L-MIC-011',
@@ -2199,7 +2185,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '痰',
   },
-  {
+{
     id: 'lab_431',
     name: '非结核分枝杆菌鉴定',
     code: 'L-MIC-012',
@@ -2209,7 +2195,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_432',
     name: '支原体培养加药敏',
     code: 'L-MIC-013',
@@ -2219,7 +2205,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '分泌物',
   },
-  {
+{
     id: 'lab_433',
     name: '衣原体抗原检测',
     code: 'L-MIC-014',
@@ -2229,7 +2215,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '分泌物',
   },
-  {
+{
     id: 'lab_434',
     name: '淋球菌培养',
     code: 'L-MIC-015',
@@ -2239,7 +2225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '分泌物',
   },
-  {
+{
     id: 'lab_435',
     name: '细菌鉴定质谱法',
     code: 'L-MIC-016',
@@ -2249,7 +2235,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_436',
     name: '超广谱β-内酰胺酶检测',
     code: 'L-MIC-017',
@@ -2259,7 +2245,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_437',
     name: '耐甲氧西林金黄色葡萄球菌检测',
     code: 'L-MIC-018',
@@ -2269,7 +2255,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_438',
     name: '碳青霉烯酶检测',
     code: 'L-MIC-019',
@@ -2279,7 +2265,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_439',
     name: '艰难梭菌毒素检测',
     code: 'L-MIC-020',
@@ -2289,7 +2275,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_440',
     name: '幽门螺杆菌呼气试验',
     code: 'L-MIC-021',
@@ -2299,7 +2285,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '呼气',
   },
-  {
+{
     id: 'lab_441',
     name: '幽门螺杆菌抗体',
     code: 'L-MIC-022',
@@ -2309,7 +2295,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_442',
     name: '幽门螺杆菌粪便抗原',
     code: 'L-MIC-023',
@@ -2319,7 +2305,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_443',
     name: '1,3-β-D葡聚糖试验',
     code: 'L-MIC-024',
@@ -2329,7 +2315,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_444',
     name: '半乳甘露聚糖试验',
     code: 'L-MIC-025',
@@ -2339,7 +2325,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_445',
     name: '隐球菌抗原检测',
     code: 'L-MIC-026',
@@ -2349,7 +2335,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_446',
     name: '甲型肝炎抗体IgM',
     code: 'L-MIC-027',
@@ -2359,7 +2345,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_447',
     name: '戊型肝炎抗体IgM',
     code: 'L-MIC-028',
@@ -2369,7 +2355,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_448',
     name: '戊型肝炎抗体IgG',
     code: 'L-MIC-029',
@@ -2379,7 +2365,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_449',
     name: '乙型肝炎核心抗体IgM',
     code: 'L-MIC-030',
@@ -2389,7 +2375,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_450',
     name: '乙型肝炎前S1抗原',
     code: 'L-MIC-031',
@@ -2399,7 +2385,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_451',
     name: '丙型肝炎核心抗原',
     code: 'L-MIC-032',
@@ -2409,7 +2395,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_452',
     name: 'HIV p24抗原检测',
     code: 'L-MIC-033',
@@ -2419,7 +2405,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_453',
     name: 'EB病毒核抗原IgG抗体',
     code: 'L-MIC-034',
@@ -2429,7 +2415,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_454',
     name: 'EB病毒早期抗原IgG抗体',
     code: 'L-MIC-035',
@@ -2439,7 +2425,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_455',
     name: 'EB病毒DNA定量',
     code: 'L-MIC-036',
@@ -2449,7 +2435,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_456',
     name: '巨细胞病毒DNA定量',
     code: 'L-MIC-037',
@@ -2459,7 +2445,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血/尿',
   },
-  {
+{
     id: 'lab_457',
     name: '巨细胞病毒IgG亲和力',
     code: 'L-MIC-038',
@@ -2469,7 +2455,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_458',
     name: '单纯疱疹病毒抗体IgG',
     code: 'L-MIC-039',
@@ -2479,7 +2465,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_459',
     name: '风疹病毒抗体IgG',
     code: 'L-MIC-040',
@@ -2489,7 +2475,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_460',
     name: '弓形虫抗体IgG',
     code: 'L-MIC-041',
@@ -2499,7 +2485,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_461',
     name: '肺炎衣原体抗体',
     code: 'L-MIC-042',
@@ -2509,7 +2495,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_462',
     name: '军团菌抗体',
     code: 'L-MIC-043',
@@ -2519,7 +2505,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_463',
     name: '布鲁氏菌抗体',
     code: 'L-MIC-044',
@@ -2529,7 +2515,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_464',
     name: '肥达试验',
     code: 'L-MIC-045',
@@ -2539,7 +2525,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_465',
     name: '流行性出血热抗体',
     code: 'L-MIC-046',
@@ -2549,7 +2535,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_466',
     name: '麻疹病毒抗体IgM',
     code: 'L-MIC-047',
@@ -2559,7 +2545,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_467',
     name: '腮腺炎病毒抗体IgM',
     code: 'L-MIC-048',
@@ -2569,7 +2555,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_468',
     name: '诺如病毒抗原检测',
     code: 'L-MIC-049',
@@ -2579,7 +2565,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_469',
     name: '轮状病毒抗原检测',
     code: 'L-MIC-050',
@@ -2589,7 +2575,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_470',
     name: '肠道病毒71型与柯萨奇A16型核酸',
     code: 'L-MIC-051',
@@ -2599,7 +2585,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '咽拭子',
   },
-  {
+{
     id: 'lab_471',
     name: '登革热病毒抗原',
     code: 'L-MIC-052',
@@ -2609,7 +2595,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_472',
     name: '疟原虫涂片检查',
     code: 'L-MIC-053',
@@ -2619,7 +2605,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_473',
     name: '细菌内毒素检测',
     code: 'L-MIC-054',
@@ -2629,8 +2615,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  // —— 血气与酸碱平衡 ——
-  {
+{
     id: 'lab_474',
     name: '静脉血气分析',
     code: 'L-GAS-001',
@@ -2640,7 +2625,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '静脉血',
   },
-  {
+{
     id: 'lab_475',
     name: '血气电解质乳酸组合',
     code: 'L-GAS-002',
@@ -2650,7 +2635,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '动脉血',
   },
-  {
+{
     id: 'lab_476',
     name: '氧合指数计算',
     code: 'L-GAS-003',
@@ -2660,7 +2645,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '动脉血',
   },
-  {
+{
     id: 'lab_477',
     name: '肺泡动脉氧分压差',
     code: 'L-GAS-004',
@@ -2670,7 +2655,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '动脉血',
   },
-  {
+{
     id: 'lab_478',
     name: '动脉血氧饱和度',
     code: 'L-GAS-005',
@@ -2680,8 +2665,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '动脉血',
   },
-  // —— 尿液检查补充 ——
-  {
+{
     id: 'lab_479',
     name: '尿微量白蛋白肌酐比值',
     code: 'L-URI-001',
@@ -2691,7 +2675,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_480',
     name: '24小时尿肌酐',
     code: 'L-URI-002',
@@ -2701,7 +2685,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_481',
     name: '尿钠',
     code: 'L-URI-003',
@@ -2711,7 +2695,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_482',
     name: '尿钾',
     code: 'L-URI-004',
@@ -2721,7 +2705,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_483',
     name: '尿氯',
     code: 'L-URI-005',
@@ -2731,7 +2715,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_484',
     name: '尿酸化功能试验',
     code: 'L-URI-006',
@@ -2741,7 +2725,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_485',
     name: '尿卟啉定性试验',
     code: 'L-URI-007',
@@ -2751,7 +2735,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_486',
     name: '尿含铁血黄素试验',
     code: 'L-URI-008',
@@ -2761,7 +2745,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_487',
     name: '尿乳糜试验',
     code: 'L-URI-009',
@@ -2771,7 +2755,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_488',
     name: '尿苯丙酮酸定性',
     code: 'L-URI-010',
@@ -2781,7 +2765,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_489',
     name: '尿胱氨酸定性',
     code: 'L-URI-011',
@@ -2791,7 +2775,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_490',
     name: '尿钙定量',
     code: 'L-URI-012',
@@ -2801,7 +2785,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_491',
     name: '尿磷定量',
     code: 'L-URI-013',
@@ -2811,7 +2795,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_492',
     name: '尿镁定量',
     code: 'L-URI-014',
@@ -2821,7 +2805,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_493',
     name: '尿尿酸定量',
     code: 'L-URI-015',
@@ -2831,7 +2815,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  {
+{
     id: 'lab_494',
     name: '尿肌酸定量',
     code: 'L-URI-016',
@@ -2841,8 +2825,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  // —— 粪便检查补充 ——
-  {
+{
     id: 'lab_495',
     name: '粪便脂肪球检查',
     code: 'L-STL-001',
@@ -2852,7 +2835,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_496',
     name: '粪便寄生虫卵检查',
     code: 'L-STL-002',
@@ -2862,7 +2845,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_497',
     name: '粪便真菌检查',
     code: 'L-STL-003',
@@ -2872,7 +2855,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_498',
     name: '粪便转铁蛋白检测',
     code: 'L-STL-004',
@@ -2882,7 +2865,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  {
+{
     id: 'lab_499',
     name: '粪便培养加鉴定',
     code: 'L-STL-005',
@@ -2892,8 +2875,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
   },
-  // —— 治疗药物浓度监测 ——
-  {
+{
     id: 'lab_500',
     name: '苯妥英钠血药浓度',
     code: 'L-TDM-001',
@@ -2903,7 +2885,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_501',
     name: '苯巴比妥血药浓度',
     code: 'L-TDM-002',
@@ -2913,7 +2895,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_502',
     name: '万古霉素血药浓度',
     code: 'L-TDM-003',
@@ -2923,7 +2905,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_503',
     name: '阿米卡星血药浓度',
     code: 'L-TDM-004',
@@ -2933,7 +2915,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_504',
     name: '庆大霉素血药浓度',
     code: 'L-TDM-005',
@@ -2943,7 +2925,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_505',
     name: '环孢素A血药浓度',
     code: 'L-TDM-006',
@@ -2953,7 +2935,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_506',
     name: '霉酚酸血药浓度',
     code: 'L-TDM-007',
@@ -2963,7 +2945,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_507',
     name: '甲氨蝶呤血药浓度',
     code: 'L-TDM-008',
@@ -2973,7 +2955,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_508',
     name: '利伐沙班血药浓度',
     code: 'L-TDM-009',
@@ -2983,7 +2965,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
   },
-  {
+{
     id: 'lab_509',
     name: '左乙拉西坦血药浓度',
     code: 'L-TDM-010',
@@ -2993,7 +2975,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_510',
     name: '拉莫三嗪血药浓度',
     code: 'L-TDM-011',
@@ -3003,7 +2985,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_511',
     name: '奥卡西平血药浓度',
     code: 'L-TDM-012',
@@ -3013,8 +2995,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 过敏原与食物不耐受 ——
-  {
+{
     id: 'lab_512',
     name: '过敏原筛查吸入组',
     code: 'L-ALG-001',
@@ -3024,7 +3005,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_513',
     name: '过敏原筛查食物组',
     code: 'L-ALG-002',
@@ -3034,7 +3015,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_514',
     name: '过敏原筛查混合组',
     code: 'L-ALG-003',
@@ -3044,7 +3025,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_515',
     name: '食物特异性IgG抗体14项',
     code: 'L-ALG-004',
@@ -3054,7 +3035,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_516',
     name: '食物特异性IgG抗体90项',
     code: 'L-ALG-005',
@@ -3064,7 +3045,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_517',
     name: '尘螨特异性IgE',
     code: 'L-ALG-006',
@@ -3074,7 +3055,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_518',
     name: '花粉特异性IgE',
     code: 'L-ALG-007',
@@ -3084,7 +3065,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_519',
     name: '牛奶特异性IgE',
     code: 'L-ALG-008',
@@ -3094,7 +3075,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_520',
     name: '鸡蛋特异性IgE',
     code: 'L-ALG-009',
@@ -3104,7 +3085,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_521',
     name: '花生特异性IgE',
     code: 'L-ALG-010',
@@ -3114,8 +3095,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  // —— 维生素与微量元素 ——
-  {
+{
     id: 'lab_522',
     name: '维生素B2',
     code: 'L-VIT-001',
@@ -3125,7 +3105,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_523',
     name: '维生素B6',
     code: 'L-VIT-002',
@@ -3135,7 +3115,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_524',
     name: '维生素K',
     code: 'L-VIT-003',
@@ -3145,7 +3125,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_525',
     name: '全血铅',
     code: 'L-VIT-004',
@@ -3155,7 +3135,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_526',
     name: '全血镉',
     code: 'L-VIT-005',
@@ -3165,7 +3145,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_527',
     name: '全血锰',
     code: 'L-VIT-006',
@@ -3175,7 +3155,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_528',
     name: '全血砷',
     code: 'L-VIT-007',
@@ -3185,7 +3165,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_529',
     name: '全血汞',
     code: 'L-VIT-008',
@@ -3195,7 +3175,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_530',
     name: '血清硒',
     code: 'L-VIT-009',
@@ -3205,7 +3185,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_531',
     name: '血清钴',
     code: 'L-VIT-010',
@@ -3215,7 +3195,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_532',
     name: '血清镍',
     code: 'L-VIT-011',
@@ -3225,7 +3205,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_533',
     name: '尿碘',
     code: 'L-VIT-012',
@@ -3235,8 +3215,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
   },
-  // —— 血液学与免疫分型 ——
-  {
+{
     id: 'lab_534',
     name: 'CD4阳性T细胞绝对计数',
     code: 'L-HEM-001',
@@ -3246,7 +3225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_535',
     name: 'CD8阳性T细胞绝对计数',
     code: 'L-HEM-002',
@@ -3256,7 +3235,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_536',
     name: 'B淋巴细胞计数',
     code: 'L-HEM-003',
@@ -3266,7 +3245,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_537',
     name: 'NK细胞计数',
     code: 'L-HEM-004',
@@ -3276,7 +3255,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_538',
     name: '淋巴细胞亚群精细分型',
     code: 'L-HEM-005',
@@ -3286,7 +3265,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_539',
     name: '调节性T细胞检测',
     code: 'L-HEM-006',
@@ -3296,7 +3275,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_540',
     name: 'HLA-B27检测',
     code: 'L-HEM-007',
@@ -3306,7 +3285,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_541',
     name: 'HLA-B27基因分型',
     code: 'L-HEM-008',
@@ -3316,7 +3295,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_542',
     name: '血红蛋白电泳',
     code: 'L-HEM-009',
@@ -3326,7 +3305,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_543',
     name: '地中海贫血基因检测',
     code: 'L-HEM-010',
@@ -3336,7 +3315,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_544',
     name: '葡萄糖-6-磷酸脱氢酶测定',
     code: 'L-HEM-011',
@@ -3346,7 +3325,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_545',
     name: '丙酮酸激酶测定',
     code: 'L-HEM-012',
@@ -3356,7 +3335,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_546',
     name: '红细胞渗透脆性试验',
     code: 'L-HEM-013',
@@ -3366,7 +3345,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_547',
     name: '酸化血清溶血试验',
     code: 'L-HEM-014',
@@ -3376,7 +3355,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_548',
     name: '蔗糖溶血试验',
     code: 'L-HEM-015',
@@ -3386,7 +3365,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_549',
     name: '蛇毒因子溶血试验',
     code: 'L-HEM-016',
@@ -3396,7 +3375,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_550',
     name: '冷凝集试验',
     code: 'L-HEM-017',
@@ -3406,7 +3385,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_551',
     name: '红细胞抗体释放试验',
     code: 'L-HEM-018',
@@ -3416,8 +3395,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  // —— 分子与基因检测 ——
-  {
+{
     id: 'lab_552',
     name: '叶酸代谢基因MTHFR检测',
     code: 'L-MOL-001',
@@ -3427,7 +3405,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_553',
     name: '华法林代谢基因检测',
     code: 'L-MOL-002',
@@ -3437,7 +3415,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_554',
     name: '乙醛脱氢酶2基因检测',
     code: 'L-MOL-003',
@@ -3447,7 +3425,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_555',
     name: '载脂蛋白E基因分型',
     code: 'L-MOL-004',
@@ -3457,7 +3435,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_556',
     name: '遗传性耳聋基因检测',
     code: 'L-MOL-005',
@@ -3467,7 +3445,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_557',
     name: '脊髓性肌萎缩症基因检测',
     code: 'L-MOL-006',
@@ -3477,7 +3455,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_558',
     name: '药物基因组学多基因检测',
     code: 'L-MOL-007',
@@ -3487,7 +3465,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  {
+{
     id: 'lab_559',
     name: '病原体宏基因组测序',
     code: 'L-MOL-008',
@@ -3497,7 +3475,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '标本',
   },
-  {
+{
     id: 'lab_560',
     name: '乙型肝炎耐药基因检测',
     code: 'L-MOL-009',
@@ -3507,7 +3485,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '血清',
   },
-  {
+{
     id: 'lab_561',
     name: '结核分枝杆菌耐药基因检测',
     code: 'L-MOL-010',
@@ -3517,7 +3495,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '痰',
   },
-  {
+{
     id: 'lab_562',
     name: 'BRCA1/2基因检测',
     code: 'L-MOL-011',
@@ -3527,8 +3505,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '项',
     specimen: '全血',
   },
-  // —— X线摄影（DR/CR） ——
-  {
+{
     id: 'rad_062',
     name: '胸部斜位片',
     code: 'R-DR-001',
@@ -3537,7 +3514,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '次',
   },
-  {
+{
     id: 'rad_063',
     name: '胸部前弓位片',
     code: 'R-DR-002',
@@ -3546,7 +3523,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '次',
   },
-  {
+{
     id: 'rad_064',
     name: '心脏三位片',
     code: 'R-DR-003',
@@ -3555,7 +3532,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'rad_065',
     name: '肋骨正斜位片',
     code: 'R-DR-004',
@@ -3564,7 +3541,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'rad_066',
     name: '锁骨正位片',
     code: 'R-DR-005',
@@ -3573,7 +3550,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 70,
     unit: '次',
   },
-  {
+{
     id: 'rad_067',
     name: '肩胛骨正侧位片',
     code: 'R-DR-006',
@@ -3582,7 +3559,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_068',
     name: '胸骨正侧位片',
     code: 'R-DR-007',
@@ -3591,7 +3568,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'rad_069',
     name: '骶尾骨正侧位片',
     code: 'R-DR-008',
@@ -3600,7 +3577,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_070',
     name: '尾骨侧位片',
     code: 'R-DR-009',
@@ -3609,7 +3586,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '次',
   },
-  {
+{
     id: 'rad_071',
     name: '髋关节侧位片',
     code: 'R-DR-010',
@@ -3618,7 +3595,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_072',
     name: '股骨正侧位片',
     code: 'R-DR-011',
@@ -3627,7 +3604,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'rad_073',
     name: '胫腓骨正侧位片',
     code: 'R-DR-012',
@@ -3636,7 +3613,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'rad_074',
     name: '足正斜位片',
     code: 'R-DR-013',
@@ -3645,7 +3622,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_075',
     name: '跟骨侧轴位片',
     code: 'R-DR-014',
@@ -3654,7 +3631,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_076',
     name: '手正斜位片',
     code: 'R-DR-015',
@@ -3663,7 +3640,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_077',
     name: '腕关节舟骨位片',
     code: 'R-DR-016',
@@ -3672,7 +3649,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_078',
     name: '肘关节侧位片',
     code: 'R-DR-017',
@@ -3681,7 +3658,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '次',
   },
-  {
+{
     id: 'rad_079',
     name: '肩关节Y位片',
     code: 'R-DR-018',
@@ -3690,7 +3667,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_080',
     name: '颞下颌关节开闭口位片',
     code: 'R-DR-019',
@@ -3699,7 +3676,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'rad_081',
     name: '乳突许氏位片',
     code: 'R-DR-020',
@@ -3708,7 +3685,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_082',
     name: '颧骨弓位片',
     code: 'R-DR-021',
@@ -3717,7 +3694,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_083',
     name: '上颌骨正位片',
     code: 'R-DR-022',
@@ -3726,7 +3703,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_084',
     name: '下颌骨侧位片',
     code: 'R-DR-023',
@@ -3735,7 +3712,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '次',
   },
-  {
+{
     id: 'rad_085',
     name: '口腔全景片',
     code: 'R-DR-024',
@@ -3744,7 +3721,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'rad_086',
     name: '牙根尖片',
     code: 'R-DR-025',
@@ -3753,7 +3730,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 40,
     unit: '次',
   },
-  {
+{
     id: 'rad_087',
     name: '咬合翼片',
     code: 'R-DR-026',
@@ -3762,7 +3739,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 50,
     unit: '次',
   },
-  {
+{
     id: 'rad_088',
     name: '泪道造影',
     code: 'R-DR-027',
@@ -3771,7 +3748,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'rad_089',
     name: '窦道造影',
     code: 'R-DR-028',
@@ -3780,7 +3757,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'rad_090',
     name: '瘘管造影',
     code: 'R-DR-029',
@@ -3789,7 +3766,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'rad_091',
     name: '唾液腺造影',
     code: 'R-DR-030',
@@ -3798,8 +3775,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 220,
     unit: '次',
   },
-  // —— CT检查 ——
-  {
+{
     id: 'rad_092',
     name: '头颅CT增强',
     code: 'R-CT-001',
@@ -3808,7 +3784,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 420,
     unit: '次',
   },
-  {
+{
     id: 'rad_093',
     name: '鞍区CT平扫',
     code: 'R-CT-002',
@@ -3817,7 +3793,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_094',
     name: '鞍区CT增强',
     code: 'R-CT-003',
@@ -3826,7 +3802,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 480,
     unit: '次',
   },
-  {
+{
     id: 'rad_095',
     name: '颈椎CT平扫',
     code: 'R-CT-004',
@@ -3835,7 +3811,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_096',
     name: '颈椎CT增强',
     code: 'R-CT-005',
@@ -3844,7 +3820,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 480,
     unit: '次',
   },
-  {
+{
     id: 'rad_097',
     name: '胸椎CT增强',
     code: 'R-CT-006',
@@ -3853,7 +3829,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 480,
     unit: '次',
   },
-  {
+{
     id: 'rad_098',
     name: '腰椎CT增强',
     code: 'R-CT-007',
@@ -3862,7 +3838,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 480,
     unit: '次',
   },
-  {
+{
     id: 'rad_099',
     name: '骶尾椎CT平扫',
     code: 'R-CT-008',
@@ -3871,7 +3847,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_100',
     name: '骨盆CT平扫',
     code: 'R-CT-009',
@@ -3880,7 +3856,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 360,
     unit: '次',
   },
-  {
+{
     id: 'rad_101',
     name: '髋关节CT平扫',
     code: 'R-CT-010',
@@ -3889,7 +3865,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 360,
     unit: '次',
   },
-  {
+{
     id: 'rad_102',
     name: '踝关节CT平扫',
     code: 'R-CT-011',
@@ -3898,7 +3874,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_103',
     name: '肘关节CT平扫',
     code: 'R-CT-012',
@@ -3907,7 +3883,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_104',
     name: '腕关节CT平扫',
     code: 'R-CT-013',
@@ -3916,7 +3892,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_105',
     name: '足部CT平扫',
     code: 'R-CT-014',
@@ -3925,7 +3901,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_106',
     name: '上颌骨CT平扫',
     code: 'R-CT-015',
@@ -3934,7 +3910,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 340,
     unit: '次',
   },
-  {
+{
     id: 'rad_107',
     name: '下颌骨CT平扫',
     code: 'R-CT-016',
@@ -3943,7 +3919,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 340,
     unit: '次',
   },
-  {
+{
     id: 'rad_108',
     name: '颞下颌关节CT平扫',
     code: 'R-CT-017',
@@ -3952,7 +3928,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 340,
     unit: '次',
   },
-  {
+{
     id: 'rad_109',
     name: '鼻咽CT平扫',
     code: 'R-CT-018',
@@ -3961,7 +3937,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_110',
     name: '口咽CT平扫',
     code: 'R-CT-019',
@@ -3970,7 +3946,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_111',
     name: '喉部CT平扫',
     code: 'R-CT-020',
@@ -3979,7 +3955,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 320,
     unit: '次',
   },
-  {
+{
     id: 'rad_112',
     name: '腮腺CT平扫',
     code: 'R-CT-021',
@@ -3988,7 +3964,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 340,
     unit: '次',
   },
-  {
+{
     id: 'rad_113',
     name: '甲状腺CT平扫',
     code: 'R-CT-022',
@@ -3997,7 +3973,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 340,
     unit: '次',
   },
-  {
+{
     id: 'rad_114',
     name: '肾上腺CT平扫',
     code: 'R-CT-023',
@@ -4006,7 +3982,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 360,
     unit: '次',
   },
-  {
+{
     id: 'rad_115',
     name: '泌尿系CT平扫',
     code: 'R-CT-024',
@@ -4015,7 +3991,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'rad_116',
     name: '胃肠道CT仿真内镜',
     code: 'R-CT-025',
@@ -4024,7 +4000,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'rad_117',
     name: '骨密度定量CT',
     code: 'R-CT-026',
@@ -4033,7 +4009,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'rad_118',
     name: '双能减影CT',
     code: 'R-CT-027',
@@ -4042,7 +4018,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '次',
   },
-  {
+{
     id: 'rad_119',
     name: '低剂量胸部CT肺癌筛查',
     code: 'R-CT-028',
@@ -4051,7 +4027,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  {
+{
     id: 'rad_120',
     name: '四肢CT血管造影',
     code: 'R-CT-029',
@@ -4060,8 +4036,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  // —— CT血管造影与静脉成像 ——
-  {
+{
     id: 'rad_121',
     name: '腹主动脉CTA',
     code: 'R-CTA-001',
@@ -4070,7 +4045,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_122',
     name: '肾动脉CTA',
     code: 'R-CTA-002',
@@ -4079,7 +4054,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1100,
     unit: '次',
   },
-  {
+{
     id: 'rad_123',
     name: '下肢动脉CTA',
     code: 'R-CTA-003',
@@ -4088,7 +4063,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1300,
     unit: '次',
   },
-  {
+{
     id: 'rad_124',
     name: '下肢静脉CTV',
     code: 'R-CTA-004',
@@ -4097,7 +4072,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_125',
     name: '上肢动脉CTA',
     code: 'R-CTA-005',
@@ -4106,7 +4081,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1100,
     unit: '次',
   },
-  {
+{
     id: 'rad_126',
     name: '肠系膜动脉CTA',
     code: 'R-CTA-006',
@@ -4115,7 +4090,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_127',
     name: '门静脉CTV',
     code: 'R-CTA-007',
@@ -4124,7 +4099,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_128',
     name: '肝静脉CTV',
     code: 'R-CTA-008',
@@ -4133,7 +4108,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1100,
     unit: '次',
   },
-  {
+{
     id: 'rad_129',
     name: '肺静脉CTV',
     code: 'R-CTA-009',
@@ -4142,7 +4117,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_130',
     name: '心脏CTV',
     code: 'R-CTA-010',
@@ -4151,7 +4126,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1400,
     unit: '次',
   },
-  {
+{
     id: 'rad_131',
     name: '头颈静脉CTV',
     code: 'R-CTA-011',
@@ -4160,7 +4135,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_132',
     name: '脊髓血管造影',
     code: 'R-CTA-012',
@@ -4169,8 +4144,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  // —— MRI检查 ——
-  {
+{
     id: 'rad_133',
     name: '头颅磁共振波谱成像',
     code: 'R-MR-001',
@@ -4179,7 +4153,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'rad_134',
     name: '头颅磁敏感加权成像',
     code: 'R-MR-002',
@@ -4188,7 +4162,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'rad_135',
     name: '头颅弥散加权成像',
     code: 'R-MR-003',
@@ -4197,7 +4171,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 550,
     unit: '次',
   },
-  {
+{
     id: 'rad_136',
     name: '脑灌注成像',
     code: 'R-MR-004',
@@ -4206,7 +4180,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_137',
     name: '垂体MRI平扫',
     code: 'R-MR-005',
@@ -4215,7 +4189,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'rad_138',
     name: '颈椎MRI增强',
     code: 'R-MR-006',
@@ -4224,7 +4198,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_139',
     name: '胸椎MRI增强',
     code: 'R-MR-007',
@@ -4233,7 +4207,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_140',
     name: '腰椎MRI增强',
     code: 'R-MR-008',
@@ -4242,7 +4216,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_141',
     name: '骶髂关节MRI平扫',
     code: 'R-MR-009',
@@ -4251,7 +4225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'rad_142',
     name: '肘关节MRI平扫',
     code: 'R-MR-010',
@@ -4260,7 +4234,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'rad_143',
     name: '腕关节MRI平扫',
     code: 'R-MR-011',
@@ -4269,7 +4243,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'rad_144',
     name: '踝关节MRI平扫',
     code: 'R-MR-012',
@@ -4278,7 +4252,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'rad_145',
     name: '颞下颌关节MRI平扫',
     code: 'R-MR-013',
@@ -4287,7 +4261,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_146',
     name: '乳腺MRI增强',
     code: 'R-MR-014',
@@ -4296,7 +4270,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1100,
     unit: '次',
   },
-  {
+{
     id: 'rad_147',
     name: '心脏MRI',
     code: 'R-MR-015',
@@ -4305,7 +4279,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1600,
     unit: '次',
   },
-  {
+{
     id: 'rad_148',
     name: '盆腔MRI增强',
     code: 'R-MR-016',
@@ -4314,7 +4288,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_149',
     name: '直肠MRI平扫',
     code: 'R-MR-017',
@@ -4323,7 +4297,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_150',
     name: '前列腺MRS',
     code: 'R-MR-018',
@@ -4332,7 +4306,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_151',
     name: '鼻咽MRI平扫',
     code: 'R-MR-019',
@@ -4341,7 +4315,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_152',
     name: '颈部MRI平扫',
     code: 'R-MR-020',
@@ -4350,7 +4324,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_153',
     name: '眼眶MRI平扫',
     code: 'R-MR-021',
@@ -4359,7 +4333,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'rad_154',
     name: '臂丛神经成像',
     code: 'R-MR-022',
@@ -4368,7 +4342,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_155',
     name: '腰骶丛神经成像',
     code: 'R-MR-023',
@@ -4377,7 +4351,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'rad_156',
     name: '磁共振尿路成像',
     code: 'R-MR-024',
@@ -4386,7 +4360,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_157',
     name: '磁共振脑静脉成像',
     code: 'R-MR-025',
@@ -4395,7 +4369,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 750,
     unit: '次',
   },
-  {
+{
     id: 'rad_158',
     name: '脊髓全长MRI',
     code: 'R-MR-026',
@@ -4404,7 +4378,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'rad_159',
     name: '全身弥散加权成像',
     code: 'R-MR-027',
@@ -4413,7 +4387,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2000,
     unit: '次',
   },
-  {
+{
     id: 'rad_160',
     name: '关节软骨定量成像',
     code: 'R-MR-028',
@@ -4422,8 +4396,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  // —— 介入放射 ——
-  {
+{
     id: 'rad_161',
     name: '肝动脉化疗栓塞术',
     code: 'R-IR-001',
@@ -4432,7 +4405,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'rad_162',
     name: '支气管动脉栓塞术',
     code: 'R-IR-002',
@@ -4441,7 +4414,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3800,
     unit: '次',
   },
-  {
+{
     id: 'rad_163',
     name: '子宫动脉栓塞术',
     code: 'R-IR-003',
@@ -4450,7 +4423,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4200,
     unit: '次',
   },
-  {
+{
     id: 'rad_164',
     name: '经皮肝穿刺胆道引流术',
     code: 'R-IR-004',
@@ -4459,7 +4432,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2500,
     unit: '次',
   },
-  {
+{
     id: 'rad_165',
     name: '经皮肺穿刺活检',
     code: 'R-IR-005',
@@ -4468,7 +4441,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'rad_166',
     name: '经皮肝穿刺活检',
     code: 'R-IR-006',
@@ -4477,7 +4450,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1600,
     unit: '次',
   },
-  {
+{
     id: 'rad_167',
     name: '经皮骨穿刺活检',
     code: 'R-IR-007',
@@ -4486,7 +4459,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'rad_168',
     name: '肝肿瘤射频消融术',
     code: 'R-IR-008',
@@ -4495,7 +4468,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5000,
     unit: '次',
   },
-  {
+{
     id: 'rad_169',
     name: '肺肿瘤微波消融术',
     code: 'R-IR-009',
@@ -4504,7 +4477,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5000,
     unit: '次',
   },
-  {
+{
     id: 'rad_170',
     name: '全脑血管造影',
     code: 'R-IR-010',
@@ -4513,7 +4486,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  {
+{
     id: 'rad_171',
     name: '下腔静脉滤器置入术',
     code: 'R-IR-011',
@@ -4522,7 +4495,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6000,
     unit: '次',
   },
-  {
+{
     id: 'rad_172',
     name: '静脉输液港植入术',
     code: 'R-IR-012',
@@ -4531,7 +4504,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'rad_173',
     name: '碘125粒子植入术',
     code: 'R-IR-013',
@@ -4540,7 +4513,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6000,
     unit: '次',
   },
-  {
+{
     id: 'rad_174',
     name: '椎体成形术',
     code: 'R-IR-014',
@@ -4549,7 +4522,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'rad_175',
     name: '椎间盘臭氧消融术',
     code: 'R-IR-015',
@@ -4558,8 +4531,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2500,
     unit: '次',
   },
-  // —— 其他影像检查 ——
-  {
+{
     id: 'rad_176',
     name: '乳腺断层摄影',
     code: 'R-OTH-001',
@@ -4568,7 +4540,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  {
+{
     id: 'rad_177',
     name: '乳腺磁共振平扫',
     code: 'R-OTH-002',
@@ -4577,7 +4549,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1100,
     unit: '次',
   },
-  {
+{
     id: 'rad_178',
     name: '跟骨超声骨密度测定',
     code: 'R-OTH-003',
@@ -4586,7 +4558,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'rad_179',
     name: '口腔锥形束CT',
     code: 'R-OTH-004',
@@ -4595,7 +4567,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'rad_180',
     name: '数字减影血管造影',
     code: 'R-OTH-005',
@@ -4604,8 +4576,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  // —— 腹部与泌尿超声 ——
-  {
+{
     id: 'us_041',
     name: '肝脏彩超',
     code: 'U-ABD-001',
@@ -4614,7 +4585,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_042',
     name: '胆囊彩超',
     code: 'U-ABD-002',
@@ -4623,7 +4594,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'us_043',
     name: '胰腺彩超',
     code: 'U-ABD-003',
@@ -4632,7 +4603,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_044',
     name: '脾脏彩超',
     code: 'U-ABD-004',
@@ -4641,7 +4612,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_045',
     name: '双肾彩超',
     code: 'U-ABD-005',
@@ -4650,7 +4621,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 130,
     unit: '次',
   },
-  {
+{
     id: 'us_046',
     name: '肾上腺彩超',
     code: 'U-ABD-006',
@@ -4659,7 +4630,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 130,
     unit: '次',
   },
-  {
+{
     id: 'us_047',
     name: '输尿管彩超',
     code: 'U-ABD-007',
@@ -4668,7 +4639,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_048',
     name: '膀胱彩超',
     code: 'U-ABD-008',
@@ -4677,7 +4648,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_049',
     name: '精囊彩超',
     code: 'U-ABD-009',
@@ -4686,7 +4657,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_050',
     name: '阑尾彩超',
     code: 'U-ABD-010',
@@ -4695,7 +4666,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 130,
     unit: '次',
   },
-  {
+{
     id: 'us_051',
     name: '腹腔积液彩超',
     code: 'U-ABD-011',
@@ -4704,7 +4675,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'us_052',
     name: '腹膜后彩超',
     code: 'U-ABD-012',
@@ -4713,7 +4684,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_053',
     name: '胃肠道彩超',
     code: 'U-ABD-013',
@@ -4722,7 +4693,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 160,
     unit: '次',
   },
-  {
+{
     id: 'us_054',
     name: '肠系膜淋巴结彩超',
     code: 'U-ABD-014',
@@ -4731,8 +4702,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 130,
     unit: '次',
   },
-  // —— 心血管超声 ——
-  {
+{
     id: 'us_055',
     name: '左心功能测定',
     code: 'U-CV-001',
@@ -4741,7 +4711,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'us_056',
     name: '右心功能测定',
     code: 'U-CV-002',
@@ -4750,7 +4720,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'us_057',
     name: '组织多普勒超声',
     code: 'U-CV-003',
@@ -4759,7 +4729,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_058',
     name: '心脏声学造影',
     code: 'U-CV-004',
@@ -4768,7 +4738,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '次',
   },
-  {
+{
     id: 'us_059',
     name: '负荷超声心动图',
     code: 'U-CV-005',
@@ -4777,7 +4747,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'us_060',
     name: '经食管超声心动图',
     code: 'U-CV-006',
@@ -4786,7 +4756,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'us_061',
     name: '锁骨下动脉彩超',
     code: 'U-CV-007',
@@ -4795,7 +4765,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_062',
     name: '髂动脉彩超',
     code: 'U-CV-008',
@@ -4804,7 +4774,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 160,
     unit: '次',
   },
-  {
+{
     id: 'us_063',
     name: '上肢静脉彩超',
     code: 'U-CV-009',
@@ -4813,7 +4783,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 160,
     unit: '次',
   },
-  {
+{
     id: 'us_064',
     name: '下腔静脉彩超',
     code: 'U-CV-010',
@@ -4822,7 +4792,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_065',
     name: '门静脉彩超',
     code: 'U-CV-011',
@@ -4831,7 +4801,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_066',
     name: '肝静脉彩超',
     code: 'U-CV-012',
@@ -4840,7 +4810,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_067',
     name: '下肢静脉瓣膜功能评估',
     code: 'U-CV-013',
@@ -4849,7 +4819,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 220,
     unit: '次',
   },
-  {
+{
     id: 'us_068',
     name: '大隐静脉彩超',
     code: 'U-CV-014',
@@ -4858,7 +4828,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 160,
     unit: '次',
   },
-  {
+{
     id: 'us_069',
     name: '动静脉内瘘彩超',
     code: 'U-CV-015',
@@ -4867,8 +4837,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  // —— 妇产超声 ——
-  {
+{
     id: 'us_070',
     name: '卵泡监测',
     code: 'U-OB-001',
@@ -4877,7 +4846,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_071',
     name: '早孕超声',
     code: 'U-OB-002',
@@ -4886,7 +4855,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'us_072',
     name: '宫颈长度测量',
     code: 'U-OB-003',
@@ -4895,7 +4864,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_073',
     name: '胎盘定位',
     code: 'U-OB-004',
@@ -4904,7 +4873,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_074',
     name: '羊水指数测定',
     code: 'U-OB-005',
@@ -4913,7 +4882,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '次',
   },
-  {
+{
     id: 'us_075',
     name: '三维子宫超声',
     code: 'U-OB-006',
@@ -4922,7 +4891,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 240,
     unit: '次',
   },
-  {
+{
     id: 'us_076',
     name: '宫腔超声造影',
     code: 'U-OB-007',
@@ -4931,7 +4900,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '次',
   },
-  {
+{
     id: 'us_077',
     name: '输卵管超声造影',
     code: 'U-OB-008',
@@ -4940,7 +4909,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'us_078',
     name: '盆底超声',
     code: 'U-OB-009',
@@ -4949,7 +4918,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 260,
     unit: '次',
   },
-  {
+{
     id: 'us_079',
     name: '产后子宫超声',
     code: 'U-OB-010',
@@ -4958,8 +4927,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  // —— 小器官与浅表超声 ——
-  {
+{
     id: 'us_080',
     name: '睾丸彩超',
     code: 'U-SM-001',
@@ -4968,7 +4936,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_081',
     name: '附睾彩超',
     code: 'U-SM-002',
@@ -4977,7 +4945,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_082',
     name: '精索静脉彩超',
     code: 'U-SM-003',
@@ -4986,7 +4954,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_083',
     name: '眼球彩超',
     code: 'U-SM-004',
@@ -4995,7 +4963,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'us_084',
     name: '腮腺彩超',
     code: 'U-SM-005',
@@ -5004,7 +4972,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'us_085',
     name: '涎腺彩超',
     code: 'U-SM-006',
@@ -5013,7 +4981,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 130,
     unit: '次',
   },
-  {
+{
     id: 'us_086',
     name: '软组织彩超',
     code: 'U-SM-007',
@@ -5022,7 +4990,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 110,
     unit: '次',
   },
-  {
+{
     id: 'us_087',
     name: '甲状腺结节超声造影',
     code: 'U-SM-008',
@@ -5031,7 +4999,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'us_088',
     name: '乳腺腋窝淋巴结超声',
     code: 'U-SM-009',
@@ -5040,8 +5008,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  // —— 超声介入 ——
-  {
+{
     id: 'us_089',
     name: '超声引导下置管引流术',
     code: 'U-IR-001',
@@ -5050,7 +5017,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'us_090',
     name: '超声引导下肝肿瘤微波消融术',
     code: 'U-IR-002',
@@ -5059,7 +5026,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4200,
     unit: '次',
   },
-  {
+{
     id: 'us_091',
     name: '超声引导下甲状腺结节射频消融术',
     code: 'U-IR-003',
@@ -5068,7 +5035,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3800,
     unit: '次',
   },
-  {
+{
     id: 'us_092',
     name: '乳腺真空旋切术',
     code: 'U-IR-004',
@@ -5077,7 +5044,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'us_093',
     name: '超声引导下胸腔穿刺置管',
     code: 'U-IR-005',
@@ -5086,7 +5053,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'us_094',
     name: '超声引导下腹腔穿刺置管',
     code: 'U-IR-006',
@@ -5095,7 +5062,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'us_095',
     name: '超声引导下心包穿刺置管',
     code: 'U-IR-007',
@@ -5104,7 +5071,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'us_096',
     name: '超声引导下肾穿刺活检',
     code: 'U-IR-008',
@@ -5113,7 +5080,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1500,
     unit: '次',
   },
-  {
+{
     id: 'us_097',
     name: '超声引导下肝穿刺活检',
     code: 'U-IR-009',
@@ -5122,7 +5089,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1400,
     unit: '次',
   },
-  {
+{
     id: 'us_098',
     name: '超声引导下前列腺穿刺活检',
     code: 'U-IR-010',
@@ -5131,7 +5098,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'us_099',
     name: '经皮经肝胆囊穿刺引流术',
     code: 'U-IR-011',
@@ -5140,7 +5107,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'us_100',
     name: '超声引导下神经阻滞',
     code: 'U-IR-012',
@@ -5149,8 +5116,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  // —— 超声功能成像 ——
-  {
+{
     id: 'us_101',
     name: '肝脏超声造影',
     code: 'U-FN-001',
@@ -5159,7 +5125,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'us_102',
     name: '肝脏剪切波弹性成像',
     code: 'U-FN-002',
@@ -5168,7 +5134,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'us_103',
     name: '三维超声成像',
     code: 'U-FN-003',
@@ -5177,7 +5143,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 240,
     unit: '次',
   },
-  {
+{
     id: 'us_104',
     name: '四维超声成像',
     code: 'U-FN-004',
@@ -5186,8 +5152,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 360,
     unit: '次',
   },
-  // —— 其他超声 ——
-  {
+{
     id: 'us_105',
     name: '颈部血管超声套餐',
     code: 'U-OTH-001',
@@ -5196,7 +5161,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'us_106',
     name: '经颅多普勒发泡试验',
     code: 'U-OTH-002',
@@ -5205,7 +5170,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'us_107',
     name: '经直肠超声检查',
     code: 'U-OTH-003',
@@ -5214,7 +5179,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 240,
     unit: '次',
   },
-  {
+{
     id: 'us_108',
     name: '术中超声监测',
     code: 'U-OTH-004',
@@ -5223,7 +5188,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'us_109',
     name: '床旁便携超声检查',
     code: 'U-OTH-005',
@@ -5232,7 +5197,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'us_110',
     name: '颈内静脉置管超声定位',
     code: 'U-OTH-006',
@@ -5241,7 +5206,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'us_111',
     name: '桡动脉穿刺超声定位',
     code: 'U-OTH-007',
@@ -5250,8 +5215,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  // —— 心电与循环功能 ——
-  {
+{
     id: 'func_036',
     name: '食管导联心电图',
     code: 'F-ECG-001',
@@ -5260,7 +5224,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 220,
     unit: '次',
   },
-  {
+{
     id: 'func_037',
     name: '十二导联同步心电图',
     code: 'F-ECG-002',
@@ -5269,7 +5233,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 60,
     unit: '次',
   },
-  {
+{
     id: 'func_038',
     name: '心电事件记录仪检查',
     code: 'F-ECG-003',
@@ -5278,7 +5242,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'func_039',
     name: '远程心电监测',
     code: 'F-ECG-004',
@@ -5287,7 +5251,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 260,
     unit: '次',
   },
-  {
+{
     id: 'func_040',
     name: 'QT离散度分析',
     code: 'F-ECG-005',
@@ -5296,7 +5260,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '次',
   },
-  {
+{
     id: 'func_041',
     name: '信号平均心电图',
     code: 'F-ECG-006',
@@ -5305,7 +5269,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_042',
     name: '高频心电图',
     code: 'F-ECG-007',
@@ -5314,7 +5278,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'func_043',
     name: '直立倾斜试验',
     code: 'F-ECG-008',
@@ -5323,7 +5287,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'func_044',
     name: '六分钟步行试验',
     code: 'F-ECG-009',
@@ -5332,7 +5296,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_045',
     name: '心肺运动试验',
     code: 'F-ECG-010',
@@ -5341,7 +5305,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'func_046',
     name: '踝臂指数测定',
     code: 'F-ECG-011',
@@ -5350,7 +5314,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_047',
     name: '脉搏波传导速度测定',
     code: 'F-ECG-012',
@@ -5359,7 +5323,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'func_048',
     name: '中心动脉压测定',
     code: 'F-ECG-013',
@@ -5368,8 +5332,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  // —— 肺功能检查 ——
-  {
+{
     id: 'func_049',
     name: '残气容积测定',
     code: 'F-PFT-001',
@@ -5378,7 +5341,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'func_050',
     name: '气道阻力测定',
     code: 'F-PFT-002',
@@ -5387,7 +5350,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'func_051',
     name: '呼吸肌力测定',
     code: 'F-PFT-003',
@@ -5396,7 +5359,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_052',
     name: '支气管激发试验',
     code: 'F-PFT-004',
@@ -5405,7 +5368,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'func_053',
     name: '肺功能弥散残气组合',
     code: 'F-PFT-005',
@@ -5414,7 +5377,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'func_054',
     name: '脉冲振荡肺功能',
     code: 'F-PFT-006',
@@ -5423,7 +5386,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 220,
     unit: '次',
   },
-  {
+{
     id: 'func_055',
     name: '呼出气一氧化氮检测',
     code: 'F-PFT-007',
@@ -5432,7 +5395,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 260,
     unit: '次',
   },
-  {
+{
     id: 'func_056',
     name: '运动激发试验',
     code: 'F-PFT-008',
@@ -5441,8 +5404,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '次',
   },
-  // —— 神经电生理 ——
-  {
+{
     id: 'func_057',
     name: '单纤维肌电图',
     code: 'F-EEG-001',
@@ -5451,7 +5413,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'func_058',
     name: 'F波与H反射测定',
     code: 'F-EEG-002',
@@ -5460,7 +5422,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 260,
     unit: '次',
   },
-  {
+{
     id: 'func_059',
     name: '交感皮肤反应测定',
     code: 'F-EEG-003',
@@ -5469,7 +5431,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  {
+{
     id: 'func_060',
     name: '脑磁图检查',
     code: 'F-EEG-004',
@@ -5478,7 +5440,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'func_061',
     name: '神经传导速度分段测定',
     code: 'F-EEG-005',
@@ -5487,7 +5449,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'func_062',
     name: '体感诱发电位分段测定',
     code: 'F-EEG-006',
@@ -5496,8 +5458,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 350,
     unit: '次',
   },
-  // —— 听力学检查 ——
-  {
+{
     id: 'func_063',
     name: '声导抗测听',
     code: 'F-AUD-001',
@@ -5506,7 +5467,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'func_064',
     name: '耳声发射检查',
     code: 'F-AUD-002',
@@ -5515,7 +5476,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_065',
     name: '听性脑干反应',
     code: 'F-AUD-003',
@@ -5524,7 +5485,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  {
+{
     id: 'func_066',
     name: '多频稳态听觉诱发电位',
     code: 'F-AUD-004',
@@ -5533,7 +5494,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 360,
     unit: '次',
   },
-  {
+{
     id: 'func_067',
     name: '言语测听',
     code: 'F-AUD-005',
@@ -5542,7 +5503,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_068',
     name: '耳蜗电图',
     code: 'F-AUD-006',
@@ -5551,8 +5512,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  // —— 眼科功能检查 ——
-  {
+{
     id: 'func_069',
     name: '视力检查',
     code: 'F-EYE-001',
@@ -5561,7 +5521,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 30,
     unit: '次',
   },
-  {
+{
     id: 'func_070',
     name: '电脑验光',
     code: 'F-EYE-002',
@@ -5570,7 +5530,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 50,
     unit: '次',
   },
-  {
+{
     id: 'func_071',
     name: '眼压测量',
     code: 'F-EYE-003',
@@ -5579,7 +5539,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 60,
     unit: '次',
   },
-  {
+{
     id: 'func_072',
     name: '视野检查',
     code: 'F-EYE-004',
@@ -5588,7 +5548,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '次',
   },
-  {
+{
     id: 'func_073',
     name: '眼底照相',
     code: 'F-EYE-005',
@@ -5597,7 +5557,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '次',
   },
-  {
+{
     id: 'func_074',
     name: '光学相干断层扫描',
     code: 'F-EYE-006',
@@ -5606,7 +5566,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'func_075',
     name: '角膜地形图',
     code: 'F-EYE-007',
@@ -5615,7 +5575,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'func_076',
     name: '泪液分泌试验',
     code: 'F-EYE-008',
@@ -5624,7 +5584,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 60,
     unit: '次',
   },
-  {
+{
     id: 'func_077',
     name: '眼科A超B超',
     code: 'F-EYE-009',
@@ -5633,7 +5593,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '次',
   },
-  {
+{
     id: 'func_078',
     name: '角膜内皮细胞计数',
     code: 'F-EYE-010',
@@ -5642,7 +5602,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '次',
   },
-  {
+{
     id: 'func_079',
     name: '眼前节光学相干断层扫描',
     code: 'F-EYE-011',
@@ -5651,8 +5611,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  // —— 其他功能检查 ——
-  {
+{
     id: 'func_080',
     name: '食管测压',
     code: 'F-OTH-001',
@@ -5661,7 +5620,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'func_081',
     name: '肛门直肠测压',
     code: 'F-OTH-002',
@@ -5670,7 +5629,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'func_082',
     name: '二十四小时食管pH监测',
     code: 'F-OTH-003',
@@ -5679,7 +5638,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'func_083',
     name: '体动记录仪检查',
     code: 'F-OTH-004',
@@ -5688,8 +5647,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  // —— 消化内镜诊疗 ——
-  {
+{
     id: 'endo_016',
     name: '无痛胃镜检查',
     code: 'E-GI-001',
@@ -5698,7 +5656,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'endo_017',
     name: '胃镜下活检',
     code: 'E-GI-002',
@@ -5707,7 +5665,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'endo_018',
     name: '胃镜下止血术',
     code: 'E-GI-003',
@@ -5716,7 +5674,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'endo_019',
     name: '胃镜下息肉切除术',
     code: 'E-GI-004',
@@ -5725,7 +5683,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1600,
     unit: '次',
   },
-  {
+{
     id: 'endo_020',
     name: '食管静脉曲张套扎术',
     code: 'E-GI-005',
@@ -5734,7 +5692,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_021',
     name: '胃底静脉曲张组织胶注射术',
     code: 'E-GI-006',
@@ -5743,7 +5701,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2400,
     unit: '次',
   },
-  {
+{
     id: 'endo_022',
     name: '食管内镜黏膜下剥离术',
     code: 'E-GI-007',
@@ -5752,7 +5710,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6000,
     unit: '次',
   },
-  {
+{
     id: 'endo_023',
     name: '胃内镜黏膜下剥离术',
     code: 'E-GI-008',
@@ -5761,7 +5719,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6500,
     unit: '次',
   },
-  {
+{
     id: 'endo_024',
     name: '结直肠内镜黏膜下剥离术',
     code: 'E-GI-009',
@@ -5770,7 +5728,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6500,
     unit: '次',
   },
-  {
+{
     id: 'endo_025',
     name: '胃黏膜切除术',
     code: 'E-GI-010',
@@ -5779,7 +5737,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'endo_026',
     name: '结肠黏膜切除术',
     code: 'E-GI-011',
@@ -5788,7 +5746,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'endo_027',
     name: '经口内镜下肌切开术',
     code: 'E-GI-012',
@@ -5797,7 +5755,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 8000,
     unit: '次',
   },
-  {
+{
     id: 'endo_028',
     name: '内镜下乳头括约肌切开术',
     code: 'E-GI-013',
@@ -5806,7 +5764,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5500,
     unit: '次',
   },
-  {
+{
     id: 'endo_029',
     name: '内镜下鼻胆管引流术',
     code: 'E-GI-014',
@@ -5815,7 +5773,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  {
+{
     id: 'endo_030',
     name: '内镜下胆道支架置入术',
     code: 'E-GI-015',
@@ -5824,7 +5782,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5500,
     unit: '次',
   },
-  {
+{
     id: 'endo_031',
     name: '内镜下胰管支架置入术',
     code: 'E-GI-016',
@@ -5833,7 +5791,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5000,
     unit: '次',
   },
-  {
+{
     id: 'endo_032',
     name: '磁控胶囊胃镜',
     code: 'E-GI-017',
@@ -5842,7 +5800,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2500,
     unit: '次',
   },
-  {
+{
     id: 'endo_033',
     name: '胶囊小肠镜',
     code: 'E-GI-018',
@@ -5851,7 +5809,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  {
+{
     id: 'endo_034',
     name: '单气囊小肠镜检查',
     code: 'E-GI-019',
@@ -5860,7 +5818,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'endo_035',
     name: '无痛结肠镜检查',
     code: 'E-GI-020',
@@ -5869,7 +5827,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'endo_036',
     name: '结肠息肉切除术',
     code: 'E-GI-021',
@@ -5878,7 +5836,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'endo_037',
     name: '结肠支架置入术',
     code: 'E-GI-022',
@@ -5887,7 +5845,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'endo_038',
     name: '内痔套扎术',
     code: 'E-GI-023',
@@ -5896,7 +5854,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_039',
     name: '内痔硬化剂注射术',
     code: 'E-GI-024',
@@ -5905,7 +5863,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2000,
     unit: '次',
   },
-  {
+{
     id: 'endo_040',
     name: '超声内镜检查',
     code: 'E-GI-025',
@@ -5914,7 +5872,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'endo_041',
     name: '超声内镜引导下细针穿刺',
     code: 'E-GI-026',
@@ -5923,7 +5881,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  {
+{
     id: 'endo_042',
     name: '胃镜下异物取出术',
     code: 'E-GI-027',
@@ -5932,7 +5890,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1000,
     unit: '次',
   },
-  {
+{
     id: 'endo_043',
     name: '胃镜下空肠营养管置入术',
     code: 'E-GI-028',
@@ -5941,7 +5899,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'endo_044',
     name: '经皮内镜下胃造瘘术',
     code: 'E-GI-029',
@@ -5950,7 +5908,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2600,
     unit: '次',
   },
-  {
+{
     id: 'endo_045',
     name: '内镜下钛夹止血术',
     code: 'E-GI-030',
@@ -5959,7 +5917,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1400,
     unit: '次',
   },
-  {
+{
     id: 'endo_046',
     name: '氩离子凝固术',
     code: 'E-GI-031',
@@ -5968,7 +5926,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'endo_047',
     name: '内镜下黏膜下肿物挖除术',
     code: 'E-GI-032',
@@ -5977,7 +5935,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'endo_048',
     name: '食管支架置入术',
     code: 'E-GI-033',
@@ -5986,7 +5944,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4200,
     unit: '次',
   },
-  {
+{
     id: 'endo_049',
     name: '食管扩张术',
     code: 'E-GI-034',
@@ -5995,8 +5953,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  // —— 呼吸内镜诊疗 ——
-  {
+{
     id: 'endo_050',
     name: '无痛支气管镜检查',
     code: 'E-RESP-001',
@@ -6005,7 +5962,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'endo_051',
     name: '支气管镜活检',
     code: 'E-RESP-002',
@@ -6014,7 +5971,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'endo_052',
     name: '支气管肺泡灌洗',
     code: 'E-RESP-003',
@@ -6023,7 +5980,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'endo_053',
     name: '经支气管针吸活检',
     code: 'E-RESP-004',
@@ -6032,7 +5989,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_054',
     name: '支气管支架置入术',
     code: 'E-RESP-005',
@@ -6041,7 +5998,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'endo_055',
     name: '支气管镜下氩气刀治疗',
     code: 'E-RESP-006',
@@ -6050,7 +6007,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_056',
     name: '支气管镜下冷冻治疗',
     code: 'E-RESP-007',
@@ -6059,7 +6016,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2500,
     unit: '次',
   },
-  {
+{
     id: 'endo_057',
     name: '支气管球囊扩张术',
     code: 'E-RESP-008',
@@ -6068,7 +6025,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'endo_058',
     name: '气道异物取出术',
     code: 'E-RESP-009',
@@ -6077,8 +6034,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  // —— 泌尿内镜诊疗 ——
-  {
+{
     id: 'endo_059',
     name: '尿道镜检查',
     code: 'E-URO-001',
@@ -6087,7 +6043,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 450,
     unit: '次',
   },
-  {
+{
     id: 'endo_060',
     name: '输尿管硬镜检查',
     code: 'E-URO-002',
@@ -6096,7 +6052,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'endo_061',
     name: '输尿管软镜检查',
     code: 'E-URO-003',
@@ -6105,7 +6061,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_062',
     name: '经皮肾镜检查',
     code: 'E-URO-004',
@@ -6114,7 +6070,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3000,
     unit: '次',
   },
-  {
+{
     id: 'endo_063',
     name: '前列腺电切镜检查',
     code: 'E-URO-005',
@@ -6123,8 +6079,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  // —— 妇科与关节腔镜 ——
-  {
+{
     id: 'endo_064',
     name: '宫腔镜下粘连分离术',
     code: 'E-GYN-001',
@@ -6133,7 +6088,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  {
+{
     id: 'endo_065',
     name: '腹腔镜探查术',
     code: 'E-GYN-002',
@@ -6142,7 +6097,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  {
+{
     id: 'endo_066',
     name: '阴道镜检查',
     code: 'E-GYN-003',
@@ -6151,7 +6106,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '次',
   },
-  {
+{
     id: 'endo_067',
     name: '膝关节镜检查',
     code: 'E-GYN-004',
@@ -6160,7 +6115,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'endo_068',
     name: '肩关节镜检查',
     code: 'E-GYN-005',
@@ -6169,7 +6124,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2000,
     unit: '次',
   },
-  {
+{
     id: 'endo_069',
     name: '髋关节镜检查',
     code: 'E-GYN-006',
@@ -6178,7 +6133,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_070',
     name: '肘关节镜检查',
     code: 'E-GYN-007',
@@ -6187,7 +6142,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'endo_071',
     name: '踝关节镜检查',
     code: 'E-GYN-008',
@@ -6196,7 +6151,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'endo_072',
     name: '腕关节镜检查',
     code: 'E-GYN-009',
@@ -6205,8 +6160,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  // —— 胸腔镜诊疗 ——
-  {
+{
     id: 'endo_073',
     name: '胸腔镜检查',
     code: 'E-THO-001',
@@ -6215,7 +6169,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'endo_074',
     name: '胸腔镜胸膜活检',
     code: 'E-THO-002',
@@ -6224,8 +6178,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2800,
     unit: '次',
   },
-  // —— 常规组织病理 ——
-  {
+{
     id: 'path_021',
     name: '小标本活检病理检查',
     code: 'P-ROU-001',
@@ -6234,7 +6187,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '例',
   },
-  {
+{
     id: 'path_022',
     name: '手术切除标本病理检查',
     code: 'P-ROU-002',
@@ -6243,7 +6196,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '例',
   },
-  {
+{
     id: 'path_023',
     name: '根治性标本病理检查',
     code: 'P-ROU-003',
@@ -6252,7 +6205,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '例',
   },
-  {
+{
     id: 'path_024',
     name: '全器官病理检查',
     code: 'P-ROU-004',
@@ -6261,7 +6214,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1500,
     unit: '例',
   },
-  {
+{
     id: 'path_025',
     name: '骨髓活检病理检查',
     code: 'P-ROU-005',
@@ -6270,8 +6223,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '例',
   },
-  // —— 细胞学检查 ——
-  {
+{
     id: 'path_026',
     name: '宫颈液基细胞学检查',
     code: 'P-CYT-001',
@@ -6280,7 +6232,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '例',
   },
-  {
+{
     id: 'path_027',
     name: '宫颈传统涂片细胞学',
     code: 'P-CYT-002',
@@ -6289,7 +6241,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '例',
   },
-  {
+{
     id: 'path_028',
     name: '痰液细胞学检查',
     code: 'P-CYT-003',
@@ -6298,7 +6250,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '例',
   },
-  {
+{
     id: 'path_029',
     name: '胸水细胞学检查',
     code: 'P-CYT-004',
@@ -6307,7 +6259,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '例',
   },
-  {
+{
     id: 'path_030',
     name: '腹水细胞学检查',
     code: 'P-CYT-005',
@@ -6316,7 +6268,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 150,
     unit: '例',
   },
-  {
+{
     id: 'path_031',
     name: '脑脊液细胞学检查',
     code: 'P-CYT-006',
@@ -6325,7 +6277,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '例',
   },
-  {
+{
     id: 'path_032',
     name: '尿脱落细胞学检查',
     code: 'P-CYT-007',
@@ -6334,7 +6286,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '例',
   },
-  {
+{
     id: 'path_033',
     name: '乳头溢液细胞学检查',
     code: 'P-CYT-008',
@@ -6343,7 +6295,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '例',
   },
-  {
+{
     id: 'path_034',
     name: '细针穿刺细胞学检查',
     code: 'P-CYT-009',
@@ -6352,7 +6304,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '例',
   },
-  {
+{
     id: 'path_035',
     name: '术中细胞学印片',
     code: 'P-CYT-010',
@@ -6361,7 +6313,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 200,
     unit: '例',
   },
-  {
+{
     id: 'path_036',
     name: '非妇科液基细胞学',
     code: 'P-CYT-011',
@@ -6370,8 +6322,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 220,
     unit: '例',
   },
-  // —— 特殊染色 ——
-  {
+{
     id: 'path_037',
     name: 'HE染色',
     code: 'P-STN-001',
@@ -6380,7 +6331,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 60,
     unit: '例',
   },
-  {
+{
     id: 'path_038',
     name: '六胺银染色',
     code: 'P-STN-002',
@@ -6389,7 +6340,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '例',
   },
-  {
+{
     id: 'path_039',
     name: 'Masson三色染色',
     code: 'P-STN-003',
@@ -6398,7 +6349,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '例',
   },
-  {
+{
     id: 'path_040',
     name: '弹力纤维染色',
     code: 'P-STN-004',
@@ -6407,7 +6358,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '例',
   },
-  {
+{
     id: 'path_041',
     name: '普鲁士蓝铁染色',
     code: 'P-STN-005',
@@ -6416,7 +6367,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 80,
     unit: '例',
   },
-  {
+{
     id: 'path_042',
     name: '苏丹III染色',
     code: 'P-STN-006',
@@ -6425,7 +6376,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '例',
   },
-  {
+{
     id: 'path_043',
     name: '刚果红染色',
     code: 'P-STN-007',
@@ -6434,7 +6385,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '例',
   },
-  {
+{
     id: 'path_044',
     name: '甲苯胺蓝染色',
     code: 'P-STN-008',
@@ -6443,7 +6394,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 90,
     unit: '例',
   },
-  {
+{
     id: 'path_045',
     name: 'Gomori银染',
     code: 'P-STN-009',
@@ -6452,8 +6403,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 100,
     unit: '例',
   },
-  // —— 免疫组化 ——
-  {
+{
     id: 'path_046',
     name: '免疫组化单项染色',
     code: 'P-IHC-001',
@@ -6462,7 +6412,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 120,
     unit: '例',
   },
-  {
+{
     id: 'path_047',
     name: '免疫组化套餐六项',
     code: 'P-IHC-002',
@@ -6471,7 +6421,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '例',
   },
-  {
+{
     id: 'path_048',
     name: '免疫组化套餐十二项',
     code: 'P-IHC-003',
@@ -6480,8 +6430,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '例',
   },
-  // —— 分子病理 ——
-  {
+{
     id: 'path_049',
     name: 'FISH检测HER2扩增',
     code: 'P-MOL-001',
@@ -6490,7 +6439,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '例',
   },
-  {
+{
     id: 'path_050',
     name: 'FISH检测ALK重排',
     code: 'P-MOL-002',
@@ -6499,7 +6448,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '例',
   },
-  {
+{
     id: 'path_051',
     name: 'PCR检测EGFR突变',
     code: 'P-MOL-003',
@@ -6508,7 +6457,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '例',
   },
-  {
+{
     id: 'path_052',
     name: '基因重排检测',
     code: 'P-MOL-004',
@@ -6517,7 +6466,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2000,
     unit: '例',
   },
-  {
+{
     id: 'path_053',
     name: '组织病毒DNA定量',
     code: 'P-MOL-005',
@@ -6526,7 +6475,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '例',
   },
-  {
+{
     id: 'path_054',
     name: 'EBER原位杂交',
     code: 'P-MOL-006',
@@ -6535,8 +6484,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '例',
   },
-  // —— 冰冻与尸检 ——
-  {
+{
     id: 'path_055',
     name: '术中冰冻切片病理诊断',
     code: 'P-FRO-001',
@@ -6545,7 +6493,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '例',
   },
-  {
+{
     id: 'path_056',
     name: '快速石蜡切片诊断',
     code: 'P-FRO-002',
@@ -6554,7 +6502,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 300,
     unit: '例',
   },
-  {
+{
     id: 'path_057',
     name: '尸体解剖病理检查',
     code: 'P-FRO-003',
@@ -6563,8 +6511,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6000,
     unit: '例',
   },
-  // —— 内分泌核医学 ——
-  {
+{
     id: 'nuc_016',
     name: '甲状腺摄碘率测定',
     code: 'N-END-001',
@@ -6573,7 +6520,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 280,
     unit: '次',
   },
-  {
+{
     id: 'nuc_017',
     name: '甲状腺显像',
     code: 'N-END-002',
@@ -6582,7 +6529,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 400,
     unit: '次',
   },
-  {
+{
     id: 'nuc_018',
     name: '甲状腺亲肿瘤显像',
     code: 'N-END-003',
@@ -6591,7 +6538,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'nuc_019',
     name: '肾上腺髓质显像',
     code: 'N-END-004',
@@ -6600,8 +6547,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  // —— 心血管核医学 ——
-  {
+{
     id: 'nuc_020',
     name: '心肌灌注显像静息',
     code: 'N-CAR-001',
@@ -6610,7 +6556,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'nuc_021',
     name: '心肌灌注显像负荷',
     code: 'N-CAR-002',
@@ -6619,7 +6565,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1600,
     unit: '次',
   },
-  {
+{
     id: 'nuc_022',
     name: '心肌代谢显像',
     code: 'N-CAR-003',
@@ -6628,7 +6574,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'nuc_023',
     name: '心血池显像',
     code: 'N-CAR-004',
@@ -6637,7 +6583,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1000,
     unit: '次',
   },
-  {
+{
     id: 'nuc_024',
     name: '门控心功能测定',
     code: 'N-CAR-005',
@@ -6646,8 +6592,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  // —— 肿瘤核医学 ——
-  {
+{
     id: 'nuc_025',
     name: '全身骨显像',
     code: 'N-TUM-001',
@@ -6656,7 +6601,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'nuc_026',
     name: '局部骨显像',
     code: 'N-TUM-002',
@@ -6665,7 +6610,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_027',
     name: 'PET-CT全身显像',
     code: 'N-TUM-003',
@@ -6674,7 +6619,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 7500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_028',
     name: 'PET-CT脑显像',
     code: 'N-TUM-004',
@@ -6683,7 +6628,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_029',
     name: 'SPECT-CT融合显像',
     code: 'N-TUM-005',
@@ -6692,7 +6637,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_030',
     name: '前哨淋巴结显像',
     code: 'N-TUM-006',
@@ -6701,7 +6646,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1200,
     unit: '次',
   },
-  {
+{
     id: 'nuc_031',
     name: '生长抑素受体显像',
     code: 'N-TUM-007',
@@ -6710,7 +6655,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2200,
     unit: '次',
   },
-  {
+{
     id: 'nuc_032',
     name: '前列腺特异膜抗原显像',
     code: 'N-TUM-008',
@@ -6719,8 +6664,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 3500,
     unit: '次',
   },
-  // —— 泌尿与神经核医学 ——
-  {
+{
     id: 'nuc_033',
     name: '肾动态显像加肾小球滤过率',
     code: 'N-REN-001',
@@ -6729,7 +6673,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'nuc_034',
     name: '肾静态显像',
     code: 'N-REN-002',
@@ -6738,7 +6682,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  {
+{
     id: 'nuc_035',
     name: '脑代谢显像',
     code: 'N-REN-003',
@@ -6747,7 +6691,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 1800,
     unit: '次',
   },
-  {
+{
     id: 'nuc_036',
     name: '多巴胺转运体显像',
     code: 'N-REN-004',
@@ -6756,8 +6700,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2600,
     unit: '次',
   },
-  // —— 消化与呼吸核医学 ——
-  {
+{
     id: 'nuc_037',
     name: '肝血流血池显像',
     code: 'N-DIG-001',
@@ -6766,7 +6709,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'nuc_038',
     name: '胃排空试验',
     code: 'N-DIG-002',
@@ -6775,7 +6718,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'nuc_039',
     name: '肺通气显像',
     code: 'N-DIG-003',
@@ -6784,8 +6727,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  // —— 血液与淋巴核医学 ——
-  {
+{
     id: 'nuc_040',
     name: '骨髓显像',
     code: 'N-BLD-001',
@@ -6794,7 +6736,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 900,
     unit: '次',
   },
-  {
+{
     id: 'nuc_041',
     name: '脾显像',
     code: 'N-BLD-002',
@@ -6803,7 +6745,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 700,
     unit: '次',
   },
-  {
+{
     id: 'nuc_042',
     name: '淋巴显像',
     code: 'N-BLD-003',
@@ -6812,7 +6754,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 800,
     unit: '次',
   },
-  {
+{
     id: 'nuc_043',
     name: '唾液腺显像',
     code: 'N-BLD-004',
@@ -6821,8 +6763,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 600,
     unit: '次',
   },
-  // —— 核素治疗 ——
-  {
+{
     id: 'nuc_044',
     name: '碘131治疗甲状腺功能亢进',
     code: 'N-TRT-001',
@@ -6831,7 +6772,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 2500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_045',
     name: '碘131治疗分化型甲状腺癌',
     code: 'N-TRT-002',
@@ -6840,7 +6781,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 5000,
     unit: '次',
   },
-  {
+{
     id: 'nuc_046',
     name: '锶89治疗骨转移',
     code: 'N-TRT-003',
@@ -6849,7 +6790,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 4500,
     unit: '次',
   },
-  {
+{
     id: 'nuc_047',
     name: '钇90微球治疗肝肿瘤',
     code: 'N-TRT-004',
@@ -6858,7 +6799,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 35000,
     unit: '次',
   },
-  {
+{
     id: 'nuc_048',
     name: '碘125粒子植入治疗',
     code: 'N-TRT-005',
@@ -6867,7 +6808,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 6000,
     unit: '次',
   },
-  {
+{
     id: 'nuc_049',
     name: '镭223治疗骨转移',
     code: 'N-TRT-006',
@@ -6876,9 +6817,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 12000,
     unit: '次',
   },
-
-  // —— 补充：生化组合 ——
-  {
+{
     id: 'lab_563',
     name: '肝肾功能组合（ALT/AST/BUN/Cr）',
     code: 'LFT-RFT',
@@ -6890,9 +6829,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '谷丙转氨酶、谷草转氨酶、尿素氮、肌酐联合检测',
     subCategory: '生化',
   },
-
-  // —— 补充：遗传 ——
-  {
+{
     id: 'lab_564',
     name: 'Y染色体微缺失检测',
     code: 'Y-Microdeletion',
@@ -6905,9 +6842,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '遗传',
     aliases: ['Y染色体微缺失', 'Y微缺失', 'AZF微缺失'],
   },
-
-  // —— 补充：泌尿生殖超声 ——
-  {
+{
     id: 'us_129',
     name: '睾丸附睾精索静脉彩超',
     code: 'TesticularUS',
@@ -6918,7 +6853,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '睾丸、附睾及精索静脉彩色多普勒超声检查',
     subCategory: '泌尿生殖',
   },
-  {
+{
     id: 'us_130',
     name: '阴茎血流多普勒超声',
     code: 'PenileDoppler',
@@ -6930,9 +6865,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['阴茎血流多普勒', '阴茎血流超声', '阴茎血流彩超', '阴茎多普勒', '阴茎彩色多普勒超声'],
   },
-
-  // —— 补充：男科功能检查 ——
-  {
+{
     id: 'func_088',
     name: '夜间阴茎勃起监测（NPT）',
     code: 'NPT',
@@ -6944,13 +6877,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '男科',
     aliases: ['NPT', '夜间阴茎勃起试验'],
   },
-
-  // ============================================================
-  // 补充：检验大类（lab_566 起）
-  // ============================================================
-
-  // —— 血液相关补充 ——
-  {
+{
     id: 'lab_566',
     name: '血常规+C反应蛋白',
     code: 'CBC+CRP',
@@ -6963,7 +6890,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液常规',
     aliases: ['血常规加CRP', 'CBC+CRP', '全血常规+CRP'],
   },
-  {
+{
     id: 'lab_567',
     name: '凝血功能四项',
     code: 'COAG-4',
@@ -6976,9 +6903,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['凝血四项', '凝血功能检查', '凝血四项检查'],
   },
-
-  // —— 生化-电解质 ——
-  {
+{
     id: 'lab_568',
     name: '电解质六项',
     code: 'ELY-6',
@@ -6991,9 +6916,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['电解质', '电解质组合', '血电解质'],
   },
-
-  // —— 内分泌-甲状腺 ——
-  {
+{
     id: 'lab_569',
     name: '甲功三项',
     code: 'THY-3',
@@ -7006,7 +6929,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['甲状腺功能三项', '甲功3项'],
   },
-  {
+{
     id: 'lab_570',
     name: '甲功七项',
     code: 'THY-7',
@@ -7019,7 +6942,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['甲状腺功能七项', '甲功7项'],
   },
-  {
+{
     id: 'lab_571',
     name: '甲状腺抗体三项',
     code: 'THY-Ab',
@@ -7032,7 +6955,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['甲状腺抗体', 'TPOAb', 'TgAb', 'TRAb', '甲状腺自身抗体'],
   },
-  {
+{
     id: 'lab_572',
     name: '促甲状腺素受体抗体（TRAb）',
     code: 'TRAb',
@@ -7045,9 +6968,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['TRAb', '促甲状腺激素受体抗体'],
   },
-
-  // —— 内分泌-生殖/肾上腺 ——
-  {
+{
     id: 'lab_573',
     name: '皮质醇节律（8点/16点/0点）',
     code: 'CORT-Rhythm',
@@ -7060,9 +6981,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['皮质醇节律', '皮质醇三点节律'],
   },
-
-  // —— 免疫/风湿 ——
-  {
+{
     id: 'lab_574',
     name: '抗核抗体谱（ANA）',
     code: 'ANA-Spec',
@@ -7075,7 +6994,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫',
     aliases: ['ANA', '抗核抗体', '抗核抗体谱'],
   },
-  {
+{
     id: 'lab_575',
     name: '免疫球蛋白三项（IgG/IgA/IgM）',
     code: 'Ig-GAM',
@@ -7088,7 +7007,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫',
     aliases: ['免疫球蛋白三项', 'IgG', 'IgA', 'IgM'],
   },
-  {
+{
     id: 'lab_576',
     name: '补体两项（C3/C4）',
     code: 'C3C4',
@@ -7101,9 +7020,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫',
     aliases: ['补体C3C4', '补体两项', 'C3/C4'],
   },
-
-  // —— 遗传/生殖 ——
-  {
+{
     id: 'lab_577',
     name: '脆性X综合征筛查',
     code: 'Fragile-X',
@@ -7116,9 +7033,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '遗传',
     aliases: ['脆性X', 'FMR1基因检测', '脆性X染色体'],
   },
-
-  // —— 肿瘤标志物补充 ——
-  {
+{
     id: 'lab_578',
     name: '总前列腺特异性抗原（tPSA）',
     code: 'tPSA',
@@ -7131,7 +7046,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['总PSA', 'tPSA', '总前列腺特异抗原'],
   },
-  {
+{
     id: 'lab_579',
     name: '游离/总PSA比值（f/t PSA）',
     code: 'f-t-PSA',
@@ -7144,9 +7059,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['f/t PSA', '游离总PSA比值', 'PSA比值'],
   },
-
-  // —— 维生素/微量元素 ——
-  {
+{
     id: 'lab_580',
     name: '25羟维生素D',
     code: '25-OH-VD',
@@ -7159,9 +7072,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['维生素D', '25羟VD', '25-OH-VD', 'VitD'],
   },
-
-  // —— 血药浓度-精神科补充 ——
-  {
+{
     id: 'lab_581',
     name: '丙戊酸血药浓度',
     code: 'VPA-level',
@@ -7174,7 +7085,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血药浓度',
     aliases: ['丙戊酸浓度', 'VPA血药浓度', '丙戊酸钠浓度'],
   },
-  {
+{
     id: 'lab_582',
     name: '锂盐血药浓度',
     code: 'Li-level',
@@ -7187,7 +7098,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血药浓度',
     aliases: ['锂盐浓度', '碳酸锂浓度', '血锂浓度'],
   },
-  {
+{
     id: 'lab_583',
     name: '奥氮平血药浓度',
     code: 'OLZ-level',
@@ -7200,7 +7111,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血药浓度',
     aliases: ['奥氮平浓度', '再普乐浓度'],
   },
-  {
+{
     id: 'lab_584',
     name: '氯氮平血药浓度',
     code: 'CLZ-level',
@@ -7213,7 +7124,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血药浓度',
     aliases: ['氯氮平浓度', 'CLZ浓度'],
   },
-  {
+{
     id: 'lab_585',
     name: '卡马西平血药浓度',
     code: 'CBZ-level',
@@ -7226,9 +7137,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血药浓度',
     aliases: ['卡马西平浓度', 'CBZ浓度'],
   },
-
-  // —— 尿液 ——
-  {
+{
     id: 'lab_586',
     name: '24小时尿蛋白定量',
     code: '24h-UP',
@@ -7241,7 +7150,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '尿液',
     aliases: ['24h尿蛋白', '24小时尿蛋白', '尿蛋白定量'],
   },
-  {
+{
     id: 'lab_587',
     name: '尿微量白蛋白/肌酐比值（ACR）',
     code: 'UACR',
@@ -7254,9 +7163,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '尿液',
     aliases: ['ACR', '尿微量白蛋白肌酐比', '尿白蛋白肌酐比'],
   },
-
-  // —— 粪便 ——
-  {
+{
     id: 'lab_588',
     name: '粪常规+潜血',
     code: 'Stool-RT+OB',
@@ -7269,9 +7176,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '粪便',
     aliases: ['大便常规+潜血', '粪便常规+隐血', '粪常规加潜血'],
   },
-
-  // —— 脑脊液 ——
-  {
+{
     id: 'lab_589',
     name: '脑脊液免疫',
     code: 'CSF-Immune',
@@ -7284,13 +7189,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['脑脊液免疫球蛋白', 'CSF免疫', '脑脊液免疫学检查'],
   },
-
-  // ============================================================
-  // 补充：放射科-CT/MRI/DR（rad_181 起）
-  // ============================================================
-
-  // —— CT 补充 ——
-  {
+{
     id: 'rad_181',
     name: '鼻窦CT平扫',
     code: 'CT-Sinus',
@@ -7302,7 +7201,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '鼻窦冠状位+轴位CT平扫，鼻窦炎/鼻息肉评估',
     aliases: ['鼻窦CT', '副鼻窦CT'],
   },
-  {
+{
     id: 'rad_182',
     name: '颞骨CT平扫',
     code: 'CT-Temporal',
@@ -7314,7 +7213,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '颞骨高分辨率CT，中耳炎/耳畸形/听骨链评估',
     aliases: ['颞骨CT', '内耳CT'],
   },
-  {
+{
     id: 'rad_183',
     name: '腹部CT平扫+增强',
     code: 'CT-ABD-PE',
@@ -7326,7 +7225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '腹部平扫+三期增强CT，含造影剂',
     aliases: ['腹部CT增强', '全腹CT增强'],
   },
-  {
+{
     id: 'rad_184',
     name: '盆腔CT平扫+增强',
     code: 'CT-Pelvis-PE',
@@ -7338,9 +7237,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '盆腔平扫+增强CT，含造影剂',
     aliases: ['盆腔CT增强'],
   },
-
-  // —— MRI 补充 ——
-  {
+{
     id: 'rad_185',
     name: '头颅MRI平扫+增强',
     code: 'MRI-Brain-PE',
@@ -7352,7 +7249,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '头颅MRI平扫+增强扫描，含造影剂',
     aliases: ['头颅MRI增强', '头部MRI增强'],
   },
-  {
+{
     id: 'rad_186',
     name: '海马MRI',
     code: 'MRI-Hippocampus',
@@ -7364,7 +7261,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '海马冠状位高分辨率MRI，癫痫/痴呆评估',
     aliases: ['海马磁共振', '颞叶MRI'],
   },
-  {
+{
     id: 'rad_187',
     name: '肩关节MRI',
     code: 'MRI-Shoulder',
@@ -7376,7 +7273,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '肩关节MRI平扫，肩袖损伤/盂唇损伤评估',
     aliases: ['肩关节磁共振'],
   },
-  {
+{
     id: 'rad_188',
     name: '膝关节MRI',
     code: 'MRI-Knee',
@@ -7388,7 +7285,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '膝关节MRI平扫，韧带/半月板/软骨损伤评估',
     aliases: ['膝关节磁共振'],
   },
-  {
+{
     id: 'rad_189',
     name: '腹部MRI平扫+增强',
     code: 'MRI-ABD-PE',
@@ -7400,7 +7297,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '腹部MRI平扫+增强，含造影剂',
     aliases: ['腹部MRI增强', '上腹部MRI增强'],
   },
-  {
+{
     id: 'rad_190',
     name: '盆腔MRI平扫+增强',
     code: 'MRI-Pelvis-PE',
@@ -7412,9 +7309,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '盆腔MRI平扫+增强，含造影剂',
     aliases: ['盆腔MRI增强'],
   },
-
-  // —— DR/普通放射 补充 ——
-  {
+{
     id: 'rad_191',
     name: '颈椎正侧位片',
     code: 'DR-Cervical',
@@ -7426,7 +7321,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '颈椎正位+侧位DR摄片',
     aliases: ['颈椎片', '颈椎正侧位', '颈椎X光'],
   },
-  {
+{
     id: 'rad_192',
     name: '腰椎正侧位片',
     code: 'DR-Lumbar',
@@ -7438,7 +7333,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '腰椎正位+侧位DR摄片',
     aliases: ['腰椎片', '腰椎正侧位', '腰椎X光'],
   },
-  {
+{
     id: 'rad_193',
     name: '骨盆平片',
     code: 'DR-Pelvis',
@@ -7450,7 +7345,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '骨盆正位DR摄片',
     aliases: ['骨盆片', '骨盆X光'],
   },
-  {
+{
     id: 'rad_194',
     name: '膝关节正侧位片',
     code: 'DR-Knee',
@@ -7462,7 +7357,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '膝关节正位+侧位DR摄片',
     aliases: ['膝关节片', '膝关节X光'],
   },
-  {
+{
     id: 'rad_195',
     name: '肩关节正位片',
     code: 'DR-Shoulder',
@@ -7474,7 +7369,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '肩关节正位DR摄片',
     aliases: ['肩关节片', '肩关节X光'],
   },
-  {
+{
     id: 'rad_196',
     name: '头颅正侧位片',
     code: 'DR-Skull',
@@ -7486,7 +7381,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '头颅正位+侧位DR摄片',
     aliases: ['头颅片', '头颅X光', '颅骨片'],
   },
-  {
+{
     id: 'rad_197',
     name: '食道造影',
     code: 'Esophagram',
@@ -7498,13 +7393,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     description: '食管钡餐造影检查，吞咽困难/食管病变评估',
     aliases: ['食管造影', '食道钡餐'],
   },
-
-  // ============================================================
-  // 补充：超声科（us_131 起）
-  // ============================================================
-
-  // —— 超声妇科/泌尿 补充 ——
-  {
+{
     id: 'us_131',
     name: '妇科彩超（经腹）',
     code: 'US-GYN-TA',
@@ -7516,7 +7405,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇科',
     aliases: ['妇科B超', '子宫附件彩超', '经腹妇科超声'],
   },
-  {
+{
     id: 'us_132',
     name: '妇科彩超（经阴道）',
     code: 'US-GYN-TV',
@@ -7528,7 +7417,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇科',
     aliases: ['阴超', '经阴道彩超', '阴道B超'],
   },
-  {
+{
     id: 'us_133',
     name: '双肾输尿管膀胱彩超',
     code: 'US-KUB',
@@ -7540,7 +7429,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['泌尿系彩超', '肾输尿管膀胱B超', 'KUB彩超'],
   },
-  {
+{
     id: 'us_134',
     name: '阴囊彩超',
     code: 'US-Scrotum',
@@ -7552,7 +7441,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['睾丸B超', '睾丸附睾彩超', '阴囊超声'],
   },
-  {
+{
     id: 'us_135',
     name: '颈动脉彩超',
     code: 'US-Carotid',
@@ -7564,7 +7453,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['颈动脉超声', '颈部血管彩超'],
   },
-  {
+{
     id: 'us_136',
     name: '下肢血管彩超',
     code: 'US-LowerLimb',
@@ -7576,7 +7465,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['下肢动静脉彩超', '下肢血管超声'],
   },
-  {
+{
     id: 'us_137',
     name: '体表包块彩超',
     code: 'US-Mass',
@@ -7588,7 +7477,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浅表',
     aliases: ['浅表包块彩超', '皮下包块B超'],
   },
-  {
+{
     id: 'us_138',
     name: '超声引导下穿刺活检',
     code: 'US-Biopsy',
@@ -7600,12 +7489,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['超声穿刺', 'B超引导穿刺', '超声活检'],
   },
-
-  // ============================================================
-  // 补充：核医学科（nuc_050 起）
-  // ============================================================
-
-  {
+{
     id: 'nuc_050',
     name: '全身骨扫描（ECT）',
     code: 'N-BoneScan',
@@ -7617,7 +7501,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨显像',
     aliases: ['骨扫描', 'ECT全身骨显像', '全身骨显像'],
   },
-  {
+{
     id: 'nuc_051',
     name: '甲状腺摄碘率',
     code: 'N-Thyroid-Uptake',
@@ -7629,7 +7513,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['摄碘率', '甲状腺吸碘率'],
   },
-  {
+{
     id: 'nuc_052',
     name: '甲状腺核素扫描',
     code: 'N-Thyroid-Scan',
@@ -7641,7 +7525,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['甲状腺显像', '甲状腺扫描', '甲状腺核素显像'],
   },
-  {
+{
     id: 'nuc_053',
     name: '肾动态显像（GFR测定）',
     code: 'N-Renal-GFR',
@@ -7653,7 +7537,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿',
     aliases: ['肾动态', 'GFR测定', '肾小球滤过率测定'],
   },
-  {
+{
     id: 'nuc_054',
     name: '心肌灌注显像',
     code: 'N-Myocardial-Perfusion',
@@ -7665,7 +7549,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心血管',
     aliases: ['心肌核素', '心肌显像', 'MPI'],
   },
-  {
+{
     id: 'nuc_055',
     name: 'PET-CT全身',
     code: 'N-PET-CT',
@@ -7677,13 +7561,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'PET',
     aliases: ['PETCT', '派特CT', 'PET-CT检查'],
   },
-
-  // ============================================================
-  // 补充：功能科-心电/脑电/肺功能/男科（func_089 起）
-  // ============================================================
-
-  // —— 心电 ——
-  {
+{
     id: 'func_089',
     name: '常规心电图',
     code: 'ECG-12',
@@ -7695,7 +7573,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['心电图', 'ECG', '普通心电图'],
   },
-  {
+{
     id: 'func_090',
     name: '24小时动态心电图（Holter）',
     code: 'Holter-24h',
@@ -7707,7 +7585,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['动态心电图', 'Holter', '24小时心电图'],
   },
-  {
+{
     id: 'func_091',
     name: '运动平板试验',
     code: 'TMT',
@@ -7719,7 +7597,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['平板运动试验', '运动心电图', 'TMT'],
   },
-  {
+{
     id: 'func_092',
     name: '食管心房调搏',
     code: 'TEAP',
@@ -7731,7 +7609,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['食道调搏', '经食管心房调搏', 'TEAP'],
   },
-  {
+{
     id: 'func_093',
     name: '心率变异性分析',
     code: 'HRV',
@@ -7743,9 +7621,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['HRV', '心率变异分析'],
   },
-
-  // —— 脑电 ——
-  {
+{
     id: 'func_094',
     name: '常规脑电图',
     code: 'EEG-Routine',
@@ -7757,7 +7633,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['脑电图', 'EEG', '普通脑电图'],
   },
-  {
+{
     id: 'func_095',
     name: '24小时动态脑电图',
     code: 'AEEG-24h',
@@ -7769,7 +7645,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['动态脑电图', '24小时脑电图', '脑电Holter'],
   },
-  {
+{
     id: 'func_096',
     name: '视频脑电图',
     code: 'VEEG',
@@ -7781,7 +7657,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['视频脑电', 'VEEG'],
   },
-  {
+{
     id: 'func_097',
     name: '诱发电位（VEP/BAEP/SEP）',
     code: 'EP-Combined',
@@ -7793,9 +7669,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['诱发电位', 'VEP', 'BAEP', 'SEP', '视觉诱发电位', '听觉诱发电位'],
   },
-
-  // —— 肺功能 ——
-  {
+{
     id: 'func_098',
     name: '肺功能检查（通气+弥散）',
     code: 'PFT-Diffusion',
@@ -7807,7 +7681,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['肺功能', '肺功能测定', '肺通气+弥散'],
   },
-  {
+{
     id: 'func_099',
     name: '支气管舒张试验',
     code: 'BDT',
@@ -7819,7 +7693,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['舒张试验', '支气管扩张试验', 'BDT'],
   },
-  {
+{
     id: 'func_100',
     name: '支气管激发试验',
     code: 'BPT',
@@ -7831,9 +7705,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['激发试验', '气道激发试验', 'BPT'],
   },
-
-  // —— 男科功能 ——
-  {
+{
     id: 'func_101',
     name: '阴茎硬度监测（RigiScan）',
     code: 'RigiScan',
@@ -7845,7 +7717,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '男科',
     aliases: ['RigiScan', '阴茎硬度检查', '勃起硬度监测'],
   },
-  {
+{
     id: 'func_102',
     name: '阴茎海绵体注射血管活性药物试验（ICI）',
     code: 'ICI',
@@ -7857,7 +7729,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '男科',
     aliases: ['ICI试验', '海绵体注射试验', '阴茎注射试验'],
   },
-  {
+{
     id: 'func_103',
     name: '阴茎生物感觉阈值测定',
     code: 'Penile-Biothesiometry',
@@ -7869,7 +7741,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '男科',
     aliases: ['阴茎感觉阈值', '生物震感阈测定', '阴茎敏感度检查'],
   },
-  {
+{
     id: 'func_104',
     name: '球海绵体反射潜伏期',
     code: 'BCR-Latency',
@@ -7881,13 +7753,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '男科',
     aliases: ['BCR', '球海绵体反射', '骶神经反射检查'],
   },
-
-  // ============================================================
-  // 补充：内镜中心（endo_075 起）
-  // ============================================================
-
-  // —— 消化内镜 ——
-  {
+{
     id: 'endo_075',
     name: '胃镜（普通）',
     code: 'EGD',
@@ -7899,7 +7765,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['胃镜检查', '普通胃镜', '上消化道内镜'],
   },
-  {
+{
     id: 'endo_076',
     name: '胃镜（无痛）',
     code: 'EGD-Painless',
@@ -7911,7 +7777,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['无痛胃镜', '麻醉胃镜'],
   },
-  {
+{
     id: 'endo_077',
     name: '肠镜（普通）',
     code: 'Colonoscopy',
@@ -7923,7 +7789,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['肠镜检查', '普通肠镜', '结肠镜'],
   },
-  {
+{
     id: 'endo_078',
     name: '肠镜（无痛）',
     code: 'Colon-Painless',
@@ -7935,7 +7801,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['无痛肠镜', '麻醉肠镜'],
   },
-  {
+{
     id: 'endo_079',
     name: '十二指肠镜（ERCP）',
     code: 'ERCP',
@@ -7947,7 +7813,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['ERCP', '逆行胰胆管造影', '十二指肠镜检查'],
   },
-  {
+{
     id: 'endo_080',
     name: '超声内镜（EUS）',
     code: 'EUS',
@@ -7959,7 +7825,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['EUS', '超声胃镜', '内镜超声'],
   },
-  {
+{
     id: 'endo_081',
     name: '胶囊内镜',
     code: 'Capsule-Endoscopy',
@@ -7971,9 +7837,10 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '消化内镜',
     aliases: ['胶囊胃镜', '小肠胶囊内镜'],
   },
+];
 
-  // —— 呼吸内镜 ——
-  {
+const EXAM_ITEMS_EXPANSION_P2: ExamItem[] = [
+{
     id: 'endo_082',
     name: '支气管镜（普通）',
     code: 'Bronchoscopy',
@@ -7985,7 +7852,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '呼吸内镜',
     aliases: ['支气管镜检查', '普通支气管镜', '纤支镜'],
   },
-  {
+{
     id: 'endo_083',
     name: '支气管镜（无痛）',
     code: 'Bronch-Painless',
@@ -7997,7 +7864,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '呼吸内镜',
     aliases: ['无痛支气管镜', '麻醉支气管镜'],
   },
-  {
+{
     id: 'endo_084',
     name: '胸腔镜检查',
     code: 'Thoracoscopy',
@@ -8009,9 +7876,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '呼吸内镜',
     aliases: ['内科胸腔镜', '胸腔镜'],
   },
-
-  // —— 泌尿内镜 ——
-  {
+{
     id: 'endo_085',
     name: '膀胱镜检查',
     code: 'Cystoscopy',
@@ -8023,7 +7888,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿内镜',
     aliases: ['膀胱镜', '膀胱镜检'],
   },
-  {
+{
     id: 'endo_086',
     name: '输尿管镜检查',
     code: 'Ureteroscopy',
@@ -8035,7 +7900,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿内镜',
     aliases: ['输尿管镜', '输尿管镜检'],
   },
-  {
+{
     id: 'endo_087',
     name: '经皮肾镜检查',
     code: 'PCNL',
@@ -8047,9 +7912,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿内镜',
     aliases: ['PCNL', '经皮肾镜'],
   },
-
-  // —— 其他内镜 ——
-  {
+{
     id: 'endo_088',
     name: '鼻咽镜检查',
     code: 'Nasopharyngoscopy',
@@ -8061,7 +7924,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'ENT内镜',
     aliases: ['鼻咽镜', '鼻内镜', '电子鼻咽镜'],
   },
-  {
+{
     id: 'endo_089',
     name: '喉镜检查',
     code: 'Laryngoscopy',
@@ -8073,7 +7936,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'ENT内镜',
     aliases: ['喉镜', '电子喉镜', '纤维喉镜'],
   },
-  {
+{
     id: 'endo_090',
     name: '阴道镜检查',
     code: 'Colposcopy',
@@ -8085,7 +7948,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇科内镜',
     aliases: ['阴道镜', '宫颈镜'],
   },
-  {
+{
     id: 'endo_091',
     name: '宫腔镜检查',
     code: 'Hysteroscopy',
@@ -8097,12 +7960,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇科内镜',
     aliases: ['宫腔镜', '子宫镜'],
   },
-
-  // ============================================================
-  // 补充：病理科（path_058 起）
-  // ============================================================
-
-  {
+{
     id: 'path_058',
     name: '常规病理检查（活检标本）',
     code: 'Path-Biopsy',
@@ -8114,7 +7972,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '常规病理',
     aliases: ['病理活检', '活检病理', '活检组织病理'],
   },
-  {
+{
     id: 'path_059',
     name: '常规病理检查（手术标本）',
     code: 'Path-Surgery',
@@ -8126,7 +7984,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '常规病理',
     aliases: ['手术病理', '术后病理', '大体标本病理'],
   },
-  {
+{
     id: 'path_060',
     name: '免疫组化染色',
     code: 'IHC',
@@ -8138,7 +7996,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫组化',
     aliases: ['免疫组化', 'IHC', '免疫组化单标'],
   },
-  {
+{
     id: 'path_061',
     name: '特殊染色',
     code: 'Special-Stain',
@@ -8150,7 +8008,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '特殊染色',
     aliases: ['特染', '特殊染色检查'],
   },
-  {
+{
     id: 'path_062',
     name: '分子病理检测（基因检测）',
     code: 'Mol-Path',
@@ -8162,7 +8020,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['基因检测', 'NGS检测', '分子检测', '肿瘤基因检测'],
   },
-  {
+{
     id: 'path_063',
     name: '冰冻切片检查',
     code: 'Frozen-Section',
@@ -8174,7 +8032,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '冰冻病理',
     aliases: ['术中冰冻', '冰冻病理', '快速病理'],
   },
-  {
+{
     id: 'path_064',
     name: '细胞学检查（TCT/液基）',
     code: 'TCT',
@@ -8186,7 +8044,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞学',
     aliases: ['TCT', '液基细胞学', '宫颈细胞学', '液基薄层细胞学'],
   },
-  {
+{
     id: 'path_065',
     name: 'HPV检测',
     code: 'HPV-Test',
@@ -8198,13 +8056,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['HPV', '人乳头瘤病毒检测', 'HPV检查', 'HPV分型'],
   },
-
-  // ============================================================
-  // 扩充：检验科-性激素与肾上腺（lab_590 起）
-  // ============================================================
-
-  // —— 性激素全套细项 ——
-  {
+{
     id: 'lab_590',
     name: '促卵泡生成素',
     code: 'FSH',
@@ -8217,7 +8069,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['FSH', '卵泡刺激素', '促卵泡激素', 'follitropin'],
   },
-  {
+{
     id: 'lab_591',
     name: '促黄体生成素',
     code: 'LH',
@@ -8230,7 +8082,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['LH', '黄体生成素', '促黄体激素', 'lutropin'],
   },
-  {
+{
     id: 'lab_592',
     name: '雌二醇',
     code: 'E2',
@@ -8243,7 +8095,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['E2', '雌激素', 'oestradiol', 'estradiol'],
   },
-  {
+{
     id: 'lab_593',
     name: '孕酮',
     code: 'P',
@@ -8256,7 +8108,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['P', '孕激素', '黄体酮', 'progesterone'],
   },
-  {
+{
     id: 'lab_594',
     name: '睾酮',
     code: 'T',
@@ -8269,7 +8121,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['T', '雄激素', 'testosterone', '总睾酮'],
   },
-  {
+{
     id: 'lab_595',
     name: '泌乳素',
     code: 'PRL',
@@ -8282,9 +8134,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['PRL', '催乳素', 'prolactin', '泌乳素'],
   },
-
-  // —— 性激素扩展项目 ——
-  {
+{
     id: 'lab_596',
     name: '硫酸脱氢表雄酮',
     code: 'DHEA-S',
@@ -8297,7 +8147,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['DHEA-S', '脱氢表雄酮硫酸盐', 'DHEAS', 'dehydroepiandrosterone sulfate'],
   },
-  {
+{
     id: 'lab_597',
     name: '雄烯二酮',
     code: 'AND',
@@ -8310,7 +8160,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['androstenedione', 'A2', '雄烯二酮'],
   },
-  {
+{
     id: 'lab_598',
     name: '17α-羟孕酮',
     code: '17-OHP',
@@ -8323,7 +8173,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['17-OHP', '17羟孕酮', '17-alpha-hydroxyprogesterone'],
   },
-  {
+{
     id: 'lab_599',
     name: '抑制素A',
     code: 'INH-A',
@@ -8336,7 +8186,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['inhibin A', 'INHA', '抑制素A'],
   },
-  {
+{
     id: 'lab_600',
     name: '抑制素B',
     code: 'INH-B',
@@ -8349,7 +8199,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['inhibin B', 'INHB', '抑制素B'],
   },
-  {
+{
     id: 'lab_601',
     name: '抗缪勒管激素',
     code: 'AMH',
@@ -8362,7 +8212,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['AMH', '抗缪勒氏管激素', 'anti-Müllerian hormone', '卵巢储备'],
   },
-  {
+{
     id: 'lab_602',
     name: '游离睾酮',
     code: 'FT',
@@ -8375,7 +8225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['FT', 'free testosterone', '游离T'],
   },
-  {
+{
     id: 'lab_603',
     name: '性激素结合球蛋白',
     code: 'SHBG',
@@ -8388,9 +8238,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '性激素',
     aliases: ['SHBG', 'sex hormone-binding globulin', '睾酮结合球蛋白'],
   },
-
-  // —— 生长激素与垂体 ——
-  {
+{
     id: 'lab_604',
     name: '生长激素',
     code: 'GH',
@@ -8403,7 +8251,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['GH', 'growth hormone', 'hGH', '人生长激素'],
   },
-  {
+{
     id: 'lab_605',
     name: '胰岛素样生长因子-1',
     code: 'IGF-1',
@@ -8416,7 +8264,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['IGF-1', 'IGF1', 'insulin-like growth factor 1', '类胰岛素生长因子1'],
   },
-  {
+{
     id: 'lab_606',
     name: '胰岛素样生长因子结合蛋白3',
     code: 'IGFBP-3',
@@ -8429,9 +8277,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['IGFBP-3', 'IGFBP3', 'IGF结合蛋白3'],
   },
-
-  // —— 肾上腺皮质功能 ——
-  {
+{
     id: 'lab_607',
     name: '促肾上腺皮质激素',
     code: 'ACTH',
@@ -8444,7 +8290,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['ACTH', 'adrenocorticotropic hormone', '促肾上腺皮质激素', '促皮质素'],
   },
-  {
+{
     id: 'lab_608',
     name: '皮质醇（8点）',
     code: 'COR-8AM',
@@ -8457,7 +8303,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['cortisol', '皮质醇', '8点皮质醇', '氢化可的松'],
   },
-  {
+{
     id: 'lab_609',
     name: '皮质醇（16点）',
     code: 'COR-4PM',
@@ -8470,7 +8316,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['cortisol', '皮质醇', '16点皮质醇', '下午皮质醇'],
   },
-  {
+{
     id: 'lab_610',
     name: '皮质醇（0点）',
     code: 'COR-0AM',
@@ -8483,7 +8329,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['cortisol', '皮质醇', '0点皮质醇', '午夜皮质醇'],
   },
-  {
+{
     id: 'lab_611',
     name: '尿游离皮质醇',
     code: 'UFC',
@@ -8496,7 +8342,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['UFC', 'urinary free cortisol', '24小时尿皮质醇'],
   },
-  {
+{
     id: 'lab_612',
     name: '醛固酮',
     code: 'ALD',
@@ -8509,7 +8355,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['aldosterone', 'ALD', '醛固醇'],
   },
-  {
+{
     id: 'lab_613',
     name: '肾素活性',
     code: 'PRA',
@@ -8522,7 +8368,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['PRA', 'plasma renin activity', '肾素'],
   },
-  {
+{
     id: 'lab_614',
     name: '血管紧张素II',
     code: 'AT-II',
@@ -8535,7 +8381,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['AT-II', 'angiotensin II', '血管紧张素2', 'AII'],
   },
-  {
+{
     id: 'lab_615',
     name: '醛固酮/肾素比值',
     code: 'ARR',
@@ -8548,9 +8394,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['ARR', 'aldosterone renin ratio', '醛固酮肾素比值'],
   },
-
-  // —— 肾上腺髓质/儿茶酚胺 ——
-  {
+{
     id: 'lab_616',
     name: '去甲肾上腺素',
     code: 'NE',
@@ -8563,7 +8407,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['NE', 'norepinephrine', 'noradrenaline', '正肾上腺素'],
   },
-  {
+{
     id: 'lab_617',
     name: '肾上腺素',
     code: 'E',
@@ -8576,7 +8420,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['epinephrine', 'adrenaline', 'EPI', '副肾素'],
   },
-  {
+{
     id: 'lab_618',
     name: '多巴胺',
     code: 'DA',
@@ -8589,7 +8433,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['DA', 'dopamine', '3-羟酪胺'],
   },
-  {
+{
     id: 'lab_619',
     name: '香草扁桃酸',
     code: 'VMA',
@@ -8602,7 +8446,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['VMA', 'vanillylmandelic acid', '香草基杏仁酸', '尿VMA'],
   },
-  {
+{
     id: 'lab_620',
     name: '甲氧基肾上腺素',
     code: 'MN',
@@ -8615,7 +8459,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['MN', 'metanephrine', '变肾上腺素', '甲氧基肾上腺素'],
   },
-  {
+{
     id: 'lab_621',
     name: '甲氧基去甲肾上腺素',
     code: 'NMN',
@@ -8628,9 +8472,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肾上腺',
     aliases: ['NMN', 'normetanephrine', '去甲变肾上腺素', 'normetanephrine'],
   },
-
-  // —— 骨代谢 ——
-  {
+{
     id: 'lab_622',
     name: '骨钙素',
     code: 'OC',
@@ -8643,7 +8485,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['OC', 'osteocalcin', '骨钙蛋白', 'BGP'],
   },
-  {
+{
     id: 'lab_623',
     name: 'β-胶原降解产物',
     code: 'β-CTX',
@@ -8656,7 +8498,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['β-CTX', 'beta-CTX', 'CTX', 'I型胶原交联C端肽', '胶原降解产物'],
   },
-  {
+{
     id: 'lab_624',
     name: '总I型胶原氨基端延长肽',
     code: 'PINP',
@@ -8669,7 +8511,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['PINP', 'P1NP', 'I型前胶原N端肽', 'procollagen type I N-terminal propeptide'],
   },
-  {
+{
     id: 'lab_625',
     name: '25-羟维生素D',
     code: '25-OH-VD',
@@ -8682,7 +8524,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['25-OH-D', '25羟维生素D', 'vitamin D', 'VD', '25-hydroxyvitamin D'],
   },
-  {
+{
     id: 'lab_626',
     name: '甲状旁腺激素',
     code: 'PTH',
@@ -8695,7 +8537,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['PTH', 'parathyroid hormone', '甲状旁腺素', '全段甲状旁腺激素', 'iPTH'],
   },
-  {
+{
     id: 'lab_627',
     name: '降钙素',
     code: 'CT',
@@ -8708,11 +8550,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '骨代谢',
     aliases: ['CT', 'calcitonin', '降钙素原' /*注意：PCT才是降钙素原*/, 'thyrocalcitonin'],
   },
-
-  // ============================================================
-  // 扩充：检验科-甲状腺功能细项（lab_628 起）
-  // ============================================================
-  {
+{
     id: 'lab_628',
     name: '促甲状腺激素',
     code: 'TSH',
@@ -8725,7 +8563,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TSH', 'thyrotropin', '促甲状腺素', '甲状腺刺激激素'],
   },
-  {
+{
     id: 'lab_629',
     name: '游离三碘甲状腺原氨酸',
     code: 'FT3',
@@ -8738,7 +8576,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['FT3', 'free T3', '游离T3', '游离三碘甲腺原氨酸'],
   },
-  {
+{
     id: 'lab_630',
     name: '游离甲状腺素',
     code: 'FT4',
@@ -8751,7 +8589,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['FT4', 'free T4', '游离T4', '游离甲状腺素'],
   },
-  {
+{
     id: 'lab_631',
     name: '总三碘甲状腺原氨酸',
     code: 'TT3',
@@ -8764,7 +8602,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TT3', 'total T3', '总T3', '三碘甲状腺原氨酸'],
   },
-  {
+{
     id: 'lab_632',
     name: '总甲状腺素',
     code: 'TT4',
@@ -8777,7 +8615,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TT4', 'total T4', '总T4', '甲状腺素', 'thyroxine'],
   },
-  {
+{
     id: 'lab_633',
     name: '甲状腺球蛋白抗体',
     code: 'TgAb',
@@ -8790,7 +8628,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TGAb', 'thyroglobulin antibody', '抗甲状腺球蛋白抗体', '甲状腺球蛋白抗体'],
   },
-  {
+{
     id: 'lab_634',
     name: '甲状腺过氧化物酶抗体',
     code: 'TPOAb',
@@ -8803,7 +8641,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TPOAb', 'TPO-Ab', '抗甲状腺过氧化物酶抗体', 'microsomal antibody', '微粒体抗体'],
   },
-  {
+{
     id: 'lab_635',
     name: '促甲状腺素受体抗体',
     code: 'TRAb',
@@ -8816,7 +8654,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TRAb', 'TSI', 'TSH receptor antibody', '促甲状腺激素受体抗体', 'TSH受体抗体'],
   },
-  {
+{
     id: 'lab_636',
     name: '甲状腺球蛋白',
     code: 'Tg',
@@ -8829,7 +8667,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['TG', 'thyroglobulin', '甲状腺球蛋白'],
   },
-  {
+{
     id: 'lab_637',
     name: '反三碘甲状腺原氨酸',
     code: 'rT3',
@@ -8842,11 +8680,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '甲状腺',
     aliases: ['rT3', 'reverse T3', '反T3', 'reverse triiodothyronine'],
   },
-
-  // ============================================================
-  // 扩充：检验科-肿瘤标志物细项（lab_638 起）
-  // ============================================================
-  {
+{
     id: 'lab_638',
     name: '甲胎蛋白',
     code: 'AFP',
@@ -8859,7 +8693,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['AFP', 'alpha-fetoprotein', '甲种胎儿球蛋白', '胎甲球'],
   },
-  {
+{
     id: 'lab_639',
     name: '癌胚抗原',
     code: 'CEA',
@@ -8872,7 +8706,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CEA', 'carcinoembryonic antigen', '癌胚抗原'],
   },
-  {
+{
     id: 'lab_640',
     name: '糖类抗原125',
     code: 'CA125',
@@ -8885,7 +8719,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA125', 'CA-125', '癌抗原125', 'carbohydrate antigen 125'],
   },
-  {
+{
     id: 'lab_641',
     name: '糖类抗原19-9',
     code: 'CA199',
@@ -8898,7 +8732,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA19-9', 'CA199', '癌抗原19-9', 'carbohydrate antigen 19-9'],
   },
-  {
+{
     id: 'lab_642',
     name: '糖类抗原15-3',
     code: 'CA153',
@@ -8911,7 +8745,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA15-3', 'CA153', '癌抗原15-3', 'carbohydrate antigen 15-3'],
   },
-  {
+{
     id: 'lab_643',
     name: '糖类抗原72-4',
     code: 'CA724',
@@ -8924,7 +8758,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA72-4', 'CA724', '癌抗原72-4', 'carbohydrate antigen 72-4'],
   },
-  {
+{
     id: 'lab_644',
     name: '糖类抗原242',
     code: 'CA242',
@@ -8937,7 +8771,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA242', '癌抗原242', 'carbohydrate antigen 242'],
   },
-  {
+{
     id: 'lab_645',
     name: '糖类抗原50',
     code: 'CA50',
@@ -8950,7 +8784,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA50', '癌抗原50', 'carbohydrate antigen 50'],
   },
-  {
+{
     id: 'lab_646',
     name: '鳞状细胞癌抗原',
     code: 'SCC',
@@ -8963,7 +8797,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['SCC', 'SCC-Ag', 'squamous cell carcinoma antigen', '鳞癌抗原'],
   },
-  {
+{
     id: 'lab_647',
     name: '神经元特异性烯醇化酶',
     code: 'NSE',
@@ -8976,7 +8810,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['NSE', 'neuron-specific enolase', '神经特异性烯醇化酶'],
   },
-  {
+{
     id: 'lab_648',
     name: '细胞角蛋白19片段',
     code: 'CYFRA21-1',
@@ -8989,7 +8823,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CYFRA21-1', 'CYFRA21', 'CK19片段', 'cytokeratin 19 fragment'],
   },
-  {
+{
     id: 'lab_649',
     name: '胃泌素释放肽前体',
     code: 'ProGRP',
@@ -9002,7 +8836,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['ProGRP', 'pro-gastrin-releasing peptide', '胃泌素释放肽前体'],
   },
-  {
+{
     id: 'lab_650',
     name: '总前列腺特异性抗原',
     code: 'tPSA',
@@ -9015,7 +8849,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['PSA', 'tPSA', 'total PSA', '前列腺特异性抗原', 'prostate specific antigen'],
   },
-  {
+{
     id: 'lab_651',
     name: '游离前列腺特异性抗原',
     code: 'fPSA',
@@ -9028,7 +8862,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['fPSA', 'free PSA', '游离PSA'],
   },
-  {
+{
     id: 'lab_652',
     name: '游离/总PSA比值',
     code: 'f/t PSA',
@@ -9041,7 +8875,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['f/t PSA', 'fPSA/tPSA', '游离总PSA比值'],
   },
-  {
+{
     id: 'lab_653',
     name: '人绒毛膜促性腺激素β亚基',
     code: 'β-HCG',
@@ -9054,7 +8888,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['β-HCG', 'beta-HCG', 'HCG', '人绒毛膜促性腺激素', '绒毛膜促性腺激素'],
   },
-  {
+{
     id: 'lab_654',
     name: '胸苷激酶1',
     code: 'TK1',
@@ -9067,7 +8901,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['TK1', 'thymidine kinase 1', '胸腺嘧啶核苷激酶1'],
   },
-  {
+{
     id: 'lab_655',
     name: '人附睾蛋白4',
     code: 'HE4',
@@ -9080,7 +8914,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['HE4', 'human epididymis protein 4', '附睾分泌蛋白4'],
   },
-  {
+{
     id: 'lab_656',
     name: '糖类抗原130',
     code: 'CA130',
@@ -9093,11 +8927,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肿瘤标志物',
     aliases: ['CA130', '癌抗原130', 'carbohydrate antigen 130'],
   },
-
-  // ============================================================
-  // 扩充：检验科-心肌损伤标志物（lab_657 起）
-  // ============================================================
-  {
+{
     id: 'lab_657',
     name: '高敏肌钙蛋白I',
     code: 'hs-cTnI',
@@ -9110,7 +8940,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['cTnI', 'hs-cTnI', 'cardiac troponin I', '肌钙蛋白I', '心肌肌钙蛋白I'],
   },
-  {
+{
     id: 'lab_658',
     name: '高敏肌钙蛋白T',
     code: 'hs-cTnT',
@@ -9123,7 +8953,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['cTnT', 'hs-cTnT', 'cardiac troponin T', '肌钙蛋白T', '心肌肌钙蛋白T'],
   },
-  {
+{
     id: 'lab_659',
     name: '肌酸激酶同工酶质量',
     code: 'CK-MB mass',
@@ -9136,7 +8966,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['CK-MB', 'CKMB质量', 'creatine kinase MB mass', '肌酸激酶同工酶'],
   },
-  {
+{
     id: 'lab_660',
     name: '肌红蛋白',
     code: 'Myo',
@@ -9149,7 +8979,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['Myo', 'myoglobin', 'Mb', '肌红蛋白'],
   },
-  {
+{
     id: 'lab_661',
     name: '缺血修饰白蛋白',
     code: 'IMA',
@@ -9162,7 +8992,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['IMA', 'ischemia modified albumin', '缺血修饰白蛋白'],
   },
-  {
+{
     id: 'lab_662',
     name: '心型脂肪酸结合蛋白',
     code: 'H-FABP',
@@ -9175,7 +9005,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['H-FABP', 'heart-type fatty acid-binding protein', '心脏脂肪酸结合蛋白'],
   },
-  {
+{
     id: 'lab_663',
     name: 'B型利钠肽',
     code: 'BNP',
@@ -9188,7 +9018,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['BNP', 'B-type natriuretic peptide', '脑钠肽', 'B型钠尿肽'],
   },
-  {
+{
     id: 'lab_664',
     name: 'N末端B型利钠肽原',
     code: 'NT-proBNP',
@@ -9201,11 +9031,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心肌标志物',
     aliases: ['NT-proBNP', 'N末端脑钠肽前体', 'N-terminal pro-BNP', '氨基末端B型利钠肽前体'],
   },
-
-  // ============================================================
-  // 扩充：检验科-凝血功能细项（lab_665 起）
-  // ============================================================
-  {
+{
     id: 'lab_665',
     name: '凝血酶原时间',
     code: 'PT',
@@ -9218,7 +9044,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['PT', 'prothrombin time', '凝血酶原时间', '凝血酶元时间'],
   },
-  {
+{
     id: 'lab_666',
     name: '活化部分凝血活酶时间',
     code: 'APTT',
@@ -9231,7 +9057,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['APTT', 'activated partial thromboplastin time', '部分凝血活酶时间'],
   },
-  {
+{
     id: 'lab_667',
     name: '凝血酶时间',
     code: 'TT',
@@ -9244,7 +9070,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['TT', 'thrombin time', '凝血酶时间'],
   },
-  {
+{
     id: 'lab_668',
     name: '纤维蛋白原',
     code: 'FIB',
@@ -9257,7 +9083,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['FIB', 'Fbg', 'fibrinogen', '纤维蛋白原'],
   },
-  {
+{
     id: 'lab_669',
     name: '国际标准化比值',
     code: 'INR',
@@ -9270,7 +9096,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['INR', 'international normalized ratio', '国际标准化比率'],
   },
-  {
+{
     id: 'lab_670',
     name: 'D-二聚体',
     code: 'D-Dimer',
@@ -9283,7 +9109,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['D-D', 'D二聚体', 'DD', 'D-dimer'],
   },
-  {
+{
     id: 'lab_671',
     name: '纤维蛋白降解产物',
     code: 'FDP',
@@ -9296,7 +9122,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['FDP', 'fibrin degradation products', '纤维蛋白降解产物'],
   },
-  {
+{
     id: 'lab_672',
     name: '凝血因子VIII活性',
     code: 'FⅧ:C',
@@ -9309,7 +9135,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['VIII因子', '因子8', 'F8', '血友病甲因子'],
   },
-  {
+{
     id: 'lab_673',
     name: '凝血因子IX活性',
     code: 'FⅨ:C',
@@ -9322,7 +9148,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['IX因子', '因子9', 'F9', '血友病乙因子'],
   },
-  {
+{
     id: 'lab_674',
     name: '凝血因子XI活性',
     code: 'FⅪ:C',
@@ -9335,7 +9161,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['XI因子', '因子11', 'F11'],
   },
-  {
+{
     id: 'lab_675',
     name: '凝血因子XII活性',
     code: 'FⅫ:C',
@@ -9348,7 +9174,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['XII因子', '因子12', 'F12', 'Hageman因子'],
   },
-  {
+{
     id: 'lab_676',
     name: '抗凝血酶III',
     code: 'AT-III',
@@ -9361,7 +9187,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['AT-III', 'AT3', 'antithrombin III', '抗凝血酶3'],
   },
-  {
+{
     id: 'lab_677',
     name: '蛋白C活性',
     code: 'PC',
@@ -9374,7 +9200,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['PC', 'protein C', '蛋白C', 'PC活性'],
   },
-  {
+{
     id: 'lab_678',
     name: '蛋白S活性',
     code: 'PS',
@@ -9387,7 +9213,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['PS', 'protein S', '蛋白S'],
   },
-  {
+{
     id: 'lab_679',
     name: '狼疮抗凝物',
     code: 'LAC',
@@ -9400,7 +9226,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['LA', 'LAC', 'lupus anticoagulant', '狼疮抗凝物', '狼疮抗凝抗体'],
   },
-  {
+{
     id: 'lab_680',
     name: '纤溶酶原活性',
     code: 'PLG',
@@ -9413,7 +9239,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['PLG', 'plasminogen', '纤溶酶原'],
   },
-  {
+{
     id: 'lab_681',
     name: '纤溶酶原激活物抑制物-1',
     code: 'PAI-1',
@@ -9426,11 +9252,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '凝血',
     aliases: ['PAI-1', 'plasminogen activator inhibitor 1', '纤溶酶原激活物抑制物'],
   },
-
-  // ============================================================
-  // 扩充：检验科-感染/炎症指标（lab_682 起）
-  // ============================================================
-  {
+{
     id: 'lab_682',
     name: '超敏C反应蛋白',
     code: 'hs-CRP',
@@ -9443,7 +9265,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['hsCRP', 'hs-CRP', 'high-sensitivity CRP', '高敏C反应蛋白', '超敏CRP'],
   },
-  {
+{
     id: 'lab_683',
     name: '降钙素原',
     code: 'PCT',
@@ -9456,7 +9278,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['PCT', 'procalcitonin', '降钙素原', '前降钙素'],
   },
-  {
+{
     id: 'lab_684',
     name: '红细胞沉降率',
     code: 'ESR',
@@ -9469,7 +9291,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['ESR', 'erythrocyte sedimentation rate', '血沉', '血沉率'],
   },
-  {
+{
     id: 'lab_685',
     name: '白细胞介素6',
     code: 'IL-6',
@@ -9482,7 +9304,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['IL-6', 'IL6', 'interleukin-6', '白介素6'],
   },
-  {
+{
     id: 'lab_686',
     name: '白细胞介素8',
     code: 'IL-8',
@@ -9495,7 +9317,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['IL-8', 'IL8', 'interleukin-8', '白介素8'],
   },
-  {
+{
     id: 'lab_687',
     name: '肿瘤坏死因子α',
     code: 'TNF-α',
@@ -9508,7 +9330,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['TNF-α', 'TNFa', 'tumor necrosis factor-alpha', '肿瘤坏死因子', 'TNF'],
   },
-  {
+{
     id: 'lab_688',
     name: '内毒素',
     code: 'LPS',
@@ -9521,7 +9343,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['LPS', 'endotoxin', '细菌内毒素', '脂多糖'],
   },
-  {
+{
     id: 'lab_689',
     name: '血清淀粉样蛋白A',
     code: 'SAA',
@@ -9534,7 +9356,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '炎症',
     aliases: ['SAA', 'serum amyloid A', '淀粉样蛋白A', '血清淀粉样蛋白'],
   },
-  {
+{
     id: 'lab_690',
     name: '降钙素',
     code: 'CT-hormone',
@@ -9547,11 +9369,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '内分泌',
     aliases: ['calcitonin', '降钙素', '甲状腺髓样癌标志物'],
   },
-
-  // ============================================================
-  // 扩充：检验科-自身免疫与自身抗体（lab_691 起）
-  // ============================================================
-  {
+{
     id: 'lab_691',
     name: '抗核抗体谱',
     code: 'ANA谱',
@@ -9564,7 +9382,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['ANA', 'antinuclear antibody', '抗核抗体', '抗核抗体谱'],
   },
-  {
+{
     id: 'lab_692',
     name: '抗双链DNA抗体',
     code: '抗ds-DNA',
@@ -9577,7 +9395,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗dsDNA', 'ds-DNA抗体', 'anti-double stranded DNA', '抗脱氧核糖核酸抗体'],
   },
-  {
+{
     id: 'lab_693',
     name: '抗Sm抗体',
     code: '抗Sm',
@@ -9590,7 +9408,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['anti-Sm', 'Sm抗体', '抗Smith抗体'],
   },
-  {
+{
     id: 'lab_694',
     name: '抗U1RNP抗体',
     code: '抗U1RNP',
@@ -9603,7 +9421,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗RNP', 'U1RNP', '抗核糖核蛋白抗体', 'anti-RNP'],
   },
-  {
+{
     id: 'lab_695',
     name: '抗SSA/Ro60抗体',
     code: '抗SSA',
@@ -9616,7 +9434,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗Ro', 'SSA抗体', 'anti-SSA', '抗干燥综合征A抗体'],
   },
-  {
+{
     id: 'lab_696',
     name: '抗SSB/La抗体',
     code: '抗SSB',
@@ -9629,7 +9447,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗La', 'SSB抗体', 'anti-SSB', '抗干燥综合征B抗体'],
   },
-  {
+{
     id: 'lab_697',
     name: '抗Scl-70抗体',
     code: '抗Scl-70',
@@ -9642,7 +9460,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗拓扑异构酶I', 'Scl-70', 'anti-Scl-70', 'anti-topoisomerase I'],
   },
-  {
+{
     id: 'lab_698',
     name: '抗Jo-1抗体',
     code: '抗Jo-1',
@@ -9655,7 +9473,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['Jo-1抗体', 'anti-Jo-1', '抗组氨酰tRNA合成酶抗体'],
   },
-  {
+{
     id: 'lab_699',
     name: '抗核糖体P蛋白抗体',
     code: '抗rRNP',
@@ -9668,7 +9486,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗核糖体P', 'rRNP', 'anti-ribosomal P protein', '抗核糖体磷蛋白'],
   },
-  {
+{
     id: 'lab_700',
     name: '抗中性粒细胞胞浆抗体c-ANCA',
     code: 'c-ANCA',
@@ -9681,7 +9499,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['cANCA', '胞浆型ANCA', '抗中性粒细胞胞浆抗体', 'ANCA'],
   },
-  {
+{
     id: 'lab_701',
     name: '抗中性粒细胞胞浆抗体p-ANCA',
     code: 'p-ANCA',
@@ -9694,7 +9512,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['pANCA', '核周型ANCA', '抗中性粒细胞胞浆抗体', 'ANCA'],
   },
-  {
+{
     id: 'lab_702',
     name: '抗蛋白酶3抗体',
     code: 'PR3-ANCA',
@@ -9707,7 +9525,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['PR3', 'anti-PR3', '抗蛋白酶3', 'proteinase 3抗体'],
   },
-  {
+{
     id: 'lab_703',
     name: '抗髓过氧化物酶抗体',
     code: 'MPO-ANCA',
@@ -9720,7 +9538,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['MPO', 'anti-MPO', '抗髓过氧化物酶', 'myeloperoxidase抗体'],
   },
-  {
+{
     id: 'lab_704',
     name: '抗心磷脂抗体',
     code: 'ACL',
@@ -9733,7 +9551,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['ACA', 'ACL', 'anticardiolipin antibody', '抗心磷脂'],
   },
-  {
+{
     id: 'lab_705',
     name: '抗β2糖蛋白1抗体',
     code: '抗β2-GP1',
@@ -9746,7 +9564,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗β2糖蛋白', 'β2-GP1', 'anti-beta2-glycoprotein 1', '抗β2GP1'],
   },
-  {
+{
     id: 'lab_706',
     name: '抗环瓜氨酸肽抗体',
     code: '抗CCP',
@@ -9759,7 +9577,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['CCP抗体', 'anti-CCP', '抗环瓜氨酸多肽', '抗环瓜氨酸肽'],
   },
-  {
+{
     id: 'lab_707',
     name: '抗角蛋白抗体',
     code: 'AKA',
@@ -9772,7 +9590,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['AKA', 'antikeratin antibody', '抗角蛋白'],
   },
-  {
+{
     id: 'lab_708',
     name: '抗核周因子',
     code: 'APF',
@@ -9785,7 +9603,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['APF', 'antiperinuclear factor', '抗核周因子抗体'],
   },
-  {
+{
     id: 'lab_709',
     name: '抗线粒体抗体',
     code: 'AMA',
@@ -9798,7 +9616,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['AMA', 'antimitochondrial antibody', '抗线粒体'],
   },
-  {
+{
     id: 'lab_710',
     name: '抗平滑肌抗体',
     code: 'ASMA',
@@ -9811,7 +9629,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['ASMA', 'SMA', 'anti-smooth muscle antibody', '抗平滑肌'],
   },
-  {
+{
     id: 'lab_711',
     name: '抗胃壁细胞抗体',
     code: 'APCA',
@@ -9824,11 +9642,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '自身免疫',
     aliases: ['抗壁细胞抗体', 'PCA', 'anti-parietal cell antibody', '胃壁细胞抗体'],
   },
-
-  // ============================================================
-  // 扩充：检验科-感染性疾病/病毒抗体（lab_712 起）
-  // ============================================================
-  {
+{
     id: 'lab_712',
     name: '乙肝表面抗原',
     code: 'HBsAg',
@@ -9841,7 +9655,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['乙肝表面抗原', '澳抗', 'HBsAg', 'hepatitis B surface antigen'],
   },
-  {
+{
     id: 'lab_713',
     name: '乙肝表面抗体',
     code: 'HBsAb',
@@ -9854,7 +9668,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HBs', 'HBsAb', '乙肝表面抗体', 'anti-HBs'],
   },
-  {
+{
     id: 'lab_714',
     name: '乙肝e抗原',
     code: 'HBeAg',
@@ -9867,7 +9681,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['HBeAg', '乙肝e抗原', 'hepatitis B e antigen'],
   },
-  {
+{
     id: 'lab_715',
     name: '乙肝e抗体',
     code: 'HBeAb',
@@ -9880,7 +9694,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HBe', 'HBeAb', '乙肝e抗体', 'anti-HBe'],
   },
-  {
+{
     id: 'lab_716',
     name: '乙肝核心抗体',
     code: 'HBcAb',
@@ -9893,7 +9707,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HBc', 'HBcAb', '乙肝核心抗体', 'anti-HBc'],
   },
-  {
+{
     id: 'lab_717',
     name: '丙肝抗体',
     code: 'HCV-Ab',
@@ -9906,7 +9720,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HCV', 'HCV抗体', '丙肝抗体', 'anti-HCV', 'hepatitis C antibody'],
   },
-  {
+{
     id: 'lab_718',
     name: '甲肝抗体IgM',
     code: 'HAV-IgM',
@@ -9919,7 +9733,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HAV-IgM', '甲肝IgM', 'HAV-IgM', '甲型肝炎抗体'],
   },
-  {
+{
     id: 'lab_719',
     name: '戊肝抗体IgM',
     code: 'HEV-IgM',
@@ -9932,7 +9746,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['抗HEV-IgM', '戊肝IgM', 'HEV-IgM', '戊型肝炎抗体'],
   },
-  {
+{
     id: 'lab_720',
     name: '梅毒螺旋体抗体',
     code: 'TP-Ab',
@@ -9945,7 +9759,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['梅毒抗体', 'TP抗体', 'TPPA', 'TPHA', 'syphilis antibody', 'anti-treponema pallidum'],
   },
-  {
+{
     id: 'lab_721',
     name: '艾滋病抗体',
     code: 'HIV-Ab',
@@ -9958,7 +9772,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['HIV抗体', '抗HIV', '艾滋抗体', 'HIV', 'human immunodeficiency virus'],
   },
-  {
+{
     id: 'lab_722',
     name: '结核抗体',
     code: 'TB-Ab',
@@ -9971,7 +9785,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['TB抗体', '抗结核抗体', 'tuberculosis antibody', '结核菌抗体'],
   },
-  {
+{
     id: 'lab_723',
     name: '结核感染T细胞检测',
     code: 'T-SPOT',
@@ -9984,7 +9798,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['T-SPOT.TB', 'TSPOT', '结核T细胞检测', 'γ-干扰素释放试验', 'IGRA'],
   },
-  {
+{
     id: 'lab_724',
     name: '巨细胞病毒IgM',
     code: 'CMV-IgM',
@@ -9997,7 +9811,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['CMV-IgM', '巨细胞病毒抗体IgM', 'cytomegalovirus IgM'],
   },
-  {
+{
     id: 'lab_725',
     name: '巨细胞病毒IgG',
     code: 'CMV-IgG',
@@ -10010,7 +9824,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['CMV-IgG', '巨细胞病毒抗体IgG', 'cytomegalovirus IgG'],
   },
-  {
+{
     id: 'lab_726',
     name: 'EB病毒衣壳抗原IgM',
     code: 'EB-VCA-IgM',
@@ -10023,7 +9837,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['EB病毒VCA-IgM', 'VCA-IgM', 'EBV VCA IgM', 'EB病毒壳抗原IgM'],
   },
-  {
+{
     id: 'lab_727',
     name: 'EB病毒衣壳抗原IgG',
     code: 'EB-VCA-IgG',
@@ -10036,7 +9850,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['EB病毒VCA-IgG', 'VCA-IgG', 'EBV VCA IgG'],
   },
-  {
+{
     id: 'lab_728',
     name: 'EB病毒早期抗原IgA',
     code: 'EB-EA-IgA',
@@ -10049,7 +9863,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['EB病毒EA-IgA', 'EA-IgA', 'EBV EA IgA', 'EB病毒早期抗原抗体'],
   },
-  {
+{
     id: 'lab_729',
     name: '风疹病毒IgM',
     code: 'RV-IgM',
@@ -10062,7 +9876,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['风疹IgM', 'RV-IgM', 'rubella IgM', '德国麻疹抗体'],
   },
-  {
+{
     id: 'lab_730',
     name: '弓形虫IgM',
     code: 'TOX-IgM',
@@ -10075,7 +9889,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['TOX-IgM', '弓形虫抗体IgM', 'toxoplasma IgM', '弓形体IgM'],
   },
-  {
+{
     id: 'lab_731',
     name: '单纯疱疹病毒I/II型IgM',
     code: 'HSV-IgM',
@@ -10088,7 +9902,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['HSV-IgM', '疱疹病毒IgM', 'herpes simplex virus IgM'],
   },
-  {
+{
     id: 'lab_732',
     name: '弓形虫IgG',
     code: 'TOX-IgG',
@@ -10101,7 +9915,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['TOX-IgG', '弓形虫抗体IgG', 'toxoplasma IgG', '弓形体IgG'],
   },
-  {
+{
     id: 'lab_733',
     name: '风疹病毒IgG',
     code: 'RV-IgG',
@@ -10114,11 +9928,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '感染免疫',
     aliases: ['风疹IgG', 'RV-IgG', 'rubella IgG'],
   },
-
-  // ============================================================
-  // 扩充：检验科-贫血/溶血相关（lab_734 起）
-  // ============================================================
-  {
+{
     id: 'lab_734',
     name: '血清铁',
     code: 'Fe',
@@ -10131,7 +9941,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['Fe', 'serum iron', 'SI', '血清铁'],
   },
-  {
+{
     id: 'lab_735',
     name: '总铁结合力',
     code: 'TIBC',
@@ -10144,7 +9954,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['TIBC', 'total iron binding capacity', '总铁结合力'],
   },
-  {
+{
     id: 'lab_736',
     name: '转铁蛋白饱和度',
     code: 'TS',
@@ -10157,7 +9967,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['TS', 'transferrin saturation', '铁饱和度'],
   },
-  {
+{
     id: 'lab_737',
     name: '叶酸',
     code: 'FA',
@@ -10170,7 +9980,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['FA', 'folate', 'folic acid', '维生素B9', '叶酸测定'],
   },
-  {
+{
     id: 'lab_738',
     name: '维生素B12',
     code: 'VB12',
@@ -10183,7 +9993,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['VitB12', 'VB12', 'vitamin B12', '钴胺素', '氰钴胺'],
   },
-  {
+{
     id: 'lab_739',
     name: '网织红细胞计数',
     code: 'RET',
@@ -10196,7 +10006,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['RET', 'reticulocyte', '网红', '网织红计数'],
   },
-  {
+{
     id: 'lab_740',
     name: '直接抗人球蛋白试验',
     code: 'DAT',
@@ -10209,7 +10019,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['DAT', '直接Coombs', 'direct Coombs test', '直接库姆斯试验'],
   },
-  {
+{
     id: 'lab_741',
     name: '间接抗人球蛋白试验',
     code: 'IAT',
@@ -10222,7 +10032,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['IAT', '间接Coombs', 'indirect Coombs test', '间接库姆斯试验'],
   },
-  {
+{
     id: 'lab_742',
     name: '血红蛋白电泳',
     code: 'Hb电泳',
@@ -10235,7 +10045,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['Hb电泳', 'hemoglobin electrophoresis', '血红蛋白电泳', '地贫筛查'],
   },
-  {
+{
     id: 'lab_743',
     name: '葡萄糖-6-磷酸脱氢酶活性',
     code: 'G6PD',
@@ -10248,11 +10058,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '贫血',
     aliases: ['G6PD', '葡萄糖6磷酸脱氢酶', '蚕豆病筛查', 'G6PD缺乏症'],
   },
-
-  // ============================================================
-  // 扩充：检验科-体液/特殊检验细项（lab_744 起）
-  // ============================================================
-  {
+{
     id: 'lab_744',
     name: '脑脊液常规',
     code: 'CSF-RT',
@@ -10265,7 +10071,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['CSF常规', '脑脊液检查', '腰穿常规'],
   },
-  {
+{
     id: 'lab_745',
     name: '脑脊液蛋白定量',
     code: 'CSF-TP',
@@ -10278,7 +10084,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['CSF蛋白', '脑脊液蛋白定量'],
   },
-  {
+{
     id: 'lab_746',
     name: '脑脊液葡萄糖',
     code: 'CSF-Glu',
@@ -10291,7 +10097,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['CSF糖', '脑脊液糖', '脑脊液葡萄糖'],
   },
-  {
+{
     id: 'lab_747',
     name: '脑脊液氯化物',
     code: 'CSF-Cl',
@@ -10304,7 +10110,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['CSF氯', '脑脊液氯', '脑脊液氯化物'],
   },
-  {
+{
     id: 'lab_748',
     name: '脑脊液寡克隆区带',
     code: 'CSF-OCB',
@@ -10317,7 +10123,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑脊液',
     aliases: ['OCB', '寡克隆带', 'oligoclonal bands', '寡克隆区带'],
   },
-  {
+{
     id: 'lab_749',
     name: '胸水常规',
     code: 'Pleural-RT',
@@ -10330,7 +10136,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浆膜腔积液',
     aliases: ['胸腔积液常规', '胸水乳糜定性', '胸水检查'],
   },
-  {
+{
     id: 'lab_750',
     name: '胸水生化',
     code: 'Pleural-Bio',
@@ -10343,7 +10149,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浆膜腔积液',
     aliases: ['胸腔积液生化', '胸水生化全套'],
   },
-  {
+{
     id: 'lab_751',
     name: '腹水常规',
     code: 'Ascites-RT',
@@ -10356,7 +10162,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浆膜腔积液',
     aliases: ['腹腔积液常规', '腹水检查'],
   },
-  {
+{
     id: 'lab_752',
     name: '腹水生化',
     code: 'Ascites-Bio',
@@ -10369,7 +10175,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浆膜腔积液',
     aliases: ['腹腔积液生化'],
   },
-  {
+{
     id: 'lab_753',
     name: '精液常规',
     code: 'Semen-RT',
@@ -10382,7 +10188,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生殖',
     aliases: ['精液检查', '精子常规', '精液分析', '精子质量'],
   },
-  {
+{
     id: 'lab_754',
     name: '精子形态分析',
     code: 'Sperm-Morph',
@@ -10395,7 +10201,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生殖',
     aliases: ['精子形态', '精子形态学检查', 'sperm morphology'],
   },
-  {
+{
     id: 'lab_755',
     name: '前列腺液常规',
     code: 'EPS-RT',
@@ -10408,7 +10214,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生殖',
     aliases: ['前列腺液检查', 'EPS常规', '前列腺液常规'],
   },
-  {
+{
     id: 'lab_756',
     name: '白带常规',
     code: 'Vaginal-RT',
@@ -10421,7 +10227,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生殖',
     aliases: ['阴道分泌物常规', '妇科白带检查', '白带检查'],
   },
-  {
+{
     id: 'lab_757',
     name: '尿微量白蛋白',
     code: 'mAlb',
@@ -10434,7 +10240,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '尿液',
     aliases: ['MAU', 'mAlb', 'microalbumin', '尿微量白蛋白', '尿微量蛋白'],
   },
-  {
+{
     id: 'lab_758',
     name: '尿α1微球蛋白',
     code: 'α1-MG',
@@ -10447,7 +10253,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '尿液',
     aliases: ['α1-MG', 'a1-MG', '尿α1微球蛋白', 'alpha1-microglobulin'],
   },
-  {
+{
     id: 'lab_759',
     name: '便隐血（转铁蛋白法）',
     code: 'OB-TF',
@@ -10460,11 +10266,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '粪便',
     aliases: ['转铁蛋白法便潜血', '便隐血转铁蛋白', '大便隐血转铁蛋白'],
   },
-
-  // ============================================================
-  // 扩充：检验科-血常规细项（lab_760 起，便于搜索单项目）
-  // ============================================================
-  {
+{
     id: 'lab_760',
     name: '白细胞计数',
     code: 'WBC',
@@ -10477,7 +10279,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['WBC', 'white blood cell', '白血球', '白细胞'],
   },
-  {
+{
     id: 'lab_761',
     name: '中性粒细胞百分比',
     code: 'NEUT%',
@@ -10490,7 +10292,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['NEUT%', '中性粒百分比', '中性粒细胞比例', '中性粒细胞百分率'],
   },
-  {
+{
     id: 'lab_762',
     name: '中性粒细胞绝对值',
     code: 'NEUT#',
@@ -10503,7 +10305,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['NEUT#', '中性粒绝对值', '中性粒细胞计数'],
   },
-  {
+{
     id: 'lab_763',
     name: '淋巴细胞百分比',
     code: 'LYMPH%',
@@ -10516,7 +10318,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['LYMPH%', '淋巴百分比', '淋巴细胞比例', '淋巴细胞百分率'],
   },
-  {
+{
     id: 'lab_764',
     name: '淋巴细胞绝对值',
     code: 'LYMPH#',
@@ -10529,7 +10331,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['LYMPH#', '淋巴绝对值', '淋巴细胞计数'],
   },
-  {
+{
     id: 'lab_765',
     name: '单核细胞百分比',
     code: 'MONO%',
@@ -10542,7 +10344,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MONO%', '单核百分比', '单核细胞比例'],
   },
-  {
+{
     id: 'lab_766',
     name: '单核细胞绝对值',
     code: 'MONO#',
@@ -10555,7 +10357,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MONO#', '单核绝对值', '单核细胞计数'],
   },
-  {
+{
     id: 'lab_767',
     name: '嗜酸性粒细胞百分比',
     code: 'EO%',
@@ -10568,7 +10370,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['EO%', '嗜酸百分比', '嗜酸性粒细胞比例', '嗜酸细胞百分率'],
   },
-  {
+{
     id: 'lab_768',
     name: '嗜酸性粒细胞绝对值',
     code: 'EO#',
@@ -10581,7 +10383,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['EO#', '嗜酸绝对值', '嗜酸性粒细胞计数'],
   },
-  {
+{
     id: 'lab_769',
     name: '嗜碱性粒细胞百分比',
     code: 'BASO%',
@@ -10594,7 +10396,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['BASO%', '嗜碱百分比', '嗜碱性粒细胞比例'],
   },
-  {
+{
     id: 'lab_770',
     name: '嗜碱性粒细胞绝对值',
     code: 'BASO#',
@@ -10607,7 +10409,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['BASO#', '嗜碱绝对值', '嗜碱性粒细胞计数'],
   },
-  {
+{
     id: 'lab_771',
     name: '红细胞计数',
     code: 'RBC',
@@ -10620,7 +10422,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['RBC', 'red blood cell', '红血球', '红细胞'],
   },
-  {
+{
     id: 'lab_772',
     name: '血红蛋白',
     code: 'HGB',
@@ -10633,7 +10435,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['HGB', 'Hb', 'hemoglobin', '血色素', '血红蛋白'],
   },
-  {
+{
     id: 'lab_773',
     name: '红细胞压积',
     code: 'HCT',
@@ -10646,7 +10448,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['HCT', 'hematocrit', '红细胞比积', '红细胞压积', '血球压积'],
   },
-  {
+{
     id: 'lab_774',
     name: '平均红细胞体积',
     code: 'MCV',
@@ -10659,7 +10461,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MCV', 'mean corpuscular volume', '红细胞平均体积'],
   },
-  {
+{
     id: 'lab_775',
     name: '平均红细胞血红蛋白量',
     code: 'MCH',
@@ -10672,7 +10474,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MCH', 'mean corpuscular hemoglobin', '红细胞平均血红蛋白'],
   },
-  {
+{
     id: 'lab_776',
     name: '平均红细胞血红蛋白浓度',
     code: 'MCHC',
@@ -10685,7 +10487,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MCHC', '红细胞平均血红蛋白浓度'],
   },
-  {
+{
     id: 'lab_777',
     name: '红细胞分布宽度CV',
     code: 'RDW-CV',
@@ -10698,7 +10500,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['RDW-CV', '红细胞分布宽度变异系数', '红细胞体积分布宽度'],
   },
-  {
+{
     id: 'lab_778',
     name: '红细胞分布宽度SD',
     code: 'RDW-SD',
@@ -10711,7 +10513,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['RDW-SD', '红细胞分布宽度标准差'],
   },
-  {
+{
     id: 'lab_779',
     name: '血小板计数',
     code: 'PLT',
@@ -10724,7 +10526,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['PLT', 'platelet', '血小板'],
   },
-  {
+{
     id: 'lab_780',
     name: '平均血小板体积',
     code: 'MPV',
@@ -10737,7 +10539,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['MPV', 'mean platelet volume', '血小板平均体积'],
   },
-  {
+{
     id: 'lab_781',
     name: '血小板压积',
     code: 'PCT-blood',
@@ -10750,7 +10552,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['PCT', '血小板比积', '血小板压积'],
   },
-  {
+{
     id: 'lab_782',
     name: '血小板分布宽度',
     code: 'PDW',
@@ -10763,7 +10565,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['PDW', 'platelet distribution width', '血小板分布宽度'],
   },
-  {
+{
     id: 'lab_783',
     name: '网织红细胞百分比',
     code: 'RET%',
@@ -10776,7 +10578,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['网红百分比', '网织红百分率', 'RET%'],
   },
-  {
+{
     id: 'lab_784',
     name: '未成熟粒细胞',
     code: 'IG',
@@ -10789,7 +10591,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['IG', 'immature granulocyte', '幼稚粒细胞'],
   },
-  {
+{
     id: 'lab_785',
     name: '有核红细胞',
     code: 'NRBC',
@@ -10802,11 +10604,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血液',
     aliases: ['NRBC', 'nucleated red blood cell', '有核红细胞'],
   },
-
-  // ============================================================
-  // 扩充：检验科-生化补全细项（lab_786 起）
-  // ============================================================
-  {
+{
     id: 'lab_786',
     name: '总蛋白',
     code: 'TP',
@@ -10819,7 +10617,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['TP', 'total protein', '血清总蛋白'],
   },
-  {
+{
     id: 'lab_787',
     name: '白蛋白',
     code: 'ALB',
@@ -10832,7 +10630,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ALB', 'albumin', '血清白蛋白'],
   },
-  {
+{
     id: 'lab_788',
     name: '球蛋白',
     code: 'GLB',
@@ -10845,7 +10643,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['GLB', 'globulin', '血清球蛋白'],
   },
-  {
+{
     id: 'lab_789',
     name: '白球比',
     code: 'A/G',
@@ -10858,7 +10656,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['A/G', 'A/G比值', '白蛋白球蛋白比'],
   },
-  {
+{
     id: 'lab_790',
     name: '谷丙转氨酶',
     code: 'ALT',
@@ -10871,7 +10669,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ALT', 'GPT', '谷丙', '丙氨酸氨基转移酶', 'alanine aminotransferase'],
   },
-  {
+{
     id: 'lab_791',
     name: '谷草转氨酶',
     code: 'AST',
@@ -10884,7 +10682,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['AST', 'GOT', '谷草', '天门冬氨酸氨基转移酶', 'aspartate aminotransferase'],
   },
-  {
+{
     id: 'lab_792',
     name: '碱性磷酸酶',
     code: 'ALP',
@@ -10897,7 +10695,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ALP', 'AKP', 'alkaline phosphatase', '碱性磷酸酶'],
   },
-  {
+{
     id: 'lab_793',
     name: 'γ-谷氨酰转肽酶',
     code: 'GGT',
@@ -10910,7 +10708,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['GGT', 'γ-GT', 'gamma-GT', '谷氨酰转肽酶', '谷氨酰转移酶'],
   },
-  {
+{
     id: 'lab_794',
     name: '总胆红素',
     code: 'TBIL',
@@ -10923,7 +10721,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['TBIL', 'total bilirubin', '总胆红质', '总胆'],
   },
-  {
+{
     id: 'lab_795',
     name: '直接胆红素',
     code: 'DBIL',
@@ -10936,7 +10734,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['DBIL', 'direct bilirubin', '结合胆红素', '直胆'],
   },
-  {
+{
     id: 'lab_796',
     name: '间接胆红素',
     code: 'IBIL',
@@ -10949,7 +10747,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['IBIL', 'indirect bilirubin', '未结合胆红素', '间胆'],
   },
-  {
+{
     id: 'lab_797',
     name: '尿素',
     code: 'Urea',
@@ -10962,7 +10760,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Urea', 'BUN', 'blood urea nitrogen', '尿素氮', '血尿素'],
   },
-  {
+{
     id: 'lab_798',
     name: '肌酐',
     code: 'Cr',
@@ -10975,7 +10773,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Cr', 'creatinine', '血肌酐', '血清肌酐'],
   },
-  {
+{
     id: 'lab_799',
     name: '葡萄糖',
     code: 'GLU',
@@ -10988,7 +10786,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['GLU', 'glucose', '血糖', '空腹血糖', 'FBG'],
   },
-  {
+{
     id: 'lab_800',
     name: '总胆固醇',
     code: 'TC',
@@ -11001,7 +10799,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['TC', 'total cholesterol', '总胆醇', '胆固醇总量'],
   },
-  {
+{
     id: 'lab_801',
     name: '甘油三酯',
     code: 'TG',
@@ -11014,7 +10812,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['TG', 'triglyceride', '三酰甘油', '甘油三脂'],
   },
-  {
+{
     id: 'lab_802',
     name: '高密度脂蛋白胆固醇',
     code: 'HDL-C',
@@ -11027,7 +10825,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['HDL-C', 'HDL', '高密度脂蛋白', 'high-density lipoprotein', '好胆固醇'],
   },
-  {
+{
     id: 'lab_803',
     name: '低密度脂蛋白胆固醇',
     code: 'LDL-C',
@@ -11040,7 +10838,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['LDL-C', 'LDL', '低密度脂蛋白', 'low-density lipoprotein', '坏胆固醇'],
   },
-  {
+{
     id: 'lab_804',
     name: '载脂蛋白A1',
     code: 'ApoA1',
@@ -11053,7 +10851,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ApoA1', 'apolipoprotein A1', '载脂蛋白AⅠ'],
   },
-  {
+{
     id: 'lab_805',
     name: '载脂蛋白B',
     code: 'ApoB',
@@ -11066,7 +10864,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ApoB', 'apolipoprotein B', '载脂蛋白B'],
   },
-  {
+{
     id: 'lab_806',
     name: '同型半胱氨酸',
     code: 'Hcy',
@@ -11079,7 +10877,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Hcy', 'homocysteine', '血同型半胱氨酸', '同型半胱胺酸'],
   },
-  {
+{
     id: 'lab_807',
     name: '乳酸脱氢酶',
     code: 'LDH',
@@ -11092,7 +10890,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['LDH', 'LD', 'lactate dehydrogenase', '乳酸脱氢酶'],
   },
-  {
+{
     id: 'lab_808',
     name: '肌酸激酶',
     code: 'CK',
@@ -11105,7 +10903,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['CK', 'creatine kinase', '肌酸磷酸激酶', 'CPK'],
   },
-  {
+{
     id: 'lab_809',
     name: '肌酸激酶同工酶MB',
     code: 'CK-MB',
@@ -11118,7 +10916,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['CKMB', 'CK-MB', 'creatine kinase MB', '肌酸激酶同工酶'],
   },
-  {
+{
     id: 'lab_810',
     name: '钾',
     code: 'K',
@@ -11131,7 +10929,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['K', 'potassium', '血钾', '血清钾'],
   },
-  {
+{
     id: 'lab_811',
     name: '钠',
     code: 'Na',
@@ -11144,7 +10942,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Na', 'sodium', '血钠', '血清钠'],
   },
-  {
+{
     id: 'lab_812',
     name: '氯',
     code: 'Cl',
@@ -11157,7 +10955,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Cl', 'chloride', '血氯', '血清氯'],
   },
-  {
+{
     id: 'lab_813',
     name: '钙',
     code: 'Ca',
@@ -11170,7 +10968,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Ca', 'calcium', '血钙', '血清钙', '总钙'],
   },
-  {
+{
     id: 'lab_814',
     name: '磷',
     code: 'P',
@@ -11183,7 +10981,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['P', 'phosphorus', '血磷', '血清磷', '无机磷'],
   },
-  {
+{
     id: 'lab_815',
     name: '镁',
     code: 'Mg',
@@ -11196,7 +10994,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['Mg', 'magnesium', '血镁', '血清镁'],
   },
-  {
+{
     id: 'lab_816',
     name: '胆碱酯酶',
     code: 'CHE',
@@ -11209,7 +11007,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['CHE', 'cholinesterase', '假性胆碱酯酶', 'PChE'],
   },
-  {
+{
     id: 'lab_817',
     name: 'α-羟丁酸脱氢酶',
     code: 'α-HBDH',
@@ -11222,7 +11020,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['α-HBDH', 'HBDH', 'alpha-hydroxybutyrate dehydrogenase', '羟丁酸脱氢酶'],
   },
-  {
+{
     id: 'lab_818',
     name: '腺苷脱氨酶',
     code: 'ADA',
@@ -11235,7 +11033,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['ADA', 'adenosine deaminase', '腺苷脱氨酶'],
   },
-  {
+{
     id: 'lab_819',
     name: '亮氨酸氨基肽酶',
     code: 'LAP',
@@ -11248,7 +11046,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['LAP', 'leucine aminopeptidase', '亮氨酸氨肽酶'],
   },
-  {
+{
     id: 'lab_820',
     name: '胃蛋白酶原I',
     code: 'PGI',
@@ -11261,7 +11059,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['PG-I', 'PG1', 'pepsinogen I', '胃蛋白酶原1'],
   },
-  {
+{
     id: 'lab_821',
     name: '胃蛋白酶原II',
     code: 'PGII',
@@ -11274,7 +11072,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['PG-II', 'PG2', 'pepsinogen II', '胃蛋白酶原2'],
   },
-  {
+{
     id: 'lab_822',
     name: '胃泌素17',
     code: 'G-17',
@@ -11287,7 +11085,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['G17', 'G-17', 'gastrin-17', '血清胃泌素17'],
   },
-  {
+{
     id: 'lab_823',
     name: '胱抑素C',
     code: 'Cys-C',
@@ -11300,7 +11098,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['CysC', 'cystatin C', '胱抑素C', '半胱氨酸蛋白酶抑制剂C'],
   },
-  {
+{
     id: 'lab_824',
     name: 'β2微球蛋白',
     code: 'β2-MG',
@@ -11313,7 +11111,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['β2-MG', 'B2M', 'beta2-microglobulin', 'β2微球蛋白'],
   },
-  {
+{
     id: 'lab_825',
     name: '视黄醇结合蛋白',
     code: 'RBP',
@@ -11326,7 +11124,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['RBP', 'retinol-binding protein', '视黄醇结合蛋白'],
   },
-  {
+{
     id: 'lab_826',
     name: 'β-N-乙酰氨基葡萄糖苷酶',
     code: 'NAG',
@@ -11339,11 +11137,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '生化',
     aliases: ['NAG酶', 'NAG', 'N-乙酰-β-D-氨基葡萄糖苷酶', '尿NAG'],
   },
-
-  // ============================================================
-  // 扩充：放射科-骨龄与补充项目（rad_198 起）
-  // ============================================================
-  {
+{
     id: 'rad_198',
     name: '骨龄测定',
     code: 'Bone-Age',
@@ -11355,7 +11149,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['骨龄检测', '骨龄评估', '骨龄测定', 'Greulich-Pyle', '骨龄片', '左手骨龄', '骨龄检查'],
   },
-  {
+{
     id: 'rad_199',
     name: '下颌骨全景片',
     code: 'Panorama',
@@ -11367,7 +11161,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['口腔全景片', '全景片', '曲面断层片', '牙科全景'],
   },
-  {
+{
     id: 'rad_200',
     name: '颞下颌关节张闭口位',
     code: 'TMJ-open-close',
@@ -11379,7 +11173,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['TMJ片', '颞颌关节片', '下颌关节片'],
   },
-  {
+{
     id: 'rad_201',
     name: '腮腺造影',
     code: 'Parotid-Sialography',
@@ -11391,7 +11185,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['腮腺管造影', '涎腺造影'],
   },
-  {
+{
     id: 'rad_202',
     name: '泪道造影',
     code: 'Dacryocystography',
@@ -11403,7 +11197,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['泪囊造影', '泪小管造影'],
   },
-  {
+{
     id: 'rad_203',
     name: '眼眶正侧位片',
     code: 'Orbit-AP-lat',
@@ -11415,7 +11209,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['眼眶片', '眼眶平片'],
   },
-  {
+{
     id: 'rad_204',
     name: '视神经孔位片',
     code: 'Optic-foramen',
@@ -11427,7 +11221,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['视神经孔片', 'Rhees位'],
   },
-  {
+{
     id: 'rad_205',
     name: '胸部透视',
     code: 'Chest-fluoro',
@@ -11439,7 +11233,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '透视',
     aliases: ['胸透', '胸部透视', '透视'],
   },
-  {
+{
     id: 'rad_206',
     name: '食管钡餐造影',
     code: 'Esophagram',
@@ -11451,7 +11245,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['食道钡餐', '钡餐', '食管造影', '吞钡'],
   },
-  {
+{
     id: 'rad_207',
     name: '上消化道造影',
     code: 'UGI',
@@ -11463,7 +11257,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['上消造影', '上消化道钡餐', '胃十二指肠造影', 'UGI'],
   },
-  {
+{
     id: 'rad_208',
     name: '小肠造影',
     code: 'SBFT',
@@ -11475,7 +11269,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['小肠钡餐', '全消化道造影', 'SBFT'],
   },
-  {
+{
     id: 'rad_209',
     name: '钡剂灌肠造影',
     code: 'BE',
@@ -11487,7 +11281,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['钡灌肠', '结肠造影', '下消化道造影', 'BE'],
   },
-  {
+{
     id: 'rad_210',
     name: '排粪造影',
     code: 'Defecography',
@@ -11499,7 +11293,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['排便造影', '直肠排粪造影'],
   },
-  {
+{
     id: 'rad_211',
     name: '静脉肾盂造影',
     code: 'IVP',
@@ -11511,7 +11305,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['IVP', 'IVU', '静脉尿路造影', '肾盂造影'],
   },
-  {
+{
     id: 'rad_212',
     name: '逆行肾盂造影',
     code: 'RPG',
@@ -11523,7 +11317,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['RPG', '逆行尿路造影'],
   },
-  {
+{
     id: 'rad_213',
     name: '膀胱造影',
     code: 'Cystography',
@@ -11535,7 +11329,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['膀胱造影术', '膀胱逆行造影'],
   },
-  {
+{
     id: 'rad_214',
     name: '尿道造影',
     code: 'Urethrography',
@@ -11547,7 +11341,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['逆行尿道造影'],
   },
-  {
+{
     id: 'rad_215',
     name: '输精管造影',
     code: 'Vasography',
@@ -11559,7 +11353,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['精道造影', '输精管造影'],
   },
-  {
+{
     id: 'rad_216',
     name: '子宫输卵管造影',
     code: 'HSG',
@@ -11571,7 +11365,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['HSG', '输卵管造影', '子宫造影', 'hysterosalpingography'],
   },
-  {
+{
     id: 'rad_217',
     name: '乳腺钼靶',
     code: 'Mammography',
@@ -11583,7 +11377,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '钼靶',
     aliases: ['钼靶', '乳腺X线', 'mammogram', '乳腺钼靶摄影'],
   },
-  {
+{
     id: 'rad_218',
     name: '乳腺导管造影',
     code: 'Galactography',
@@ -11595,7 +11389,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '钼靶',
     aliases: ['乳管造影', '乳腺导管造影'],
   },
-  {
+{
     id: 'rad_219',
     name: '乳腺定位钢丝植入',
     code: 'Breast-localization',
@@ -11607,7 +11401,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '钼靶',
     aliases: ['乳腺定位', '钼靶定位', '术前定位钢丝'],
   },
-  {
+{
     id: 'rad_220',
     name: '肩关节造影',
     code: 'Shoulder-Arthrography',
@@ -11619,7 +11413,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['肩袖造影', '盂肱关节造影'],
   },
-  {
+{
     id: 'rad_221',
     name: '腕关节造影',
     code: 'Wrist-Arthrography',
@@ -11631,7 +11425,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['腕关节造影', 'TFCC造影'],
   },
-  {
+{
     id: 'rad_222',
     name: '膝关节造影',
     code: 'Knee-Arthrography',
@@ -11643,7 +11437,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['膝造影', '关节造影'],
   },
-  {
+{
     id: 'rad_223',
     name: '椎动脉造影',
     code: 'VA-angio',
@@ -11655,7 +11449,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管造影',
     aliases: ['椎动脉DSA', 'VA造影'],
   },
-  {
+{
     id: 'rad_224',
     name: '支气管碘油造影',
     code: 'Bronchography',
@@ -11667,7 +11461,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['支气管造影'],
   },
-  {
+{
     id: 'rad_225',
     name: '脊髓造影',
     code: 'Myelography',
@@ -11679,7 +11473,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['椎管造影', '脊髓碘造影', 'myelogram'],
   },
-  {
+{
     id: 'rad_226',
     name: '瘘管造影',
     code: 'Fistulography',
@@ -11691,7 +11485,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '造影',
     aliases: ['窦道造影', '瘘管造影术'],
   },
-  {
+{
     id: 'rad_227',
     name: '足跟骨轴位片',
     code: 'Calcaneus-axial',
@@ -11703,7 +11497,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['跟骨轴位', '足跟片'],
   },
-  {
+{
     id: 'rad_228',
     name: '籽骨轴位片',
     code: 'Sesamoid-axial',
@@ -11715,7 +11509,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['籽骨片'],
   },
-  {
+{
     id: 'rad_229',
     name: '颅底位片',
     code: 'Skull-base',
@@ -11727,7 +11521,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['颅底片', '颏顶位'],
   },
-  {
+{
     id: 'rad_230',
     name: '乳突许氏位',
     code: 'Schuller',
@@ -11739,7 +11533,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['Schuller位', '乳突侧斜位'],
   },
-  {
+{
     id: 'rad_231',
     name: '乳突梅氏位',
     code: 'Mayer',
@@ -11751,7 +11545,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['Mayer位', '岩骨轴位'],
   },
-  {
+{
     id: 'rad_232',
     name: '内听道经眶位',
     code: 'IAC-transorbital',
@@ -11763,7 +11557,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['内听道片', '内耳道片'],
   },
-  {
+{
     id: 'rad_233',
     name: '茎突X线片',
     code: 'Styloid',
@@ -11775,7 +11569,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['茎突片', '茎突过长片'],
   },
-  {
+{
     id: 'rad_234',
     name: '颈椎张口位',
     code: 'Cervical-open-mouth',
@@ -11787,7 +11581,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['张口位', '寰枢关节位', '齿突位'],
   },
-  {
+{
     id: 'rad_235',
     name: '颈椎斜位',
     code: 'Cervical-oblique',
@@ -11799,7 +11593,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['颈椎双斜位', '颈椎斜位片'],
   },
-  {
+{
     id: 'rad_236',
     name: '胸椎正侧位片',
     code: 'T-spine-AP-lat',
@@ -11811,7 +11605,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['胸椎片', '胸椎正侧位'],
   },
-  {
+{
     id: 'rad_237',
     name: '腰椎斜位片',
     code: 'L-spine-oblique',
@@ -11823,7 +11617,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['腰椎双斜位', '峡部裂位'],
   },
-  {
+{
     id: 'rad_238',
     name: '骶髂关节正位片',
     code: 'SI-joint-AP',
@@ -11835,7 +11629,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['骶髂关节片', 'SI关节片'],
   },
-  {
+{
     id: 'rad_239',
     name: '尾骨侧位片',
     code: 'Coccyx-lat',
@@ -11847,7 +11641,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['尾骨片', '尾椎片'],
   },
-  {
+{
     id: 'rad_240',
     name: '耻骨联合正位片',
     code: 'Pubic-symphysis',
@@ -11859,7 +11653,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['耻骨片', '耻骨联合片'],
   },
-  {
+{
     id: 'rad_241',
     name: '骨盆入口出口位',
     code: 'Pelvis-inlet-outlet',
@@ -11871,7 +11665,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['骨盆入口位', '骨盆出口位'],
   },
-  {
+{
     id: 'rad_242',
     name: '髋臼Judet位',
     code: 'Judet-oblique',
@@ -11883,11 +11677,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'DR',
     aliases: ['Judet位', '髋臼斜位'],
   },
-
-  // ============================================================
-  // 扩充：功能科-心电/脑电/肺功能/肌电图（func_105 起）
-  // ============================================================
-  {
+{
     id: 'func_105',
     name: '常规心电图',
     code: 'ECG-12',
@@ -11899,7 +11689,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['心电图', 'ECG', 'EKG', '常规心电图', '十二导联心电图'],
   },
-  {
+{
     id: 'func_106',
     name: '24小时动态心电图',
     code: 'Holter',
@@ -11911,7 +11701,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['Holter', '动态心电图', 'Holter心电图', '24小时Holter', '动态心电'],
   },
-  {
+{
     id: 'func_107',
     name: '运动平板试验',
     code: 'Treadmill',
@@ -11923,7 +11713,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['运动平板', '平板运动试验', '运动心电图', 'treadmill test', 'Bruce方案'],
   },
-  {
+{
     id: 'func_108',
     name: '食管心房调搏',
     code: 'TEAP',
@@ -11935,7 +11725,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['食道调搏', '食管调搏', 'TEAP', '经食管心电生理'],
   },
-  {
+{
     id: 'func_109',
     name: '心向量图',
     code: 'VCG',
@@ -11947,7 +11737,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['VCG', 'vectorcardiogram', '心电向量图'],
   },
-  {
+{
     id: 'func_110',
     name: '心室晚电位',
     code: 'VLP',
@@ -11959,7 +11749,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['VLP', 'ventricular late potential', '晚电位'],
   },
-  {
+{
     id: 'func_111',
     name: '心率变异性分析',
     code: 'HRV',
@@ -11971,7 +11761,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心电图',
     aliases: ['HRV', 'heart rate variability', '心率变异分析'],
   },
-  {
+{
     id: 'func_112',
     name: '常规脑电图',
     code: 'EEG-R',
@@ -11983,7 +11773,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑电图',
     aliases: ['EEG', '脑电图', '常规脑电图', '脑电'],
   },
-  {
+{
     id: 'func_113',
     name: '24小时动态脑电图',
     code: 'AEEG',
@@ -11995,7 +11785,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑电图',
     aliases: ['动态脑电图', '24小时脑电', 'AEEG', '动态EEG', '长程脑电'],
   },
-  {
+{
     id: 'func_114',
     name: '视频脑电图',
     code: 'VEEG',
@@ -12007,7 +11797,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '脑电图',
     aliases: ['VEEG', 'video EEG', '视频脑电', '长程视频脑电'],
   },
-  {
+{
     id: 'func_115',
     name: '睡眠多导图',
     code: 'PSG',
@@ -12019,7 +11809,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '睡眠监测',
     aliases: ['PSG', '多导睡眠监测', 'polysomnography', '睡眠监测', '睡眠呼吸监测'],
   },
-  {
+{
     id: 'func_116',
     name: '便携式睡眠监测',
     code: 'Portable-PSG',
@@ -12031,7 +11821,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '睡眠监测',
     aliases: ['便携式睡眠监测', '居家睡眠监测', '睡眠呼吸初筛'],
   },
-  {
+{
     id: 'func_117',
     name: '多次小睡潜伏试验',
     code: 'MSLT',
@@ -12043,7 +11833,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '睡眠监测',
     aliases: ['MSLT', '多次睡眠潜伏期试验', '小睡试验'],
   },
-  {
+{
     id: 'func_118',
     name: '肺通气功能',
     code: 'PFT-V',
@@ -12055,7 +11845,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['肺功能', '肺通气功能', '肺活量', 'PFT', '肺功能检查'],
   },
-  {
+{
     id: 'func_119',
     name: '肺弥散功能',
     code: 'DLCO',
@@ -12067,7 +11857,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['DLCO', '弥散功能', '肺弥散量', '一氧化碳弥散'],
   },
-  {
+{
     id: 'func_120',
     name: '支气管舒张试验',
     code: 'BDT',
@@ -12079,7 +11869,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['舒张试验', '支气管舒张', 'BDT', 'bronchodilator test'],
   },
-  {
+{
     id: 'func_121',
     name: '支气管激发试验',
     code: 'BPT',
@@ -12091,7 +11881,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['激发试验', '支气管激发', 'BPT', 'methacholine challenge'],
   },
-  {
+{
     id: 'func_122',
     name: '残气测定',
     code: 'RV',
@@ -12103,7 +11893,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['RV', '残气量', '残气功能', '残气测定'],
   },
-  {
+{
     id: 'func_123',
     name: '动脉血气分析',
     code: 'ABG',
@@ -12115,7 +11905,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['ABG', '血气分析', '动脉血气', 'blood gas'],
   },
-  {
+{
     id: 'func_124',
     name: '肌电图',
     code: 'EMG',
@@ -12127,7 +11917,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['EMG', '肌电图检查', '针极肌电图', 'electromyography'],
   },
-  {
+{
     id: 'func_125',
     name: '神经传导速度',
     code: 'NCV',
@@ -12139,7 +11929,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['NCV', '神经传导', '神经传导速度测定', 'MCV+SCV'],
   },
-  {
+{
     id: 'func_126',
     name: 'F波和H反射',
     code: 'F-wave+H-reflex',
@@ -12151,7 +11941,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['F波', 'H反射', 'F波测定', 'H反射测定'],
   },
-  {
+{
     id: 'func_127',
     name: '视觉诱发电位',
     code: 'VEP',
@@ -12163,7 +11953,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '诱发电位',
     aliases: ['VEP', '视觉诱发电位', 'visual evoked potential'],
   },
-  {
+{
     id: 'func_128',
     name: '脑干听觉诱发电位',
     code: 'BAEP',
@@ -12175,7 +11965,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '诱发电位',
     aliases: ['BAEP', 'ABR', '听性脑干反应', '脑干诱发电位'],
   },
-  {
+{
     id: 'func_129',
     name: '体感诱发电位',
     code: 'SEP',
@@ -12187,7 +11977,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '诱发电位',
     aliases: ['SEP', '体感诱发电位', 'somatosensory evoked potential'],
   },
-  {
+{
     id: 'func_130',
     name: '运动诱发电位',
     code: 'MEP',
@@ -12199,7 +11989,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '诱发电位',
     aliases: ['MEP', '运动诱发电位', 'motor evoked potential', '经颅磁刺激'],
   },
-  {
+{
     id: 'func_131',
     name: '事件相关电位P300',
     code: 'P300',
@@ -12211,7 +12001,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '诱发电位',
     aliases: ['P300', '事件相关电位', 'ERP', '认知电位'],
   },
-  {
+{
     id: 'func_132',
     name: '眼震电图',
     code: 'ENG',
@@ -12223,7 +12013,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '前庭功能',
     aliases: ['ENG', '前庭功能', '眼震图', 'electronystagmography', '前庭功能检查'],
   },
-  {
+{
     id: 'func_133',
     name: '视频头脉冲试验',
     code: 'vHIT',
@@ -12235,7 +12025,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '前庭功能',
     aliases: ['vHIT', '头脉冲试验', '视频头脉冲', '前庭眼反射'],
   },
-  {
+{
     id: 'func_134',
     name: '直立倾斜试验',
     code: 'HUTT',
@@ -12247,7 +12037,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心血管',
     aliases: ['倾斜试验', '直立倾斜', 'HUTT', 'head-up tilt test', '晕厥检查'],
   },
-  {
+{
     id: 'func_135',
     name: '声导抗测试',
     code: 'Immittance',
@@ -12259,7 +12049,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '听力学',
     aliases: ['鼓室图', '声阻抗', '声导抗', 'tympanometry', '中耳功能'],
   },
-  {
+{
     id: 'func_136',
     name: '耳声发射',
     code: 'OAE',
@@ -12271,7 +12061,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '听力学',
     aliases: ['OAE', 'otoacoustic emission', '耳声发射检查'],
   },
-  {
+{
     id: 'func_137',
     name: '言语测听',
     code: 'Speech-audiometry',
@@ -12283,7 +12073,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '听力学',
     aliases: ['言语听力', '言语测听', '语言测听'],
   },
-  {
+{
     id: 'func_138',
     name: '眼底照相',
     code: 'Fundus-photo',
@@ -12295,7 +12085,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼科',
     aliases: ['眼底像', '眼底检查', '眼底照相'],
   },
-  {
+{
     id: 'func_139',
     name: '眼底荧光血管造影',
     code: 'FFA',
@@ -12307,7 +12097,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼科',
     aliases: ['FFA', '荧光造影', '眼底荧光造影', 'fluorescein angiography'],
   },
-  {
+{
     id: 'func_140',
     name: '吲哚菁绿脉络膜造影',
     code: 'ICGA',
@@ -12319,7 +12109,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼科',
     aliases: ['ICG', 'ICGA', '脉络膜造影', 'indocyanine green angiography'],
   },
-  {
+{
     id: 'func_141',
     name: '光学相干断层扫描',
     code: 'OCT',
@@ -12331,7 +12121,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼科',
     aliases: ['OCT', '光学相干断层扫描', 'oct检查', '黄斑OCT'],
   },
-  {
+{
     id: 'func_142',
     name: '视网膜电图',
     code: 'ERG',
@@ -12343,7 +12133,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼科',
     aliases: ['ERG', '视网膜电图', 'electroretinography'],
   },
-  {
+{
     id: 'func_143',
     name: '肺气道阻力测定',
     code: 'Raw',
@@ -12355,7 +12145,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['气道阻力', 'Raw', 'resistance'],
   },
-  {
+{
     id: 'func_144',
     name: '呼出气一氧化氮',
     code: 'FeNO',
@@ -12367,7 +12157,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肺功能',
     aliases: ['FeNO', '呼出气NO', 'eNO', 'fractional exhaled nitric oxide'],
   },
-  {
+{
     id: 'func_145',
     name: '重复神经刺激试验',
     code: 'RNS',
@@ -12379,7 +12169,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['RNS', '重复神经刺激', '重频刺激', 'repetitive nerve stimulation'],
   },
-  {
+{
     id: 'func_146',
     name: '单纤维肌电图',
     code: 'SFEMG',
@@ -12391,11 +12181,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '神经电生理',
     aliases: ['单纤维肌电', 'SFEMG', 'single fiber EMG'],
   },
-
-  // ============================================================
-  // 扩充：超声科补充细项（us_139 起）
-  // ============================================================
-  {
+{
     id: 'us_139',
     name: '甲状腺超声造影',
     code: 'US-CEUS-thyroid',
@@ -12407,7 +12193,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浅表',
     aliases: ['甲状腺造影', 'CEUS', '超声造影', '甲状腺超声增强'],
   },
-  {
+{
     id: 'us_140',
     name: '乳腺超声造影',
     code: 'US-CEUS-breast',
@@ -12419,7 +12205,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '乳腺',
     aliases: ['乳腺造影', '乳腺超声增强'],
   },
-  {
+{
     id: 'us_141',
     name: '肝脏超声造影',
     code: 'US-CEUS-liver',
@@ -12431,7 +12217,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '腹部',
     aliases: ['肝造影', '肝脏超声造影', '肝脏造影'],
   },
-  {
+{
     id: 'us_142',
     name: '肾脏超声造影',
     code: 'US-CEUS-kidney',
@@ -12443,7 +12229,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '腹部',
     aliases: ['肾造影', '肾脏超声造影'],
   },
-  {
+{
     id: 'us_143',
     name: '超声弹性成像（甲状腺）',
     code: 'SWE-thyroid',
@@ -12455,7 +12241,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浅表',
     aliases: ['甲状腺弹性成像', 'SWE', '剪切波弹性', '超声弹性'],
   },
-  {
+{
     id: 'us_144',
     name: '超声弹性成像（乳腺）',
     code: 'SWE-breast',
@@ -12467,7 +12253,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '乳腺',
     aliases: ['乳腺弹性成像', 'SWE', '乳腺弹性超声'],
   },
-  {
+{
     id: 'us_145',
     name: '超声弹性成像（肝脏）',
     code: 'FibroScan',
@@ -12479,7 +12265,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '腹部',
     aliases: ['FibroScan', '肝弹', '肝脏弹性成像', '肝硬度', '肝纤维化扫描'],
   },
-  {
+{
     id: 'us_146',
     name: '经食道超声心动图',
     code: 'TEE',
@@ -12491,7 +12277,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心脏',
     aliases: ['TEE', '经食道心脏彩超', '食管超声心动图', '经食道超声'],
   },
-  {
+{
     id: 'us_147',
     name: '超声心动图负荷试验',
     code: 'Stress-echo',
@@ -12503,7 +12289,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心脏',
     aliases: ['负荷超声', '运动负荷心脏彩超', 'stress echo'],
   },
-  {
+{
     id: 'us_148',
     name: '右心声学造影',
     code: 'Right-heart-contrast',
@@ -12515,7 +12301,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '心脏',
     aliases: ['右心声学造影', '发泡试验', '右心造影', 'PFO造影'],
   },
-  {
+{
     id: 'us_149',
     name: '胎儿系统超声',
     code: 'Anomaly-scan',
@@ -12527,7 +12313,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['大排畸', '系统B超', '胎儿系统筛查', '三级超声', 'III级超声'],
   },
-  {
+{
     id: 'us_150',
     name: '胎儿NT超声',
     code: 'NT',
@@ -12539,7 +12325,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['NT', 'NT检查', '颈项透明层', '胎儿颈项透明层', '早唐筛查'],
   },
-  {
+{
     id: 'us_151',
     name: '胎儿三维超声',
     code: '3D-US',
@@ -12551,7 +12337,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['三维B超', '3D超声', '三维彩超', '胎儿三维'],
   },
-  {
+{
     id: 'us_152',
     name: '胎儿四维超声',
     code: '4D-US',
@@ -12563,7 +12349,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['四维B超', '4D超声', '四维彩超', '胎儿四维', '4D超声成像'],
   },
-  {
+{
     id: 'us_153',
     name: '胎儿心脏超声',
     code: 'Fetal-echo',
@@ -12575,7 +12361,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['胎儿心超', '胎儿心脏彩超', 'fetal echocardiography', '胎儿心脏超声'],
   },
-  {
+{
     id: 'us_154',
     name: '胎儿大脑中动脉多普勒',
     code: 'MCA-Doppler',
@@ -12587,7 +12373,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['大脑中动脉', 'MCA血流', '胎儿MCA', '胎儿脑血流'],
   },
-  {
+{
     id: 'us_155',
     name: '胎儿生物物理评分',
     code: 'BPP',
@@ -12599,7 +12385,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '产科',
     aliases: ['BPP', '生物物理评分', '胎儿生理评分'],
   },
-  {
+{
     id: 'us_156',
     name: '经颅多普勒超声',
     code: 'TCD',
@@ -12611,7 +12397,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['TCD', '脑彩超', '经颅多普勒', '脑血流图', 'transcranial doppler'],
   },
-  {
+{
     id: 'us_157',
     name: '颈动脉超声',
     code: 'Carotid-US',
@@ -12623,7 +12409,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['颈动脉彩超', '颈部血管超声', '颈动脉检查', '颈部血管彩超'],
   },
-  {
+{
     id: 'us_158',
     name: '椎动脉超声',
     code: 'Vertebral-US',
@@ -12635,7 +12421,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['椎动脉彩超', '椎基底动脉超声'],
   },
-  {
+{
     id: 'us_159',
     name: '上肢动脉超声',
     code: 'Upper-artery-US',
@@ -12647,7 +12433,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['上肢动脉彩超', '上肢血管超声动脉'],
   },
-  {
+{
     id: 'us_160',
     name: '上肢静脉超声',
     code: 'Upper-vein-US',
@@ -12659,7 +12445,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['上肢静脉彩超', '上肢深静脉血栓'],
   },
-  {
+{
     id: 'us_161',
     name: '下肢动脉超声',
     code: 'Lower-artery-US',
@@ -12671,7 +12457,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['下肢动脉彩超', '下肢血管动脉', 'ABI超声'],
   },
-  {
+{
     id: 'us_162',
     name: '下肢静脉超声',
     code: 'Lower-vein-US',
@@ -12683,7 +12469,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['下肢静脉彩超', '下肢深静脉血栓', '下肢DVT'],
   },
-  {
+{
     id: 'us_163',
     name: '腹主动脉超声',
     code: 'Abdominal-aorta-US',
@@ -12695,7 +12481,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['腹主动脉彩超', '腹主动脉瘤筛查'],
   },
-  {
+{
     id: 'us_164',
     name: '下腔静脉超声',
     code: 'IVC-US',
@@ -12707,7 +12493,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['下腔静脉彩超', 'IVC超声'],
   },
-  {
+{
     id: 'us_165',
     name: '门静脉系统超声',
     code: 'Portal-US',
@@ -12719,7 +12505,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['门静脉彩超', '门脉系统', '门静脉血流'],
   },
-  {
+{
     id: 'us_166',
     name: '肾动脉超声',
     code: 'Renal-artery-US',
@@ -12731,7 +12517,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '血管',
     aliases: ['肾动脉彩超', '肾血管超声', '肾动脉狭窄'],
   },
-  {
+{
     id: 'us_167',
     name: '精索静脉超声',
     code: 'Varicocele-US',
@@ -12743,7 +12529,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['精索静脉曲张', '精索彩超', '睾丸精索静脉'],
   },
-  {
+{
     id: 'us_168',
     name: '阴囊超声',
     code: 'Scrotal-US',
@@ -12755,7 +12541,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['睾丸彩超', '阴囊彩超', '睾丸超声', '附睾超声'],
   },
-  {
+{
     id: 'us_169',
     name: '阴茎血管超声',
     code: 'Penile-US',
@@ -12767,7 +12553,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '泌尿生殖',
     aliases: ['阴茎彩超', '阴茎血流', '阴茎多普勒', '海绵体血流'],
   },
-  {
+{
     id: 'us_170',
     name: '盆底超声',
     code: 'Pelvic-floor-US',
@@ -12779,7 +12565,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇产科',
     aliases: ['盆底彩超', '盆底功能超声', '盆底脱垂超声'],
   },
-  {
+{
     id: 'us_171',
     name: '经阴道超声',
     code: 'TVS',
@@ -12791,7 +12577,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇产科',
     aliases: ['阴超', 'TVS', '经阴道彩超', '腔内超声', '阴式超声'],
   },
-  {
+{
     id: 'us_172',
     name: '子宫输卵管超声造影',
     code: 'HyCoSy',
@@ -12803,7 +12589,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇产科',
     aliases: ['超声造影输卵管', '子宫输卵管造影超声', 'HyCoSy', '4D-HyCoSy'],
   },
-  {
+{
     id: 'us_173',
     name: '宫腔三维超声',
     code: '3D-uterus',
@@ -12815,7 +12601,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇产科',
     aliases: ['宫腔三维', '子宫三维', '三维宫腔超声'],
   },
-  {
+{
     id: 'us_174',
     name: '卵泡监测',
     code: 'Follicle-monitor',
@@ -12827,7 +12613,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '妇产科',
     aliases: ['测排卵', '排卵监测', '卵泡监测', '监测卵泡'],
   },
-  {
+{
     id: 'us_175',
     name: '超声引导下囊肿穿刺硬化',
     code: 'US-guided-cyst',
@@ -12839,7 +12625,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['囊肿穿刺', '硬化治疗', '肝肾囊肿治疗'],
   },
-  {
+{
     id: 'us_176',
     name: '超声引导下胸腔穿刺',
     code: 'US-guided-thora',
@@ -12851,7 +12637,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['胸腔穿刺', '胸水穿刺', '胸腔置管超声引导'],
   },
-  {
+{
     id: 'us_177',
     name: '超声引导下腹腔穿刺',
     code: 'US-guided-para',
@@ -12863,7 +12649,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['腹腔穿刺', '腹水穿刺', '腹穿'],
   },
-  {
+{
     id: 'us_178',
     name: '超声引导下肝穿刺活检',
     code: 'US-liver-biopsy',
@@ -12875,7 +12661,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['肝穿刺', '肝活检', '肝脏穿刺'],
   },
-  {
+{
     id: 'us_179',
     name: '超声引导下肾穿刺活检',
     code: 'US-renal-biopsy',
@@ -12887,7 +12673,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['肾穿刺', '肾活检', '肾脏穿刺'],
   },
-  {
+{
     id: 'us_180',
     name: '超声引导下甲状腺结节细针穿刺',
     code: 'US-FNA-thyroid',
@@ -12899,7 +12685,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['甲状腺穿刺', 'FNA', '细针穿刺', '甲状腺细针穿刺'],
   },
-  {
+{
     id: 'us_181',
     name: '超声引导下乳腺肿物穿刺',
     code: 'US-CNB-breast',
@@ -12911,7 +12697,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['乳腺穿刺', '乳腺活检', '乳腺粗针穿刺'],
   },
-  {
+{
     id: 'us_182',
     name: '眼超声生物显微镜',
     code: 'UBM',
@@ -12923,7 +12709,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼部',
     aliases: ['UBM', '超声生物显微镜', '眼UBM'],
   },
-  {
+{
     id: 'us_183',
     name: '眼部A超',
     code: 'A-scan',
@@ -12935,7 +12721,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼部',
     aliases: ['眼A超', 'A超', '眼轴测量'],
   },
-  {
+{
     id: 'us_184',
     name: '眼部B超',
     code: 'B-scan',
@@ -12947,7 +12733,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '眼部',
     aliases: ['眼B超', '眼球B超', '眼超'],
   },
-  {
+{
     id: 'us_185',
     name: '口腔颌面超声',
     code: 'Oral-maxillofacial-US',
@@ -12959,7 +12745,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浅表',
     aliases: ['颌面部超声', '涎腺超声', '腮腺超声', '颌下腺超声'],
   },
-  {
+{
     id: 'us_186',
     name: '皮肤超声',
     code: 'Skin-US',
@@ -12971,7 +12757,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '浅表',
     aliases: ['皮肤彩超', '皮肤超声', '高频超声皮肤'],
   },
-  {
+{
     id: 'us_187',
     name: '肌肉骨骼超声',
     code: 'MSK-US',
@@ -12983,7 +12769,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '肌骨',
     aliases: ['肌骨超声', '肌肉超声', '肌腱超声', '关节超声', 'MSK超声'],
   },
-  {
+{
     id: 'us_188',
     name: '超声引导下关节腔注射',
     code: 'US-guided-injection',
@@ -12995,11 +12781,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '介入超声',
     aliases: ['关节腔注射', '超声引导注射', '封闭注射'],
   },
-
-  // ============================================================
-  // 扩充：病理科补充项目（path_066 起）
-  // ============================================================
-  {
+{
     id: 'path_066',
     name: '快速冰冻切片',
     code: 'Frozen-section',
@@ -13011,7 +12793,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['冰冻切片', '术中冰冻', '快速病理', 'frozen section'],
   },
-  {
+{
     id: 'path_067',
     name: '免疫组织化学染色',
     code: 'IHC',
@@ -13023,7 +12805,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫病理',
     aliases: ['免疫组化', 'IHC', 'immunohistochemistry', '免疫组织化学'],
   },
-  {
+{
     id: 'path_068',
     name: '特殊染色',
     code: 'Special-stain',
@@ -13035,7 +12817,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['特染', '特殊染色', 'PAS染色', 'Masson染色'],
   },
-  {
+{
     id: 'path_069',
     name: '免疫荧光',
     code: 'IF',
@@ -13047,7 +12829,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫病理',
     aliases: ['IF', 'immunofluorescence', '免疫荧光染色'],
   },
-  {
+{
     id: 'path_070',
     name: 'FISH荧光原位杂交',
     code: 'FISH',
@@ -13059,7 +12841,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['FISH', '荧光原位杂交', 'fish检测'],
   },
-  {
+{
     id: 'path_071',
     name: 'BCR-ABL融合基因',
     code: 'BCR-ABL',
@@ -13071,7 +12853,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['BCR-ABL', '费城染色体', 'bcr/abl'],
   },
-  {
+{
     id: 'path_072',
     name: 'PML-RARA融合基因',
     code: 'PML-RARA',
@@ -13083,7 +12865,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['PML-RARα', 'APL融合基因', '早幼粒白血病基因'],
   },
-  {
+{
     id: 'path_073',
     name: 'EGFR基因突变检测',
     code: 'EGFR-mutation',
@@ -13095,7 +12877,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['EGFR突变', '表皮生长因子受体基因', '肺癌基因检测'],
   },
-  {
+{
     id: 'path_074',
     name: 'KRAS/NRAS基因突变检测',
     code: 'KRAS-NRAS',
@@ -13107,7 +12889,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['RAS基因', 'KRAS突变', 'NRAS突变', '肠癌基因检测'],
   },
-  {
+{
     id: 'path_075',
     name: 'BRAF V600E突变检测',
     code: 'BRAF-V600E',
@@ -13119,7 +12901,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['BRAF突变', 'BRAF V600E', 'braf基因'],
   },
-  {
+{
     id: 'path_076',
     name: 'PD-L1表达检测',
     code: 'PD-L1',
@@ -13131,7 +12913,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['PD-L1', '免疫治疗检测', 'programmed death ligand 1'],
   },
-  {
+{
     id: 'path_077',
     name: 'HER2基因检测',
     code: 'HER2',
@@ -13143,7 +12925,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['HER2', 'c-erbB-2', '人表皮生长因子受体2', 'HER2扩增'],
   },
-  {
+{
     id: 'path_078',
     name: 'ALK融合基因检测',
     code: 'ALK',
@@ -13155,7 +12937,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '分子病理',
     aliases: ['ALK基因', '间变性淋巴瘤激酶', 'ALK融合'],
   },
-  {
+{
     id: 'path_079',
     name: 'Ki-67增殖指数',
     code: 'Ki-67',
@@ -13167,7 +12949,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '免疫病理',
     aliases: ['Ki67', 'Ki-67', '增殖指数', 'MIB-1'],
   },
-  {
+{
     id: 'path_080',
     name: 'DNA倍体分析',
     code: 'DNA-ploidy',
@@ -13179,7 +12961,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['倍体分析', 'DNA倍体', '流式倍体'],
   },
-  {
+{
     id: 'path_081',
     name: '细胞蜡块制备',
     code: 'Cell-block',
@@ -13191,7 +12973,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['细胞块', '细胞蜡块', 'cell block'],
   },
-  {
+{
     id: 'path_082',
     name: '全层活检病理',
     code: 'Full-thickness',
@@ -13203,7 +12985,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['穿刺活检病理', '组织活检病理', '活检病理'],
   },
-  {
+{
     id: 'path_083',
     name: '内镜活检病理',
     code: 'Endo-biopsy',
@@ -13215,7 +12997,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['内镜活检', '胃镜病理', '肠镜病理'],
   },
-  {
+{
     id: 'path_084',
     name: '细胞学检查（体液）',
     code: 'Cytology-fluid',
@@ -13227,7 +13009,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['体液细胞学', '胸水细胞学', '腹水细胞学', '找癌细胞'],
   },
-  {
+{
     id: 'path_085',
     name: '尿细胞学检查',
     code: 'Urine-cytology',
@@ -13239,7 +13021,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['尿脱落细胞', '尿液细胞学', '尿找瘤细胞'],
   },
-  {
+{
     id: 'path_086',
     name: '痰液细胞学检查',
     code: 'Sputum-cytology',
@@ -13251,7 +13033,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['痰细胞学', '痰找癌细胞', '痰脱落细胞'],
   },
-  {
+{
     id: 'path_087',
     name: '细针穿刺细胞学',
     code: 'FNA-cytology',
@@ -13263,7 +13045,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '细胞病理',
     aliases: ['FNA细胞学', '细针穿刺', '穿刺细胞学'],
   },
-  {
+{
     id: 'path_088',
     name: '乳腺穿刺组织病理',
     code: 'Breast-CNB',
@@ -13275,7 +13057,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['乳腺穿刺病理', '乳腺CNB', '乳腺活检病理'],
   },
-  {
+{
     id: 'path_089',
     name: '前列腺穿刺病理',
     code: 'Prostate-CNB',
@@ -13287,7 +13069,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['前列腺穿刺病理', '前列腺活检病理'],
   },
-  {
+{
     id: 'path_090',
     name: '肾脏穿刺病理',
     code: 'Renal-pathology',
@@ -13299,7 +13081,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['肾活检病理', '肾穿刺病理', '肾脏病病理'],
   },
-  {
+{
     id: 'path_091',
     name: '肝脏穿刺病理',
     code: 'Liver-pathology',
@@ -13311,7 +13093,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['肝活检病理', '肝穿刺病理'],
   },
-  {
+{
     id: 'path_092',
     name: '骨髓活检病理',
     code: 'Bone-marrow-biopsy',
@@ -13323,7 +13105,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['骨髓活检', '骨髓病理', '骨穿病理'],
   },
-  {
+{
     id: 'path_093',
     name: '淋巴结活检病理',
     code: 'Lymph-node-path',
@@ -13335,7 +13117,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['淋巴结病理', '淋巴活检病理'],
   },
-  {
+{
     id: 'path_094',
     name: '皮肤活检病理',
     code: 'Skin-pathology',
@@ -13347,7 +13129,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '组织病理',
     aliases: ['皮肤病理', '皮肤活检病理'],
   },
-  {
+{
     id: 'path_095',
     name: '电镜检查',
     code: 'EM',
@@ -13359,11 +13141,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '电镜',
     aliases: ['电镜', '透射电镜', 'electron microscopy', 'TEM'],
   },
-
-  // ============================================================
-  // 扩充：核医学科补充项目（nuc_056 起）
-  // ============================================================
-  {
+{
     id: 'nuc_056',
     name: '甲状腺摄碘率测定',
     code: 'RAIU',
@@ -13375,7 +13153,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '功能测定',
     aliases: ['摄碘率', 'RAIU', '甲状腺吸碘率', '碘131摄取率'],
   },
-  {
+{
     id: 'nuc_057',
     name: '甲状旁腺显像',
     code: 'Parathyroid-scan',
@@ -13387,7 +13165,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['甲状旁腺扫描', 'MIBI显像', '甲旁腺显像'],
   },
-  {
+{
     id: 'nuc_058',
     name: '甲状腺癌全身碘显像',
     code: 'WBS',
@@ -13399,7 +13177,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['全身碘显像', 'WBS', '碘131全身扫描', '甲状腺癌全身显像'],
   },
-  {
+{
     id: 'nuc_059',
     name: '心肌灌注显像（静息）',
     code: 'Myocardial-perf-rest',
@@ -13411,7 +13189,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['心肌灌注', '静息心肌显像', 'MPI', '心肌核素'],
   },
-  {
+{
     id: 'nuc_060',
     name: '心肌灌注显像（负荷）',
     code: 'Myocardial-perf-stress',
@@ -13423,7 +13201,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['负荷心肌显像', '运动心肌灌注', '药物负荷心肌显像'],
   },
-  {
+{
     id: 'nuc_061',
     name: '心肌代谢显像',
     code: 'Myocardial-metabolism',
@@ -13435,7 +13213,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['心肌代谢', 'FDG心肌显像', '存活心肌检测'],
   },
-  {
+{
     id: 'nuc_062',
     name: '肺通气灌注显像',
     code: 'VQ-scan',
@@ -13447,7 +13225,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['VQ显像', '通气灌注', '肺栓塞显像', '通气/血流'],
   },
-  {
+{
     id: 'nuc_063',
     name: '肾动态显像',
     code: 'Renal-scan',
@@ -13459,7 +13237,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['肾动态', '肾ECT', '肾图', 'GFR测定'],
   },
-  {
+{
     id: 'nuc_064',
     name: '消化道出血显像',
     code: 'GI-bleeding-scan',
@@ -13471,7 +13249,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['消化道出血', '出血显像', '肠道出血显像'],
   },
-  {
+{
     id: 'nuc_065',
     name: '胃排空显像',
     code: 'Gastric-emptying',
@@ -13483,7 +13261,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '功能测定',
     aliases: ['胃排空', '胃排空试验', '胃动力检测'],
   },
-  {
+{
     id: 'nuc_066',
     name: '唾液腺显像',
     code: 'Salivary-scan',
@@ -13495,7 +13273,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['涎腺显像', '唾液腺扫描'],
   },
-  {
+{
     id: 'nuc_067',
     name: '淋巴显像',
     code: 'Lymphoscintigraphy',
@@ -13507,7 +13285,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['淋巴扫描', '前哨淋巴结显像', '淋巴水肿显像'],
   },
-  {
+{
     id: 'nuc_068',
     name: '骨密度测定',
     code: 'DEXA',
@@ -13519,7 +13297,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '功能测定',
     aliases: ['DEXA', '骨密度', 'BMD', '双能X线吸收法', '骨密度检查'],
   },
-  {
+{
     id: 'nuc_069',
     name: '脑脊液显像',
     code: 'CSF-scan',
@@ -13531,7 +13309,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['脑脊液显像', '脑池显像', '核素脑脊液'],
   },
-  {
+{
     id: 'nuc_070',
     name: '放射性碘治疗',
     code: 'RAI-therapy',
@@ -13543,7 +13321,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素治疗',
     aliases: ['碘131治疗', '同位素治疗', 'RAI治疗'],
   },
-  {
+{
     id: 'nuc_071',
     name: '锶89骨转移治疗',
     code: 'Sr89-therapy',
@@ -13555,7 +13333,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素治疗',
     aliases: ['锶89', 'Sr89', '骨转移治疗', '核素骨治疗'],
   },
-  {
+{
     id: 'nuc_072',
     name: 'PET-CT全身显像',
     code: 'PET-CT',
@@ -13567,7 +13345,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'PET',
     aliases: ['PET-CT', 'PETCT', '正电子发射断层', '派特CT'],
   },
-  {
+{
     id: 'nuc_073',
     name: 'PET-MR全身显像',
     code: 'PET-MR',
@@ -13579,7 +13357,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'PET',
     aliases: ['PET-MR', 'PETMR', '派特磁共振', '正电子发射磁共振'],
   },
-  {
+{
     id: 'nuc_074',
     name: '68Ga-PSMA前列腺显像',
     code: 'Ga-PSMA',
@@ -13591,7 +13369,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: 'PET',
     aliases: ['PSMA PET', '前列腺PET', 'Ga68 PSMA'],
   },
-  {
+{
     id: 'nuc_075',
     name: '奥曲肽生长抑素受体显像',
     code: 'Octreotide-scan',
@@ -13603,6 +13381,12537 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     subCategory: '核素显像',
     aliases: ['生长抑素受体显像', '奥曲肽显像', 'SRS', '神经内分泌肿瘤显像'],
   },
+{
+    id: 'lab_827',
+    name: '脯氨酸肽酶',
+    code: 'L-X0001',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['PLD'],
+  },
+{
+    id: 'lab_828',
+    name: '谷胱甘肽S-转移酶',
+    code: 'L-X0002',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['GST'],
+  },
+{
+    id: 'lab_829',
+    name: '透明质酸',
+    code: 'L-X0003',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['HA'],
+  },
+{
+    id: 'lab_830',
+    name: '层粘连蛋白',
+    code: 'L-X0004',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['LN'],
+  },
+{
+    id: 'lab_831',
+    name: 'Ⅲ型前胶原N端肽',
+    code: 'L-X0005',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['PⅢNP'],
+  },
+{
+    id: 'lab_832',
+    name: 'Ⅳ型胶原',
+    code: 'L-X0006',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['CⅣ'],
+  },
+{
+    id: 'lab_833',
+    name: '触珠蛋白',
+    code: 'L-X0007',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['Hp'],
+  },
+{
+    id: 'lab_834',
+    name: 'α1-抗胰蛋白酶',
+    code: 'L-X0008',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['AAT'],
+  },
+{
+    id: 'lab_835',
+    name: 'α2-巨球蛋白',
+    code: 'L-X0009',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['A2M'],
+  },
+{
+    id: 'lab_836',
+    name: '假性胆碱酯酶',
+    code: 'L-X0010',
+    category: '检验科',
+    type: 'lab',
+    price: 25,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['PChE'],
+  },
+{
+    id: 'lab_837',
+    name: '血氨',
+    code: 'L-X0011',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['NH3', '氨'],
+  },
+{
+    id: 'lab_838',
+    name: '乳酸',
+    code: 'L-X0012',
+    category: '检验科',
+    type: 'lab',
+    price: 25,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['LA'],
+  },
+{
+    id: 'lab_839',
+    name: '丙酮酸',
+    code: 'L-X0013',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['PA'],
+  },
+{
+    id: 'lab_840',
+    name: '甘氨胆酸',
+    code: 'L-X0014',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['GCA'],
+  },
+{
+    id: 'lab_841',
+    name: '肝功能全套(8项)',
+    code: 'L-X0015',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+  },
+{
+    id: 'lab_842',
+    name: '肝功能全套(12项)',
+    code: 'L-X0016',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+  },
+{
+    id: 'lab_843',
+    name: '肝功能全套(15项)',
+    code: 'L-X0017',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+  },
+{
+    id: 'lab_844',
+    name: '肝脏储备功能吲哚菁绿试验',
+    code: 'L-X0018',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['ICG'],
+  },
+{
+    id: 'lab_845',
+    name: '血胆汁酸谱分析',
+    code: 'L-X0019',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肝功能',
+    aliases: ['胆汁酸谱'],
+  },
+{
+    id: 'lab_846',
+    name: '血β2微球蛋白',
+    code: 'L-X0020',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['β2-MG'],
+  },
+{
+    id: 'lab_847',
+    name: '尿微量白蛋白/肌酐比值',
+    code: 'L-X0021',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['UACR', 'ACR'],
+  },
+{
+    id: 'lab_848',
+    name: '尿白蛋白排泄率',
+    code: 'L-X0022',
+    category: '检验科',
+    type: 'lab',
+    price: 55,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['UAER'],
+  },
+{
+    id: 'lab_849',
+    name: '内生肌酐清除率',
+    code: 'L-X0023',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['Ccr'],
+  },
+{
+    id: 'lab_850',
+    name: '尿素氮/肌酐比值',
+    code: 'L-X0024',
+    category: '检验科',
+    type: 'lab',
+    price: 25,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['BUN/Cr'],
+  },
+{
+    id: 'lab_851',
+    name: '尿胱抑素C',
+    code: 'L-X0025',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['uCysC'],
+  },
+{
+    id: 'lab_852',
+    name: '尿NAG酶',
+    code: 'L-X0026',
+    category: '检验科',
+    type: 'lab',
+    price: 55,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['NAG'],
+  },
+{
+    id: 'lab_853',
+    name: '尿可滴定酸',
+    code: 'L-X0027',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+  },
+{
+    id: 'lab_854',
+    name: '尿铵离子',
+    code: 'L-X0028',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+  },
+{
+    id: 'lab_855',
+    name: '估算肾小球滤过率',
+    code: 'L-X0029',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['eGFR'],
+  },
+{
+    id: 'lab_856',
+    name: '肾小管功能组合',
+    code: 'L-X0030',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-肾功能',
+    aliases: ['肾小管功能四项'],
+  },
+{
+    id: 'lab_857',
+    name: '未饱和铁结合力',
+    code: 'L-X0031',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['UIBC'],
+  },
+{
+    id: 'lab_858',
+    name: '血清铜',
+    code: 'L-X0032',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['Cu'],
+  },
+{
+    id: 'lab_859',
+    name: '血清锌',
+    code: 'L-X0033',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['Zn'],
+  },
+{
+    id: 'lab_860',
+    name: '血清锰',
+    code: 'L-X0034',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['Mn'],
+  },
+{
+    id: 'lab_861',
+    name: '离子钙',
+    code: 'L-X0035',
+    category: '检验科',
+    type: 'lab',
+    price: 18,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['iCa'],
+  },
+{
+    id: 'lab_862',
+    name: '血清磷',
+    code: 'L-X0036',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['P'],
+  },
+{
+    id: 'lab_863',
+    name: '血清镁',
+    code: 'L-X0037',
+    category: '检验科',
+    type: 'lab',
+    price: 12,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['Mg'],
+  },
+{
+    id: 'lab_864',
+    name: '血碘',
+    code: 'L-X0038',
+    category: '检验科',
+    type: 'lab',
+    price: 50,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+  },
+{
+    id: 'lab_865',
+    name: '微量元素六项',
+    code: 'L-X0039',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['微量元素组合'],
+  },
+{
+    id: 'lab_866',
+    name: '微量元素八项',
+    code: 'L-X0040',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+  },
+{
+    id: 'lab_867',
+    name: '阴离子间隙',
+    code: 'L-X0041',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-电解质与微量元素',
+    aliases: ['AG'],
+  },
+{
+    id: 'lab_868',
+    name: '载脂蛋白A2',
+    code: 'L-X0042',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['ApoA2'],
+  },
+{
+    id: 'lab_869',
+    name: '载脂蛋白C2',
+    code: 'L-X0043',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['ApoC2'],
+  },
+{
+    id: 'lab_870',
+    name: '载脂蛋白C3',
+    code: 'L-X0044',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['ApoC3'],
+  },
+{
+    id: 'lab_871',
+    name: '载脂蛋白E',
+    code: 'L-X0045',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['ApoE'],
+  },
+{
+    id: 'lab_872',
+    name: '脂蛋白(a)',
+    code: 'L-X0046',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['Lp(a)'],
+  },
+{
+    id: 'lab_873',
+    name: '小而密低密度脂蛋白',
+    code: 'L-X0047',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['sdLDL'],
+  },
+{
+    id: 'lab_874',
+    name: '氧化型低密度脂蛋白',
+    code: 'L-X0048',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['ox-LDL'],
+  },
+{
+    id: 'lab_875',
+    name: '非高密度脂蛋白胆固醇',
+    code: 'L-X0049',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['non-HDL-C'],
+  },
+{
+    id: 'lab_876',
+    name: '残粒样脂蛋白胆固醇',
+    code: 'L-X0050',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['RLP-C'],
+  },
+{
+    id: 'lab_877',
+    name: 'ApoB/ApoA1比值',
+    code: 'L-X0051',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['血脂比值'],
+  },
+{
+    id: 'lab_878',
+    name: '游离脂肪酸',
+    code: 'L-X0052',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['FFA', 'NEFA'],
+  },
+{
+    id: 'lab_879',
+    name: '磷脂',
+    code: 'L-X0053',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+  },
+{
+    id: 'lab_880',
+    name: '胆固醇酯',
+    code: 'L-X0054',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+  },
+{
+    id: 'lab_881',
+    name: '脂蛋白脂肪酶',
+    code: 'L-X0055',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['LPL'],
+  },
+{
+    id: 'lab_882',
+    name: '卵磷脂胆固醇酰基转移酶',
+    code: 'L-X0056',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['LCAT'],
+  },
+{
+    id: 'lab_883',
+    name: '脂蛋白电泳',
+    code: 'L-X0057',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+  },
+{
+    id: 'lab_884',
+    name: '高密度脂蛋白亚型分析',
+    code: 'L-X0058',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['HDL亚型'],
+  },
+{
+    id: 'lab_885',
+    name: '低密度脂蛋白亚型分析',
+    code: 'L-X0059',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+    aliases: ['LDL亚型'],
+  },
+{
+    id: 'lab_886',
+    name: '血脂全套(7项)',
+    code: 'L-X0060',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+  },
+{
+    id: 'lab_887',
+    name: '血脂全套(9项)',
+    code: 'L-X0061',
+    category: '检验科',
+    type: 'lab',
+    price: 130,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-血脂',
+  },
+{
+    id: 'lab_888',
+    name: '糖化血红蛋白A1c',
+    code: 'L-X0062',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['HbA1c'],
+  },
+{
+    id: 'lab_889',
+    name: '糖化血红蛋白A1c标准化检测',
+    code: 'L-X0063',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+  },
+{
+    id: 'lab_890',
+    name: '糖化血清白蛋白',
+    code: 'L-X0064',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['GA'],
+  },
+{
+    id: 'lab_891',
+    name: '糖化血清蛋白',
+    code: 'L-X0065',
+    category: '检验科',
+    type: 'lab',
+    price: 25,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['GSP', '果糖胺'],
+  },
+{
+    id: 'lab_892',
+    name: '1,5-脱水山梨醇',
+    code: 'L-X0066',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['1,5-AG'],
+  },
+{
+    id: 'lab_893',
+    name: 'C肽释放试验',
+    code: 'L-X0067',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['CPRT'],
+  },
+{
+    id: 'lab_894',
+    name: '胰岛素抵抗指数',
+    code: 'L-X0068',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['HOMA-IR'],
+  },
+{
+    id: 'lab_895',
+    name: 'β-羟丁酸',
+    code: 'L-X0069',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['β-HB'],
+  },
+{
+    id: 'lab_896',
+    name: '血酮体',
+    code: 'L-X0070',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['酮体'],
+  },
+{
+    id: 'lab_897',
+    name: '口服葡萄糖耐量试验(75g)',
+    code: 'L-X0071',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['OGTT'],
+  },
+{
+    id: 'lab_898',
+    name: '馒头餐试验',
+    code: 'L-X0072',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+  },
+{
+    id: 'lab_899',
+    name: '持续葡萄糖监测(72小时)',
+    code: 'L-X0073',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['CGM', '动态血糖'],
+  },
+{
+    id: 'lab_900',
+    name: '糖耐量与胰岛素联合试验',
+    code: 'L-X0074',
+    category: '检验科',
+    type: 'lab',
+    price: 320,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+  },
+{
+    id: 'lab_901',
+    name: '胰岛素原',
+    code: 'L-X0075',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+    aliases: ['PI'],
+  },
+{
+    id: 'lab_902',
+    name: '真胰岛素',
+    code: 'L-X0076',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-糖代谢',
+  },
+{
+    id: 'lab_903',
+    name: '高敏心肌肌钙蛋白I',
+    code: 'L-X0077',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['hs-cTnI'],
+  },
+{
+    id: 'lab_904',
+    name: '高敏心肌肌钙蛋白T',
+    code: 'L-X0078',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['hs-cTnT'],
+  },
+{
+    id: 'lab_905',
+    name: '心肌肌钙蛋白I',
+    code: 'L-X0079',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['cTnI'],
+  },
+{
+    id: 'lab_906',
+    name: '心肌肌钙蛋白T',
+    code: 'L-X0080',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['cTnT'],
+  },
+{
+    id: 'lab_907',
+    name: '肌酸激酶MB质量法',
+    code: 'L-X0081',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['CK-MB'],
+  },
+{
+    id: 'lab_908',
+    name: 'B型钠尿肽',
+    code: 'L-X0082',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['BNP'],
+  },
+{
+    id: 'lab_909',
+    name: 'N端前脑钠肽',
+    code: 'L-X0083',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['NT-proBNP'],
+  },
+{
+    id: 'lab_910',
+    name: '髓过氧化物酶',
+    code: 'L-X0084',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['MPO'],
+  },
+{
+    id: 'lab_911',
+    name: '脂蛋白相关磷脂酶A2',
+    code: 'L-X0085',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['Lp-PLA2'],
+  },
+{
+    id: 'lab_912',
+    name: '心肌三项',
+    code: 'L-X0086',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['心肌标志物三项'],
+  },
+{
+    id: 'lab_913',
+    name: '心衰三项',
+    code: 'L-X0087',
+    category: '检验科',
+    type: 'lab',
+    price: 500,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['心衰标志物组合'],
+  },
+{
+    id: 'lab_914',
+    name: '急性冠脉综合征组合',
+    code: 'L-X0088',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['ACS组合'],
+  },
+{
+    id: 'lab_915',
+    name: '肌钙蛋白动态监测(3次)',
+    code: 'L-X0089',
+    category: '检验科',
+    type: 'lab',
+    price: 420,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-心肌标志物',
+    aliases: ['cTn动态'],
+  },
+{
+    id: 'lab_916',
+    name: 'Ⅰ型前胶原N端前肽',
+    code: 'L-X0090',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['PINP'],
+  },
+{
+    id: 'lab_917',
+    name: 'Ⅰ型胶原羧基末端肽',
+    code: 'L-X0091',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['β-CTX'],
+  },
+{
+    id: 'lab_918',
+    name: '1,25-二羟维生素D',
+    code: 'L-X0092',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['1,25-(OH)2D'],
+  },
+{
+    id: 'lab_919',
+    name: '甲状旁腺激素相关蛋白',
+    code: 'L-X0093',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['PTHrP'],
+  },
+{
+    id: 'lab_920',
+    name: '尿吡啶啉交联',
+    code: 'L-X0094',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['PYD'],
+  },
+{
+    id: 'lab_921',
+    name: '尿脱氧吡啶啉',
+    code: 'L-X0095',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['DPD'],
+  },
+{
+    id: 'lab_922',
+    name: '骨代谢四项',
+    code: 'L-X0096',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+    aliases: ['骨转换标志物四项'],
+  },
+{
+    id: 'lab_923',
+    name: '骨代谢五项',
+    code: 'L-X0097',
+    category: '检验科',
+    type: 'lab',
+    price: 460,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '生化-骨代谢',
+  },
+{
+    id: 'lab_924',
+    name: '免疫球蛋白G1',
+    code: 'L-X0098',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgG1'],
+  },
+{
+    id: 'lab_925',
+    name: '免疫球蛋白G2',
+    code: 'L-X0099',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgG2'],
+  },
+{
+    id: 'lab_926',
+    name: '免疫球蛋白G3',
+    code: 'L-X0100',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgG3'],
+  },
+{
+    id: 'lab_927',
+    name: '免疫球蛋白G4',
+    code: 'L-X0101',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgG4'],
+  },
+{
+    id: 'lab_928',
+    name: '免疫球蛋白A1',
+    code: 'L-X0102',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgA1'],
+  },
+{
+    id: 'lab_929',
+    name: '免疫球蛋白A2',
+    code: 'L-X0103',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['IgA2'],
+  },
+{
+    id: 'lab_930',
+    name: 'κ轻链',
+    code: 'L-X0104',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['KAP'],
+  },
+{
+    id: 'lab_931',
+    name: 'λ轻链',
+    code: 'L-X0105',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['LAM'],
+  },
+{
+    id: 'lab_932',
+    name: '补体C3d',
+    code: 'L-X0106',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['C3d'],
+  },
+{
+    id: 'lab_933',
+    name: '补体C4d',
+    code: 'L-X0107',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['C4d'],
+  },
+{
+    id: 'lab_934',
+    name: '总补体活性',
+    code: 'L-X0108',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['CH50'],
+  },
+{
+    id: 'lab_935',
+    name: '补体B因子',
+    code: 'L-X0109',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['BF'],
+  },
+{
+    id: 'lab_936',
+    name: '补体H因子',
+    code: 'L-X0110',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['CFH'],
+  },
+{
+    id: 'lab_937',
+    name: '免疫球蛋白亚类四项',
+    code: 'L-X0111',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+  },
+{
+    id: 'lab_938',
+    name: '冷球蛋白',
+    code: 'L-X0112',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['CG'],
+  },
+{
+    id: 'lab_939',
+    name: '循环免疫复合物',
+    code: 'L-X0113',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-免疫球蛋白与补体',
+    aliases: ['CIC'],
+  },
+{
+    id: 'lab_940',
+    name: '抗核抗体(核型+滴度)',
+    code: 'L-X0114',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['ANA'],
+  },
+{
+    id: 'lab_941',
+    name: '抗dsDNA抗体IgG',
+    code: 'L-X0115',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['抗双链DNA'],
+  },
+{
+    id: 'lab_942',
+    name: '抗SSA/Ro52抗体',
+    code: 'L-X0116',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['抗Ro52'],
+  },
+{
+    id: 'lab_943',
+    name: '抗组氨酰tRNA合成酶抗体',
+    code: 'L-X0117',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['抗合成酶抗体'],
+  },
+{
+    id: 'lab_944',
+    name: '抗PCNA抗体',
+    code: 'L-X0118',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_945',
+    name: '抗MDA5抗体',
+    code: 'L-X0119',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_946',
+    name: '抗TIF1γ抗体',
+    code: 'L-X0120',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_947',
+    name: '抗NXP2抗体',
+    code: 'L-X0121',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_948',
+    name: '抗SAE抗体',
+    code: 'L-X0122',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_949',
+    name: '抗中性粒细胞胞浆抗体谱',
+    code: 'L-X0123',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['ANCA谱'],
+  },
+{
+    id: 'lab_950',
+    name: '抗心磷脂抗体IgG',
+    code: 'L-X0124',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['ACA-IgG'],
+  },
+{
+    id: 'lab_951',
+    name: '抗心磷脂抗体IgM',
+    code: 'L-X0125',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['ACA-IgM'],
+  },
+{
+    id: 'lab_952',
+    name: '抗β2糖蛋白I抗体',
+    code: 'L-X0126',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['抗β2GPI'],
+  },
+{
+    id: 'lab_953',
+    name: '抗凝血素抗体',
+    code: 'L-X0127',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_954',
+    name: '抗磷脂酰丝氨酸抗体',
+    code: 'L-X0128',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_955',
+    name: '抗线粒体抗体M2',
+    code: 'L-X0129',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['AMA-M2'],
+  },
+{
+    id: 'lab_956',
+    name: '抗可溶性肝抗原抗体',
+    code: 'L-X0130',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['抗SLA'],
+  },
+{
+    id: 'lab_957',
+    name: '自身免疫性肝病抗体谱',
+    code: 'L-X0131',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_958',
+    name: '抗MCV抗体',
+    code: 'L-X0132',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_959',
+    name: '抗RA33抗体',
+    code: 'L-X0133',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_960',
+    name: '类风湿因子IgG',
+    code: 'L-X0134',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['RF-IgG'],
+  },
+{
+    id: 'lab_961',
+    name: '类风湿因子IgA',
+    code: 'L-X0135',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['RF-IgA'],
+  },
+{
+    id: 'lab_962',
+    name: '类风湿因子IgM',
+    code: 'L-X0136',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['RF-IgM'],
+  },
+{
+    id: 'lab_963',
+    name: '抗甲状腺球蛋白抗体',
+    code: 'L-X0137',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['TgAb'],
+  },
+{
+    id: 'lab_964',
+    name: '抗甲状腺过氧化物酶抗体',
+    code: 'L-X0138',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['TPOAb'],
+  },
+{
+    id: 'lab_965',
+    name: '甲状腺刺激抗体',
+    code: 'L-X0139',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['TSI'],
+  },
+{
+    id: 'lab_966',
+    name: '抗胰岛素抗体',
+    code: 'L-X0140',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['IAA'],
+  },
+{
+    id: 'lab_967',
+    name: '抗胰岛细胞抗体',
+    code: 'L-X0141',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['ICA'],
+  },
+{
+    id: 'lab_968',
+    name: '酪氨酸磷酸酶抗体',
+    code: 'L-X0142',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['IA-2A'],
+  },
+{
+    id: 'lab_969',
+    name: '糖尿病自身抗体四项',
+    code: 'L-X0143',
+    category: '检验科',
+    type: 'lab',
+    price: 420,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['糖尿病抗体谱'],
+  },
+{
+    id: 'lab_970',
+    name: '抗心肌抗体',
+    code: 'L-X0144',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_971',
+    name: '抗中性粒细胞核抗体',
+    code: 'L-X0145',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_972',
+    name: '抗血小板抗体',
+    code: 'L-X0146',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['PA-IgG'],
+  },
+{
+    id: 'lab_973',
+    name: '抗精子抗体',
+    code: 'L-X0147',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_974',
+    name: '抗子宫内膜抗体',
+    code: 'L-X0148',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+    aliases: ['EMAb'],
+  },
+{
+    id: 'lab_975',
+    name: '抗卵巢抗体',
+    code: 'L-X0149',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_976',
+    name: '抗C1q抗体',
+    code: 'L-X0150',
+    category: '检验科',
+    type: 'lab',
+    price: 130,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-自身抗体',
+  },
+{
+    id: 'lab_977',
+    name: '游离/总前列腺特异性抗原比值',
+    code: 'L-X0151',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['f/tPSA'],
+  },
+{
+    id: 'lab_978',
+    name: 'β-人绒毛膜促性腺激素',
+    code: 'L-X0152',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['β-HCG'],
+  },
+{
+    id: 'lab_979',
+    name: '铁蛋白',
+    code: 'L-X0153',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['FER'],
+  },
+{
+    id: 'lab_980',
+    name: '肿瘤标志物全套(男)',
+    code: 'L-X0154',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['男性肿瘤标志物'],
+  },
+{
+    id: 'lab_981',
+    name: '肿瘤标志物全套(女)',
+    code: 'L-X0155',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_982',
+    name: '肺癌标志物组合',
+    code: 'L-X0156',
+    category: '检验科',
+    type: 'lab',
+    price: 320,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_983',
+    name: '消化道肿瘤标志物组合',
+    code: 'L-X0157',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_984',
+    name: '卵巢癌标志物组合',
+    code: 'L-X0158',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_985',
+    name: '乳腺癌标志物组合',
+    code: 'L-X0159',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_986',
+    name: '前列腺癌标志物组合',
+    code: 'L-X0160',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_987',
+    name: '甲状腺癌标志物组合',
+    code: 'L-X0161',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_988',
+    name: '鳞癌标志物组合',
+    code: 'L-X0162',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_989',
+    name: '神经内分泌肿瘤标志物组合',
+    code: 'L-X0163',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_990',
+    name: '胃癌三项',
+    code: 'L-X0164',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['PGⅠ/PGⅡ/G-17'],
+  },
+{
+    id: 'lab_991',
+    name: '嗜铬粒蛋白A',
+    code: 'L-X0165',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['CgA'],
+  },
+{
+    id: 'lab_992',
+    name: '组织多肽特异性抗原',
+    code: 'L-X0166',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['TPS'],
+  },
+{
+    id: 'lab_993',
+    name: '肿瘤M2型丙酮酸激酶',
+    code: 'L-X0167',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['TuM2-PK'],
+  },
+{
+    id: 'lab_994',
+    name: '高尔基体蛋白73',
+    code: 'L-X0168',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['GP73'],
+  },
+{
+    id: 'lab_995',
+    name: '血清HER2',
+    code: 'L-X0169',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['sHER2'],
+  },
+{
+    id: 'lab_996',
+    name: 'ROMA卵巢癌风险指数',
+    code: 'L-X0170',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+    aliases: ['ROMA'],
+  },
+{
+    id: 'lab_997',
+    name: 'Septin9基因甲基化检测',
+    code: 'L-X0171',
+    category: '检验科',
+    type: 'lab',
+    price: 1200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_998',
+    name: 'SHOX2基因甲基化检测',
+    code: 'L-X0172',
+    category: '检验科',
+    type: 'lab',
+    price: 1200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-肿瘤标志物',
+  },
+{
+    id: 'lab_999',
+    name: '甲型肝炎病毒IgM抗体',
+    code: 'L-X0173',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HAV-IgM'],
+  },
+{
+    id: 'lab_1000',
+    name: '甲型肝炎病毒总抗体',
+    code: 'L-X0174',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HAV-Ab'],
+  },
+{
+    id: 'lab_1001',
+    name: '乙型肝炎五项定量',
+    code: 'L-X0175',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['乙肝两对半定量'],
+  },
+{
+    id: 'lab_1002',
+    name: '乙型肝炎病毒DNA定量',
+    code: 'L-X0176',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HBV-DNA'],
+  },
+{
+    id: 'lab_1003',
+    name: '丙型肝炎抗体',
+    code: 'L-X0177',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['抗-HCV'],
+  },
+{
+    id: 'lab_1004',
+    name: '丙型肝炎病毒RNA定量',
+    code: 'L-X0178',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HCV-RNA'],
+  },
+{
+    id: 'lab_1005',
+    name: '丁型肝炎抗体',
+    code: 'L-X0179',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['抗-HDV'],
+  },
+{
+    id: 'lab_1006',
+    name: '戊型肝炎IgM抗体',
+    code: 'L-X0180',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HEV-IgM'],
+  },
+{
+    id: 'lab_1007',
+    name: '戊型肝炎IgG抗体',
+    code: 'L-X0181',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HEV-IgG'],
+  },
+{
+    id: 'lab_1008',
+    name: 'EB病毒核抗原IgG',
+    code: 'L-X0182',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['EBNA-1-IgG'],
+  },
+{
+    id: 'lab_1009',
+    name: '巨细胞病毒IgM抗体',
+    code: 'L-X0183',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['CMV-IgM'],
+  },
+{
+    id: 'lab_1010',
+    name: '巨细胞病毒IgG抗体',
+    code: 'L-X0184',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['CMV-IgG'],
+  },
+{
+    id: 'lab_1011',
+    name: '单纯疱疹病毒1型IgG',
+    code: 'L-X0185',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HSV-1-IgG'],
+  },
+{
+    id: 'lab_1012',
+    name: '单纯疱疹病毒2型IgG',
+    code: 'L-X0186',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['HSV-2-IgG'],
+  },
+{
+    id: 'lab_1013',
+    name: '水痘带状疱疹病毒抗体',
+    code: 'L-X0187',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['VZV-Ab'],
+  },
+{
+    id: 'lab_1014',
+    name: '风疹病毒IgG抗体',
+    code: 'L-X0188',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['RV-IgG'],
+  },
+{
+    id: 'lab_1015',
+    name: '弓形虫IgG抗体',
+    code: 'L-X0189',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['TOX-IgG'],
+  },
+{
+    id: 'lab_1016',
+    name: '弓形虫IgM抗体',
+    code: 'L-X0190',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['TOX-IgM'],
+  },
+{
+    id: 'lab_1017',
+    name: '梅毒快速血浆反应素试验',
+    code: 'L-X0191',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['RPR'],
+  },
+{
+    id: 'lab_1018',
+    name: '梅毒特异性IgM抗体',
+    code: 'L-X0192',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1019',
+    name: 'HIV抗原抗体联合检测',
+    code: 'L-X0193',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['四代HIV'],
+  },
+{
+    id: 'lab_1020',
+    name: 'HIV确证试验',
+    code: 'L-X0194',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1021',
+    name: '淋巴细胞亚群CD4/CD8',
+    code: 'L-X0195',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['T细胞亚群'],
+  },
+{
+    id: 'lab_1022',
+    name: '结核感染T细胞斑点试验',
+    code: 'L-X0196',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['T-SPOT'],
+  },
+{
+    id: 'lab_1023',
+    name: '结核菌素试验',
+    code: 'L-X0197',
+    category: '检验科',
+    type: 'lab',
+    price: 50,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['PPD'],
+  },
+{
+    id: 'lab_1024',
+    name: '呼吸道合胞病毒抗原',
+    code: 'L-X0198',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['RSV抗原'],
+  },
+{
+    id: 'lab_1025',
+    name: '流感病毒A/B抗原',
+    code: 'L-X0199',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['甲乙流抗原'],
+  },
+{
+    id: 'lab_1026',
+    name: '腺病毒抗原',
+    code: 'L-X0200',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1027',
+    name: '新型冠状病毒核酸检测',
+    code: 'L-X0201',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['新冠核酸'],
+  },
+{
+    id: 'lab_1028',
+    name: '新型冠状病毒抗原检测',
+    code: 'L-X0202',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1029',
+    name: '人偏肺病毒核酸',
+    code: 'L-X0203',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['hMPV'],
+  },
+{
+    id: 'lab_1030',
+    name: '博卡病毒核酸',
+    code: 'L-X0204',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1031',
+    name: '百日咳抗体',
+    code: 'L-X0205',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1032',
+    name: '布鲁氏菌凝集试验',
+    code: 'L-X0206',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['布病凝集'],
+  },
+{
+    id: 'lab_1033',
+    name: '嗜异性凝集试验',
+    code: 'L-X0207',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1034',
+    name: '外斐试验',
+    code: 'L-X0208',
+    category: '检验科',
+    type: 'lab',
+    price: 50,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['外斐反应'],
+  },
+{
+    id: 'lab_1035',
+    name: '抗链球菌溶血素O',
+    code: 'L-X0209',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['ASO'],
+  },
+{
+    id: 'lab_1036',
+    name: 'C反应蛋白',
+    code: 'L-X0210',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['CRP'],
+  },
+{
+    id: 'lab_1037',
+    name: '白介素6',
+    code: 'L-X0211',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['IL-6'],
+  },
+{
+    id: 'lab_1038',
+    name: '可溶性CD14',
+    code: 'L-X0212',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['sCD14'],
+  },
+{
+    id: 'lab_1039',
+    name: '细菌内毒素',
+    code: 'L-X0213',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['内毒素'],
+  },
+{
+    id: 'lab_1040',
+    name: '隐球菌荚膜抗原',
+    code: 'L-X0214',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1041',
+    name: '真菌核酸检测',
+    code: 'L-X0215',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1042',
+    name: '淋球菌核酸',
+    code: 'L-X0216',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['NG-DNA'],
+  },
+{
+    id: 'lab_1043',
+    name: '沙眼衣原体核酸',
+    code: 'L-X0217',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['CT-DNA'],
+  },
+{
+    id: 'lab_1044',
+    name: '解脲脲原体培养',
+    code: 'L-X0218',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+  },
+{
+    id: 'lab_1045',
+    name: '幽门螺杆菌呼气试验(13C)',
+    code: 'L-X0219',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['C13呼气'],
+  },
+{
+    id: 'lab_1046',
+    name: '幽门螺杆菌呼气试验(14C)',
+    code: 'L-X0220',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-病毒与感染',
+    aliases: ['C14呼气'],
+  },
+{
+    id: 'lab_1047',
+    name: '总IgE',
+    code: 'L-X0221',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+    aliases: ['TIgE'],
+  },
+{
+    id: 'lab_1048',
+    name: '屋尘螨特异性IgE',
+    code: 'L-X0222',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+    aliases: ['Der p'],
+  },
+{
+    id: 'lab_1049',
+    name: '粉尘螨特异性IgE',
+    code: 'L-X0223',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+    aliases: ['Der f'],
+  },
+{
+    id: 'lab_1050',
+    name: '蟑螂特异性IgE',
+    code: 'L-X0224',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1051',
+    name: '猫皮屑特异性IgE',
+    code: 'L-X0225',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1052',
+    name: '狗皮屑特异性IgE',
+    code: 'L-X0226',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1053',
+    name: '桑蚕丝特异性IgE',
+    code: 'L-X0227',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1054',
+    name: '蒿属花粉特异性IgE',
+    code: 'L-X0228',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1055',
+    name: '豚草花粉特异性IgE',
+    code: 'L-X0229',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1056',
+    name: '桦树花粉特异性IgE',
+    code: 'L-X0230',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1057',
+    name: '梧桐花粉特异性IgE',
+    code: 'L-X0231',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1058',
+    name: '柳树花粉特异性IgE',
+    code: 'L-X0232',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1059',
+    name: '杨树花粉特异性IgE',
+    code: 'L-X0233',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1060',
+    name: '柏树花粉特异性IgE',
+    code: 'L-X0234',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1061',
+    name: '点青霉特异性IgE',
+    code: 'L-X0235',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1062',
+    name: '交链孢霉特异性IgE',
+    code: 'L-X0236',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1063',
+    name: '黑曲霉特异性IgE',
+    code: 'L-X0237',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1064',
+    name: '鸡蛋清特异性IgE',
+    code: 'L-X0238',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1065',
+    name: '鸡蛋黄特异性IgE',
+    code: 'L-X0239',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1066',
+    name: '大豆特异性IgE',
+    code: 'L-X0240',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1067',
+    name: '小麦特异性IgE',
+    code: 'L-X0241',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1068',
+    name: '大米特异性IgE',
+    code: 'L-X0242',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1069',
+    name: '玉米特异性IgE',
+    code: 'L-X0243',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1070',
+    name: '鳕鱼特异性IgE',
+    code: 'L-X0244',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1071',
+    name: '虾特异性IgE',
+    code: 'L-X0245',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1072',
+    name: '蟹特异性IgE',
+    code: 'L-X0246',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1073',
+    name: '贝类特异性IgE',
+    code: 'L-X0247',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1074',
+    name: '牛肉特异性IgE',
+    code: 'L-X0248',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1075',
+    name: '羊肉特异性IgE',
+    code: 'L-X0249',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1076',
+    name: '猪肉特异性IgE',
+    code: 'L-X0250',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1077',
+    name: '鸡肉特异性IgE',
+    code: 'L-X0251',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1078',
+    name: '芒果特异性IgE',
+    code: 'L-X0252',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1079',
+    name: '桃子特异性IgE',
+    code: 'L-X0253',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1080',
+    name: '苹果特异性IgE',
+    code: 'L-X0254',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1081',
+    name: '腰果特异性IgE',
+    code: 'L-X0255',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1082',
+    name: '开心果特异性IgE',
+    code: 'L-X0256',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1083',
+    name: '核桃特异性IgE',
+    code: 'L-X0257',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1084',
+    name: '芝麻特异性IgE',
+    code: 'L-X0258',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1085',
+    name: '芹菜特异性IgE',
+    code: 'L-X0259',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1086',
+    name: '胡萝卜特异性IgE',
+    code: 'L-X0260',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1087',
+    name: '番茄特异性IgE',
+    code: 'L-X0261',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1088',
+    name: '草莓特异性IgE',
+    code: 'L-X0262',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1089',
+    name: '吸入过敏原筛查组',
+    code: 'L-X0263',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1090',
+    name: '食物过敏原筛查组',
+    code: 'L-X0264',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1091',
+    name: '过敏原筛查(20项)',
+    code: 'L-X0265',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+  },
+{
+    id: 'lab_1092',
+    name: '过敏原组分解析诊断',
+    code: 'L-X0266',
+    category: '检验科',
+    type: 'lab',
+    price: 900,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '免疫-过敏原',
+    aliases: ['CRD'],
+  },
+{
+    id: 'lab_1093',
+    name: '血培养(需氧瓶)',
+    code: 'L-X0267',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1094',
+    name: '血培养(厌氧瓶)',
+    code: 'L-X0268',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1095',
+    name: '血培养(儿童瓶)',
+    code: 'L-X0269',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1096',
+    name: '骨髓细菌培养',
+    code: 'L-X0270',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1097',
+    name: '中段尿培养加菌落计数',
+    code: 'L-X0271',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1098',
+    name: '导尿标本培养',
+    code: 'L-X0272',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1099',
+    name: '痰标本细菌培养',
+    code: 'L-X0273',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['痰培养'],
+  },
+{
+    id: 'lab_1100',
+    name: '支气管肺泡灌洗液培养',
+    code: 'L-X0274',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['BALF培养'],
+  },
+{
+    id: 'lab_1101',
+    name: '粪便细菌培养',
+    code: 'L-X0275',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['大便培养'],
+  },
+{
+    id: 'lab_1102',
+    name: '脑脊液细菌培养',
+    code: 'L-X0276',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1103',
+    name: '胸水细菌培养',
+    code: 'L-X0277',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1104',
+    name: '腹水细菌培养',
+    code: 'L-X0278',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1105',
+    name: '胆汁细菌培养',
+    code: 'L-X0279',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1106',
+    name: '脓液细菌培养',
+    code: 'L-X0280',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1107',
+    name: '伤口分泌物培养',
+    code: 'L-X0281',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1108',
+    name: '咽拭子细菌培养',
+    code: 'L-X0282',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1109',
+    name: '生殖道分泌物培养',
+    code: 'L-X0283',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1110',
+    name: '导管尖端培养',
+    code: 'L-X0284',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1111',
+    name: '关节液细菌培养',
+    code: 'L-X0285',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1112',
+    name: '尿真菌培养',
+    code: 'L-X0286',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1113',
+    name: '痰真菌培养',
+    code: 'L-X0287',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1114',
+    name: '真菌涂片镜检',
+    code: 'L-X0288',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1115',
+    name: '隐球菌墨汁染色',
+    code: 'L-X0289',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1116',
+    name: '结核分枝杆菌涂片',
+    code: 'L-X0290',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['抗酸染色'],
+  },
+{
+    id: 'lab_1117',
+    name: '结核分枝杆菌核酸',
+    code: 'L-X0291',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['TB-DNA'],
+  },
+{
+    id: 'lab_1118',
+    name: '细菌鉴定(质谱法)',
+    code: 'L-X0292',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['MALDI-TOF鉴定'],
+  },
+{
+    id: 'lab_1119',
+    name: '常规药敏试验',
+    code: 'L-X0293',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['药敏'],
+  },
+{
+    id: 'lab_1120',
+    name: '结核药敏试验',
+    code: 'L-X0294',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1121',
+    name: '耐甲氧西林金葡菌筛查',
+    code: 'L-X0295',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['MRSA筛查'],
+  },
+{
+    id: 'lab_1122',
+    name: '耐碳青霉烯肠杆菌筛查',
+    code: 'L-X0296',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['CRE筛查'],
+  },
+{
+    id: 'lab_1123',
+    name: '耐万古霉素肠球菌筛查',
+    code: 'L-X0297',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+    aliases: ['VRE筛查'],
+  },
+{
+    id: 'lab_1124',
+    name: '艰难梭菌毒素A/B检测',
+    code: 'L-X0298',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1125',
+    name: '细菌涂片革兰染色',
+    code: 'L-X0299',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '痰',
+    subCategory: '微生物',
+  },
+{
+    id: 'lab_1126',
+    name: '凝血五项',
+    code: 'L-X0300',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['凝血四项+INR'],
+  },
+{
+    id: 'lab_1127',
+    name: '凝血六项',
+    code: 'L-X0301',
+    category: '检验科',
+    type: 'lab',
+    price: 130,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1128',
+    name: '抗凝血酶Ⅲ活性',
+    code: 'L-X0302',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['AT-Ⅲ'],
+  },
+{
+    id: 'lab_1129',
+    name: '抗凝血酶Ⅲ抗原',
+    code: 'L-X0303',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1130',
+    name: '凝血因子Ⅱ活性',
+    code: 'L-X0304',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅡ:C'],
+  },
+{
+    id: 'lab_1131',
+    name: '凝血因子Ⅴ活性',
+    code: 'L-X0305',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅤ:C'],
+  },
+{
+    id: 'lab_1132',
+    name: '凝血因子Ⅶ活性',
+    code: 'L-X0306',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅦ:C'],
+  },
+{
+    id: 'lab_1133',
+    name: '凝血因子Ⅷ活性',
+    code: 'L-X0307',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅧ:C'],
+  },
+{
+    id: 'lab_1134',
+    name: '凝血因子Ⅸ活性',
+    code: 'L-X0308',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅨ:C'],
+  },
+{
+    id: 'lab_1135',
+    name: '凝血因子Ⅹ活性',
+    code: 'L-X0309',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅩ:C'],
+  },
+{
+    id: 'lab_1136',
+    name: '凝血因子Ⅺ活性',
+    code: 'L-X0310',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅪ:C'],
+  },
+{
+    id: 'lab_1137',
+    name: '凝血因子Ⅻ活性',
+    code: 'L-X0311',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅫ:C'],
+  },
+{
+    id: 'lab_1138',
+    name: '凝血因子ⅩⅢ活性',
+    code: 'L-X0312',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['FⅩⅢ:C'],
+  },
+{
+    id: 'lab_1139',
+    name: '血管性血友病因子多聚体分析',
+    code: 'L-X0313',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1140',
+    name: '血小板聚集功能(ADP诱导)',
+    code: 'L-X0314',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['PAgT-ADP'],
+  },
+{
+    id: 'lab_1141',
+    name: '血小板聚集功能(胶原诱导)',
+    code: 'L-X0315',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1142',
+    name: '血小板聚集功能(花生四烯酸诱导)',
+    code: 'L-X0316',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1143',
+    name: '血栓弹力图血小板图',
+    code: 'L-X0317',
+    category: '检验科',
+    type: 'lab',
+    price: 460,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['TEG-Platelet'],
+  },
+{
+    id: 'lab_1144',
+    name: '纤溶酶原',
+    code: 'L-X0318',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['PLG'],
+  },
+{
+    id: 'lab_1145',
+    name: '混合血浆纠正试验',
+    code: 'L-X0319',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1146',
+    name: '凝血因子抑制物检测',
+    code: 'L-X0320',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+  },
+{
+    id: 'lab_1147',
+    name: '血小板活化标志物',
+    code: 'L-X0321',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血浆',
+    subCategory: '凝血',
+    aliases: ['CD62P'],
+  },
+{
+    id: 'lab_1148',
+    name: '尿常规',
+    code: 'L-X0322',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+    aliases: ['URT'],
+  },
+{
+    id: 'lab_1149',
+    name: '尿沉渣定量',
+    code: 'L-X0323',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1150',
+    name: '尿三杯试验',
+    code: 'L-X0324',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1151',
+    name: '尿VMA',
+    code: 'L-X0325',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+    aliases: ['尿香草扁桃酸'],
+  },
+{
+    id: 'lab_1152',
+    name: '尿醛固酮',
+    code: 'L-X0326',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1153',
+    name: '尿钙',
+    code: 'L-X0327',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1154',
+    name: '尿磷',
+    code: 'L-X0328',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1155',
+    name: '尿尿酸',
+    code: 'L-X0329',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1156',
+    name: '尿肌酐',
+    code: 'L-X0330',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1157',
+    name: '尿尿素',
+    code: 'L-X0331',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1158',
+    name: '尿糖',
+    code: 'L-X0332',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1159',
+    name: '尿酮体',
+    code: 'L-X0333',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1160',
+    name: '尿IgG',
+    code: 'L-X0334',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1161',
+    name: '尿比重',
+    code: 'L-X0335',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1162',
+    name: '尿pH',
+    code: 'L-X0336',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1163',
+    name: '尿含铁血黄素',
+    code: 'L-X0337',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1164',
+    name: '尿卟啉',
+    code: 'L-X0338',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1165',
+    name: '尿胆原',
+    code: 'L-X0339',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1166',
+    name: '尿胆红素',
+    code: 'L-X0340',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1167',
+    name: '尿hCG定量',
+    code: 'L-X0341',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+    aliases: ['尿妊娠定量'],
+  },
+{
+    id: 'lab_1168',
+    name: '尿枸橼酸',
+    code: 'L-X0342',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1169',
+    name: '尿草酸',
+    code: 'L-X0343',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1170',
+    name: '尿胱氨酸',
+    code: 'L-X0344',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1171',
+    name: '尿苯丙酮酸筛查',
+    code: 'L-X0345',
+    category: '检验科',
+    type: 'lab',
+    price: 55,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1172',
+    name: '尿三氯化铁试验',
+    code: 'L-X0346',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '尿液',
+    subCategory: '尿液',
+  },
+{
+    id: 'lab_1173',
+    name: '便常规',
+    code: 'L-X0347',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+    aliases: ['大便常规'],
+  },
+{
+    id: 'lab_1174',
+    name: '便潜血(化学法)',
+    code: 'L-X0348',
+    category: '检验科',
+    type: 'lab',
+    price: 10,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+    aliases: ['OB'],
+  },
+{
+    id: 'lab_1175',
+    name: '便潜血(免疫法)',
+    code: 'L-X0349',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+    aliases: ['FIT', 'iFOBT'],
+  },
+{
+    id: 'lab_1176',
+    name: '便潜血连续三次',
+    code: 'L-X0350',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1177',
+    name: '便虫卵计数',
+    code: 'L-X0351',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1178',
+    name: '便寄生虫镜检',
+    code: 'L-X0352',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1179',
+    name: '粪便轮状病毒抗原',
+    code: 'L-X0353',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1180',
+    name: '粪便腺病毒抗原',
+    code: 'L-X0354',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1181',
+    name: '粪便诺如病毒核酸',
+    code: 'L-X0355',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1182',
+    name: '粪便乳铁蛋白',
+    code: 'L-X0356',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+];
+
+const EXAM_ITEMS_EXPANSION_P3: ExamItem[] = [
+{
+    id: 'lab_1183',
+    name: '粪便转铁蛋白',
+    code: 'L-X0357',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1184',
+    name: '粪便脂肪定量',
+    code: 'L-X0358',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1185',
+    name: '粪便菌群分析',
+    code: 'L-X0359',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1186',
+    name: '粪便艰难梭菌毒素',
+    code: 'L-X0360',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1187',
+    name: '粪便真菌镜检',
+    code: 'L-X0361',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1188',
+    name: '粪便弹性蛋白酶1',
+    code: 'L-X0362',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1189',
+    name: '粪便胆汁酸',
+    code: 'L-X0363',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1190',
+    name: '粪便pH',
+    code: 'L-X0364',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1191',
+    name: '粪便还原物质',
+    code: 'L-X0365',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '粪便',
+    subCategory: '粪便',
+  },
+{
+    id: 'lab_1192',
+    name: '血气加电解质组合',
+    code: 'L-X0366',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+  },
+{
+    id: 'lab_1193',
+    name: '血氧饱和度',
+    code: 'L-X0367',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['SaO2'],
+  },
+{
+    id: 'lab_1194',
+    name: '碳氧血红蛋白',
+    code: 'L-X0368',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['COHb'],
+  },
+{
+    id: 'lab_1195',
+    name: '高铁血红蛋白',
+    code: 'L-X0369',
+    category: '检验科',
+    type: 'lab',
+    price: 55,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['MetHb'],
+  },
+{
+    id: 'lab_1196',
+    name: '碱剩余',
+    code: 'L-X0370',
+    category: '检验科',
+    type: 'lab',
+    price: 15,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['BE'],
+  },
+{
+    id: 'lab_1197',
+    name: '经皮氧分压',
+    code: 'L-X0371',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['TcPO2'],
+  },
+{
+    id: 'lab_1198',
+    name: '经皮二氧化碳分压',
+    code: 'L-X0372',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['TcPCO2'],
+  },
+{
+    id: 'lab_1199',
+    name: '毛细血管血气分析',
+    code: 'L-X0373',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+  },
+{
+    id: 'lab_1200',
+    name: '脐血血气分析',
+    code: 'L-X0374',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+  },
+{
+    id: 'lab_1201',
+    name: '氧合指数',
+    code: 'L-X0375',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['PaO2/FiO2'],
+  },
+{
+    id: 'lab_1202',
+    name: '动脉血氧含量',
+    code: 'L-X0376',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['CaO2'],
+  },
+{
+    id: 'lab_1203',
+    name: '混合静脉血氧饱和度',
+    code: 'L-X0377',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血气分析',
+    aliases: ['SvO2'],
+  },
+{
+    id: 'lab_1204',
+    name: '脑脊液乳酸',
+    code: 'L-X0378',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1205',
+    name: '脑脊液细胞学',
+    code: 'L-X0379',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1206',
+    name: '脑脊液涂片找细菌',
+    code: 'L-X0380',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1207',
+    name: '脑脊液墨汁染色',
+    code: 'L-X0381',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1208',
+    name: '脑脊液抗酸染色',
+    code: 'L-X0382',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1209',
+    name: '脑脊液隐球菌抗原',
+    code: 'L-X0383',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1210',
+    name: '脑脊液培养',
+    code: 'L-X0384',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1211',
+    name: '脑脊液IgG指数',
+    code: 'L-X0385',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1212',
+    name: '脑脊液24小时IgG合成率',
+    code: 'L-X0386',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1213',
+    name: '脑脊液髓鞘碱性蛋白',
+    code: 'L-X0387',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+    aliases: ['MBP'],
+  },
+{
+    id: 'lab_1214',
+    name: '脑脊液β淀粉样蛋白42',
+    code: 'L-X0388',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+    aliases: ['Aβ42'],
+  },
+{
+    id: 'lab_1215',
+    name: '脑脊液Tau蛋白',
+    code: 'L-X0389',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1216',
+    name: '脑脊液磷酸化Tau蛋白',
+    code: 'L-X0390',
+    category: '检验科',
+    type: 'lab',
+    price: 520,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+    aliases: ['p-Tau'],
+  },
+{
+    id: 'lab_1217',
+    name: '脑脊液梅毒抗体',
+    code: 'L-X0391',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1218',
+    name: '脑脊液结核核酸',
+    code: 'L-X0392',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1219',
+    name: '脑脊液真菌核酸',
+    code: 'L-X0393',
+    category: '检验科',
+    type: 'lab',
+    price: 300,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1220',
+    name: '脑脊液病毒核酸组合',
+    code: 'L-X0394',
+    category: '检验科',
+    type: 'lab',
+    price: 680,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+  },
+{
+    id: 'lab_1221',
+    name: '脑脊液乳酸脱氢酶',
+    code: 'L-X0395',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+    aliases: ['CSF-LDH'],
+  },
+{
+    id: 'lab_1222',
+    name: '脑脊液腺苷脱氨酶',
+    code: 'L-X0396',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '脑脊液',
+    subCategory: '脑脊液',
+    aliases: ['CSF-ADA'],
+  },
+{
+    id: 'lab_1223',
+    name: '胸水蛋白定量',
+    code: 'L-X0397',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1224',
+    name: '胸水乳酸脱氢酶',
+    code: 'L-X0398',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1225',
+    name: '胸水腺苷脱氨酶',
+    code: 'L-X0399',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+    aliases: ['胸水ADA'],
+  },
+{
+    id: 'lab_1226',
+    name: '胸水葡萄糖',
+    code: 'L-X0400',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1227',
+    name: '胸水李凡他试验',
+    code: 'L-X0401',
+    category: '检验科',
+    type: 'lab',
+    price: 20,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+    aliases: ['Rivalta试验'],
+  },
+{
+    id: 'lab_1228',
+    name: '胸水癌胚抗原',
+    code: 'L-X0402',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1229',
+    name: '腹水蛋白定量',
+    code: 'L-X0403',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1230',
+    name: '腹水乳酸脱氢酶',
+    code: 'L-X0404',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1231',
+    name: '腹水腺苷脱氨酶',
+    code: 'L-X0405',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+    aliases: ['腹水ADA'],
+  },
+{
+    id: 'lab_1232',
+    name: '血清腹水白蛋白梯度',
+    code: 'L-X0406',
+    category: '检验科',
+    type: 'lab',
+    price: 50,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+    aliases: ['SAAG'],
+  },
+{
+    id: 'lab_1233',
+    name: '腹水癌胚抗原',
+    code: 'L-X0407',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1234',
+    name: '心包积液常规',
+    code: 'L-X0408',
+    category: '检验科',
+    type: 'lab',
+    price: 35,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1235',
+    name: '心包积液生化',
+    code: 'L-X0409',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1236',
+    name: '心包积液腺苷脱氨酶',
+    code: 'L-X0410',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1237',
+    name: '关节液常规',
+    code: 'L-X0411',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1238',
+    name: '关节液生化',
+    code: 'L-X0412',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1239',
+    name: '关节液尿酸结晶检查',
+    code: 'L-X0413',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1240',
+    name: '关节液细胞计数',
+    code: 'L-X0414',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1241',
+    name: '支气管肺泡灌洗液细胞分类',
+    code: 'L-X0415',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1242',
+    name: '肺泡灌洗液GM试验',
+    code: 'L-X0416',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1243',
+    name: '肺泡灌洗液细菌培养',
+    code: 'L-X0417',
+    category: '检验科',
+    type: 'lab',
+    price: 140,
+    unit: '项',
+    specimen: '胸水',
+    subCategory: '浆膜腔积液',
+  },
+{
+    id: 'lab_1244',
+    name: '皮质醇(8时)',
+    code: 'L-X0418',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['COR-8am'],
+  },
+{
+    id: 'lab_1245',
+    name: '皮质醇(16时)',
+    code: 'L-X0419',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['COR-4pm'],
+  },
+{
+    id: 'lab_1246',
+    name: '皮质醇(24时)',
+    code: 'L-X0420',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['COR-0am'],
+  },
+{
+    id: 'lab_1247',
+    name: '血管紧张素Ⅱ',
+    code: 'L-X0421',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['AT-Ⅱ'],
+  },
+{
+    id: 'lab_1248',
+    name: '双氢睾酮',
+    code: 'L-X0422',
+    category: '检验科',
+    type: 'lab',
+    price: 110,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['DHT'],
+  },
+{
+    id: 'lab_1249',
+    name: '抗苗勒管激素',
+    code: 'L-X0423',
+    category: '检验科',
+    type: 'lab',
+    price: 280,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['AMH'],
+  },
+{
+    id: 'lab_1250',
+    name: '生长激素激发试验',
+    code: 'L-X0424',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+  },
+{
+    id: 'lab_1251',
+    name: '胰岛素',
+    code: 'L-X0425',
+    category: '检验科',
+    type: 'lab',
+    price: 55,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['INS'],
+  },
+{
+    id: 'lab_1252',
+    name: 'C肽',
+    code: 'L-X0426',
+    category: '检验科',
+    type: 'lab',
+    price: 65,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['C-P'],
+  },
+{
+    id: 'lab_1253',
+    name: '胃泌素',
+    code: 'L-X0427',
+    category: '检验科',
+    type: 'lab',
+    price: 100,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['GAS'],
+  },
+{
+    id: 'lab_1254',
+    name: '血管活性肠肽',
+    code: 'L-X0428',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['VIP'],
+  },
+{
+    id: 'lab_1255',
+    name: '血5-羟色胺',
+    code: 'L-X0429',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['5-HT'],
+  },
+{
+    id: 'lab_1256',
+    name: '促肾上腺皮质激素释放激素',
+    code: 'L-X0430',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['CRH'],
+  },
+{
+    id: 'lab_1257',
+    name: '精氨酸加压素',
+    code: 'L-X0431',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['AVP'],
+  },
+{
+    id: 'lab_1258',
+    name: '生长抑素',
+    code: 'L-X0432',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['SS'],
+  },
+{
+    id: 'lab_1259',
+    name: '催乳素(多次采血)',
+    code: 'L-X0433',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '内分泌',
+    aliases: ['PRL节律'],
+  },
+{
+    id: 'lab_1260',
+    name: '血常规',
+    code: 'L-X0434',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['CBC'],
+  },
+{
+    id: 'lab_1261',
+    name: '血常规加网织红细胞',
+    code: 'L-X0435',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['CBC+RET'],
+  },
+{
+    id: 'lab_1262',
+    name: '外周血涂片形态学检查',
+    code: 'L-X0436',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['血涂片'],
+  },
+{
+    id: 'lab_1263',
+    name: '白细胞分类手工计数',
+    code: 'L-X0437',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1264',
+    name: '红细胞形态检查',
+    code: 'L-X0438',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1265',
+    name: '血小板形态检查',
+    code: 'L-X0439',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1266',
+    name: '骨髓穿刺涂片检查',
+    code: 'L-X0440',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['骨髓涂片'],
+  },
+{
+    id: 'lab_1267',
+    name: '骨髓铁染色',
+    code: 'L-X0441',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1268',
+    name: '骨髓细胞化学染色',
+    code: 'L-X0442',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1269',
+    name: '骨髓流式细胞免疫分型',
+    code: 'L-X0443',
+    category: '检验科',
+    type: 'lab',
+    price: 1600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['流式免疫分型'],
+  },
+{
+    id: 'lab_1270',
+    name: '骨髓染色体核型分析',
+    code: 'L-X0444',
+    category: '检验科',
+    type: 'lab',
+    price: 700,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['骨髓核型'],
+  },
+{
+    id: 'lab_1271',
+    name: '骨髓FISH检测',
+    code: 'L-X0445',
+    category: '检验科',
+    type: 'lab',
+    price: 900,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1272',
+    name: '骨髓融合基因检测',
+    code: 'L-X0446',
+    category: '检验科',
+    type: 'lab',
+    price: 1200,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1273',
+    name: '骨髓微小残留病检测',
+    code: 'L-X0447',
+    category: '检验科',
+    type: 'lab',
+    price: 1500,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['MRD'],
+  },
+{
+    id: 'lab_1274',
+    name: '溶血筛查组合',
+    code: 'L-X0448',
+    category: '检验科',
+    type: 'lab',
+    price: 320,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1275',
+    name: '酸溶血试验',
+    code: 'L-X0449',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['Ham试验'],
+  },
+{
+    id: 'lab_1276',
+    name: '葡萄糖6磷酸脱氢酶活性',
+    code: 'L-X0450',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['G6PD'],
+  },
+{
+    id: 'lab_1277',
+    name: '丙酮酸激酶活性',
+    code: 'L-X0451',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['PK'],
+  },
+{
+    id: 'lab_1278',
+    name: '血红蛋白A2定量',
+    code: 'L-X0452',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['HbA2'],
+  },
+{
+    id: 'lab_1279',
+    name: '胎儿血红蛋白定量',
+    code: 'L-X0453',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['HbF'],
+  },
+{
+    id: 'lab_1280',
+    name: '红细胞包涵体试验',
+    code: 'L-X0454',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1281',
+    name: '热不稳定试验',
+    code: 'L-X0455',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1282',
+    name: '异丙醇试验',
+    code: 'L-X0456',
+    category: '检验科',
+    type: 'lab',
+    price: 60,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1283',
+    name: '血清结合珠蛋白',
+    code: 'L-X0457',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+    aliases: ['Hp'],
+  },
+{
+    id: 'lab_1284',
+    name: '血浆游离血红蛋白',
+    code: 'L-X0458',
+    category: '检验科',
+    type: 'lab',
+    price: 70,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '血液形态学',
+  },
+{
+    id: 'lab_1285',
+    name: 'RhD血型鉴定',
+    code: 'L-X0459',
+    category: '检验科',
+    type: 'lab',
+    price: 30,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1286',
+    name: '交叉配血(盐水法)',
+    code: 'L-X0460',
+    category: '检验科',
+    type: 'lab',
+    price: 40,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1287',
+    name: '交叉配血(抗人球蛋白法)',
+    code: 'L-X0461',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1288',
+    name: '交叉配血(微柱凝胶法)',
+    code: 'L-X0462',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1289',
+    name: '不规则抗体筛查',
+    code: 'L-X0463',
+    category: '检验科',
+    type: 'lab',
+    price: 80,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1290',
+    name: '血小板抗体检测',
+    code: 'L-X0464',
+    category: '检验科',
+    type: 'lab',
+    price: 260,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1291',
+    name: '白细胞HLA抗体检测',
+    code: 'L-X0465',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1292',
+    name: '母体抗体效价监测',
+    code: 'L-X0466',
+    category: '检验科',
+    type: 'lab',
+    price: 150,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1293',
+    name: '输血前四项',
+    code: 'L-X0467',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+    aliases: ['输血前检查'],
+  },
+{
+    id: 'lab_1294',
+    name: '血型基因分型',
+    code: 'L-X0468',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1295',
+    name: '血栓弹力图指导成分输血',
+    code: 'L-X0469',
+    category: '检验科',
+    type: 'lab',
+    price: 460,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '输血医学',
+  },
+{
+    id: 'lab_1296',
+    name: '去甲万古霉素血药浓度',
+    code: 'L-X0470',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1297',
+    name: '妥布霉素血药浓度',
+    code: 'L-X0471',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1298',
+    name: '地高辛血药浓度',
+    code: 'L-X0472',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1299',
+    name: '洋地黄毒苷血药浓度',
+    code: 'L-X0473',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1300',
+    name: '丙戊酸钠血药浓度',
+    code: 'L-X0474',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+    aliases: ['VPA'],
+  },
+{
+    id: 'lab_1301',
+    name: '奥卡西平活性代谢物浓度',
+    code: 'L-X0475',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+    aliases: ['MHD'],
+  },
+{
+    id: 'lab_1302',
+    name: '托吡酯血药浓度',
+    code: 'L-X0476',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1303',
+    name: '加巴喷丁血药浓度',
+    code: 'L-X0477',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1304',
+    name: '普瑞巴林血药浓度',
+    code: 'L-X0478',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1305',
+    name: '茶碱血药浓度',
+    code: 'L-X0479',
+    category: '检验科',
+    type: 'lab',
+    price: 140,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1306',
+    name: '咖啡因血药浓度',
+    code: 'L-X0480',
+    category: '检验科',
+    type: 'lab',
+    price: 140,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1307',
+    name: '他克莫司血药浓度',
+    code: 'L-X0481',
+    category: '检验科',
+    type: 'lab',
+    price: 280,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+    aliases: ['FK506'],
+  },
+{
+    id: 'lab_1308',
+    name: '西罗莫司血药浓度',
+    code: 'L-X0482',
+    category: '检验科',
+    type: 'lab',
+    price: 280,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+    aliases: ['雷帕霉素'],
+  },
+{
+    id: 'lab_1309',
+    name: '依维莫司血药浓度',
+    code: 'L-X0483',
+    category: '检验科',
+    type: 'lab',
+    price: 280,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1310',
+    name: '伏立康唑血药浓度',
+    code: 'L-X0484',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1311',
+    name: '伊曲康唑血药浓度',
+    code: 'L-X0485',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1312',
+    name: '泊沙康唑血药浓度',
+    code: 'L-X0486',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1313',
+    name: '氟康唑血药浓度',
+    code: 'L-X0487',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1314',
+    name: '利奈唑胺血药浓度',
+    code: 'L-X0488',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1315',
+    name: '利福平血药浓度',
+    code: 'L-X0489',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1316',
+    name: '异烟肼血药浓度',
+    code: 'L-X0490',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1317',
+    name: '利培酮及9-羟利培酮浓度',
+    code: 'L-X0491',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1318',
+    name: '帕利哌酮血药浓度',
+    code: 'L-X0492',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1319',
+    name: '喹硫平血药浓度',
+    code: 'L-X0493',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1320',
+    name: '阿立哌唑血药浓度',
+    code: 'L-X0494',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1321',
+    name: '齐拉西酮血药浓度',
+    code: 'L-X0495',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1322',
+    name: '氟哌啶醇血药浓度',
+    code: 'L-X0496',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1323',
+    name: '舒必利血药浓度',
+    code: 'L-X0497',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1324',
+    name: '氨磺必利血药浓度',
+    code: 'L-X0498',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1325',
+    name: '舍曲林血药浓度',
+    code: 'L-X0499',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1326',
+    name: '帕罗西汀血药浓度',
+    code: 'L-X0500',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1327',
+    name: '氟西汀及去甲氟西汀浓度',
+    code: 'L-X0501',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1328',
+    name: '氟伏沙明血药浓度',
+    code: 'L-X0502',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1329',
+    name: '西酞普兰血药浓度',
+    code: 'L-X0503',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1330',
+    name: '艾司西酞普兰血药浓度',
+    code: 'L-X0504',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1331',
+    name: '文拉法辛及去甲文拉法辛浓度',
+    code: 'L-X0505',
+    category: '检验科',
+    type: 'lab',
+    price: 240,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1332',
+    name: '度洛西汀血药浓度',
+    code: 'L-X0506',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1333',
+    name: '米氮平血药浓度',
+    code: 'L-X0507',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1334',
+    name: '曲唑酮血药浓度',
+    code: 'L-X0508',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1335',
+    name: '安非他酮血药浓度',
+    code: 'L-X0509',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1336',
+    name: '阿戈美拉汀血药浓度',
+    code: 'L-X0510',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1337',
+    name: '多塞平血药浓度',
+    code: 'L-X0511',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1338',
+    name: '阿米替林血药浓度',
+    code: 'L-X0512',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1339',
+    name: '氯米帕明血药浓度',
+    code: 'L-X0513',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1340',
+    name: '丙咪嗪血药浓度',
+    code: 'L-X0514',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1341',
+    name: '马普替林血药浓度',
+    code: 'L-X0515',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1342',
+    name: '丁螺环酮血药浓度',
+    code: 'L-X0516',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1343',
+    name: '坦度螺酮血药浓度',
+    code: 'L-X0517',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1344',
+    name: '唑吡坦血药浓度',
+    code: 'L-X0518',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1345',
+    name: '佐匹克隆血药浓度',
+    code: 'L-X0519',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1346',
+    name: '右佐匹克隆血药浓度',
+    code: 'L-X0520',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1347',
+    name: '扎来普隆血药浓度',
+    code: 'L-X0521',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1348',
+    name: '地西泮血药浓度',
+    code: 'L-X0522',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1349',
+    name: '劳拉西泮血药浓度',
+    code: 'L-X0523',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1350',
+    name: '阿普唑仑血药浓度',
+    code: 'L-X0524',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1351',
+    name: '氯硝西泮血药浓度',
+    code: 'L-X0525',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1352',
+    name: '奥沙西泮血药浓度',
+    code: 'L-X0526',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1353',
+    name: '咪达唑仑血药浓度',
+    code: 'L-X0527',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1354',
+    name: '艾司唑仑血药浓度',
+    code: 'L-X0528',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1355',
+    name: '曲马多血药浓度',
+    code: 'L-X0529',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1356',
+    name: '美沙酮血药浓度',
+    code: 'L-X0530',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1357',
+    name: '丁丙诺啡血药浓度',
+    code: 'L-X0531',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1358',
+    name: '芬太尼血药浓度',
+    code: 'L-X0532',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1359',
+    name: '吗啡血药浓度',
+    code: 'L-X0533',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1360',
+    name: '哌替啶血药浓度',
+    code: 'L-X0534',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1361',
+    name: '氯胺酮血药浓度',
+    code: 'L-X0535',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1362',
+    name: '血乙醇浓度',
+    code: 'L-X0536',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+    aliases: ['血酒精'],
+  },
+{
+    id: 'lab_1363',
+    name: '血甲醇浓度',
+    code: 'L-X0537',
+    category: '检验科',
+    type: 'lab',
+    price: 180,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1364',
+    name: '血乙二醇浓度',
+    code: 'L-X0538',
+    category: '检验科',
+    type: 'lab',
+    price: 200,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1365',
+    name: '三环类抗抑郁药尿液筛查',
+    code: 'L-X0539',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1366',
+    name: '苯二氮卓类药物筛查',
+    code: 'L-X0540',
+    category: '检验科',
+    type: 'lab',
+    price: 160,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1367',
+    name: '抗精神病药物浓度筛查',
+    code: 'L-X0541',
+    category: '检验科',
+    type: 'lab',
+    price: 320,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1368',
+    name: '常见药物滥用五项筛查',
+    code: 'L-X0542',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '治疗药物监测',
+  },
+{
+    id: 'lab_1369',
+    name: '红细胞叶酸',
+    code: 'L-X0543',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+  },
+{
+    id: 'lab_1370',
+    name: '维生素B1',
+    code: 'L-X0544',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['VB1'],
+  },
+{
+    id: 'lab_1371',
+    name: '维生素C',
+    code: 'L-X0545',
+    category: '检验科',
+    type: 'lab',
+    price: 90,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['VC'],
+  },
+{
+    id: 'lab_1372',
+    name: '维生素E',
+    code: 'L-X0546',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['VE'],
+  },
+{
+    id: 'lab_1373',
+    name: '维生素A',
+    code: 'L-X0547',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['VA'],
+  },
+{
+    id: 'lab_1374',
+    name: '甲基丙二酸',
+    code: 'L-X0548',
+    category: '检验科',
+    type: 'lab',
+    price: 220,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['MMA'],
+  },
+{
+    id: 'lab_1375',
+    name: '铁代谢四项',
+    code: 'L-X0549',
+    category: '检验科',
+    type: 'lab',
+    price: 120,
+    unit: '项',
+    specimen: '血清',
+    subCategory: '维生素与代谢',
+    aliases: ['铁蛋白/铁/总铁结合力/转铁蛋白'],
+  },
+{
+    id: 'lab_1376',
+    name: 'CYP2C19基因分型',
+    code: 'L-X0550',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['氯吡格雷代谢基因'],
+  },
+{
+    id: 'lab_1377',
+    name: 'CYP2C9基因分型',
+    code: 'L-X0551',
+    category: '检验科',
+    type: 'lab',
+    price: 500,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1378',
+    name: 'CYP2D6基因分型',
+    code: 'L-X0552',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1379',
+    name: 'CYP3A4基因分型',
+    code: 'L-X0553',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1380',
+    name: 'VKORC1基因分型',
+    code: 'L-X0554',
+    category: '检验科',
+    type: 'lab',
+    price: 500,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['华法林基因'],
+  },
+{
+    id: 'lab_1381',
+    name: 'MTHFR C677T基因分型',
+    code: 'L-X0555',
+    category: '检验科',
+    type: 'lab',
+    price: 480,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['叶酸代谢基因'],
+  },
+{
+    id: 'lab_1382',
+    name: 'ALDH2基因分型',
+    code: 'L-X0556',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['酒精代谢基因'],
+  },
+{
+    id: 'lab_1383',
+    name: 'SLCO1B1基因分型',
+    code: 'L-X0557',
+    category: '检验科',
+    type: 'lab',
+    price: 500,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1384',
+    name: 'APOE基因分型',
+    code: 'L-X0558',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['载脂蛋白E基因'],
+  },
+{
+    id: 'lab_1385',
+    name: '地中海贫血基因分型',
+    code: 'L-X0559',
+    category: '检验科',
+    type: 'lab',
+    price: 600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['地贫基因'],
+  },
+{
+    id: 'lab_1386',
+    name: '遗传性耳聋基因筛查',
+    code: 'L-X0560',
+    category: '检验科',
+    type: 'lab',
+    price: 800,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1387',
+    name: 'HLA-B27基因检测',
+    code: 'L-X0561',
+    category: '检验科',
+    type: 'lab',
+    price: 400,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1388',
+    name: 'HLA-B*1502基因检测',
+    code: 'L-X0562',
+    category: '检验科',
+    type: 'lab',
+    price: 500,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['卡马西平风险基因'],
+  },
+{
+    id: 'lab_1389',
+    name: '药物代谢基因组合(5项)',
+    code: 'L-X0563',
+    category: '检验科',
+    type: 'lab',
+    price: 1800,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1390',
+    name: '心血管药物基因组合',
+    code: 'L-X0564',
+    category: '检验科',
+    type: 'lab',
+    price: 1600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1391',
+    name: '精神科药物基因组合',
+    code: 'L-X0565',
+    category: '检验科',
+    type: 'lab',
+    price: 2200,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['精神药物基因组'],
+  },
+{
+    id: 'lab_1392',
+    name: '无创产前DNA检测',
+    code: 'L-X0566',
+    category: '检验科',
+    type: 'lab',
+    price: 2400,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['NIPT'],
+  },
+{
+    id: 'lab_1393',
+    name: '无创产前DNA检测扩展版',
+    code: 'L-X0567',
+    category: '检验科',
+    type: 'lab',
+    price: 3800,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['NIPT-PLUS'],
+  },
+{
+    id: 'lab_1394',
+    name: '遗传病携带者筛查',
+    code: 'L-X0568',
+    category: '检验科',
+    type: 'lab',
+    price: 3600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1395',
+    name: '全外显子组测序',
+    code: 'L-X0569',
+    category: '检验科',
+    type: 'lab',
+    price: 6800,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+    aliases: ['WES'],
+  },
+{
+    id: 'lab_1396',
+    name: '线粒体基因组检测',
+    code: 'L-X0570',
+    category: '检验科',
+    type: 'lab',
+    price: 3200,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1397',
+    name: '肿瘤易感基因组合',
+    code: 'L-X0571',
+    category: '检验科',
+    type: 'lab',
+    price: 5200,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'lab_1398',
+    name: '亲子鉴定(STR)',
+    code: 'L-X0572',
+    category: '检验科',
+    type: 'lab',
+    price: 2600,
+    unit: '项',
+    specimen: '全血',
+    subCategory: '分子与基因检测',
+  },
+{
+    id: 'rad_243',
+    name: '颈椎过伸过屈位片',
+    code: 'R-X0001',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_244',
+    name: '胸椎双斜位片',
+    code: 'R-X0002',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_245',
+    name: '腰椎过伸过屈位片',
+    code: 'R-X0003',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_246',
+    name: '骶髂关节斜位片',
+    code: 'R-X0004',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_247',
+    name: '骨盆入口位片',
+    code: 'R-X0005',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_248',
+    name: '骨盆出口位片',
+    code: 'R-X0006',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_249',
+    name: '双下肢全长负重位片',
+    code: 'R-X0007',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_250',
+    name: '髋关节蛙式位片',
+    code: 'R-X0008',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_251',
+    name: '股骨颈侧位片',
+    code: 'R-X0009',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_252',
+    name: '髌骨轴位片',
+    code: 'R-X0010',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_253',
+    name: '膝关节负重位片',
+    code: 'R-X0011',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_254',
+    name: '踝关节应力位片',
+    code: 'R-X0012',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_255',
+    name: '足负重侧位片',
+    code: 'R-X0013',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_256',
+    name: '跟骨轴位片',
+    code: 'R-X0014',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_257',
+    name: '腕关节尺偏位片',
+    code: 'R-X0015',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_258',
+    name: '肘关节轴位片',
+    code: 'R-X0016',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_259',
+    name: '肩关节腋位片',
+    code: 'R-X0017',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_260',
+    name: '锁骨轴位片',
+    code: 'R-X0018',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_261',
+    name: '胸锁关节正位片',
+    code: 'R-X0019',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_262',
+    name: '环枢椎张口位片',
+    code: 'R-X0020',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_263',
+    name: '蝶鞍侧位片',
+    code: 'R-X0021',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_264',
+    name: '内听道汤氏位片',
+    code: 'R-X0022',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_265',
+    name: '茎突正侧位片',
+    code: 'R-X0023',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_266',
+    name: '颞骨岩部位片',
+    code: 'R-X0024',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_267',
+    name: '鼻骨侧位片',
+    code: 'R-X0025',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_268',
+    name: '眼球异物定位片',
+    code: 'R-X0026',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_269',
+    name: '第一肋骨正位片',
+    code: 'R-X0027',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_270',
+    name: '肩胛骨切线位片',
+    code: 'R-X0028',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_271',
+    name: '胸骨斜位片',
+    code: 'R-X0029',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_272',
+    name: '胸壁软组织切线位片',
+    code: 'R-X0030',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_273',
+    name: '腹部卧位平片',
+    code: 'R-X0031',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_274',
+    name: '全脊柱正侧位拼接片',
+    code: 'R-X0032',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_275',
+    name: '小儿胸部低剂量片',
+    code: 'R-X0033',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_276',
+    name: '床旁胸片',
+    code: 'R-X0034',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_277',
+    name: '髌股关节轴位片',
+    code: 'R-X0035',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_278',
+    name: '足弓侧位片',
+    code: 'R-X0036',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_279',
+    name: '舟骨位片',
+    code: 'R-X0037',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_280',
+    name: '股骨全长正侧位片',
+    code: 'R-X0038',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_281',
+    name: '胫骨全长正侧位片',
+    code: 'R-X0039',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_282',
+    name: '肱骨全长正侧位片',
+    code: 'R-X0040',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_283',
+    name: '尺桡骨全长正侧位片',
+    code: 'R-X0041',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_284',
+    name: '双手正位片(骨龄)',
+    code: 'R-X0042',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_285',
+    name: '双足正位片',
+    code: 'R-X0043',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_286',
+    name: '肋骨单根切线位片',
+    code: 'R-X0044',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_287',
+    name: '胸椎过伸位片',
+    code: 'R-X0045',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_288',
+    name: 'C1-C2开口位片',
+    code: 'R-X0046',
+    category: '放射科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: 'DR',
+  },
+{
+    id: 'rad_289',
+    name: '精囊造影',
+    code: 'R-X0047',
+    category: '放射科',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_290',
+    name: '肩关节腔造影',
+    code: 'R-X0048',
+    category: '放射科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_291',
+    name: '膝关节腔造影',
+    code: 'R-X0049',
+    category: '放射科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_292',
+    name: '腕关节腔造影',
+    code: 'R-X0050',
+    category: '放射科',
+    type: 'imaging',
+    price: 550,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_293',
+    name: '腱鞘造影',
+    code: 'R-X0051',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_294',
+    name: '椎间盘造影',
+    code: 'R-X0052',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_295',
+    name: '腰椎椎管造影',
+    code: 'R-X0053',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_296',
+    name: '硬膜外造影',
+    code: 'R-X0054',
+    category: '放射科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_297',
+    name: '窦道碘油造影',
+    code: 'R-X0055',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_298',
+    name: '瘘管碘水造影',
+    code: 'R-X0056',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_299',
+    name: '吞咽功能造影',
+    code: 'R-X0057',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_300',
+    name: '小肠钡剂灌肠',
+    code: 'R-X0058',
+    category: '放射科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_301',
+    name: '结肠气钡双重造影',
+    code: 'R-X0059',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_302',
+    name: '空气灌肠复位',
+    code: 'R-X0060',
+    category: '放射科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_303',
+    name: '经皮肝穿刺胆道造影',
+    code: 'R-X0061',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'X线造影',
+    aliases: ['PTC'],
+  },
+{
+    id: 'rad_304',
+    name: '经T管胆道造影',
+    code: 'R-X0062',
+    category: '放射科',
+    type: 'imaging',
+    price: 350,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_305',
+    name: '鼻咽部造影',
+    code: 'R-X0063',
+    category: '放射科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_306',
+    name: '咽鼓管造影',
+    code: 'R-X0064',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_307',
+    name: '泪囊碘油造影',
+    code: 'R-X0065',
+    category: '放射科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_308',
+    name: '骨盆X线测量',
+    code: 'R-X0066',
+    category: '放射科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_309',
+    name: '脊柱侧弯全长测量',
+    code: 'R-X0067',
+    category: '放射科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_310',
+    name: '下肢力线测量',
+    code: 'R-X0068',
+    category: '放射科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_311',
+    name: '大剂量静脉尿路造影',
+    code: 'R-X0069',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_312',
+    name: '膀胱排尿期造影',
+    code: 'R-X0070',
+    category: '放射科',
+    type: 'imaging',
+    price: 450,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_313',
+    name: '尿道膀胱联合造影',
+    code: 'R-X0071',
+    category: '放射科',
+    type: 'imaging',
+    price: 550,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_314',
+    name: '脊髓碘油造影',
+    code: 'R-X0072',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'X线造影',
+  },
+{
+    id: 'rad_315',
+    name: '鼻窦CT增强',
+    code: 'R-X0073',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_316',
+    name: '颞骨内耳CT平扫',
+    code: 'R-X0074',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_317',
+    name: '颞骨内耳CT增强',
+    code: 'R-X0075',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_318',
+    name: '眼眶CT平扫',
+    code: 'R-X0076',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_319',
+    name: '眼眶CT增强',
+    code: 'R-X0077',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_320',
+    name: '鼻咽CT增强',
+    code: 'R-X0078',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_321',
+    name: '腮腺CT增强',
+    code: 'R-X0079',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_322',
+    name: '下颌骨CT增强',
+    code: 'R-X0080',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_323',
+    name: '喉部CT增强',
+    code: 'R-X0081',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_324',
+    name: '甲状腺CT增强',
+    code: 'R-X0082',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_325',
+    name: '胸椎CT平扫',
+    code: 'R-X0083',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_326',
+    name: '骶髂关节CT平扫',
+    code: 'R-X0084',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_327',
+    name: '骶髂关节CT增强',
+    code: 'R-X0085',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_328',
+    name: '肩关节CT平扫',
+    code: 'R-X0086',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_329',
+    name: '肩关节CT增强',
+    code: 'R-X0087',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_330',
+    name: '肘关节CT增强',
+    code: 'R-X0088',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_331',
+    name: '腕关节CT增强',
+    code: 'R-X0089',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_332',
+    name: '髋关节CT增强',
+    code: 'R-X0090',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_333',
+    name: '膝关节CT平扫',
+    code: 'R-X0091',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_334',
+    name: '膝关节CT增强',
+    code: 'R-X0092',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_335',
+    name: '踝关节CT增强',
+    code: 'R-X0093',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_336',
+    name: '手部CT平扫',
+    code: 'R-X0094',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_337',
+    name: '手部CT增强',
+    code: 'R-X0095',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_338',
+    name: '足部CT增强',
+    code: 'R-X0096',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_339',
+    name: '股骨CT平扫',
+    code: 'R-X0097',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_340',
+    name: '股骨CT增强',
+    code: 'R-X0098',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_341',
+    name: '纵隔CT平扫',
+    code: 'R-X0099',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_342',
+    name: '纵隔CT增强',
+    code: 'R-X0100',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_343',
+    name: '胸壁CT平扫',
+    code: 'R-X0101',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_344',
+    name: '胸壁CT增强',
+    code: 'R-X0102',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_345',
+    name: '肝脏CT平扫',
+    code: 'R-X0103',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_346',
+    name: '肝脏CT增强',
+    code: 'R-X0104',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_347',
+    name: '胆囊CT平扫',
+    code: 'R-X0105',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_348',
+    name: '胆囊CT增强',
+    code: 'R-X0106',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_349',
+    name: '胰腺CT平扫',
+    code: 'R-X0107',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_350',
+    name: '胰腺CT增强',
+    code: 'R-X0108',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_351',
+    name: '脾脏CT平扫',
+    code: 'R-X0109',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_352',
+    name: '脾脏CT增强',
+    code: 'R-X0110',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_353',
+    name: '双肾CT平扫',
+    code: 'R-X0111',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_354',
+    name: '双肾CT增强',
+    code: 'R-X0112',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_355',
+    name: '肾上腺CT增强',
+    code: 'R-X0113',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_356',
+    name: '胃CT平扫',
+    code: 'R-X0114',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_357',
+    name: '胃CT增强',
+    code: 'R-X0115',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_358',
+    name: '小肠CT平扫',
+    code: 'R-X0116',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_359',
+    name: '小肠CT增强',
+    code: 'R-X0117',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_360',
+    name: '结肠CT平扫',
+    code: 'R-X0118',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_361',
+    name: '结肠CT增强',
+    code: 'R-X0119',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_362',
+    name: '阑尾CT平扫',
+    code: 'R-X0120',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_363',
+    name: '阑尾CT增强',
+    code: 'R-X0121',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_364',
+    name: '腹膜后CT平扫',
+    code: 'R-X0122',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_365',
+    name: '腹膜后CT增强',
+    code: 'R-X0123',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_366',
+    name: '前列腺CT平扫',
+    code: 'R-X0124',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_367',
+    name: '前列腺CT增强',
+    code: 'R-X0125',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_368',
+    name: '膀胱CT平扫',
+    code: 'R-X0126',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_369',
+    name: '膀胱CT增强',
+    code: 'R-X0127',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_370',
+    name: '子宫附件CT平扫',
+    code: 'R-X0128',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_371',
+    name: '子宫附件CT增强',
+    code: 'R-X0129',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_372',
+    name: '全腹部CT平扫',
+    code: 'R-X0130',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_373',
+    name: '全腹部CT增强',
+    code: 'R-X0131',
+    category: '放射科',
+    type: 'imaging',
+    price: 950,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_374',
+    name: '肺结节靶扫描CT',
+    code: 'R-X0132',
+    category: '放射科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_375',
+    name: '胸部低剂量CT筛查',
+    code: 'R-X0133',
+    category: '放射科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_376',
+    name: '冠脉钙化积分CT',
+    code: 'R-X0134',
+    category: '放射科',
+    type: 'imaging',
+    price: 320,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_377',
+    name: '心脏CT',
+    code: 'R-X0135',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_378',
+    name: 'CT灌注成像',
+    code: 'R-X0136',
+    category: '放射科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_379',
+    name: 'CT能谱成像',
+    code: 'R-X0137',
+    category: '放射科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_380',
+    name: 'CT三维重建',
+    code: 'R-X0138',
+    category: '放射科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_381',
+    name: 'CT双期增强扫描',
+    code: 'R-X0139',
+    category: '放射科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: 'CT',
+    aliases: ['CT双期增强'],
+  },
+{
+    id: 'rad_382',
+    name: '头颅CTA',
+    code: 'R-X0140',
+    category: '放射科',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_383',
+    name: '颈部CTA',
+    code: 'R-X0141',
+    category: '放射科',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_384',
+    name: '胸部CTA',
+    code: 'R-X0142',
+    category: '放射科',
+    type: 'imaging',
+    price: 1900,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_385',
+    name: '腹部CTA',
+    code: 'R-X0143',
+    category: '放射科',
+    type: 'imaging',
+    price: 2000,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_386',
+    name: '门静脉CT成像',
+    code: 'R-X0144',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_387',
+    name: 'CT尿路成像',
+    code: 'R-X0145',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'CT',
+    aliases: ['CTU'],
+  },
+{
+    id: 'rad_388',
+    name: 'CT小肠造影',
+    code: 'R-X0146',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'CT',
+    aliases: ['CTE'],
+  },
+{
+    id: 'rad_389',
+    name: '肺结节人工智能分析',
+    code: 'R-X0147',
+    category: '放射科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: 'CT',
+  },
+{
+    id: 'rad_390',
+    name: '骨密度QCT测定',
+    code: 'R-X0148',
+    category: '放射科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: 'CT',
+    aliases: ['骨密度QCT'],
+  },
+{
+    id: 'rad_391',
+    name: '颅脑MRI平扫',
+    code: 'R-X0149',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_392',
+    name: '颅脑MRI增强',
+    code: 'R-X0150',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_393',
+    name: '垂体MRI增强',
+    code: 'R-X0151',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_394',
+    name: '内耳MRI平扫',
+    code: 'R-X0152',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_395',
+    name: '内耳MRI增强',
+    code: 'R-X0153',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_396',
+    name: '眼眶MRI增强',
+    code: 'R-X0154',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_397',
+    name: '鼻咽MRI增强',
+    code: 'R-X0155',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_398',
+    name: '口腔颌面MRI平扫',
+    code: 'R-X0156',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_399',
+    name: '口腔颌面MRI增强',
+    code: 'R-X0157',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_400',
+    name: '颈部MRI增强',
+    code: 'R-X0158',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_401',
+    name: '骶髂关节MRI增强',
+    code: 'R-X0159',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_402',
+    name: '脊髓MRI平扫',
+    code: 'R-X0160',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_403',
+    name: '脊髓MRI增强',
+    code: 'R-X0161',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_404',
+    name: '肩关节MRI增强',
+    code: 'R-X0162',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_405',
+    name: '肘关节MRI增强',
+    code: 'R-X0163',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_406',
+    name: '腕关节MRI增强',
+    code: 'R-X0164',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_407',
+    name: '手部MRI平扫',
+    code: 'R-X0165',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_408',
+    name: '手部MRI增强',
+    code: 'R-X0166',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_409',
+    name: '髋关节MRI增强',
+    code: 'R-X0167',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_410',
+    name: '膝关节MRI增强',
+    code: 'R-X0168',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_411',
+    name: '踝关节MRI增强',
+    code: 'R-X0169',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_412',
+    name: '足部MRI平扫',
+    code: 'R-X0170',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_413',
+    name: '足部MRI增强',
+    code: 'R-X0171',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_414',
+    name: '骨盆MRI平扫',
+    code: 'R-X0172',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_415',
+    name: '骨盆MRI增强',
+    code: 'R-X0173',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_416',
+    name: '前列腺MRI平扫',
+    code: 'R-X0174',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_417',
+    name: '前列腺MRI增强',
+    code: 'R-X0175',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_418',
+    name: '直肠MRI增强',
+    code: 'R-X0176',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_419',
+    name: '子宫MRI平扫',
+    code: 'R-X0177',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_420',
+    name: '子宫MRI增强',
+    code: 'R-X0178',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_421',
+    name: '卵巢MRI平扫',
+    code: 'R-X0179',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_422',
+    name: '卵巢MRI增强',
+    code: 'R-X0180',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_423',
+    name: '膀胱MRI平扫',
+    code: 'R-X0181',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_424',
+    name: '膀胱MRI增强',
+    code: 'R-X0182',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_425',
+    name: '肝脏MRI平扫',
+    code: 'R-X0183',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_426',
+    name: '肝脏MRI增强',
+    code: 'R-X0184',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_427',
+    name: '胰腺MRI平扫',
+    code: 'R-X0185',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_428',
+    name: '胰腺MRI增强',
+    code: 'R-X0186',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_429',
+    name: '肾脏MRI平扫',
+    code: 'R-X0187',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_430',
+    name: '肾脏MRI增强',
+    code: 'R-X0188',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_431',
+    name: '肾上腺MRI平扫',
+    code: 'R-X0189',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_432',
+    name: '肾上腺MRI增强',
+    code: 'R-X0190',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_433',
+    name: '乳腺MRI平扫',
+    code: 'R-X0191',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_434',
+    name: '心脏MRI平扫',
+    code: 'R-X0192',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_435',
+    name: '心脏MRI增强',
+    code: 'R-X0193',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_436',
+    name: '臂丛神经MRI平扫',
+    code: 'R-X0194',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_437',
+    name: '臂丛神经MRI增强',
+    code: 'R-X0195',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_438',
+    name: '腰骶丛神经MRI平扫',
+    code: 'R-X0196',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_439',
+    name: '腰骶丛神经MRI增强',
+    code: 'R-X0197',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_440',
+    name: '周围神经MRI平扫',
+    code: 'R-X0198',
+    category: '放射科',
+    type: 'imaging',
+    price: 700,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_441',
+    name: '周围神经MRI增强',
+    code: 'R-X0199',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_442',
+    name: '全脊柱MRI',
+    code: 'R-X0200',
+    category: '放射科',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_443',
+    name: '全身MRI类PET成像',
+    code: 'R-X0201',
+    category: '放射科',
+    type: 'imaging',
+    price: 4800,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_444',
+    name: '颅脑MRA',
+    code: 'R-X0202',
+    category: '放射科',
+    type: 'imaging',
+    price: 1300,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_445',
+    name: '颅脑MRV',
+    code: 'R-X0203',
+    category: '放射科',
+    type: 'imaging',
+    price: 1300,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_446',
+    name: '颈部MRA',
+    code: 'R-X0204',
+    category: '放射科',
+    type: 'imaging',
+    price: 1300,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_447',
+    name: '下肢MRA',
+    code: 'R-X0205',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_448',
+    name: '脊髓MRA',
+    code: 'R-X0206',
+    category: '放射科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_449',
+    name: '磁共振波谱分析',
+    code: 'R-X0207',
+    category: '放射科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['MRS'],
+  },
+{
+    id: 'rad_450',
+    name: '磁共振弥散张量成像',
+    code: 'R-X0208',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['DTI'],
+  },
+{
+    id: 'rad_451',
+    name: '磁共振灌注成像',
+    code: 'R-X0209',
+    category: '放射科',
+    type: 'imaging',
+    price: 1500,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['PWI'],
+  },
+{
+    id: 'rad_452',
+    name: '磁共振水成像',
+    code: 'R-X0210',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'rad_453',
+    name: '胰胆管水成像',
+    code: 'R-X0211',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['MRCP'],
+  },
+{
+    id: 'rad_454',
+    name: '尿路水成像',
+    code: 'R-X0212',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['MRU'],
+  },
+{
+    id: 'rad_455',
+    name: '小肠MRI造影',
+    code: 'R-X0213',
+    category: '放射科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['MRE'],
+  },
+{
+    id: 'rad_456',
+    name: '磁敏感加权成像',
+    code: 'R-X0214',
+    category: '放射科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: 'MRI',
+    aliases: ['SWI'],
+  },
+{
+    id: 'rad_457',
+    name: '胎儿MRI',
+    code: 'R-X0215',
+    category: '放射科',
+    type: 'imaging',
+    price: 2200,
+    unit: '次',
+    subCategory: 'MRI',
+  },
+{
+    id: 'us_189',
+    name: '甲状腺及颈部淋巴结彩色多普勒超声',
+    code: 'US-X0001',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_190',
+    name: '涎腺彩色多普勒超声',
+    code: 'US-X0002',
+    category: '超声科',
+    type: 'imaging',
+    price: 160,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_191',
+    name: '乳腺及腋窝淋巴结彩色多普勒超声',
+    code: 'US-X0003',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_192',
+    name: '腹壁及疝彩色多普勒超声',
+    code: 'US-X0004',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_193',
+    name: '阑尾区彩色多普勒超声',
+    code: 'US-X0005',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_194',
+    name: '肠道彩色多普勒超声',
+    code: 'US-X0006',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_195',
+    name: '肠系膜淋巴结彩色多普勒超声',
+    code: 'US-X0007',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_196',
+    name: '双肾及输尿管彩色多普勒超声',
+    code: 'US-X0008',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_197',
+    name: '前列腺及精囊彩色多普勒超声',
+    code: 'US-X0009',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_198',
+    name: '睾丸附睾彩色多普勒超声',
+    code: 'US-X0010',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_199',
+    name: '子宫及双附件彩色多普勒超声',
+    code: 'US-X0011',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_200',
+    name: '卵巢彩色多普勒超声',
+    code: 'US-X0012',
+    category: '超声科',
+    type: 'imaging',
+    price: 160,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_201',
+    name: '卵泡监测超声',
+    code: 'US-X0013',
+    category: '超声科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_202',
+    name: '盆底三维超声',
+    code: 'US-X0014',
+    category: '超声科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_203',
+    name: '早孕期超声检查',
+    code: 'US-X0015',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['早孕期超声'],
+  },
+{
+    id: 'us_204',
+    name: '中孕期系统超声筛查',
+    code: 'US-X0016',
+    category: '超声科',
+    type: 'imaging',
+    price: 480,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_205',
+    name: '晚孕期超声检查',
+    code: 'US-X0017',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['晚孕期超声'],
+  },
+{
+    id: 'us_206',
+    name: '胎儿超声心动图',
+    code: 'US-X0018',
+    category: '超声科',
+    type: 'imaging',
+    price: 480,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_207',
+    name: '胎儿大脑中动脉血流测定',
+    code: 'US-X0019',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['胎儿大脑中动脉血流'],
+  },
+{
+    id: 'us_208',
+    name: '胎儿脐动脉血流测定',
+    code: 'US-X0020',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['胎儿脐动脉血流'],
+  },
+{
+    id: 'us_209',
+    name: '羊水量及胎盘评估超声',
+    code: 'US-X0021',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_210',
+    name: '颈动脉及椎动脉彩色多普勒超声',
+    code: 'US-X0022',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_211',
+    name: '上肢动脉彩色多普勒超声',
+    code: 'US-X0023',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_212',
+    name: '上肢静脉彩色多普勒超声',
+    code: 'US-X0024',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_213',
+    name: '下肢动脉彩色多普勒超声',
+    code: 'US-X0025',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_214',
+    name: '下肢静脉彩色多普勒超声',
+    code: 'US-X0026',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_215',
+    name: '腹主动脉及髂动脉彩色多普勒超声',
+    code: 'US-X0027',
+    category: '超声科',
+    type: 'imaging',
+    price: 240,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_216',
+    name: '下腔静脉彩色多普勒超声',
+    code: 'US-X0028',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_217',
+    name: '门静脉系统彩色多普勒超声',
+    code: 'US-X0029',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_218',
+    name: '移植肾彩色多普勒超声',
+    code: 'US-X0030',
+    category: '超声科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_219',
+    name: '动静脉内瘘彩色多普勒超声',
+    code: 'US-X0031',
+    category: '超声科',
+    type: 'imaging',
+    price: 280,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_220',
+    name: '关节腔积液超声评估',
+    code: 'US-X0032',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_221',
+    name: '肌腱超声检查',
+    code: 'US-X0033',
+    category: '超声科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['肌腱超声'],
+  },
+{
+    id: 'us_222',
+    name: '滑膜超声评估',
+    code: 'US-X0034',
+    category: '超声科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_223',
+    name: '超声引导下细针穿刺活检',
+    code: 'US-X0035',
+    category: '超声科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_224',
+    name: '肝脏弹性成像',
+    code: 'US-X0036',
+    category: '超声科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['肝脏硬度测定'],
+  },
+{
+    id: 'us_225',
+    name: '超声引导下微波消融术',
+    code: 'US-X0037',
+    category: '超声科',
+    type: 'imaging',
+    price: 3800,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['超声引导下微波消融'],
+  },
+{
+    id: 'func_147',
+    name: '常规十二导联心电图',
+    code: 'F-X0001',
+    category: '功能科',
+    type: 'imaging',
+    price: 40,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_148',
+    name: '床旁心电图',
+    code: 'F-X0002',
+    category: '功能科',
+    type: 'imaging',
+    price: 60,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_149',
+    name: '动态心电图(24小时)',
+    code: 'F-X0003',
+    category: '功能科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['Holter'],
+  },
+{
+    id: 'func_150',
+    name: '动态心电图(48小时)',
+    code: 'F-X0004',
+    category: '功能科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_151',
+    name: '动态心电图(72小时)',
+    code: 'F-X0005',
+    category: '功能科',
+    type: 'imaging',
+    price: 560,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_152',
+    name: '食管心房调搏术',
+    code: 'F-X0006',
+    category: '功能科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['食管心房调搏'],
+  },
+{
+    id: 'func_153',
+    name: '窦性心率震荡检测',
+    code: 'F-X0007',
+    category: '功能科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_154',
+    name: 'T波电交替检测',
+    code: 'F-X0008',
+    category: '功能科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_155',
+    name: '无创心排血量测定',
+    code: 'F-X0009',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['无创心排血量'],
+  },
+{
+    id: 'func_156',
+    name: '动脉硬化检测',
+    code: 'F-X0010',
+    category: '功能科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_157',
+    name: '动态血压监测(24小时)',
+    code: 'F-X0011',
+    category: '功能科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['ABPM'],
+  },
+{
+    id: 'func_158',
+    name: '常规肺功能检查',
+    code: 'F-X0012',
+    category: '功能科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['常规肺功能'],
+  },
+{
+    id: 'func_159',
+    name: '肺功能加弥散功能',
+    code: 'F-X0013',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_160',
+    name: '常规肌电图',
+    code: 'F-X0014',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['EMG'],
+  },
+{
+    id: 'func_161',
+    name: '神经传导速度测定',
+    code: 'F-X0015',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['NCV'],
+  },
+{
+    id: 'func_162',
+    name: 'F波测定',
+    code: 'F-X0016',
+    category: '功能科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['F波'],
+  },
+{
+    id: 'func_163',
+    name: 'H反射测定',
+    code: 'F-X0017',
+    category: '功能科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['H反射'],
+  },
+{
+    id: 'func_164',
+    name: '重复神经电刺激',
+    code: 'F-X0018',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['RNS'],
+  },
+{
+    id: 'func_165',
+    name: '听觉诱发电位',
+    code: 'F-X0019',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['BAEP'],
+  },
+{
+    id: 'func_166',
+    name: '动态脑电图(24小时)',
+    code: 'F-X0020',
+    category: '功能科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['AEEG'],
+  },
+{
+    id: 'func_167',
+    name: '视频脑电图监测',
+    code: 'F-X0021',
+    category: '功能科',
+    type: 'imaging',
+    price: 1000,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['VEEG'],
+  },
+{
+    id: 'func_168',
+    name: '长程视频脑电图(24小时)',
+    code: 'F-X0022',
+    category: '功能科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_169',
+    name: '蝶骨电极脑电图',
+    code: 'F-X0023',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_170',
+    name: '睡眠多导睡眠监测',
+    code: 'F-X0024',
+    category: '功能科',
+    type: 'imaging',
+    price: 680,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['PSG'],
+  },
+{
+    id: 'func_171',
+    name: '多次小睡潜伏期试验',
+    code: 'F-X0025',
+    category: '功能科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['MSLT'],
+  },
+{
+    id: 'func_172',
+    name: '清醒维持试验',
+    code: 'F-X0026',
+    category: '功能科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['MWT'],
+  },
+{
+    id: 'func_173',
+    name: '纯音听阈测定',
+    code: 'F-X0027',
+    category: '功能科',
+    type: 'imaging',
+    price: 90,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['纯音听阈'],
+  },
+{
+    id: 'func_174',
+    name: '前庭诱发肌源性电位',
+    code: 'F-X0028',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['VEMP'],
+  },
+{
+    id: 'func_175',
+    name: '眼震视图检查',
+    code: 'F-X0029',
+    category: '功能科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['ENG'],
+  },
+{
+    id: 'func_176',
+    name: '耳石复位治疗',
+    code: 'F-X0030',
+    category: '功能科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_177',
+    name: '视觉电生理检查',
+    code: 'F-X0031',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['视觉电生理'],
+  },
+{
+    id: 'func_178',
+    name: '视网膜电流图',
+    code: 'F-X0032',
+    category: '功能科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['ERG'],
+  },
+{
+    id: 'func_179',
+    name: '眼电图检查',
+    code: 'F-X0033',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['EOG'],
+  },
+{
+    id: 'func_180',
+    name: '角膜地形图检查',
+    code: 'F-X0034',
+    category: '功能科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['角膜地形图'],
+  },
+{
+    id: 'func_181',
+    name: '眼压描记',
+    code: 'F-X0035',
+    category: '功能科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_182',
+    name: '食管24小时pH监测',
+    code: 'F-X0036',
+    category: '功能科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_183',
+    name: '食管高分辨率测压',
+    code: 'F-X0037',
+    category: '功能科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_184',
+    name: '生物反馈治疗',
+    code: 'F-X0038',
+    category: '功能科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_185',
+    name: '经颅磁刺激治疗',
+    code: 'F-X0039',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['rTMS'],
+  },
+{
+    id: 'func_186',
+    name: '无抽搐电休克治疗',
+    code: 'F-X0040',
+    category: '功能科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['MECT'],
+  },
+{
+    id: 'func_187',
+    name: '近红外脑功能成像',
+    code: 'F-X0041',
+    category: '功能科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['fNIRS'],
+  },
+{
+    id: 'func_188',
+    name: '纤维化无创检测',
+    code: 'F-X0042',
+    category: '功能科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['FibroScan', '肝脏硬度'],
+  },
+{
+    id: 'func_189',
+    name: '阴茎海绵体注射试验',
+    code: 'F-X0043',
+    category: '功能科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_190',
+    name: '夜间阴茎勃起监测',
+    code: 'F-X0044',
+    category: '功能科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['NPT'],
+  },
+{
+    id: 'endo_92',
+    name: '普通胃镜检查',
+    code: 'E-X0001',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 350,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['普通胃镜'],
+  },
+{
+    id: 'endo_93',
+    name: '胃镜下黏膜活检',
+    code: 'E-X0002',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '内镜',
+  },
+{
+    id: 'endo_94',
+    name: '胃镜下鼻空肠营养管置入',
+    code: 'E-X0003',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '内镜',
+  },
+{
+    id: 'endo_95',
+    name: '普通结肠镜检查',
+    code: 'E-X0004',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['普通结肠镜'],
+  },
+{
+    id: 'endo_96',
+    name: '结肠镜下黏膜活检',
+    code: 'E-X0005',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 250,
+    unit: '次',
+    subCategory: '内镜',
+  },
+{
+    id: 'endo_97',
+    name: '结肠镜下止血术',
+    code: 'E-X0006',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['结肠镜下止血'],
+  },
+{
+    id: 'endo_98',
+    name: '结肠镜下异物取出术',
+    code: 'E-X0007',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['结肠镜下异物取出'],
+  },
+{
+    id: 'endo_99',
+    name: '单人操作小肠镜检查',
+    code: 'E-X0008',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['单人操作小肠镜'],
+  },
+{
+    id: 'endo_100',
+    name: '双气囊小肠镜检查',
+    code: 'E-X0009',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['双气囊小肠镜'],
+  },
+{
+    id: 'endo_101',
+    name: '胶囊小肠镜检查',
+    code: 'E-X0010',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['胶囊小肠镜'],
+  },
+{
+    id: 'endo_102',
+    name: '磁控胶囊胃镜检查',
+    code: 'E-X0011',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['磁控胶囊胃镜'],
+  },
+{
+    id: 'endo_103',
+    name: '十二指肠镜检查',
+    code: 'E-X0012',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['十二指肠镜'],
+  },
+{
+    id: 'endo_104',
+    name: '经内镜逆行胰胆管造影术',
+    code: 'E-X0013',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['ERCP'],
+  },
+{
+    id: 'endo_105',
+    name: '内镜下十二指肠乳头括约肌切开术',
+    code: 'E-X0014',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下十二指肠乳头括约肌切开'],
+  },
+{
+    id: 'endo_106',
+    name: '内镜下胆管支架置入术',
+    code: 'E-X0015',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 5200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下胆管支架置入'],
+  },
+{
+    id: 'endo_107',
+    name: '内镜下胆管取石术',
+    code: 'E-X0016',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4500,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下胆管取石'],
+  },
+{
+    id: 'endo_108',
+    name: '食管狭窄扩张术',
+    code: 'E-X0017',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['食管狭窄扩张'],
+  },
+{
+    id: 'endo_109',
+    name: '内镜下黏膜切除术',
+    code: 'E-X0018',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['EMR'],
+  },
+{
+    id: 'endo_110',
+    name: '内镜黏膜下剥离术',
+    code: 'E-X0019',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 6800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['ESD'],
+  },
+{
+    id: 'endo_111',
+    name: '内镜下全层切除术',
+    code: 'E-X0020',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 8800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['EFTR'],
+  },
+{
+    id: 'endo_112',
+    name: '内镜下减重手术',
+    code: 'E-X0021',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 9800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下减重手'],
+  },
+{
+    id: 'endo_113',
+    name: '纤维支气管镜检查',
+    code: 'E-X0022',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['纤维支气管镜'],
+  },
+{
+    id: 'endo_114',
+    name: '支气管镜下肺泡灌洗',
+    code: 'E-X0023',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['BAL'],
+  },
+{
+    id: 'endo_115',
+    name: '支气管镜下黏膜活检',
+    code: 'E-X0024',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: '内镜',
+  },
+{
+    id: 'endo_116',
+    name: '支气管镜下异物取出术',
+    code: 'E-X0025',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['支气管镜下异物取出'],
+  },
+{
+    id: 'endo_117',
+    name: '支气管镜下球囊扩张术',
+    code: 'E-X0026',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['支气管镜下球囊扩张'],
+  },
+{
+    id: 'endo_118',
+    name: '支气管镜下支架置入术',
+    code: 'E-X0027',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 5200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['支气管镜下支架置入'],
+  },
+{
+    id: 'endo_119',
+    name: '内科胸腔镜检查',
+    code: 'E-X0028',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内科胸腔镜'],
+  },
+{
+    id: 'endo_120',
+    name: '纵隔镜检查',
+    code: 'E-X0029',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['纵隔镜'],
+  },
+{
+    id: 'endo_121',
+    name: '硬质气管镜检查',
+    code: 'E-X0030',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['硬质气管镜'],
+  },
+{
+    id: 'endo_122',
+    name: '纤维鼻咽镜检查',
+    code: 'E-X0031',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['纤维鼻咽镜'],
+  },
+{
+    id: 'endo_123',
+    name: '电子喉镜检查',
+    code: 'E-X0032',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['电子喉镜'],
+  },
+{
+    id: 'endo_124',
+    name: '鼻内镜下止血术',
+    code: 'E-X0033',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['鼻内镜下止血'],
+  },
+{
+    id: 'endo_125',
+    name: '无痛膀胱镜检查',
+    code: 'E-X0034',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['无痛膀胱镜'],
+  },
+{
+    id: 'endo_126',
+    name: '输尿管镜下碎石取石术',
+    code: 'E-X0035',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['输尿管镜下碎石取石'],
+  },
+{
+    id: 'endo_127',
+    name: '经皮肾镜取石术',
+    code: 'E-X0036',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 6800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['PCNL'],
+  },
+{
+    id: 'endo_128',
+    name: '宫腔镜下子宫内膜息肉电切术',
+    code: 'E-X0037',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['宫腔镜下子宫内膜息肉电切'],
+  },
+{
+    id: 'endo_129',
+    name: '乳管镜检查',
+    code: 'E-X0038',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['乳管镜'],
+  },
+{
+    id: 'endo_130',
+    name: '胆道镜检查',
+    code: 'E-X0039',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['胆道镜'],
+  },
+{
+    id: 'path_96',
+    name: '细胞角蛋白(CK)免疫组化',
+    code: 'P-X0001',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_97',
+    name: 'CK7免疫组化',
+    code: 'P-X0002',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_98',
+    name: 'CK20免疫组化',
+    code: 'P-X0003',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_99',
+    name: 'CK5/6免疫组化',
+    code: 'P-X0004',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_100',
+    name: '上皮膜抗原(EMA)免疫组化',
+    code: 'P-X0005',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_101',
+    name: '癌胚抗原(CEA)免疫组化',
+    code: 'P-X0006',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_102',
+    name: '波形蛋白免疫组化',
+    code: 'P-X0007',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_103',
+    name: 'S-100蛋白免疫组化',
+    code: 'P-X0008',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_104',
+    name: 'CD34免疫组化',
+    code: 'P-X0009',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_105',
+    name: 'CD31免疫组化',
+    code: 'P-X0010',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_106',
+    name: 'CD68免疫组化',
+    code: 'P-X0011',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_107',
+    name: 'CD3免疫组化',
+    code: 'P-X0012',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_108',
+    name: 'CD20免疫组化',
+    code: 'P-X0013',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_109',
+    name: 'CD45RO免疫组化',
+    code: 'P-X0014',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_110',
+    name: 'Ki-67增殖指数免疫组化',
+    code: 'P-X0015',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_111',
+    name: 'p53免疫组化',
+    code: 'P-X0016',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_112',
+    name: 'p63免疫组化',
+    code: 'P-X0017',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_113',
+    name: 'p40免疫组化',
+    code: 'P-X0018',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_114',
+    name: 'TTF-1免疫组化',
+    code: 'P-X0019',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_115',
+    name: 'Napsin A免疫组化',
+    code: 'P-X0020',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_116',
+    name: '突触素(Syn)免疫组化',
+    code: 'P-X0021',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_117',
+    name: '嗜铬粒蛋白A免疫组化',
+    code: 'P-X0022',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_118',
+    name: '甲状腺转录因子1免疫组化',
+    code: 'P-X0023',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_119',
+    name: '甲状腺球蛋白免疫组化',
+    code: 'P-X0024',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_120',
+    name: '降钙素免疫组化',
+    code: 'P-X0025',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_121',
+    name: 'GATA3免疫组化',
+    code: 'P-X0026',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_122',
+    name: 'PAX8免疫组化',
+    code: 'P-X0027',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_123',
+    name: 'WT1免疫组化',
+    code: 'P-X0028',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_124',
+    name: 'Melan-A免疫组化',
+    code: 'P-X0029',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_125',
+    name: 'HMB45免疫组化',
+    code: 'P-X0030',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_126',
+    name: 'Desmin免疫组化',
+    code: 'P-X0031',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_127',
+    name: 'SMA免疫组化',
+    code: 'P-X0032',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_128',
+    name: 'Myogenin免疫组化',
+    code: 'P-X0033',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_129',
+    name: 'CDX2免疫组化',
+    code: 'P-X0034',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_130',
+    name: 'Villin免疫组化',
+    code: 'P-X0035',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_131',
+    name: 'MUC1免疫组化',
+    code: 'P-X0036',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_132',
+    name: 'MUC2免疫组化',
+    code: 'P-X0037',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_133',
+    name: 'ER免疫组化',
+    code: 'P-X0038',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_134',
+    name: 'PR免疫组化',
+    code: 'P-X0039',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_135',
+    name: 'HER2免疫组化',
+    code: 'P-X0040',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_136',
+    name: 'E-cadherin免疫组化',
+    code: 'P-X0041',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_137',
+    name: 'β-catenin免疫组化',
+    code: 'P-X0042',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_138',
+    name: 'PD-L1免疫组化',
+    code: 'P-X0043',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_139',
+    name: 'MSH2免疫组化',
+    code: 'P-X0044',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_140',
+    name: 'MSH6免疫组化',
+    code: 'P-X0045',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_141',
+    name: 'MLH1免疫组化',
+    code: 'P-X0046',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_142',
+    name: 'PMS2免疫组化',
+    code: 'P-X0047',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_143',
+    name: 'IgG4免疫组化',
+    code: 'P-X0048',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_144',
+    name: 'HP免疫组化',
+    code: 'P-X0049',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '项',
+    subCategory: '免疫组化',
+  },
+{
+    id: 'path_145',
+    name: '常规石蜡切片病理诊断',
+    code: 'P-X0050',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_146',
+    name: '手术中冰冻切片诊断',
+    code: 'P-X0051',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_147',
+    name: '全器官大切片病理检查',
+    code: 'P-X0052',
+    category: '病理科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['全器官大切片病理'],
+  },
+{
+    id: 'path_148',
+    name: '肾脏穿刺活检病理检查',
+    code: 'P-X0053',
+    category: '病理科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肾脏穿刺活检病理'],
+  },
+{
+    id: 'path_149',
+    name: '肝脏穿刺活检病理检查',
+    code: 'P-X0054',
+    category: '病理科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肝脏穿刺活检病理'],
+  },
+{
+    id: 'path_150',
+    name: '肝脏穿刺标本特殊染色套餐',
+    code: 'P-X0055',
+    category: '病理科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_151',
+    name: '肾穿刺免疫荧光检查',
+    code: 'P-X0056',
+    category: '病理科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肾穿刺免疫荧光'],
+  },
+{
+    id: 'path_152',
+    name: '肾穿刺电镜检查',
+    code: 'P-X0057',
+    category: '病理科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肾穿刺电镜'],
+  },
+{
+    id: 'path_153',
+    name: '肌肉活检病理检查',
+    code: 'P-X0058',
+    category: '病理科',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肌肉活检病理'],
+  },
+{
+    id: 'path_154',
+    name: '神经活检病理检查',
+    code: 'P-X0059',
+    category: '病理科',
+    type: 'imaging',
+    price: 2000,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['神经活检病理'],
+  },
+{
+    id: 'path_155',
+    name: '皮肤活检病理检查',
+    code: 'P-X0060',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['皮肤活检病理'],
+  },
+{
+    id: 'path_156',
+    name: '胃黏膜活检病理检查',
+    code: 'P-X0061',
+    category: '病理科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['胃黏膜活检病理'],
+  },
+{
+    id: 'path_157',
+    name: '肠黏膜活检病理检查',
+    code: 'P-X0062',
+    category: '病理科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['肠黏膜活检病理'],
+  },
+{
+    id: 'path_158',
+    name: '支气管黏膜活检病理检查',
+    code: 'P-X0063',
+    category: '病理科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['支气管黏膜活检病理'],
+  },
+{
+    id: 'path_159',
+    name: '宫颈活检病理检查',
+    code: 'P-X0064',
+    category: '病理科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['宫颈活检病理'],
+  },
+{
+    id: 'path_160',
+    name: '子宫内膜活检病理检查',
+    code: 'P-X0065',
+    category: '病理科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['子宫内膜活检病理'],
+  },
+{
+    id: 'path_161',
+    name: '淋巴结活检病理检查',
+    code: 'P-X0066',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['淋巴结活检病理'],
+  },
+{
+    id: 'path_162',
+    name: '乳腺肿物切除病理检查',
+    code: 'P-X0067',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['乳腺肿物切除病理'],
+  },
+{
+    id: 'path_163',
+    name: '甲状腺结节切除病理检查',
+    code: 'P-X0068',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['甲状腺结节切除病理'],
+  },
+{
+    id: 'path_164',
+    name: '前列腺穿刺活检病理检查',
+    code: 'P-X0069',
+    category: '病理科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['前列腺穿刺活检病理'],
+  },
+{
+    id: 'path_165',
+    name: '非妇科液基细胞学检查',
+    code: 'P-X0070',
+    category: '病理科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['非妇科液基细胞学'],
+  },
+{
+    id: 'path_166',
+    name: '宫颈传统涂片细胞学检查',
+    code: 'P-X0071',
+    category: '病理科',
+    type: 'imaging',
+    price: 100,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['宫颈传统涂片细胞学'],
+  },
+{
+    id: 'path_167',
+    name: '术中细胞学印片检查',
+    code: 'P-X0072',
+    category: '病理科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['术中细胞学印片'],
+  },
+{
+    id: 'path_168',
+    name: '细胞块石蜡包埋病理检查',
+    code: 'P-X0073',
+    category: '病理科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['细胞块石蜡包埋病理'],
+  },
+{
+    id: 'path_169',
+    name: '细胞学双重染色检查',
+    code: 'P-X0074',
+    category: '病理科',
+    type: 'imaging',
+    price: 220,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['细胞学双重染色'],
+  },
+{
+    id: 'path_170',
+    name: 'FISH基因扩增检测',
+    code: 'P-X0075',
+    category: '病理科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_171',
+    name: 'HPV分型核酸检测',
+    code: 'P-X0076',
+    category: '病理科',
+    type: 'imaging',
+    price: 280,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_172',
+    name: 'HPV E6/E7 mRNA检测',
+    code: 'P-X0077',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_173',
+    name: 'EBER原位杂交检测',
+    code: 'P-X0078',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_174',
+    name: '结核分枝杆菌核酸检测(病理)',
+    code: 'P-X0079',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_175',
+    name: '真菌核酸检测(病理)',
+    code: 'P-X0080',
+    category: '病理科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_176',
+    name: '二代测序肿瘤基因panel',
+    code: 'P-X0081',
+    category: '病理科',
+    type: 'imaging',
+    price: 6800,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['NGS大panel'],
+  },
+{
+    id: 'path_177',
+    name: 'PCR基因突变检测',
+    code: 'P-X0082',
+    category: '病理科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_178',
+    name: '微卫星不稳定检测',
+    code: 'P-X0083',
+    category: '病理科',
+    type: 'imaging',
+    price: 1600,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['MSI'],
+  },
+{
+    id: 'path_179',
+    name: '肿瘤突变负荷检测',
+    code: 'P-X0084',
+    category: '病理科',
+    type: 'imaging',
+    price: 4800,
+    unit: '次',
+    subCategory: '病理检查',
+    aliases: ['TMB'],
+  },
+{
+    id: 'path_180',
+    name: '循环肿瘤DNA甲基化检测',
+    code: 'P-X0085',
+    category: '病理科',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'path_181',
+    name: '尸体解剖病理诊断',
+    code: 'P-X0086',
+    category: '病理科',
+    type: 'imaging',
+    price: 8000,
+    unit: '次',
+    subCategory: '病理检查',
+  },
+{
+    id: 'nuc_80',
+    name: '骨三相显像',
+    code: 'N-X0001',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1100,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_81',
+    name: '肾上腺皮质显像',
+    code: 'N-X0002',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_82',
+    name: '心肌灌注显像(静息)',
+    code: 'N-X0003',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_83',
+    name: '心肌灌注显像(负荷)',
+    code: 'N-X0004',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_84',
+    name: '脑多巴胺转运体显像',
+    code: 'N-X0005',
+    category: '核医学科',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_85',
+    name: '碘-131全身显像',
+    code: 'N-X0006',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1200,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_86',
+    name: '碘-131治疗后显像',
+    code: 'N-X0007',
+    category: '核医学科',
+    type: 'imaging',
+    price: 1400,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_87',
+    name: '锶-89骨转移治疗',
+    code: 'N-X0008',
+    category: '核医学科',
+    type: 'imaging',
+    price: 4800,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_88',
+    name: '碘-131甲状腺癌治疗',
+    code: 'N-X0009',
+    category: '核医学科',
+    type: 'imaging',
+    price: 6000,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_89',
+    name: '放射性核素敷贴治疗',
+    code: 'N-X0010',
+    category: '核医学科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_90',
+    name: 'PET-CT心肌显像',
+    code: 'N-X0011',
+    category: '核医学科',
+    type: 'imaging',
+    price: 7200,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_91',
+    name: '肿瘤乏氧显像',
+    code: 'N-X0012',
+    category: '核医学科',
+    type: 'imaging',
+    price: 3600,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'pe_804',
+    name: '全身体格检查',
+    code: 'PE-X0001',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['全身体格'],
+  },
+{
+    id: 'pe_805',
+    name: '内科系统查体',
+    code: 'PE-X0002',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_806',
+    name: '外科系统查体',
+    code: 'PE-X0003',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_807',
+    name: '眼科专科查体',
+    code: 'PE-X0004',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_808',
+    name: '耳鼻喉专科查体',
+    code: 'PE-X0005',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_809',
+    name: '口腔专科查体',
+    code: 'PE-X0006',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 60,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_810',
+    name: '皮肤科专科查体',
+    code: 'PE-X0007',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 60,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_811',
+    name: '妇科专科查体',
+    code: 'PE-X0008',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_812',
+    name: '入职体检套餐(基础)',
+    code: 'PE-X0009',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_813',
+    name: '入职体检套餐(标准)',
+    code: 'PE-X0010',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_814',
+    name: '健康体检套餐(基础)',
+    code: 'PE-X0011',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_815',
+    name: '健康体检套餐(标准)',
+    code: 'PE-X0012',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 980,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_816',
+    name: '健康体检套餐(深度)',
+    code: 'PE-X0013',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1880,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_817',
+    name: '健康体检套餐(尊享)',
+    code: 'PE-X0014',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 3680,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_818',
+    name: '老年人健康体检套餐',
+    code: 'PE-X0015',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1280,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_819',
+    name: '女性健康体检套餐',
+    code: 'PE-X0016',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1580,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_820',
+    name: '男性健康体检套餐',
+    code: 'PE-X0017',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1480,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_821',
+    name: '青少年健康体检套餐',
+    code: 'PE-X0018',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 680,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_822',
+    name: '入学体检',
+    code: 'PE-X0019',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 180,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_823',
+    name: '教师资格体检',
+    code: 'PE-X0020',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_824',
+    name: '公务员录用体检',
+    code: 'PE-X0021',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 480,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_825',
+    name: '机动车驾驶证体检',
+    code: 'PE-X0022',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 80,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_826',
+    name: '职业病健康体检(粉尘)',
+    code: 'PE-X0023',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 320,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_827',
+    name: '职业病健康体检(噪声)',
+    code: 'PE-X0024',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_828',
+    name: '职业病健康体检(化学毒物)',
+    code: 'PE-X0025',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 360,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_829',
+    name: '放射工作人员体检',
+    code: 'PE-X0026',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_830',
+    name: '婚前医学检查',
+    code: 'PE-X0027',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 360,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['婚前医学'],
+  },
+{
+    id: 'pe_831',
+    name: '孕前优生健康检查',
+    code: 'PE-X0028',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 520,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['孕前优生健康'],
+  },
+{
+    id: 'pe_832',
+    name: '船员健康体检',
+    code: 'PE-X0029',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_833',
+    name: '出国留学体检',
+    code: 'PE-X0030',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_834',
+    name: '高空作业人员体检',
+    code: 'PE-X0031',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_835',
+    name: '运动员体检套餐',
+    code: 'PE-X0032',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 680,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_836',
+    name: '心理测评加体格检查套餐',
+    code: 'PE-X0033',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_837',
+    name: '健康风险评估与健康咨询',
+    code: 'PE-X0034',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 200,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_838',
+    name: '人体成分分析',
+    code: 'PE-X0035',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_839',
+    name: '骨密度测定(双能X线)',
+    code: 'PE-X0036',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 250,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['DEXA'],
+  },
+{
+    id: 'pe_840',
+    name: '动脉硬化风险评估套餐',
+    code: 'PE-X0037',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 320,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_841',
+    name: '肺功能加胸片筛查套餐',
+    code: 'PE-X0038',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_842',
+    name: '肿瘤早筛套餐',
+    code: 'PE-X0039',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1980,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_843',
+    name: '心脑血管风险筛查套餐',
+    code: 'PE-X0040',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 1680,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_844',
+    name: '代谢综合征筛查套餐',
+    code: 'PE-X0041',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 880,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_845',
+    name: '甲状腺结节筛查套餐',
+    code: 'PE-X0042',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 480,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_846',
+    name: '乳腺疾病筛查套餐',
+    code: 'PE-X0043',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 520,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_847',
+    name: '前列腺疾病筛查套餐',
+    code: 'PE-X0044',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 480,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_848',
+    name: '宫颈癌筛查套餐',
+    code: 'PE-X0045',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 620,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_849',
+    name: '近视防控筛查套餐',
+    code: 'PE-X0046',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_850',
+    name: '生长发育评估套餐',
+    code: 'PE-X0047',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 320,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_851',
+    name: '营养状况评估套餐',
+    code: 'PE-X0048',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 280,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'us_226',
+    name: '甲状腺结节超声造影定量分析',
+    code: 'US-X0038',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_227',
+    name: '颈部淋巴结超声造影',
+    code: 'US-X0039',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_228',
+    name: '肝脏超声弹性成像定量分析',
+    code: 'US-X0040',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_229',
+    name: '脾脏超声弹性成像',
+    code: 'US-X0041',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_230',
+    name: '双肾超声造影',
+    code: 'US-X0042',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_231',
+    name: '膀胱超声造影',
+    code: 'US-X0043',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_232',
+    name: '子宫附件超声造影',
+    code: 'US-X0044',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_233',
+    name: '前列腺超声造影',
+    code: 'US-X0045',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_234',
+    name: '睾丸超声造影',
+    code: 'US-X0046',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_235',
+    name: '孕11-13+6周NT超声筛查',
+    code: 'US-X0047',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_236',
+    name: '孕22-26周胎儿系统超声',
+    code: 'US-X0048',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_237',
+    name: '孕28-32周胎儿生长评估超声',
+    code: 'US-X0049',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_238',
+    name: '胎盘位置评估超声',
+    code: 'US-X0050',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_239',
+    name: '宫颈长度测量超声',
+    code: 'US-X0051',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_240',
+    name: '胎儿生物物理评分超声',
+    code: 'US-X0052',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_241',
+    name: '胎儿颜面部三维超声',
+    code: 'US-X0053',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_242',
+    name: '胎儿脊柱三维超声',
+    code: 'US-X0054',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_243',
+    name: '颈内动脉超声',
+    code: 'US-X0055',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_244',
+    name: '大脑中动脉超声',
+    code: 'US-X0056',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_245',
+    name: '锁骨下动脉超声',
+    code: 'US-X0057',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_246',
+    name: '股动脉超声',
+    code: 'US-X0058',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_247',
+    name: '腘动脉超声',
+    code: 'US-X0059',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_248',
+    name: '小腿肌间静脉超声',
+    code: 'US-X0060',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_249',
+    name: '穿支静脉超声',
+    code: 'US-X0061',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_250',
+    name: '肝动脉超声',
+    code: 'US-X0062',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_251',
+    name: '甲状腺峡部超声',
+    code: 'US-X0063',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_252',
+    name: '甲状旁腺超声',
+    code: 'US-X0064',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_253',
+    name: '腮腺及颌下腺超声',
+    code: 'US-X0065',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_254',
+    name: '颈部淋巴结分区超声',
+    code: 'US-X0066',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_255',
+    name: '腋窝淋巴结超声',
+    code: 'US-X0067',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_256',
+    name: '腹股沟淋巴结超声',
+    code: 'US-X0068',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_257',
+    name: '皮下软组织肿物超声',
+    code: 'US-X0069',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_258',
+    name: '甲床超声',
+    code: 'US-X0070',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_259',
+    name: '心包积液超声评估',
+    code: 'US-X0071',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_260',
+    name: '超声引导下羊膜腔穿刺',
+    code: 'US-X0072',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_261',
+    name: '超声引导下甲状腺穿刺',
+    code: 'US-X0073',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_262',
+    name: '超声引导下乳腺穿刺',
+    code: 'US-X0074',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_263',
+    name: '术中超声',
+    code: 'US-X0075',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_264',
+    name: '床旁超声评估',
+    code: 'US-X0076',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'us_265',
+    name: '肺超声检查',
+    code: 'US-X0077',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['肺超声'],
+  },
+{
+    id: 'us_266',
+    name: '胃超声检查',
+    code: 'US-X0078',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+    aliases: ['胃超声'],
+  },
+{
+    id: 'us_267',
+    name: '经直肠盆腔超声',
+    code: 'US-X0079',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '超声',
+  },
+{
+    id: 'nuc_92',
+    name: '肝血池显像',
+    code: 'N-X0013',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_93',
+    name: '脾脏显像',
+    code: 'N-X0014',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_94',
+    name: '睾丸显像',
+    code: 'N-X0015',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_95',
+    name: '门静脉分流显像',
+    code: 'N-X0016',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_96',
+    name: '胃食管反流显像',
+    code: 'N-X0017',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_97',
+    name: '梅克尔憩室显像',
+    code: 'N-X0018',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_98',
+    name: '淋巴水肿显像',
+    code: 'N-X0019',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_99',
+    name: '双下肢深静脉显像',
+    code: 'N-X0020',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_100',
+    name: '碘-123甲状腺显像',
+    code: 'N-X0021',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_101',
+    name: '锝-99m甲氧基异丁基异腈肿瘤显像',
+    code: 'N-X0022',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_102',
+    name: '核素骨密度测定',
+    code: 'N-X0023',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+    aliases: ['核素骨密度'],
+  },
+{
+    id: 'nuc_103',
+    name: '碘-131摄取率动态监测',
+    code: 'N-X0024',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'nuc_104',
+    name: '放射性核素关节腔治疗',
+    code: 'N-X0025',
+    category: '核医学科',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '核素显像',
+  },
+{
+    id: 'endo_131',
+    name: '超细胃镜检查',
+    code: 'E-X0040',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['超细胃镜'],
+  },
+{
+    id: 'endo_132',
+    name: '经鼻胃镜检查',
+    code: 'E-X0041',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['经鼻胃镜'],
+  },
+{
+    id: 'endo_133',
+    name: '胶囊结肠镜检查',
+    code: 'E-X0042',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['胶囊结肠镜'],
+  },
+{
+    id: 'endo_134',
+    name: '无痛小肠镜检查',
+    code: 'E-X0043',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['无痛小肠镜'],
+  },
+{
+    id: 'endo_135',
+    name: '内镜下胃造瘘术',
+    code: 'E-X0044',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['PEG'],
+  },
+{
+    id: 'endo_136',
+    name: '内镜下胃空肠造瘘术',
+    code: 'E-X0045',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下胃空肠造瘘'],
+  },
+{
+    id: 'endo_137',
+    name: '内镜下十二指肠营养管置入',
+    code: 'E-X0046',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 900,
+    unit: '次',
+    subCategory: '内镜',
+  },
+{
+    id: 'endo_138',
+    name: '内镜下食管异物取出术',
+    code: 'E-X0047',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下食管异物取出'],
+  },
+{
+    id: 'endo_139',
+    name: '内镜下结肠狭窄扩张术',
+    code: 'E-X0048',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下结肠狭窄扩张'],
+  },
+{
+    id: 'endo_140',
+    name: '内镜下结肠支架置入术',
+    code: 'E-X0049',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 5200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下结肠支架置入'],
+  },
+{
+    id: 'endo_141',
+    name: '内镜下阑尾炎治疗术',
+    code: 'E-X0050',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 4800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下阑尾炎治疗'],
+  },
+{
+    id: 'endo_142',
+    name: '内镜下内痔套扎术',
+    code: 'E-X0051',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下内痔套扎'],
+  },
+{
+    id: 'endo_143',
+    name: '内镜下内痔硬化注射术',
+    code: 'E-X0052',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['内镜下内痔硬化注射'],
+  },
+{
+    id: 'endo_144',
+    name: '支气管内超声引导下穿刺',
+    code: 'E-X0053',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3800,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['EBUS-TBNA'],
+  },
+{
+    id: 'endo_145',
+    name: '支气管镜下支架取出术',
+    code: 'E-X0054',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3200,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['支气管镜下支架取出'],
+  },
+{
+    id: 'endo_146',
+    name: '硬质食管镜检查',
+    code: 'E-X0055',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 2600,
+    unit: '次',
+    subCategory: '内镜',
+    aliases: ['硬质食管镜'],
+  },
+{
+    id: 'func_191',
+    name: '踏车运动负荷心电图',
+    code: 'F-X0045',
+    category: '功能科',
+    type: 'imaging',
+    price: 420,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_192',
+    name: '药物负荷心电图试验',
+    code: 'F-X0046',
+    category: '功能科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_193',
+    name: '动态心电血压二合一监测',
+    code: 'F-X0047',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_194',
+    name: '心电遥测监护',
+    code: 'F-X0048',
+    category: '功能科',
+    type: 'imaging',
+    price: 260,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_195',
+    name: '胎儿心电图检查',
+    code: 'F-X0049',
+    category: '功能科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['胎儿心电图'],
+  },
+{
+    id: 'func_196',
+    name: '心音图检查',
+    code: 'F-X0050',
+    category: '功能科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['心音图'],
+  },
+{
+    id: 'func_197',
+    name: '脉搏血氧监测',
+    code: 'F-X0051',
+    category: '功能科',
+    type: 'imaging',
+    price: 120,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_198',
+    name: '便携式睡眠呼吸监测',
+    code: 'F-X0052',
+    category: '功能科',
+    type: 'imaging',
+    price: 380,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_199',
+    name: '食管阻抗-pH联合监测',
+    code: 'F-X0053',
+    category: '功能科',
+    type: 'imaging',
+    price: 1000,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_200',
+    name: '结肠传输试验',
+    code: 'F-X0054',
+    category: '功能科',
+    type: 'imaging',
+    price: 400,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_201',
+    name: '胃肠电图检查',
+    code: 'F-X0055',
+    category: '功能科',
+    type: 'imaging',
+    price: 300,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['胃肠电图'],
+  },
+{
+    id: 'func_202',
+    name: '尿流动力学检查',
+    code: 'F-X0056',
+    category: '功能科',
+    type: 'imaging',
+    price: 800,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['尿流动力学'],
+  },
+{
+    id: 'func_203',
+    name: '阴茎勃起功能检测',
+    code: 'F-X0057',
+    category: '功能科',
+    type: 'imaging',
+    price: 600,
+    unit: '次',
+    subCategory: '功能检查',
+  },
+{
+    id: 'func_204',
+    name: '呼吸中枢反应性测定',
+    code: 'F-X0058',
+    category: '功能科',
+    type: 'imaging',
+    price: 320,
+    unit: '次',
+    subCategory: '功能检查',
+    aliases: ['呼吸中枢反应性'],
+  },
+{
+    id: 'pe_852',
+    name: '屈光检查',
+    code: 'PE-X0049',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['屈光'],
+  },
+{
+    id: 'pe_853',
+    name: '色觉检查',
+    code: 'PE-X0050',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['色觉'],
+  },
+{
+    id: 'pe_854',
+    name: '立体视觉检查',
+    code: 'PE-X0051',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['立体视觉'],
+  },
+{
+    id: 'pe_855',
+    name: '听力筛查',
+    code: 'PE-X0052',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_856',
+    name: '口腔专科检查',
+    code: 'PE-X0053',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['口腔专科'],
+  },
+{
+    id: 'pe_857',
+    name: '脊柱侧弯筛查',
+    code: 'PE-X0054',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_858',
+    name: '足弓评估',
+    code: 'PE-X0055',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_859',
+    name: '体态评估',
+    code: 'PE-X0056',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_860',
+    name: '平衡功能评估',
+    code: 'PE-X0057',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_861',
+    name: '柔韧性评估',
+    code: 'PE-X0058',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_862',
+    name: '握力测定',
+    code: 'PE-X0059',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['握力'],
+  },
+{
+    id: 'pe_863',
+    name: '反应时测定',
+    code: 'PE-X0060',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+    aliases: ['反应时'],
+  },
+{
+    id: 'pe_864',
+    name: '健康档案建立与随访',
+    code: 'PE-X0061',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_865',
+    name: '慢病风险评估',
+    code: 'PE-X0062',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_866',
+    name: '睡眠质量评估',
+    code: 'PE-X0063',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+{
+    id: 'pe_867',
+    name: '营养膳食指导',
+    code: 'PE-X0064',
+    category: '体格检查科',
+    type: 'imaging',
+    price: 150,
+    unit: '次',
+    subCategory: '体格检查',
+  },
+];
+
+export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
+  ...EXAM_ITEMS_EXPANSION_P1,
+  ...EXAM_ITEMS_EXPANSION_P2,
+  ...EXAM_ITEMS_EXPANSION_P3,
 ];
 
 export const EXAM_ITEMS: ExamItem[] = [

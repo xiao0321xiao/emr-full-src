@@ -133,11 +133,57 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-adm-01', code: 'MEDAFF', name: '医务科', deptType: 'functional', description: '医务科' },
   { id: 'dept-adm-02', code: 'NURSING', name: '护理部', deptType: 'functional', description: '护理部' },
   { id: 'dept-adm-03', code: 'INFCTRL', name: '院感科', deptType: 'functional', description: '院感科' },
+
+  // ===== 扩容新增（医技辅助 / 行政职能 / 临床补充）=====
+
+  // -- 医技辅助科室补充 --
+  { id: 'dept-tech-16', code: 'CTROOM', name: 'CT室', deptType: 'medical_tech', description: 'CT 平扫与增强扫描' },
+  { id: 'dept-tech-17', code: 'MRIROOM', name: 'MRI室', deptType: 'medical_tech', description: '磁共振平扫与增强检查' },
+  { id: 'dept-tech-18', code: 'PFT', name: '肺功能室', deptType: 'medical_tech', description: '肺通气/弥散功能、支气管激发试验' },
+  { id: 'dept-tech-19', code: 'EEG', name: '脑电图室', deptType: 'medical_tech', description: '常规/动态脑电图、视频脑电监测' },
+  { id: 'dept-tech-20', code: 'EMG', name: '肌电图室', deptType: 'medical_tech', description: '肌电图、神经传导速度测定' },
+  { id: 'dept-tech-21', code: 'TCMRX', name: '中药房', deptType: 'medical_tech', description: '中药饮片及中成药调配' },
+  { id: 'dept-tech-22', code: 'WESTRX', name: '西药房', deptType: 'medical_tech', description: '西药及中成药调配' },
+  { id: 'dept-tech-23', code: 'OPDRX', name: '门诊药房', deptType: 'medical_tech', description: '门诊处方调剂与用药交代' },
+  { id: 'dept-tech-24', code: 'WARDRX', name: '住院药房', deptType: 'medical_tech', description: '住院医嘱集中调配与配送' },
+  { id: 'dept-tech-25', code: 'PIVAS', name: '静脉用药调配中心', deptType: 'medical_tech', description: '静脉用药集中调配与配伍审核' },
+  { id: 'dept-tech-26', code: 'CSSD', name: '消毒供应中心', deptType: 'medical_tech', description: '复用器械清洗消毒与灭菌供应' },
+  { id: 'dept-tech-27', code: 'OR', name: '手术室', deptType: 'medical_tech', description: '各科手术配合与麻醉实施场所' },
+  { id: 'dept-tech-28', code: 'PHYSIO', name: '理疗科', deptType: 'medical_tech', description: '光、电、磁、热等物理因子治疗' },
+  { id: 'dept-tech-29', code: 'REHABTECH', name: '康复治疗科', deptType: 'medical_tech', description: '运动治疗、作业治疗、言语吞咽治疗' },
+  { id: 'dept-tech-30', code: 'LASER', name: '激光治疗室', deptType: 'medical_tech', description: '皮肤及体表良性病变激光治疗' },
+  { id: 'dept-tech-31', code: 'HYPERTHERMIA', name: '热疗室', deptType: 'medical_tech', description: '肿瘤深部/浅部热疗' },
+
+  // -- 行政职能科室 --
+  { id: 'dept-adm-04', code: 'HOSPOFF', name: '院办', deptType: 'functional', description: '医院行政综合事务与文秘管理' },
+  { id: 'dept-adm-05', code: 'PARTYOFF', name: '党办', deptType: 'functional', description: '党委办公室，党建与精神文明建设' },
+  { id: 'dept-adm-06', code: 'QC', name: '质控科', deptType: 'functional', description: '医疗质量与病案质量监控' },
+  { id: 'dept-adm-07', code: 'IT', name: '信息科', deptType: 'functional', description: 'HIS 与信息系统运维、数据管理' },
+  { id: 'dept-adm-08', code: 'HR', name: '人事科', deptType: 'functional', description: '人员招聘、考核与档案管理' },
+  { id: 'dept-adm-09', code: 'FIN', name: '财务科', deptType: 'functional', description: '财务核算、收费与成本管理' },
+  { id: 'dept-adm-10', code: 'INSUR', name: '医保科', deptType: 'functional', description: '医保结算、医保政策与费用审核' },
+  { id: 'dept-adm-11', code: 'EQUIP', name: '设备科', deptType: 'functional', description: '医疗设备采购、维护与计量管理' },
+  { id: 'dept-adm-12', code: 'LOGISTICS', name: '后勤保障部', deptType: 'functional', description: '水电气、车辆、餐饮等后勤保障' },
+  { id: 'dept-adm-13', code: 'SECURITY', name: '保卫科', deptType: 'functional', description: '治安消防与院内安全防范' },
+  { id: 'dept-adm-14', code: 'RESEDU', name: '科教科', deptType: 'functional', description: '科研课题、继续教育与教学管理' },
+  { id: 'dept-adm-15', code: 'PATREL', name: '医患沟通办', deptType: 'functional', description: '投诉接待与医患纠纷调处' },
+  { id: 'dept-adm-16', code: 'AUDIT', name: '审计科', deptType: 'functional', description: '内部财务与经营审计' },
+  { id: 'dept-adm-17', code: 'PROCURE', name: '采购中心', deptType: 'functional', description: '药品、耗材与设备集中采购' },
+
+  // -- 临床专科补充 --
+  { id: 'dept-int-12', code: 'ALLERGY', name: '变态反应科', deptType: 'clinical', description: '过敏原检测与过敏性疾病诊治' },
+  { id: 'dept-int-13', code: 'OSTEO', name: '骨质疏松科', deptType: 'clinical', description: '骨密度评估与骨质疏松规范治疗' },
+  { id: 'dept-sur-24', code: 'OTX', name: '器官移植科', deptType: 'clinical', description: '肾、肝等器官移植评估与随访' },
+  { id: 'dept-sur-25', code: 'FNSU', name: '功能神经外科', deptType: 'clinical', description: '帕金森、癫痫等功能性神经疾病手术' },
+  { id: 'dept-wch-17', code: 'CHILDHB', name: '儿童保健科', deptType: 'clinical', description: '儿童生长发育监测与保健指导' },
+  { id: 'dept-wch-18', code: 'WOMHB', name: '妇女保健科', deptType: 'clinical', description: '妇女各期保健与两癌筛查' },
+  { id: 'dept-wch-19', code: 'FAMPLAN', name: '计划生育科', deptType: 'clinical', description: '计划生育技术服务与避孕指导' },
+
 ];
 
 /**
  * 合并后端科室与前端统一科室
- * 以 EXTRA_DEPARTMENTS（101个）为基准，保持顺序和数量不变；
+ * 以 EXTRA_DEPARTMENTS（138个）为基准，保持顺序和数量不变；
  * 后端同名为科室的 id/code/deptType/description 等字段会覆盖前端默认值，
  * 确保后端真实 ID 被保留，同时科室列表永远完整。
  */
@@ -156,7 +202,7 @@ export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
 }
 
 /**
- * 所有科室（101 个）的名称数组，用于仅需要科室名的筛选/下拉场景
+ * 所有科室（138 个）的名称数组，用于仅需要科室名的筛选/下拉场景
  */
 export const DEPARTMENT_NAMES: string[] = EXTRA_DEPARTMENTS.map((d) => d.name);
 
@@ -249,6 +295,43 @@ const NAME_TO_KEY: Record<string, string> = {
   '医务科': 'medical-affairs',
   '护理部': 'nursing-department',
   '院感科': 'infection-control',
+  'CT室': 'ct-room',
+  'MRI室': 'mri-room',
+  '肺功能室': 'pulmonary-function',
+  '脑电图室': 'eeg-room',
+  '肌电图室': 'emg-room',
+  '中药房': 'tcm-pharmacy',
+  '西药房': 'western-pharmacy',
+  '门诊药房': 'outpatient-pharmacy',
+  '住院药房': 'inpatient-pharmacy',
+  '静脉用药调配中心': 'pivas',
+  '消毒供应中心': 'cssd',
+  '手术室': 'operating-room',
+  '理疗科': 'physiotherapy',
+  '康复治疗科': 'rehabilitation-therapy',
+  '激光治疗室': 'laser-room',
+  '热疗室': 'hyperthermia-room',
+  '院办': 'hospital-office',
+  '党办': 'party-office',
+  '质控科': 'quality-control',
+  '信息科': 'information-tech',
+  '人事科': 'human-resources',
+  '财务科': 'finance',
+  '医保科': 'medical-insurance',
+  '设备科': 'equipment',
+  '后勤保障部': 'logistics',
+  '保卫科': 'security',
+  '科教科': 'research-education',
+  '医患沟通办': 'patient-relations',
+  '审计科': 'audit',
+  '采购中心': 'procurement',
+  '变态反应科': 'allergy',
+  '骨质疏松科': 'osteoporosis',
+  '器官移植科': 'organ-transplant',
+  '功能神经外科': 'functional-neurosurgery',
+  '儿童保健科': 'child-health',
+  '妇女保健科': 'women-health',
+  '计划生育科': 'family-planning',
 };
 
 export const CLINIC_DEPARTMENTS: ClinicDepartmentOption[] = EXTRA_DEPARTMENTS.map(
