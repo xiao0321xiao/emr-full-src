@@ -36,10 +36,15 @@ import {
   TabsContent,
 } from '@client/src/components/ui/tabs';
 import { Label } from '@client/src/components/ui/label';
-import { listDrugInventory, adjustDrugStock, updateDrugInventory } from '@client/src/api/his';
-import type { HisDrugInventory } from '@shared/api.interface';
+import {
+  getInventory,
+  saveInventory,
+  subscribeInventory,
+  updateInventoryQty,
+  type InventoryItem,
+} from '@client/src/utils/pharmacy-data';
 
-const STORAGE_KEY = 'pis_inventory_logs';
+const STOCK_LOG_KEY = 'pis_inventory_logs';
 
 interface StockLog {
   id: string;
@@ -80,22 +85,33 @@ const statusColors: Record<string, string> = {
 };
 
 export default function InventoryPage() {
-  const [drugs, setDrugs] = useState<HisDrugInventory[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [drugs, setDrugs] = useState<InventoryItem[]>(() => getInventory());
   const [statusFilter, setStatusFilter] = useState('全部');
   const [keyword, setKeyword] = useState('');
   const [logs, setLogs] = useState<StockLog[]>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STOCK_LOG_KEY);
       return raw ? (JSON.parse(raw) as StockLog[]) : [];
     } catch {
       return [];
     }
   });
 
+  // 订阅共享库存数据变化
+  useEffect(() => {
+    const unsubscribe = subscribeInventory((updated) => {
+      setDrugs(updated);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(STOCK_LOG_KEY, JSON.stringify(logs));
+  }, [logs]);
+
   // Dialog state
   const [dialogType, setDialogType] = useState<'inbound' | 'outbound' | 'adjust' | 'loss' | null>(null);
-  const [selectedDrug, setSelectedDrug] = useState<HisDrugInventory | null>(null);
+  const [selectedDrug, setSelectedDrug] = useState<InventoryItem | null>(null);
   const [formQty, setFormQty] = useState('');
   const [formBatch, setFormBatch] = useState('');
   const [formRemark, setFormRemark] = useState('');
@@ -109,28 +125,8 @@ export default function InventoryPage() {
 
   // Price adjust dialog
   const [priceDialogOpen, setPriceDialogOpen] = useState(false);
-  const [priceDrug, setPriceDrug] = useState<HisDrugInventory | null>(null);
+  const [priceDrug, setPriceDrug] = useState<InventoryItem | null>(null);
   const [priceInput, setPriceInput] = useState('');
-
-  const fetchDrugs = async () => {
-    try {
-      setLoading(true);
-      const data = await listDrugInventory();
-      setDrugs(data || []);
-    } catch {
-      setDrugs([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchDrugs();
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
-  }, [logs]);
 
   const filtered = useMemo(() => {
     return drugs.filter((drug) => {
@@ -142,7 +138,8 @@ export default function InventoryPage() {
           !drug.drugName.toLowerCase().includes(kw) &&
           !drug.drugKey.toLowerCase().includes(kw) &&
           !(drug.specLabel || '').toLowerCase().includes(kw)
-        ) return false;
+        )
+          return false;
       }
       return true;
     });
@@ -162,7 +159,10 @@ export default function InventoryPage() {
     return { total, normal, low, out };
   }, [drugs]);
 
-  const openDialog = (type: 'inbound' | 'outbound' | 'adjust' | 'loss', drug: HisDrugInventory) => {
+  const openDialog = (
+    type: 'inbound' | 'outbound' | 'adjust' | 'loss',
+    drug: InventoryItem,
+  ) => {
     setDialogType(type);
     setSelectedDrug(drug);
     setFormQty('');
@@ -170,7 +170,7 @@ export default function InventoryPage() {
     setFormRemark('');
   };
 
-  const handleConfirmStock = async () => {
+  const handleConfirmStock = () => {
     if (!selectedDrug || !dialogType) return;
     const qty = Number(formQty);
     if (!qty || qty <= 0) {
@@ -178,94 +178,85 @@ export default function InventoryPage() {
       return;
     }
 
-    let adjustType: 'increase' | 'decrease' | 'set' = 'increase';
     let logType: StockLog['type'] = 'inbound';
     let msg = '';
 
     switch (dialogType) {
       case 'inbound':
-        adjustType = 'increase';
         logType = 'inbound';
         msg = '入库成功';
+        updateInventoryQty(selectedDrug.drugKey, qty);
         break;
       case 'outbound':
-        adjustType = 'decrease';
         logType = 'outbound';
         msg = '出库成功';
         if (qty > selectedDrug.quantity) {
           toast.error('出库数量不能大于库存');
           return;
         }
+        updateInventoryQty(selectedDrug.drugKey, -qty);
         break;
       case 'adjust':
-        adjustType = 'set';
         logType = 'adjust';
         msg = '调整成功';
+        updateInventoryQty(selectedDrug.drugKey, qty - selectedDrug.quantity);
         break;
       case 'loss':
-        adjustType = 'decrease';
         logType = 'loss';
         msg = '报损成功';
         if (qty > selectedDrug.quantity) {
           toast.error('报损数量不能大于库存');
           return;
         }
+        updateInventoryQty(selectedDrug.drugKey, -qty);
         break;
     }
 
-    try {
-      const updated = await adjustDrugStock(selectedDrug.id, {
-        quantity: qty,
-        adjustType,
-        operator,
-        remark: formRemark,
-      });
-      setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+    // 刷新本地 drugs（订阅会自动更新，但这里先保证状态）
+    setDrugs(getInventory());
 
-      // 写日志
-      const log: StockLog = {
-        id: 'LOG' + Date.now().toString(36).toUpperCase(),
-        drugId: selectedDrug.id,
-        drugName: selectedDrug.drugName,
-        type: logType,
-        quantity: qty,
-        batchNo: formBatch || undefined,
-        operator,
-        remark: formRemark || undefined,
-        createdAt: new Date().toISOString(),
-      };
-      setLogs((prev) => [log, ...prev].slice(0, 500));
+    // 写日志
+    const log: StockLog = {
+      id: 'LOG' + Date.now().toString(36).toUpperCase(),
+      drugId: selectedDrug.id,
+      drugName: selectedDrug.drugName,
+      type: logType,
+      quantity: qty,
+      batchNo: formBatch || undefined,
+      operator,
+      remark: formRemark || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    setLogs((prev) => [log, ...prev].slice(0, 500));
 
-      toast.success(msg);
-      setDialogType(null);
-      setSelectedDrug(null);
-    } catch {
-      toast.error('操作失败，请重试');
-    }
+    toast.success(msg);
+    setDialogType(null);
+    setSelectedDrug(null);
   };
 
-  const openPriceDialog = (drug: HisDrugInventory) => {
+  const openPriceDialog = (drug: InventoryItem) => {
     setPriceDrug(drug);
     setPriceInput(String(drug.unitPrice));
     setPriceDialogOpen(true);
   };
 
-  const handlePriceAdjust = async () => {
+  const handlePriceAdjust = () => {
     if (!priceDrug) return;
     const price = Number(priceInput);
     if (isNaN(price) || price < 0) {
       toast.error('请输入有效价格');
       return;
     }
-    try {
-      await updateDrugInventory(priceDrug.id, { unitPrice: price });
-      setDrugs((prev) => prev.map((d) => (d.id === priceDrug.id ? { ...d, unitPrice: price } : d)));
-      toast.success('调价成功');
-      setPriceDialogOpen(false);
-      setPriceDrug(null);
-    } catch {
-      toast.error('调价失败');
+    const all = getInventory();
+    const idx = all.findIndex((d) => d.id === priceDrug.id);
+    if (idx !== -1) {
+      all[idx] = { ...all[idx], unitPrice: price };
+      saveInventory(all);
     }
+    setDrugs(getInventory());
+    toast.success('调价成功');
+    setPriceDialogOpen(false);
+    setPriceDrug(null);
   };
 
   const dialogTitle: Record<string, string> = {
@@ -320,7 +311,9 @@ export default function InventoryPage() {
           <Package size={12} /> 总品种数：{stats.total}
         </Badge>
         <Badge className="bg-emerald-100 text-emerald-700 border-0">正常：{stats.normal}</Badge>
-        <Badge className="bg-amber-100 text-amber-700 border-0">库存不足：{stats.low}</Badge>
+        <Badge className="bg-amber-100 text-amber-700 border-0">
+          库存不足：{stats.low}
+        </Badge>
         <Badge className="bg-red-100 text-red-700 border-0">缺货：{stats.out}</Badge>
       </div>
 
@@ -341,45 +334,66 @@ export default function InventoryPage() {
                   <th className="text-left py-2.5 px-3 font-medium">规格</th>
                   <th className="text-left py-2.5 px-3 font-medium">厂家</th>
                   <th className="text-center py-2.5 px-3 font-medium">单位</th>
-                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">库存数量</th>
-                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">安全库存</th>
-                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">单价</th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">
+                    库存数量
+                  </th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">
+                    安全库存
+                  </th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">
+                    单价
+                  </th>
                   <th className="text-center py-2.5 px-3 font-medium">库存状态</th>
                   <th className="text-center py-2.5 px-3 font-medium">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
+                {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-16 text-center text-slate-400 text-sm">加载中...</td>
-                  </tr>
-                ) : filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="py-16 text-center text-slate-400 text-sm">暂无药品库存数据</td>
+                    <td colSpan={10} className="py-16 text-center text-slate-400 text-sm">
+                      暂无药品库存数据
+                    </td>
                   </tr>
                 ) : (
                   filtered.map((drug) => {
                     const status = getStatus(drug.quantity, drug.lowStockThreshold);
                     return (
                       <tr key={drug.id} className="border-b border-slate-50 hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{drug.drugKey}</td>
+                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500">
+                          {drug.drugKey}
+                        </td>
                         <td className="py-2.5 px-3 text-slate-700 font-medium flex items-center gap-1.5">
                           <Pill size={14} className="text-blue-500" />
                           {drug.drugName}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.specLabel || '—'}</td>
-                        <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.manufacturer || '—'}</td>
+                        <td className="py-2.5 px-3 text-slate-500 text-xs">
+                          {drug.specLabel || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 text-xs">
+                          {drug.manufacturer || '—'}
+                        </td>
                         <td className="py-2.5 px-3 text-center text-slate-600">{drug.unit}</td>
-                        <td className={`py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap ${
-                          status === '缺货' ? 'text-red-600' :
-                          status === '不足' ? 'text-amber-600' : 'text-slate-700'
-                        }`}>
+                        <td
+                          className={`py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap ${
+                            status === '缺货'
+                              ? 'text-red-600'
+                              : status === '不足'
+                                ? 'text-amber-600'
+                                : 'text-slate-700'
+                          }`}
+                        >
                           {formatQuantity(drug.quantity)}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-400 text-xs tabular-nums whitespace-nowrap">{formatQuantity(drug.lowStockThreshold)}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums whitespace-nowrap">¥{formatCurrency(drug.unitPrice)}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-400 text-xs tabular-nums whitespace-nowrap">
+                          {formatQuantity(drug.lowStockThreshold)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums whitespace-nowrap">
+                          ¥{formatCurrency(drug.unitPrice)}
+                        </td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}>
+                          <span
+                            className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}
+                          >
                             {status}
                           </span>
                         </td>
@@ -433,7 +447,9 @@ export default function InventoryPage() {
               <tbody>
                 {logs.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-16 text-center text-slate-400 text-sm">暂无出入库记录</td>
+                    <td colSpan={7} className="py-16 text-center text-slate-400 text-sm">
+                      暂无出入库记录
+                    </td>
                   </tr>
                 ) : (
                   logs.map((log) => (
@@ -443,10 +459,18 @@ export default function InventoryPage() {
                       </td>
                       <td className="py-2 px-3 text-slate-700">{log.drugName}</td>
                       <td className="py-2 px-3 text-center">
-                        {log.type === 'inbound' && <Badge className="bg-emerald-100 text-emerald-600 border-0">入库</Badge>}
-                        {log.type === 'outbound' && <Badge className="bg-blue-100 text-blue-600 border-0">出库</Badge>}
-                        {log.type === 'adjust' && <Badge className="bg-amber-100 text-amber-600 border-0">调整</Badge>}
-                        {log.type === 'loss' && <Badge className="bg-red-100 text-red-600 border-0">报损</Badge>}
+                        {log.type === 'inbound' && (
+                          <Badge className="bg-emerald-100 text-emerald-600 border-0">入库</Badge>
+                        )}
+                        {log.type === 'outbound' && (
+                          <Badge className="bg-blue-100 text-blue-600 border-0">出库</Badge>
+                        )}
+                        {log.type === 'adjust' && (
+                          <Badge className="bg-amber-100 text-amber-600 border-0">调整</Badge>
+                        )}
+                        {log.type === 'loss' && (
+                          <Badge className="bg-red-100 text-red-600 border-0">报损</Badge>
+                        )}
                       </td>
                       <td className="py-2 px-3 text-right font-medium">
                         {log.type === 'outbound' || log.type === 'loss' ? (
@@ -457,9 +481,15 @@ export default function InventoryPage() {
                           <span className="text-amber-600">{log.quantity}</span>
                         )}
                       </td>
-                      <td className="py-2 px-3 text-xs text-slate-500">{log.batchNo || '—'}</td>
-                      <td className="py-2 px-3 text-slate-600 text-xs">{log.operator || '—'}</td>
-                      <td className="py-2 px-3 text-slate-500 text-xs">{log.remark || '—'}</td>
+                      <td className="py-2 px-3 text-xs text-slate-500">
+                        {log.batchNo || '—'}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600 text-xs">
+                        {log.operator || '—'}
+                      </td>
+                      <td className="py-2 px-3 text-slate-500 text-xs">
+                        {log.remark || '—'}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -475,7 +505,9 @@ export default function InventoryPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {dialogType === 'inbound' && <TrendingUp size={20} className="text-emerald-600" />}
-              {(dialogType === 'outbound' || dialogType === 'loss') && <TrendingDown size={20} className="text-red-600" />}
+              {(dialogType === 'outbound' || dialogType === 'loss') && (
+                <TrendingDown size={20} className="text-red-600" />
+              )}
               {dialogType === 'adjust' && <Edit3 size={20} className="text-amber-600" />}
               {dialogType ? dialogTitle[dialogType] : ''}
             </DialogTitle>
@@ -485,7 +517,8 @@ export default function InventoryPage() {
               <div className="bg-slate-50 rounded-lg p-3">
                 <div className="text-slate-700 font-medium">{selectedDrug.drugName}</div>
                 <div className="text-xs text-slate-500 mt-1">
-                  {selectedDrug.specLabel || '—'} · 当前库存：{selectedDrug.quantity} {selectedDrug.unit}
+                  {selectedDrug.specLabel || '—'} · 当前库存：{selectedDrug.quantity}{' '}
+                  {selectedDrug.unit}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -530,7 +563,9 @@ export default function InventoryPage() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogType(null)}>取消</Button>
+            <Button variant="outline" onClick={() => setDialogType(null)}>
+              取消
+            </Button>
             <Button variant="default" onClick={handleConfirmStock}>
               确认{dialogType ? dialogTitle[dialogType].slice(2) : ''}
             </Button>
@@ -548,7 +583,9 @@ export default function InventoryPage() {
             <div className="space-y-3 text-sm">
               <div className="bg-slate-50 rounded-lg p-3">
                 <div className="text-slate-700 font-medium">{priceDrug.drugName}</div>
-                <div className="text-xs text-slate-500 mt-1">{priceDrug.specLabel || '—'}</div>
+                <div className="text-xs text-slate-500 mt-1">
+                  {priceDrug.specLabel || '—'}
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -578,8 +615,12 @@ export default function InventoryPage() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPriceDialogOpen(false)}>取消</Button>
-            <Button variant="default" onClick={handlePriceAdjust}>确认调价</Button>
+            <Button variant="outline" onClick={() => setPriceDialogOpen(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handlePriceAdjust}>
+              确认调价
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

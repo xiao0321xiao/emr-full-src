@@ -9,7 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   hisDepartments,
@@ -359,6 +359,8 @@ export class HisService implements OnModuleInit {
     void this.seedDrugInventory();
     // 预置患者初始数据
     void this.seedPatients();
+    // 清理测试患者（名字含"测试"的患者）
+    void this.cleanupTestPatients();
     // 预置门诊病历初始数据（MDT 多学科会诊示例）
     void this.seedClinicRecords();
     // 预置系统日志一条启动记录
@@ -5185,6 +5187,21 @@ export class HisService implements OnModuleInit {
       this.logger.log('HIS 门诊病历种子数据标记已写入，后续启动不再回写');
     } catch (err) {
       this.logger.warn('HIS 初始门诊病历数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+    }
+  }
+
+  // 清理名字包含"测试"的患者（一次性清理逻辑）
+  private async cleanupTestPatients(): Promise<void> {
+    try {
+      const result = await this.db
+        .delete(hisPatients)
+        .where(like(hisPatients.name, '%测试%'))
+        .returning({ id: hisPatients.id, name: hisPatients.name });
+      if (result.length > 0) {
+        this.logger.log(`已清理 ${result.length} 条测试患者数据: ${result.map((r) => r.name).join(', ')}`);
+      }
+    } catch (err) {
+      this.logger.warn('清理测试患者失败，跳过: ' + (err as Error).message);
     }
   }
 

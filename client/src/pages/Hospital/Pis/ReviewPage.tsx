@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Filter,
@@ -28,55 +28,37 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { useLocalStorage } from './utils/useLocalStorage';
+import {
+  getPrescriptions,
+  updatePrescriptionStatus,
+  subscribePrescriptions,
+  type PharmacyOrder,
+  type PharmacyOrderStatus,
+  STATUS_LABELS,
+  STATUS_COLORS,
+} from '@client/src/utils/pharmacy-data';
 
-interface PrescriptionDrug {
-  name: string;
-  spec: string;
-  dose: string;
-  usage: string;
-  qty: number;
-  days: number;
-}
+// 审核页面展示的状态（中文值）
+const REVIEW_STATUSES = ['全部', '待审核', '已通过', '已驳回', '退回修改'] as const;
+type ReviewStatusFilter = (typeof REVIEW_STATUSES)[number];
 
-interface Prescription {
-  id: string;
-  patient: string;
-  dept: string;
-  doctorId: string;
-  doctorName: string;
-  drugCount: number;
-  amount: number;
-  type: '门诊' | '住院';
-  status: '待审核' | '已通过' | '已驳回' | '退回修改';
-  diagnosis: string;
-  allergy: string;
-  drugs: PrescriptionDrug[];
-  tips: string[];
-  reviewNote?: string;
-  reviewerName?: string;
-  reviewedAt?: string;
-  createdAt: string;
-}
-
-const STORAGE_KEY = 'pis_prescriptions';
-
-const statusColors: Record<string, string> = {
-  待审核: 'bg-amber-100 text-amber-600',
-  已通过: 'bg-emerald-100 text-emerald-600',
-  已驳回: 'bg-red-100 text-red-600',
-  退回修改: 'bg-orange-100 text-orange-600',
+// 中文状态 → 系统状态映射
+const CN_TO_STATUS: Record<string, PharmacyOrderStatus | PharmacyOrderStatus[]> = {
+  待审核: ['pending', 'reviewing'],
+  已通过: 'approved',
+  已驳回: 'rejected',
+  退回修改: 'returned_edit',
 };
 
 export default function ReviewPage() {
-  const [prescriptions, setPrescriptions] = useLocalStorage<Prescription[]>(STORAGE_KEY, []);
-  const [statusFilter, setStatusFilter] = useState('全部');
+  const [prescriptions, setPrescriptions] = useState<PharmacyOrder[]>(() => getPrescriptions());
+  const [statusFilter, setStatusFilter] = useState<ReviewStatusFilter>('全部');
   const [typeFilter, setTypeFilter] = useState('全部');
   const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<Prescription | null>(null);
+  const [selected, setSelected] = useState<PharmacyOrder | null>(null);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [rejectType, setRejectType] = useState<'已驳回' | '退回修改'>('已驳回');
+  const [rejectType, setRejectType] = useState<'rejected' | 'returned_edit'>('rejected');
   const [currentReviewer, setCurrentReviewer] = useState(() => {
     try {
       const raw = localStorage.getItem('pis_current_staff');
@@ -85,11 +67,28 @@ export default function ReviewPage() {
     return '';
   });
 
+  // 订阅共享处方数据变化
+  useEffect(() => {
+    const unsubscribe = subscribePrescriptions((updated) => {
+      setPrescriptions(updated);
+    });
+    return unsubscribe;
+  }, []);
+
   const filtered = useMemo(() => {
     return prescriptions.filter((item) => {
-      if (statusFilter !== '全部' && item.status !== statusFilter) return false;
-      if (typeFilter !== '全部' && item.type !== typeFilter) return false;
-      if (keyword && !item.id.includes(keyword) && !item.patient.includes(keyword)) return false;
+      if (statusFilter !== '全部') {
+        const target = CN_TO_STATUS[statusFilter];
+        if (target) {
+          const targets = Array.isArray(target) ? target : [target];
+          if (!targets.includes(item.status)) return false;
+        }
+      }
+      if (typeFilter !== '全部') {
+        const typeKey = typeFilter === '门诊' ? 'outpatient' : 'inpatient';
+        if (item.type !== typeKey) return false;
+      }
+      if (keyword && !item.prescriptionNo.includes(keyword) && !item.patient.includes(keyword)) return false;
       return true;
     });
   }, [prescriptions, statusFilter, typeFilter, keyword]);
@@ -98,32 +97,24 @@ export default function ReviewPage() {
     const today = new Date().toISOString().slice(0, 10);
     const todayList = prescriptions.filter((p) => p.createdAt.startsWith(today));
     return {
-      pending: prescriptions.filter((p) => p.status === '待审核').length,
-      todayReviewed: todayList.filter((p) => p.status !== '待审核').length,
-      todayRejected: todayList.filter((p) => p.status === '已驳回').length,
+      pending: prescriptions.filter((p) => p.status === 'pending').length,
+      todayReviewed: todayList.filter((p) => p.status !== 'pending').length,
+      todayRejected: todayList.filter((p) => p.status === 'rejected').length,
       total: prescriptions.length,
     };
   }, [prescriptions]);
 
   const handleApprove = () => {
     if (!selected) return;
-    setPrescriptions((prev) =>
-      prev.map((p) =>
-        p.id === selected.id
-          ? {
-              ...p,
-              status: '已通过',
-              reviewerName: currentReviewer || '药师',
-              reviewedAt: new Date().toISOString(),
-            }
-          : p,
-      ),
-    );
-    toast.success(`处方 ${selected.id} 审核通过`);
+    updatePrescriptionStatus(selected.id, 'approved', {
+      reviewerName: currentReviewer || '药师',
+      reviewedAt: new Date().toISOString(),
+    });
+    toast.success(`处方 ${selected.prescriptionNo} 审核通过`);
     setSelected(null);
   };
 
-  const handleRejectClick = (type: '已驳回' | '退回修改') => {
+  const handleRejectClick = (type: 'rejected' | 'returned_edit') => {
     setRejectType(type);
     setRejectReason('');
     setShowRejectDialog(true);
@@ -135,45 +126,28 @@ export default function ReviewPage() {
       toast.error('请填写原因');
       return;
     }
-    setPrescriptions((prev) =>
-      prev.map((p) =>
-        p.id === selected.id
-          ? {
-              ...p,
-              status: rejectType,
-              reviewNote: rejectReason,
-              reviewerName: currentReviewer || '药师',
-              reviewedAt: new Date().toISOString(),
-            }
-          : p,
-      ),
-    );
-    toast.success(`处方 ${selected.id} 已${rejectType === '已驳回' ? '驳回' : '退回修改'}`);
+    updatePrescriptionStatus(selected.id, rejectType, {
+      reviewNote: rejectReason,
+      reviewerName: currentReviewer || '药师',
+      reviewedAt: new Date().toISOString(),
+    });
+    const typeLabel = rejectType === 'rejected' ? '驳回' : '退回修改';
+    toast.success(`处方 ${selected.prescriptionNo} 已${typeLabel}`);
     setShowRejectDialog(false);
     setSelected(null);
   };
 
-  // 演示：快速创建一张待审处方（方便测试）
-  const handleAddDemo = () => {
-    const demo: Prescription = {
-      id: 'RX' + Date.now().toString().slice(-8),
-      patient: '演示患者',
-      dept: '内科',
-      doctorId: '',
-      doctorName: '—',
-      drugCount: 1,
-      amount: 25.0,
-      type: '门诊',
-      status: '待审核',
-      diagnosis: '上呼吸道感染',
-      allergy: '无',
-      drugs: [{ name: '阿莫西林胶囊', spec: '0.25g*24粒', dose: '0.5g', usage: '口服 每日3次', qty: 2, days: 7 }],
-      tips: [],
-      createdAt: new Date().toISOString(),
-    };
-    setPrescriptions((prev) => [demo, ...prev]);
-    toast.success('已新增一张待审核处方');
+  // 获取处方的中文状态展示
+  const getStatusLabel = (status: string): string => {
+    return STATUS_LABELS[status as PharmacyOrderStatus] || status;
   };
+
+  const getStatusColor = (status: string): string => {
+    return STATUS_COLORS[status as PharmacyOrderStatus] || 'bg-slate-100 text-slate-600';
+  };
+
+  // 类型中文展示
+  const getTypeLabel = (type: string): string => (type === 'outpatient' ? '门诊' : '住院');
 
   return (
     <div className="space-y-3">
@@ -189,16 +163,14 @@ export default function ReviewPage() {
           />
         </div>
         <Filter size={16} className="text-slate-400" />
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as ReviewStatusFilter)}>
           <SelectTrigger className="w-32 h-8 text-sm">
             <SelectValue placeholder="审核状态" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="全部">全部状态</SelectItem>
-            <SelectItem value="待审核">待审核</SelectItem>
-            <SelectItem value="已通过">已通过</SelectItem>
-            <SelectItem value="已驳回">已驳回</SelectItem>
-            <SelectItem value="退回修改">退回修改</SelectItem>
+            {REVIEW_STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>{s}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
@@ -211,9 +183,6 @@ export default function ReviewPage() {
             <SelectItem value="住院">住院</SelectItem>
           </SelectContent>
         </Select>
-        <Button size="sm" variant="outline" onClick={handleAddDemo}>
-          + 新增待审处方
-        </Button>
       </div>
 
       {/* 待审统计 */}
@@ -250,18 +219,20 @@ export default function ReviewPage() {
             ) : (
               filtered.map((item) => (
                 <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50">
-                  <td className="py-2.5 px-3 font-mono text-xs text-blue-600">{item.id}</td>
+                  <td className="py-2.5 px-3 font-mono text-xs text-blue-600">{item.prescriptionNo}</td>
                   <td className="py-2.5 px-3 text-slate-700">{item.patient}</td>
                   <td className="py-2.5 px-3 text-slate-600">{item.dept}</td>
-                  <td className="py-2.5 px-3 text-slate-600">{item.doctorName || '—'}</td>
-                  <td className="py-2.5 px-3 text-center text-slate-700">{item.drugCount}</td>
+                  <td className="py-2.5 px-3 text-slate-600">{item.doctor || '—'}</td>
+                  <td className="py-2.5 px-3 text-center text-slate-700">{item.drugItems.length}</td>
                   <td className="py-2.5 px-3 text-right text-slate-700">¥{item.amount.toFixed(2)}</td>
                   <td className="py-2.5 px-3 text-center">
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">{item.type}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
+                      {getTypeLabel(item.type)}
+                    </span>
                   </td>
                   <td className="py-2.5 px-3 text-center">
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[item.status]}`}>
-                      {item.status}
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${getStatusColor(item.status)}`}>
+                      {getStatusLabel(item.status)}
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-center">
@@ -285,8 +256,10 @@ export default function ReviewPage() {
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
-              <span>处方审核 - {selected?.id}</span>
-              <Badge className={statusColors[selected?.status || '']}>{selected?.status}</Badge>
+              <span>处方审核 - {selected?.prescriptionNo}</span>
+              <Badge className={selected ? getStatusColor(selected.status) : ''}>
+                {selected ? getStatusLabel(selected.status) : ''}
+              </Badge>
             </DialogTitle>
           </DialogHeader>
 
@@ -304,24 +277,24 @@ export default function ReviewPage() {
                 </div>
                 <div>
                   <span className="text-slate-500 text-xs">开方医生：</span>
-                  <span className="text-slate-700">{selected.doctorName || '—'}</span>
+                  <span className="text-slate-700">{selected.doctor || '—'}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 text-xs">诊断：</span>
-                  <span className="text-slate-700">{selected.diagnosis}</span>
+                  <span className="text-slate-700">{selected.diagnosis || '—'}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 text-xs">过敏史：</span>
-                  <span className="text-red-600">{selected.allergy}</span>
+                  <span className="text-red-600">{selected.allergy || '无'}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 text-xs">处方类型：</span>
-                  <span className="text-slate-700">{selected.type}</span>
+                  <span className="text-slate-700">{getTypeLabel(selected.type)}</span>
                 </div>
               </div>
 
               {/* 合理性提示 */}
-              {selected.tips.length > 0 && (
+              {selected.tips && selected.tips.length > 0 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                   <div className="flex items-center gap-2 text-amber-700 text-sm font-medium mb-2">
                     <AlertTriangle size={16} />
@@ -342,7 +315,7 @@ export default function ReviewPage() {
               <div>
                 <h4 className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
                   <Pill size={14} />
-                  药品明细（{selected.drugs.length}种）
+                  药品明细（{selected.drugItems.length}种）
                 </h4>
                 <table className="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
                   <thead className="bg-slate-50 text-xs text-slate-500">
@@ -352,18 +325,18 @@ export default function ReviewPage() {
                       <th className="text-left py-2 px-2 font-medium">剂量</th>
                       <th className="text-left py-2 px-2 font-medium">用法用量</th>
                       <th className="text-center py-2 px-2 font-medium">数量</th>
-                      <th className="text-center py-2 px-2 font-medium">天数</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {selected.drugs.map((drug, i) => (
+                    {selected.drugItems.map((drug, i) => (
                       <tr key={i} className="border-t border-slate-100">
-                        <td className="py-2 px-2 text-slate-700">{drug.name}</td>
+                        <td className="py-2 px-2 text-slate-700">{drug.drugName}</td>
                         <td className="py-2 px-2 text-xs text-slate-500">{drug.spec}</td>
-                        <td className="py-2 px-2 text-slate-600">{drug.dose}</td>
-                        <td className="py-2 px-2 text-xs text-slate-600">{drug.usage}</td>
-                        <td className="py-2 px-2 text-center text-slate-700">{drug.qty}</td>
-                        <td className="py-2 px-2 text-center text-slate-700">{drug.days}</td>
+                        <td className="py-2 px-2 text-slate-600">{drug.dosage || '—'}</td>
+                        <td className="py-2 px-2 text-xs text-slate-600">{drug.usage || '—'}</td>
+                        <td className="py-2 px-2 text-center text-slate-700">
+                          {drug.quantity} {drug.unit}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -376,7 +349,8 @@ export default function ReviewPage() {
                   <p className="text-slate-700">{selected.reviewNote}</p>
                   {selected.reviewerName && (
                     <p className="text-xs text-slate-400 mt-2">
-                      审核人：{selected.reviewerName} · {selected.reviewedAt ? new Date(selected.reviewedAt).toLocaleString() : ''}
+                      审核人：{selected.reviewerName} ·{' '}
+                      {selected.reviewedAt ? new Date(selected.reviewedAt).toLocaleString() : ''}
                     </p>
                   )}
                 </div>
@@ -384,13 +358,13 @@ export default function ReviewPage() {
             </div>
           )}
 
-          {selected?.status === '待审核' ? (
+          {selected?.status === 'pending' ? (
             <DialogFooter className="flex gap-2">
               <Button variant="outline" onClick={() => setSelected(null)}>取消</Button>
-              <Button variant="default" className="bg-red-600 hover:bg-red-700" onClick={() => handleRejectClick('已驳回')}>
+              <Button variant="default" className="bg-red-600 hover:bg-red-700" onClick={() => handleRejectClick('rejected')}>
                 <XCircle size={16} className="mr-1" /> 驳回
               </Button>
-              <Button variant="default" className="bg-amber-600 hover:bg-amber-700" onClick={() => handleRejectClick('退回修改')}>
+              <Button variant="default" className="bg-amber-600 hover:bg-amber-700" onClick={() => handleRejectClick('returned_edit')}>
                 <RotateCcw size={16} className="mr-1" /> 退回修改
               </Button>
               <Button variant="default" className="bg-emerald-600 hover:bg-emerald-700" onClick={handleApprove}>
@@ -410,14 +384,20 @@ export default function ReviewPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              {rejectType === '已驳回' ? <XCircle size={20} className="text-red-600" /> : <RotateCcw size={20} className="text-amber-600" />}
-              处方{rejectType === '已驳回' ? '驳回' : '退回修改'}
+              {rejectType === 'rejected' ? (
+                <XCircle size={20} className="text-red-600" />
+              ) : (
+                <RotateCcw size={20} className="text-amber-600" />
+              )}
+              处方{rejectType === 'rejected' ? '驳回' : '退回修改'}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-slate-600">请输入{rejectType === '已驳回' ? '驳回' : '退回修改'}原因：</p>
+            <p className="text-sm text-slate-600">
+              请输入{rejectType === 'rejected' ? '驳回' : '退回修改'}原因：
+            </p>
             <Textarea
-              placeholder={`请详细说明${rejectType === '已驳回' ? '驳回' : '退回修改'}原因，便于医生了解修改方向...`}
+              placeholder={`请详细说明${rejectType === 'rejected' ? '驳回' : '退回修改'}原因，便于医生了解修改方向...`}
               className="min-h-[120px] text-sm"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
@@ -427,10 +407,10 @@ export default function ReviewPage() {
             <Button variant="outline" onClick={() => setShowRejectDialog(false)}>取消</Button>
             <Button
               variant="default"
-              className={rejectType === '已驳回' ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}
+              className={rejectType === 'rejected' ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}
               onClick={handleConfirmReject}
             >
-              确认{rejectType === '已驳回' ? '驳回' : '退回修改'}
+              确认{rejectType === 'rejected' ? '驳回' : '退回修改'}
             </Button>
           </DialogFooter>
         </DialogContent>
