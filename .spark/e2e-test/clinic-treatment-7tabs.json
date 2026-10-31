@@ -4,5 +4,10 @@
   {"id":3,"priority":"p0","description":"治疗计划-手术安排Tab：可搜索并添加手术项目（如阑尾切除术），列表显示手术名称"},
   {"id":4,"priority":"p0","description":"治疗计划-心理治疗/物理治疗/护理与照护Tab：切换后列表为空，可添加对应治疗类项目（非检查项）"},
   {"id":5,"priority":"p0","description":"治疗计划-心理测评Tab和相关检查Tab：均可添加对应项目，添加后在列表显示"},
-  {"id":6,"priority":"p1","description":"添加各分类项目后保存病历，详情页治疗计划区按分类正确展示所有已添加项目"}
+  {"id":6,"priority":"p1","description":"添加各分类项目后保存病历，详情页治疗计划区按分类正确展示所有已添加项目"},
+  {"id":7,"priority":"p0","description":"药物治疗Tab有+添加『药物治疗』条目按钮，点击后列表中出现药物治疗分类项，可删除"},
+  {"id":8,"priority":"p0","description":"手术安排Tab有+添加『手术安排』条目按钮，点击后列表中出现手术安排分类项，可删除"},
+  {"id":9,"priority":"p0","description":"心理治疗Tab选择器下拉第一项是心理治疗，选中后加入列表；物理治疗/护理与照护Tab同理"},
+  {"id":10,"priority":"p0","description":"心理测评Tab选择器下拉第一项是心理测评，选中后加入列表"},
+  {"id":11,"priority":"p0","description":"相关检查Tab有+添加『相关检查』条目按钮，点击后列表中出现相关检查分类项"}
 ]}
