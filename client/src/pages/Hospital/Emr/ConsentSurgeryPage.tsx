@@ -67,18 +67,12 @@ interface DiagnosisOption {
 
 function isSubcategory(name: string): boolean {
   if (!name) return false;
-  // 1. 括号残缺
-  if (name.startsWith('（') || name.endsWith('）')) return true;
-  // 2. 以"伴"开头
   if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
-  // 3. 严重程度词
   if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
-  // 4. 以"起病"结尾
   if (name.endsWith('起病')) return true;
-  // 5. 以"指向"结尾
   if (name.endsWith('指向')) return true;
-  // 6. 短修饰语（长度<=6且不含诊断关键词）
-  if (name.length <= 6 && !/障碍|症|病|综合征/.test(name)) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
   return false;
 }
 

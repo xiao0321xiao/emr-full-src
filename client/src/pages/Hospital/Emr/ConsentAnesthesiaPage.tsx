@@ -93,12 +93,12 @@ interface AnesthesiaData {
 
 function isSubcategory(name: string): boolean {
   if (!name) return false;
-  if (name.startsWith('（') || name.endsWith('）')) return true;
   if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
   if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
   if (name.endsWith('起病')) return true;
   if (name.endsWith('指向')) return true;
-  if (name.length <= 6 && !/障碍|症|病|综合征/.test(name)) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
   return false;
 }
 
