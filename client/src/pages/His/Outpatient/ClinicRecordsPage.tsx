@@ -66,15 +66,14 @@ import {
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
   PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
-  parseAuxExamText,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
 } from '@client/src/data/clinic';
 import {
-  AUXILIARY_EXAM_CATEGORIES,
-  type AuxExamCategory,
-  type AuxExamItem,
-} from '@client/src/data/auxiliary-exam';
+  EXAM_ITEMS,
+  EXAM_CATEGORIES,
+  type ExamItem,
+} from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import {
@@ -297,6 +296,26 @@ export default function ClinicRecordsPage() {
     }
     setSignatureVisible(initial);
   }, [displayDoctors]);
+
+  useEffect(() => {
+    if (!auxExamState || detailAssessmentResults.length === 0) return;
+    let changed = false;
+    const nextChecked = { ...auxExamState.checked };
+    for (const result of detailAssessmentResults) {
+      const fullKey = `scale-${result.scaleKey}`;
+      if (nextChecked[fullKey] && !nextChecked[fullKey].result) {
+        const resultText = `${result.totalScore}分（${result.resultLevel}）`;
+        nextChecked[fullKey] = {
+          ...nextChecked[fullKey],
+          result: resultText,
+        };
+        changed = true;
+      }
+    }
+    if (changed) {
+      setAuxExamState({ ...auxExamState, checked: nextChecked });
+    }
+  }, [detailAssessmentResults]);
 
   const toggleSignature = (name: string): void => {
     setSignatureVisible((prev) => ({
@@ -562,18 +581,27 @@ export default function ClinicRecordsPage() {
     '明显异常',
   ];
 
+  // 全站检查库按 name 建立索引（初始化一次）
+  const examItemByNameMap = useMemo(() => {
+    const map = new Map<string, ExamItem>();
+    for (const item of EXAM_ITEMS) {
+      map.set(item.name, item);
+    }
+    return map;
+  }, []);
+
   // 获取检查项的分类名和显示名
   const getAuxExamItemInfo = (itemKey: string): { categoryName: string; itemName: string; presetResults: string[] } => {
-    // 先从 AUXILIARY_EXAM_CATEGORIES 找
-    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-      for (const item of cat.items) {
-        if (item.key === itemKey) {
-          return {
-            categoryName: cat.name,
-            itemName: item.name,
-            presetResults: item.presetResults?.length ? item.presetResults.filter(Boolean) : GENERIC_PRESET_RESULTS,
-          };
-        }
+    // EXAM_ITEMS 检查项目（exam- 前缀）
+    if (itemKey.startsWith('exam-')) {
+      const id = itemKey.slice('exam-'.length);
+      const item = EXAM_ITEMS.find((it: ExamItem) => it.id === id);
+      if (item) {
+        return {
+          categoryName: item.category,
+          itemName: item.name,
+          presetResults: GENERIC_PRESET_RESULTS,
+        };
       }
     }
     // 心理测评量表
@@ -595,6 +623,24 @@ export default function ClinicRecordsPage() {
       return {
         categoryName: '自定义',
         itemName: customName,
+        presetResults: GENERIC_PRESET_RESULTS,
+      };
+    }
+    // 旧 key 兼容：不带前缀的 key，按 name 在 EXAM_ITEMS 里模糊匹配
+    const matchedByName = examItemByNameMap.get(itemKey);
+    if (matchedByName) {
+      return {
+        categoryName: matchedByName.category,
+        itemName: matchedByName.name,
+        presetResults: GENERIC_PRESET_RESULTS,
+      };
+    }
+    // 进一步尝试：在 EXAM_ITEMS 中找 name 包含该 key 的
+    const fuzzy = EXAM_ITEMS.find((it: ExamItem) => it.name === itemKey || it.name.includes(itemKey));
+    if (fuzzy) {
+      return {
+        categoryName: fuzzy.category,
+        itemName: fuzzy.name,
         presetResults: GENERIC_PRESET_RESULTS,
       };
     }
@@ -631,10 +677,79 @@ export default function ClinicRecordsPage() {
     return keys;
   };
 
+  // 基于 EXAM_ITEMS 解析辅助检查文本
+  const parseAuxExamTextFromExamItems = (text: string): ParsedAuxExamResult => {
+    const result: Record<string, AuxExamCheckedItem> = {};
+    const customNames: Record<string, string> = {};
+    let other = '';
+
+    if (!text || !text.trim()) {
+      return { checked: result, customNames, other };
+    }
+
+    const nameToItem = examItemByNameMap;
+
+    const lines = text.split('\n');
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (line.startsWith('其他：')) {
+        other = line.slice('其他：'.length).trim();
+        continue;
+      }
+      if (line.startsWith('【心理测评】')) continue;
+      if (line.startsWith('[')) continue;
+
+      let itemName = '';
+      let itemResult = '';
+      let isPending = false;
+
+      if (line.startsWith('【待查】')) {
+        itemName = line.slice('【待查】'.length).trim();
+        isPending = true;
+      } else {
+        const colonIdx = line.indexOf('：');
+        if (colonIdx !== -1) {
+          itemName = line.slice(0, colonIdx).trim();
+          itemResult = line.slice(colonIdx + 1).trim();
+        } else {
+          itemName = line;
+          isPending = true;
+        }
+      }
+
+      if (!itemName) continue;
+
+      const matched = nameToItem.get(itemName);
+      if (matched) {
+        result[`exam-${matched.id}`] = {
+          checked: true,
+          result: isPending ? '' : itemResult,
+          examSite: '',
+          clinicalPurpose: '',
+          clinicalDiagnosis: '',
+        };
+      } else {
+        // 匹配不上的作为 custom 项目
+        const customKey = `custom-exam-${itemName}`;
+        result[customKey] = {
+          checked: true,
+          result: isPending ? '' : itemResult,
+          examSite: '',
+          clinicalPurpose: '',
+          clinicalDiagnosis: '',
+        };
+        customNames[customKey] = itemName;
+      }
+    }
+
+    return { checked: result, customNames, other };
+  };
+
   // 初始化辅助检查状态（进入编辑时调用）
   const initAuxExamState = (auxExamText: string) => {
     const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(auxExamText || '');
-    const parsed = parseAuxExamText(cleanedText, AUXILIARY_EXAM_CATEGORIES);
+    const parsed = parseAuxExamTextFromExamItems(cleanedText);
     // 合并量表 keys
     for (const sk of scaleKeys) {
       const fullKey = `scale-${sk}`;
@@ -1590,32 +1705,57 @@ export default function ClinicRecordsPage() {
                                       {info.itemName}
                                     </div>
                                     <div className="w-48 px-3 py-2 flex-shrink-0">
-                                      <ComboboxSelect
-                                        value={item.result || ''}
-                                        onChange={(val: string) => {
-                                          setAuxExamState((prev) => {
-                                            if (!prev) return prev;
-                                            return {
-                                              ...prev,
-                                              checked: {
-                                                ...prev.checked,
-                                                [key]: {
-                                                  ...prev.checked[key],
-                                                  result: val,
+                                      {key.startsWith('scale-') ? (
+                                        <Input
+                                          value={item.result || ''}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setAuxExamState((prev) => {
+                                              if (!prev) return prev;
+                                              return {
+                                                ...prev,
+                                                checked: {
+                                                  ...prev.checked,
+                                                  [key]: {
+                                                    ...prev.checked[key],
+                                                    result: val,
+                                                  },
                                                 },
-                                              },
-                                            };
-                                          });
-                                        }}
-                                        options={resultOptions}
-                                        placeholder="待查"
-                                        searchPlaceholder="搜索或输入结果..."
-                                        allowCustom
-                                        allowClear
-                                        clearLabel="清除（恢复待查）"
-                                        size="sm"
-                                        ariaLabel={`${info.itemName}结果`}
-                                      />
+                                              };
+                                            });
+                                          }}
+                                          placeholder="待测评"
+                                          className="text-sm h-8"
+                                          aria-label={`${info.itemName}结果`}
+                                        />
+                                      ) : (
+                                        <ComboboxSelect
+                                          value={item.result || ''}
+                                          onChange={(val: string) => {
+                                            setAuxExamState((prev) => {
+                                              if (!prev) return prev;
+                                              return {
+                                                ...prev,
+                                                checked: {
+                                                  ...prev.checked,
+                                                  [key]: {
+                                                    ...prev.checked[key],
+                                                    result: val,
+                                                  },
+                                                },
+                                              };
+                                            });
+                                          }}
+                                          options={resultOptions}
+                                          placeholder="待查"
+                                          searchPlaceholder="搜索或输入结果..."
+                                          allowCustom
+                                          allowClear
+                                          clearLabel="清除（恢复待查）"
+                                          size="sm"
+                                          ariaLabel={`${info.itemName}结果`}
+                                        />
+                                      )}
                                     </div>
                                     <div className="w-16 px-3 py-2 text-center flex-shrink-0">
                                       <button
@@ -1648,17 +1788,17 @@ export default function ClinicRecordsPage() {
                           size="sm"
                           onClick={() => {
                             // 初始化检查弹窗
-                            const nonPsychCategories = AUXILIARY_EXAM_CATEGORIES.filter(
-                              (c) => !['psych-assessment-dept', 'psych-assessment', 'physio-eval'].includes(c.key),
+                            const nonPsychCategories = EXAM_CATEGORIES.filter(
+                              (c: string) => c !== '心理测评科',
                             );
-                            const firstCat = nonPsychCategories[0]?.key || '';
+                            const firstCat = nonPsychCategories[0] || '';
                             setExamDialogCategory(firstCat);
                             setExamDialogKeyword('');
                             const checked = new Set<string>();
                             if (auxExamState) {
                               for (const [k, v] of Object.entries(auxExamState.checked)) {
-                                if (v.checked && !k.startsWith('scale-') && !k.startsWith('custom-exam-')) {
-                                  checked.add(k);
+                                if (v.checked && k.startsWith('exam-')) {
+                                  checked.add(k.slice('exam-'.length));
                                 }
                               }
                             }
@@ -2361,20 +2501,20 @@ export default function ClinicRecordsPage() {
            </DialogHeader>
            {/* 分类 tab */}
            <div className="flex items-center gap-1 flex-wrap border-b border-slate-200 pb-2 mb-2">
-             {AUXILIARY_EXAM_CATEGORIES.filter(
-               (c) => !['psych-assessment-dept', 'psych-assessment', 'physio-eval'].includes(c.key),
-             ).map((cat) => (
+             {EXAM_CATEGORIES.filter(
+               (c: string) => c !== '心理测评科',
+             ).map((cat: string) => (
                <button
-                 key={cat.key}
+                 key={cat}
                  type="button"
-                 onClick={() => setExamDialogCategory(cat.key)}
+                 onClick={() => setExamDialogCategory(cat)}
                  className={`text-xs px-2.5 py-1 rounded transition-colors ${
-                   examDialogCategory === cat.key
+                   examDialogCategory === cat
                      ? 'bg-blue-50 text-blue-600 font-medium'
                      : 'text-slate-500 hover:bg-slate-100'
                  }`}
                >
-                 {cat.name}
+                 {cat}
                </button>
              ))}
            </div>
@@ -2393,15 +2533,21 @@ export default function ClinicRecordsPage() {
            {/* 项目列表 */}
            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
              {(() => {
-               const cat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.key === examDialogCategory);
-               const items = cat?.items || [];
-               const filtered = items.filter((item) => {
-                 if (!examDialogKeyword.trim()) return true;
-                 const kw = examDialogKeyword.toLowerCase();
-                 if (item.name.toLowerCase().includes(kw)) return true;
-                 if (item.aliases?.some((a: string) => a.toLowerCase().includes(kw))) return true;
-                 return false;
-               });
+               const kw = examDialogKeyword.trim();
+               const items = kw
+                 ? EXAM_ITEMS
+                 : EXAM_ITEMS.filter(
+                     (it: ExamItem) => it.category === examDialogCategory,
+                   );
+               const filtered = kw
+                 ? EXAM_ITEMS.filter((item: ExamItem) => {
+                     const lower = kw.toLowerCase();
+                     if (item.name.toLowerCase().includes(lower)) return true;
+                     if (item.code?.toLowerCase().includes(lower)) return true;
+                     if (item.aliases?.some((a: string) => a.toLowerCase().includes(lower))) return true;
+                     return false;
+                   })
+                 : items;
                if (filtered.length === 0) {
                  return (
                    <div className="px-3 py-8 text-center text-sm text-slate-400">
@@ -2409,19 +2555,19 @@ export default function ClinicRecordsPage() {
                    </div>
                  );
                }
-               return filtered.map((item) => {
-                 const isChecked = examDialogChecked.has(item.key);
+               return filtered.map((item: ExamItem) => {
+                 const isChecked = examDialogChecked.has(item.id);
                  return (
                    <div
-                     key={item.key}
+                     key={item.id}
                      role="button"
                      tabIndex={0}
                      className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
                      onClick={() => {
                        setExamDialogChecked((prev) => {
                          const next = new Set(prev);
-                         if (next.has(item.key)) next.delete(item.key);
-                         else next.add(item.key);
+                         if (next.has(item.id)) next.delete(item.id);
+                         else next.add(item.id);
                          return next;
                        });
                      }}
@@ -2430,8 +2576,8 @@ export default function ClinicRecordsPage() {
                          e.preventDefault();
                          setExamDialogChecked((prev) => {
                            const next = new Set(prev);
-                           if (next.has(item.key)) next.delete(item.key);
-                           else next.add(item.key);
+                           if (next.has(item.id)) next.delete(item.id);
+                           else next.add(item.id);
                            return next;
                          });
                        }
@@ -2443,6 +2589,9 @@ export default function ClinicRecordsPage() {
                        <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
                      )}
                      <span className="text-slate-800">{item.name}</span>
+                     {item.code ? (
+                       <span className="text-xs text-slate-400 ml-1">{item.code}</span>
+                     ) : null}
                    </div>
                  );
                });
@@ -2457,18 +2606,20 @@ export default function ClinicRecordsPage() {
                  setAuxExamState((prev) => {
                    if (!prev) return prev;
                    const nextChecked = { ...prev.checked };
-                   // 移除之前所有非 scale、非 custom 的检查项
+                   // 移除之前所有 exam- 前缀的检查项（不含 scale- / custom-exam-）
                    for (const k of Object.keys(nextChecked)) {
-                     if (!k.startsWith('scale-') && !k.startsWith('custom-exam-')) {
-                       if (!examDialogChecked.has(k)) {
+                     if (k.startsWith('exam-')) {
+                       const id = k.slice('exam-'.length);
+                       if (!examDialogChecked.has(id)) {
                          delete nextChecked[k];
                        }
                      }
                    }
                    // 添加新勾选的
-                   for (const key of examDialogChecked) {
-                     if (!nextChecked[key]) {
-                       nextChecked[key] = {
+                   for (const id of examDialogChecked) {
+                     const fullKey = `exam-${id}`;
+                     if (!nextChecked[fullKey]) {
+                       nextChecked[fullKey] = {
                          checked: true,
                          result: '',
                          examSite: '',

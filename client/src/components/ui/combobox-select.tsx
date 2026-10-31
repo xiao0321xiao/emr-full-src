@@ -123,7 +123,12 @@ export function ComboboxSelect({
             value={search}
             onValueChange={setSearch}
           />
-          <CommandList className="max-h-64 overflow-y-auto">
+          <CommandList
+            className="max-h-64 overflow-y-auto"
+            onWheel={(e) => {
+              e.stopPropagation();
+            }}
+          >
             <CommandEmpty>
               {allowCustom ? '无匹配项，可手动新增' : '无匹配项'}
             </CommandEmpty>
