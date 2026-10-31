@@ -22,7 +22,7 @@ import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -303,7 +303,7 @@ function buildPrintHtml(
   }
 
   // 辅助检查 + 心理测评量表 + 二维码
-  const auxExamRawBase = dedupAuxExam(effectiveRecord.auxiliaryExam) || '';
+  const auxExamRawBase = normalizeAuxExamText(dedupAuxExam(effectiveRecord.auxiliaryExam) || '');
   const auxExamRaw = auxExamRawBase
     .split('\n')
     .filter((l) => l.trim() && !l.startsWith('【心理测评】'))
@@ -315,7 +315,8 @@ function buildPrintHtml(
       if (!line.includes('（扫码测评）')) {
         const idx = line.indexOf('：');
         if (idx === -1 || !line.slice(idx + 1).trim()) {
-          const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+          const rawName = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+          const name = rawName.replace(/^【待查】/, '').replace(/^\[待查\]/, '').trim();
           return name ? `【待查】${name}` : '';
         }
         return line;

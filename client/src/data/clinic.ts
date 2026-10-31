@@ -3,6 +3,97 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from './scales';
 
 /**
+ * 清理辅助检查文本中重复/内嵌的【待查】/[待查]标记。
+ * - 去除每行名称部分内嵌的待查标记
+ * - 每行开头的待查标记保留一个（若是待查项）
+ * - 处理「拟完善【待查】xxx」这类混入的写法
+ */
+export function cleanPendingMarkers(text: string): string {
+  if (!text) return '';
+  const lines = text.split('\n');
+  const cleaned = lines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return line;
+    // 分类标题行（[检验科] 等）不动
+    if (/^\[[^\]]+\]$/.test(trimmed)) return line;
+    // 心理测评标记行不动
+    if (trimmed.startsWith('【心理测评】')) return line;
+    // 其他：开头不动，只清理行内的待查标记
+    // 先剥掉所有【待查】/[待查]，再根据情况补回开头
+    const isPending =
+      trimmed.startsWith('【待查】') || trimmed.startsWith('[待查]');
+    let pure = trimmed
+      .replace(/【待查】/g, '')
+      .replace(/\[待查\]/g, '')
+      .replace(/拟完善\s*/g, '')
+      .trim();
+    // 去除连续空格
+    pure = pure.replace(/\s+/g, ' ');
+    if (!pure) return '';
+    return isPending ? `【待查】${pure}` : pure;
+  });
+  return cleaned.filter((l) => l !== '').join('\n');
+}
+
+/**
+ * 将辅助检查文本中的 scale-xxx 英文 key 转换为中文量表名。
+ * 仅转换行首（含【待查】前缀）的项目名部分，不改动结果内容。
+ */
+export function translateScaleKeysInText(text: string): string {
+  if (!text) return '';
+  const scaleMap = new Map<string, string>();
+  for (const s of SCALE_LIST_FOR_EXAM) {
+    scaleMap.set(s.key, s.name);
+  }
+  const lines = text.split('\n');
+  const translated = lines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return line;
+    if (/^\[[^\]]+\]$/.test(trimmed)) return line;
+    if (trimmed.startsWith('【心理测评】')) return line;
+    if (trimmed.startsWith('其他：')) return line;
+
+    let prefix = '';
+    let rest = trimmed;
+    if (rest.startsWith('【待查】')) {
+      prefix = '【待查】';
+      rest = rest.slice(4);
+    } else if (rest.startsWith('[待查]')) {
+      prefix = '[待查]';
+      rest = rest.slice(5);
+    }
+
+    const colonIdx = rest.indexOf('：');
+    const namePart = colonIdx === -1 ? rest : rest.slice(0, colonIdx);
+    const resultPart = colonIdx === -1 ? '' : rest.slice(colonIdx);
+    const trimmedName = namePart.trim();
+
+    if (trimmedName.startsWith('scale-')) {
+      const scaleKeyLower = trimmedName.slice(6).toLowerCase().replace(/[-_\s]/g, '');
+      let zhName: string | undefined;
+      for (const s of SCALE_LIST_FOR_EXAM) {
+        if (s.key.toLowerCase().replace(/[-_\s]/g, '') === scaleKeyLower) {
+          zhName = s.name;
+          break;
+        }
+      }
+      if (zhName) {
+        return `${prefix}${zhName}${resultPart}`;
+      }
+    }
+    return line;
+  });
+  return translated.join('\n');
+}
+
+/**
+ * 统一清理辅助检查文本：去重待查标记 + 量表key转中文名
+ */
+export function normalizeAuxExamText(text: string): string {
+  return translateScaleKeysInText(cleanPendingMarkers(text));
+}
+
+/**
  * 判断辅助检查项是否为心理测评量表（key 以 'scale-' 开头）。
  * 若是，返回 scales.ts 中的原始 key；否则返回 null。
  */

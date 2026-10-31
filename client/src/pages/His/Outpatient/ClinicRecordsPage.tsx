@@ -66,6 +66,8 @@ import {
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
   PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
+  cleanPendingMarkers,
+  normalizeAuxExamText,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
 } from '@client/src/data/clinic';
@@ -607,7 +609,10 @@ export default function ClinicRecordsPage() {
     // 心理测评量表
     if (itemKey.startsWith('scale-')) {
       const scaleKey = itemKey.slice('scale-'.length);
-      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => s.key === scaleKey);
+      const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+        (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
+      );
       if (scaleInfo) {
         const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
         return {
@@ -620,6 +625,22 @@ export default function ClinicRecordsPage() {
     // custom 项目
     if (itemKey.startsWith('custom-exam-')) {
       const customName = auxExamState?.customNames?.[itemKey] || itemKey.replace('custom-exam-', '');
+      // 如果customName是scale-xxx格式，尝试匹配量表库转为中文名
+      if (customName.startsWith('scale-')) {
+        const scaleKey = customName.slice('scale-'.length);
+        const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+        const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+          (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
+        );
+        if (scaleInfo) {
+          const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
+          return {
+            categoryName: `心理测评${cat ? `-${cat.name}` : ''}`,
+            itemName: scaleInfo.name,
+            presetResults: [],
+          };
+        }
+      }
       return {
         categoryName: '自定义',
         itemName: customName,
@@ -748,7 +769,8 @@ export default function ClinicRecordsPage() {
 
   // 初始化辅助检查状态（进入编辑时调用）
   const initAuxExamState = (auxExamText: string) => {
-    const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(auxExamText || '');
+    const cleanText = normalizeAuxExamText(auxExamText || '');
+    const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(cleanText);
     const parsed = parseAuxExamTextFromExamItems(cleanedText);
     // 合并量表 keys
     for (const sk of scaleKeys) {
@@ -1852,7 +1874,7 @@ export default function ClinicRecordsPage() {
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>
+                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '-'}</p>
                   )}
                 </div>
 
