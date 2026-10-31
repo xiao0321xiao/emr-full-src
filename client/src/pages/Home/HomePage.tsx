@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
-import HospitalLoginDialog from '@client/src/components/HospitalLoginDialog';
+import HisLoginDialog from '@client/src/components/HisLoginDialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 const BATCH_SIZE = 50;
@@ -539,9 +539,10 @@ const HomePage = () => {
         </Dialog>
 
       {/* 医院系统登录弹窗 */}
-      <HospitalLoginDialog
+      <HisLoginDialog
         open={showHospitalLogin}
         onOpenChange={setShowHospitalLogin}
+        redirectTo="/hospital"
         onSuccess={handleHospitalLoginSuccess}
       />
     </div>
