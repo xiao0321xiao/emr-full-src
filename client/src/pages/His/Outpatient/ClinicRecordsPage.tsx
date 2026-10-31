@@ -66,7 +66,7 @@ import {
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
   getAssessmentScaleDisplayName,
 } from '@client/src/data/clinic';
-import { printClinicRecord } from '@client/src/utils/clinic-print';
+import { printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -711,6 +711,21 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  // 导出病历图片
+  const handleExportImage = async (record: ClinicRecord): Promise<void> => {
+    try {
+      await exportClinicRecordImage(
+        record,
+        assessmentResultsMap[record.id] || [],
+        signatureVisible,
+      );
+      toast.success('导出图片成功');
+    } catch (err: unknown) {
+      logger.error('导出病历图片失败', err);
+      toast.error('导出图片失败');
+    }
+  };
+
   // 导出住院证图片
   const handleExportHospitalCert = async (certId: string): Promise<void> => {
     try {
@@ -1222,12 +1237,21 @@ export default function ClinicRecordsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
+                              onClick={() => void handleExportImage(record)}
+                              className="h-7 px-2 text-indigo-600 hover:text-indigo-700"
+                            >
+                              <ImageIcon className="w-4 h-4 mr-1" />
+                              导出图片
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
                               onClick={() => handleDeleteClick(record)}
                               className="h-7 px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
                             >
                               <Trash2 className="w-4 h-4 mr-1" />
                               删除
-                            </Button>
+                             </Button>
                          </div>
                       </td>
                     </tr>

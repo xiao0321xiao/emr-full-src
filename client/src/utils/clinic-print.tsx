@@ -142,18 +142,14 @@ const resolveSurgeonName = (surgeon: string | undefined): string => {
   return surgeon;
 };
 
-export function printClinicRecord(
+/**
+ * 构建病历打印/导出用的完整 HTML 字符串（含 <head> 样式和 <body> 内容）
+ */
+function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
-): void {
-  const printWin = window.open('', '_blank', 'width=900,height=1200');
-  if (!printWin) {
-    logger.warn('打印窗口被浏览器拦截');
-    window.print();
-    return;
-  }
-
+): string {
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
   const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
@@ -576,8 +572,7 @@ export function printClinicRecord(
    // 科室显示
    const deptDisplay = getDepartmentDisplayName(record.department);
 
-
-  const htmlContent = `
+   return `
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -935,6 +930,24 @@ export function printClinicRecord(
   </body>
  </html>
   `;
+}
+
+/**
+ * 打开病历打印预览窗口
+ */
+export function printClinicRecord(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+  signatureVisible?: Record<string, boolean>,
+): void {
+  const printWin = window.open('', '_blank', 'width=900,height=1200');
+  if (!printWin) {
+    logger.warn('打印窗口被浏览器拦截');
+    window.print();
+    return;
+  }
+
+  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible);
 
   printWin.document.open();
   printWin.document.write(htmlContent);
@@ -1033,6 +1046,45 @@ export function printClinicRecord(
       tryPrint();
     }
   }, 1500);
+}
+
+/**
+ * 导出门诊病历为 A4 分页图片
+ */
+export async function exportClinicRecordImage(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+  signatureVisible?: Record<string, boolean>,
+): Promise<void> {
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
+
+  // 提取 <style> 内容和 <body> innerHTML
+  const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
+  const styleContent = styleMatch ? styleMatch[1] : '';
+  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const bodyHtml = bodyMatch ? bodyMatch[1] : '';
+
+  const container = document.createElement('div');
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+
+  if (styleContent) {
+    const styleEl = document.createElement('style');
+    styleEl.textContent = styleContent;
+    container.appendChild(styleEl);
+  }
+
+  const contentWrap = document.createElement('div');
+  contentWrap.innerHTML = bodyHtml;
+  container.appendChild(contentWrap);
+
+  document.body.appendChild(container);
+
+  try {
+    const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+    await exportA4PagedImages(container, { fileName: '门诊病历记录' });
+  } finally {
+    if (container.parentNode) container.parentNode.removeChild(container);
+  }
 }
 
 export default printClinicRecord;
