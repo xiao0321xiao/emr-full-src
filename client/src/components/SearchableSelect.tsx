@@ -317,7 +317,20 @@ export function SearchableSelect<T extends object>({
            ref={listRef}
             className="overflow-y-auto"
              style={{ maxHeight: 'calc(min(var(--radix-popover-content-available-height, 320px), 320px) - 60px)' }}
-         >
+             onWheel={(e) => {
+               const el = listRef.current;
+               if (!el) return;
+               const { scrollTop, scrollHeight, clientHeight } = el;
+               const goingDown = e.deltaY > 0;
+               const goingUp = e.deltaY < 0;
+               const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+               const atTop = scrollTop <= 0;
+               if ((goingDown && atBottom) || (goingUp && atTop)) {
+                 e.stopPropagation();
+                 e.preventDefault();
+               }
+             }}
+          >
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">
               {emptyText}

@@ -59,9 +59,10 @@ const SEARCH_RESULT_LIMIT = 50;
 const LAZY_LOAD_KEYWORD_MIN = 2;
 
 function loincToExamItem(item: LoincItem): ExamItem {
+  const displayName = item.nameZh || item.longName;
   return {
     id: `loinc:${item.code}`,
-    name: item.longName,
+    name: displayName,
     code: item.code,
     category: `LOINC ${item.classZh || item.loincClass}`,
     type: 'lab',
@@ -70,6 +71,7 @@ function loincToExamItem(item: LoincItem): ExamItem {
     specimen: item.systemZh || '',
     description: item.shortName || item.component,
     subCategory: item.classZh || item.loincClass,
+    aliases: item.nameZh && item.nameZh !== item.longName ? [item.longName, item.shortName, item.component] : [item.shortName, item.component],
   };
 }
 

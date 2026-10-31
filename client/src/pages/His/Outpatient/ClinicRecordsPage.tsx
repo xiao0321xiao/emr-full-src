@@ -66,21 +66,32 @@ import {
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
   PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
+  cleanPendingMarkers,
+  normalizeAuxExamText,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
+  TREATMENT_PLAN_TABS,
+  type TreatmentPlanType,
+  type TreatmentPlanItem,
 } from '@client/src/data/clinic';
+import { TREATMENT_ITEMS, type TreatmentItem } from '@client/src/data/treatment-items';
+
+import type { SurgeryItem } from '@client/src/data/surgery-catalog';
+import type { DrugSpecItem } from '@client/src/data/drugs';
 import {
   EXAM_ITEMS,
   EXAM_CATEGORIES,
   type ExamItem,
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 import { printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
   DiagnosisSelect,
   ExamItemSelect,
   DrugSelect,
+  SurgerySelect,
 } from '@client/src/components/selectors';
 import type {
     ClinicRecord,
@@ -127,6 +138,62 @@ const DEPARTMENT_OPTIONS = [
   { value: '皮肤科', label: '皮肤科' },
   { value: '全科医学科', label: '全科医学科' },
 ];
+
+// 药物用法选项
+const DRUG_USAGE_OPTIONS = [
+  '口服', '舌下含服', '静脉滴注', '静脉注射', '肌内注射',
+  '皮下注射', '外用', '吸入', '直肠给药',
+];
+
+// 药物频次选项
+const DRUG_FREQUENCY_OPTIONS = [
+  '每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每日4次(QID)',
+  '每6小时1次(Q6H)', '每8小时1次(Q8H)', '每12小时1次(Q12H)',
+  '每周1次(QW)', '每周2次(BIW)', '每月1次(QM)',
+  '必要时(PRN)', '睡前(QN)', '晨起空腹', '餐中', '餐后',
+];
+
+// 治疗项目映射为 ExamItem 格式（用于 ExamItemSelect 模式复用）
+function treatmentItemToExamItem(t: TreatmentItem): ExamItem {
+  return {
+    id: t.id,
+    name: t.name,
+    code: t.code,
+    category: t.category,
+    type: 'lab',
+    price: t.price,
+    unit: t.unit,
+    description: t.description,
+    subCategory: t.subCategory,
+  };
+}
+
+// 心理治疗项目（ExamItem 格式）
+const PSYCHOTHERAPY_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
+  .filter((t) => t.category === '心理治疗')
+  .map(treatmentItemToExamItem);
+
+// 物理/康复治疗项目（ExamItem 格式）
+const PHYSICAL_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
+  .filter((t) => t.category.includes('物理') || t.category.includes('康复') || t.category === '康复理疗类')
+  .map(treatmentItemToExamItem);
+
+// 护理操作类项目（ExamItem 格式）
+const NURSING_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
+  .filter((t) => t.category === '护理操作类')
+  .map(treatmentItemToExamItem);
+
+// 心理测评量表（ExamItem 格式）
+const ASSESSMENT_EXAM_ITEMS: ExamItem[] = PSYCHOLOGICAL_ASSESSMENT_SCALES.map((s) => ({
+  id: `scale:${s.key}`,
+  name: s.name,
+  code: s.englishAbbr || s.key,
+  category: '心理测评',
+  type: 'lab' as const,
+  price: 0,
+  unit: '项',
+  subCategory: s.category,
+}));
 
 const formatDate = (dateStr: string): string => {
   if (!dateStr) return '-';
@@ -191,6 +258,9 @@ export default function ClinicRecordsPage() {
   const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
+
+  // 治疗计划编辑 Tab
+  const [treatmentPlanTab, setTreatmentPlanTab] = useState<TreatmentPlanType>('drug');
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -274,6 +344,98 @@ export default function ClinicRecordsPage() {
   const handleDepartmentChange = (value: string) => {
     setDepartment(value);
     setPage(1);
+  };
+
+  // ====== 治疗计划辅助函数 ======
+
+  // 按 type 获取治疗计划项（返回的是引用，索引基于完整 treatmentPlan 数组）
+  const getItemsByType = (type: TreatmentPlanType): TreatmentPlanItem[] => {
+    const all = editForm.treatmentPlan || [];
+    return all.filter((t: ClinicTreatmentItem) => {
+      const item = t as TreatmentPlanItem;
+      if (item.type) return item.type === type;
+      // 向后兼容：无 type 时根据 key 判断
+      if (type === 'surgery' && t.key.startsWith('surgery-')) return true;
+      if (type === 'assessment' && t.key === 'psychological-assessment') return true;
+      return false;
+    }) as TreatmentPlanItem[];
+  };
+
+  // 获取某项在完整 treatmentPlan 中的索引（按 type 过滤后的第 idx 项 → 完整数组中的真实索引）
+  const getRealIndex = (type: TreatmentPlanType, idx: number): number => {
+    const all = editForm.treatmentPlan || [];
+    let found = 0;
+    for (let i = 0; i < all.length; i += 1) {
+      const t = all[i] as TreatmentPlanItem;
+      let match = false;
+      if (t.type) match = t.type === type;
+      else if (type === 'surgery' && all[i].key.startsWith('surgery-')) match = true;
+      else if (type === 'assessment' && all[i].key === 'psychological-assessment') match = true;
+      if (match) {
+        if (found === idx) return i;
+        found += 1;
+      }
+    }
+    return -1;
+  };
+
+  const removeTreatmentItem = (realIdx: number) => {
+    setEditForm((prev) => ({
+      ...prev,
+      treatmentPlan: (prev.treatmentPlan || []).filter(
+        (_, i) => i !== realIdx,
+      ),
+    }));
+  };
+
+  // 按 type + 过滤后索引删除
+  const removeTypedItem = (type: TreatmentPlanType, filteredIdx: number) => {
+    const realIdx = getRealIndex(type, filteredIdx);
+    if (realIdx >= 0) removeTreatmentItem(realIdx);
+  };
+
+  const updateTreatmentItemField = (
+    realIdx: number,
+    field: keyof TreatmentPlanItem,
+    value: string | number | undefined,
+  ) => {
+    setEditForm((prev) => {
+      const plan = [...(prev.treatmentPlan || [])];
+      if (!plan[realIdx]) return prev;
+      plan[realIdx] = { ...(plan[realIdx] as TreatmentPlanItem), [field]: value };
+      return { ...prev, treatmentPlan: plan };
+    });
+  };
+
+  // 按 type + 过滤后索引更新字段
+  const updateTypedItemField = (
+    type: TreatmentPlanType,
+    filteredIdx: number,
+    field: keyof TreatmentPlanItem,
+    value: string | number | undefined,
+  ) => {
+    const realIdx = getRealIndex(type, filteredIdx);
+    if (realIdx >= 0) updateTreatmentItemField(realIdx, field, value);
+  };
+
+  const addTreatmentItemsOfType = (
+    type: TreatmentPlanType,
+    items: ExamItem[],
+  ) => {
+    const existing = editForm.treatmentPlan || [];
+    const existingKeys = new Set(existing.map((t) => t.key));
+    const newItems = items
+      .filter((item) => !existingKeys.has(item.id))
+      .map((item): TreatmentPlanItem => ({
+        key: item.id,
+        name: item.name,
+        type,
+      }));
+    if (newItems.length === 0) return;
+    setEditForm((prev) => ({
+      ...prev,
+      treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
+    }));
   };
 
   // 详情签名展示医生列表
@@ -607,7 +769,10 @@ export default function ClinicRecordsPage() {
     // 心理测评量表
     if (itemKey.startsWith('scale-')) {
       const scaleKey = itemKey.slice('scale-'.length);
-      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => s.key === scaleKey);
+      const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+        (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
+      );
       if (scaleInfo) {
         const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
         return {
@@ -620,6 +785,22 @@ export default function ClinicRecordsPage() {
     // custom 项目
     if (itemKey.startsWith('custom-exam-')) {
       const customName = auxExamState?.customNames?.[itemKey] || itemKey.replace('custom-exam-', '');
+      // 如果customName是scale-xxx格式，尝试匹配量表库转为中文名
+      if (customName.startsWith('scale-')) {
+        const scaleKey = customName.slice('scale-'.length);
+        const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+        const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+          (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
+        );
+        if (scaleInfo) {
+          const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
+          return {
+            categoryName: `心理测评${cat ? `-${cat.name}` : ''}`,
+            itemName: scaleInfo.name,
+            presetResults: [],
+          };
+        }
+      }
       return {
         categoryName: '自定义',
         itemName: customName,
@@ -748,7 +929,8 @@ export default function ClinicRecordsPage() {
 
   // 初始化辅助检查状态（进入编辑时调用）
   const initAuxExamState = (auxExamText: string) => {
-    const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(auxExamText || '');
+    const cleanText = normalizeAuxExamText(auxExamText || '');
+    const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(cleanText);
     const parsed = parseAuxExamTextFromExamItems(cleanedText);
     // 合并量表 keys
     for (const sk of scaleKeys) {
@@ -792,32 +974,71 @@ export default function ClinicRecordsPage() {
       } else {
         auxExamText = editForm.auxiliaryExam || '';
       }
-      const auxExamWithScales = encodeAuxExamScalesIntoText(
-        auxExamText,
-        finalScaleKeys,
-      );
+
       const currentPlan = editForm.treatmentPlan || [];
-      let newTreatmentPlan = currentPlan.filter(
-        (t: ClinicTreatmentItem) => t.key !== 'psychological-assessment',
+      const planItems = currentPlan as TreatmentPlanItem[];
+
+      // 从治疗计划的心理测评项中收集 scale keys（key 以 'scale:' 开头）
+      const tpAssessmentScaleKeys: string[] = [];
+      for (const item of planItems) {
+        if (item.type === 'assessment' && item.key.startsWith('scale:')) {
+          tpAssessmentScaleKeys.push(item.key.slice('scale:'.length));
+        }
+      }
+      // 合并：auxExam 区的量表 + 治疗计划区的量表
+      const allScaleKeys = Array.from(new Set([...finalScaleKeys, ...tpAssessmentScaleKeys]));
+
+      // 从治疗计划的相关检查项中收集检查项目（写入 auxiliaryExam 文本）
+      const tpExamItems = planItems.filter(
+        (t) => t.type === 'exam' && !t.key.startsWith('scale:'),
       );
-      if (finalScaleKeys.length > 0) {
-        const scaleNames = finalScaleKeys
+      let extraExamLines = '';
+      if (tpExamItems.length > 0) {
+        extraExamLines = tpExamItems.map((e) => `【待查】${e.name}`).join('\n');
+      }
+
+      // 合并辅助检查文本：原有 + 治疗计划新增的检查项
+      let mergedAuxExam = auxExamText;
+      if (extraExamLines) {
+        mergedAuxExam = auxExamText
+          ? `${auxExamText.trim()}\n${extraExamLines}`
+          : extraExamLines;
+      }
+
+      const auxExamWithScales = encodeAuxExamScalesIntoText(
+        mergedAuxExam,
+        allScaleKeys,
+      );
+
+      // 重建治疗计划：移除旧的 psychological-assessment 汇总项，保留所有分类项
+      const filteredPlan = planItems.filter(
+        (t) => t.key !== 'psychological-assessment',
+      );
+
+      // 如果还有量表，补一条汇总的 psychological-assessment 项（用于详情/打印兼容）
+      let newTreatmentPlan: TreatmentPlanItem[] = [...filteredPlan];
+      if (allScaleKeys.length > 0) {
+        const scaleNames = allScaleKeys
           .map((k) => getAssessmentScaleDisplayName(k))
           .join('、');
-        newTreatmentPlan = [
-          ...newTreatmentPlan,
-          {
+        // 检查是否已存在相同的汇总项
+        const existingSummary = newTreatmentPlan.find(
+          (t) => t.key === 'psychological-assessment',
+        );
+        if (!existingSummary) {
+          newTreatmentPlan.push({
             key: 'psychological-assessment',
             name: '心理测评',
             details: scaleNames,
-            type: 'assessment' as const,
-          },
-        ];
+            type: 'assessment',
+          });
+        }
       }
+
       const saveData = {
         ...editForm,
         auxiliaryExam: auxExamWithScales,
-        treatmentPlan: newTreatmentPlan,
+        treatmentPlan: newTreatmentPlan as ClinicTreatmentItem[],
       };
       await updateClinicRecord(detailRecord.id, saveData);
       toast.success('保存成功');
@@ -1174,53 +1395,112 @@ export default function ClinicRecordsPage() {
 
   const renderTreatmentPlanList = () => {
     if (!detailRecord?.treatmentPlan?.length) return '-';
-    const items = detailRecord.treatmentPlan;
-    const surgeries = items.filter((t) => (t as ClinicTreatmentItem & { type?: string }).type === 'surgery');
-    const others = items.filter(
-      (t) => (t as ClinicTreatmentItem & { type?: string }).type !== 'surgery'
-        && t.key !== 'psychological-assessment',
+    const items = detailRecord.treatmentPlan as TreatmentPlanItem[];
+
+    // 向后兼容：为没有 type 的旧数据补 type
+    const normalizeType = (t: TreatmentPlanItem): TreatmentPlanType => {
+      if (t.type) return t.type;
+      if (t.key === 'psychological-assessment') return 'assessment';
+      if (t.key.startsWith('surgery-')) return 'surgery';
+      return 'general';
+    };
+
+    const drugs = items.filter((t) => normalizeType(t) === 'drug');
+    const surgeries = items.filter((t) => normalizeType(t) === 'surgery');
+    const psychotherapies = items.filter((t) => normalizeType(t) === 'psychotherapy');
+    const physicals = items.filter((t) => normalizeType(t) === 'physical');
+    const nursings = items.filter((t) => normalizeType(t) === 'nursing');
+    const assessments = items.filter((t) => normalizeType(t) === 'assessment');
+    const exams = items.filter((t) => normalizeType(t) === 'exam');
+    const generals = items.filter((t) => normalizeType(t) === 'general');
+
+    const renderSimpleList = (list: TreatmentPlanItem[]) => (
+      <ul className="space-y-1 ml-4">
+        {list.map((t, i) => (
+          <li key={i} className="text-slate-800">
+            • {t.name}{t.details ? `：${t.details}` : ''}
+          </li>
+        ))}
+      </ul>
     );
-    const psych = items.find((t) => t.key === 'psychological-assessment');
+
     return (
       <div className="text-sm space-y-3">
-        {surgeries.length > 0 && (
+        {drugs.length > 0 && (
           <div>
-            <div className="font-medium text-slate-700 mb-1">手术项目</div>
+            <div className="font-medium text-slate-700 mb-1">药物治疗</div>
             <ul className="space-y-1 ml-4">
-              {surgeries.map((s, i) => {
-                const sd = s as ClinicTreatmentItem & {
-                  surgeryDate?: string;
-                  anesthesia?: string;
-                  surgeon?: string;
-                };
-                const meta = [sd.surgeryDate, sd.anesthesia, sd.surgeon ? `术者：${sd.surgeon}` : '']
-                  .filter(Boolean)
-                  .join('，');
+              {drugs.map((d, i) => {
+                const usage = [d.dosage, d.usage, d.frequency].filter(Boolean).join('，');
                 return (
                   <li key={i} className="text-slate-800">
-                    • {s.name}{meta ? `（${meta}）` : ''}
+                    • {d.name}
+                    {d.specLabel ? `（${d.specLabel}）` : ''}
+                    {usage ? `，${usage}` : ''}
                   </li>
                 );
               })}
             </ul>
           </div>
         )}
-        {others.length > 0 && (
+        {surgeries.length > 0 && (
           <div>
-            <div className="font-medium text-slate-700 mb-1">治疗计划</div>
+            <div className="font-medium text-slate-700 mb-1">手术安排</div>
             <ul className="space-y-1 ml-4">
-              {others.map((t, i) => (
+              {surgeries.map((s, i) => {
+                const meta = [s.surgeryDate, s.anesthesia, s.surgeon ? `术者：${s.surgeon}` : '']
+                  .filter(Boolean)
+                  .join('，');
+                const refused = s.refused ? '（患者拒绝）' : '';
+                return (
+                  <li key={i} className="text-slate-800">
+                    • {s.name}{meta ? `（${meta}）` : ''}{refused}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {psychotherapies.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">心理治疗</div>
+            {renderSimpleList(psychotherapies)}
+          </div>
+        )}
+        {physicals.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">物理治疗</div>
+            {renderSimpleList(physicals)}
+          </div>
+        )}
+        {nursings.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">护理与照护</div>
+            {renderSimpleList(nursings)}
+          </div>
+        )}
+        {assessments.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">心理测评</div>
+            <ul className="space-y-1 ml-4">
+              {assessments.map((a, i) => (
                 <li key={i} className="text-slate-800">
-                  • {t.name}{t.details ? `：${t.details}` : ''}
+                  • {a.name}{a.details ? `：${a.details}` : ''}
                 </li>
               ))}
             </ul>
           </div>
         )}
-        {psych && (
+        {exams.length > 0 && (
           <div>
-            <div className="font-medium text-slate-700 mb-1">心理测评</div>
-            <div className="text-slate-800 ml-4">{psych.details || '-'}</div>
+            <div className="font-medium text-slate-700 mb-1">相关检查</div>
+            {renderSimpleList(exams)}
+          </div>
+        )}
+        {generals.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">其他治疗</div>
+            {renderSimpleList(generals)}
           </div>
         )}
       </div>
@@ -1852,7 +2132,7 @@ export default function ClinicRecordsPage() {
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>
+                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '-'}</p>
                   )}
                 </div>
 
@@ -1923,57 +2203,481 @@ export default function ClinicRecordsPage() {
                       治疗计划
                     </h3>
                     {editing ? (
-                      <div className="space-y-2">
-                        <div className="space-y-1">
-                          {(editForm.treatmentPlan || []).length === 0 ? (
-                            <span className="text-sm text-slate-400">暂无治疗项目</span>
-                          ) : (
-                            (editForm.treatmentPlan || []).map((t: ClinicTreatmentItem, i: number) => (
-                              <div
-                                key={i}
-                                className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                      <div className="space-y-3">
+                        {/* Tab 切换栏 */}
+                        <div className="flex gap-1 overflow-x-auto pb-1 -mx-1 px-1">
+                          {TREATMENT_PLAN_TABS.map((tab) => {
+                            const count = (editForm.treatmentPlan || []).filter(
+                              (t: ClinicTreatmentItem) =>
+                                (t as TreatmentPlanItem).type === tab.key,
+                            ).length;
+                            return (
+                              <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setTreatmentPlanTab(tab.key)}
+                                className={`flex-shrink-0 px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
+                                  treatmentPlanTab === tab.key
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
                               >
-                                <span className="text-slate-800">{t.name}</span>
-                                <button
-                                  type="button"
-                                  className="text-slate-400 hover:text-red-500"
-                                  onClick={() =>
-                                    setEditForm((prev) => ({
-                                      ...prev,
-                                      treatmentPlan: (prev.treatmentPlan || []).filter(
-                                        (_, idx) => idx !== i,
-                                      ),
-                                    }))
-                                  }
-                                  aria-label="删除治疗项目"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                            ))
-                          )}
+                                {tab.label}
+                                {count > 0 && (
+                                  <span
+                                    className={`ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] ${
+                                      treatmentPlanTab === tab.key
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-blue-100 text-blue-700'
+                                    }`}
+                                  >
+                                    {count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
-                        <ExamItemSelect
-                          value={[]}
-                          onChange={(items) => {
-                            const existing = editForm.treatmentPlan || [];
-                            const existingKeys = new Set(existing.map((t: ClinicTreatmentItem) => t.key));
-                            const newItems = items
-                              .filter((item) => !existingKeys.has(item.id))
-                              .map((item): ClinicTreatmentItem => ({
-                                key: item.id,
-                                name: item.name,
-                              }));
-                            if (newItems.length > 0) {
-                              setEditForm((prev) => ({
-                                ...prev,
-                                treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
-                              }));
-                            }
-                          }}
-                          placeholder="搜索并添加治疗项目..."
-                          enableModal={false}
-                        />
+
+                        {/* 当前 Tab 内容 */}
+                        {treatmentPlanTab === 'drug' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1.5">
+                              {getItemsByType('drug').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无药物</span>
+                              ) : (
+                                getItemsByType('drug').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="text-sm bg-slate-50 px-3 py-2 rounded space-y-1.5"
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-slate-800 font-medium">
+                                        {item.name}
+                                        {item.specLabel && (
+                                          <span className="text-slate-500 font-normal ml-1">
+                                            （{item.specLabel}）
+                                          </span>
+                                        )}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="text-slate-400 hover:text-red-500"
+                                        onClick={() => removeTypedItem('drug', idx)}
+                                        aria-label="删除"
+                                      >
+                                        ×
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                      <Input
+                                        value={item.dosage || ''}
+                                        onChange={(e) =>
+                                          updateTypedItemField('drug', idx, 'dosage', e.target.value)
+                                        }
+                                        placeholder="剂量"
+                                        className="h-7 text-xs w-20"
+                                      />
+                                      <Select
+                                        value={item.usage || ''}
+                                        onValueChange={(v) =>
+                                          updateTypedItemField('drug', idx, 'usage', v)
+                                        }
+                                      >
+                                        <SelectTrigger className="h-7 text-xs w-24">
+                                          <SelectValue placeholder="用法" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {DRUG_USAGE_OPTIONS.map((opt) => (
+                                            <SelectItem key={opt} value={opt} className="text-xs">
+                                              {opt}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                      <Select
+                                        value={item.frequency || ''}
+                                        onValueChange={(v) =>
+                                          updateTypedItemField('drug', idx, 'frequency', v)
+                                        }
+                                      >
+                                        <SelectTrigger className="h-7 text-xs w-32">
+                                          <SelectValue placeholder="频次" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {DRUG_FREQUENCY_OPTIONS.map((opt) => (
+                                            <SelectItem key={opt} value={opt} className="text-xs">
+                                              {opt}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <DrugSelect
+                              value={''}
+                              onChange={(drug: DrugSpecItem) => {
+                                const existing = editForm.treatmentPlan || [];
+                                if (existing.some((t) => t.key === drug.id)) {
+                                  toast.info('该药品已在列表中');
+                                  return;
+                                }
+                                const newItem: TreatmentPlanItem = {
+                                  key: drug.id,
+                                  name: drug.genericName,
+                                  type: 'drug',
+                                  specLabel: drug.spec,
+                                  manufacturer: drug.manufacturer,
+                                  dosage: drug.defaultDosage || '',
+                                  usage: drug.defaultUsage || '',
+                                  frequency: drug.defaultFrequency || '',
+                                  unit: drug.unit,
+                                };
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  treatmentPlan: [...(prev.treatmentPlan || []), newItem],
+                                }));
+                              }}
+                              placeholder="搜索并添加药品..."
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'surgery' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1.5">
+                              {getItemsByType('surgery').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无手术安排</span>
+                              ) : (
+                                getItemsByType('surgery').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="text-sm bg-slate-50 px-3 py-2 rounded space-y-1.5"
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-slate-800 font-medium">
+                                        {item.name}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="text-slate-400 hover:text-red-500"
+                                        onClick={() => removeTypedItem('surgery', idx)}
+                                        aria-label="删除"
+                                      >
+                                        ×
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs flex-wrap">
+                                      <Input
+                                        value={item.surgeryDate || ''}
+                                        onChange={(e) =>
+                                          updateTypedItemField('surgery', idx, 'surgeryDate', e.target.value)
+                                        }
+                                        placeholder="手术日期"
+                                        className="h-7 text-xs w-32"
+                                      />
+                                      <Input
+                                        value={item.anesthesia || ''}
+                                        onChange={(e) =>
+                                          updateTypedItemField('surgery', idx, 'anesthesia', e.target.value)
+                                        }
+                                        placeholder="麻醉方式"
+                                        className="h-7 text-xs w-28"
+                                      />
+                                      <Input
+                                        value={item.surgeon || ''}
+                                        onChange={(e) =>
+                                          updateTypedItemField('surgery', idx, 'surgeon', e.target.value)
+                                        }
+                                        placeholder="术者"
+                                        className="h-7 text-xs w-24"
+                                      />
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <SurgerySelect
+                              value={[]}
+                              multiple
+                              enableModal
+                              onChange={(items: SurgeryItem | SurgeryItem[]) => {
+                                const itemArr = Array.isArray(items) ? items : [items];
+                                const existing = editForm.treatmentPlan || [];
+                                const existingKeys = new Set(existing.map((t) => t.key));
+                                const newItems = itemArr
+                                  .filter((it) => !existingKeys.has(it.id))
+                                  .map((it): TreatmentPlanItem => ({
+                                    key: it.id,
+                                    name: it.name,
+                                    type: 'surgery',
+                                    surgeryCode: it.icd9Code,
+                                  }));
+                                if (newItems.length > 0) {
+                                  setEditForm((prev) => ({
+                                    ...prev,
+                                    treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
+                                  }));
+                                }
+                              }}
+                              placeholder="搜索并添加手术..."
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'psychotherapy' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              {getItemsByType('psychotherapy').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无心理治疗项目</span>
+                              ) : (
+                                getItemsByType('psychotherapy').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                                  >
+                                    <span className="text-slate-800">{item.name}</span>
+                                    <button
+                                      type="button"
+                                      className="text-slate-400 hover:text-red-500"
+                                      onClick={() => removeTypedItem('psychotherapy', idx)}
+                                      aria-label="删除"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <SearchableSelect<ExamItem>
+                              items={PSYCHOTHERAPY_EXAM_ITEMS}
+                              value={[]}
+                              multiple
+                              onChange={(items) => {
+                                addTreatmentItemsOfType('psychotherapy', Array.isArray(items) ? items : [items]);
+                              }}
+                              searchKeys={['name', 'code', 'category', 'subCategory']}
+                              labelKey="name"
+                              valueKey="id"
+                              placeholder="搜索并添加心理治疗项目..."
+                              emptyText="无匹配项目"
+                              allowCreate
+                              onCreate={(keyword) => {
+                                const customItem: ExamItem = {
+                                  id: `custom-psych-${Date.now()}`,
+                                  name: keyword,
+                                  code: 'CUSTOM',
+                                  category: '心理治疗',
+                                  type: 'lab',
+                                  price: 0,
+                                  unit: '次',
+                                };
+                                addTreatmentItemsOfType('psychotherapy', [customItem]);
+                              }}
+                              createText={(kw) => `添加：${kw}`}
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'physical' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              {getItemsByType('physical').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无物理治疗项目</span>
+                              ) : (
+                                getItemsByType('physical').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                                  >
+                                    <span className="text-slate-800">{item.name}</span>
+                                    <button
+                                      type="button"
+                                      className="text-slate-400 hover:text-red-500"
+                                      onClick={() => removeTypedItem('physical', idx)}
+                                      aria-label="删除"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <SearchableSelect<ExamItem>
+                              items={PHYSICAL_EXAM_ITEMS}
+                              value={[]}
+                              multiple
+                              onChange={(items) => {
+                                addTreatmentItemsOfType('physical', Array.isArray(items) ? items : [items]);
+                              }}
+                              searchKeys={['name', 'code', 'category', 'subCategory']}
+                              labelKey="name"
+                              valueKey="id"
+                              placeholder="搜索并添加物理/康复治疗项目..."
+                              emptyText="无匹配项目"
+                              allowCreate
+                              onCreate={(keyword) => {
+                                const customItem: ExamItem = {
+                                  id: `custom-phys-${Date.now()}`,
+                                  name: keyword,
+                                  code: 'CUSTOM',
+                                  category: '物理治疗',
+                                  type: 'lab',
+                                  price: 0,
+                                  unit: '次',
+                                };
+                                addTreatmentItemsOfType('physical', [customItem]);
+                              }}
+                              createText={(kw) => `添加：${kw}`}
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'nursing' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              {getItemsByType('nursing').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无护理项目</span>
+                              ) : (
+                                getItemsByType('nursing').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                                  >
+                                    <span className="text-slate-800">{item.name}</span>
+                                    <button
+                                      type="button"
+                                      className="text-slate-400 hover:text-red-500"
+                                      onClick={() => removeTypedItem('nursing', idx)}
+                                      aria-label="删除"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <SearchableSelect<ExamItem>
+                              items={NURSING_EXAM_ITEMS}
+                              value={[]}
+                              multiple
+                              onChange={(items) => {
+                                addTreatmentItemsOfType('nursing', Array.isArray(items) ? items : [items]);
+                              }}
+                              searchKeys={['name', 'code', 'category', 'subCategory']}
+                              labelKey="name"
+                              valueKey="id"
+                              placeholder="搜索并添加护理与照护项目..."
+                              emptyText="无匹配项目"
+                              allowCreate
+                              onCreate={(keyword) => {
+                                const customItem: ExamItem = {
+                                  id: `custom-nurse-${Date.now()}`,
+                                  name: keyword,
+                                  code: 'CUSTOM',
+                                  category: '护理操作类',
+                                  type: 'lab',
+                                  price: 0,
+                                  unit: '次',
+                                };
+                                addTreatmentItemsOfType('nursing', [customItem]);
+                              }}
+                              createText={(kw) => `添加：${kw}`}
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'assessment' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              {getItemsByType('assessment').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无心理测评量表</span>
+                              ) : (
+                                getItemsByType('assessment').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                                  >
+                                    <span className="text-slate-800">{item.name}</span>
+                                    <button
+                                      type="button"
+                                      className="text-slate-400 hover:text-red-500"
+                                      onClick={() => removeTypedItem('assessment', idx)}
+                                      aria-label="删除"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <SearchableSelect<ExamItem>
+                              items={ASSESSMENT_EXAM_ITEMS}
+                              value={[]}
+                              multiple
+                              onChange={(items) => {
+                                addTreatmentItemsOfType('assessment', Array.isArray(items) ? items : [items]);
+                              }}
+                              searchKeys={['name', 'code', 'subCategory']}
+                              labelKey="name"
+                              valueKey="id"
+                              placeholder="搜索并添加心理测评量表..."
+                              emptyText="无匹配量表"
+                              allowCreate
+                              onCreate={(keyword) => {
+                                const customItem: ExamItem = {
+                                  id: `custom-scale-${Date.now()}`,
+                                  name: keyword,
+                                  code: 'CUSTOM',
+                                  category: '心理测评',
+                                  type: 'lab',
+                                  price: 0,
+                                  unit: '项',
+                                };
+                                addTreatmentItemsOfType('assessment', [customItem]);
+                              }}
+                              createText={(kw) => `添加：${kw}`}
+                            />
+                          </div>
+                        )}
+
+                        {treatmentPlanTab === 'exam' && (
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              {getItemsByType('exam').length === 0 ? (
+                                <span className="text-sm text-slate-400">暂无相关检查</span>
+                              ) : (
+                                getItemsByType('exam').map((item: TreatmentPlanItem, idx: number) => (
+                                  <div
+                                    key={idx}
+                                    className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                                  >
+                                    <span className="text-slate-800">{item.name}</span>
+                                    <button
+                                      type="button"
+                                      className="text-slate-400 hover:text-red-500"
+                                      onClick={() => removeTypedItem('exam', idx)}
+                                      aria-label="删除"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <ExamItemSelect
+                              value={[]}
+                              onChange={(items: ExamItem[]) => {
+                                addTreatmentItemsOfType('exam', items);
+                              }}
+                              placeholder="搜索并添加相关检查项目..."
+                              enableModal={false}
+                            />
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="flex items-start gap-4">

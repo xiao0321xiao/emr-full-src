@@ -71,8 +71,7 @@ export function DiagnosisSelect({
   // 选中值回显
   useEffect(() => {
     if (!value) {
-      setSelectedDiagnosis(null);
-      setKeyword('');
+      if (selectedDiagnosis) setSelectedDiagnosis(null);
       return;
     }
     if (selectedDiagnosis?.id === value) return;
@@ -138,7 +137,13 @@ export function DiagnosisSelect({
   const handleSelect = (item: DiagnosisItem) => {
     setSelectedDiagnosis(item);
     onChange(item);
-    setKeyword(`${item.name} (${item.code})`);
+    if (!value) {
+      setKeyword('');
+      setResults([]);
+      setActiveIndex(0);
+    } else {
+      setKeyword(`${item.name} (${item.code})`);
+    }
     setOpen(false);
   };
 
