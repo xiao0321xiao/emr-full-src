@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
   FileText,
@@ -351,12 +351,20 @@ export default function HospitalNavPage() {
                 </p>
               </div>
             </div>
-            <div className="text-right hidden sm:block">
-              <div className="text-3xl font-mono font-light text-blue-100">
-                {formatTime(currentTime)}
-              </div>
-              <div className="text-sm text-blue-300 mt-1">
-                {formatDate(currentTime)}
+            <div className="text-right hidden sm:flex flex-col items-end gap-2">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-blue-200 bg-white/10 hover:bg-white/20 rounded-lg border border-white/10 transition-colors"
+              >
+                ← 返回心理测评助手
+              </Link>
+              <div>
+                <div className="text-3xl font-mono font-light text-blue-100">
+                  {formatTime(currentTime)}
+                </div>
+                <div className="text-sm text-blue-300 mt-1">
+                  {formatDate(currentTime)}
+                </div>
               </div>
             </div>
           </div>
