@@ -257,7 +257,7 @@ import UnderConstructionPage from './pages/His/UnderConstructionPage';
 import PortalPage from './pages/Portal/PortalPage';
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
-  { pattern: /^\/$/, title: '板块选择' },
+  { pattern: /^\/$/, title: '心理测评助手' },
   { pattern: /^\/assessment-home$/, title: '心理测评' },
   { pattern: /^\/assessment\/[^/]+$/, title: '心理测评' },
   { pattern: /^\/report\/[^/]+$/, title: '测评报告' },

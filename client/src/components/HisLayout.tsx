@@ -37,6 +37,7 @@ import {
   Database,
   AlertTriangle,
   DollarSign,
+  ArrowLeft,
   Code,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -609,6 +610,13 @@ export default function HisLayout() {
           <span className="ml-4 text-sm text-slate-500">
             当前位置：奶龙国第一人民医院 HIS 系统
           </span>
+          <NavLink
+            to="/"
+            className="ml-4 flex items-center gap-1 px-2 py-1 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
+          >
+            <ArrowLeft size={12} />
+            返回心理测评助手
+          </NavLink>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
             <div className="flex items-center gap-2">
               <UserRound size={14} className="text-blue-600" />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -120,6 +120,8 @@ const AdminClinicDetailPage: React.FC = () => {
   // 医生选择器状态
   const [doctorSelectorOpen, setDoctorSelectorOpen] = useState(false);
   const [doctorSearch, setDoctorSearch] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
   const [doctorDeptFilter, setDoctorDeptFilter] = useState('');
 
   useEffect(() => {
@@ -174,6 +176,22 @@ const AdminClinicDetailPage: React.FC = () => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleExportImage = async (): Promise<void> => {
+    const node = printRef.current;
+    if (!node) return;
+    setExporting(true);
+    try {
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      await exportA4PagedImages(node, { fileName: '门诊病历记录' });
+    } catch (e: unknown) {
+      logger.error('导出图片失败', e);
+      const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -309,14 +327,13 @@ const AdminClinicDetailPage: React.FC = () => {
                   打印
                 </button>
                 <button
-                  onClick={() => {
-                    toast.info('导出功能开发中，可使用打印功能另存为 PDF');
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
-                  title="下载/导出病历"
+                  onClick={handleExportImage}
+                  disabled={exporting}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-[#3182ce] border border-[#3182ce] rounded-md hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  title="导出病历为图片"
                 >
                   <Download className="w-4 h-4" />
-                  下载
+                  {exporting ? '导出中...' : '导出图片'}
                 </button>
                 <div className="h-5 w-px bg-gray-200"></div>
                 <button
@@ -693,6 +710,7 @@ const AdminClinicDetailPage: React.FC = () => {
           </div>
          ) : record ? (
            <div
+             ref={printRef}
              className="bg-white rounded-lg overflow-hidden print-content"
              style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
            >
