@@ -5201,12 +5201,18 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 清理名字包含"测试"的患者（一次性清理逻辑）
+  // 清理测试性质的患者数据（一次性清理逻辑）
   private async cleanupTestPatients(): Promise<void> {
     try {
+      const testPatterns = ['%测试%', '%复测%'];
+      const testNames = ['星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊'];
+      const conditions = [
+        ...testPatterns.map((p) => like(hisPatients.name, p)),
+        inArray(hisPatients.name, testNames),
+      ];
       const result = await this.db
         .delete(hisPatients)
-        .where(like(hisPatients.name, '%测试%'))
+        .where(or(...conditions))
         .returning({ id: hisPatients.id, name: hisPatients.name });
       if (result.length > 0) {
         this.logger.log(`已清理 ${result.length} 条测试患者数据: ${result.map((r) => r.name).join(', ')}`);

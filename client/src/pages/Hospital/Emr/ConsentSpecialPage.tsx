@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -10,6 +10,8 @@ import {
   CheckCircle,
   Image as ImageIcon,
 } from 'lucide-react';
+import SearchableSelect from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -75,6 +77,67 @@ const TREATMENT_OPTIONS = [
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_special_data';
 
+interface DiagnosisOption {
+  key: string;
+  name: string;
+  code: string;
+}
+
+function isSubcategory(name: string): boolean {
+  if (!name) return false;
+  if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
+  if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
+  if (name.endsWith('起病')) return true;
+  if (name.endsWith('指向')) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
+  return false;
+}
+
+function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[] {
+  if (!items || items.length === 0) return [];
+  const result: DiagnosisOption[] = [];
+  for (const item of items) {
+    const last = result[result.length - 1];
+    if (last && isSubcategory(item.name)) {
+      let mergedName: string;
+      const lastEndsWithOpenParen = last.name.endsWith('（');
+      const itemHasCloseParen = item.name.includes('）');
+      if (lastEndsWithOpenParen && itemHasCloseParen) {
+        const inner = item.name.startsWith('（') ? item.name.slice(1) : item.name;
+        mergedName = last.name + inner;
+      } else if (last.name.includes('（') && last.name.endsWith('）')) {
+        const idx = last.name.lastIndexOf('）');
+        mergedName = last.name.slice(0, idx) + '，' + item.name + last.name.slice(idx);
+      } else {
+        mergedName = last.name + '（' + item.name + '）';
+      }
+      const mergedCode = last.code || item.code;
+      result[result.length - 1] = { key: last.key, name: mergedName, code: mergedCode };
+    } else {
+      result.push({ ...item });
+    }
+  }
+  return result;
+}
+
+function parseDiagnosisString(str: string): DiagnosisOption[] {
+  if (!str || !str.trim()) return [];
+  const lines = str.split('\n').filter((line: string) => line.trim());
+  return lines.map((line: string, i: number) => {
+    const name = line.replace(/^\d+\.\s*/, '').trim();
+    return { key: `init-${i}-${name}`, name, code: '' };
+  });
+}
+
+function formatDiagnosisString(items: DiagnosisOption[]): string {
+  if (!items || items.length === 0) return '';
+  const merged = mergeDiagnosisSubcategories(items);
+  return merged
+    .map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}${item.code ? `（${item.code}）` : ''}`)
+    .join('\n');
+}
+
 interface SpecialData {
   selectedPatientId: string;
   patientName: string;
@@ -84,6 +147,12 @@ interface SpecialData {
   bedNo: string;
   patientNo: string;
   diagnosis: string;
+  diagnosisItems: DiagnosisOption[];
+  patientSignature: string;
+  patientSigUrl: string;
+  familySignature: string;
+  familySigUrl: string;
+  familyRelation: string;
   itemName: string;
   itemType: string;
   selectedRisks: string[];
@@ -92,8 +161,6 @@ interface SpecialData {
   refuseReason: string;
   patientRefusesTreatment: boolean;
   refusedTreatmentDetail: string;
-  patientSignature: string;
-  patientSigUrl: string;
   doctorName: string;
   doctorSigned: boolean;
   signatureDate: string;
@@ -109,6 +176,12 @@ export default function ConsentSpecialPage() {
     bedNo: '',
     patientNo: '',
     diagnosis: '',
+    diagnosisItems: [],
+    patientSignature: '',
+    patientSigUrl: '',
+    familySignature: '',
+    familySigUrl: '',
+    familyRelation: '本人',
     itemName: '',
     itemType: '检查',
     selectedRisks: ['s1', 's2', 's9'],
@@ -117,12 +190,12 @@ export default function ConsentSpecialPage() {
     refuseReason: '',
     patientRefusesTreatment: false,
     refusedTreatmentDetail: '',
-     patientSignature: '',
-     patientSigUrl: '',
     doctorName: '乐可',
     doctorSigned: false,
     signatureDate: new Date().toLocaleDateString('zh-CN'),
   };
+
+  const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];
 
   const [form, setForm] = useState<SpecialData>(() => {
     if (typeof window === 'undefined') return initialState;
@@ -139,6 +212,21 @@ export default function ConsentSpecialPage() {
 
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
+  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+
+  const allDiagnosisOptions = useMemo(() => {
+    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
+      key: entry.key,
+      name: entry.name,
+      code: entry.code,
+    }));
+    const customMap = new Map<string, DiagnosisOption>();
+    for (const c of customDiagnoses) customMap.set(c.key, c);
+    for (const it of icdItems) {
+      if (!customMap.has(it.key)) customMap.set(it.key, it);
+    }
+    return Array.from(customMap.values());
+  }, [customDiagnoses]);
 
   useEffect(() => {
     try {
@@ -153,6 +241,7 @@ export default function ConsentSpecialPage() {
   };
 
   const handlePatientChange = (patient: Patient | null) => {
+    const diagItems = patient ? parseDiagnosisString(patient.diagnosis) : [];
     setForm((prev) => ({
       ...prev,
       selectedPatientId: patient?.id ?? '',
@@ -162,8 +251,15 @@ export default function ConsentSpecialPage() {
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
       patientNo: patient?.patientNo ?? '',
-      diagnosis: patient?.diagnosis ?? '',
+      diagnosis: formatDiagnosisString(diagItems),
+      diagnosisItems: diagItems,
+      patientSignature: '',
+      patientSigUrl: '',
+      familySignature: '',
+      familySigUrl: '',
+      familyRelation: '本人',
     }));
+    setCustomDiagnoses(diagItems);
   };
 
   const toggleRisk = (riskId: string) => {
@@ -180,7 +276,7 @@ export default function ConsentSpecialPage() {
   );
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    const node = document.getElementById('special-consent-print-area');
     if (node instanceof HTMLElement) {
       import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
         exportA4PagedImages(node as HTMLElement, { fileName: '特殊检查知情同意书' }).catch(() => {});
@@ -189,10 +285,13 @@ export default function ConsentSpecialPage() {
   };
 
   const handlePrint = () => {
-    const riskLabels = form.selectedRisks
+    const selectedRiskNames = form.selectedRisks
       .map((id: string) => SPECIAL_RISKS.find((o) => o.id === id)?.name)
-      .filter(Boolean)
-      .join('、');
+      .filter(Boolean) as string[];
+    const mergedDiagnosis = mergeDiagnosisSubcategories(form.diagnosisItems);
+    const diagnosisHtml = mergedDiagnosis.length > 0
+      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}</div>`).join('')}</div>`
+      : '';
     const typeText = form.itemType === '检查' ? '特殊检查' : form.itemType === '治疗' ? '特殊治疗' : '特殊操作';
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -213,8 +312,8 @@ export default function ConsentSpecialPage() {
         .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
         .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
         .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .risk-list { margin: 8px 0; padding-left: 20px; }
-        .risk-list li { margin: 4px 0; }
+        .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; }
+        .risk-list li { margin: 4px 0; break-inside: avoid; }
          .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
          .signature-col { flex: 1; }
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
@@ -243,22 +342,32 @@ export default function ConsentSpecialPage() {
           <div>住院号：${form.patientNo}</div>
         </div>
       </div>
-      <div class="info-row"><span class="info-label">诊断：</span>${form.diagnosis || '—'}</div>
+      <div class="info-row"><span class="info-label">临床诊断：</span></div>
+      <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
       <div class="info-row"><span class="info-label">${typeText}项目：</span>${form.itemName || form.itemType || '—'}</div>
       <div class="section-title">风险及可能发生的并发症</div>
       <ul class="risk-list">
-        ${riskLabels ? riskLabels.split('、').map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
+        ${selectedRiskNames.length > 0 ? selectedRiskNames.map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
         ${form.otherRisks ? `<li>${form.otherRisks}</li>` : ''}
       </ul>
       <div class="section-title">患者/家属意见</div>
       <div>${form.consentOpinion === 'agree' ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。` : form.consentOpinion === 'disagree' ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。` : '拒绝治疗。'}</div>
-       <div class="signature-block">
+       <div class="signature-block" style="${form.familyRelation === '本人' ? 'justify-content:space-between;' : ''}">
          <div class="signature-col">
            <div class="signature-line-wrap">
-              <span class="signature-label">患者/家属签名：</span>
+              <span class="signature-label">患者签名：</span>
               <span class="signature-line"></span>
            </div>
          </div>
+         ${form.familyRelation !== '本人' ? `
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+              <span class="signature-label">家属签名：</span>
+              <span class="signature-line"></span>
+           </div>
+           <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${form.familyRelation || '______'}</div>
+         </div>
+         ` : ''}
          <div class="signature-col">
            <div class="signature-line-wrap">
              <span class="signature-label">经治医师签名：</span>
@@ -424,11 +533,70 @@ export default function ConsentSpecialPage() {
 
             <div className="mb-4">
               <label className="text-sm font-bold text-slate-700 mb-2 block">临床诊断</label>
-              <Textarea
-                value={form.diagnosis}
-                onChange={(e) => updateField('diagnosis', e.target.value)}
-                className="min-h-[60px] text-sm"
-              />
+              <div className="print:hidden">
+                <SearchableSelect<DiagnosisOption>
+                  items={allDiagnosisOptions}
+                  value={form.diagnosisItems.map((it: DiagnosisOption) => it.key)}
+                  onChange={(items) => {
+                    const arr = Array.isArray(items) ? items : [items];
+                    setForm((prev) => ({
+                      ...prev,
+                      diagnosisItems: arr,
+                      diagnosis: formatDiagnosisString(arr),
+                    }));
+                  }}
+                  searchKeys={['name', 'code']}
+                  labelKey="name"
+                  valueKey="key"
+                  subLabelKey="code"
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                  multiple
+                  showChips
+                  allowCreate
+                  onCreate={(kw: string) => {
+                    const newItem: DiagnosisOption = {
+                      key: `custom-${Date.now()}-${kw}`,
+                      name: kw,
+                      code: '',
+                    };
+                    setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
+                    setForm((prev) => {
+                      const newItems = [...prev.diagnosisItems, newItem];
+                      return {
+                        ...prev,
+                        diagnosisItems: newItems,
+                        diagnosis: formatDiagnosisString(newItems),
+                      };
+                    });
+                  }}
+                  renderItem={(item: DiagnosisOption, selected: boolean) => (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-slate-800 truncate">
+                        {item.name}
+                      </span>
+                      {item.code && (
+                        <span className="text-xs text-slate-500 flex-shrink-0 font-mono">
+                          {item.code}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                />
+              </div>
+              <div className="hidden print:block text-sm text-slate-800 min-h-[24px] leading-relaxed p-2 border-b border-slate-200">
+                {form.diagnosisItems.length > 0 ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8 }}>
+                    {mergeDiagnosisSubcategories(form.diagnosisItems).map((d: DiagnosisOption, i: number) => (
+                      <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                        {i + 1}. {d.name}
+                        {d.code ? `（${d.code}）` : ''}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  '__________'
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mb-4">
@@ -617,14 +785,36 @@ export default function ConsentSpecialPage() {
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
                <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
-                <div className="grid grid-cols-2 gap-4 mb-3">
+                <div className={`grid gap-4 mb-3 ${form.familyRelation === '本人' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-3'}`}>
                   <div>
-                    <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
                     <span className="inline-flex items-baseline gap-2 w-full">
-                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">患者签名：</span>
                       <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
                     </span>
                   </div>
+                  {form.familyRelation !== '本人' && (
+                  <div>
+                    <span className="inline-flex items-baseline gap-2 w-full">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[80px] h-5 inline-block" />
+                    </span>
+                    <div className="flex items-center gap-2 flex-wrap ml-24 mt-1">
+                      <div className="w-28">
+                        <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue placeholder="关系" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SIGNATURE_RELATIONS.map((rel) => (
+                              <SelectItem key={rel} value={rel}>{rel}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <span className="text-xs text-slate-600">与患者关系</span>
+                    </div>
+                  </div>
+                  )}
                  <div>
                    <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
                    <SignatureSelect
@@ -638,7 +828,7 @@ export default function ConsentSpecialPage() {
                      width={140}
                    />
                  </div>
-               </div>
+                </div>
                <div className="text-right text-xs text-slate-500">
                  日期：{form.signatureDate}
                </div>
@@ -716,6 +906,225 @@ export default function ConsentSpecialPage() {
            }
         }
       `}</style>
+
+      {/* 离屏 A4 正式文书预览区（用于导出图片） */}
+      <div
+        id="special-consent-print-area"
+        style={{
+          position: 'fixed',
+          left: '-10000px',
+          top: 0,
+          zIndex: -1,
+          pointerEvents: 'none',
+          width: '210mm',
+          background: '#fff',
+          fontFamily: '"SimSun", "宋体", serif',
+          fontSize: '14px',
+          lineHeight: 1.8,
+          color: '#000',
+          padding: '17mm 18mm 15mm',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* 抬头 */}
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+            />
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
+                奶龙国第一人民医院
+              </div>
+            </div>
+          </div>
+          <div style={{ fontSize: '22px', fontWeight: 'bold', margin: '10px 0 5px', letterSpacing: '4px' }}>
+            {typeText}知情同意书
+          </div>
+          <div style={{ borderBottom: '2px solid #000', margin: '10px 0 20px' }} />
+        </div>
+
+        {/* 患者信息 */}
+        <div
+          style={{
+            border: '1px solid #ccc',
+            padding: '12px',
+            marginBottom: '16px',
+            background: '#fafafa',
+          }}
+        >
+          <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>患者基本信息</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+            <div>姓名：{form.patientName}</div>
+            <div>性别：{form.patientGender}</div>
+            <div>年龄：{form.patientAge}岁</div>
+            <div>科室：{form.department}</div>
+            <div>床号：{form.bedNo}</div>
+            <div>住院号：{form.patientNo}</div>
+          </div>
+        </div>
+
+        {/* 临床诊断 */}
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>临床诊断：</span>
+        </div>
+        {mergeDiagnosisSubcategories(form.diagnosisItems).length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
+            {mergeDiagnosisSubcategories(form.diagnosisItems).map((d: DiagnosisOption, i: number) => (
+              <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                {i + 1}. {d.name}
+                {d.code ? `（${d.code}）` : ''}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ marginBottom: '12px' }}>—</div>
+        )}
+
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>{typeText}项目：</span>
+          {form.itemName || form.itemType || '—'}
+        </div>
+
+        {/* 风险 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          风险及可能发生的并发症
+        </div>
+        <ul
+          style={{
+            margin: '8px 0',
+            paddingLeft: '20px',
+            columnCount: 2,
+            columnGap: '24px',
+          }}
+        >
+          {form.selectedRisks.length > 0
+            ? form.selectedRisks.map((id: string) => {
+                const risk = SPECIAL_RISKS.find((o) => o.id === id);
+                return risk ? (
+                  <li key={id} style={{ margin: '4px 0', breakInside: 'avoid' }}>
+                    {risk.name}
+                  </li>
+                ) : null;
+              })
+            : null}
+          {form.otherRisks && (
+            <li style={{ margin: '4px 0', breakInside: 'avoid' }}>{form.otherRisks}</li>
+          )}
+        </ul>
+
+        {/* 意见 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          患者/家属意见
+        </div>
+        <div>
+          {form.consentOpinion === 'agree'
+            ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。`
+            : form.consentOpinion === 'disagree'
+            ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
+            : '拒绝治疗。'}
+        </div>
+
+        {/* 签字区 */}
+        <div
+          style={{
+            marginTop: '30px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: '20px',
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+              <span style={{ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 }}>患者签名：</span>
+              <span
+                style={{
+                  flex: 1,
+                  borderBottom: '1px solid #000',
+                  display: 'inline-block',
+                  minHeight: '44px',
+                  position: 'relative',
+                  overflow: 'visible',
+                }}
+              />
+            </div>
+          </div>
+          {form.familyRelation !== '本人' && (
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                <span style={{ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 }}>家属签名：</span>
+                <span
+                  style={{
+                    flex: 1,
+                    borderBottom: '1px solid #000',
+                    display: 'inline-block',
+                    minHeight: '44px',
+                    position: 'relative',
+                    overflow: 'visible',
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '6px', lineHeight: 1.4, marginLeft: '72px' }}>
+                与患者关系：{form.familyRelation || '______'}
+              </div>
+            </div>
+          )}
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+              <span style={{ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0 }}>经治医师签名：</span>
+              <span
+                style={{
+                  flex: 1,
+                  borderBottom: '1px solid #000',
+                  display: 'inline-block',
+                  minHeight: '44px',
+                  position: 'relative',
+                  overflow: 'visible',
+                }}
+              >
+                {form.doctorSigned && (
+                  <Image
+                    src={getSignatureByName(form.doctorName, 'doctor')}
+                    alt="医师签名"
+                    style={{
+                      position: 'absolute',
+                      bottom: '2px',
+                      left: 0,
+                      maxWidth: '100%',
+                      maxHeight: '36px',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                    }}
+                  />
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ textAlign: 'right', marginTop: '20px' }}>
+          日期：{form.signatureDate || new Date().toLocaleDateString('zh-CN')}
+        </div>
+      </div>
     </div>
   );
 }

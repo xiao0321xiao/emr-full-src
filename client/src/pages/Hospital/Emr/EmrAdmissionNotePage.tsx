@@ -11,6 +11,7 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
+  Stamp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -173,16 +174,15 @@ export default function EmrAdmissionNotePage() {
                   {isEditing ? '预览' : '编辑'}
                 </Button>
               )}
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-md">
-                <Switch
-                  id="seal-toggle"
-                  checked={showSeal}
-                  onCheckedChange={setShowSeal}
-                />
-                <label htmlFor="seal-toggle" className="text-sm font-medium text-blue-700 cursor-pointer select-none whitespace-nowrap">
-                  加盖医院公章
-                </label>
-              </div>
+              <Button
+                variant={showSeal ? 'default' : 'outline'}
+                onClick={() => setShowSeal(!showSeal)}
+                className={showSeal ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
+                aria-label={showSeal ? '取消盖章' : '加盖院章'}
+              >
+                <Stamp className="w-4 h-4 mr-1" />
+                {showSeal ? '已盖章' : '盖章'}
+              </Button>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印

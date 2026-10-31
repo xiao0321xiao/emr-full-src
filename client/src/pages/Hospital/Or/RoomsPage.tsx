@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { INITIAL_ROOMS, type OperationRoom } from './constants';
+import { INITIAL_ROOMS, normalizeRooms, type OperationRoom } from './constants';
 import {
   Plus,
   Search,
@@ -63,6 +63,21 @@ const TYPE_OPTIONS = ['洁净手术室', '介入手术室', '门诊手术室', '
 
 export default function RoomsPage() {
   const [rooms, setRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
+
+  useEffect(() => {
+    const raw = window.localStorage.getItem('or_rooms');
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      const normalized = normalizeRooms(parsed);
+      if (JSON.stringify(normalized) !== raw) {
+        setRooms(normalized);
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 

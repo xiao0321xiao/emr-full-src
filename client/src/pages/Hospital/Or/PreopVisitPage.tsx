@@ -86,6 +86,24 @@ interface PreopVisit {
   anesthesiaType: string;
   evaluation: string;
   advice: string;
+  temperature?: string;
+  pulse?: string;
+  respiration?: string;
+  bloodPressure?: string;
+  spo2?: string;
+  height?: string;
+  weight?: string;
+  heartFunction?: string;
+  airway?: string;
+  allergy?: string;
+  pastHistory?: string;
+  medication?: string;
+  fasting?: string;
+  premedication?: string;
+  skinPrep?: string;
+  bowelPrep?: string;
+  surgeryConsent?: string;
+  anesthesiaConsent?: string;
 }
 
 const MOCK_VISITS: PreopVisit[] = [];
@@ -108,6 +126,24 @@ interface FormData {
   anesthesiaType: string;
   evaluation: string;
   advice: string;
+  temperature: string;
+  pulse: string;
+  respiration: string;
+  bloodPressure: string;
+  spo2: string;
+  height: string;
+  weight: string;
+  heartFunction: string;
+  airway: string;
+  allergy: string;
+  pastHistory: string;
+  medication: string;
+  fasting: string;
+  premedication: string;
+  skinPrep: string;
+  bowelPrep: string;
+  surgeryConsent: string;
+  anesthesiaConsent: string;
 }
 
 const emptyForm: FormData = {
@@ -128,6 +164,24 @@ const emptyForm: FormData = {
   anesthesiaType: '全身麻醉（气管插管全麻）',
   evaluation: '',
   advice: '',
+  temperature: '',
+  pulse: '',
+  respiration: '',
+  bloodPressure: '',
+  spo2: '',
+  height: '',
+  weight: '',
+  heartFunction: '',
+  airway: '',
+  allergy: '',
+  pastHistory: '',
+  medication: '',
+  fasting: '',
+  premedication: '',
+  skinPrep: '',
+  bowelPrep: '',
+  surgeryConsent: '',
+  anesthesiaConsent: '',
 };
 
 export default function PreopVisitPage() {
@@ -152,6 +206,7 @@ export default function PreopVisitPage() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<PreopVisit | null>(null);
+  const [viewFormData, setViewFormData] = useState<FormData>(emptyForm);
   const [editItem, setEditItem] = useState<PreopVisit | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [selectedPatientId, setSelectedPatientId] = useState('');
@@ -286,6 +341,43 @@ export default function PreopVisitPage() {
 
   const handleView = (v: PreopVisit) => {
     setViewItem(v);
+    setViewFormData({
+      patient: v.patient,
+      gender: v.gender,
+      age: String(v.age),
+      dept: v.dept,
+      bedNo: v.bedNo || '',
+      patientNo: v.patientNo || '',
+      surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
+      surgeryLevel: v.surgeryLevel || '',
+      diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
+      asa: v.asa,
+      risk: v.risk,
+      date: v.date,
+      anesthetist: v.anesthetist,
+      status: v.status,
+      anesthesiaType: v.anesthesiaType,
+      evaluation: v.evaluation,
+      advice: v.advice,
+      temperature: v.temperature || '',
+      pulse: v.pulse || '',
+      respiration: v.respiration || '',
+      bloodPressure: v.bloodPressure || '',
+      spo2: v.spo2 || '',
+      height: v.height || '',
+      weight: v.weight || '',
+      heartFunction: v.heartFunction || '',
+      airway: v.airway || '',
+      allergy: v.allergy || '',
+      pastHistory: v.pastHistory || '',
+      medication: v.medication || '',
+      fasting: v.fasting || '',
+      premedication: v.premedication || '',
+      skinPrep: v.skinPrep || '',
+      bowelPrep: v.bowelPrep || '',
+      surgeryConsent: v.surgeryConsent || '',
+      anesthesiaConsent: v.anesthesiaConsent || '',
+    });
     setShowViewDialog(true);
   };
 
@@ -310,6 +402,24 @@ export default function PreopVisitPage() {
       anesthesiaType: v.anesthesiaType,
       evaluation: v.evaluation,
       advice: v.advice,
+      temperature: v.temperature || '',
+      pulse: v.pulse || '',
+      respiration: v.respiration || '',
+      bloodPressure: v.bloodPressure || '',
+      spo2: v.spo2 || '',
+      height: v.height || '',
+      weight: v.weight || '',
+      heartFunction: v.heartFunction || '',
+      airway: v.airway || '',
+      allergy: v.allergy || '',
+      pastHistory: v.pastHistory || '',
+      medication: v.medication || '',
+      fasting: v.fasting || '',
+      premedication: v.premedication || '',
+      skinPrep: v.skinPrep || '',
+      bowelPrep: v.bowelPrep || '',
+      surgeryConsent: v.surgeryConsent || '',
+      anesthesiaConsent: v.anesthesiaConsent || '',
     });
     setSelectedPatientId('');
     setShowEditDialog(true);
@@ -349,6 +459,24 @@ export default function PreopVisitPage() {
       anesthesiaType: formData.anesthesiaType,
       evaluation: formData.evaluation,
       advice: formData.advice,
+      temperature: formData.temperature,
+      pulse: formData.pulse,
+      respiration: formData.respiration,
+      bloodPressure: formData.bloodPressure,
+      spo2: formData.spo2,
+      height: formData.height,
+      weight: formData.weight,
+      heartFunction: formData.heartFunction,
+      airway: formData.airway,
+      allergy: formData.allergy,
+      pastHistory: formData.pastHistory,
+      medication: formData.medication,
+      fasting: formData.fasting,
+      premedication: formData.premedication,
+      skinPrep: formData.skinPrep,
+      bowelPrep: formData.bowelPrep,
+      surgeryConsent: formData.surgeryConsent,
+      anesthesiaConsent: formData.anesthesiaConsent,
     };
     setVisits((prev) => [...prev, newVisit]);
     setShowAddDialog(false);
@@ -380,6 +508,24 @@ export default function PreopVisitPage() {
           anesthesiaType: formData.anesthesiaType,
           evaluation: formData.evaluation,
           advice: formData.advice,
+          temperature: formData.temperature,
+          pulse: formData.pulse,
+          respiration: formData.respiration,
+          bloodPressure: formData.bloodPressure,
+          spo2: formData.spo2,
+          height: formData.height,
+          weight: formData.weight,
+          heartFunction: formData.heartFunction,
+          airway: formData.airway,
+          allergy: formData.allergy,
+          pastHistory: formData.pastHistory,
+          medication: formData.medication,
+          fasting: formData.fasting,
+          premedication: formData.premedication,
+          skinPrep: formData.skinPrep,
+          bowelPrep: formData.bowelPrep,
+          surgeryConsent: formData.surgeryConsent,
+          anesthesiaConsent: formData.anesthesiaConsent,
             }
           : item,
       ),
@@ -390,25 +536,75 @@ export default function PreopVisitPage() {
     toast.success('术前访视记录已更新');
   };
 
+  const buildVisitFromForm = (f: FormData, id: string): PreopVisit => ({
+    id,
+    patient: f.patient,
+    gender: f.gender,
+    age: Number(f.age) || 0,
+    dept: f.dept,
+    bedNo: f.bedNo,
+    patientNo: f.patientNo,
+    surgeries: f.surgeries.filter((s) => s.trim()),
+    surgeryLevel: f.surgeryLevel,
+    diagnosis: f.diagnosis,
+    asa: f.asa,
+    risk: f.risk,
+    date: f.date,
+    anesthetist: f.anesthetist,
+    status: f.status,
+    anesthesiaType: f.anesthesiaType,
+    evaluation: f.evaluation,
+    advice: f.advice,
+    temperature: f.temperature,
+    pulse: f.pulse,
+    respiration: f.respiration,
+    bloodPressure: f.bloodPressure,
+    spo2: f.spo2,
+    height: f.height,
+    weight: f.weight,
+    heartFunction: f.heartFunction,
+    airway: f.airway,
+    allergy: f.allergy,
+    pastHistory: f.pastHistory,
+    medication: f.medication,
+    fasting: f.fasting,
+    premedication: f.premedication,
+    skinPrep: f.skinPrep,
+    bowelPrep: f.bowelPrep,
+    surgeryConsent: f.surgeryConsent,
+    anesthesiaConsent: f.anesthesiaConsent,
+  });
+
+  const handleSaveView = () => {
+    if (!viewItem) return;
+    const updated = buildVisitFromForm(viewFormData, viewItem.id);
+    setVisits((prev) => prev.map((item) => (item.id === viewItem.id ? updated : item)));
+    setViewItem(updated);
+    setShowViewDialog(false);
+    toast.success('已保存');
+  };
+
   // 新窗口打印术前访视记录单
   const handlePrint = async (): Promise<void> => {
     if (!viewItem) return;
+    const printData = viewItem ? buildVisitFromForm(viewFormData, viewItem.id) : null;
+    if (!printData) return;
     try {
       const { renderToStaticMarkup } = await import('react-dom/server');
       const html = renderToStaticMarkup(
         <html>
           <head>
             <meta charSet="UTF-8" />
-            <title>术前访视记录单 - {viewItem.patient}</title>
+            <title>术前访视记录单 - {printData.patient}</title>
             <style>{`
-              @page { size: A4; margin: 15mm 18mm; }
+              @page { size: A4; margin: 0; }
               body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
               .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
             `}</style>
           </head>
           <body>
-            <PreopVisitPrint data={{ ...viewItem }} />
+            <PreopVisitPrint data={{ ...printData }} />
           </body>
         </html>
       );
@@ -885,37 +1081,220 @@ export default function PreopVisitPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看弹窗 - 打印预览 */}
+      {/* 查看弹窗 - 左侧编辑 + 右侧A4实时预览 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-[980px] max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-medium">术前访视记录 - 打印预览</DialogTitle>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-4 pb-2">
+            <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
           </DialogHeader>
           {viewItem && (
-            <div
-              className="flex justify-center py-6 bg-slate-200 rounded-md overflow-x-auto"
-              id="preop-visit-print-area"
-            >
-              <div
-                style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
-                  flexShrink: 0,
-                  background: '#fff',
-                }}
-              >
-                <PreopVisitPrint data={{ ...viewItem }} />
+            <div className="grid grid-cols-[380px_1fr] gap-0 h-[calc(92vh-120px)]">
+              {/* 左侧编辑表单 */}
+              <div className="overflow-y-auto border-r border-slate-200 px-4 py-3 space-y-4 bg-slate-50">
+                {/* 患者基本信息（只读） */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">患者基本信息</div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                    <div className="flex justify-between"><span className="text-slate-500">姓名</span><span className="font-medium text-slate-800">{viewFormData.patient}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">性别/年龄</span><span className="font-medium text-slate-800">{viewFormData.gender} / {viewFormData.age}岁</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">科室</span><span className="font-medium text-slate-800 truncate ml-2">{viewFormData.dept}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">床号</span><span className="font-medium text-slate-800">{viewFormData.bedNo || '-'}</span></div>
+                    <div className="flex justify-between col-span-2"><span className="text-slate-500">住院号</span><span className="font-medium text-slate-800">{viewFormData.patientNo || '-'}</span></div>
+                    <div className="flex justify-between col-span-2"><span className="text-slate-500">手术名称</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.surgeries.join('、') || '-'}</span></div>
+                    <div className="flex justify-between col-span-2"><span className="text-slate-500">麻醉方式</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.anesthesiaType}</span></div>
+                  </div>
+                </div>
+
+                {/* 生命体征 */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">生命体征</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">体温 (℃)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.temperature} onChange={(e) => setViewFormData({ ...viewFormData, temperature: e.target.value })} placeholder="如：36.5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">脉搏 (次/分)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.pulse} onChange={(e) => setViewFormData({ ...viewFormData, pulse: e.target.value })} placeholder="如：78" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">呼吸 (次/分)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.respiration} onChange={(e) => setViewFormData({ ...viewFormData, respiration: e.target.value })} placeholder="如：18" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">血压 (mmHg)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.bloodPressure} onChange={(e) => setViewFormData({ ...viewFormData, bloodPressure: e.target.value })} placeholder="如：120/80" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">SpO₂ (%)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.spo2} onChange={(e) => setViewFormData({ ...viewFormData, spo2: e.target.value })} placeholder="如：98" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">身高 (cm)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.height} onChange={(e) => setViewFormData({ ...viewFormData, height: e.target.value })} placeholder="如：170" />
+                    </div>
+                    <div className="space-y-0.5 col-span-2">
+                      <Label className="text-[11px] text-slate-600">体重 (kg)</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.weight} onChange={(e) => setViewFormData({ ...viewFormData, weight: e.target.value })} placeholder="如：65" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 麻醉评估 */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">麻醉评估</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">ASA分级</Label>
+                      <Select value={viewFormData.asa} onValueChange={(v) => setViewFormData({ ...viewFormData, asa: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ASA I级">ASA I级</SelectItem>
+                          <SelectItem value="ASA II级">ASA II级</SelectItem>
+                          <SelectItem value="ASA III级">ASA III级</SelectItem>
+                          <SelectItem value="ASA IV级">ASA IV级</SelectItem>
+                          <SelectItem value="ASA V级">ASA V级</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">心功能分级</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.heartFunction} onChange={(e) => setViewFormData({ ...viewFormData, heartFunction: e.target.value })} placeholder="如：I级" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">气道评估</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.airway} onChange={(e) => setViewFormData({ ...viewFormData, airway: e.target.value })} placeholder="如：Mallampati I级" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">过敏史</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.allergy} onChange={(e) => setViewFormData({ ...viewFormData, allergy: e.target.value })} placeholder="如：青霉素" />
+                    </div>
+                  </div>
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] text-slate-600">既往病史</Label>
+                    <Textarea className="min-h-[52px] text-xs resize-y" value={viewFormData.pastHistory} onChange={(e) => setViewFormData({ ...viewFormData, pastHistory: e.target.value })} placeholder="请输入既往病史..." />
+                  </div>
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] text-slate-600">用药史</Label>
+                    <Textarea className="min-h-[52px] text-xs resize-y" value={viewFormData.medication} onChange={(e) => setViewFormData({ ...viewFormData, medication: e.target.value })} placeholder="请输入用药史..." />
+                  </div>
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] text-slate-600">麻醉评估意见</Label>
+                    <Textarea className="min-h-[60px] text-xs resize-y" value={viewFormData.evaluation} onChange={(e) => setViewFormData({ ...viewFormData, evaluation: e.target.value })} placeholder="请输入麻醉评估意见..." />
+                  </div>
+                </div>
+
+                {/* 术前准备 */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">术前准备</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">禁食禁饮</Label>
+                      <Select value={viewFormData.fasting} onValueChange={(v) => setViewFormData({ ...viewFormData, fasting: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未禁食">未禁食</SelectItem>
+                          <SelectItem value="已禁食">已禁食</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">术前用药</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.premedication} onChange={(e) => setViewFormData({ ...viewFormData, premedication: e.target.value })} placeholder="如：苯巴比妥" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">皮肤准备</Label>
+                      <Select value={viewFormData.skinPrep} onValueChange={(v) => setViewFormData({ ...viewFormData, skinPrep: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未准备">未准备</SelectItem>
+                          <SelectItem value="已准备">已准备</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">肠道准备</Label>
+                      <Select value={viewFormData.bowelPrep} onValueChange={(v) => setViewFormData({ ...viewFormData, bowelPrep: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未准备">未准备</SelectItem>
+                          <SelectItem value="已准备">已准备</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 知情同意 */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">知情同意</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">手术同意书</Label>
+                      <Select value={viewFormData.surgeryConsent} onValueChange={(v) => setViewFormData({ ...viewFormData, surgeryConsent: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未签署">未签署</SelectItem>
+                          <SelectItem value="已签署">已签署</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">麻醉同意书</Label>
+                      <Select value={viewFormData.anesthesiaConsent} onValueChange={(v) => setViewFormData({ ...viewFormData, anesthesiaConsent: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未签署">未签署</SelectItem>
+                          <SelectItem value="已签署">已签署</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 访视医师签名 */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">访视医师签名</div>
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] text-slate-600">选择访视医师</Label>
+                    <AnesthesiologistSelect
+                      value={viewFormData.anesthetist}
+                      onChange={(d) => setViewFormData({ ...viewFormData, anesthetist: d.name })}
+                      placeholder="搜索或选择麻醉医师"
+                      allowCreate
+                    />
+                    <p className="text-[10px] text-slate-400">选择后右侧预览自动显示电子签名</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 右侧A4实时预览 */}
+              <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+                <div
+                  id="preop-visit-print-area"
+                  style={{
+                    width: '210mm',
+                    minHeight: '297mm',
+                    boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                    flexShrink: 0,
+                    background: '#fff',
+                  }}
+                >
+                  <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
+                </div>
               </div>
             </div>
           )}
-          <DialogFooter className="gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
             </Button>
-            <Button onClick={handlePrint}>
+            <Button variant="outline" onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1.5" /> 打印
+            </Button>
+            <Button onClick={handleSaveView}>
+              保存
             </Button>
           </DialogFooter>
         </DialogContent>

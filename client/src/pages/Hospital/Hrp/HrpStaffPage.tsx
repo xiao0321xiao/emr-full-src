@@ -280,7 +280,14 @@ export default function HrpStaffPage() {
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
 
   const filtered = staff.filter((s) => {
-    const matchKw = s.name.includes(search) || s.id.includes(search) || s.phone.includes(search);
+    const kw = search.trim().toLowerCase();
+    const matchKw = !kw ||
+      s.name.toLowerCase().includes(kw) ||
+      s.id.toLowerCase().includes(kw) ||
+      s.phone.toLowerCase().includes(kw) ||
+      s.dept.toLowerCase().includes(kw) ||
+      s.position.toLowerCase().includes(kw) ||
+      s.level.toLowerCase().includes(kw);
     const matchDept = deptFilter === 'all' || s.dept === deptFilter;
     const matchStatus = statusFilter === 'all' || s.status === statusFilter;
     const matchRole = roleFilter === 'all' || s.role === roleFilter;
@@ -314,7 +321,41 @@ export default function HrpStaffPage() {
   const handleView = (s: StaffMember) => toast.info(`查看 ${s.name} 的档案详情`);
   const handleEdit = (s: StaffMember) => toast.success(`编辑 ${s.name} 的档案信息`);
   const handleAdd = () => toast.success('打开新增员工');
-  const handleExport = () => toast.success('人员档案已导出');
+  const statusLabel = (s: string) => {
+    const m: Record<string, string> = { active: '在职', leave: '休假', resigned: '离职' };
+    return m[s] || s;
+  };
+
+  const roleLabel = (r: string) => {
+    const m: Record<string, string> = { doctor: '医生', nurse: '护士', technician: '医技', admin: '行政' };
+    return m[r] || r;
+  };
+
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.warning('当前筛选结果为空，无可导出数据');
+      return;
+    }
+    const headers = ['工号', '姓名', '性别', '年龄', '科室', '职位', '职称级别', '学历', '联系电话', '入职日期', '状态', '角色'];
+    const rows = filtered.map((s) => [
+      s.id, s.name, s.gender, `${s.age}岁`, s.dept, s.position, s.level,
+      s.education, s.phone, s.hireDate, statusLabel(s.status), roleLabel(s.role),
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `人员档案_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条人员档案`);
+  };
   const handleImport = () => toast.success('人员批量导入已启动');
 
   const confirmDelete = () => {
@@ -392,7 +433,7 @@ export default function HrpStaffPage() {
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input placeholder="搜索姓名/工号/电话" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input placeholder="搜索姓名/工号/科室/职称/电话" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <Select value={deptFilter} onValueChange={setDeptFilter}>
             <SelectTrigger className="w-32 h-9 text-sm"><SelectValue placeholder="部门" /></SelectTrigger>

@@ -368,31 +368,26 @@ export default function HisLayout() {
   });
 
   // 侧边栏菜单展开状态
-  // 规则：
-  //  - 初始进入时全部折叠（空对象），不再自动展开任何组
-  //  - 路由变化时，仅当该组从未被用户操作过（值为 undefined）才自动展开
-  //  - 用户手动 toggle 后的值（true/false）始终优先，路由变化不覆盖
-  const [expanded, setExpanded] = useState<Record<string, boolean | undefined>>({});
+  // 手风琴模式：同时只有一个一级目录展开，点击另一个自动收起当前的
+  // 初始进入时根据当前路由自动展开匹配的组
+  const [expandedKey, setExpandedKey] = useState<string | null>(() => {
+    if (typeof location === 'undefined') return null;
+    return null;
+  });
 
-  // 路由变化时自动展开对应菜单组
-  // 关键：只在该组从未被设置过（prev[key] === undefined，即用户未手动操作过）时才自动展开
-  // 如果用户已手动折叠（prev[key] === false），尊重用户选择，不再强制展开
+  // 路由变化时自动展开匹配的菜单组（手风琴：只展开当前匹配的）
   useEffect(() => {
-    setExpanded((prev) => {
-      let changed = false;
-      const next: Record<string, boolean | undefined> = { ...prev };
-      for (const item of visibleMenuItems) {
-        if (!item.children) continue;
-        const match = item.children.some((c) =>
-          location.pathname.startsWith(c.path),
-        );
-        if (match && prev[item.key] === undefined) {
-          next[item.key] = true;
-          changed = true;
-        }
+    for (const item of visibleMenuItems) {
+      if (!item.children) continue;
+      const match = item.children.some((c) =>
+        location.pathname.startsWith(c.path),
+      );
+      if (match) {
+        setExpandedKey(item.key);
+        return;
       }
-      return changed ? next : prev;
-    });
+    }
+    setExpandedKey(null);
   }, [location.pathname, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
@@ -486,12 +481,7 @@ export default function HisLayout() {
   };
 
   const toggle = (key: string) => {
-    setExpanded((prev) => ({
-      ...prev,
-      // undefined 和 false 都视为折叠，取反后为 true；true 取反为 false
-      // 避免 !undefined === true 但语义不清晰的问题，显式布尔化
-      [key]: prev[key] ? false : true,
-    }));
+    setExpandedKey((prev) => (prev === key ? null : key));
   };
 
   const handleCampusChange = (campusId: string) => {
@@ -545,10 +535,10 @@ export default function HisLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
-              {item.children && expanded[item.key] && (
+              {item.children && expandedKey === item.key && (
                 <div className="bg-slate-900/50 pointer-events-auto">
                   {item.children.map((child) => (
                     <NavLink

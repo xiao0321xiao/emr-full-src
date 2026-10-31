@@ -28,6 +28,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
     Upload,
     RotateCcw,
     AlertTriangle,
+    Stamp,
   } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -3380,18 +3381,17 @@ export default function ClinicWorkstationPage() {
           <DialogHeader className="flex flex-row items-center justify-between">
              <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
              <div className="flex items-center gap-2">
-               {/* 盖章开关（显眼位置） */}
-               <div className="flex items-center gap-2 mr-2 pl-3 border-l border-slate-200 print:hidden">
-                 <Label htmlFor="header-stamp-switch" className="text-sm font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap">
-                   加盖院章
-                 </Label>
-                 <Switch
-                   id="header-stamp-switch"
-                   checked={recordStamped}
-                   onCheckedChange={setRecordStamped}
-                   aria-label="加盖院章"
-                 />
-               </div>
+               {/* 盖章按钮（醒目位置） */}
+               <Button
+                 variant={recordStamped ? 'default' : 'outline'}
+                 size="sm"
+                 onClick={() => setRecordStamped(!recordStamped)}
+                 className={`mr-1 print:hidden ${recordStamped ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}`}
+                 aria-label={recordStamped ? '取消盖章' : '加盖院章'}
+               >
+                 <Stamp className="w-4 h-4 mr-1" />
+                 {recordStamped ? '已盖章' : '盖章'}
+               </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -5070,21 +5070,17 @@ export default function ClinicWorkstationPage() {
                          </div>
                        )}
                      </div>
-                     {/* 是否盖章开关 */}
-                     <div className="flex items-center gap-2 ml-4 pl-4 border-l border-slate-200">
-                       <Label htmlFor="record-stamp-switch" className="text-sm font-medium text-slate-700 cursor-pointer">
-                         是否盖章
-                       </Label>
-                       <Switch
-                         id="record-stamp-switch"
-                         checked={recordStamped}
-                         onCheckedChange={setRecordStamped}
-                         aria-label="是否盖章"
-                       />
-                       <span className={`text-xs ${recordStamped ? 'text-green-600' : 'text-slate-400'}`}>
-                         {recordStamped ? '已盖章' : '未盖章'}
-                       </span>
-                     </div>
+                     {/* 盖章按钮 */}
+                     <Button
+                       variant={recordStamped ? 'default' : 'outline'}
+                       size="sm"
+                       onClick={() => setRecordStamped(!recordStamped)}
+                       className={`ml-4 print:hidden ${recordStamped ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}`}
+                       aria-label={recordStamped ? '取消盖章' : '加盖院章'}
+                     >
+                       <Stamp className="w-4 h-4 mr-1" />
+                       {recordStamped ? '已盖章' : '盖章'}
+                     </Button>
                    </div>
                  </div>
                  {/* 签名操作行 */}

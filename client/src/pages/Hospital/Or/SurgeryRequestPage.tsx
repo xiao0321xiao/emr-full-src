@@ -241,7 +241,7 @@ export default function SurgeryRequestPage() {
             <meta charSet="UTF-8" />
             <title>手术申请表 - {viewItem.patient}</title>
             <style>{`
-              @page { size: A4; margin: 15mm 18mm; }
+              @page { size: A4; margin: 0; }
               body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
               .no-break-inside { page-break-inside: avoid; break-inside: avoid; }

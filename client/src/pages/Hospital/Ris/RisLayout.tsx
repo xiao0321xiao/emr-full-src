@@ -122,7 +122,7 @@ export default function RisLayout() {
         <div className="border-t border-slate-700 p-3">
           <NavLink to="/his" className="flex items-center text-sm text-slate-300 hover:text-white">
             <HomeIcon size={16} className="mr-2" />
-            返回HIS系统
+            返回医院导航
           </NavLink>
         </div>
       </aside>

@@ -67,18 +67,12 @@ interface DiagnosisOption {
 
 function isSubcategory(name: string): boolean {
   if (!name) return false;
-  // 1. 括号残缺
-  if (name.startsWith('（') || name.endsWith('）')) return true;
-  // 2. 以"伴"开头
   if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
-  // 3. 严重程度词
   if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
-  // 4. 以"起病"结尾
   if (name.endsWith('起病')) return true;
-  // 5. 以"指向"结尾
   if (name.endsWith('指向')) return true;
-  // 6. 短修饰语（长度<=6且不含诊断关键词）
-  if (name.length <= 6 && !/障碍|症|病|综合征/.test(name)) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
   return false;
 }
 
@@ -337,7 +331,7 @@ export default function ConsentSurgeryPage() {
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    const node = document.getElementById('surgery-consent-print-area');
     if (node instanceof HTMLElement) {
       import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
         exportA4PagedImages(node as HTMLElement, { fileName: '手术知情同意书' }).catch(() => {});
@@ -346,10 +340,9 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    const riskLabels = selectedRisks
+    const selectedRiskNames = selectedRisks
       .map((id: string) => SURGERY_RISKS.find((o) => o.id === id)?.name)
-      .filter(Boolean)
-      .join('、');
+      .filter(Boolean) as string[];
     const mergedDiagnosis = mergeDiagnosisSubcategories(preDiagnosisItems);
     const diagnosisHtml = mergedDiagnosis.length > 0
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}</div>`).join('')}</div>`
@@ -374,8 +367,8 @@ export default function ConsentSurgeryPage() {
          .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
          .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
          .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-         .risk-list { margin: 8px 0; padding-left: 20px; }
-         .risk-list li { margin: 4px 0; }
+         .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; }
+         .risk-list li { margin: 4px 0; break-inside: avoid; }
            .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
            .signature-col { flex: 1; display: flex; flex-direction: column; }
            .signature-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -415,7 +408,7 @@ export default function ConsentSurgeryPage() {
       <div class="info-row"><span class="info-label">麻醉方式：</span>${anesthesia || '—'}</div>
       <div class="section-title">手术风险及可能发生的并发症</div>
       <ul class="risk-list">
-        ${riskLabels ? riskLabels.split('、').map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
+        ${selectedRiskNames.length > 0 ? selectedRiskNames.map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
         ${otherRisks ? `<li>${otherRisks}</li>` : ''}
       </ul>
       <div class="section-title">替代治疗方案</div>
@@ -1126,6 +1119,382 @@ export default function ConsentSurgeryPage() {
         mode="multiple"
         defaultSystem="icd9cm3"
       />
+
+      {/* 离屏 A4 正式文书预览区（用于导出图片） */}
+      <div
+        id="surgery-consent-print-area"
+        style={{
+          position: 'fixed',
+          left: '-10000px',
+          top: 0,
+          zIndex: -1,
+          pointerEvents: 'none',
+          width: '210mm',
+          background: '#fff',
+          fontFamily: '"SimSun", "宋体", serif',
+          fontSize: '14px',
+          lineHeight: 1.8,
+          color: '#000',
+          padding: '17mm 18mm 15mm',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* 抬头 */}
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+            />
+            <div style={{ textAlign: 'left' }}>
+              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
+                奶龙国第一人民医院
+              </div>
+            </div>
+          </div>
+          <div style={{ fontSize: '22px', fontWeight: 'bold', margin: '10px 0 5px', letterSpacing: '4px' }}>
+            手术知情同意书
+          </div>
+          <div style={{ borderBottom: '2px solid #000', margin: '10px 0 20px' }} />
+        </div>
+
+        {/* 患者信息 */}
+        <div
+          style={{
+            border: '1px solid #ccc',
+            padding: '12px',
+            marginBottom: '16px',
+            background: '#fafafa',
+          }}
+        >
+          <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>患者基本信息</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+            <div>姓名：{patientName}</div>
+            <div>性别：{patientGender}</div>
+            <div>年龄：{patientAge}岁</div>
+            <div>科室：{department}</div>
+            <div>床号：{bedNo}</div>
+            <div>住院号：{patientNo}</div>
+          </div>
+        </div>
+
+        {/* 术前诊断 */}
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>术前诊断：</span>
+        </div>
+        {mergeDiagnosisSubcategories(preDiagnosisItems).length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
+            {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
+              <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                {i + 1}. {d.name}
+                {d.code ? `（${d.code}）` : ''}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ marginBottom: '12px' }}>—</div>
+        )}
+
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>拟行手术：</span>
+          {surgeryDisplayText || '—'}
+        </div>
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>手术分级：</span>
+          {surgeryGrade || '—'}
+        </div>
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>麻醉方式：</span>
+          {anesthesia || '—'}
+        </div>
+
+        {/* 风险 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          手术风险及可能发生的并发症
+        </div>
+        <ul
+          style={{
+            margin: '8px 0',
+            paddingLeft: '20px',
+            columnCount: 2,
+            columnGap: '24px',
+          }}
+        >
+          {selectedRisks.length > 0
+            ? selectedRisks.map((id: string) => {
+                const risk = SURGERY_RISKS.find((o) => o.id === id);
+                return risk ? (
+                  <li key={id} style={{ margin: '4px 0', breakInside: 'avoid' }}>
+                    {risk.name}
+                  </li>
+                ) : null;
+              })
+            : null}
+          {otherRisks && (
+            <li style={{ margin: '4px 0', breakInside: 'avoid' }}>{otherRisks}</li>
+          )}
+        </ul>
+
+        {/* 替代方案 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          替代治疗方案
+        </div>
+        <div style={{ whiteSpace: 'pre-wrap' }}>
+          {alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
+        </div>
+
+        {/* 意见 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          患者/家属意见
+        </div>
+        <div>
+          {consentOpinion === 'agree'
+            ? '我已详细阅读并理解以上内容，自愿同意手术。'
+            : '我已详细阅读并理解以上内容，不同意手术。'}
+        </div>
+
+        {/* 签字区 */}
+        <div
+          style={{
+            marginTop: '30px',
+            display: 'flex',
+            justifyContent: familyRelation === '本人' ? 'center' : 'space-between',
+            gap: '40px',
+          }}
+        >
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+              <div style={{ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0, paddingBottom: '2px', lineHeight: 1 }}>
+                患者签名：
+              </div>
+              <div
+                style={{
+                  flex: 1,
+                  borderBottom: '1px solid #000',
+                  minHeight: '44px',
+                  position: 'relative',
+                  overflow: 'visible',
+                }}
+              >
+                {patientSigUrl ? (
+                  <Image
+                    src={patientSigUrl}
+                    alt="患者签名"
+                    style={{
+                      position: 'absolute',
+                      bottom: '2px',
+                      left: 0,
+                      maxWidth: '100%',
+                      maxHeight: '36px',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : patientSignature ? (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      bottom: '2px',
+                      left: '8px',
+                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                      fontSize: '20px',
+                      color: '#000',
+                    }}
+                  >
+                    {patientSignature}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {familyRelation !== '本人' && (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+                <div style={{ fontSize: '14px', whiteSpace: 'nowrap', flexShrink: 0, paddingBottom: '2px', lineHeight: 1 }}>
+                  家属签名：
+                </div>
+                <div
+                  style={{
+                    flex: 1,
+                    borderBottom: '1px solid #000',
+                    minHeight: '44px',
+                    position: 'relative',
+                    overflow: 'visible',
+                  }}
+                >
+                  {familySigUrl ? (
+                    <Image
+                      src={familySigUrl}
+                      alt="家属签名"
+                      style={{
+                        position: 'absolute',
+                        bottom: '2px',
+                        left: 0,
+                        maxWidth: '100%',
+                        maxHeight: '36px',
+                        width: 'auto',
+                        height: 'auto',
+                        objectFit: 'contain',
+                      }}
+                    />
+                  ) : familySignature ? (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '2px',
+                        left: '8px',
+                        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                        fontSize: '20px',
+                        color: '#000',
+                      }}
+                    >
+                      {familySignature}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '6px', lineHeight: 1.4, marginLeft: '72px' }}>
+                与患者关系：{familyRelation || '______'}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            marginTop: '16px',
+            borderTop: '1px dashed #ccc',
+            paddingTop: '16px',
+            display: 'flex',
+            gap: '40px',
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '14px', marginBottom: '4px', lineHeight: 1.4 }}>经治医师签名：</div>
+            <div
+              style={{
+                flex: 1,
+                borderBottom: '1px solid #000',
+                minHeight: '44px',
+                position: 'relative',
+                overflow: 'visible',
+              }}
+            >
+              {doctorSigned && (
+                <Image
+                  src={getSignatureByName(surgeonName, 'doctor')}
+                  alt="经治医师签名"
+                  style={{
+                    position: 'absolute',
+                    bottom: '2px',
+                    left: 0,
+                    maxWidth: '100%',
+                    maxHeight: '36px',
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '14px', marginBottom: '4px', lineHeight: 1.4 }}>上级医师签名：</div>
+            <div
+              style={{
+                flex: 1,
+                borderBottom: '1px solid #000',
+                minHeight: '44px',
+                position: 'relative',
+                overflow: 'visible',
+              }}
+            >
+              {seniorDoctorSigned && (
+                <Image
+                  src={getSignatureByName(seniorDoctorName, 'doctor')}
+                  alt="上级医师签名"
+                  style={{
+                    position: 'absolute',
+                    bottom: '2px',
+                    left: 0,
+                    maxWidth: '100%',
+                    maxHeight: '36px',
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 公章+日期 */}
+        <div
+          style={{
+            marginTop: '24px',
+            display: 'flex',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <div
+            style={{
+              position: 'relative',
+              display: 'inline-block',
+              minWidth: '240px',
+              textAlign: 'center',
+              padding: '8mm 0 4mm 0',
+              marginTop: '-8mm',
+            }}
+          >
+            <Image
+              src={hospitalSeal}
+              alt="医院公章"
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: '42mm',
+                height: '42mm',
+                zIndex: 0,
+                pointerEvents: 'none',
+                opacity: 1,
+              }}
+            />
+            <div style={{ position: 'relative', zIndex: 1 }}>
+              日期：{consentDate || new Date().toLocaleDateString('zh-CN')}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
