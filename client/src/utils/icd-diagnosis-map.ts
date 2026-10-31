@@ -187,6 +187,18 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
 export const n = getDiagnosisDisplayName;
 
 /**
+ * 从诊断文本中剥离 ICD 编码部分
+ * 匹配 "（ICD-10 F31.6）" 或 "（F31.6）" 等格式，支持中文/英文括号
+ * 用于住院证等不需要显示编码的场景
+ */
+export function stripIcdCodeFromText(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/[（(](ICD-\d+\s+)?[A-Z]\d+\.?\d*[^）)]*[）)]/g, '')
+    .trim();
+}
+
+/**
  * 将诊断字符串中的英文 slug 全部替换为中文
  * 支持分号、逗号、顿号分隔的多个诊断
  * 例如："pica; redundant-prepuce; hemorrhoids" → "异食癖；包皮过长；痔"

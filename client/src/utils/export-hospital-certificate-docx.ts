@@ -15,6 +15,7 @@ import {
   TableLayoutType,
 } from 'docx';
 import type { HospitalCertificate } from '@shared/api.interface';
+import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 
 const FONT_SONG = 'SimSun';
 const BODY_SIZE = 24; // 12pt ≈ 16px visual
@@ -26,7 +27,8 @@ const LINE_SPACING = { before: 100, after: 100, line: 540 };
  */
 const formatDiagnosisList = (raw?: string): string[] => {
   if (!raw?.trim()) return [];
-  let parts: string[] = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const stripped = stripIcdCodeFromText(raw);
+  let parts: string[] = stripped.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   parts = parts.flatMap((p: string) =>
     p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
   );
