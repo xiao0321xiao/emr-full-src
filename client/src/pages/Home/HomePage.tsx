@@ -16,6 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
+import HospitalLoginDialog from '@client/src/components/HospitalLoginDialog';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 const BATCH_SIZE = 50;
 
@@ -25,6 +27,7 @@ const HomePage = () => {
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [debouncedSearchKeyword, setDebouncedSearchKeyword] = useState<string>('');
   const [showQrDialog, setShowQrDialog] = useState(false);
+  const [showHospitalLogin, setShowHospitalLogin] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
@@ -242,6 +245,20 @@ const HomePage = () => {
     setShowQrDialog(true);
   };
 
+  const { isAuthenticated } = useHisAuth();
+
+  const handleHospitalClick = () => {
+    if (isAuthenticated) {
+      navigate('/hospital');
+    } else {
+      setShowHospitalLogin(true);
+    }
+  };
+
+  const handleHospitalLoginSuccess = () => {
+    navigate('/hospital');
+  };
+
   return (
     <div className="flex-1">
       <AnnouncementBanner />
@@ -320,9 +337,10 @@ const HomePage = () => {
               </div>
             </div>
           </Link>
-          <Link
-            to="/hospital"
-            className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
+          <button
+            type="button"
+            onClick={handleHospitalClick}
+            className="w-full text-left rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
@@ -333,7 +351,7 @@ const HomePage = () => {
                 <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统导航</div>
               </div>
             </div>
-          </Link>
+          </button>
         </div>
 
         <div className="flex items-center justify-between mb-4">
@@ -519,8 +537,15 @@ const HomePage = () => {
           </div>
         </DialogContent>
         </Dialog>
-      </div>
-    );
+
+      {/* 医院系统登录弹窗 */}
+      <HospitalLoginDialog
+        open={showHospitalLogin}
+        onOpenChange={setShowHospitalLogin}
+        onSuccess={handleHospitalLoginSuccess}
+      />
+    </div>
+  );
 };
 
 export default HomePage;
