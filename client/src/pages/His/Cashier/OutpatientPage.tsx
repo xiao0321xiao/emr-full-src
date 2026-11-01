@@ -716,7 +716,7 @@ export default function OutpatientPage() {
                 </Table>
                 <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
                   <span className="text-sm text-slate-600">合计金额：</span>
-                  <span className="text-xl font-bold text-[#e53e3e] ml-2 tabular-nums whitespace-nowrap">¥{formatCurrency(totalAmount)}</span>
+                  <span className="text-xl font-bold text-[#e53e3e] ml-2 tabular-nums whitespace-nowrap amount-nums">¥{formatCurrency(totalAmount)}</span>
                 </div>
               </div>
             )}
@@ -1107,7 +1107,7 @@ export default function OutpatientPage() {
                 </Table>
                 <div className="px-4 py-3 bg-slate-50 border-t flex justify-between items-center">
                   <span className="text-sm text-slate-600">合计</span>
-                  <span className="text-lg font-bold text-red-500 tabular-nums whitespace-nowrap">¥{formatCurrency(detailRecord.totalAmount)}</span>
+                  <span className="text-lg font-bold text-red-500 tabular-nums whitespace-nowrap amount-nums">¥{formatCurrency(detailRecord.totalAmount)}</span>
                 </div>
               </div>
             </div>

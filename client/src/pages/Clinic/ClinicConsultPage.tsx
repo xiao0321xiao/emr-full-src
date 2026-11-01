@@ -71,6 +71,7 @@ import {
   TIME_SLOT_LABELS,
   migrateSimpleToFlexible,
   migrateFlexibleToSimple,
+  migrateSpecialtyExamsToAuxiliary,
   type ClinicRecord,
   type DiagnosisItem,
   type PrescriptionItem,
@@ -1061,6 +1062,10 @@ const ClinicConsultPage = () => {
                   );
                 }
               }
+              // 迁移：将旧 customSpecialtyExams 数据合并到辅助检查并清空
+              const specMigrated = migrateSpecialtyExamsToAuxiliary(localRecord);
+              localRecord.physicalExam = specMigrated.physicalExam;
+              localRecord.auxiliaryExam = specMigrated.auxiliaryExam;
               // 缓存到本地，方便后续离线查看
               saveRecord(localRecord);
               setRecord(localRecord);
@@ -3307,11 +3312,11 @@ const ClinicConsultPage = () => {
                      ))}
                    </div>
                  )}
-                 <div className="flex items-center gap-1.5 flex-wrap">
+                 <div className="flex items-center gap-2">
                    <select
                      value={specialtyDepartment}
                      onChange={(e) => setSpecialtyDepartment(e.target.value)}
-                     className={`${inputClass} text-xs w-24 flex-shrink-0`}
+                     className={`${inputClass} text-xs flex-1 min-w-[80px] max-w-[140px]`}
                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
                    >
                      {SPECIALTY_DEPARTMENTS.map((dept: string) => (
@@ -3321,7 +3326,7 @@ const ClinicConsultPage = () => {
                    <button
                      type="button"
                      onClick={addSpecialtyExam}
-                     className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0"
+                     className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap"
                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
                    >
                      + 添加专科检查

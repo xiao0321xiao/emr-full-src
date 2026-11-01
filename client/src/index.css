@@ -5,6 +5,14 @@
 
 @config "../../tailwind.config.ts";
 
+/* 金额数字：使用系统无衬线字体，确保数字比例正常不变扁 */
+.amount-nums {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
 /* 报告基础样式（与 ReportContent 一致） */
 #report-content {
   font-family: "SimSun", "宋体", "Microsoft YaHei", "Noto Serif SC", "Source Han Serif CN", serif;
