@@ -586,7 +586,8 @@ const ClinicRecordPage = () => {
     pushTextSection('familyHistory', '家　族　史：', record.familyHistory || '', false);
 
     // 体格检查
-    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || []).filter((e) => e.name);
+    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || [])
+      .filter((e) => e.name && (e.result || '').trim() !== '');
     const hasPhysicalExamContent =
       !!vitalSigns
       || neuroPsychItems.length > 0
@@ -636,7 +637,7 @@ const ClinicRecordPage = () => {
                {specialtyExamItems.map((item) => (
                  <div key={item.id} className="pl-16">
                    <p className="whitespace-pre-wrap">
-                     {item.category ? `${item.category}：` : ''}{item.name}：{item.result || '待查'}
+                     {item.name}：{item.result}
                    </p>
                  </div>
                ))}
@@ -1177,12 +1178,12 @@ const ClinicRecordPage = () => {
       : '';
 
     const specialtyExamItems = (record.physicalExam.customSpecialtyExams || [])
-      .filter((e) => e.name);
+      .filter((e) => e.name && (e.result || '').trim() !== '');
     const specialtyExamHtml = specialtyExamItems.length > 0
       ? `<div class="neuro-section">专科检查：</div>
         <div class="neuro-list">${specialtyExamItems.map((item) => `
           <div class="neuro-item">
-            <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
+            <div>${item.name}：${item.result}</div>
           </div>`).join('')}
         </div>`
       : '';
@@ -1224,12 +1225,14 @@ const ClinicRecordPage = () => {
                 const isLast = idx === printDisplayDoctors.length - 1;
                 return `
                   <div class="signature-item">
-                    ${isLast && recordStamped
-                      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
-                      : ''
-                    }
                     <span class="sig-label">医师签名：</span>
-                    <span class="sig-name">${name}</span>
+                    <span class="sig-name-wrap">
+                      ${isLast && recordStamped
+                        ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+                        : ''
+                      }
+                      <span class="sig-name">${name}</span>
+                    </span>
                      ${showSig
                         ? `<span class="sig-image-box">
                                <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
@@ -1642,6 +1645,14 @@ const ClinicRecordPage = () => {
         flex-shrink: 0;
         position: relative;
         z-index: 1;
+        display: inline-block;
+      }
+      .sig-name-wrap {
+        position: relative;
+        height: 36px;
+        line-height: 36px;
+        text-align: center;
+        z-index: 2;
       }
        .sig-image-box {
          display: flex;
