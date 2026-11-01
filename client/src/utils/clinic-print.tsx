@@ -19,6 +19,8 @@ import type {
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
+import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
+import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
@@ -47,19 +49,23 @@ const getDiseaseName = (item: {
   episodeType?: string;
 }): string => {
   const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-  let icd = item.icd10;
-  if (!icd) {
+  let icd10 = item.icd10;
+  if (!icd10) {
+    icd10 = getDiagnosisIcd10(item.diseaseKey);
+  }
+  if (!icd10) {
     const fallback = lookupFallbackIcd(item.customName || item.displayName || getDiagnosisDisplayName(item.diseaseKey));
-    if (fallback) icd = fallback;
+    if (fallback) icd10 = fallback;
+  }
+  let icd11: string | undefined;
+  if (item.diseaseKey?.startsWith('icd11:')) {
+    icd11 = item.subtype || item.diseaseKey.slice(6);
+  } else {
+    icd11 = getDiagnosisIcd11(item.diseaseKey) || getGeneralDiagnosis(item.diseaseKey)?.icd11;
   }
   const parts: string[] = [];
-  if (icd) {
-    parts.push(`ICD-10：${icd}`);
-  }
-  if (item.diseaseKey?.startsWith('icd11:')) {
-    const icd11Code = item.subtype || item.diseaseKey.slice(6);
-    parts.push(`ICD-11：${icd11Code}`);
-  }
+  if (icd10) parts.push(`ICD-10：${icd10}`);
+  if (icd11) parts.push(`ICD-11：${icd11}`);
   if (parts.length > 0) {
     return `${base}（${parts.join('；')}）`;
   }

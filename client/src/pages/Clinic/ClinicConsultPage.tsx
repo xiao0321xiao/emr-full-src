@@ -3265,14 +3265,14 @@ const ClinicConsultPage = () => {
                        <label className="text-xs text-[#718096] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                          补充说明：
                        </label>
-                       <input
-                         type="text"
+                       <textarea
+                         rows={1}
                          value={record.physicalExam[`${item.field}Notes` as PhysicalExamStringField]}
                          onChange={(e) =>
                            updatePhysicalExam(`${item.field}Notes` as PhysicalExamStringField, e.target.value)
                          }
                          placeholder="补充说明..."
-                         className={`${inputClass} flex-1 text-xs`}
+                         className={`${textareaClass} flex-1 text-xs`}
                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
                        />
                      </div>
@@ -3291,12 +3291,12 @@ const ClinicConsultPage = () => {
                          <span className="text-xs text-[#2d3748] flex-shrink-0 whitespace-nowrap" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                            {item.name}：
                          </span>
-                         <input
-                           type="text"
+                         <textarea
+                           rows={1}
                            value={item.result}
                            onChange={(e) => updateCustomSpecialtyExam(item.id, { result: e.target.value })}
                            placeholder="请输入专科检查内容/结果"
-                           className={`${inputClass} text-xs flex-1 min-w-[120px]`}
+                           className={`${textareaClass} text-xs flex-1 min-w-[120px]`}
                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
                          />
                          <button

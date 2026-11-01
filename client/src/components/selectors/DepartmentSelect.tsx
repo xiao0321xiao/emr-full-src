@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
+import {
+  EXTRA_DEPARTMENTS,
+  mergeWithExtraDepts,
+  DEPT_ALIAS_GROUPS,
+} from '@client/src/data/departments-extra';
 import { listDepartments } from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisDepartment } from '@shared/api.interface';
@@ -84,7 +88,7 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
   );
 
   // 确保选中项始终在 items 列表中，避免回显原始 ID
-  const items = useMemo(() => {
+  const baseItemsWithSelected = useMemo(() => {
     const valArr = multiple
       ? (value as string[])
       : value ? [value as string] : [];
@@ -104,6 +108,31 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     return [...itemsWithCustom, ...missingItems];
   }, [itemsWithCustom, value, multiple, departments, serverDepts]);
 
+  // 别名搜索扩展：关键词命中别名组中任一成员，则整组科室都加入结果
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const items = useMemo(() => {
+    const kw = searchKeyword.trim().toLowerCase();
+    if (!kw) return baseItemsWithSelected;
+
+    // 1. 常规名称匹配
+    const nameMatched = baseItemsWithSelected.filter((d) =>
+      d.name.toLowerCase().includes(kw),
+    );
+    const matchedNames = new Set(nameMatched.map((d) => d.name));
+
+    // 2. 别名组扩展：检查哪些别名组被关键词命中
+    const expandedNames = new Set<string>(matchedNames);
+    for (const group of DEPT_ALIAS_GROUPS) {
+      const groupHit = group.some((name) => name.toLowerCase().includes(kw));
+      if (groupHit) {
+        for (const name of group) expandedNames.add(name);
+      }
+    }
+
+    // 3. 返回匹配结果（保持 baseItemsWithSelected 的顺序）
+    return baseItemsWithSelected.filter((d) => expandedNames.has(d.name));
+  }, [baseItemsWithSelected, searchKeyword]);
+
   const handleCreate = (keyword: string) => {
     if (onCreate) {
       onCreate(keyword);
@@ -118,8 +147,9 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       setCustomItems((prev) => [...prev, newDept]);
       if (multiple && props.multiple) {
         const currentIds = Array.isArray(props.value) ? props.value : [];
+        // 用全量列表而非过滤后的列表，避免搜索期间已选项丢失
         props.onChange([
-          ...items.filter((d) => currentIds.includes(d.id)),
+          ...baseItemsWithSelected.filter((d) => currentIds.includes(d.id)),
           newDept,
         ]);
       } else {
@@ -147,6 +177,8 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
+      disableClientFilter
+      onSearch={setSearchKeyword}
       width={width}
       disabled={disabled || loading}
       multiple={multiple}

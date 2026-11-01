@@ -14,7 +14,8 @@ import { diseases } from '@client/src/data/encyclopedia';
 import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, getDiagnosisIcd11, getDiagnosisWithIcdDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
+import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -162,44 +163,28 @@ const formatPrintTime = (): string => {
   return `${y}-${m}-${d} ${h}:${min}:${s}`;
 };
 
-const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean; icd10?: string }): string => {
-  let base = '';
-  let icd: string | undefined;
-  if ('customName' in item && item.customName) {
-    base = item.customName;
-    icd = (item as { customIcd10?: string; icd10?: string }).customIcd10 ?? (item as { icd10?: string }).icd10;
-    if (!icd) {
-      const fallback = lookupFallbackIcd(item.customName);
-      if (fallback) icd = fallback;
-    }
-  } else if ('displayName' in item && (item as { displayName?: string }).displayName) {
-    base = (item as { displayName: string }).displayName;
-    icd = (item as { icd10?: string }).icd10;
-    if (!icd) {
-      const fallback = lookupFallbackIcd(base);
-      if (fallback) icd = fallback;
-    }
+const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean; icd10?: string; customIcd10?: string; subtype?: string }): string => {
+  const diagItem = item as DiagnosisItem;
+  const baseDisplay = getDiagnosisDisplay(diagItem);
+  let icd10 = diagItem.customIcd10;
+  if (!icd10) icd10 = getDiagnosisItemIcd10(diagItem);
+  if (!icd10 && diagItem.customName) {
+    const fallback = lookupFallbackIcd(diagItem.customName);
+    if (fallback) icd10 = fallback;
+  }
+  let icd11: string | undefined;
+  if (diagItem.diseaseKey?.startsWith('icd11:')) {
+    icd11 = diagItem.subtype || diagItem.diseaseKey.slice(6);
   } else {
-    const d = diseases[item.diseaseKey];
-    const baseName = d?.icdDiagnosisName || d?.name;
-    base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
-    icd = getDiagnosisItemIcd10(item as DiagnosisItem);
+    icd11 = getDiagnosisIcd11(diagItem.diseaseKey) ?? getGeneralDiagnosis(diagItem.diseaseKey)?.icd11;
   }
   const parts: string[] = [];
-  if (icd) {
-    parts.push(`ICD-10：${icd}`);
-  }
-  if (item.diseaseKey?.startsWith('icd11:')) {
-    const icd11Code = (item as DiagnosisItem).subtype || item.diseaseKey.slice(6);
-    parts.push(`ICD-11：${icd11Code}`);
-  }
-  if (parts.length > 0) {
-    base = `${base}（${parts.join('；')}）`;
-  }
-  if (item.isSuspected) {
-    return base + '？';
-  }
-  return base;
+  if (icd10) parts.push(`ICD-10：${icd10}`);
+  if (icd11) parts.push(`ICD-11：${icd11}`);
+  let result = baseDisplay;
+  if (parts.length > 0) result = `${baseDisplay}（${parts.join('；')}）`;
+  if (item.isSuspected) result += '？';
+  return result;
 };
 
 const ClinicRecordPage = () => {

@@ -19,6 +19,7 @@ import {
   type DrugSpecItem,
 } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
+import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
@@ -818,7 +819,7 @@ export default function OrdersPage() {
                    {patient.currentDeptName || '—'} · {patient.bedNo ? `${patient.bedNo}床` : '未分床'}
                  </div>
                  {patient.diagnosis && (
-                   <div className="text-xs text-slate-400 mt-1 truncate">{patient.diagnosis}</div>
+                   <div className="text-xs text-slate-400 mt-1 truncate" title={enrichDiagnosisText(patient.diagnosis)}>{enrichDiagnosisText(patient.diagnosis)}</div>
                  )}
                  {patient.allergyHistory && (
                    <div className="text-xs text-red-600 mt-1 font-medium">

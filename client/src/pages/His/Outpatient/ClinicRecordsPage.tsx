@@ -56,7 +56,7 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
@@ -103,6 +103,8 @@ import type {
   } from '@shared/api.interface';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+
 const PAGE_SIZE = 10;
 
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
@@ -126,17 +128,12 @@ function removeLocalRecordsByIds(ids: string[]): void {
   }
 }
 
-const DEPARTMENT_OPTIONS = [
-  { value: '', label: '全部科室' },
-  { value: '精神科', label: '精神科' },
-  { value: '心理科', label: '心理科' },
-  { value: '儿童精神科', label: '儿童精神科' },
-  { value: '内科', label: '内科' },
-  { value: '外科', label: '外科' },
-  { value: '儿科', label: '儿科' },
-  { value: '妇科', label: '妇科' },
-  { value: '皮肤科', label: '皮肤科' },
-  { value: '全科医学科', label: '全科医学科' },
+// 科室筛选选项（统一科室源：临床科室 + 全部）
+const DEPARTMENT_OPTIONS: { name: string }[] = [
+  { name: '全部科室' },
+  ...EXTRA_DEPARTMENTS
+    .filter((d) => d.deptType === 'clinical')
+    .map((d) => ({ name: d.name })),
 ];
 
 // 药物用法选项
@@ -251,7 +248,7 @@ const formatDate = (dateStr: string): string => {
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
     return record.diagnoses
-    .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
+    .map((d) => getDiagnosisWithIcdDisplay(d))
     .filter(Boolean)
     .join('、');
 };
@@ -1333,7 +1330,7 @@ export default function ClinicRecordsPage() {
     if (!detailRecord?.diagnoses?.length) return '-';
     return detailRecord.diagnoses.map((d, i) => (
       <Badge key={i} variant="secondary" className="mr-1 mb-1">
-        {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
+        {getDiagnosisWithIcdDisplay(d)}
       </Badge>
     ));
   };
@@ -1620,18 +1617,20 @@ export default function ClinicRecordsPage() {
               />
             </div>
           </div>
-          <Select value={department} onValueChange={handleDepartmentChange}>
-            <SelectTrigger className="w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DEPARTMENT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SearchableSelect<{ name: string }>
+            items={DEPARTMENT_OPTIONS}
+            value={department === '' ? '全部科室' : department}
+            onChange={(item) => {
+              const name = (item as { name: string }).name;
+              handleDepartmentChange(name === '全部科室' ? '' : name);
+            }}
+            searchKeys={['name']}
+            labelKey="name"
+            valueKey="name"
+            placeholder="全部科室"
+            allowCreate={false}
+            width="160px"
+          />
           <Button onClick={handleSearch}>
             <Search className="w-4 h-4 mr-2" />
             搜索
@@ -2210,7 +2209,7 @@ export default function ClinicRecordsPage() {
                          ) : (
                            (editForm.diagnoses || []).map((d: ClinicDiagnosisItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
+                               {getDiagnosisWithIcdDisplay(d)}
                                <button
                                  type="button"
                                  className="ml-1 text-slate-400 hover:text-slate-600"

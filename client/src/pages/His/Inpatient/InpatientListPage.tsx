@@ -41,6 +41,7 @@ import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSelect, DepartmentSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
+import { enrichDiagnosisText } from '@client/src/data/icd-search';
 
 const getGenderDisplay = (g: string | undefined): string => {
   const map: Record<string, string> = {
@@ -509,7 +510,7 @@ export default function InpatientListPage() {
                       <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
                        <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
-                         {ip.diagnosis || '-'}
+                         {ip.diagnosis ? enrichDiagnosisText(ip.diagnosis) : '-'}
                        </td>
                       <td className="py-3 px-3 text-slate-600 flex items-center gap-1">
                         <CalendarDays className="w-3 h-3" />
@@ -689,7 +690,7 @@ export default function InpatientListPage() {
                       )}
                     </div>
                     <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                      {detailPatient.diagnosis || '暂无诊断信息'}
+                      {detailPatient.diagnosis ? enrichDiagnosisText(detailPatient.diagnosis) : '暂无诊断信息'}
                     </div>
                   </div>
 

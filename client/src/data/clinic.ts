@@ -568,13 +568,16 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
   return results;
 }
 
-export function getDiagnosisWithIcdDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
-  const baseDisplay = getDiagnosisDisplay(item, diseaseNameFallback);
-  const icd10 = item.customIcd10
+export function getDiagnosisWithIcdDisplay(item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; customIcd10?: string; icd10?: string; icd11?: string; subtype?: string; isSuspected?: boolean }, diseaseNameFallback?: string): string {
+  const baseDisplay = getDiagnosisDisplay(item as DiagnosisItem, diseaseNameFallback);
+  const icd10 = (item as { icd10?: string }).icd10
+    ?? item.customIcd10
     ?? getDiagnosisIcd10(item.diseaseKey)
     ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
   let icd11: string | undefined;
-  if (item.diseaseKey.startsWith('icd11:')) {
+  if ('icd11' in item && (item as { icd11?: string }).icd11) {
+    icd11 = (item as { icd11: string }).icd11;
+  } else if (item.diseaseKey.startsWith('icd11:')) {
     icd11 = item.subtype || item.diseaseKey.slice(6);
   } else {
     icd11 = getDiagnosisIcd11(item.diseaseKey) ?? getGeneralDiagnosis(item.diseaseKey)?.icd11;

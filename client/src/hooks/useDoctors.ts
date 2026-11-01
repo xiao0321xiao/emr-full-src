@@ -1,21 +1,42 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { listUsers } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
+
+// ========== 近义科室分组（互通）==========
+// 同一组内的科室视为等价：传入任意别名，返回该组全部医生
+// 数据源：统一科室源 DEPT_ALIAS_GROUPS（departments-extra.ts）
+export { DEPT_ALIAS_GROUPS as DEPT_SYNONYM_GROUPS };
+
+const DEPT_SYNONYM_MAP: Map<string, string[]> = (() => {
+  const map = new Map<string, string[]>();
+  for (const group of DEPT_ALIAS_GROUPS) {
+    for (const name of group) {
+      map.set(name, group);
+    }
+  }
+  return map;
+})();
+
+/** 获取某科室的全部近义科室名（含自身）；不在分组中则返回仅含自身的数组 */
+export function getDeptSynonyms(department: string): string[] {
+  return DEPT_SYNONYM_MAP.get(department) ?? [department];
+}
 
 // ========== 科室 → 擅长方向映射 ==========
 const DEPT_SPECIALTY_MAP: Array<[RegExp, string[]]> = [
-  [/(精神心理科|精神科|临床心理科|心身医学科|心理科|精神卫生中心)/, [
+  [/(精神心理科|精神科|临床心理科|心身医学科|心理科|精神卫生中心|儿童精神科)/, [
     '精神分裂症', '抑郁症', '焦虑症', '双相情感障碍', '失眠障碍',
     '青少年心理', '认知行为治疗', '强迫症', '创伤后应激障碍', '老年精神障碍',
   ]],
   [/泌尿外科/, ['前列腺疾病', '性功能障碍', '包皮手术', '泌尿系结石', '男性不育', '泌尿外科微创手术']],
-  [/心血管内科/, ['高血压', '冠心病', '心律失常', '心力衰竭', '心肌病', '心脏介入治疗']],
-  [/消化内科/, ['胃炎', '胃溃疡', '肠易激综合征', '肝硬化', '胰腺炎', '消化道出血', '胃肠镜诊疗']],
-  [/呼吸内科/, ['肺炎', '哮喘', '慢性阻塞性肺疾病', '肺结核', '肺部感染', '呼吸衰竭']],
-  [/内分泌科/, ['糖尿病', '甲状腺疾病', '肥胖症', '骨质疏松', '垂体疾病', '肾上腺疾病']],
-  [/神经内科/, ['脑卒中', '帕金森病', '癫痫', '头痛眩晕', '周围神经病变', '痴呆']],
+  [/(心血管内科|心内科)/, ['高血压', '冠心病', '心律失常', '心力衰竭', '心肌病', '心脏介入治疗']],
+  [/(消化内科|消化科)/, ['胃炎', '胃溃疡', '肠易激综合征', '肝硬化', '胰腺炎', '消化道出血', '胃肠镜诊疗']],
+  [/(呼吸内科|呼吸科)/, ['肺炎', '哮喘', '慢性阻塞性肺疾病', '肺结核', '肺部感染', '呼吸衰竭']],
+  [/(内分泌科|内分泌与代谢科)/, ['糖尿病', '甲状腺疾病', '肥胖症', '骨质疏松', '垂体疾病', '肾上腺疾病']],
+  [/(神经内科|神经科|神经病学)/, ['脑卒中', '帕金森病', '癫痫', '头痛眩晕', '周围神经病变', '痴呆']],
   [/普外科/, ['阑尾炎', '疝气', '胆囊疾病', '甲状腺手术', '乳腺疾病', '胃肠肿瘤']],
   [/妇产科/, ['妇科炎症', '月经不调', '不孕症', '孕期保健', '产科并发症', '妇科肿瘤']],
   [/儿科/, ['小儿呼吸道感染', '小儿消化系统疾病', '儿童保健', '新生儿疾病', '小儿过敏']],
@@ -182,7 +203,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
   };
 }
 
-export function useDoctors() {
+export function useDoctors(department?: string) {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -223,10 +244,23 @@ export function useDoctors() {
     );
   };
 
-  const defaultDoctor = doctors.find((d) => d.hasSignature) || doctors[0];
+  // 按科室筛选（近义科室互通）
+  const filteredDoctors = useMemo(() => {
+    if (!department) return doctors;
+    const synonyms = getDeptSynonyms(department);
+    const synSet = new Set(synonyms);
+    return doctors.filter((d: Doctor) => {
+      const deptList = d.departments && d.departments.length > 0
+        ? d.departments
+        : [d.department];
+      return deptList.some((deptName: string) => synSet.has(deptName));
+    });
+  }, [doctors, department]);
+
+  const defaultDoctor = filteredDoctors.find((d) => d.hasSignature) || filteredDoctors[0];
 
   return {
-    doctors,
+    doctors: filteredDoctors,
     loading,
     addDoctor,
     removeDoctor,

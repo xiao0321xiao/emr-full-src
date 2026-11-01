@@ -55,7 +55,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
-import { getDiagnosisDisplayName, stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
+import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
@@ -523,7 +524,7 @@ export default function AdmissionPage() {
     setPatientAge(record.age || '');
     if (record.diagnoses && record.diagnoses.length > 0) {
       const diagText = record.diagnoses
-        .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
+        .map((d) => getDiagnosisWithIcdDisplay(d))
         .join('、');
       setDiagnosis(normalizeDiagnosisToList(diagText));
     }
@@ -574,7 +575,7 @@ export default function AdmissionPage() {
       department: r.department || '',
       bedNo: '',
       patientType: '门诊' as const,
-      diagnosis: r.diagnoses?.map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName)).join('、') || '',
+      diagnosis: r.diagnoses?.map((d) => getDiagnosisWithIcdDisplay(d)).join('、') || '',
     }));
     // 加入转住院待入院患者
     const fromTransfers = pendingTransfers.map((r) => ({

@@ -10,7 +10,7 @@ import { Illust_adl, Illust_tess, Illust_psqi, Illust_isi, Illust_bss, Illust_ss
 import { Illust_eq, Illust_gaf, Illust_sdss, Illust_sf36, Illust_sf36_full, Illust_whoqol_bref, Illust_ssrs, Illust_lsr, Illust_gwb, Illust_fes } from './batch-social';
 import { Illust_relationship, Illust_marriagequality, Illust_attachment, Illust_lovetriangle, Illust_mat, Illust_ecr, Illust_las } from './batch-marriage';
 import { Illust_ias, Illust_ucla, Illust_its, Illust_shyness, Illust_iss, Illust_sad, Illust_ics } from './batch-interpersonal';
-import { Illust_kinsey, Illust_sexualsatisfaction, Illust_bsri, Illust_sexualattitude, Illust_fsfi, Illust_malesexualconfidence } from './batch-sexual';
+import { Illust_kinsey, Illust_sexualsatisfaction, Illust_bsri, Illust_sexualattitude, Illust_fsfi, Illust_malesexualconfidence, Illust_sps, Illust_sast, Illust_csbs, Illust_dsfi, Illust_gidyq, Illust_iief5, Illust_sf_brief } from './batch-sexual';
 import { Illust_mbi, Illust_workstress, Illust_holland, Illust_jobsatisfaction, Illust_turnoverintention, Illust_organizationalcommitment, Illust_pcq24 } from './batch-career';
 import { Illust_parentchild, Illust_parentingstyle, Illust_fad, Illust_sei as Illust_sei_p, Illust_ippa as Illust_ippa_p } from './batch-parenting';
 import { Image } from '@client/src/components/ui/image';
@@ -128,6 +128,13 @@ const scaleIllustrations: Record<string, React.FC> = {
   sexualattitude: Illust_sexualattitude,
   fsfi: Illust_fsfi,
   malesexualconfidence: Illust_malesexualconfidence,
+  sps: Illust_sps,
+  sast_20: Illust_sast,
+  csbs_18: Illust_csbs,
+  dsfi_15: Illust_dsfi,
+  gidyq_20: Illust_gidyq,
+  iief_5: Illust_iief5,
+  sf_brief: Illust_sf_brief,
   mbi: Illust_mbi,
   workstress: Illust_workstress,
   holland: Illust_holland,

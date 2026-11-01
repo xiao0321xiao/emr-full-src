@@ -28,6 +28,7 @@ import {
   batchDeleteRecords as batchDeleteLocalRecords,
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
+  getDiagnosisWithIcdDisplay,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
@@ -274,7 +275,7 @@ const ClinicListPage = () => {
 
     const diagnosesText = record.diagnoses?.length
       ? record.diagnoses.map((d, i) => {
-          const name = getDiagnosisDisplayName(d.diseaseKey, d.displayName);
+          const name = getDiagnosisWithIcdDisplay(d);
           return `${i + 1}. ${name}`;
         }).join('<br/>')
       : '无';
@@ -547,7 +548,7 @@ const ClinicListPage = () => {
       return '未填写诊断';
     }
     const first = record.diagnoses[0];
-    return getDiagnosisDisplayName(first.diseaseKey, first.displayName);
+    return getDiagnosisWithIcdDisplay(first);
   };
 
   // 同步选中的本地病历到后台（一键上传选中）

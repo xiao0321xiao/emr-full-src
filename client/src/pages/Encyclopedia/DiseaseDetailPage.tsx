@@ -2,6 +2,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import { diseases, diseaseCategories } from '@client/src/data/encyclopedia';
 import { getIcd10 } from '@client/src/data/diagnosis-combo';
+import { getDiagnosisIcd11 } from '@client/src/data/clinic';
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -190,9 +191,9 @@ const DiseaseDetailPage = () => {
                   ICD-10: {disease.icd10 || getIcd10(disease.key)}
                 </span>
               )}
-              {disease.icd11 && (
+              {(disease.icd11 || getDiagnosisIcd11(disease.key)) && (
                 <span className="inline-flex items-center px-2.5 py-1 text-xs border border-[#e2e8f0] bg-[#f7fafc] text-[#4a5568] rounded-sm">
-                  ICD-11: {disease.icd11}
+                  ICD-11: {disease.icd11 || getDiagnosisIcd11(disease.key)}
                 </span>
               )}
               {disease.dsm5 && (
