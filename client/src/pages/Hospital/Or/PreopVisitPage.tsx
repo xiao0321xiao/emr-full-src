@@ -216,28 +216,30 @@ export default function PreopVisitPage() {
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewContainerRef = useRef<HTMLDivElement>(null);
+  const viewPreviewRef = useRef<HTMLDivElement>(null);
 
   // A4预览自动等比缩放
   useEffect(() => {
-    if (!showAddDialog && !showEditDialog) return;
-    const paper = previewRef.current;
-    const container = containerRef.current;
+    if (!showAddDialog && !showEditDialog && !showViewDialog) return;
+    const paper = showViewDialog ? viewPreviewRef.current : previewRef.current;
+    const container = showViewDialog ? viewContainerRef.current : containerRef.current;
     if (!paper || !container) return;
 
     const fitScale = () => {
-      const containerH = container.clientHeight - 32;
-      const containerW = container.clientWidth - 32;
+      const containerH = container.clientHeight - 16;
+      const containerW = container.clientWidth - 16;
       const paperW = 210 * 3.78;
       const paperH = 297 * 3.78;
       const scale = Math.min(containerW / paperW, containerH / paperH, 1);
       paper.style.transform = `scale(${scale})`;
-      paper.style.transformOrigin = 'top center';
+      paper.style.transformOrigin = 'center center';
     };
 
     fitScale();
     window.addEventListener('resize', fitScale);
     return () => window.removeEventListener('resize', fitScale);
-  }, [showAddDialog, showEditDialog, formData]);
+  }, [showAddDialog, showEditDialog, showViewDialog, formData, viewFormData]);
 
   useEffect(() => {
     if (!showAddDialog && !showEditDialog) return;
@@ -1101,7 +1103,7 @@ export default function PreopVisitPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
                 ref={previewRef}
                 style={{
@@ -1131,16 +1133,16 @@ export default function PreopVisitPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看弹窗 - 左侧编辑 + 右侧A4实时预览 */}
+      {/* 查看弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
           </DialogHeader>
           {viewItem && (
-            <div className="grid grid-cols-[380px_1fr] gap-0 h-[calc(92vh-120px)]">
-              {/* 左侧编辑表单 */}
-              <div className="overflow-y-auto border-r border-slate-200 px-4 py-3 space-y-4 bg-slate-50">
+            <div className="grid grid-cols-[1fr_380px] gap-0 flex-1 min-h-0">
+              {/* 右侧编辑表单 */}
+              <div className="overflow-y-auto border-l border-slate-200 px-4 py-3 space-y-4 bg-slate-50 order-2">
                 {/* 患者基本信息（只读） */}
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">患者基本信息</div>
@@ -1319,8 +1321,9 @@ export default function PreopVisitPage() {
               </div>
 
               {/* 右侧A4实时预览 */}
-              <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div ref={viewContainerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center order-1">
                 <div
+                  ref={viewPreviewRef}
                   id="preop-visit-print-area"
                   style={{
                     width: '210mm',
@@ -1328,6 +1331,7 @@ export default function PreopVisitPage() {
                     boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                     flexShrink: 0,
                     background: '#fff',
+                    transformOrigin: 'center center',
                   }}
                 >
                   <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
@@ -1335,7 +1339,7 @@ export default function PreopVisitPage() {
               </div>
             </div>
           )}
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0 justify-end">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
@@ -1358,7 +1362,7 @@ export default function PreopVisitPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
                 ref={previewRef}
                 style={{

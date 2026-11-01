@@ -164,7 +164,7 @@ export default function SurgeryRequestPage() {
       const paperH = 297 * 3.78;
       const scale = Math.min(containerW / paperW, containerH / paperH, 1);
       paper.style.transform = `scale(${scale})`;
-      paper.style.transformOrigin = 'top center';
+      paper.style.transformOrigin = 'center center';
     };
 
     fitScale();
@@ -906,7 +906,7 @@ export default function SurgeryRequestPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
                 ref={previewRef}
                 style={{
@@ -915,7 +915,7 @@ export default function SurgeryRequestPage() {
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
-                  transformOrigin: 'top center',
+                  transformOrigin: 'center center',
                 }}
                 className="a4-preview-paper"
               >
@@ -937,7 +937,7 @@ export default function SurgeryRequestPage() {
                     diagnosis: formData.diagnosis,
                     directorSignName: '',
                     anesthesiologistSignName: '',
-                    createdAt: '',
+                    createdAt: new Date().toISOString().split('T')[0],
                   }}
                 />
               </div>
@@ -1056,7 +1056,7 @@ export default function SurgeryRequestPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
                 ref={previewRef}
                 style={{
@@ -1065,7 +1065,7 @@ export default function SurgeryRequestPage() {
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
-                  transformOrigin: 'top center',
+                  transformOrigin: 'center center',
                 }}
                 className="a4-preview-paper"
               >
