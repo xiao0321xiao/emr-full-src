@@ -169,6 +169,14 @@ export function getSurgeryIcd10PcsStatus(): {
   };
 }
 
+export function getIcd9Data(): SurgeryEntry[] {
+  return cachedIcd9 ?? [];
+}
+
+export function getIcd10PcsData(): SurgeryEntry[] {
+  return cachedIcd10Pcs ?? [];
+}
+
 interface SearchOptions {
   limit?: number;
   system?: 'ICD-9-CM-3' | 'ICD-10-PCS' | 'all';

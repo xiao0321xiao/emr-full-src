@@ -63,8 +63,6 @@ import {
   extractScaleKeysFromText,
   decodeAuxExamScalesFromText,
   encodeAuxExamScalesIntoText,
-  PSYCHOLOGICAL_ASSESSMENT_SCALES,
-  PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
   cleanPendingMarkers,
   normalizeAuxExamText,
@@ -74,6 +72,7 @@ import {
   type TreatmentPlanType,
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
+import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { TREATMENT_ITEMS, type TreatmentItem } from '@client/src/data/treatment-items';
 
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
@@ -216,7 +215,44 @@ const NURSING_EXAM_ITEMS: ExamItem[] = [
     .map(treatmentItemToExamItem),
 ];
 
-// 心理测评量表（ExamItem 格式）
+// 量表分类 key → 显示名映射
+const SCALE_CATEGORY_NAME_MAP_CLINIC: Record<string, string> = SCALE_CATEGORIES.reduce(
+  (acc, c) => ({ ...acc, [c.key]: c.name }),
+  {} as Record<string, string>
+);
+
+// 按 key 快速查找量表（全量 252 个）
+const SCALE_BY_KEY: Record<string, typeof SCALE_LIST_FOR_EXAM[number]> = SCALE_LIST_FOR_EXAM.reduce(
+  (acc, s) => {
+    acc[s.key.toLowerCase()] = s;
+    return acc;
+  },
+  {} as Record<string, typeof SCALE_LIST_FOR_EXAM[number]>,
+);
+
+// 将任意格式的量表 key 规范化为 SCALE_LIST_FOR_EXAM 中的标准 key
+// 兼容旧版 PSYCHOLOGICAL_ASSESSMENT_SCALES 的 key（如 "SDS"、"SCL-90"、"IQ测验"）
+function normalizeScaleKey(rawKey: string): string {
+  if (!rawKey) return rawKey;
+  // 1. 精确匹配（大小写不敏感）
+  const exact = SCALE_BY_KEY[rawKey.toLowerCase()];
+  if (exact) return exact.key;
+  // 2. 规范化后匹配（去符号、去空格）
+  const norm = rawKey.toLowerCase().replace(/[-_\s()（）]/g, '');
+  const byNorm = SCALE_LIST_FOR_EXAM.find(
+    (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === norm,
+  );
+  if (byNorm) return byNorm.key;
+  // 3. 按名称模糊匹配
+  const byName = SCALE_LIST_FOR_EXAM.find(
+    (s) => s.name === rawKey || s.name.includes(rawKey) || rawKey.includes(s.name),
+  );
+  if (byName) return byName.key;
+  // 4. 兜底：规范化后的 key 用作标识（新增量表可能尚未收录）
+  return rawKey;
+}
+
+// 心理测评量表（ExamItem 格式）—— 基于全量 SCALE_LIST_FOR_EXAM（252 个）
 const ASSESSMENT_EXAM_ITEMS: ExamItem[] = [
   {
     id: 'category-header-assessment',
@@ -227,16 +263,18 @@ const ASSESSMENT_EXAM_ITEMS: ExamItem[] = [
     price: 0,
     unit: '项',
     subCategory: '',
+    aliases: [],
   },
-  ...PSYCHOLOGICAL_ASSESSMENT_SCALES.map((s) => ({
-  id: `scale:${s.key}`,
-  name: s.name,
-  code: s.englishAbbr || s.key,
-  category: '心理测评',
-  type: 'lab' as const,
-  price: 0,
-  unit: '项',
-  subCategory: s.category,
+  ...SCALE_LIST_FOR_EXAM.map((s) => ({
+    id: `scale:${s.key}`,
+    name: s.name,
+    code: s.key.toUpperCase(),
+    category: '心理测评',
+    type: 'lab' as const,
+    price: s.price ?? 0,
+    unit: '项',
+    subCategory: SCALE_CATEGORY_NAME_MAP_CLINIC[s.category] || '其他',
+    aliases: s.aliases || [],
   })),
 ];
 
@@ -824,17 +862,22 @@ export default function ClinicRecordsPage() {
         };
       }
     }
-    // 心理测评量表
+    // 心理测评量表（全量 SCALE_LIST_FOR_EXAM，252 个）
     if (itemKey.startsWith('scale-')) {
       const scaleKey = itemKey.slice('scale-'.length);
-      const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
-      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
-        (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
-      );
+      const lowerKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+      // 先精确匹配
+      let scaleInfo = SCALE_BY_KEY[scaleKey.toLowerCase()] || SCALE_BY_KEY[lowerKey];
+      // 再模糊匹配
+      if (!scaleInfo) {
+        scaleInfo = SCALE_LIST_FOR_EXAM.find(
+          (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === lowerKey,
+        );
+      }
       if (scaleInfo) {
-        const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
+        const catName = SCALE_CATEGORY_NAME_MAP_CLINIC[scaleInfo.category] || '其他';
         return {
-          categoryName: `心理测评${cat ? `-${cat.name}` : ''}`,
+          categoryName: `心理测评-${catName}`,
           itemName: scaleInfo.name,
           presetResults: [],
         };
@@ -846,14 +889,14 @@ export default function ClinicRecordsPage() {
       // 如果customName是scale-xxx格式，尝试匹配量表库转为中文名
       if (customName.startsWith('scale-')) {
         const scaleKey = customName.slice('scale-'.length);
-        const normKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
-        const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
-          (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === normKey,
+        const lowerKey = scaleKey.toLowerCase().replace(/[-_\s]/g, '');
+        const scaleInfo = SCALE_LIST_FOR_EXAM.find(
+          (s) => s.key.toLowerCase().replace(/[-_\s]/g, '') === lowerKey,
         );
         if (scaleInfo) {
-          const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
+          const catName = SCALE_CATEGORY_NAME_MAP_CLINIC[scaleInfo.category] || '其他';
           return {
-            categoryName: `心理测评${cat ? `-${cat.name}` : ''}`,
+            categoryName: `心理测评-${catName}`,
             itemName: scaleInfo.name,
             presetResults: [],
           };
@@ -2160,7 +2203,8 @@ export default function ClinicRecordsPage() {
                             if (auxExamState) {
                               for (const [k, v] of Object.entries(auxExamState.checked)) {
                                 if (v.checked && k.startsWith('scale-')) {
-                                  checked.add(k.slice('scale-'.length));
+                                  const rawKey = k.slice('scale-'.length);
+                                  checked.add(normalizeScaleKey(rawKey));
                                 }
                               }
                             }
@@ -2725,7 +2769,7 @@ export default function ClinicRecordsPage() {
                               onChange={(items) => {
                                 addTreatmentItemsOfType('assessment', Array.isArray(items) ? items : [items]);
                               }}
-                              searchKeys={['name', 'code', 'subCategory']}
+                              searchKeys={['name', 'code', 'subCategory', 'aliases']}
                               labelKey="name"
                               valueKey="id"
                               placeholder="搜索并添加心理测评量表..."
@@ -3483,7 +3527,7 @@ export default function ClinicRecordsPage() {
              <button
                type="button"
                onClick={() => setScaleDialogCategory('all')}
-               className={`text-xs px-2.5 py-1 rounded transition-colors ${
+               className={`text-xs px-2.5 py-1 rounded transition-colors whitespace-nowrap ${
                  scaleDialogCategory === 'all'
                    ? 'bg-blue-50 text-blue-600 font-medium'
                    : 'text-slate-500 hover:bg-slate-100'
@@ -3491,12 +3535,12 @@ export default function ClinicRecordsPage() {
              >
                全部
              </button>
-             {PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.map((cat) => (
+             {SCALE_CATEGORIES.map((cat) => (
                <button
                  key={cat.key}
                  type="button"
                  onClick={() => setScaleDialogCategory(cat.key)}
-                 className={`text-xs px-2.5 py-1 rounded transition-colors ${
+                 className={`text-xs px-2.5 py-1 rounded transition-colors whitespace-nowrap ${
                    scaleDialogCategory === cat.key
                      ? 'bg-blue-50 text-blue-600 font-medium'
                      : 'text-slate-500 hover:bg-slate-100'
@@ -3521,15 +3565,18 @@ export default function ClinicRecordsPage() {
            {/* 量表列表 */}
            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
              {(() => {
-               const filtered = PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+               const filtered = SCALE_LIST_FOR_EXAM.filter((s) => {
                  if (scaleDialogCategory !== 'all' && s.category !== scaleDialogCategory) return false;
                  if (!scaleDialogKeyword.trim()) return true;
                  const kw = scaleDialogKeyword.toLowerCase();
-                 return (
-                   s.name.toLowerCase().includes(kw) ||
-                   s.englishAbbr.toLowerCase().includes(kw) ||
-                   s.key.toLowerCase().includes(kw)
+                 const nameMatch = s.name.toLowerCase().includes(kw);
+                 const keyMatch = s.key.toLowerCase().includes(kw);
+                 const aliasMatch = (s.aliases || []).some((a) =>
+                   a.toLowerCase().includes(kw),
                  );
+                 const catName = SCALE_CATEGORY_NAME_MAP_CLINIC[s.category] || '';
+                 const catMatch = catName.toLowerCase().includes(kw);
+                 return nameMatch || keyMatch || aliasMatch || catMatch;
                });
                if (filtered.length === 0) {
                  return (
@@ -3540,12 +3587,19 @@ export default function ClinicRecordsPage() {
                }
                return filtered.map((scale) => {
                  const isChecked = scaleDialogChecked.has(scale.key);
+                 const subtitle = (scale.aliases && scale.aliases.length > 0)
+                   ? scale.aliases.slice(0, 3).join('、')
+                   : SCALE_CATEGORY_NAME_MAP_CLINIC[scale.category] || '';
                  return (
                    <div
                      key={scale.key}
                      role="button"
                      tabIndex={0}
-                     className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                     className={`flex items-start gap-3 px-3 py-2.5 text-sm border-l-4 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${
+                       isChecked
+                         ? 'bg-blue-50/60 border-blue-500'
+                         : 'bg-white border-transparent hover:bg-slate-50'
+                     }`}
                      onClick={() => {
                        setScaleDialogChecked((prev) => {
                          const next = new Set(prev);
@@ -3566,13 +3620,25 @@ export default function ClinicRecordsPage() {
                        }
                      }}
                    >
-                     {isChecked ? (
-                       <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
-                     ) : (
-                       <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                     )}
-                     <span className="text-slate-800 flex-1">{scale.name}</span>
-                     <span className="text-xs text-slate-400 flex-shrink-0">{scale.englishAbbr}</span>
+                     <div className="mt-0.5 flex-shrink-0">
+                       {isChecked ? (
+                         <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100" />
+                       ) : (
+                         <Square className="w-4 h-4 text-slate-300" />
+                       )}
+                     </div>
+                     <div className="flex-1 min-w-0">
+                       <div className={`font-medium truncate ${
+                         isChecked ? 'text-slate-900' : 'text-slate-800'
+                       }`}>
+                         {scale.name}
+                       </div>
+                       {subtitle && (
+                         <div className="text-xs text-slate-400 truncate mt-0.5">
+                           {subtitle}
+                         </div>
+                       )}
+                     </div>
                    </div>
                  );
                });

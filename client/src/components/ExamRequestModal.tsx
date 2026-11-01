@@ -36,7 +36,7 @@ import {
   getExamCategories,
   type ExamItem,
 } from '@client/src/data/exam-items';
-import { scales, SCALE_CATEGORIES, type ScaleConfig } from '@client/src/data/scales';
+import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 
 const STORAGE_KEY = 'his_exam_requests';
 const SCALE_CATEGORY_NAME = '心理测评';
@@ -143,18 +143,18 @@ const REFERENCE_RANGES: Record<string, string> = {
   'lab_059': '<0.05 ng/mL',
 };
 
-// 将量表转换为 ExamItem（按 SCALE_CATEGORIES 分 subCategory）
+// 将量表转换为 ExamItem（基于全量 SCALE_LIST_FOR_EXAM，252 个）
 function buildScaleExamItems(): ExamItem[] {
-  return Object.values(scales).map((scale: ScaleConfig) => ({
+  return SCALE_LIST_FOR_EXAM.map((scale) => ({
     id: `scale_${scale.key}`,
     name: scale.name,
     code: scale.key.toUpperCase(),
     category: SCALE_CATEGORY_NAME,
     subCategory: SCALE_CATEGORY_NAME_MAP[scale.category] || '其他',
     type: 'lab' as const,
-    price: 0,
+    price: scale.price ?? 0,
     unit: '项',
-    description: scale.briefIntro,
+    description: scale.aliases?.join('，') || '',
   }));
 }
 
@@ -253,7 +253,7 @@ export function ExamRequestModal({
         (item.subCategory && item.subCategory.toLowerCase().includes(kw)) ||
         (item.description && item.description.toLowerCase().includes(kw))
     );
-    return filtered.slice(0, 100);
+    return filtered.slice(0, 200);
   }, [debouncedScaleSearch, scaleExamItems]);
 
   // 心理测评搜索匹配总数（用于提示，不受截断影响）
@@ -696,11 +696,17 @@ export function ExamRequestModal({
                                 <div className="divide-y divide-slate-100">
                                   {subGroup.items.map((item: ExamItem) => {
                                     const selected = isItemSelected(item.id);
+                                    const isScale = item.category === SCALE_CATEGORY_NAME;
+                                    const subtitle = isScale
+                                      ? item.description
+                                      : item.code;
                                     return (
                                       <div
                                         key={item.id}
-                                        className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
-                                          selected ? 'bg-blue-50/40' : 'bg-white hover:bg-slate-50'
+                                        className={`flex items-center gap-3 px-3 py-2.5 transition-colors border-l-4 ${
+                                          selected
+                                            ? 'bg-blue-50/60 border-blue-500'
+                                            : 'bg-white border-transparent hover:bg-slate-50'
                                         } ${isReadonly ? 'cursor-default' : 'cursor-pointer'}`}
                                         onClick={() => toggleItem(item)}
                                       >
@@ -725,13 +731,13 @@ export function ExamRequestModal({
                                         {/* 项目名称 */}
                                         <div className="flex-1 min-w-0">
                                           <div className={`text-sm font-medium truncate ${
-                                            selected ? 'text-slate-800' : 'text-slate-700'
+                                            selected ? 'text-slate-900' : 'text-slate-700'
                                           }`}>
                                             {item.name}
                                           </div>
-                                          {item.code && (
+                                          {subtitle && (
                                             <div className="text-xs text-slate-400 truncate">
-                                              {item.code}
+                                              {subtitle}
                                             </div>
                                           )}
                                         </div>
