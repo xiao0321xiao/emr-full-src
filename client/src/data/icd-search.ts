@@ -1,7 +1,7 @@
 /**
  * ICD 编码搜索模块
  * - ICD-10：国家医保局国临版（10,635 条叶子编码），fetch 懒加载
- * - ICD-11：MMS 线性化全集（约 16,500 条），fetch 懒加载
+ * - ICD-11：WHO ICD-11 MMS 2026 线性化全集（35,692 条），fetch 懒加载
  * - 支持关键词模糊匹配（中文名称 + 编码），按相关度排序
  * - 按需懒加载，首屏不阻塞
  */
@@ -15,6 +15,7 @@ export interface IcdEntry {
   version: 'ICD-10' | 'ICD-11';
   key: string;
   chapter?: string;
+  py?: string;
 }
 
 let cachedIcd10: IcdEntry[] | null = null;
@@ -53,13 +54,14 @@ export function loadIcd10(): Promise<IcdEntry[]> {
       if (!res.ok) throw new Error(`加载ICD-10数据失败: ${res.status}`);
       return res.json();
     })
-    .then((data: Array<{ code: string; name: string; chapter: string; level: number }>) => {
+    .then((data: Array<{ code: string; name: string; chapter: string; level: number; py?: string }>) => {
       const baseEntries: IcdEntry[] = data.map((item) => ({
         code: item.code,
         name: item.name,
         version: 'ICD-10' as const,
         key: `icd10:${item.code}`,
         chapter: item.chapter,
+        py: item.py,
       }));
       // 合并补充编码，去重（以编码为准）
       const codeSet = new Set(baseEntries.map((e) => e.code));
@@ -430,7 +432,7 @@ export function loadIcd11(): Promise<IcdEntry[]> {
   if (cachedIcd11) return Promise.resolve(cachedIcd11);
   if (icd11LoadingPromise) return icd11LoadingPromise;
 
-  icd11LoadingPromise = fetch(`${getBaseUrl()}data/icd11-mms.json`)
+  icd11LoadingPromise = fetch(`${getBaseUrl()}data/icd11-mms-zh.json`)
     .then((res) => {
       if (!res.ok) throw new Error(`加载ICD-11数据失败: ${res.status}`);
       return res.json();
@@ -506,16 +508,17 @@ interface SearchOptions {
 
 /**
  * 模糊搜索 ICD 条目
- * 相关度排序：编码精确匹配 > 别名匹配 > 名称精确包含 > 名称模糊匹配 > 编码前缀匹配
+ * 相关度排序：编码精确匹配 > 别名匹配 > 名称精确包含 > 拼音首字母匹配 > 编码前缀匹配 > 名称模糊匹配 > 编码包含匹配
  * 
- * 注意：ICD-10 为懒加载，首次调用时若数据尚未加载完成，会触发加载并返回空数组。
- * 建议在组件 mount 时调用 loadIcd10() 预加载。
+ * 注意：ICD-10 和 ICD-11 均为懒加载，首次调用时若数据尚未加载完成，会触发加载并返回部分结果。
+ * 建议在组件 mount 时调用 loadIcd10() / loadIcd11() 预加载。
  */
 export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntry[] {
   const { limit = 50, version = 'all' } = options;
   if (!keyword || !keyword.trim()) return [];
 
   const kw = keyword.trim().toLowerCase();
+  const isPureLetters = /^[a-zA-Z]+$/.test(kw);
   
   let icd10Entries: IcdEntry[] = [];
   let icd11Entries: IcdEntry[] = [];
@@ -561,18 +564,25 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
     else if (codeLower.startsWith(kwLower)) {
       score = 500 - codeLower.length;
     }
-    // 编码包含匹配
-    else if (codeLower.includes(kwLower)) {
-      score = 300 - codeLower.length;
-    }
     // 名称完整包含关键词
     else if (nameLower.includes(kwLower)) {
-      // 关键词在名称开头加分
       const idx = nameLower.indexOf(kwLower);
-      score = idx === 0 ? 200 : 150 - idx * 0.5;
+      score = idx === 0 ? 400 : 300 - idx * 0.5;
+    }
+    // 拼音首字母匹配（纯字母关键词时）
+    else if (isPureLetters && entry.py && entry.py.startsWith(kwLower)) {
+      score = 250 - entry.py.length * 0.1;
+    }
+    // 拼音包含匹配（纯字母关键词时）
+    else if (isPureLetters && entry.py && entry.py.includes(kwLower)) {
+      score = 180 - entry.py.length * 0.1;
+    }
+    // 编码包含匹配（比名称模糊优先级高，因为编码精确）
+    else if (codeLower.includes(kwLower)) {
+      score = 150 - codeLower.length;
     }
     // 名称逐字模糊匹配（所有字符按顺序出现）
-    else {
+    else if (!isPureLetters) {
       let pos = -1;
       let matched = true;
       let stepSum = 0;

@@ -10,7 +10,7 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { searchIcd, loadIcd10 } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, lookupIcd10ByName, lookupIcd11ByName, formatDiagnosisDualCode, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { formatDiagnosisWithCode } from '@client/src/utils/diagnosis-icd';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -38,6 +38,10 @@ interface DiagnosisSelectBaseProps {
   className?: string;
   /** ICD 版本筛选，默认 all */
   icdVersion?: 'ICD-10' | 'ICD-11' | 'all';
+  /** 是否双码显示，默认 true */
+  dualCodeDisplay?: boolean;
+  /** 选中值是否包含双码格式文本，默认 true */
+  dualCodeValue?: boolean;
 }
 
 interface DiagnosisSelectSingleProps extends DiagnosisSelectBaseProps {
@@ -74,6 +78,8 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     allowCreate = true,
     className = '',
     icdVersion = 'all',
+    dualCodeDisplay = true,
+    dualCodeValue = true,
   } = props;
 
   const multiple = props.multiple ?? false;
@@ -90,7 +96,24 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
 
   useEffect(() => {
     void loadIcd10();
+    void loadIcd11();
   }, []);
+
+  const getDualCodeText = (name: string, icdType: 'ICD-10' | 'ICD-11', code: string): string => {
+    if (!dualCodeDisplay) {
+      return formatDiagnosisWithCode(name, code);
+    }
+    let icd10Code: string | undefined;
+    let icd11Code: string | undefined;
+    if (icdType === 'ICD-10') {
+      icd10Code = code;
+      icd11Code = lookupIcd11ByName(name);
+    } else {
+      icd11Code = code;
+      icd10Code = lookupIcd10ByName(name);
+    }
+    return formatDiagnosisDualCode(name, icd10Code, icd11Code);
+  };
 
   const valueArr = useMemo(() => {
     if (!multiple) return (props as DiagnosisSelectSingleProps).value
@@ -313,17 +336,26 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       if (selectedProp && selectedProp.length > 0) {
         if (selectedProp.length <= 2) {
           return selectedProp
-            .map((d) => formatDiagnosisWithCode(d.name, d.code))
+            .map((d) => dualCodeValue
+              ? getDualCodeText(d.name, d.icdType, d.code)
+              : formatDiagnosisWithCode(d.name, d.code))
             .join('、');
         }
-        return `${formatDiagnosisWithCode(selectedProp[0].name, selectedProp[0].code)} 等${selectedProp.length}项`;
+        const first = selectedProp[0];
+        const firstText = dualCodeValue
+          ? getDualCodeText(first.name, first.icdType, first.code)
+          : formatDiagnosisWithCode(first.name, first.code);
+        return `${firstText} 等${selectedProp.length}项`;
       }
       return valArr.length > 0 ? `已选 ${valArr.length} 项` : '';
     }
-    if (selectedDiagnosis)
-      return formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code);
+    if (selectedDiagnosis) {
+      return dualCodeValue
+        ? getDualCodeText(selectedDiagnosis.name, selectedDiagnosis.icdType, selectedDiagnosis.code)
+        : formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code);
+    }
     return '';
-  }, [selectedDiagnosis, multiple, valueArr, props]);
+  }, [selectedDiagnosis, multiple, valueArr, props, dualCodeValue]);
 
   return (
     <div className={`relative ${className}`}>
@@ -395,14 +427,36 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                           <div className="text-sm font-medium text-slate-800 truncate">
                             {item.name}
                           </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] px-1.5 py-0 h-4"
-                            >
-                              {item.code}
-                            </Badge>
-                            <span className="text-slate-400">{item.icdType}</span>
+                          <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            {dualCodeDisplay ? (
+                              <>
+                                {item.icdType === 'ICD-10' ? (
+                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                                    ICD-10 {item.code}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-slate-200 text-slate-500">
+                                    ICD-10 {lookupIcd10ByName(item.name) || '—'}
+                                  </Badge>
+                                )}
+                                {item.icdType === 'ICD-11' ? (
+                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                                    ICD-11 {item.code}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-slate-200 text-slate-500">
+                                    ICD-11 {lookupIcd11ByName(item.name) || '—'}
+                                  </Badge>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                                  {item.code}
+                                </Badge>
+                                <span className="text-slate-400">{item.icdType}</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
