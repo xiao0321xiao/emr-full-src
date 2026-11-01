@@ -39,9 +39,11 @@ import type { HisInpatient, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { DoctorSelect, DepartmentSelect } from '@client/src/components/selectors';
+import { DoctorSelect, DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
+import { generateWardName } from '@client/src/utils/ward-name';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 
 const getGenderDisplay = (g: string | undefined): string => {
   const map: Record<string, string> = {
@@ -107,6 +109,17 @@ export default function InpatientListPage() {
   const [newInpatientNo, setNewInpatientNo] = useState('');
   const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 编排床位弹窗
+  const [bedAssignDialogOpen, setBedAssignDialogOpen] = useState(false);
+  const [bedAssignPatient, setBedAssignPatient] = useState<HisInpatient | null>(null);
+  const [assignDeptId, setAssignDeptId] = useState('');
+  const [assignWard, setAssignWard] = useState('');
+  const [assignWardOptions, setAssignWardOptions] = useState<{ id: string; name: string }[]>([]);
+  const [assignBedId, setAssignBedId] = useState('');
+  const [assignBeds, setAssignBeds] = useState<HisBed[]>([]);
+  const [assignBedsLoading, setAssignBedsLoading] = useState(false);
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
 
   const displayPatients = inpatients;
   const totalCount = total;
@@ -360,6 +373,103 @@ export default function InpatientListPage() {
     return <Badge className={info.className}>{info.label}</Badge>;
   };
 
+  // 打开编排床位弹窗
+  const handleOpenBedAssign = (ip: HisInpatient) => {
+    setBedAssignPatient(ip);
+    setAssignDeptId(ip.currentDeptId);
+    setAssignWard(ip.ward || '');
+    setAssignBedId(ip.bedId || '');
+    setBedAssignDialogOpen(true);
+  };
+
+  // 编排床位时，科室变化 → 生成病区列表
+  useEffect(() => {
+    const deptName = departments.find((d) => d.id === assignDeptId)?.name;
+    if (deptName) {
+      const wards: { id: string; name: string }[] = [];
+      for (let i = 1; i <= 5; i++) {
+        const wardName = generateWardName(deptName, i);
+        wards.push({ id: wardName, name: wardName });
+      }
+      setAssignWardOptions(wards);
+    } else {
+      setAssignWardOptions([]);
+      setAssignWard('');
+    }
+  }, [assignDeptId, departments]);
+
+  // 编排床位时，科室/病区变化 → 加载可用床位
+  useEffect(() => {
+    if (!assignDeptId) {
+      setAssignBeds([]);
+      setAssignBedId('');
+      return;
+    }
+    const load = async () => {
+      try {
+        setAssignBedsLoading(true);
+        const [emptyRes, reservedRes] = await Promise.all([
+          api.his.listBeds({ deptId: assignDeptId, status: 'empty', pageSize: 500 }),
+          api.his.listBeds({ deptId: assignDeptId, status: 'reserved', pageSize: 500 }),
+        ]);
+        let bedList: HisBed[] = [...emptyRes.items, ...reservedRes.items];
+        if (assignWard) {
+          bedList = bedList.filter((b) => b.ward === assignWard);
+        }
+        setAssignBeds(bedList);
+        if (!bedList.find((b) => b.id === assignBedId)) {
+          setAssignBedId('');
+        }
+      } catch (e: unknown) {
+        logger.error('加载床位列表失败', e);
+        setAssignBeds([]);
+      } finally {
+        setAssignBedsLoading(false);
+      }
+    };
+    void load();
+  }, [assignDeptId, assignWard]);
+
+  // 确认编排床位
+  const handleAssignBed = async () => {
+    if (!bedAssignPatient || !assignBedId) return;
+    const selectedBed = assignBeds.find((b) => b.id === assignBedId);
+    if (!selectedBed) return;
+    setAssignSubmitting(true);
+    try {
+      await api.his.updateInpatientBed(bedAssignPatient.id, {
+        bedId: assignBedId,
+        bedNo: selectedBed.bedNo,
+        ward: assignWard || selectedBed.ward,
+        deptId: assignDeptId,
+        deptName: departments.find((d) => d.id === assignDeptId)?.name || '',
+      });
+      // 更新 localStorage 缓存
+      try {
+        const cacheKey = 'his_bed_status_cache';
+        const existingStr = localStorage.getItem(cacheKey);
+        const cache = existingStr ? JSON.parse(existingStr) : {};
+        // 旧床位释放
+        if (bedAssignPatient.bedId) {
+          cache[bedAssignPatient.bedId] = { status: 'empty', updatedAt: new Date().toISOString() };
+        }
+        // 新床位占用
+        cache[assignBedId] = { status: 'occupied', updatedAt: new Date().toISOString() };
+        localStorage.setItem(cacheKey, JSON.stringify(cache));
+      } catch {
+        // 忽略
+      }
+      toast.success('床位编排成功');
+      setBedAssignDialogOpen(false);
+      loadData();
+    } catch (e: unknown) {
+      logger.error('床位编排失败', e);
+      toast.error('床位编排失败，请重试');
+    } finally {
+      setAssignSubmitting(false);
+    }
+  };
+
   const currentDeptName = useMemo(() => {
     if (!newDeptId) return '';
     return departments.find((d) => d.id === newDeptId)?.name || '';
@@ -474,6 +584,7 @@ export default function InpatientListPage() {
                     <th className="text-left py-3 px-3 font-medium">性别</th>
                     <th className="text-left py-3 px-3 font-medium">年龄</th>
                     <th className="text-left py-3 px-3 font-medium">科室</th>
+                    <th className="text-left py-3 px-3 font-medium">病区</th>
                     <th className="text-left py-3 px-3 font-medium">床号</th>
                     <th className="text-left py-3 px-3 font-medium">诊断</th>
                     <th className="text-left py-3 px-3 font-medium">入院日期</th>
@@ -508,6 +619,7 @@ export default function InpatientListPage() {
                          {ip.age && ip.age !== '0' ? `${ip.age}岁` : '-'}
                        </td>
                       <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
+                      <td className="py-3 px-3 text-slate-600">{ip.ward || '-'}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
                        <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
                          {ip.diagnosis ? enrichDiagnosisText(ip.diagnosis) : '-'}
@@ -556,6 +668,16 @@ export default function InpatientListPage() {
                                >
                                  <LogOut className="w-3 h-3 mr-1" />
                                  出院
+                               </Button>
+                               <Button
+                                 size="sm"
+                                 variant="outline"
+                                 className="text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                                 onClick={() => handleOpenBedAssign(ip)}
+                                 aria-label={`为 ${ip.patientName} 编排床位`}
+                               >
+                                 <BedDouble className="w-3 h-3 mr-1" />
+                                 {ip.bedNo ? '调整床位' : '编排床位'}
                                </Button>
                              </>
                            )}
@@ -756,6 +878,94 @@ export default function InpatientListPage() {
               </Button>
               <Button onClick={handleSaveDiagnosis} className="bg-blue-600 hover:bg-blue-700" disabled={diagnosisSaving}>
                 {diagnosisSaving ? '保存中...' : '保存'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 编排床位弹窗 */}
+        <Dialog open={bedAssignDialogOpen} onOpenChange={setBedAssignDialogOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>编排床位</DialogTitle>
+              <DialogDescription>
+                患者：{bedAssignPatient?.patientName}（住院号：{bedAssignPatient?.inpatientNo}）
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="mb-1 block">科室 <span className="text-red-500">*</span></Label>
+                  <DepartmentSelect
+                    value={assignDeptId}
+                    onChange={(dept) => setAssignDeptId(typeof dept === 'string' ? dept : dept.id)}
+                    departments={departments}
+                    placeholder="请选择科室"
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block">病区 <span className="text-red-500">*</span></Label>
+                  <SearchableSelect
+                    items={assignWardOptions}
+                    value={assignWard}
+                    onChange={(item) => {
+                      const ward = item as { id: string; name: string };
+                      setAssignWard(ward?.name || '');
+                      setAssignBedId('');
+                    }}
+                    searchKeys={['name']}
+                    labelKey="name"
+                    valueKey="name"
+                    placeholder="请选择病区"
+                    disabled={!assignDeptId}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="mb-1 block">床位 <span className="text-red-500">*</span></Label>
+                {assignBedsLoading ? (
+                  <div className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-400 bg-slate-50">
+                    加载中...
+                  </div>
+                ) : (
+                  <BedSelect
+                    value={assignBedId}
+                    onChange={(bed) => setAssignBedId(typeof bed === 'string' ? bed : bed.id)}
+                    department={departments.find((d) => d.id === assignDeptId)?.name}
+                    items={assignBeds.map((b) => ({
+                      id: b.id,
+                      bedNo: b.bedNo,
+                      ward: b.ward || '',
+                      department: b.deptName || '',
+                      roomNo: '',
+                      bedType: 'general' as const,
+                      status: b.status as 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance',
+                      price: 0,
+                    }))}
+                    onlyEmpty={false}
+                    placeholder="请选择床位"
+                    disabled={!assignDeptId}
+                  />
+                )}
+                {assignDeptId && !assignBedsLoading && assignBeds.length === 0 && (
+                  <p className="text-xs text-slate-500 mt-1">该病区暂无可用床位</p>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setBedAssignDialogOpen(false)}
+                disabled={assignSubmitting}
+              >
+                取消
+              </Button>
+              <Button
+                onClick={handleAssignBed}
+                className="bg-purple-600 hover:bg-purple-700"
+                disabled={!assignBedId || assignSubmitting}
+              >
+                {assignSubmitting ? '保存中...' : '确认编排'}
               </Button>
             </DialogFooter>
           </DialogContent>

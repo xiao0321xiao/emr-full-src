@@ -642,6 +642,35 @@ export interface HisUpdateBedRequest {
   deptId?: string;
 }
 
+/** 预约床位请求 */
+export interface HisReserveBedRequest {
+  reservedBy?: string;
+  admissionId?: string;
+  patientId?: string;
+  patientName?: string;
+}
+
+/** 占用床位请求（入院时） */
+export interface HisOccupyBedRequest {
+  patientId?: string;
+  patientName?: string;
+  inpatientId?: string;
+}
+
+/** 释放床位请求（出院/退床） */
+export interface HisReleaseBedRequest {
+  reason?: 'discharge' | 'cancel_reserve' | 'transfer_out';
+}
+
+/** 修改住院患者床位请求 */
+export interface HisUpdateInpatientBedRequest {
+  bedId: string;
+  bedNo: string;
+  ward?: string;
+  deptId: string;
+  deptName: string;
+}
+
 export interface HisInpatient {
   id: string;
   inpatientNo: string;
@@ -669,6 +698,7 @@ export interface HisInpatient {
   admittingDeptName?: string;
   currentDeptName?: string;
   bedNo?: string;
+  ward?: string;
 }
 
 export interface HisInpatientListParams {

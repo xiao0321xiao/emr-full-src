@@ -892,7 +892,7 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 为指定科室自动补齐床位：3 个病区，每病区 100 张床，共 300 张
+  // 为指定科室自动补齐床位：5 个病区，每病区 100 张床，共 500 张
   // 床号按 001-300 顺序编号（每病区 100 张），保证 (deptId, bedNo) 唯一
   private async ensureBedsForDepartment(deptId: string): Promise<void> {
     try {
@@ -938,8 +938,8 @@ export class HisService implements OnModuleInit {
           await this.db.delete(hisBeds).where(inArray(hisBeds.id, idsToDelete));
         }
 
-        // 生成 300 张新格式床位，占用状态从旧数据迁移
-        const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`];
+        // 生成 500 张新格式床位（5个病区 × 100床），占用状态从旧数据迁移
+        const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`, `${deptName}四病区`, `${deptName}五病区`];
         const bedValues: typeof hisBeds.$inferInsert[] = [];
         for (let w = 0; w < wards.length; w++) {
           const ward = wards[w];
@@ -971,15 +971,15 @@ export class HisService implements OnModuleInit {
         return;
       }
 
-      // 新格式但床位不足 300：补齐
+      // 新格式但床位不足 500：补齐（5个病区 × 100床）
       const [{ cnt }] = await this.db
         .select({ cnt: count() })
         .from(hisBeds)
         .where(eq(hisBeds.deptId, deptId));
       const existingCount = Number(cnt);
-      if (existingCount >= 300) return; // 已齐
+      if (existingCount >= 500) return; // 已齐
 
-      const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`];
+      const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`, `${deptName}四病区`, `${deptName}五病区`];
       const bedValues: typeof hisBeds.$inferInsert[] = [];
       for (let w = 0; w < wards.length; w++) {
         const ward = wards[w];
@@ -1043,7 +1043,7 @@ export class HisService implements OnModuleInit {
     const pageSize = Math.min(Math.max(1, params.pageSize), 500);
     const offset = (page - 1) * pageSize;
 
-    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 300 张）
+    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 500 张）
     if (params.deptId) {
       const safeDeptId = safeUuid(params.deptId);
       if (safeDeptId) {
@@ -1051,7 +1051,7 @@ export class HisService implements OnModuleInit {
           .select({ cnt: count() })
           .from(hisBeds)
           .where(eq(hisBeds.deptId, safeDeptId));
-        if (Number(cnt) < 300) {
+        if (Number(cnt) < 500) {
           await this.ensureBedsForDepartment(safeDeptId);
         }
       }
@@ -1202,6 +1202,176 @@ export class HisService implements OnModuleInit {
     if (deleted.length === 0) throw new NotFoundException('床位不存在');
   }
 
+  // 预约床位（empty → reserved）
+  async reserveBed(id: string, dto: {
+    reservedBy?: string;
+    admissionId?: string;
+    patientId?: string;
+    patientName?: string;
+  }): Promise<HisBed> {
+    const [bed] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(eq(hisBeds.id, id))
+      .limit(1);
+    if (!bed) throw new NotFoundException('床位不存在');
+    if (bed.status === 'occupied') {
+      throw new ConflictException('床位已被占用，无法预约');
+    }
+    if (bed.status === 'maintenance') {
+      throw new ConflictException('床位维修中，无法预约');
+    }
+    const updated = await this.db
+      .update(hisBeds)
+      .set({ status: 'reserved' })
+      .where(eq(hisBeds.id, id))
+      .returning();
+    if (updated.length === 0) throw new NotFoundException('床位不存在');
+    const resultBed = updated[0] as unknown as HisBed;
+    const [deptRow] = await this.db
+      .select({ name: hisDepartments.name })
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, resultBed.deptId))
+      .limit(1);
+    this.logger.log(`床位预约成功: ${resultBed.bedNo} (${id})`);
+    return { ...resultBed, deptName: deptRow?.name ?? '' };
+  }
+
+  // 占用床位（reserved/empty → occupied，入院时调用）
+  async occupyBed(id: string, _dto: {
+    patientId?: string;
+    patientName?: string;
+    inpatientId?: string;
+  }): Promise<HisBed> {
+    const [bed] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(eq(hisBeds.id, id))
+      .limit(1);
+    if (!bed) throw new NotFoundException('床位不存在');
+    if (bed.status === 'occupied') {
+      throw new ConflictException('床位已被占用');
+    }
+    if (bed.status === 'maintenance') {
+      throw new ConflictException('床位维修中');
+    }
+    const updated = await this.db
+      .update(hisBeds)
+      .set({ status: 'occupied' })
+      .where(eq(hisBeds.id, id))
+      .returning();
+    if (updated.length === 0) throw new NotFoundException('床位不存在');
+    const resultBed = updated[0] as unknown as HisBed;
+    const [deptRow] = await this.db
+      .select({ name: hisDepartments.name })
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, resultBed.deptId))
+      .limit(1);
+    this.logger.log(`床位占用: ${resultBed.bedNo} (${id})`);
+    return { ...resultBed, deptName: deptRow?.name ?? '' };
+  }
+
+  // 释放床位（occupied/reserved → empty，出院/退床/转科时调用）
+  async releaseBed(id: string, _dto?: {
+    reason?: 'discharge' | 'cancel_reserve' | 'transfer_out';
+  }): Promise<HisBed> {
+    const [bed] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(eq(hisBeds.id, id))
+      .limit(1);
+    if (!bed) throw new NotFoundException('床位不存在');
+    const updated = await this.db
+      .update(hisBeds)
+      .set({ status: 'empty' })
+      .where(eq(hisBeds.id, id))
+      .returning();
+    if (updated.length === 0) throw new NotFoundException('床位不存在');
+    const resultBed = updated[0] as unknown as HisBed;
+    const [deptRow] = await this.db
+      .select({ name: hisDepartments.name })
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, resultBed.deptId))
+      .limit(1);
+    this.logger.log(`床位释放: ${resultBed.bedNo} (${id})`);
+    return { ...resultBed, deptName: deptRow?.name ?? '' };
+  }
+
+  // 修改住院患者床位（含病区调整），同时更新新旧床位状态联动
+  async updateInpatientBed(
+    inpatientId: string,
+    dto: {
+      bedId: string;
+      bedNo: string;
+      ward?: string;
+      deptId: string;
+      deptName: string;
+    },
+  ): Promise<HisInpatient> {
+    const [inpatient] = await this.db
+      .select()
+      .from(hisInpatients)
+      .where(eq(hisInpatients.id, inpatientId))
+      .limit(1);
+    if (!inpatient) throw new NotFoundException('住院患者不存在');
+
+    // 检查新床位状态
+    const [newBed] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(eq(hisBeds.id, dto.bedId))
+      .limit(1);
+    if (!newBed) throw new NotFoundException('目标床位不存在');
+    if (newBed.status === 'occupied' && newBed.id !== inpatient.bedId) {
+      throw new ConflictException('目标床位已被占用');
+    }
+
+    await this.db.transaction(async (tx) => {
+      // 释放旧床位
+      if (inpatient.bedId && inpatient.bedId !== dto.bedId) {
+        await tx
+          .update(hisBeds)
+          .set({ status: 'empty' })
+          .where(eq(hisBeds.id, inpatient.bedId as string));
+      }
+      // 占用新床位
+      await tx
+        .update(hisBeds)
+        .set({ status: 'occupied' })
+        .where(eq(hisBeds.id, dto.bedId));
+      // 更新患者床位信息
+      await tx
+        .update(hisInpatients)
+        .set({
+          bedId: dto.bedId,
+          currentDeptId: dto.deptId,
+        })
+        .where(eq(hisInpatients.id, inpatientId));
+    });
+
+    // 返回更新后的患者信息
+    const rows = await this.db
+      .select({
+        ip: hisInpatients,
+        deptName: hisDepartments.name,
+        bedNo: hisBeds.bedNo,
+      })
+      .from(hisInpatients)
+      .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
+      .leftJoin(hisBeds, eq(hisInpatients.bedId, hisBeds.id))
+      .where(eq(hisInpatients.id, inpatientId))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) throw new NotFoundException('住院患者不存在');
+    const ip = row.ip as unknown as HisInpatient;
+    return {
+      ...ip,
+      currentDeptName: row.deptName ?? '',
+      bedNo: row.bedNo ?? '',
+    };
+  }
+
   // 分页查询住院患者列表，支持姓名模糊、科室、状态筛选
   async listInpatients(params: {
     page: number;
@@ -1229,6 +1399,7 @@ export class HisService implements OnModuleInit {
         ip: hisInpatients,
         deptName: hisDepartments.name,
         bedNo: hisBeds.bedNo,
+        ward: hisBeds.ward,
       })
       .from(hisInpatients)
       .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
@@ -1255,6 +1426,7 @@ export class HisService implements OnModuleInit {
           currentDeptName: row.deptName ?? '',
           admittingDeptName: row.deptName ?? '',
           bedNo: row.bedNo ?? '',
+          ward: row.ward ?? '',
         } as HisInpatient;
       }),
       total: Number(total),
@@ -1270,13 +1442,14 @@ export class HisService implements OnModuleInit {
         ip: hisInpatients,
         currentDeptName: hisDepartments.name,
         bedNo: hisBeds.bedNo,
+        ward: hisBeds.ward,
       })
       .from(hisInpatients)
       .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
       .leftJoin(hisBeds, eq(hisInpatients.bedId, hisBeds.id))
       .where(eq(hisInpatients.id, id));
     if (rows.length === 0) throw new NotFoundException('患者不存在');
-    const { ip, currentDeptName, bedNo } = rows[0];
+    const { ip, currentDeptName, bedNo, ward } = rows[0];
     const raw = ip as any;
     return {
       ...raw,
@@ -1287,6 +1460,7 @@ export class HisService implements OnModuleInit {
       currentDeptName: currentDeptName ?? '',
       admittingDeptName: currentDeptName ?? '',
       bedNo: bedNo ?? '',
+      ward: ward ?? '',
     } as HisInpatient;
   }
 

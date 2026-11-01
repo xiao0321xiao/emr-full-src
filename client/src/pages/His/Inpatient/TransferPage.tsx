@@ -7,6 +7,9 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { BedSelect } from '@client/src/components/selectors';
 import type { BedItem } from '@client/src/data/beds';
+import { getWardsByDepartment } from '@client/src/data/beds';
+import { generateWardName } from '@client/src/utils/ward-name';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -17,6 +20,8 @@ export default function TransferPage() {
 
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [toDeptId, setToDeptId] = useState('');
+  const [toWard, setToWard] = useState('');
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
   const [toBedId, setToBedId] = useState('');
   const [transferType, setTransferType] = useState<'dept_transfer' | 'bed_transfer'>('dept_transfer');
   const [reason, setReason] = useState('');
@@ -79,6 +84,7 @@ export default function TransferPage() {
   const handleSelectPatient = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
     setToDeptId(ip.currentDeptId);
+    setToWard('');
     setToBedId('');
     setTransferType('dept_transfer');
     setReason('');
@@ -88,7 +94,7 @@ export default function TransferPage() {
     setSuccessMsg('');
   };
 
-  // Load target beds when target dept changes
+  // Load target beds when target dept or ward changes
   useEffect(() => {
     if (!toDeptId) {
       setTargetBeds([]);
@@ -98,7 +104,12 @@ export default function TransferPage() {
     const load = async () => {
       try {
         setBedsLoading(true);
-        const res = await api.his.listBeds({ deptId: toDeptId, status: 'empty', pageSize: 500 });
+        const res = await api.his.listBeds({
+          deptId: toDeptId,
+          ward: toWard || undefined,
+          status: 'empty',
+          pageSize: 500,
+        });
         const beds: HisBed[] = res.items;
         setTargetBeds(beds);
         if (beds.length > 0) {
@@ -114,7 +125,7 @@ export default function TransferPage() {
       }
     };
     void load();
-  }, [toDeptId]);
+  }, [toDeptId, toWard]);
 
   const targetBedItems = useMemo<BedItem[]>(() => {
     return targetBeds.map((b) => ({
@@ -139,12 +150,37 @@ export default function TransferPage() {
 
   const handleDeptChange = (deptId: string, _deptName?: string) => {
     setToDeptId(deptId);
+    setToWard('');
+    setToBedId('');
     if (selectedInpatient && deptId === selectedInpatient.currentDeptId) {
       setTransferType('bed_transfer');
     } else {
       setTransferType('dept_transfer');
     }
   };
+
+  // 科室变化时生成对应病区列表（每临床科室 5 个病区）
+  useEffect(() => {
+    const deptName = departments.find((d) => d.id === toDeptId)?.name;
+    if (deptName) {
+      // 先尝试从 beds.ts 的静态数据获取病区列表
+      const staticWards = getWardsByDepartment(deptName);
+      if (staticWards.length > 0) {
+        setWardOptions(staticWards.map((w) => ({ id: w, name: w })));
+      } else {
+        // 回退：动态生成 5 个病区
+        const wards: { id: string; name: string }[] = [];
+        for (let i = 1; i <= 5; i++) {
+          const wardName = generateWardName(deptName, i);
+          wards.push({ id: wardName, name: wardName });
+        }
+        setWardOptions(wards);
+      }
+    } else {
+      setWardOptions([]);
+      setToWard('');
+    }
+  }, [toDeptId, departments]);
 
   const handleSubmit = async () => {
     if (!selectedInpatient) {
@@ -153,6 +189,10 @@ export default function TransferPage() {
     }
     if (!toDeptId) {
       setError('请选择目标科室');
+      return;
+    }
+    if (!toWard) {
+      setError('请选择目标病区');
       return;
     }
     if (!toBedId) {
@@ -343,8 +383,9 @@ export default function TransferPage() {
                       type="radio"
                       checked={transferType === 'bed_transfer'}
                       onChange={() => {
-                        setTransferType('bed_transfer');
+                    setTransferType('bed_transfer');
                         setToDeptId(selectedInpatient.currentDeptId);
+                        setToWard('');
                       }}
                       className="text-blue-600"
                     />
@@ -354,7 +395,7 @@ export default function TransferPage() {
               </div>
 
               {/* Target */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">
                     目标科室 <span className="text-red-500">*</span>
@@ -365,6 +406,25 @@ export default function TransferPage() {
                     onChange={handleDeptChange}
                     placeholder="请选择科室"
                     source={departments}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-slate-600 mb-1">
+                    目标病区 <span className="text-red-500">*</span>
+                  </label>
+                  <SearchableSelect
+                    items={wardOptions}
+                    value={toWard}
+                    onChange={(item) => {
+                      const ward = item as { id: string; name: string };
+                      setToWard(ward?.name || '');
+                      setToBedId('');
+                    }}
+                    searchKeys={['name']}
+                    labelKey="name"
+                    valueKey="id"
+                    placeholder="请选择病区"
+                    disabled={!toDeptId}
                   />
                 </div>
                 <div>
@@ -396,6 +456,7 @@ export default function TransferPage() {
                   <span className="mx-1">{selectedInpatient.bedNo || ' '}</span>
                   转至 <span className="font-medium">{deptName(toDeptId)}</span>
                   <span className="mx-1">
+                    {toWard ? `${toWard} · ` : ''}
                     {targetBeds.find((b) => b.id === toBedId)?.bedNo || ''}
                   </span>
                 </div>

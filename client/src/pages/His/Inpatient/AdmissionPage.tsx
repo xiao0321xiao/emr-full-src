@@ -444,12 +444,12 @@ export default function AdmissionPage() {
      setActiveCertId(null);
    }, [searchParams]);
 
-  // 科室变化时生成对应病区列表
+  // 科室变化时生成对应病区列表（每临床科室 5 个病区）
   useEffect(() => {
     const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
     if (deptName) {
       const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
-      for (let i = 1; i <= 3; i++) {
+      for (let i = 1; i <= 5; i++) {
         const wardName = generateWardName(deptName, i);
         wards.push({
           id: `${deptName}-${i}`,
@@ -472,11 +472,30 @@ export default function AdmissionPage() {
     }
     const load = async () => {
       try {
-        const bedRes = await api.his.listBeds({ deptId: selectedDeptId, status: 'empty', pageSize: 500 });
-        let bedList: HisBed[] = bedRes.items;
+        // 同时拉取空闲和已预约床位（都可选）
+        const [emptyRes, reservedRes] = await Promise.all([
+          api.his.listBeds({ deptId: selectedDeptId, status: 'empty', pageSize: 500 }),
+          api.his.listBeds({ deptId: selectedDeptId, status: 'reserved', pageSize: 500 }),
+        ]);
+        let bedList: HisBed[] = [...emptyRes.items, ...reservedRes.items];
         // 按所选病区过滤床位
         if (selectedWard) {
           bedList = bedList.filter((b) => b.ward === selectedWard);
+        }
+        // 合并 localStorage 缓存的床位状态（双保险）
+        try {
+          const cachedStr = localStorage.getItem('his_bed_status_cache');
+          if (cachedStr) {
+            const cache: Record<string, { status: string; reservedAt: string }> = JSON.parse(cachedStr);
+            bedList = bedList.map((bed) => {
+              if (cache[bed.id]) {
+                return { ...bed, status: cache[bed.id].status as HisBed['status'] };
+              }
+              return bed;
+            });
+          }
+        } catch {
+          // localStorage 解析失败忽略
         }
         setBeds(bedList);
         setBedError('');
@@ -1164,6 +1183,30 @@ export default function AdmissionPage() {
       }
 
       toast(`入院登记成功，住院号：${result.inpatientNo}`);
+
+      // 如果选择了床位，预约床位并写入 localStorage 缓存
+      if (selectedBedId && result.id) {
+        try {
+          await api.his.reserveBed(selectedBedId, {
+            patientId: selectedRecord.id,
+            patientName: selectedRecord.patientName,
+            admissionId: result.id,
+          });
+        } catch (e: unknown) {
+          logger.warn('床位预约 API 调用失败，写入 localStorage 缓存', e);
+        }
+        // localStorage 双保险缓存
+        try {
+          const cacheKey = 'his_bed_status_cache';
+          const existingStr = localStorage.getItem(cacheKey);
+          const cache = existingStr ? JSON.parse(existingStr) : {};
+          cache[selectedBedId] = { status: 'reserved', reservedAt: new Date().toISOString() };
+          localStorage.setItem(cacheKey, JSON.stringify(cache));
+        } catch {
+          // 忽略 localStorage 错误
+        }
+      }
+
       navigate('/his/inpatient/beds');
     } catch (e: unknown) {
       logger.error('入院登记失败', e);
@@ -1689,7 +1732,7 @@ export default function AdmissionPage() {
                    onChange={handleBedChange}
                    department={departments.find((d) => d.id === selectedDeptId)?.name}
                    items={bedItems}
-                   onlyEmpty={true}
+                   onlyEmpty={false}
                    placeholder="请选择床位"
                    allowCreate
                    disabled={!selectedDeptId}
