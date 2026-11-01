@@ -657,9 +657,6 @@ export default function RecordHomePage() {
                                   <span className="font-medium text-slate-800 truncate">
                                     {surgery.name}
                                   </span>
-                                  <span className="text-[11px] text-slate-500 font-mono flex-shrink-0">
-                                    {surgery.code}
-                                  </span>
                                 </div>
                                 {surgery.chapter && (
                                   <div className="text-xs text-slate-400 mt-0.5 truncate">

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BedDouble, Filter, UserCheck, UserPlus } from 'lucide-react';
+import { BedDouble, CalendarClock, Filter, UserCheck, UserPlus, X } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -15,6 +15,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { Button } from '@client/src/components/ui/button';
+import { toast } from 'sonner';
 import type { Patient } from '@client/src/data/patients';
 
 /**
@@ -54,6 +55,7 @@ function formatWardName(ward: string): string {
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
   empty: { label: '空床', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
   occupied: { label: '已占', color: 'text-red-700', bg: 'bg-red-100 border-red-200' },
+  reserved: { label: '已预约', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-200' },
   cleaning: { label: '清扫中', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-200' },
   maintenance: { label: '维修中', color: 'text-slate-700', bg: 'bg-slate-100 border-slate-200' },
 };
@@ -79,7 +81,11 @@ export default function BedsPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const depts: HisDepartment[] = await api.his.listDepartments();
+        const raw = await api.his.listDepartments('clinical');
+        // 兼容直接数组和 { items: [...] } 两种返回格式
+        const depts: HisDepartment[] = Array.isArray(raw)
+          ? raw
+          : (raw as { items?: HisDepartment[] }).items ?? [];
         setDepartments(depts);
         if (depts.length > 0 && !selectedDeptId) {
           setSelectedDeptId(depts[0].id);
@@ -164,8 +170,26 @@ export default function BedsPage() {
     const total = beds.length;
     const occupied = beds.filter((b) => b.status === 'occupied').length;
     const empty = beds.filter((b) => b.status === 'empty').length;
-    return { total, occupied, empty };
+    const reserved = beds.filter((b) => b.status === 'reserved').length;
+    return { total, occupied, empty, reserved };
   }, [beds]);
+
+  const reservedBeds = useMemo(() => {
+    return beds.filter((b) => b.status === 'reserved');
+  }, [beds]);
+
+  const handleCancelReservation = async (bed: HisBed) => {
+    try {
+      await api.his.updateBed(bed.id, { status: 'empty' });
+      setBeds((prev) =>
+        prev.map((b) => (b.id === bed.id ? { ...b, status: 'empty' as const } : b))
+      );
+      toast.success(`已取消 ${formatBedNo(bed.bedNo)} 的预约`);
+    } catch (e: unknown) {
+      logger.error('取消预约失败', e);
+      toast.error('取消预约失败，请稍后重试');
+    }
+  };
 
   if (loading) {
     return (
@@ -191,6 +215,9 @@ export default function BedsPage() {
           </div>
           <div className="text-slate-600">
             空床：<span className="font-semibold text-green-600">{stats.empty}</span>
+          </div>
+          <div className="text-slate-600">
+            已预约：<span className="font-semibold text-amber-600">{stats.reserved}</span>
           </div>
         </div>
       </div>
@@ -224,6 +251,7 @@ export default function BedsPage() {
                { value: 'all', label: '全部' },
                { value: 'empty', label: '空床' },
                { value: 'occupied', label: '已占' },
+               { value: 'reserved', label: '已预约' },
                { value: 'cleaning', label: '清扫中' },
                { value: 'maintenance', label: '维修中' },
              ]}
@@ -267,7 +295,9 @@ export default function BedsPage() {
                         ? 'border-red-200 bg-white'
                         : bed.status === 'empty'
                           ? 'border-green-200 bg-white'
-                          : 'border-slate-200 bg-white'
+                          : bed.status === 'reserved'
+                            ? 'border-amber-200 bg-white'
+                            : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div className="flex items-start justify-between mb-2">
@@ -324,6 +354,23 @@ export default function BedsPage() {
                           </div>
                         )}
                       </div>
+                    ) : bed.status === 'reserved' ? (
+                      <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                        <button
+                          type="button"
+                          className="w-full text-xs py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                          onClick={() => handleAdmit(bed)}
+                        >
+                          办理入院
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full text-xs py-1 bg-amber-50 text-amber-700 rounded border border-amber-200 hover:bg-amber-100 transition-colors"
+                          onClick={() => handleCancelReservation(bed)}
+                        >
+                          取消预约
+                        </button>
+                      </div>
                     ) : bed.status === 'empty' ? (
                       <div className="mt-2 pt-2 border-t border-slate-100">
                         <button
@@ -346,6 +393,54 @@ export default function BedsPage() {
           </div>
         ))
        )}
+
+      {/* 预约管理 */}
+      {selectedDeptId && reservedBeds.length > 0 && (
+        <div className="bg-white rounded-lg shadow-sm p-5">
+          <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+              <CalendarClock className="text-amber-600" size={18} />
+              预约管理
+              <span className="text-sm font-normal text-slate-500">
+                共 {reservedBeds.length} 张预约床位
+              </span>
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {reservedBeds.map((bed) => (
+              <div
+                key={bed.id}
+                className="flex items-center justify-between px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg"
+              >
+                <div className="flex items-center gap-3">
+                  <BedDouble size={16} className="text-amber-600 flex-shrink-0" />
+                  <div>
+                    <div className="text-sm font-medium text-slate-800">
+                      {formatBedNo(bed.bedNo)}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {formatWardName(bed.ward || '')}
+                      {bed.roomNo ? ` · ${bed.roomNo}房` : ''}
+                      {bed.bedType !== 'general' && bed.bedType
+                        ? ` · ${bed.bedType === 'vip' ? 'VIP床' : bed.bedType === 'icu' ? 'ICU床' : bed.bedType === 'isolation' ? '隔离床' : ''}`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-amber-700 border-amber-300 hover:bg-amber-100 hover:text-amber-800"
+                  onClick={() => handleCancelReservation(bed)}
+                >
+                  <X size={14} className="mr-1" />
+                  取消预约
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 选择患者弹窗 */}
       <Dialog open={patientSelectOpen} onOpenChange={setPatientSelectOpen}>

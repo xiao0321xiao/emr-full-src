@@ -3,7 +3,7 @@
 // 命名规则：科室 → 科室全名 + 中文数字 + 病区（如精神科 → 精神科一病区、精神科二病区...）
 // 每病区 100 张床位（001床-100床）
 
-export type BedStatus = 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+export type BedStatus = 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 export type BedType = 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
 
 export interface BedItem {

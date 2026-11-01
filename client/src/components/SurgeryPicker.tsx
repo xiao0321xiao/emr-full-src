@@ -487,9 +487,6 @@ const SurgeryRow = memo(function SurgeryRow({
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded flex-shrink-0">
-            {item.code}
-          </span>
           <span className="text-sm font-medium text-slate-800 truncate">
             {item.name}
           </span>

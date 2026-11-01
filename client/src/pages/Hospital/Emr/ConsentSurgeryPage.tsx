@@ -845,11 +845,7 @@ export default function ConsentSurgeryPage() {
                   <Plus className="w-3.5 h-3.5 mr-1" />
                   添加手术
                 </Button>
-                <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
-                  {surgeryIcd9 && (
-                    <span>ICD-9 编码：<span className="font-mono text-slate-700">{surgeryIcd9}</span></span>
-                  )}
-                </div>
+
               </div>
               <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200 mb-5">
                 {surgeryDisplayText || '__________'}

@@ -603,7 +603,7 @@ export interface HisBed {
   ward?: string;
   roomNo?: string;
   bedType: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
   deptName?: string;
   patientName?: string;
   patientId?: string;
@@ -622,7 +622,7 @@ export interface HisCreateBedRequest {
   ward?: string;
   roomNo?: string;
   bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 }
 
 export interface HisUpdateBedRequest {
@@ -630,7 +630,7 @@ export interface HisUpdateBedRequest {
   ward?: string;
   roomNo?: string;
   bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
   deptId?: string;
 }
 
@@ -1629,6 +1629,7 @@ export interface CreateHisAdmissionRequestRequest {
   preliminaryDiagnosis?: string;
   clinicRecordId?: string;
   priority?: string;
+  bedId?: string;
 }
 
 export interface HisAdmissionRequestListResponse {
