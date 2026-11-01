@@ -1027,3 +1027,163 @@ export const Illust_baidu_search_self_test = () => (
     </g>
   </svg>
 );
+
+// 16. Rorschach 罗夏墨迹测验：对称墨迹图 + 紫灰渐变背景
+export const Illust_rorschach = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="rorschach-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#ede9fe" />
+        <stop offset="100%" stopColor="#ddd6fe" />
+      </linearGradient>
+      <radialGradient id="rorschach-card" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#ffffff" />
+        <stop offset="85%" stopColor="#f8fafc" />
+        <stop offset="100%" stopColor="#e2e8f0" />
+      </radialGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#rorschach-bg)" />
+    {/* 远景装饰：散落的墨迹点 */}
+    <circle cx="35" cy="25" r="8" fill="#a78bfa" opacity="0.3" />
+    <circle cx="65" cy="120" r="5" fill="#8b5cf6" opacity="0.25" />
+    <circle cx="370" cy="30" r="6" fill="#c4b5fd" opacity="0.35" />
+    <circle cx="345" cy="125" r="4" fill="#a78bfa" opacity="0.3" />
+    <circle cx="25" cy="80" r="3" fill="#8b5cf6" opacity="0.2" />
+    <circle cx="380" cy="85" r="3.5" fill="#c4b5fd" opacity="0.25" />
+    {/* 中央卡片背景 */}
+    <rect x="120" y="15" width="160" height="120" rx="6" fill="url(#rorschach-card)" />
+    <rect x="120" y="15" width="160" height="120" rx="6" fill="none" stroke="#cbd5e1" strokeWidth="1" />
+    {/* 中央墨迹（对称）- 左半侧 */}
+    <g transform="translate(200, 75)">
+      {/* 主体墨迹 - 左半边 */}
+      <path
+        d="M 0 -50 Q -20 -45 -30 -35 Q -45 -20 -40 -5 Q -35 5 -45 15 Q -50 25 -40 35 Q -28 45 -15 42 Q -8 40 -5 48 Q -2 52 0 50"
+        fill="#1f2937"
+        opacity="0.85"
+      />
+      {/* 主体墨迹 - 右半边（镜像） */}
+      <path
+        d="M 0 -50 Q 20 -45 30 -35 Q 45 -20 40 -5 Q 35 5 45 15 Q 50 25 40 35 Q 28 45 15 42 Q 8 40 5 48 Q 2 52 0 50"
+        fill="#1f2937"
+        opacity="0.85"
+      />
+      {/* 上部触角/翅膀 - 左 */}
+      <path
+        d="M -5 -45 Q -25 -50 -35 -40 Q -30 -35 -20 -30 Q -12 -28 -8 -35"
+        fill="#374151"
+        opacity="0.7"
+      />
+      {/* 上部触角/翅膀 - 右 */}
+      <path
+        d="M 5 -45 Q 25 -50 35 -40 Q 30 -35 20 -30 Q 12 -28 8 -35"
+        fill="#374151"
+        opacity="0.7"
+      />
+      {/* 中部空白/穿透 - 左 */}
+      <ellipse cx="-18" cy="0" rx="6" ry="10" fill="#f8fafc" opacity="0.9" />
+      {/* 中部空白/穿透 - 右 */}
+      <ellipse cx="18" cy="0" rx="6" ry="10" fill="#f8fafc" opacity="0.9" />
+      {/* 下部飞溅 - 左 */}
+      <circle cx="-35" cy="42" r="4" fill="#6b7280" opacity="0.6" />
+      <circle cx="-42" cy="38" r="2" fill="#4b5563" opacity="0.5" />
+      {/* 下部飞溅 - 右 */}
+      <circle cx="35" cy="42" r="4" fill="#6b7280" opacity="0.6" />
+      <circle cx="42" cy="38" r="2" fill="#4b5563" opacity="0.5" />
+      {/* 中心对称轴（极淡） */}
+      <line x1="0" y1="-52" x2="0" y2="52" stroke="#8b5cf6" strokeWidth="0.5" opacity="0.3" strokeDasharray="2 3" />
+    </g>
+    {/* 紫色光晕装饰 */}
+    <circle cx="80" cy="75" r="25" fill="#8b5cf6" opacity="0.08" />
+    <circle cx="320" cy="75" r="25" fill="#8b5cf6" opacity="0.08" />
+    {/* 前景点缀 */}
+    <circle cx="15" cy="135" r="2" fill="#8b5cf6" opacity="0.3" />
+    <circle cx="385" cy="132" r="2.5" fill="#a78bfa" opacity="0.35" />
+  </svg>
+);
+
+// 17. BIS-11 巴瑞特冲动量表：闪电 + 速度线 + 暖橙红渐变
+export const Illust_bis_11 = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="bis11-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#fef3c7" />
+        <stop offset="50%" stopColor="#fed7aa" />
+        <stop offset="100%" stopColor="#fecaca" />
+      </linearGradient>
+      <radialGradient id="bis11-burst" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.6" />
+        <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#bis11-bg)" />
+    {/* 背景速度线（斜向发散） */}
+    <line x1="0" y1="80" x2="80" y2="30" stroke="#fcd34d" strokeWidth="2" opacity="0.3" />
+    <line x1="0" y1="100" x2="100" y2="60" stroke="#fb923c" strokeWidth="2.5" opacity="0.35" />
+    <line x1="20" y1="140" x2="120" y2="100" stroke="#fcd34d" strokeWidth="2" opacity="0.25" />
+    <line x1="400" y1="70" x2="320" y2="120" stroke="#f87171" strokeWidth="2" opacity="0.25" />
+    <line x1="400" y1="50" x2="300" y2="95" stroke="#fb923c" strokeWidth="2.5" opacity="0.3" />
+    <line x1="380" y1="15" x2="280" y2="55" stroke="#fcd34d" strokeWidth="2" opacity="0.3" />
+    {/* 远景装饰：橙色圆点（飞溅感） */}
+    <circle cx="40" cy="25" r="4" fill="#f97316" opacity="0.4" />
+    <circle cx="70" cy="130" r="3" fill="#ef4444" opacity="0.35" />
+    <circle cx="360" cy="20" r="5" fill="#fbbf24" opacity="0.4" />
+    <circle cx="350" cy="130" r="3.5" fill="#f97316" opacity="0.35" />
+    <circle cx="25" cy="60" r="2.5" fill="#ef4444" opacity="0.3" />
+    <circle cx="375" cy="70" r="2" fill="#fbbf24" opacity="0.4" />
+    {/* 中心：爆炸状闪电核心 */}
+    <g transform="translate(200, 75)">
+      {/* 光晕 */}
+      <circle cx="0" cy="0" r="55" fill="url(#bis11-burst)" />
+      {/* 主闪电 */}
+      <polygon
+        points="0,-50 -20,-10 0,-10 -15,35 15,-5 0,-5 10,-50"
+        fill="#f97316"
+      />
+      <polygon
+        points="0,-40 -10,-10 0,-10 -8,25 8,-5 0,-5 5,-40"
+        fill="#fbbf24"
+        opacity="0.8"
+      />
+      {/* 周围飞溅的能量碎片 */}
+      <polygon points="-45,-15 -55,-5 -48,5 -38,-5" fill="#ef4444" opacity="0.7" />
+      <polygon points="45,-10 55,0 48,10 38,0" fill="#f97316" opacity="0.7" />
+      <polygon points="-35,35 -45,45 -38,52 -28,45" fill="#fbbf24" opacity="0.75" />
+      <polygon points="40,30 50,40 43,48 33,40" fill="#ef4444" opacity="0.65" />
+      <circle cx="-50" cy="10" r="4" fill="#f97316" opacity="0.6" />
+      <circle cx="48" cy="-25" r="3" fill="#fbbf24" opacity="0.7" />
+      <circle cx="-42" cy="-30" r="2.5" fill="#ef4444" opacity="0.5" />
+      <circle cx="52" cy="25" r="3.5" fill="#fbbf24" opacity="0.6" />
+    </g>
+    {/* 左侧：冲动小人（向前冲的姿态） */}
+    <g transform="translate(70, 85)">
+      {/* 身体（前倾冲刺） */}
+      <path d="M 0 25 Q -5 0 10 -5 L 20 0 L 15 25 L 25 45 L 10 45 Z" fill="#ef4444" />
+      {/* 头 */}
+      <circle cx="12" cy="-12" r="10" fill="#fcd9c4" />
+      {/* 头发（被风吹起） */}
+      <path d="M 2 -15 Q 5 -28 15 -25 Q 25 -22 22 -12 Q 18 -16 12 -18 Q 6 -18 2 -15 Z" fill="#dc2626" />
+      {/* 表情：紧张/兴奋 */}
+      <circle cx="15" cy="-12" r="1.5" fill="#dc2626" />
+      <path d="M 10 -6 Q 14 -4 18 -6" stroke="#dc2626" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      {/* 手臂（前冲） */}
+      <path d="M 15 5 L 35 -5 L 32 2 L 18 10 Z" fill="#f97316" />
+      {/* 速度线（身后） */}
+      <line x1="-15" y1="10" x2="-30" y2="8" stroke="#fbbf24" strokeWidth="2" opacity="0.6" strokeLinecap="round" />
+      <line x1="-12" y1="20" x2="-28" y2="20" stroke="#f97316" strokeWidth="2" opacity="0.5" strokeLinecap="round" />
+      <line x1="-10" y1="30" x2="-25" y2="32" stroke="#fbbf24" strokeWidth="1.5" opacity="0.5" strokeLinecap="round" />
+    </g>
+    {/* 右侧：问号/冲动决策符号 */}
+    <g transform="translate(320, 60)">
+      {/* 大问号 */}
+      <text x="0" y="0" fontSize="48" fontWeight="bold" fill="#dc2626" opacity="0.8" textAnchor="middle">?</text>
+      {/* 周围小问号 */}
+      <text x="-25" y="-20" fontSize="18" fontWeight="bold" fill="#f97316" opacity="0.6" textAnchor="middle">?</text>
+      <text x="25" y="-15" fontSize="14" fontWeight="bold" fill="#fbbf24" opacity="0.7" textAnchor="middle">?</text>
+      <text x="-20" y="25" fontSize="12" fontWeight="bold" fill="#ef4444" opacity="0.5" textAnchor="middle">!</text>
+      <text x="22" y="30" fontSize="16" fontWeight="bold" fill="#f97316" opacity="0.6" textAnchor="middle">!</text>
+    </g>
+    {/* 底部装饰 */}
+    <circle cx="30" cy="138" r="2" fill="#ef4444" opacity="0.4" />
+    <circle cx="370" cy="140" r="2.5" fill="#f97316" opacity="0.4" />
+  </svg>
+);

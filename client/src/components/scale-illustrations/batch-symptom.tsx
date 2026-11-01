@@ -688,9 +688,212 @@ export const Illust_srs = () => (
         <line x1="28" y1="15" x2="32" y2="15" />
       </g>
     </g>
-    {/* 装饰 */}
-    <circle cx="30" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
-    <circle cx="200" cy="132" r="4" fill="#1e40af" opacity="0.5" />
-    <circle cx="370" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
+  </svg>
+);
+
+// 11. C-SSRS - 哥伦比亚自杀严重度评定量表：生命守护 + 求助之手 + 希望之光
+const SUICIDE_PRIMARY = '#c53030';
+const SUICIDE_DARK = '#742a2a';
+const SUICIDE_LIGHT = '#fc8181';
+const SUICIDE_HOPE = '#38a169';
+const SUICIDE_PALE = '#fff5f5';
+
+export const Illust_cssrs = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="cssrs-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#fff5f5" />
+        <stop offset="100%" stopColor="#fed7d7" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#cssrs-bg)" />
+
+    {/* 远景装饰 */}
+    <circle cx="35" cy="25" r="12" fill={SUICIDE_PALE} />
+    <circle cx="370" cy="125" r="15" fill="#fed7d7" />
+    <circle cx="355" cy="20" r="4" fill={SUICIDE_LIGHT} opacity="0.5" />
+
+    {/* 左侧：生命线 / 求助之手 */}
+    <g transform="translate(45, 30)">
+      {/* 手（掌心向上，求助姿态） */}
+      <path
+        d="M10 60 L10 40 Q10 30 20 30 L20 15 Q20 10 24 10 Q28 10 28 15 L28 30 L33 30 L33 8 Q33 4 37 4 Q41 4 41 8 L41 30 L46 30 L46 12 Q46 8 50 8 Q54 8 54 12 L54 30 L59 30 L59 18 Q59 14 63 14 Q67 14 67 18 L67 35 Q67 50 55 58 L50 60 Z"
+        fill={SUICIDE_PRIMARY}
+      />
+      {/* 手掌高光 */}
+      <path
+        d="M22 35 L22 50 Q30 55 40 52"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.5"
+        opacity="0.4"
+      />
+      {/* 上方希望之光 */}
+      <g transform="translate(25, -8)">
+        <circle cx="15" cy="15" r="12" fill={SUICIDE_HOPE} opacity="0.9" />
+        <circle cx="15" cy="15" r="6" fill="#fff" opacity="0.7" />
+        {/* 光芒 */}
+        {Array.from({ length: 6 }).map((_, i: number) => {
+          const angle = (i * 360) / 6;
+          const rad = (angle * Math.PI) / 180;
+          const x1 = 15 + 14 * Math.cos(rad);
+          const y1 = 15 + 14 * Math.sin(rad);
+          const x2 = 15 + 20 * Math.cos(rad);
+          const y2 = 15 + 20 * Math.sin(rad);
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={SUICIDE_HOPE} strokeWidth="2" strokeLinecap="round" opacity="0.7" />;
+        })}
+      </g>
+    </g>
+
+    {/* 中间：生命阶梯（向上/希望） */}
+    <g transform="translate(150, 30)" fill={SUICIDE_DARK}>
+      {/* 阶梯（从左下往右上） */}
+      <rect x="0" y="80" width="20" height="8" rx="1" />
+      <rect x="18" y="70" width="20" height="8" rx="1" />
+      <rect x="36" y="60" width="20" height="8" rx="1" />
+      <rect x="54" y="50" width="20" height="8" rx="1" />
+      <rect x="72" y="40" width="20" height="8" rx="1" />
+      <rect x="90" y="30" width="20" height="8" rx="1" />
+      {/* 小人向上走 */}
+      <g transform="translate(75, 15)" fill={SUICIDE_HOPE}>
+        <circle cx="10" cy="8" r="5" />
+        <path d="M10 13 L10 25" stroke={SUICIDE_HOPE} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M10 16 L4 22" stroke={SUICIDE_HOPE} strokeWidth="2" strokeLinecap="round" />
+        <path d="M10 16 L16 20" stroke={SUICIDE_HOPE} strokeWidth="2" strokeLinecap="round" />
+        <path d="M10 25 L6 35" stroke={SUICIDE_HOPE} strokeWidth="2" strokeLinecap="round" />
+        <path d="M10 25 L14 33" stroke={SUICIDE_HOPE} strokeWidth="2" strokeLinecap="round" />
+      </g>
+      {/* 上方太阳/希望 */}
+      <circle cx="95" cy="5" r="8" fill="#f6ad55" />
+      <circle cx="95" cy="5" r="4" fill="#fff" opacity="0.6" />
+    </g>
+
+    {/* 右侧：盾牌 / 保护（筛查防护） */}
+    <g transform="translate(285, 25)">
+      {/* 盾牌 */}
+      <path
+        d="M30 0 L60 12 L60 40 Q60 65 30 80 Q0 65 0 40 L0 12 Z"
+        fill={SUICIDE_HOPE}
+      />
+      <path
+        d="M30 8 L52 17 L52 40 Q52 58 30 70 Q8 58 8 40 L8 17 Z"
+        fill="#68d391"
+        opacity="0.5"
+      />
+      {/* 十字符号（医疗/保护） */}
+      <g transform="translate(22, 25)" fill="#fff">
+        <rect x="6" y="0" width="8" height="30" rx="1" />
+        <rect x="0" y="11" width="20" height="8" rx="1" />
+      </g>
+      {/* 盾牌顶部装饰 */}
+      <circle cx="30" cy="3" r="3" fill="#f6ad55" />
+    </g>
+
+    {/* 底部装饰 */}
+    <circle cx="50" cy="130" r="3.5" fill={SUICIDE_HOPE} opacity="0.6" />
+    <circle cx="150" cy="132" r="3" fill={SUICIDE_PRIMARY} opacity="0.5" />
+    <circle cx="250" cy="130" r="3.5" fill={SUICIDE_HOPE} opacity="0.6" />
+    <circle cx="350" cy="132" r="3" fill="#f6ad55" opacity="0.5" />
+  </svg>
+);
+
+// 12. EDI-S - 进食障碍调查表简化版：身体意象 + 天平 + 餐具
+const EDI_PURPLE = '#805ad5';
+const EDI_DARK = '#553c9a';
+const EDI_LIGHT = '#b794f4';
+const EDI_PALE = '#e9d8fd';
+const EDI_PINK = '#ed64a6';
+
+export const Illust_edi_s = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="edi-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#faf5ff" />
+        <stop offset="100%" stopColor="#e9d8fd" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#edi-bg)" />
+
+    {/* 远景装饰 */}
+    <circle cx="30" cy="25" r="12" fill={EDI_PALE} />
+    <circle cx="370" cy="125" r="15" fill={EDI_PALE} />
+    <circle cx="355" cy="20" r="4" fill={EDI_LIGHT} opacity="0.5" />
+
+    {/* 左侧：身体轮廓剪影（身体意象不满） */}
+    <g transform="translate(40, 20)">
+      {/* 简化人体侧影 */}
+      <circle cx="25" cy="12" r="9" fill={EDI_PURPLE} />
+      <path d="M25 21 L25 45" stroke={EDI_PURPLE} strokeWidth="4" strokeLinecap="round" />
+      {/* 腰部收紧（节食意象） */}
+      <path d="M18 30 L25 28 L32 30 L30 48 L20 48 Z" fill={EDI_PURPLE} />
+      <path d="M22 50 L18 70 M28 50 L32 70" stroke={EDI_PURPLE} strokeWidth="3.5" strokeLinecap="round" />
+      {/* 手臂 */}
+      <path d="M18 32 L8 48" stroke={EDI_PURPLE} strokeWidth="3" strokeLinecap="round" />
+      <path d="M32 32 L42 48" stroke={EDI_PURPLE} strokeWidth="3" strokeLinecap="round" />
+      {/* 测量卷尺缠绕 */}
+      <rect x="12" y="40" width="26" height="4" fill={EDI_PINK} rx="1" />
+      <rect x="10" y="42" width="4" height="10" fill={EDI_PINK} rx="1" />
+      {/* 镜中倒影（意象扭曲） */}
+      <g opacity="0.3" transform="scale(1.3 0.8) translate(-6, 5)">
+        <circle cx="25" cy="12" r="9" fill={EDI_DARK} />
+        <path d="M18 30 L25 28 L32 30 L30 48 L20 48 Z" fill={EDI_DARK} />
+      </g>
+    </g>
+
+    {/* 中间：天平（体重/体型评价） */}
+    <g transform="translate(150, 30)">
+      {/* 支架 */}
+      <line x1="45" y1="0" x2="45" y2="70" stroke={EDI_DARK} strokeWidth="3" strokeLinecap="round" />
+      <polygon points="25,75 65,75 55,85 35,85" fill={EDI_DARK} />
+      {/* 横梁 */}
+      <line x1="5" y1="20" x2="85" y2="20" stroke={EDI_PURPLE} strokeWidth="3" strokeLinecap="round" />
+      {/* 左侧托盘（食物） */}
+      <g transform="translate(0, 22)">
+        <line x1="8" y1="0" x2="8" y2="15" stroke={EDI_LIGHT} strokeWidth="2" />
+        <ellipse cx="8" cy="18" rx="15" ry="4" fill={EDI_LIGHT} />
+        {/* 食物：苹果/水果 */}
+        <circle cx="8" cy="14" r="5" fill={EDI_PINK} />
+        <path d="M8 9 L8 6" stroke={EDI_DARK} strokeWidth="1.5" strokeLinecap="round" />
+      </g>
+      {/* 右侧托盘（体重数字） */}
+      <g transform="translate(70, 22)">
+        <line x1="8" y1="0" x2="8" y2="15" stroke={EDI_LIGHT} strokeWidth="2" />
+        <ellipse cx="8" cy="18" rx="15" ry="4" fill={EDI_LIGHT} />
+        {/* 体重数字符号 */}
+        <rect x="-2" y="8" width="20" height="10" rx="2" fill="#fff" />
+        <text x="8" y="16" textAnchor="middle" fontSize="8" fontWeight="bold" fill={EDI_DARK}>kg</text>
+      </g>
+      {/* 支点 */}
+      <polygon points="40,22 50,22 45,28" fill={EDI_PURPLE} />
+    </g>
+
+    {/* 右侧：餐具（饮食行为）——叉刀倒置/禁止意象 */}
+    <g transform="translate(280, 30)">
+      {/* 盘子 */}
+      <ellipse cx="40" cy="70" rx="40" ry="8" fill="#fff" stroke={EDI_PURPLE} strokeWidth="2" />
+      <ellipse cx="40" cy="70" rx="30" ry="5" fill={EDI_PALE} />
+      {/* 叉子 */}
+      <g transform="translate(22, 15) rotate(-15 5 30)">
+        <rect x="3" y="0" width="4" height="40" rx="2" fill={EDI_DARK} />
+        <rect x="0" y="0" width="3" height="12" rx="1" fill={EDI_DARK} />
+        <rect x="7" y="0" width="3" height="12" rx="1" fill={EDI_DARK} />
+      </g>
+      {/* 刀 */}
+      <g transform="translate(48, 12) rotate(15 5 30)">
+        <rect x="0" y="0" width="4" height="45" rx="2" fill={EDI_DARK} />
+        <polygon points="0,0 4,0 4,8 2,12 0,8" fill={EDI_DARK} />
+      </g>
+      {/* 禁止符号 overlay */}
+      <g transform="translate(10, -5)">
+        <circle cx="30" cy="45" r="28" fill="none" stroke={EDI_PINK} strokeWidth="3" opacity="0.6" />
+        <line x1="10" y1="65" x2="50" y2="25" stroke={EDI_PINK} strokeWidth="3" strokeLinecap="round" opacity="0.6" />
+      </g>
+    </g>
+
+    {/* 底部装饰 */}
+    <circle cx="50" cy="130" r="4" fill={EDI_PURPLE} opacity="0.5" />
+    <circle cx="150" cy="132" r="3" fill={EDI_PINK} opacity="0.5" />
+    <circle cx="250" cy="130" r="4" fill={EDI_LIGHT} opacity="0.6" />
+    <circle cx="350" cy="132" r="3" fill={EDI_DARK} opacity="0.5" />
   </svg>
 );

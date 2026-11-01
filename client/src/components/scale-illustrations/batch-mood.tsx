@@ -1011,3 +1011,245 @@ export const Illust_stai = () => (
     <circle cx="30" cy="130" r="2" fill="#3b82f6" opacity="0.4" />
   </svg>
 );
+
+// 20. MRS - 躁狂状态评定量表：爆炸能量 + 向上箭头 + 火花
+const PRIMARY_BLUE = '#3b82f6';
+const DARK_BLUE = '#1e40af';
+const LIGHT_BLUE = '#93c5fd';
+const PALE_BLUE = '#dbeafe';
+
+export const Illust_mrs = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mrs-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#fef3c7" />
+        <stop offset="100%" stopColor="#fde68a" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#mrs-bg)" />
+
+    {/* 远景装饰点 */}
+    <circle cx="30" cy="25" r="12" fill="#fde68a" />
+    <circle cx="370" cy="125" r="15" fill="#fcd34d" opacity="0.5" />
+    <circle cx="350" cy="20" r="4" fill="#f59e0b" opacity="0.4" />
+
+    {/* 左侧：太阳/能量爆发 */}
+    <g transform="translate(60, 35)">
+      <circle cx="25" cy="25" r="22" fill="#f59e0b" />
+      <circle cx="25" cy="25" r="15" fill="#fbbf24" />
+      <circle cx="25" cy="25" r="8" fill="#fef3c7" />
+      {/* 光芒 */}
+      {Array.from({ length: 8 }).map((_, i: number) => {
+        const angle = (i * 360) / 8;
+        const rad = (angle * Math.PI) / 180;
+        const x1 = 25 + 26 * Math.cos(rad);
+        const y1 = 25 + 26 * Math.sin(rad);
+        const x2 = 25 + 35 * Math.cos(rad);
+        const y2 = 25 + 35 * Math.sin(rad);
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />;
+      })}
+    </g>
+
+    {/* 中间：向上能量箭头 */}
+    <g transform="translate(155, 25)">
+      {/* 箭头 */}
+      <polygon points="40,5 65,40 50,40 50,80 30,80 30,40 15,40" fill="#ef4444" />
+      <polygon points="40,15 56,38 48,38 48,72 32,72 32,38 24,38" fill="#f97316" opacity="0.6" />
+      {/* 尾部能量波 */}
+      <path d="M20 90 Q40 85 60 90" stroke="#ef4444" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M15 100 Q40 95 65 100" stroke="#f97316" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M22 108 Q40 105 58 108" stroke="#fbbf24" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </g>
+
+    {/* 右侧：躁狂活动——思维奔逸的意念气泡 */}
+    <g transform="translate(270, 30)">
+      {/* 大脑轮廓简化：两个圆 */}
+      <circle cx="25" cy="35" r="20" fill={PRIMARY_BLUE} />
+      <circle cx="55" cy="35" r="20" fill={PRIMARY_BLUE} />
+      <rect x="20" y="25" width="40" height="25" fill={PRIMARY_BLUE} />
+      <ellipse cx="40" cy="50" rx="28" ry="12" fill={PRIMARY_BLUE} />
+      {/* 大脑内部活跃线条 */}
+      <path d="M28 32 Q40 25 52 32" stroke="#fff" strokeWidth="2" fill="none" opacity="0.8" />
+      <path d="M25 42 Q40 35 55 42" stroke={LIGHT_BLUE} strokeWidth="2" fill="none" opacity="0.9" />
+      <path d="M30 50 Q40 45 50 50" stroke="#fff" strokeWidth="1.5" fill="none" opacity="0.7" />
+      {/* 飞散的意念符号 */}
+      <circle cx="5" cy="15" r="4" fill="#ef4444" />
+      <circle cx="80" cy="10" r="3" fill="#f97316" />
+      <polygon points="90,55 95,45 100,55" fill="#f59e0b" />
+      <rect x="-5" y="60" width="6" height="6" fill="#3b82f6" rx="1" />
+    </g>
+
+    {/* 底部装饰 */}
+    <circle cx="50" cy="130" r="4" fill="#f59e0b" opacity="0.6" />
+    <circle cx="150" cy="132" r="3" fill="#ef4444" opacity="0.5" />
+    <circle cx="250" cy="130" r="4" fill="#f59e0b" opacity="0.6" />
+    <circle cx="350" cy="132" r="3" fill="#3b82f6" opacity="0.5" />
+  </svg>
+);
+
+// 21. PDSS - 惊恐障碍严重度量表：心跳 + 闪电 + 波浪
+const ANXIETY_PRIMARY = '#3b82f6';
+const ANXIETY_DARK = '#1e40af';
+const ANXIETY_LIGHT = '#93c5fd';
+const ANXIETY_PALE = '#dbeafe';
+
+export const Illust_panic_pdss = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="pdss-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#pdss-bg)" />
+
+    {/* 远景装饰 */}
+    <circle cx="30" cy="28" r="15" fill={ANXIETY_PALE} />
+    <circle cx="375" cy="125" r="18" fill={ANXIETY_PALE} />
+    <circle cx="360" cy="22" r="5" fill={ANXIETY_LIGHT} opacity="0.5" />
+
+    {/* 左侧：心脏（心悸/惊恐发作核心症状） */}
+    <g transform="translate(50, 30)">
+      <path
+        d="M25 45 C10 30 0 18 12 8 C20 2 25 10 25 16 C25 10 30 2 38 8 C50 18 40 30 25 45 Z"
+        fill="#ef4444"
+      />
+      <path
+        d="M25 38 C14 28 8 20 16 14 C21 10 25 16 25 19"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.5"
+        opacity="0.6"
+      />
+      {/* 心跳/脉冲线 */}
+      <g transform="translate(5, 55)" stroke="#ef4444" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M0 8 L10 8 L15 0 L20 16 L25 8 L40 8" />
+      </g>
+      {/* 脉冲圆圈 */}
+      <circle cx="25" cy="25" r="28" fill="none" stroke="#ef4444" strokeWidth="1.5" opacity="0.3">
+        <animate attributeName="r" values="28;35;28" dur="1.5s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.3;0;0.3" dur="1.5s" repeatCount="indefinite" />
+      </circle>
+    </g>
+
+    {/* 中间：闪电 + 波浪（突发惊恐） */}
+    <g transform="translate(150, 25)">
+      {/* 闪电 */}
+      <polygon points="40,0 20,40 35,40 25,75 55,30 40,30 50,0" fill="#f59e0b" />
+      <polygon points="40,8 28,35 38,35 32,55 48,32 40,32 47,8" fill="#fbbf24" opacity="0.5" />
+      {/* 闪电光晕 */}
+      <circle cx="40" cy="38" r="30" fill="#fbbf24" opacity="0.2" />
+    </g>
+
+    {/* 右侧：焦虑波浪 + 呼吸急促 */}
+    <g transform="translate(265, 40)" fill="none" stroke={ANXIETY_DARK} strokeLinecap="round">
+      <path d="M0 30 Q15 10 30 30 T60 30" strokeWidth="3" />
+      <path d="M0 45 Q15 25 30 45 T60 45" strokeWidth="2.5" stroke={ANXIETY_PRIMARY} />
+      <path d="M0 60 Q15 40 30 60 T60 60" strokeWidth="2" stroke={ANXIETY_LIGHT} />
+      <path d="M0 75 Q15 55 30 75 T60 75" strokeWidth="1.5" stroke={ANXIETY_LIGHT} opacity="0.7" />
+      {/* 颤抖的小人 */}
+      <g transform="translate(70, -5)">
+        <circle cx="12" cy="8" r="6" fill={ANXIETY_PRIMARY} />
+        <path d="M12 14 L12 30" stroke={ANXIETY_PRIMARY} strokeWidth="3" strokeLinecap="round" />
+        <path d="M12 18 L3 26" stroke={ANXIETY_PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M12 18 L21 26" stroke={ANXIETY_PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M12 30 L6 42" stroke={ANXIETY_PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M12 30 L18 42" stroke={ANXIETY_PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+        {/* 紧张的抖动线 */}
+        <path d="M0 5 Q6 2 12 5 Q18 8 24 5" stroke="#ef4444" strokeWidth="1.5" fill="none" />
+      </g>
+    </g>
+
+    {/* 底部装饰 */}
+    <circle cx="40" cy="130" r="3.5" fill="#ef4444" opacity="0.5" />
+    <circle cx="140" cy="132" r="3" fill={ANXIETY_PRIMARY} opacity="0.5" />
+    <circle cx="240" cy="130" r="3.5" fill="#f59e0b" opacity="0.5" />
+    <circle cx="340" cy="132" r="3" fill={ANXIETY_DARK} opacity="0.5" />
+  </svg>
+);
+
+// 23. HAMD-24 汉密尔顿抑郁量表24项：阴雨窗台 + 蜷缩的人 + 24点刻度环
+export const Illust_hamd_24 = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="hamd24-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#64748b" />
+        <stop offset="100%" stopColor="#475569" />
+      </linearGradient>
+      <linearGradient id="hamd24-window" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#94a3b8" />
+        <stop offset="100%" stopColor="#64748b" />
+      </linearGradient>
+      <radialGradient id="hamd24-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.6" />
+        <stop offset="100%" stopColor="#64748b" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#hamd24-bg)" />
+    {/* 远景：冷灰色雨滴 */}
+    <line x1="30" y1="20" x2="28" y2="35" stroke="#94a3b8" strokeWidth="1.5" opacity="0.5" />
+    <line x1="55" y1="15" x2="52" y2="32" stroke="#94a3b8" strokeWidth="1.5" opacity="0.5" />
+    <line x1="80" y1="25" x2="77" y2="40" stroke="#94a3b8" strokeWidth="1.5" opacity="0.5" />
+    <line x1="370" y1="30" x2="367" y2="48" stroke="#94a3b8" strokeWidth="1.5" opacity="0.4" />
+    <line x1="350" y1="20" x2="347" y2="38" stroke="#94a3b8" strokeWidth="1.5" opacity="0.4" />
+    {/* 中景左侧：24刻度圆环（象征24项） */}
+    <g transform="translate(70, 75)">
+      <circle cx="0" cy="0" r="38" fill="url(#hamd24-glow)" />
+      <circle cx="0" cy="0" r="30" fill="none" stroke="#cbd5e1" strokeWidth="2" opacity="0.6" />
+      <circle cx="0" cy="0" r="22" fill="none" stroke="#94a3b8" strokeWidth="1.5" opacity="0.5" strokeDasharray="2 4" />
+      {/* 24个刻度点 */}
+      {[...Array(24)].map((_, i) => {
+        const angle = (i * 15 * Math.PI) / 180 - Math.PI / 2;
+        const r1 = 28;
+        const r2 = 32;
+        const x1 = Math.cos(angle) * r1;
+        const y1 = Math.sin(angle) * r1;
+        const x2 = Math.cos(angle) * r2;
+        const y2 = Math.sin(angle) * r2;
+        return (
+          <line
+            key={i}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke="#cbd5e1"
+            strokeWidth={i % 6 === 0 ? 2 : 1}
+            opacity={i % 6 === 0 ? 0.9 : 0.5}
+          />
+        );
+      })}
+      {/* 中心抑郁情绪符号（向下的水滴） */}
+      <path d="M 0 -12 Q -8 0 0 10 Q 8 0 0 -12 Z" fill="#64748b" opacity="0.8" />
+    </g>
+    {/* 中景右侧：窗边蜷缩的人 */}
+    {/* 窗框 */}
+    <rect x="250" y="15" width="120" height="110" fill="url(#hamd24-window)" opacity="0.4" rx="4" />
+    <line x1="310" y1="15" x2="310" y2="125" stroke="#475569" strokeWidth="1.5" opacity="0.6" />
+    <line x1="250" y1="70" x2="370" y2="70" stroke="#475569" strokeWidth="1.5" opacity="0.6" />
+    {/* 窗外雨丝 */}
+    <line x1="265" y1="25" x2="262" y2="40" stroke="#cbd5e1" strokeWidth="1" opacity="0.5" />
+    <line x1="285" y1="30" x2="282" y2="48" stroke="#cbd5e1" strokeWidth="1" opacity="0.5" />
+    <line x1="330" y1="25" x2="327" y2="42" stroke="#cbd5e1" strokeWidth="1" opacity="0.5" />
+    <line x1="350" y1="35" x2="347" y2="52" stroke="#cbd5e1" strokeWidth="1" opacity="0.5" />
+    <line x1="260" y1="85" x2="257" y2="100" stroke="#cbd5e1" strokeWidth="1" opacity="0.4" />
+    <line x1="345" y1="90" x2="342" y2="108" stroke="#cbd5e1" strokeWidth="1" opacity="0.4" />
+    {/* 蜷缩的人（坐在窗台前，头埋膝盖） */}
+    <g transform="translate(295, 90)">
+      {/* 身体（蜷缩） */}
+      <ellipse cx="0" cy="25" rx="22" ry="20" fill="#334155" />
+      {/* 膝盖 */}
+      <ellipse cx="0" cy="15" rx="18" ry="14" fill="#475569" />
+      {/* 头（埋在膝盖上） */}
+      <ellipse cx="-5" cy="5" rx="12" ry="11" fill="#e2c8b6" />
+      {/* 头发 */}
+      <path d="M -17 -2 Q -16 -12 -5 -13 Q 8 -12 7 0 Q 5 -4 -2 -5 Q -10 -6 -14 -2 Z" fill="#1e293b" />
+      {/* 手臂环抱膝盖 */}
+      <path d="M -15 15 Q -20 25 -12 32 L -5 28 Q -10 22 -8 15 Z" fill="#64748b" />
+    </g>
+    {/* 前景：地面阴影 */}
+    <ellipse cx="295" cy="142" rx="30" ry="3" fill="#1e293b" opacity="0.4" />
+    <circle cx="20" cy="130" r="2.5" fill="#94a3b8" opacity="0.4" />
+    <circle cx="385" cy="128" r="2" fill="#cbd5e1" opacity="0.3" />
+  </svg>
+);

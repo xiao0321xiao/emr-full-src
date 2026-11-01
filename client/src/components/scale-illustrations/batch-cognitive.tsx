@@ -1135,3 +1135,100 @@ export const Illust_wisc_cr = () => (
     <circle cx="375" cy="132" r="3" fill="#93c5fd" />
   </svg>
 );
+
+// 14. CDR - 临床痴呆评定量表：记忆碎片 + 时钟 + 拼图消散
+const COG_PRIMARY = '#2b6cb0';
+const COG_SECONDARY = '#4299e1';
+const COG_LIGHT = '#90cdf4';
+const COG_PALE = '#bee3f8';
+
+export const Illust_cdr = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="cdr-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#ebf8ff" />
+        <stop offset="100%" stopColor="#bee3f8" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#cdr-bg)" />
+
+    {/* 远景装饰 */}
+    <circle cx="30" cy="25" r="14" fill={COG_PALE} />
+    <circle cx="375" cy="120" r="18" fill={COG_PALE} />
+    <circle cx="355" cy="18" r="5" fill={COG_LIGHT} opacity="0.5" />
+
+    {/* 左侧：时钟（时间感/定向力） */}
+    <g transform="translate(50, 28)">
+      {/* 钟面 */}
+      <circle cx="30" cy="30" r="28" fill="#fff" stroke={COG_PRIMARY} strokeWidth="3" />
+      <circle cx="30" cy="30" r="24" fill="none" stroke={COG_LIGHT} strokeWidth="1" strokeDasharray="3,3" />
+      {/* 刻度 */}
+      {Array.from({ length: 12 }).map((_, i: number) => {
+        const angle = (i * 30 - 90) * Math.PI / 180;
+        const x1 = 30 + 20 * Math.cos(angle);
+        const y1 = 30 + 20 * Math.sin(angle);
+        const x2 = 30 + 24 * Math.cos(angle);
+        const y2 = 30 + 24 * Math.sin(angle);
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={COG_PRIMARY} strokeWidth="2" strokeLinecap="round" />;
+      })}
+      {/* 指针（混乱/模糊的指针，表示定向障碍） */}
+      <line x1="30" y1="30" x2="30" y2="10" stroke={COG_PRIMARY} strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="30" y1="30" x2="42" y2="22" stroke={COG_SECONDARY} strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      <line x1="30" y1="30" x2="18" y2="40" stroke={COG_LIGHT} strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
+      {/* 中心点 */}
+      <circle cx="30" cy="30" r="3" fill={COG_PRIMARY} />
+      {/* 部分刻度消散（认知衰退意象） */}
+      <circle cx="45" cy="15" r="8" fill="#bee3f8" opacity="0.6" />
+    </g>
+
+    {/* 中间：拼图（记忆碎片） */}
+    <g transform="translate(150, 25)">
+      {/* 完整拼图块 */}
+      <g transform="translate(0, 10)">
+        <path d="M0 15 L0 5 Q0 0 5 0 L15 0 L15 -5 Q15 -12 22 -12 Q29 -12 29 -5 L29 0 L39 0 Q44 0 44 5 L44 15 Q44 22 37 22 Q30 22 30 15 L29 15 Q29 22 22 22 Q15 22 15 15 L5 15 Q0 15 0 10 Z" fill={COG_PRIMARY} />
+      </g>
+      <g transform="translate(42, 10)">
+        <path d="M0 15 L0 5 Q0 0 5 0 L15 0 L15 -5 Q15 -12 22 -12 Q29 -12 29 -5 L29 0 L39 0 Q44 0 44 5 L44 15 Q44 22 37 22 Q30 22 30 15 L29 15 Q29 22 22 22 Q15 22 15 15 L5 15 Q0 15 0 10 Z" fill={COG_SECONDARY} />
+      </g>
+      {/* 掉落/消散的拼图块 */}
+      <g transform="translate(10, 50)" opacity="0.7">
+        <path d="M0 10 L0 3 Q0 0 3 0 L9 0 L9 -3 Q9 -7 13 -7 Q17 -7 17 -3 L17 0 L23 0 Q26 0 26 3 L26 10 Q26 14 22 14 Q18 14 18 10 L17 10 Q17 14 13 14 Q9 14 9 10 L3 10 Q0 10 0 7 Z" fill={COG_LIGHT} />
+      </g>
+      <g transform="translate(45, 55)" opacity="0.5">
+        <path d="M0 8 L0 2 Q0 0 2 0 L6 0 L6 -2 Q6 -5 9 -5 Q12 -5 12 -2 L12 0 L15 0 Q17 0 17 2 L17 8 Q17 11 14 11 Q11 11 11 8 L10 8 Q10 11 7 11 Q4 11 4 8 L2 8 Q0 8 0 6 Z" fill={COG_LIGHT} />
+      </g>
+      {/* 飘散的记忆点 */}
+      <circle cx="55" cy="5" r="2" fill={COG_PRIMARY} opacity="0.4" />
+      <circle cx="65" cy="30" r="1.5" fill={COG_SECONDARY} opacity="0.5" />
+      <circle cx="5" cy="5" r="1.5" fill={COG_LIGHT} opacity="0.6" />
+    </g>
+
+    {/* 右侧：大脑轮廓 + 6个领域光点（CDR 6领域） */}
+    <g transform="translate(270, 25)">
+      {/* 简化大脑 */}
+      <ellipse cx="40" cy="40" rx="35" ry="30" fill={COG_PALE} stroke={COG_PRIMARY} strokeWidth="2" />
+      <ellipse cx="40" cy="40" rx="28" ry="22" fill="none" stroke={COG_LIGHT} strokeWidth="1" strokeDasharray="3,2" />
+      {/* 6个领域对应光点 */}
+      <circle cx="20" cy="30" r="5" fill={COG_PRIMARY} />
+      <circle cx="60" cy="30" r="5" fill={COG_SECONDARY} />
+      <circle cx="40" cy="22" r="4.5" fill={COG_PRIMARY} />
+      <circle cx="25" cy="52" r="4.5" fill={COG_SECONDARY} />
+      <circle cx="55" cy="52" r="4.5" fill={COG_PRIMARY} />
+      <circle cx="40" cy="50" r="4" fill={COG_LIGHT} />
+      {/* 中心点 */}
+      <circle cx="40" cy="40" r="3" fill={COG_PRIMARY} />
+      {/* 连接线（神经通路） */}
+      <line x1="20" y1="30" x2="40" y2="40" stroke={COG_SECONDARY} strokeWidth="1" opacity="0.5" />
+      <line x1="60" y1="30" x2="40" y2="40" stroke={COG_SECONDARY} strokeWidth="1" opacity="0.5" />
+      <line x1="40" y1="22" x2="40" y2="40" stroke={COG_SECONDARY} strokeWidth="1" opacity="0.5" />
+      <line x1="25" y1="52" x2="40" y2="40" stroke={COG_SECONDARY} strokeWidth="1" opacity="0.5" />
+      <line x1="55" y1="52" x2="40" y2="40" stroke={COG_SECONDARY} strokeWidth="1" opacity="0.5" />
+    </g>
+
+    {/* 底部装饰 */}
+    <circle cx="40" cy="130" r="4" fill={COG_PRIMARY} opacity="0.5" />
+    <circle cx="140" cy="132" r="3" fill={COG_SECONDARY} opacity="0.5" />
+    <circle cx="240" cy="130" r="4" fill={COG_LIGHT} opacity="0.6" />
+    <circle cx="340" cy="132" r="3" fill={COG_PRIMARY} opacity="0.5" />
+  </svg>
+);
