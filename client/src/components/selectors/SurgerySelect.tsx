@@ -1,7 +1,15 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { SURGERY_CATALOG } from '@client/src/data/surgery-catalog';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
+import { SURGERY_CATALOG } from '@client/src/data/surgery-catalog';
+import {
+  searchSurgeries,
+  loadSurgeryIcd9,
+  loadSurgeryIcd10Pcs,
+  getSurgeryIcd9Status,
+  getSurgeryIcd10PcsStatus,
+} from '@client/src/data/surgery-search';
+import type { SurgeryEntry } from '@client/src/data/surgery-search';
 import {
   Dialog,
   DialogContent,
@@ -35,6 +43,22 @@ const GRADE_COLORS: Record<string, string> = {
   '四级': 'bg-red-50 text-red-700',
 };
 
+/**
+ * 将 SurgeryEntry 转换为 SurgeryItem（兼容旧值类型）
+ */
+function entryToItem(entry: SurgeryEntry): SurgeryItem {
+  return {
+    id: entry.key,
+    name: entry.name,
+    icd9Code: entry.code,
+    chapter: entry.chapter || '',
+    chapterCode: '',
+    system: entry.system,
+    grade: (entry.grade as '一级' | '二级' | '三级' | '四级') || '一级',
+    aliases: [],
+  };
+}
+
 export function SurgerySelect({
   value,
   onChange,
@@ -47,6 +71,27 @@ export function SurgerySelect({
   chapterFilter,
   enableModal = true,
 }: SurgerySelectProps) {
+  // 加载状态（用于显示加载提示）
+  const [loading, setLoading] = useState(true);
+  const [, forceUpdate] = useState(0);
+
+  // 组件 mount 时预加载 ICD-9-CM-3（主要使用的库）
+  useEffect(() => {
+    let mounted = true;
+    void loadSurgeryIcd9().then(() => {
+      if (mounted) {
+        setLoading(false);
+        forceUpdate((n) => n + 1);
+      }
+    });
+    // ICD-10-PCS 后台静默加载
+    void loadSurgeryIcd10Pcs();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // 精选手术作为兜底 + 基础数据（含价格、分级等补充信息）
   const baseItems = useMemo(() => {
     if (chapterFilter) {
       return SURGERY_CATALOG.filter((item) => item.chapter === chapterFilter);
@@ -55,10 +100,35 @@ export function SurgerySelect({
   }, [chapterFilter]);
 
   const [customItems, setCustomItems] = useState<SurgeryItem[]>([]);
-  const items = useMemo(
-    () => [...baseItems, ...customItems],
-    [baseItems, customItems]
-  );
+
+  // 搜索结果（懒加载 + 搜索）
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const searchResults = useMemo(() => {
+    if (!searchKeyword.trim()) return [] as SurgeryEntry[];
+    return searchSurgeries(searchKeyword, {
+      limit: 50,
+      system: 'all',
+    });
+  }, [searchKeyword]);
+
+  // 将搜索结果转为 SurgeryItem 列表
+  const searchResultItems = useMemo(() => {
+    return searchResults.map((entry) => entryToItem(entry));
+  }, [searchResults]);
+
+  // 合并展示用的 items：
+  // - 有关键词时：搜索结果 + 自定义项
+  // - 无关键词时：精选目录 + 自定义项（保留原有快速浏览体验）
+  const items = useMemo(() => {
+    if (searchKeyword.trim()) {
+      return [...searchResultItems, ...customItems];
+    }
+    return [...baseItems, ...customItems];
+  }, [searchKeyword, searchResultItems, baseItems, customItems]);
+
+  const handleSearch = useCallback((kw: string) => {
+    setSearchKeyword(kw);
+  }, []);
 
   // ===== 弹窗模式状态 =====
   const [modalOpen, setModalOpen] = useState(false);
@@ -66,27 +136,32 @@ export function SurgerySelect({
   const [modalSearch, setModalSearch] = useState('');
   const [modalSelected, setModalSelected] = useState<SurgeryItem[]>([]);
 
+  // 弹窗章节 tabs 仅使用 ICD-9-CM-3 的章节（来自精选目录）
   const chapterTabs = useMemo(() => {
     const chapters = Array.from(new Set(SURGERY_CATALOG.map((s) => s.chapter)));
     return ['全部', ...chapters];
   }, []);
 
+  // 弹窗模式下的搜索结果
+  const modalSearchResults = useMemo(() => {
+    const kw = modalSearch.trim();
+    if (!kw) return [] as SurgeryEntry[];
+    return searchSurgeries(kw, { limit: 200, system: 'all' });
+  }, [modalSearch]);
+
+  // 弹窗模式下的列表：
+  // - 有搜索关键词 → 搜索结果（两体系混合）
+  // - 无搜索关键词 → 精选目录 + 章节筛选
   const modalFilteredItems = useMemo(() => {
-    const kw = modalSearch.trim().toLowerCase();
+    const kw = modalSearch.trim();
+    if (kw) {
+      return modalSearchResults.map((entry) => entryToItem(entry));
+    }
     const base = modalChapter === '全部'
       ? baseItems
       : baseItems.filter((item) => item.chapter === modalChapter);
-    if (!kw) return base;
-    return base.filter(
-      (item) =>
-        item.name.toLowerCase().includes(kw) ||
-        item.icd9Code.toLowerCase().includes(kw) ||
-        item.system.toLowerCase().includes(kw) ||
-        (item.aliases || []).some((alias) =>
-          alias.toLowerCase().includes(kw),
-        )
-    );
-  }, [baseItems, modalChapter, modalSearch]);
+    return base;
+  }, [modalSearch, modalSearchResults, modalChapter, baseItems]);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -94,8 +169,24 @@ export function SurgerySelect({
   );
 
   const handleOpenModal = () => {
-    const selected = items.filter((it) => valueArr.includes(it.id));
-    setModalSelected(selected);
+    // 从 value 中找出已选中的 item（优先从 baseItems 匹配，再从搜索结果匹配）
+    const selectedMap = new Map<string, SurgeryItem>();
+    for (const it of baseItems) {
+      if (valueArr.includes(it.id)) selectedMap.set(it.id, it);
+    }
+    for (const it of customItems) {
+      if (valueArr.includes(it.id)) selectedMap.set(it.id, it);
+    }
+    // 对于可能来自全量搜索的 id（如 icd9:xxx / icd10pcs:xxx），尝试通过搜索恢复
+    const remaining = valueArr.filter((v) => !selectedMap.has(v));
+    if (remaining.length > 0 && searchResults.length > 0) {
+      for (const entry of searchResults) {
+        if (remaining.includes(entry.key)) {
+          selectedMap.set(entry.key, entryToItem(entry));
+        }
+      }
+    }
+    setModalSelected(Array.from(selectedMap.values()));
     setModalChapter('全部');
     setModalSearch('');
     setModalOpen(true);
@@ -167,13 +258,19 @@ export function SurgerySelect({
           {item.name}
         </div>
         <div className="text-xs text-slate-500 ml-6">
-          {item.system} · {item.icd9Code}
+          {item.icd9Code} · {item.system}
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${GRADE_COLORS[item.grade] || 'bg-slate-50 text-slate-600'}`}>
-          {item.grade}
-        </span>
+        {item.grade && (
+          <span
+            className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${
+              GRADE_COLORS[item.grade] || 'bg-slate-50 text-slate-600'
+            }`}
+          >
+            {item.grade}
+          </span>
+        )}
         {item.price !== undefined && item.price > 0 && (
           <span className="text-sm font-medium text-amber-600">
             ¥{item.price.toFixed(0)}
@@ -183,6 +280,15 @@ export function SurgerySelect({
     </div>
   );
 
+  const icd9Status = getSurgeryIcd9Status();
+  const icd10PcsStatus = getSurgeryIcd10PcsStatus();
+  const isLoading = loading || (!icd9Status.loaded && icd9Status.loading);
+  const emptyText = isLoading
+    ? '加载中...'
+    : !icd9Status.loaded && icd9Status.error
+      ? '数据加载失败'
+      : '无匹配手术';
+
   return (
     <div className="flex gap-2 items-start">
       <div className="flex-1 min-w-0">
@@ -190,19 +296,30 @@ export function SurgerySelect({
           items={items}
           value={value}
           onChange={(v) => onChange(v as SurgeryItem | SurgeryItem[])}
-          searchKeys={['name', 'icd9Code', 'system', 'chapter', 'aliases']}
+          searchKeys={['name', 'icd9Code', 'system', 'chapter']}
           labelKey="name"
           valueKey="id"
           multiple={multiple}
-          placeholder={placeholder}
+          placeholder={isLoading ? '加载中...' : placeholder}
           allowCreate={allowCreate}
           onCreate={handleCreate}
           width={width}
           disabled={disabled}
-          emptyText="无匹配手术"
+          emptyText={emptyText}
           createText={(kw) => `新建手术：${kw}`}
           renderItem={renderItem}
+          onSearch={handleSearch}
+          disableClientFilter={true}
         />
+        {(icd9Status.loaded || icd10PcsStatus.loaded) && (
+          <div className="text-[11px] text-slate-400 mt-1 px-1">
+            已接入：
+            {icd9Status.loaded && `ICD-9-CM-3 ${icd9Status.count.toLocaleString()} 条`}
+            {icd9Status.loaded && icd10PcsStatus.loaded && ' / '}
+            {icd10PcsStatus.loaded &&
+              `ICD-10-PCS ${icd10PcsStatus.count.toLocaleString()} 条`}
+          </div>
+        )}
       </div>
       {enableModal && multiple && (
         <Button
@@ -226,7 +343,7 @@ export function SurgerySelect({
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto px-6 py-4">
-            {/* 章节分类标签栏 */}
+            {/* 章节分类标签栏（仅 ICD-9-CM-3 章节） */}
             <div className="flex gap-1 mb-3 overflow-x-auto pb-1 -mx-1 px-1">
               {chapterTabs.map((ch) => (
                 <button
@@ -250,14 +367,18 @@ export function SurgerySelect({
               <Input
                 value={modalSearch}
                 onChange={(e) => setModalSearch(e.target.value)}
-                placeholder="搜索手术名称或编码..."
+                placeholder="搜索手术名称或编码（支持 ICD-9-CM-3 + ICD-10-PCS）..."
                 className="pl-9"
               />
             </div>
 
             {/* 项目列表 - 多选勾选 */}
             <div className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md">
-              {modalFilteredItems.length === 0 ? (
+              {isLoading && modalFilteredItems.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 text-sm">
+                  加载中...
+                </div>
+              ) : modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
                   无匹配手术
                 </div>
@@ -286,12 +407,19 @@ export function SurgerySelect({
                           {item.name}
                         </div>
                         <div className="text-xs text-slate-500">
-                          {item.icd9Code} · {item.chapter}
+                          {item.icd9Code} · {item.system}
+                          {item.chapter && ` · ${item.chapter}`}
                         </div>
                       </div>
-                      <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${GRADE_COLORS[item.grade] || 'bg-slate-50 text-slate-600'}`}>
-                        {item.grade}
-                      </span>
+                      {item.grade && (
+                        <span
+                          className={`text-[11px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${
+                            GRADE_COLORS[item.grade] || 'bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          {item.grade}
+                        </span>
+                      )}
                     </div>
                   );
                 })
@@ -301,7 +429,11 @@ export function SurgerySelect({
 
           <DialogFooter className="px-6 py-3 border-t border-slate-200">
             <div className="flex-1 text-sm text-slate-500">
-              已选 <span className="font-semibold text-blue-600">{modalSelected.length}</span> 项
+              已选{' '}
+              <span className="font-semibold text-blue-600">
+                {modalSelected.length}
+              </span>{' '}
+              项
             </div>
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               取消

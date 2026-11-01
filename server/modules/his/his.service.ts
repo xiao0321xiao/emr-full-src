@@ -5225,27 +5225,110 @@ export class HisService implements OnModuleInit {
   // 预置患者初始数据
   private async seedPatients(): Promise<void> {
     try {
-      const [{ total }] = await this.db
-        .select({ total: count() })
-        .from(hisPatients);
-      if (total > 0) return;
+      const seedList = [
+        {
+          patientNo: 'MZ20240112001',
+          name: '李仁杰',
+          gender: '男',
+          age: '15',
+          phone: '13900139001',
+          idCard: '110102200903202345',
+          address: '北京市朝阳区建国路88号',
+          department: '精神心理科',
+          diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
+          patientType: 'outpatient' as const,
+          status: 'active' as const,
+        },
+        {
+          patientNo: 'MZ20261025018',
+          name: '雷琪媛',
+          gender: '女',
+          age: '17',
+          phone: '13800138002',
+          idCard: '110102200905151234',
+          address: '北京市海淀区中关村大街1号',
+          department: '精神心理科',
+          diagnosis: '性别烦躁；抑郁发作；焦虑状态',
+          patientType: 'outpatient' as const,
+          status: 'active' as const,
+        },
+        {
+          patientNo: 'MZ202610242199',
+          name: '李仁杰',
+          gender: '男',
+          age: '58',
+          phone: '13900139003',
+          idCard: '110101196803120012',
+          address: '北京市西城区复兴门内大街1号',
+          department: '心内科',
+          diagnosis: '冠心病 不稳定型心绞痛；高血压3级',
+          patientType: 'inpatient' as const,
+          status: 'active' as const,
+        },
+        {
+          patientNo: 'MZ202610252200',
+          name: '学习哥',
+          gender: '男',
+          age: '22',
+          phone: '13700137004',
+          idCard: '110105200406200567',
+          address: '北京市朝阳区学院路15号',
+          department: '精神心理科',
+          diagnosis: '适应障碍；学习焦虑',
+          patientType: 'outpatient' as const,
+          status: 'active' as const,
+        },
+        {
+          patientNo: 'ZY20261020001',
+          name: '张建国',
+          gender: '男',
+          age: '45',
+          phone: '13600136005',
+          idCard: '110102198108152345',
+          address: '北京市东城区东长安街1号',
+          department: '普通外科',
+          diagnosis: '急性阑尾炎；胆囊结石',
+          patientType: 'inpatient' as const,
+          status: 'active' as const,
+        },
+        {
+          patientNo: 'ZY20261020002',
+          name: '王丽华',
+          gender: '女',
+          age: '38',
+          phone: '13500135006',
+          idCard: '110103198805203456',
+          address: '北京市朝阳区光华路9号',
+          department: '妇产科',
+          diagnosis: '子宫肌瘤；卵巢囊肿',
+          patientType: 'inpatient' as const,
+          status: 'active' as const,
+        },
+      ];
 
-      await this.db.insert(hisPatients).values({
-        patientNo: 'MZ20240112001',
-        name: '李仁杰',
-        gender: '男',
-        age: '15',
-        phone: '13900139001',
-        idCard: '110102200903202345',
-        address: '北京市朝阳区建国路88号',
-        department: '精神心理科',
-        diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
-        patientType: 'outpatient',
-        status: 'active',
-      });
-      this.logger.log('HIS 初始患者数据已插入：李仁杰');
+      for (const p of seedList) {
+        await this.db
+          .insert(hisPatients)
+          .values(p)
+          .onConflictDoUpdate({
+            target: hisPatients.patientNo,
+            set: {
+              name: p.name,
+              gender: p.gender,
+              age: p.age,
+              phone: p.phone,
+              idCard: p.idCard,
+              address: p.address,
+              department: p.department,
+              diagnosis: p.diagnosis,
+              patientType: p.patientType,
+              status: p.status,
+            },
+          });
+      }
+      this.logger.log(`HIS 患者数据已同步：${seedList.length} 人`);
     } catch (err) {
-      this.logger.warn('HIS 初始患者数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+      this.logger.warn('HIS 患者数据同步失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -35,7 +35,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
+import { ANESTHESIA_TYPES, SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
@@ -110,7 +110,7 @@ interface FormData {
 const emptyForm: FormData = {
   patient: '',
   dept: '普通外科',
-  surgeries: [''],
+  surgeries: [],
   surgeon: '',
   anesthetist: '',
   room: 'OR-01',
@@ -160,6 +160,30 @@ export default function SurgeryRecordPage() {
   const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
   const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // A4预览自动等比缩放
+  useEffect(() => {
+    if (!showAddDialog && !showEditDialog) return;
+    const paper = previewRef.current;
+    const container = containerRef.current;
+    if (!paper || !container) return;
+
+    const fitScale = () => {
+      const containerH = container.clientHeight - 32;
+      const containerW = container.clientWidth - 32;
+      const paperW = 210 * 3.78;
+      const paperH = 297 * 3.78;
+      const scale = Math.min(containerW / paperW, containerH / paperH, 1);
+      paper.style.transform = `scale(${scale})`;
+      paper.style.transformOrigin = 'center center';
+    };
+
+    fitScale();
+    window.addEventListener('resize', fitScale);
+    return () => window.removeEventListener('resize', fitScale);
+  }, [showAddDialog, showEditDialog, formData]);
 
   // 读取已批准手术申请
   useEffect(() => {
@@ -338,7 +362,7 @@ export default function SurgeryRecordPage() {
     setFormData({
       patient: r.patient,
       dept: r.dept,
-      surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [''],
+      surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [],
       surgeon: r.surgeon,
       anesthetist: r.anesthetist,
       room: r.room,
@@ -589,8 +613,7 @@ export default function SurgeryRecordPage() {
 
   const validateForm = (): boolean => {
     if (!formData.patient.trim()) { toast.error('请输入患者姓名'); return false; }
-    const firstSurgery = formData.surgeries[0] || '';
-    if (!firstSurgery.trim()) { toast.error('请输入至少一个手术名称'); return false; }
+    if (!formData.surgeries.length || !formData.surgeries[0]?.trim()) { toast.error('请输入至少一个手术名称'); return false; }
     if (!formData.surgeon.trim()) { toast.error('请选择主刀医生'); return false; }
     return true;
   };
@@ -700,43 +723,24 @@ export default function SurgeryRecordPage() {
         </div>
         <div className="space-y-1 col-span-2">
           <Label className="text-xs">手术名称</Label>
-          <div className="space-y-2">
-            {formData.surgeries.map((surg, idx) => (
-              <div key={idx} className="flex items-center gap-2">
-                <Input
-                  className="h-9 text-sm flex-1"
-                  value={surg}
-                  onChange={(e) => {
-                    const next = [...formData.surgeries];
-                    next[idx] = e.target.value;
-                    setFormData({ ...formData, surgeries: next });
-                  }}
-                  placeholder="请输入手术名称"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 flex-shrink-0"
-                  onClick={() => setFormData({
-                    ...formData,
-                    surgeries: formData.surgeries.filter((_, i) => i !== idx),
-                  })}
-                  disabled={formData.surgeries.length <= 1}
-                  aria-label="删除手术"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-            ))}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setFormData({ ...formData, surgeries: [...formData.surgeries, ''] })}
-              className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-1" /> 添加手术
-            </Button>
-          </div>
+          <SearchableSelect
+            multiple
+            items={SURGERY_LIBRARY}
+            value={formData.surgeries}
+            onChange={(items) => {
+              const selected = Array.isArray(items) ? items : [items];
+              setFormData({
+                ...formData,
+                surgeries: selected.map((s) => s.name),
+              });
+            }}
+            searchKeys={['name', 'dept']}
+            labelKey="name"
+            valueKey="name"
+            showChips
+            allowCreate
+            placeholder="搜索或输入手术名称..."
+          />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">主刀医生</Label>
@@ -1102,27 +1106,26 @@ export default function SurgeryRecordPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 新增 - 左编辑 + 右A4实时预览 */}
+      {/* 新增 - 左预览 + 右编辑 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">新增手术记录</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <SurgeryRecordPrint data={{
                   id: '预览',
@@ -1145,8 +1148,12 @@ export default function SurgeryRecordPage() {
                 }} />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>保存</Button>
           </DialogFooter>
@@ -1284,27 +1291,26 @@ export default function SurgeryRecordPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 编辑 - 左编辑 + 右A4实时预览 */}
+      {/* 编辑 - 左预览 + 右编辑 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">编辑手术记录</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <SurgeryRecordPrint data={{
                   id: editItem?.id || '预览',
@@ -1327,8 +1333,12 @@ export default function SurgeryRecordPage() {
                 }} />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>

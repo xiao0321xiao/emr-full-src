@@ -8,6 +8,7 @@ import {
   Search,
   X,
   Stethoscope,
+  Stamp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -37,7 +38,6 @@ import {
 } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Switch } from '@client/src/components/ui/switch';
-import { Label } from '@client/src/components/ui/label';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import {
@@ -242,18 +242,16 @@ export default function EmrOutpatientNewPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* 盖章开关（显眼位置） */}
-          <div className="flex items-center gap-2 mr-2 pr-3 border-r border-slate-200">
-            <Label htmlFor="emr-outpatient-stamp-top" className="text-sm font-medium text-slate-600 cursor-pointer select-none whitespace-nowrap">
-              加盖院章
-            </Label>
-            <Switch
-              id="emr-outpatient-stamp-top"
-              checked={showSeal}
-              onCheckedChange={setShowSeal}
-              aria-label="加盖院章"
-            />
-          </div>
+          <Button
+            variant={showSeal ? 'default' : 'outline'}
+            onClick={() => setShowSeal(!showSeal)}
+            className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
+            aria-label={showSeal ? '取消盖章' : '加盖院章'}
+          >
+            <Stamp className="w-4 h-4 mr-1" />
+            {showSeal ? '已盖章' : '盖章'}
+          </Button>
+          <div className="w-px h-5 bg-slate-200 mx-1" />
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存草稿
@@ -409,20 +407,18 @@ export default function EmrOutpatientNewPage() {
 
             {/* 医师签名 & 盖章 */}
             <div className="pt-4 border-t border-slate-200">
-              {/* 盖章开关 */}
+              {/* 盖章按钮 */}
               <div className="flex items-center justify-end gap-3 mb-4">
-                <label
-                  htmlFor="seal-switch"
-                  className="text-sm font-medium text-slate-700 cursor-pointer select-none flex items-center gap-2"
+                <Button
+                  variant={showSeal ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setShowSeal(!showSeal)}
+                  className={showSeal ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
+                  aria-label={showSeal ? '取消盖章' : '加盖院章'}
                 >
-                  <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
-                  加盖医院公章
-                </label>
-                <Switch
-                  id="seal-switch"
-                  checked={showSeal}
-                  onCheckedChange={setShowSeal}
-                />
+                  <Stamp className="w-4 h-4 mr-1" />
+                  {showSeal ? '已盖章' : '加盖医院公章'}
+                </Button>
               </div>
 
               <div

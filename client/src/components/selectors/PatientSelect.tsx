@@ -87,6 +87,7 @@ export function PatientSelect(props: PatientSelectProps) {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
   const [customItems, setCustomItems] = useState<Patient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
@@ -155,12 +156,13 @@ export function PatientSelect(props: PatientSelectProps) {
           }
         }
         setSearchResults(results);
-        hasSearchedRef.current = true;
       } catch (err) {
         logger.error('搜索患者失败', err);
         setSearchResults([]);
       } finally {
         setLoading(false);
+        setHasSearched(true);
+        hasSearchedRef.current = true;
       }
     }, 300);
     return () => {
@@ -229,9 +231,11 @@ export function PatientSelect(props: PatientSelectProps) {
 
   const emptyText = useStaticItems
     ? '无匹配患者'
+    : !hasSearched && searchResults.length === 0
+    ? '输入姓名或住院号搜索'
     : loading
-    ? '加载中...'
-    : searchResults.length === 0
+    ? '搜索中...'
+    : !loading && hasSearched && searchResults.length === 0
     ? '无匹配患者'
     : '';
 

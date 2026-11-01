@@ -161,6 +161,16 @@ export default function EmrAdmissionNotePage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant={showSeal ? 'default' : 'outline'}
+                onClick={() => setShowSeal(!showSeal)}
+                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
+                aria-label={showSeal ? '取消盖章' : '加盖院章'}
+              >
+                <Stamp className="w-4 h-4 mr-1" />
+                {showSeal ? '已盖章' : '盖章'}
+              </Button>
+              <div className="w-px h-5 bg-slate-200" />
               <div className="w-56">
                 <PatientSelect
                   value={patient?.id}
@@ -174,15 +184,6 @@ export default function EmrAdmissionNotePage() {
                   {isEditing ? '预览' : '编辑'}
                 </Button>
               )}
-              <Button
-                variant={showSeal ? 'default' : 'outline'}
-                onClick={() => setShowSeal(!showSeal)}
-                className={showSeal ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
-                aria-label={showSeal ? '取消盖章' : '加盖院章'}
-              >
-                <Stamp className="w-4 h-4 mr-1" />
-                {showSeal ? '已盖章' : '盖章'}
-              </Button>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印

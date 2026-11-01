@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -44,6 +44,7 @@ import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
+import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 interface DiagnosisItem {
   key: string;
@@ -214,6 +215,32 @@ export default function PreopVisitPage() {
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const viewContainerRef = useRef<HTMLDivElement>(null);
+  const viewPreviewRef = useRef<HTMLDivElement>(null);
+
+  // A4预览自动等比缩放
+  useEffect(() => {
+    if (!showAddDialog && !showEditDialog && !showViewDialog) return;
+    const paper = showViewDialog ? viewPreviewRef.current : previewRef.current;
+    const container = showViewDialog ? viewContainerRef.current : containerRef.current;
+    if (!paper || !container) return;
+
+    const fitScale = () => {
+      const containerH = container.clientHeight - 16;
+      const containerW = container.clientWidth - 16;
+      const paperW = 210 * 3.78;
+      const paperH = 297 * 3.78;
+      const scale = Math.min(containerW / paperW, containerH / paperH, 1);
+      paper.style.transform = `scale(${scale})`;
+      paper.style.transformOrigin = 'center center';
+    };
+
+    fitScale();
+    window.addEventListener('resize', fitScale);
+    return () => window.removeEventListener('resize', fitScale);
+  }, [showAddDialog, showEditDialog, showViewDialog, formData, viewFormData]);
 
   useEffect(() => {
     if (!showAddDialog && !showEditDialog) return;
@@ -766,7 +793,7 @@ export default function PreopVisitPage() {
                <div key={idx} className="flex items-center gap-2">
                  <Input
                    readOnly
-                   value={surg}
+                   value={formatSurgery(surg)}
                    placeholder="点击选择手术名称"
                    onClick={() => setSurgeryPickerOpen(true)}
                    className="cursor-pointer bg-white h-9 text-sm flex-1"
@@ -1032,7 +1059,7 @@ export default function PreopVisitPage() {
                       <div className="space-y-0.5">
                         {v.surgeries.length > 0 ? (
                           v.surgeries.map((s, i) => (
-                            <div key={i} className="leading-tight">{s}</div>
+                            <div key={i} className="leading-tight">{formatSurgery(s)}</div>
                           ))
                         ) : (
                           <span className="text-slate-400">-</span>
@@ -1069,51 +1096,54 @@ export default function PreopVisitPage() {
         </div>
       </Card>
 
-      {/* 新增弹窗 - 左编辑 + 右A4实时预览 */}
+      {/* 新增弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">新增术前访视</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, '预览')}
                 />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>保存</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* 查看弹窗 - 左侧编辑 + 右侧A4实时预览 */}
+      {/* 查看弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
           </DialogHeader>
           {viewItem && (
-            <div className="grid grid-cols-[380px_1fr] gap-0 h-[calc(92vh-120px)]">
-              {/* 左侧编辑表单 */}
-              <div className="overflow-y-auto border-r border-slate-200 px-4 py-3 space-y-4 bg-slate-50">
+            <div className="grid grid-cols-[1fr_380px] gap-0 flex-1 min-h-0">
+              {/* 右侧编辑表单 */}
+              <div className="overflow-y-auto border-l border-slate-200 px-4 py-3 space-y-4 bg-slate-50 order-2">
                 {/* 患者基本信息（只读） */}
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-slate-700 border-b border-slate-200 pb-1">患者基本信息</div>
@@ -1123,7 +1153,7 @@ export default function PreopVisitPage() {
                     <div className="flex justify-between"><span className="text-slate-500">科室</span><span className="font-medium text-slate-800 truncate ml-2">{viewFormData.dept}</span></div>
                     <div className="flex justify-between"><span className="text-slate-500">床号</span><span className="font-medium text-slate-800">{viewFormData.bedNo || '-'}</span></div>
                     <div className="flex justify-between col-span-2"><span className="text-slate-500">住院号</span><span className="font-medium text-slate-800">{viewFormData.patientNo || '-'}</span></div>
-                    <div className="flex justify-between col-span-2"><span className="text-slate-500">手术名称</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.surgeries.join('、') || '-'}</span></div>
+                    <div className="flex justify-between col-span-2"><span className="text-slate-500">手术名称</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{formatSurgeriesList(viewFormData.surgeries) || '-'}</span></div>
                     <div className="flex justify-between col-span-2"><span className="text-slate-500">麻醉方式</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.anesthesiaType}</span></div>
                   </div>
                 </div>
@@ -1292,8 +1322,9 @@ export default function PreopVisitPage() {
               </div>
 
               {/* 右侧A4实时预览 */}
-              <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div ref={viewContainerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center order-1">
                 <div
+                  ref={viewPreviewRef}
                   id="preop-visit-print-area"
                   style={{
                     width: '210mm',
@@ -1301,6 +1332,7 @@ export default function PreopVisitPage() {
                     boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                     flexShrink: 0,
                     background: '#fff',
+                    transformOrigin: 'center center',
                   }}
                 >
                   <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
@@ -1308,7 +1340,7 @@ export default function PreopVisitPage() {
               </div>
             </div>
           )}
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0 justify-end">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
@@ -1323,35 +1355,38 @@ export default function PreopVisitPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 编辑弹窗 - 左编辑 + 右A4实时预览 */}
+      {/* 编辑弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">编辑术前访视</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, editItem?.id || '预览')}
                 />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>

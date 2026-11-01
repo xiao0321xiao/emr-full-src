@@ -33,6 +33,8 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { SURGERY_LIBRARY, type SurgeryItem } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { PacuPrint } from '@client/src/components/PacuPrint';
 
@@ -379,11 +381,15 @@ export default function PacuPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">手术名称</Label>
-          <Input
-            className="h-9 text-sm"
+          <SearchableSelect
+            items={SURGERY_LIBRARY}
             value={formData.surgery}
-            onChange={(e) => setFormData({ ...formData, surgery: e.target.value })}
-            placeholder="请输入手术名称"
+            onChange={(item: SurgeryItem) => setFormData({ ...formData, surgery: item.name })}
+            searchKeys={['name', 'dept']}
+            labelKey="name"
+            valueKey="name"
+            allowCreate
+            placeholder="搜索或输入手术名称..."
           />
         </div>
         <div className="space-y-1">

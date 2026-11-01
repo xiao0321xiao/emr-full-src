@@ -12,19 +12,18 @@ import {
   Calendar,
   FileText,
   Image as ImageIcon,
-  X,
-  Plus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { SURGERY_LIBRARY, type SurgeryItem } from '@client/src/data/surgery-library';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
@@ -97,21 +96,9 @@ export default function EmrSurgeryNotePage() {
 
   const STORAGE_KEY = 'emr_surgery_note';
 
-  const handleSurgeryChange = (index: number, value: string) => {
-    setSurgeries((prev) => {
-      const next = [...prev];
-      next[index] = value;
-      return next;
-    });
-  };
-
-  const handleAddSurgery = () => {
-    setSurgeries((prev) => [...prev, '']);
-  };
-
-  const handleRemoveSurgery = (index: number) => {
-    if (surgeries.length <= 1) return;
-    setSurgeries((prev) => prev.filter((_, i: number) => i !== index));
+  const handleSurgeriesChange = (items: SurgeryItem[]) => {
+    const names = items.map((it: SurgeryItem) => it.name);
+    setSurgeries(names.length > 0 ? names : ['']);
   };
 
   // 切换患者时加载对应数据
@@ -306,39 +293,18 @@ export default function EmrSurgeryNotePage() {
               <div className="space-y-4">
                 <div>
                   <label className="text-sm font-bold text-slate-700 mb-2 block">手术名称</label>
-                  <div className="space-y-2">
-                    {surgeries.map((surgery: string, index: number) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <Input
-                          value={surgery}
-                          onChange={(e) => handleSurgeryChange(index, e.target.value)}
-                          className="text-sm flex-1"
-                          placeholder="手术名称"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveSurgery(index)}
-                          disabled={surgeries.length <= 1}
-                          className="h-9 w-9 flex-shrink-0"
-                          aria-label="删除手术"
-                        >
-                          <X className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddSurgery}
-                    className="mt-2 text-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
-                    添加手术
-                  </Button>
+                  <SearchableSelect
+                    items={SURGERY_LIBRARY}
+                    value={surgeries.filter((s: string) => s.trim())}
+                    onChange={handleSurgeriesChange}
+                    searchKeys={['name', 'dept']}
+                    labelKey="name"
+                    valueKey="name"
+                    multiple
+                    showChips
+                    allowCreate
+                    placeholder="搜索或输入手术名称..."
+                  />
                 </div>
                 <Textarea
                   value={content}
