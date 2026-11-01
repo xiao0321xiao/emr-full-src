@@ -7,6 +7,7 @@ const PRIMARY = '#3b82f6';
 const DARK = '#1e40af';
 const LIGHT = '#93c5fd';
 const PALE = '#dbeafe';
+const SECONDARY = '#f59e0b';
 const SKIN = '#fcd9c4';
 
 const baseSvgProps = {
@@ -969,5 +970,85 @@ export const Illust_mssmhs = () => (
       fill={PRIMARY}
       opacity="0.6"
     />
+  </svg>
+);
+
+/*
+ * 11. FOCI — 佛罗里达强迫清单：循环箭头 + 重复齿轮 + 锁
+ */
+export const Illust_foci = () => (
+  <svg {...baseSvgProps}>
+    {defs('foci')}
+    <rect width="400" height="150" fill="url(#foci-bg)" />
+
+    {/* 远景装饰点 */}
+    <circle cx="30" cy="30" r="15" fill={PALE} />
+    <circle cx="380" cy="120" r="20" fill={PALE} />
+    <circle cx="360" cy="25" r="5" fill={LIGHT} opacity="0.4" />
+
+    {/* 左侧：循环箭头（强迫重复意象） */}
+    <g transform="translate(55, 35)">
+      <circle cx="30" cy="30" r="28" fill="none" stroke={PRIMARY} strokeWidth="3" strokeDasharray="5,3" strokeLinecap="round" />
+      <circle cx="30" cy="30" r="18" fill="none" stroke={SECONDARY} strokeWidth="2.5" />
+      {/* 箭头 */}
+      <polygon points="30,3 36,15 24,15" fill={PRIMARY} />
+      <polygon points="30,57 36,45 24,45" fill={SECONDARY} />
+      {/* 中心点 */}
+      <circle cx="30" cy="30" r="4" fill={PRIMARY} />
+    </g>
+
+    {/* 中间：齿轮（反复检查/秩序强迫） */}
+    <g transform="translate(150, 28)">
+      <g transform="translate(20, 20)">
+        {/* 大齿轮 */}
+        <circle cx="25" cy="25" r="20" fill={SECONDARY} />
+        {Array.from({ length: 8 }).map((_, i: number) => {
+          const angle = (i * 360) / 8;
+          const rad = (angle * Math.PI) / 180;
+          const x = 25 + 22 * Math.cos(rad);
+          const y = 25 + 22 * Math.sin(rad);
+          return <rect key={i} x={x - 3} y={y - 3} width="6" height="6" fill={SECONDARY} transform={`rotate(${angle} ${x} ${y})`} />;
+        })}
+        <circle cx="25" cy="25" r="10" fill={PRIMARY} />
+        <circle cx="25" cy="25" r="4" fill={PALE} />
+      </g>
+      {/* 小齿轮 */}
+      <g transform="translate(58, 48)">
+        <circle cx="12" cy="12" r="10" fill={PRIMARY} />
+        {Array.from({ length: 6 }).map((_, i: number) => {
+          const angle = (i * 360) / 6;
+          const rad = (angle * Math.PI) / 180;
+          const x = 12 + 11 * Math.cos(rad);
+          const y = 12 + 11 * Math.sin(rad);
+          return <rect key={i} x={x - 2} y={y - 2} width="4" height="4" fill={PRIMARY} transform={`rotate(${angle} ${x} ${y})`} />;
+        })}
+        <circle cx="12" cy="12" r="4" fill={PALE} />
+      </g>
+    </g>
+
+    {/* 右侧：锁 + 钥匙（疑虑/安全检查） */}
+    <g transform="translate(290, 35)">
+      {/* 锁身 */}
+      <rect x="20" y="30" width="45" height="35" rx="4" fill={PRIMARY} />
+      <rect x="28" y="38" width="29" height="20" rx="2" fill={PALE} />
+      {/* 锁孔 */}
+      <circle cx="42.5" cy="46" r="3" fill={PRIMARY} />
+      <rect x="41" y="48" width="3" height="6" fill={PRIMARY} />
+      {/* 锁梁 */}
+      <path d="M28 30 Q28 12 42.5 12 Q57 12 57 30" fill="none" stroke={PRIMARY} strokeWidth="5" strokeLinecap="round" />
+      {/* 钥匙 */}
+      <g transform="translate(70, 40) rotate(-20)">
+        <circle cx="0" cy="0" r="8" fill="none" stroke={SECONDARY} strokeWidth="3" />
+        <rect x="5" y="-2" width="20" height="4" fill={SECONDARY} rx="1" />
+        <rect x="18" y="2" width="3" height="5" fill={SECONDARY} />
+        <rect x="23" y="2" width="3" height="4" fill={SECONDARY} />
+      </g>
+    </g>
+
+    {/* 底部装饰圆点 */}
+    <circle cx="50" cy="130" r="4" fill={PRIMARY} opacity="0.5" />
+    <circle cx="150" cy="132" r="3" fill={SECONDARY} opacity="0.5" />
+    <circle cx="250" cy="130" r="4" fill={PRIMARY} opacity="0.5" />
+    <circle cx="350" cy="132" r="3" fill={SECONDARY} opacity="0.5" />
   </svg>
 );

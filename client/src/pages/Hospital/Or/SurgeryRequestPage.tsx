@@ -49,7 +49,7 @@ import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS, SURGERY_LIBRARY } from '@client/
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
-import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, type IcdEntry, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
@@ -673,12 +673,14 @@ export default function SurgeryRequestPage() {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-sm font-medium text-slate-700">术前诊断（ICD-10，支持多选、搜索、自定义）</Label>
+        <Label className="text-sm font-medium text-slate-700">术前诊断（ICD-10/ICD-11 双码，支持多选、搜索、自定义）</Label>
         <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
           {formData.diagnosis.map((d) => (
             <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
               {d.name}
-              {d.code && <span className="text-slate-400 font-mono">[{d.code}]</span>}
+              <span className="text-slate-400 font-mono">
+                [{d.code || '—'}/{lookupIcd11ByName(d.name) || '—'}]
+              </span>
               <button
                 className="ml-0.5 hover:text-red-500"
                 onClick={() => handleRemoveDiagnosis(d.key)}
@@ -703,7 +705,7 @@ export default function SurgeryRequestPage() {
           labelKey="name"
           valueKey="key"
           subLabelKey="code"
-          placeholder="搜索ICD-10诊断名称或编码..."
+          placeholder="搜索ICD诊断名称或编码..."
           emptyText="输入关键词搜索诊断"
           allowCreate
           onCreate={handleAddCustomDiagnosis}
@@ -715,6 +717,11 @@ export default function SurgeryRequestPage() {
               <div className="text-xs text-slate-500 flex items-center gap-2">
                 <span className="font-mono">{item.code}</span>
                 <span className="text-slate-400">{item.version}</span>
+                {item.version === 'ICD-10' && (
+                  <span className="text-slate-400">
+                    ICD-11: {lookupIcd11ByName(item.name) || '—'}
+                  </span>
+                )}
               </div>
             </div>
           )}

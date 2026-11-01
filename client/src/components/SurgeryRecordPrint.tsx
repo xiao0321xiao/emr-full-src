@@ -1,6 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
+import { lookupIcd11ByName } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
   key: string;
@@ -62,11 +63,27 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   })();
 
   const preDx = data.preDiagnosis && data.preDiagnosis.length > 0
-    ? data.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+    ? data.preDiagnosis.map((d) => {
+        const icd10 = d.code || '';
+        const icd11 = lookupIcd11ByName(d.name) || '';
+        const parts: string[] = [];
+        if (icd10) parts.push(`ICD-10：${icd10}`);
+        if (icd11) parts.push(`ICD-11：${icd11}`);
+        if (parts.length > 0) return `${d.name}（${parts.join('；')}）`;
+        return d.name;
+      }).join('、')
     : '无';
 
   const postDx = data.postDiagnosis && data.postDiagnosis.length > 0
-    ? data.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+    ? data.postDiagnosis.map((d) => {
+        const icd10 = d.code || '';
+        const icd11 = lookupIcd11ByName(d.name) || '';
+        const parts: string[] = [];
+        if (icd10) parts.push(`ICD-10：${icd10}`);
+        if (icd11) parts.push(`ICD-11：${icd11}`);
+        if (parts.length > 0) return `${d.name}（${parts.join('；')}）`;
+        return d.name;
+      }).join('、')
     : '无';
 
   const surgeonSigSrc = data.surgeonSign ? getSignatureByName(data.surgeonSign, 'doctor') : '';

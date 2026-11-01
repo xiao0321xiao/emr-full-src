@@ -41,6 +41,7 @@ import {
 import { DoctorSelect } from '@client/src/components/selectors';
 import { DepartmentSelect } from '@client/src/components/selectors';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { lookupIcd11ByName } from '@client/src/data/icd-search';
 import type { Doctor } from '@client/src/data/doctors';
 import type { HisDepartment } from '@shared/api.interface';
 
@@ -328,7 +329,12 @@ export default function InfectionSurveillancePage() {
                     <TableCell className="text-sm text-slate-600">{item.dept || '-'}</TableCell>
                     <TableCell className="text-sm text-slate-600">
                       {item.infectionType}
-                      {item.infectionTypeIcd && <span className="text-xs text-slate-400 ml-1">({item.infectionTypeIcd})</span>}
+                      <span className="text-xs text-slate-400 ml-1 block leading-tight">
+                        {item.infectionTypeIcd || 'ICD-10：—'}
+                        {item.infectionTypeIcd && item.infectionTypeIcd.startsWith('ICD-10')
+                          ? `；ICD-11：${lookupIcd11ByName(item.infectionType) || '—'}`
+                          : ''}
+                      </span>
                     </TableCell>
                     <TableCell className="text-sm text-slate-600">{item.pathogen || '-'}</TableCell>
                     <TableCell className="text-sm text-slate-500">{item.onsetDate}</TableCell>
@@ -487,7 +493,11 @@ export default function InfectionSurveillancePage() {
                 )}
               </div>
               <div className="text-lg font-semibold text-slate-800">{currentCase?.patientName}</div>
-              <div className="text-sm text-slate-500 mt-1">{currentCase?.infectionType}{currentCase?.infectionTypeIcd && ` (${currentCase.infectionTypeIcd})`}</div>
+              <div className="text-sm text-slate-500 mt-1">
+                {currentCase?.infectionType}（{currentCase?.infectionTypeIcd || 'ICD-10：—'}{currentCase?.infectionTypeIcd && currentCase.infectionTypeIcd.startsWith('ICD-10')
+                  ? `；ICD-11：${lookupIcd11ByName(currentCase.infectionType) || '—'}`
+                  : ''}）
+              </div>
             </div>
             <div>
               <h3 className="text-sm font-medium text-slate-700 mb-2">基本信息</h3>

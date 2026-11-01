@@ -1,16 +1,16 @@
 import React from 'react';
 
-import { Illust_scl90, Illust_sds, Illust_sas, Illust_hrsd, Illust_hama, Illust_mdq, Illust_phq9, Illust_gad7, Illust_epds, Illust_hcl32, Illust_bdi2, Illust_bai, Illust_cesd, Illust_dass21, Illust_maacl, Illust_madrs, Illust_ymrs, Illust_stai } from './batch-mood';
-import { Illust_brms, Illust_saps, Illust_ybocs, Illust_panss, Illust_panss_sr, Illust_bprs, Illust_sans, Illust_mmpi2, Illust_ocd, Illust_mssmhs } from './batch-psychotic';
-import { Illust_epq, Illust_mbti, Illust_bigfive, Illust_disc, Illust_enneagram, Illust_pf16, Illust_temperament, Illust_typea, Illust_dsq, Illust_bfi, Illust_pdq4, Illust_zan_bpd, Illust_bscs, Illust_defensive, Illust_baidu_search_self_test } from './batch-personality';
+import { Illust_scl90, Illust_sds, Illust_sas, Illust_hrsd, Illust_hama, Illust_mdq, Illust_phq9, Illust_gad7, Illust_epds, Illust_hcl32, Illust_bdi2, Illust_bai, Illust_cesd, Illust_dass21, Illust_maacl, Illust_madrs, Illust_ymrs, Illust_stai, Illust_mrs, Illust_panic_pdss, Illust_hamd_24 } from './batch-mood';
+import { Illust_brms, Illust_saps, Illust_ybocs, Illust_panss, Illust_panss_sr, Illust_bprs, Illust_sans, Illust_mmpi2, Illust_ocd, Illust_mssmhs, Illust_foci } from './batch-psychotic';
+import { Illust_epq, Illust_mbti, Illust_bigfive, Illust_disc, Illust_enneagram, Illust_pf16, Illust_temperament, Illust_typea, Illust_dsq, Illust_bfi, Illust_pdq4, Illust_zan_bpd, Illust_bscs, Illust_defensive, Illust_baidu_search_self_test, Illust_rorschach, Illust_bis_11 } from './batch-personality';
 import { Illust_cbcl, Illust_ysr, Illust_conners, Illust_cdi, Illust_scared, Illust_rutter, Illust_sei, Illust_ippa } from './batch-children';
 import { Illust_pcl5, Illust_ctq, Illust_pss, Illust_iesr, Illust_les, Illust_tcsq, Illust_asrs } from './batch-stress';
-import { Illust_iq, Illust_raven, Illust_attention, Illust_memory, Illust_mmse, Illust_moca, Illust_stroop, Illust_wcst, Illust_creativity, Illust_learningstyle, Illust_logicalreasoning, Illust_wais_rc, Illust_wisc_cr } from './batch-cognitive';
-import { Illust_adl, Illust_tess, Illust_psqi, Illust_isi, Illust_bss, Illust_ssi, Illust_audit, Illust_dast, Illust_dast_full, Illust_ssri, Illust_srs } from './batch-symptom';
+import { Illust_iq, Illust_raven, Illust_attention, Illust_memory, Illust_mmse, Illust_moca, Illust_stroop, Illust_wcst, Illust_creativity, Illust_learningstyle, Illust_logicalreasoning, Illust_wais_rc, Illust_wisc_cr, Illust_cdr } from './batch-cognitive';
+import { Illust_adl, Illust_tess, Illust_psqi, Illust_isi, Illust_bss, Illust_ssi, Illust_audit, Illust_dast, Illust_dast_full, Illust_ssri, Illust_srs, Illust_cssrs, Illust_edi_s } from './batch-symptom';
 import { Illust_eq, Illust_gaf, Illust_sdss, Illust_sf36, Illust_sf36_full, Illust_whoqol_bref, Illust_ssrs, Illust_lsr, Illust_gwb, Illust_fes } from './batch-social';
 import { Illust_relationship, Illust_marriagequality, Illust_attachment, Illust_lovetriangle, Illust_mat, Illust_ecr, Illust_las } from './batch-marriage';
 import { Illust_ias, Illust_ucla, Illust_its, Illust_shyness, Illust_iss, Illust_sad, Illust_ics } from './batch-interpersonal';
-import { Illust_kinsey, Illust_sexualsatisfaction, Illust_bsri, Illust_sexualattitude, Illust_fsfi, Illust_malesexualconfidence } from './batch-sexual';
+import { Illust_kinsey, Illust_sexualsatisfaction, Illust_bsri, Illust_sexualattitude, Illust_fsfi, Illust_malesexualconfidence, Illust_sps, Illust_sast, Illust_csbs, Illust_dsfi, Illust_gidyq, Illust_iief5, Illust_sf_brief } from './batch-sexual';
 import { Illust_mbi, Illust_workstress, Illust_holland, Illust_jobsatisfaction, Illust_turnoverintention, Illust_organizationalcommitment, Illust_pcq24 } from './batch-career';
 import { Illust_parentchild, Illust_parentingstyle, Illust_fad, Illust_sei as Illust_sei_p, Illust_ippa as Illust_ippa_p } from './batch-parenting';
 import { Image } from '@client/src/components/ui/image';
@@ -20,6 +20,7 @@ const scaleIllustrations: Record<string, React.FC> = {
   sds: Illust_sds,
   sas: Illust_sas,
   hrsd: Illust_hrsd,
+  hamd_24: Illust_hamd_24,
   hama: Illust_hama,
   mdq: Illust_mdq,
   phq9: Illust_phq9,
@@ -45,6 +46,8 @@ const scaleIllustrations: Record<string, React.FC> = {
   ocd: Illust_ocd,
   mssmhs: Illust_mssmhs,
   epq: Illust_epq,
+  rorschach: Illust_rorschach,
+  bis_11: Illust_bis_11,
   mbti: Illust_mbti,
   bigfive: Illust_bigfive,
   disc: Illust_disc,
@@ -98,6 +101,12 @@ const scaleIllustrations: Record<string, React.FC> = {
   dast_full: Illust_dast_full,
   ssri: Illust_ssri,
   srs: Illust_srs,
+  foci: Illust_foci,
+  mrs: Illust_mrs,
+  cssrs: Illust_cssrs,
+  cdr: Illust_cdr,
+  edi_s: Illust_edi_s,
+  panic_pdss: Illust_panic_pdss,
   eq: Illust_eq,
   gaf: Illust_gaf,
   sdss: Illust_sdss,
@@ -128,6 +137,13 @@ const scaleIllustrations: Record<string, React.FC> = {
   sexualattitude: Illust_sexualattitude,
   fsfi: Illust_fsfi,
   malesexualconfidence: Illust_malesexualconfidence,
+  sps: Illust_sps,
+  sast_20: Illust_sast,
+  csbs_18: Illust_csbs,
+  dsfi_15: Illust_dsfi,
+  gidyq_20: Illust_gidyq,
+  iief_5: Illust_iief5,
+  sf_brief: Illust_sf_brief,
   mbi: Illust_mbi,
   workstress: Illust_workstress,
   holland: Illust_holland,

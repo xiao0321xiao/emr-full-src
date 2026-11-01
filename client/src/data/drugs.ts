@@ -442,6 +442,10 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('antibx', 7), genericName: '奥硝唑片', brandName: '奥博林', dosageForm: '片剂', spec: '0.25g', packageSpec: '12片/盒', manufacturer: '四川百利', unit: '盒', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.5g', category: '抗生素' },
   { id: did('antibx', 8), genericName: '奥硝唑氯化钠注射液', brandName: '圣诺安', dosageForm: '注射液', spec: '0.5g:100ml', packageSpec: '1瓶/盒', manufacturer: '南京圣和', unit: '瓶', price: 35.0, stock: 120, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '0.5g', category: '抗生素' },
 
+  // 甲硝唑（抗厌氧菌）
+  { id: did('antibx', 9), genericName: '甲硝唑片', brandName: '灭滴灵', dosageForm: '片剂', spec: '0.2g', packageSpec: '100片/瓶', manufacturer: '上海信谊', unit: '瓶', price: 10.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.2g', category: '抗生素' },
+  { id: did('antibx', 10), genericName: '甲硝唑片', brandName: '灭滴灵', dosageForm: '片剂', spec: '0.4g', packageSpec: '30片/盒', manufacturer: '上海信谊', unit: '盒', price: 15.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.4g', category: '抗生素' },
+
   // ========== 心血管 - 降压药 ==========
 
   // 氨氯地平（CCB）
@@ -650,6 +654,10 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('gi', 41), genericName: '熊去氧胆酸胶囊', brandName: '优思弗', dosageForm: '胶囊', spec: '250mg', packageSpec: '25粒/盒', manufacturer: '德国福克', unit: '盒', price: 228.0, stock: 50, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '250mg', category: '消化系统' },
   { id: did('gi', 42), genericName: '鹅去氧胆酸胶囊', brandName: '鹅去氧胆酸', dosageForm: '胶囊', spec: '0.25g', packageSpec: '30粒/瓶', manufacturer: '上海信谊', unit: '瓶', price: 88.0, stock: 60, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.25g', category: '消化系统' },
 
+  // 肛肠科外用
+  { id: did('gi', 43), genericName: '复方角菜酸酯栓', brandName: '太宁', dosageForm: '栓剂', spec: '0.34g', packageSpec: '6枚/盒', manufacturer: '西安杨森', unit: '盒', price: 28.0, stock: 150, defaultUsage: '直肠给药', defaultFrequency: '每日2次(BID)', defaultDosage: '1枚', category: '消化系统' },
+  { id: did('gi', 44), genericName: '乳果糖口服溶液', brandName: '杜密克', dosageForm: '口服溶液', spec: '100ml', packageSpec: '1瓶/盒', manufacturer: '雅培制药', unit: '瓶', price: 58.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '15ml', category: '消化系统' },
+
   // ========== 呼吸系统 ==========
 
   // 支气管扩张剂
@@ -762,6 +770,10 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('derm', 15), genericName: '维A酸乳膏', brandName: '迪维', dosageForm: '乳膏', spec: '0.1%', packageSpec: '15g/支', manufacturer: '重庆华邦', unit: '支', price: 18.0, stock: 150, defaultUsage: '外用', defaultFrequency: '每晚1次', defaultDosage: '适量', category: '皮肤科' },
   { id: did('derm', 16), genericName: '炉甘石洗剂', brandName: '炉甘石', dosageForm: '洗剂', spec: '100ml', packageSpec: '1瓶/盒', manufacturer: '上海运佳', unit: '瓶', price: 8.0, stock: 250, defaultUsage: '外用', defaultFrequency: '每日3次(TID)', defaultDosage: '适量', category: '皮肤科' },
   { id: did('derm', 17), genericName: '尿素软膏', brandName: '尿素', dosageForm: '软膏', spec: '10%', packageSpec: '20g/支', manufacturer: '上海通用药业', unit: '支', price: 5.0, stock: 300, defaultUsage: '外用', defaultFrequency: '每日3次(TID)', defaultDosage: '适量', category: '皮肤科' },
+
+  // 外用消毒与创面修复
+  { id: did('derm', 18), genericName: '高锰酸钾外用片', brandName: '高锰酸钾', dosageForm: '外用片剂', spec: '0.1g', packageSpec: '24片/盒', manufacturer: '济南康福生', unit: '盒', price: 12.0, stock: 200, defaultUsage: '外用（配制成1:5000溶液）', defaultFrequency: '每日2次(BID)', defaultDosage: '适量', category: '皮肤科' },
+  { id: did('derm', 19), genericName: '康复新液', brandName: '好医生', dosageForm: '口服液', spec: '100ml', packageSpec: '1瓶/盒', manufacturer: '四川好医生', unit: '瓶', price: 35.0, stock: 150, defaultUsage: '口服或外用', defaultFrequency: '每日3次(TID)', defaultDosage: '10ml', category: '皮肤科' },
 
   // ========== 五官科用药 ==========
 
@@ -2604,6 +2616,11 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('goserelin', 4), genericName: '戈舍瑞林植入剂', brandName: '诺雷德', dosageForm: '植入剂', spec: '10.8mg', packageSpec: '1支/盒', manufacturer: '阿斯利康', unit: '盒', price: 4500.0, stock: 15, defaultUsage: '皮下注射', defaultFrequency: '每12周1次', defaultDosage: '10.8mg', category: '激素及内分泌' },
   // 注射用曲普瑞林
   { id: did('triptorelin', 1), genericName: '注射用曲普瑞林', brandName: '达菲林', dosageForm: '注射液', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '益普生', unit: '盒', price: 1450.0, stock: 25, defaultUsage: '肌内注射', defaultFrequency: '每4周1次', defaultDosage: '3.75mg', category: '激素及内分泌' },
+
+  // 促性腺激素（HCG）
+  { id: did('hcg', 1), genericName: '注射用绒促性素', brandName: 'HCG', dosageForm: '注射用粉针', spec: '1000单位', packageSpec: '10支/盒', manufacturer: '丽珠制药', unit: '盒', price: 45.0, stock: 100, defaultUsage: '肌内注射', defaultFrequency: '遵医嘱', defaultDosage: '1000单位', category: '激素及内分泌' },
+  { id: did('hcg', 2), genericName: '注射用绒促性素', brandName: '人绒毛膜促性腺激素', dosageForm: '注射用粉针', spec: '2000单位', packageSpec: '10支/盒', manufacturer: '上海第一生化', unit: '盒', price: 78.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '遵医嘱', defaultDosage: '2000单位', category: '激素及内分泌' },
+  { id: did('hcg', 3), genericName: '注射用绒促性素', brandName: 'HCG', dosageForm: '注射用粉针', spec: '5000单位', packageSpec: '10支/盒', manufacturer: '丽珠制药', unit: '盒', price: 128.0, stock: 50, defaultUsage: '肌内注射', defaultFrequency: '遵医嘱', defaultDosage: '5000单位', category: '激素及内分泌' },
 
   // ========== 雄激素类（性别肯定治疗） ==========
   // 十一酸睾酮

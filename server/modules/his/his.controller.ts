@@ -602,8 +602,8 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @IsIn(['empty', 'occupied', 'cleaning', 'maintenance'])
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  @IsIn(['empty', 'occupied', 'reserved', 'cleaning', 'maintenance'])
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 }
 
 class UpdateBedDto implements HisUpdateBedRequest {
@@ -633,8 +633,74 @@ class UpdateBedDto implements HisUpdateBedRequest {
 
   @IsString()
   @IsOptional()
-  @IsIn(['empty', 'occupied', 'cleaning', 'maintenance'])
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  @IsIn(['empty', 'occupied', 'reserved', 'cleaning', 'maintenance'])
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
+}
+
+class ReserveBedDto {
+  @IsString()
+  @IsOptional()
+  reservedBy?: string;
+
+  @IsString()
+  @IsOptional()
+  admissionId?: string;
+
+  @IsString()
+  @IsOptional()
+  patientId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  patientName?: string;
+}
+
+class OccupyBedDto {
+  @IsString()
+  @IsOptional()
+  patientId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  patientName?: string;
+
+  @IsString()
+  @IsOptional()
+  inpatientId?: string;
+}
+
+class ReleaseBedDto {
+  @IsString()
+  @IsOptional()
+  @IsIn(['discharge', 'cancel_reserve', 'transfer_out'])
+  reason?: 'discharge' | 'cancel_reserve' | 'transfer_out';
+}
+
+class UpdateInpatientBedDto {
+  @IsString()
+  @IsNotEmpty({ message: '床位ID不能为空' })
+  bedId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '床号不能为空' })
+  @MaxLength(20)
+  bedNo!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '科室ID不能为空' })
+  deptId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '科室名称不能为空' })
+  @MaxLength(100)
+  deptName!: string;
 }
 
 class BatchGenerateUsersDto {
@@ -709,6 +775,27 @@ export class HisController {
     return { success: true };
   }
 
+  // 预约床位（empty → reserved）
+  @NeedLogin()
+  @Post('beds/:id/reserve')
+  async reserveBed(@Param('id') id: string, @Body() dto: ReserveBedDto) {
+    return this.hisService.reserveBed(id, dto);
+  }
+
+  // 占用床位（入院时，reserved/empty → occupied）
+  @NeedLogin()
+  @Post('beds/:id/occupy')
+  async occupyBed(@Param('id') id: string, @Body() dto: OccupyBedDto) {
+    return this.hisService.occupyBed(id, dto);
+  }
+
+  // 释放床位（出院/退床，occupied/reserved → empty）
+  @NeedLogin()
+  @Post('beds/:id/release')
+  async releaseBed(@Param('id') id: string, @Body() dto: ReleaseBedDto) {
+    return this.hisService.releaseBed(id, dto);
+  }
+
   // 分页查询住院患者列表，支持按姓名、住院号、科室、状态筛选
   @Get('inpatients')
   async listInpatients(
@@ -759,6 +846,16 @@ export class HisController {
   ) {
     await this.hisService.transferInpatient(id, dto);
     return { success: true };
+  }
+
+  // 修改住院患者床位（含病区调整），同时联动更新新旧床位状态
+  @NeedLogin()
+  @Patch('inpatients/:id/bed')
+  async updateInpatientBed(
+    @Param('id') id: string,
+    @Body() dto: UpdateInpatientBedDto,
+  ) {
+    return this.hisService.updateInpatientBed(id, dto);
   }
 
   // 更新住院患者诊断

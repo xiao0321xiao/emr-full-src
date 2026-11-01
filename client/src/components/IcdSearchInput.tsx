@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
-import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -82,7 +82,70 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return searchIcd(query.trim(), { limit: 20, version: icdVersion });
   }, [query, icdVersion]);
 
-  const showDropdown = focused && query.trim() && results.length > 0;
+  // 将搜索结果按诊断名分组，合并 ICD-10 和 ICD-11 双码显示
+  interface GroupedDiagnosis {
+    name: string;
+    icd10Code?: string;
+    icd11Code?: string;
+    primaryEntry: IcdEntry;
+  }
+
+  const groupedResults = useMemo<GroupedDiagnosis[]>(() => {
+    if (results.length === 0) return [];
+    // 如果只查单一版本，不分组，直接返回原结果
+    if (icdVersion !== 'all') {
+      return results.map((e) => ({
+        name: e.name,
+        icd10Code: e.version === 'ICD-10' ? e.code : undefined,
+        icd11Code: e.version === 'ICD-11' ? e.code : undefined,
+        primaryEntry: e,
+      }));
+    }
+    // 按名称分组，合并双码
+    const map = new Map<string, GroupedDiagnosis>();
+    for (const entry of results) {
+      const existing = map.get(entry.name);
+      if (existing) {
+        if (entry.version === 'ICD-10') existing.icd10Code = entry.code;
+        if (entry.version === 'ICD-11') existing.icd11Code = entry.code;
+      } else {
+        map.set(entry.name, {
+          name: entry.name,
+          icd10Code: entry.version === 'ICD-10' ? entry.code : undefined,
+          icd11Code: entry.version === 'ICD-11' ? entry.code : undefined,
+          primaryEntry: entry,
+        });
+      }
+    }
+    return Array.from(map.values()).slice(0, 20);
+  }, [results, icdVersion]);
+
+  // 生成带双码的显示文本
+  const formatDualCodeDisplay = (name: string, icd10?: string, icd11?: string): string => {
+    const parts: string[] = [];
+    if (icd10) parts.push(`ICD-10：${icd10}`);
+    if (icd11) parts.push(`ICD-11：${icd11}`);
+    if (parts.length > 0) return `${name}（${parts.join('；')}）`;
+    return name;
+  };
+
+  // 根据诊断名从全量 ICD 数据中查找双码（用于已选诊断补全）
+  const lookupDualCodes = (name: string): { icd10?: string; icd11?: string } => {
+    const result: { icd10?: string; icd11?: string } = {};
+    try {
+      const icd10Entries = getIcd10Entries();
+      const icd11Entries = getIcd11Entries();
+      const match10 = icd10Entries.find((e) => e.name === name);
+      const match11 = icd11Entries.find((e) => e.name === name);
+      if (match10) result.icd10 = match10.code;
+      if (match11) result.icd11 = match11.code;
+    } catch {
+      // data not loaded yet
+    }
+    return result;
+  };
+
+  const showDropdown = focused && query.trim() && groupedResults.length > 0;
 
   useEffect(() => {
     void loadIcd10();
@@ -103,11 +166,11 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     onChange(formatDiagnosisText(newItems, enableNumbering));
   };
 
-  // 选中诊断条目：拼接到列表末尾，自动续号
-  // 输出格式："N. 疾病名（ICD-10 A00.0）"
+  // 选中诊断条目：拼接到列表末尾，自动续号（带双码显示）
+  // 输出格式："N. 疾病名（ICD-10：xxx；ICD-11：yyy）"
   // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
-  const handleSelect = (entry: IcdEntry) => {
-    const line = `${entry.name}（${entry.version} ${entry.code}）`;
+  const handleSelect = (group: GroupedDiagnosis) => {
+    const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);
     const newItems: DiagnosisItem[] = [
       ...items,
       { text: line, isPrimary: items.length === 0, isSuspected: false },
@@ -199,10 +262,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     setEditSuspected(false);
   };
 
-  // 编辑时选中ICD搜索结果，替换该条诊断
-  const handleEditSelectEntry = (entry: IcdEntry) => {
+  // 编辑时选中ICD搜索结果，替换该条诊断（双码）
+  const handleEditSelectEntry = (group: GroupedDiagnosis) => {
     if (editingIndex === null) return;
-    const line = `${entry.name}（${entry.version} ${entry.code}）`;
+    const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);
     const newItems = [...items];
     newItems[editingIndex] = {
       ...newItems[editingIndex],
@@ -224,13 +287,41 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     setEditFocused(false);
   };
 
-  // 编辑模式下的 ICD 搜索结果
+  // 编辑模式下的 ICD 搜索结果（也做分组双码显示）
   const editResults = useMemo(() => {
     if (!editQuery.trim()) return [];
     return searchIcd(editQuery.trim(), { limit: 15, version: icdVersion });
   }, [editQuery, icdVersion]);
 
-  const showEditDropdown = editFocused && editQuery.trim() && editResults.length > 0 && editingIndex !== null;
+  const editGroupedResults = useMemo<GroupedDiagnosis[]>(() => {
+    if (editResults.length === 0) return [];
+    if (icdVersion !== 'all') {
+      return editResults.map((e) => ({
+        name: e.name,
+        icd10Code: e.version === 'ICD-10' ? e.code : undefined,
+        icd11Code: e.version === 'ICD-11' ? e.code : undefined,
+        primaryEntry: e,
+      }));
+    }
+    const map = new Map<string, GroupedDiagnosis>();
+    for (const entry of editResults) {
+      const existing = map.get(entry.name);
+      if (existing) {
+        if (entry.version === 'ICD-10') existing.icd10Code = entry.code;
+        if (entry.version === 'ICD-11') existing.icd11Code = entry.code;
+      } else {
+        map.set(entry.name, {
+          name: entry.name,
+          icd10Code: entry.version === 'ICD-10' ? entry.code : undefined,
+          icd11Code: entry.version === 'ICD-11' ? entry.code : undefined,
+          primaryEntry: entry,
+        });
+      }
+    }
+    return Array.from(map.values()).slice(0, 15);
+  }, [editResults, icdVersion]);
+
+  const showEditDropdown = editFocused && editQuery.trim() && editGroupedResults.length > 0 && editingIndex !== null;
 
   return (
     <div className={`relative ${className}`} ref={wrapperRef}>
@@ -260,20 +351,26 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
       </div>
       {showDropdown && (
         <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
-          {results.map((entry) => (
+          {groupedResults.map((group) => (
             <button
-              key={entry.key}
+              key={group.primaryEntry.key}
               type="button"
-              onClick={() => handleSelect(entry)}
+              onClick={() => handleSelect(group)}
               className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
-              title={`${entry.name}（${entry.version} ${entry.code}）`}
+              title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
             >
-              <span className="flex-1 truncate text-slate-800">{entry.name}</span>
-              <span className="flex items-center gap-1 flex-shrink-0">
-                <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0">
-                  {entry.version}
-                </span>
-                <span className="text-xs text-slate-400 font-mono">{entry.code}</span>
+              <span className="flex-1 truncate text-slate-800">{group.name}</span>
+              <span className="flex items-center gap-1.5 flex-shrink-0">
+                {group.icd10Code && (
+                  <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
+                    {group.icd10Code}
+                  </span>
+                )}
+                {group.icd11Code && (
+                  <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-600 flex-shrink-0 font-mono">
+                    {group.icd11Code}
+                  </span>
+                )}
               </span>
             </button>
           ))}
@@ -320,23 +417,29 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                       />
                       {showEditDropdown && (
                         <div className="absolute top-full left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
-                          {editResults.map((entry) => (
+                          {editGroupedResults.map((group) => (
                             <button
-                              key={entry.key}
+                              key={group.primaryEntry.key}
                               type="button"
                               onMouseDown={(e) => {
                                 e.preventDefault();
-                                handleEditSelectEntry(entry);
+                                handleEditSelectEntry(group);
                               }}
                               className="w-full px-3 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
-                              title={`${entry.name}（${entry.version} ${entry.code}）`}
+                              title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
                             >
-                              <span className="flex-1 truncate text-slate-800">{entry.name}</span>
-                              <span className="flex items-center gap-1 flex-shrink-0">
-                                <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0">
-                                  {entry.version}
-                                </span>
-                                <span className="text-xs text-slate-400 font-mono">{entry.code}</span>
+                              <span className="flex-1 truncate text-slate-800">{group.name}</span>
+                              <span className="flex items-center gap-1.5 flex-shrink-0">
+                                {group.icd10Code && (
+                                  <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
+                                    {group.icd10Code}
+                                  </span>
+                                )}
+                                {group.icd11Code && (
+                                  <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-600 flex-shrink-0 font-mono">
+                                    {group.icd11Code}
+                                  </span>
+                                )}
                               </span>
                             </button>
                           ))}

@@ -22,11 +22,19 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
 
   // ===== 内科系统 =====
   { id: 'dept-int-01', code: 'NEU', name: '神经内科', deptType: 'clinical', description: '神经内科' },
+  { id: 'dept-int-01b', code: 'NEURO', name: '神经科', deptType: 'clinical', description: '神经科' },
+  { id: 'dept-int-01c', code: 'NEUROL', name: '神经病学', deptType: 'clinical', description: '神经病学' },
   { id: 'dept-int-02', code: 'CAR', name: '心内科', deptType: 'clinical', description: '心内科' },
+  { id: 'dept-int-02b', code: 'CARDIO', name: '心血管内科', deptType: 'clinical', description: '心血管内科' },
   { id: 'dept-int-03', code: 'RES', name: '呼吸内科', deptType: 'clinical', description: '呼吸内科' },
+  { id: 'dept-int-03b', code: 'RESP', name: '呼吸科', deptType: 'clinical', description: '呼吸科' },
   { id: 'dept-int-04', code: 'GAS', name: '消化内科', deptType: 'clinical', description: '消化内科' },
+  { id: 'dept-int-04b', code: 'GASTRO', name: '消化科', deptType: 'clinical', description: '消化科' },
   { id: 'dept-int-05', code: 'NEP', name: '肾内科', deptType: 'clinical', description: '肾内科' },
+  { id: 'dept-int-05b', code: 'NEPHRO', name: '肾脏内科', deptType: 'clinical', description: '肾脏内科' },
+  { id: 'dept-int-05c', code: 'KIDNEY', name: '肾病科', deptType: 'clinical', description: '肾病科' },
   { id: 'dept-int-06', code: 'END', name: '内分泌科', deptType: 'clinical', description: '内分泌科' },
+  { id: 'dept-int-06b', code: 'ENDOMET', name: '内分泌与代谢科', deptType: 'clinical', description: '内分泌与代谢科' },
   { id: 'dept-int-07', code: 'HEM', name: '血液内科', deptType: 'clinical', description: '血液内科' },
   { id: 'dept-int-08', code: 'INF', name: '感染科', deptType: 'clinical', description: '感染科' },
   { id: 'dept-int-09', code: 'RHEUM', name: '风湿免疫科', deptType: 'clinical', description: '风湿免疫科' },
@@ -41,6 +49,7 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-sur-05', code: 'THO', name: '胸外科', deptType: 'clinical', description: '胸外科' },
   { id: 'dept-sur-06', code: 'ONC', name: '肿瘤科', deptType: 'clinical', description: '肿瘤科' },
   { id: 'dept-sur-07', code: 'COL', name: '肛肠科', deptType: 'clinical', description: '肛肠科' },
+  { id: 'dept-sur-07b', code: 'COLSUR', name: '肛肠外科', deptType: 'clinical', description: '肛肠外科' },
 
   { id: 'dept-sur-08', code: 'CS', name: '心脏外科', deptType: 'clinical', description: '心脏外科' },
   { id: 'dept-sur-09', code: 'HBP', name: '肝胆外科', deptType: 'clinical', description: '肝胆外科' },
@@ -238,6 +247,82 @@ export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
  */
 export const DEPARTMENT_NAMES: string[] = EXTRA_DEPARTMENTS.map((d) => d.name);
 
+// ========== 科室别名分组 ==========
+// 同一组内的科室互为别名：搜索命中任一成员，则整组都出现在结果中
+// 医生筛选也按此分组：选某科室则返回整组医生
+export const DEPT_ALIAS_GROUPS: string[][] = [
+  // 精神心理组
+  ['心理科', '精神心理科', '精神科', '临床心理科', '心身医学科', '精神卫生中心', '儿童精神科'],
+  // 肛肠组
+  ['肛肠科', '肛肠外科'],
+  // 心血管组
+  ['心血管内科', '心内科'],
+  // 呼吸组
+  ['呼吸内科', '呼吸科'],
+  // 消化组
+  ['消化内科', '消化科'],
+  // 肾脏组
+  ['肾内科', '肾脏内科', '肾病科'],
+  // 内分泌组
+  ['内分泌科', '内分泌与代谢科', '内分泌与代谢病科'],
+  // 神经组
+  ['神经内科', '神经科', '神经病学'],
+  // 泌尿男科组
+  ['泌尿外科', '男科'],
+  // 普外组
+  ['普通外科', '普外科'],
+];
+
+/** 科室名 → 全部别名（含自身）的映射 */
+const DEPT_ALIAS_MAP: Map<string, string[]> = (() => {
+  const map = new Map<string, string[]>();
+  for (const group of DEPT_ALIAS_GROUPS) {
+    for (const name of group) {
+      map.set(name, group);
+    }
+  }
+  return map;
+})();
+
+/**
+ * 获取某科室的全部别名科室名（含自身）；不在别名组中则返回仅含自身的数组
+ */
+export function getDeptAliases(deptName: string): string[] {
+  return DEPT_ALIAS_MAP.get(deptName) ?? [deptName];
+}
+
+/**
+ * 别名科室搜索扩展：给定搜索关键词，返回因别名匹配而需要额外加入结果的科室名集合
+ * 用法：常规 name 匹配 + 别名扩展命中
+ */
+export function getAliasExpandedMatches(
+  keyword: string,
+  allDeptNames: string[],
+): Set<string> {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return new Set(allDeptNames);
+
+  const result = new Set<string>();
+  // 1. 直接名称匹配
+  for (const name of allDeptNames) {
+    if (name.toLowerCase().includes(kw)) {
+      result.add(name);
+    }
+  }
+  // 2. 别名组扩展：任一别名命中则整组加入
+  for (const group of DEPT_ALIAS_GROUPS) {
+    const groupHit = group.some((name) => name.toLowerCase().includes(kw));
+    if (groupHit) {
+      for (const name of group) {
+        if (allDeptNames.includes(name)) {
+          result.add(name);
+        }
+      }
+    }
+  }
+  return result;
+}
+
 export interface ClinicDepartmentOption {
   key: string;
   name: string;
@@ -261,11 +346,19 @@ const NAME_TO_KEY: Record<string, string> = {
   'MECT治疗室': 'mect-treatment',
   'rTMS治疗室': 'rtms-treatment',
   '神经内科': 'neurology',
+  '神经科': 'neurology-dept',
+  '神经病学': 'neurology-science',
   '心内科': 'cardiology',
+  '心血管内科': 'cardiovascular-medicine',
   '呼吸内科': 'respiratory',
+  '呼吸科': 'respiratory-dept',
   '消化内科': 'gastroenterology',
+  '消化科': 'gastroenterology-dept',
   '肾内科': 'nephrology',
+  '肾脏内科': 'kidney-medicine',
+  '肾病科': 'kidney-disease',
   '内分泌科': 'endocrinology',
+  '内分泌与代谢科': 'endocrinology-metabolism',
   '血液内科': 'hematology',
   '感染科': 'infectious-disease',
   '风湿免疫科': 'rheumatology',
@@ -276,6 +369,7 @@ const NAME_TO_KEY: Record<string, string> = {
   '胸外科': 'thoracic-surgery',
   '肿瘤科': 'oncology',
   '肛肠科': 'colorectal-surgery',
+  '肛肠外科': 'anorectal-surgery',
   '妇产科': 'obstetrics-gynecology',
   '儿科': 'pediatrics',
   '眼科': 'ophthalmology',

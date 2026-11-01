@@ -14,9 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
 import { DRUG_LIST, searchDrugs, USAGE_OPTIONS, FREQUENCY_OPTIONS, type DrugItem } from '@client/src/data/drug-database';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 // 出院转归选项
 const DISCHARGE_CONDITIONS = [
@@ -37,29 +39,10 @@ const DISCHARGE_WAYS = [
   '担架',
 ] as const;
 
-// 随诊科室选项
-const FOLLOWUP_DEPTS = [
-  '内科',
-  '外科',
-  '心血管科',
-  '呼吸科',
-  '消化科',
-  '神经科',
-  '内分泌科',
-  '精神科',
-  '精神心理科',
-  '临床心理科',
-  '心身医学科',
-  '精神卫生中心',
-  '肿瘤科',
-  '骨科',
-  '妇产科',
-  '儿科',
-  '眼科',
-  '耳鼻喉科',
-  '皮肤科',
-  '康复科',
-] as const;
+// 随诊科室选项（统一科室源：取临床科室）
+const FOLLOWUP_DEPTS: { name: string }[] = EXTRA_DEPARTMENTS
+  .filter((d) => d.deptType === 'clinical')
+  .map((d) => ({ name: d.name }));
 
 // 用法选项（从 drug-database 导入）
 // 频次选项（从 drug-database 导入）
@@ -465,16 +448,16 @@ export default function DischargePage() {
                  </div>
                  <div className="space-y-1.5">
                    <Label className="text-sm font-medium text-slate-700">随诊科室</Label>
-                   <Select value={followUpDept} onValueChange={setFollowUpDept}>
-                     <SelectTrigger>
-                       <SelectValue placeholder="请选择随诊科室" />
-                     </SelectTrigger>
-                     <SelectContent>
-                       {FOLLOWUP_DEPTS.map((d) => (
-                         <SelectItem key={d} value={d}>{d}</SelectItem>
-                       ))}
-                     </SelectContent>
-                   </Select>
+                   <SearchableSelect<{ name: string }>
+                     items={FOLLOWUP_DEPTS}
+                     value={followUpDept}
+                     onChange={(item) => setFollowUpDept((item as { name: string }).name)}
+                     searchKeys={['name']}
+                     labelKey="name"
+                     valueKey="name"
+                     placeholder="请选择随诊科室"
+                     allowCreate={false}
+                   />
                  </div>
                </div>
 

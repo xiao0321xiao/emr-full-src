@@ -94,6 +94,7 @@ export async function listBeds(params: {
   page?: number;
   pageSize?: number;
   deptId?: string;
+  ward?: string;
   status?: string;
   keyword?: string;
 }): Promise<HisBedListResponse> {
@@ -127,6 +128,43 @@ export async function updateBed(id: string, data: {
 
 export async function deleteBed(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/his/beds/${id}`);
+}
+
+export async function reserveBed(id: string, data: {
+  reservedBy?: string;
+  admissionId?: string;
+  patientId?: string;
+  patientName?: string;
+}): Promise<HisBed> {
+  const res = await axiosForBackend.post(`/api/his/beds/${id}/reserve`, data);
+  return res.data;
+}
+
+export async function occupyBed(id: string, data: {
+  patientId?: string;
+  patientName?: string;
+  inpatientId?: string;
+}): Promise<HisBed> {
+  const res = await axiosForBackend.post(`/api/his/beds/${id}/occupy`, data);
+  return res.data;
+}
+
+export async function releaseBed(id: string, data?: {
+  reason?: 'discharge' | 'cancel_reserve' | 'transfer_out';
+}): Promise<HisBed> {
+  const res = await axiosForBackend.post(`/api/his/beds/${id}/release`, data || {});
+  return res.data;
+}
+
+export async function updateInpatientBed(id: string, data: {
+  bedId: string;
+  bedNo: string;
+  ward?: string;
+  deptId: string;
+  deptName: string;
+}): Promise<HisInpatient> {
+  const res = await axiosForBackend.patch(`/api/his/inpatients/${id}/bed`, data);
+  return res.data;
 }
 
 export async function listInpatients(params: {

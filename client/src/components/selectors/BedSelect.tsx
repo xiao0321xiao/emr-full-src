@@ -131,9 +131,10 @@ export function BedSelect(props: BedSelectProps) {
   };
 
   const statusMap: Record<string, { label: string; color: string }> = {
-    empty: { label: '空床', color: 'text-green-600 bg-green-50' },
+    empty: { label: '空闲', color: 'text-green-600 bg-green-50' },
+    reserved: { label: '已预约', color: 'text-amber-600 bg-amber-50' },
     occupied: { label: '占用', color: 'text-red-600 bg-red-50' },
-    cleaning: { label: '整理中', color: 'text-amber-600 bg-amber-50' },
+    cleaning: { label: '打扫中', color: 'text-blue-600 bg-blue-50' },
     maintenance: { label: '维修', color: 'text-slate-600 bg-slate-100' },
   };
 

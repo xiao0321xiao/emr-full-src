@@ -14,6 +14,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
+import { getDiagnosisIcd11 } from '@client/src/data/clinic';
 
 interface DiagnosisPatient {
   id: string;
@@ -29,6 +30,7 @@ interface DiagnosisRecord {
   id: string;
   diagnosis: string;
   icdCode: string;
+  icd11: string;
   count: number;
   patients: DiagnosisPatient[];
 }
@@ -96,6 +98,7 @@ function diagnosisToRecord(diag: GeneralDiagnosis): DiagnosisRecord {
     id: diag.key,
     diagnosis: diag.name,
     icdCode: diag.icd10 || '',
+    icd11: diag.icd11 || getDiagnosisIcd11(diag.key) || '',
     count: patients.length,
     patients,
   };
@@ -288,7 +291,9 @@ export default function EmrSearchDiagnosisPage() {
                         <div className="flex items-center gap-2">
                           <Stethoscope className="w-3.5 h-3.5 text-teal-500 shrink-0" />
                           <span className="text-sm text-slate-800">{d.name}</span>
-                          <span className="text-xs text-slate-400 font-mono">{d.icd10 || '-'}</span>
+                          <span className="text-xs text-slate-400 font-mono">
+                            ICD-10: {d.icd10 || '—'} / ICD-11: {d.icd11 || getDiagnosisIcd11(d.key) || '—'}
+                          </span>
                         </div>
                         <div className="text-xs text-slate-400 ml-5.5">{d.department}</div>
                       </div>
@@ -348,7 +353,9 @@ export default function EmrSearchDiagnosisPage() {
                         <Stethoscope className="w-4 h-4 text-teal-500" />
                         <div>
                           <span className="font-medium text-slate-800">{item.diagnosis}</span>
-                          <span className="text-xs text-slate-400 ml-2 font-mono">{item.icdCode}</span>
+                          <span className="text-xs text-slate-400 ml-2 font-mono">
+                            ICD-10: {item.icdCode || '—'} / ICD-11: {item.icd11 || '—'}
+                          </span>
                         </div>
                       </div>
                       <Badge variant="outline" className="bg-teal-50 text-teal-600 border-0">

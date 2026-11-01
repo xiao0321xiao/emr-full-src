@@ -263,6 +263,15 @@ const searchAliases: Record<string, string[]> = {
   '恋童癖': ['F65.4'],
   '性受虐障碍': ['F65.5'],
   '性受虐癖': ['F65.5'],
+  '强迫性性行为障碍': ['F63.8'],
+  '强迫性性行为': ['F63.8'],
+  '过度色情观看': ['F63.8'],
+  '色情成瘾': ['F63.8'],
+  '性成瘾': ['F63.8'],
+  '性瘾': ['F63.8'],
+  '性强迫症': ['F63.8'],
+  '性冲动控制障碍': ['F63.8'],
+  '强迫性色情观看': ['F63.8'],
   '包皮过长': ['N47.1'],
   '包茎': ['N47.0'],
   '龟头包皮炎': ['N47.6', 'N48.2'],
@@ -523,4 +532,113 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
 
   results.sort((a, b) => b.score - a.score);
   return results.slice(0, limit).map((r) => r.entry);
+}
+
+/**
+ * 根据诊断名称在 ICD-11 中查找精确或近似匹配的编码
+ * 用于 ICD-10 条目查找对应的 ICD-11 编码以实现双码显示
+ */
+export function lookupIcd11ByName(name: string): string | undefined {
+  if (!name || !name.trim()) return undefined;
+  const icd11Entries = transformIcd11();
+  const trimmed = name.trim();
+  // 精确名称匹配优先
+  const exact = icd11Entries.find((e) => e.name === trimmed);
+  if (exact) return exact.code;
+  // 去除括号内容的匹配（如 "急性阑尾炎（伴穿孔）" → "急性阑尾炎"）
+  const simplified = trimmed.replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim();
+  if (simplified && simplified !== trimmed) {
+    const simple = icd11Entries.find((e) => e.name === simplified);
+    if (simple) return simple.code;
+  }
+  // 名称开头匹配
+  const prefix = icd11Entries.find((e) => e.name.startsWith(trimmed));
+  if (prefix) return prefix.code;
+  return undefined;
+}
+
+/**
+ * 根据诊断名称在 ICD-10 中查找精确或近似匹配的编码
+ * 注意：ICD-10 为懒加载，数据未加载完成时返回 undefined
+ */
+export function lookupIcd10ByName(name: string): string | undefined {
+  if (!name || !name.trim() || !cachedIcd10) return undefined;
+  const trimmed = name.trim();
+  const exact = cachedIcd10.find((e) => e.name === trimmed);
+  if (exact) return exact.code;
+  const simplified = trimmed.replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim();
+  if (simplified && simplified !== trimmed) {
+    const simple = cachedIcd10.find((e) => e.name === simplified);
+    if (simple) return simple.code;
+  }
+  const prefix = cachedIcd10.find((e) => e.name.startsWith(trimmed));
+  if (prefix) return prefix.code;
+  return undefined;
+}
+
+/**
+ * 格式化诊断名称 + 双码显示
+ * 格式：诊断名（ICD-10：xxx；ICD-11：yyy）
+ * 缺失的编码位置显示 "—"
+ */
+export function formatDiagnosisDualCode(
+  name: string,
+  icd10?: string,
+  icd11?: string,
+): string {
+  if (!name) return '';
+  const parts: string[] = [];
+  if (icd10) parts.push(`ICD-10：${icd10}`);
+  if (icd11) parts.push(`ICD-11：${icd11}`);
+  if (parts.length === 0) return name;
+  return `${name}（${parts.join('；')}）`;
+}
+
+/**
+ * 将纯文本诊断信息（来自 HIS 等系统）补充双码显示
+ * 支持格式："疾病名"、"疾病名（ICD-10 A00.0）"、"疾病名（ICD-11 1A00）"等
+ * 返回增强后的文本，尽量保留原有格式并补充缺失的编码
+ */
+export function enrichDiagnosisText(text: string): string {
+  if (!text || !text.trim()) return text;
+  const trimmed = text.trim();
+
+  // 尝试解析已有 ICD 编码和疾病名
+  // 匹配格式：名称（ICD-10 xxx）或 名称(ICD-11 yyy) 等
+  const icd10Match = trimmed.match(/^(.+?)[（(](?:ICD-10|ICD10)\s*([^）)]+)[）)]$/i);
+  const icd11Match = trimmed.match(/^(.+?)[（(](?:ICD-11|ICD11)\s*([^）)]+)[）)]$/i);
+
+  if (icd10Match) {
+    // 已有 ICD-10，补充 ICD-11
+    const name = icd10Match[1].trim();
+    const icd10Code = icd10Match[2].trim();
+    const icd11Code = lookupIcd11ByName(name);
+    if (icd11Code) {
+      return `${name}（ICD-10：${icd10Code}；ICD-11：${icd11Code}）`;
+    }
+    return `${name}（ICD-10：${icd10Code}）`;
+  }
+
+  if (icd11Match) {
+    // 已有 ICD-11，补充 ICD-10（ICD-10 为懒加载，可能拿不到）
+    const name = icd11Match[1].trim();
+    const icd11Code = icd11Match[2].trim();
+    const icd10Code = lookupIcd10ByName(name);
+    if (icd10Code) {
+      return `${name}（ICD-10：${icd10Code}；ICD-11：${icd11Code}）`;
+    }
+    return `${name}（ICD-11：${icd11Code}）`;
+  }
+
+  // 纯名称，尝试查找双码
+  const icd11Code = lookupIcd11ByName(trimmed);
+  const icd10Code = lookupIcd10ByName(trimmed);
+  if (icd10Code || icd11Code) {
+    const parts: string[] = [];
+    if (icd10Code) parts.push(`ICD-10：${icd10Code}`);
+    if (icd11Code) parts.push(`ICD-11：${icd11Code}`);
+    if (parts.length > 0) return `${trimmed}（${parts.join('；')}）`;
+  }
+
+  return trimmed;
 }

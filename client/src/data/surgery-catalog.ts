@@ -2945,7 +2945,8 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
   { id: 'surg_2857', name: '腹股沟疝修补术（腹腔镜）', icd9Code: '44.41', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 12000, aliases: ['腹腔镜疝修补', 'TAPP', 'TEP'] },
   { id: 'surg_2858', name: '胃大部切除术', icd9Code: '43.82', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '四级', price: 25000, aliases: ['胃大部分切除', 'Billroth手术'] },
   { id: 'surg_2859', name: '胆总管探查术', icd9Code: '45.83', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 15000, aliases: ['胆总管切开探查', '胆道探查术'] },
-  { id: 'surg_2860', name: '痔疮切除术', icd9Code: '48.6', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 4500, aliases: ['痔切除术', 'PPH', '混合痔切除术'] },
+  { id: 'surg_2860', name: '痔切除术', icd9Code: '49.46', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 4500, aliases: ['痔疮切除术', '痔核切除术', '混合痔切除术', '内痔切除术', '外痔切除术', 'PPH术', '吻合器痔上黏膜环切术', 'TST术', '选择性痔上黏膜切除术', '痔疮切除', '痔切除', 'PPH', 'TST', '痔疮手术', 'hemorrhoidectomy'] },
+  { id: 'surg_2860a', name: '内痔结扎术', icd9Code: '49.45', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 2000, aliases: ['内痔套扎术', '橡皮圈套扎术', '胶圈套扎术', 'rubber band ligation', 'RBL', '内痔结扎', '内痔套扎'] },
   { id: 'surg_2861', name: '肛瘘切除术', icd9Code: '49.46', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 5500, aliases: ['肛瘘切开挂线术', '肛瘘切除缝合术'] },
 
   // ==================== 增补：骨科常见手术 ====================

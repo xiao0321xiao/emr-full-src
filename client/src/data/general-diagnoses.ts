@@ -4230,6 +4230,7 @@ function buildDiagnoses(): GeneralDiagnosis[] {
   { key: 'sleep-related-eating-disorder', name: '睡眠相关进食障碍', icd10: 'F51.8', icd11: '6B8', department: '精神科', aliases: ['夜间进食综合征', 'F51.8', 'sleep-related eating disorder', '睡中进食', '夜间摄食障碍', '睡眠期进食行为', '夜食症', '夜间多食', '睡眠相关性进食异常', '夜食综合征'] },
   { key: 'confusional-arousals', name: '意识模糊性觉醒', icd10: 'F51.8', icd11: '6B8', department: '精神科', aliases: ['睡中意识模糊', 'F51.8', 'confusional arousals', '睡眠期意识模糊', '睡眠性醉态', '夜间觉醒混乱', '深睡期觉醒障碍', '睡中定向障碍', '睡眠惰性状态', '觉醒性意识模糊'] },
   { key: 'insufficient-sleep-syndrome', name: '睡眠不足综合征', icd10: 'F51.8', icd11: '6B8', department: '精神科', aliases: ['慢性睡眠剥夺', 'F51.8', 'insufficient sleep syndrome', '睡眠时间不足', '习惯性睡眠不足', '自愿性睡眠剥夺', '长期熬夜综合征', '睡眠负债', '睡眠不足状态', '慢性缺觉'] },
+  { key: 'compulsive-sexual-behavior', name: '强迫性性行为（过度色情观看）', icd10: 'F63.8', icd11: '6C72', department: '精神科', aliases: ['强迫性性行为障碍', '过度色情观看', '色情成瘾', '性冲动控制障碍', '性强迫症', '强迫性色情观看', '性成瘾', 'F63.8', 'F65.9', '6C72', 'Compulsive sexual behaviour disorder', 'CSBD', '性瘾', '强迫性性行为'] },
   { key: 'other-habit-impulse-disorder', name: '其他习惯与冲动障碍', icd10: 'F63.8', icd11: '6D10', department: '精神科', aliases: ['其他冲动控制障碍', 'F63.8', 'other habit and impulse disorders', '冲动控制障碍其他型', '习惯与冲动障碍待分类', '非典型冲动障碍', '行为成瘾其他型', '重复性冲动行为', '冲动行为障碍', '其他习惯障碍'] },
   { key: 'other-mental-retardation', name: '其他精神发育迟滞', icd10: 'F79', icd11: '6A0', department: '精神科', aliases: ['精神发育迟滞其他型', 'F79', 'other mental retardation', '未特指的精神发育迟滞', '智力低下其他型', '精神发育不全', '智力发育迟滞', '认知发育落后', '智力障碍其他型', '发育性智力低下'] },
   { key: 'articulation-disorder', name: '特定言语构音障碍', icd10: 'F80.0', icd11: '6A0', department: '精神科', aliases: ['构音障碍', '发音障碍', 'F80.0', 'specific speech articulation disorder', '语音障碍', '功能性构音障碍', '发音不清', '咬字不清', '口齿不清', '语音发音障碍', '儿童构音障碍'] },
@@ -4472,6 +4473,7 @@ function buildDiagnoses(): GeneralDiagnosis[] {
   { key: 'diag-exp2-13579', name: '睡眠障碍', icd10: 'G47.9', icd11: '8A6', department: '精神科', aliases: ['sleep disorder', 'G47.9'] },
   { key: 'diag-exp2-13585', name: '幻觉', icd10: 'R44.3', icd11: 'ME5', department: '精神科', aliases: ['R44.3'] },
   { key: 'diag-exp2-13586', name: '妄想', icd10: 'F22.0', icd11: '6A2', department: '精神科', aliases: ['F22.0'] },
+  { key: 'compulsive-sexual-behavior-disorder', name: '强迫性性行为障碍（过度色情观看）', icd10: 'F63.8', icd11: '6C72', department: '精神科', aliases: ['强迫性性行为', '过度色情观看', '色情成瘾', '性冲动控制障碍', '性强迫症', '强迫性色情观看', '性成瘾', '强迫性性行为障碍', '强迫性行为', 'F63.8', '6C72', 'Compulsive sexual behaviour disorder', 'CSBD', '性瘾', '强迫性手淫'] },
   // ============ 风湿免疫科（140） ============
   { key: 'rheumatoid-arthritis-rheum', name: '类风湿关节炎', icd10: 'M06.9', icd11: 'FA0', department: '风湿免疫科', aliases: ['类风湿', 'RA', '类风湿性关节炎', 'M06.9', 'Rheumatoid arthritis', '类风关', 'RA关节炎', '类风湿关节炎病', '类风湿性关节病', '类风湿关节炎（风湿免疫科）'] },
   { key: 'systemic-lupus-erythematosus-rheum', name: '系统性红斑狼疮', icd10: 'M32.9', icd11: 'FA1', department: '风湿免疫科', aliases: ['SLE', '红斑狼疮', '狼疮', 'M32.9', 'Systemic lupus erythematosus', '系统性红斑狼疮病', 'SLE狼疮', '系统性红斑狼疮（风湿免疫科）', '全身性红斑狼疮', '红斑狼疮病'] },

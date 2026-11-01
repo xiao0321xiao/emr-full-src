@@ -337,3 +337,342 @@ export const Illust_malesexualconfidence = () => (
     <circle cx="70" cy="120" r="2" fill="#93c5fd" opacity="0.5" />
   </svg>
 );
+
+export const Illust_sps = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sps-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#ede9fe" />
+        <stop offset="100%" stopColor="#c4b5fd" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#sps-bg)" />
+    {/* Central prism / spectrum shape */}
+    <polygon points="200,25 260,75 230,120 170,120 140,75" fill="#7c3aed" opacity="0.25" />
+    <polygon points="200,35 248,75 226,112 174,112 152,75" fill="#8b5cf6" opacity="0.3" />
+    <polygon points="200,48 236,78 220,105 180,105 164,78" fill="#a78bfa" opacity="0.4" />
+    {/* Light beam splits */}
+    <line x1="200" y1="35" x2="200" y2="110" stroke="#ddd6fe" strokeWidth="1.5" opacity="0.6" />
+    <line x1="170" y1="50" x2="230" y2="50" stroke="#ddd6fe" strokeWidth="1" opacity="0.4" />
+    {/* Left side - question marks / exploration */}
+    <circle cx="90" cy="55" r="20" fill="none" stroke="#6d28d9" strokeWidth="2.5" />
+    <path d="M 83 48 Q 90 40 97 48 Q 100 55 95 60 L 93 65" stroke="#6d28d9" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    <circle cx="94" cy="72" r="3" fill="#6d28d9" />
+    {/* Right side - puzzle / pattern */}
+    <g transform="translate(290, 50)">
+      <rect x="0" y="0" width="25" height="25" rx="4" fill="#7c3aed" opacity="0.4" />
+      <rect x="28" y="0" width="20" height="25" rx="4" fill="#8b5cf6" opacity="0.5" />
+      <rect x="0" y="28" width="20" height="22" rx="4" fill="#a78bfa" opacity="0.5" />
+      <circle cx="12" cy="12" r="4" fill="#ede9fe" opacity="0.8" />
+      <circle cx="38" cy="12" r="3" fill="#ede9fe" opacity="0.6" />
+    </g>
+    {/* Floating dots */}
+    <circle cx="50" cy="30" r="3" fill="#a78bfa" opacity="0.6" />
+    <circle cx="350" cy="120" r="3" fill="#8b5cf6" opacity="0.5" />
+    <circle cx="60" cy="110" r="2" fill="#7c3aed" opacity="0.4" />
+    <circle cx="360" cy="35" r="2.5" fill="#a78bfa" opacity="0.5" />
+  </svg>
+);
+
+export const Illust_sast = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sast-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#fce7f3" />
+        <stop offset="100%" stopColor="#f9a8d4" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#sast-bg)" />
+    {/* Spiral / addiction vortex */}
+    <g transform="translate(200, 75)">
+      <path d="M 0 0
+               m -40 0
+               a 40 40 0 1 0 80 0
+               a 30 30 0 1 0 -60 0
+               a 20 20 0 1 0 40 0
+               a 10 10 0 1 0 -20 0"
+        stroke="#be185d" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.5" />
+      <circle r="5" fill="#be185d" />
+    </g>
+    {/* Left - warning sign */}
+    <g transform="translate(70, 45)">
+      <polygon points="25,0 50,45 0,45" fill="none" stroke="#be185d" strokeWidth="3" strokeLinejoin="round" />
+      <line x1="25" y1="15" x2="25" y2="30" stroke="#be185d" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="25" cy="38" r="3" fill="#be185d" />
+    </g>
+    {/* Right - bar chart rising */}
+    <g transform="translate(290, 50)">
+      <rect x="0" y="40" width="12" height="10" rx="3" fill="#f472b6" />
+      <rect x="18" y="28" width="12" height="22" rx="3" fill="#ec4899" />
+      <rect x="36" y="15" width="12" height="35" rx="3" fill="#db2777" />
+      <rect x="54" y="0" width="12" height="50" rx="3" fill="#be185d" />
+    </g>
+    {/* Bottom - chain / trapped feeling */}
+    <g transform="translate(130, 115)">
+      <ellipse cx="0" cy="0" rx="10" ry="6" fill="none" stroke="#be185d" strokeWidth="2" opacity="0.6" />
+      <ellipse cx="22" cy="0" rx="10" ry="6" fill="none" stroke="#be185d" strokeWidth="2" opacity="0.6" />
+      <ellipse cx="44" cy="0" rx="10" ry="6" fill="none" stroke="#be185d" strokeWidth="2" opacity="0.6" />
+      <ellipse cx="66" cy="0" rx="10" ry="6" fill="none" stroke="#be185d" strokeWidth="2" opacity="0.6" />
+      <ellipse cx="88" cy="0" rx="10" ry="6" fill="none" stroke="#be185d" strokeWidth="2" opacity="0.6" />
+    </g>
+    {/* Floating dots */}
+    <circle cx="40" cy="30" r="3" fill="#f472b6" opacity="0.6" />
+    <circle cx="360" cy="40" r="2.5" fill="#ec4899" opacity="0.5" />
+    <circle cx="50" cy="120" r="2" fill="#be185d" opacity="0.4" />
+  </svg>
+);
+
+export const Illust_csbs = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="csbs-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#fce7f3" />
+        <stop offset="100%" stopColor="#fbcfe8" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#csbs-bg)" />
+    {/* Obsessive loop - repeating circles */}
+    <g transform="translate(200, 75)">
+      <circle r="45" fill="none" stroke="#be185d" strokeWidth="2" strokeDasharray="4 4" opacity="0.3" />
+      <circle r="35" fill="none" stroke="#db2777" strokeWidth="2.5" strokeDasharray="3 3" opacity="0.45" />
+      <circle r="25" fill="none" stroke="#ec4899" strokeWidth="3" strokeDasharray="2 2" opacity="0.6" />
+      <circle r="15" fill="none" stroke="#f472b6" strokeWidth="3.5" opacity="0.8" />
+      <circle r="6" fill="#be185d" opacity="0.7" />
+    </g>
+    {/* Left side - compulsion arrow loop */}
+    <g transform="translate(80, 60)">
+      <path d="M 0 30 Q -10 0 20 0 Q 50 0 40 30 Q 35 45 50 55"
+        stroke="#be185d" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M 50 55 L 44 48 M 50 55 L 56 48" stroke="#be185d" strokeWidth="3" strokeLinecap="round" />
+    </g>
+    {/* Right side - breaking free / scissors concept */}
+    <g transform="translate(310, 55)">
+      <line x1="0" y1="0" x2="0" y2="50" stroke="#f472b6" strokeWidth="2" strokeDasharray="4 3" />
+      <path d="M -15 -5 L 15 5 M -15 15 L 15 25 M -15 35 L 15 45" stroke="#fbcfe8" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      <circle cx="-8" cy="-10" r="6" fill="none" stroke="#be185d" strokeWidth="2" />
+      <circle cx="8" cy="-10" r="6" fill="none" stroke="#be185d" strokeWidth="2" />
+    </g>
+    {/* Bottom wave - disturbance */}
+    <path d="M 50 120 Q 80 110 110 120 Q 140 130 170 120 Q 200 110 230 120 Q 260 130 290 120 Q 320 110 350 120"
+      stroke="#ec4899" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.5" />
+    {/* Decorative dots */}
+    <circle cx="50" cy="30" r="3" fill="#f472b6" opacity="0.6" />
+    <circle cx="350" cy="120" r="2.5" fill="#be185d" opacity="0.5" />
+    <circle cx="360" cy="25" r="2" fill="#db2777" opacity="0.4" />
+  </svg>
+);
+
+export const Illust_dsfi = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="dsfi-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#fce7f3" />
+        <stop offset="100%" stopColor="#c7d2fe" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#dsfi-bg)" />
+    {/* Flame / desire shape - center */}
+    <g transform="translate(200, 35)">
+      <path d="M 0 80
+               Q -35 60 -30 30
+               Q -25 0 -10 -5
+               Q -5 -20 0 -30
+               Q 5 -20 10 -5
+               Q 25 0 30 30
+               Q 35 60 0 80 Z"
+        fill="#f472b6" opacity="0.5" />
+      <path d="M 0 70
+               Q -22 55 -18 28
+               Q -14 5 -5 0
+               Q 0 -12 0 -20
+               Q 0 -12 5 0
+               Q 14 5 18 28
+               Q 22 55 0 70 Z"
+        fill="#ec4899" opacity="0.7" />
+      <path d="M 0 55
+               Q -12 45 -10 25
+               Q -7 8 -2 5
+               Q 0 -2 0 -8
+               Q 0 -2 2 5
+               Q 7 8 10 25
+               Q 12 45 0 55 Z"
+        fill="#be185d" />
+    </g>
+    {/* Left - gauge / level meter */}
+    <g transform="translate(80, 60)">
+      <path d="M 0 40 A 40 40 0 0 1 80 40" fill="none" stroke="#fbcfe8" strokeWidth="6" strokeLinecap="round" />
+      <path d="M 0 40 A 40 40 0 0 1 55 5" fill="none" stroke="#ec4899" strokeWidth="6" strokeLinecap="round" />
+      {/* Needle */}
+      <line x1="40" y1="40" x2="40" y2="10" stroke="#be185d" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="40" cy="40" r="5" fill="#be185d" />
+    </g>
+    {/* Right - heartbeat / pulse */}
+    <g transform="translate(270, 80)">
+      <path d="M 0 20 L 15 20 L 22 5 L 30 35 L 38 15 L 45 25 L 55 25 L 65 10 L 75 30 L 90 20"
+        stroke="#ec4899" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+    {/* Floating sparkles */}
+    <circle cx="50" cy="25" r="3" fill="#f472b6" opacity="0.6" />
+    <circle cx="350" cy="30" r="2.5" fill="#ec4899" opacity="0.5" />
+    <circle cx="60" cy="125" r="2" fill="#be185d" opacity="0.4" />
+    <circle cx="340" cy="120" r="3" fill="#f472b6" opacity="0.5" />
+  </svg>
+);
+
+export const Illust_gidyq = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="gidyq-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#ede9fe" />
+        <stop offset="100%" stopColor="#fce7f3" />
+      </linearGradient>
+      <linearGradient id="gidyq-rainbow" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#ec4899" />
+        <stop offset="25%" stopColor="#f59e0b" />
+        <stop offset="50%" stopColor="#facc15" />
+        <stop offset="75%" stopColor="#10b981" />
+        <stop offset="100%" stopColor="#3b82f6" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#gidyq-bg)" />
+    {/* Central butterfly / transformation symbol */}
+    <g transform="translate(200, 75)">
+      {/* Left wing */}
+      <path d="M 0 0
+               Q -35 -35 -50 -20
+               Q -65 -5 -50 15
+               Q -40 30 -15 25
+               Q -5 15 0 0 Z"
+        fill="url(#gidyq-rainbow)" opacity="0.55" />
+      {/* Right wing */}
+      <path d="M 0 0
+               Q 35 -35 50 -20
+               Q 65 -5 50 15
+               Q 40 30 15 25
+               Q 5 15 0 0 Z"
+        fill="url(#gidyq-rainbow)" opacity="0.55" />
+      {/* Body */}
+      <ellipse cx="0" cy="5" rx="4" ry="22" fill="#7c3aed" />
+      <circle cx="0" cy="-15" r="6" fill="#6d28d9" />
+      {/* Antennae */}
+      <path d="M -2 -18 Q -8 -28 -5 -35" stroke="#7c3aed" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <path d="M 2 -18 Q 8 -28 5 -35" stroke="#7c3aed" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <circle cx="-5" cy="-35" r="2" fill="#7c3aed" />
+      <circle cx="5" cy="-35" r="2" fill="#7c3aed" />
+    </g>
+    {/* Left - question / self-reflection */}
+    <g transform="translate(70, 55)">
+      <circle r="22" fill="none" stroke="#7c3aed" strokeWidth="2.5" />
+      <circle r="16" fill="none" stroke="#a78bfa" strokeWidth="2" strokeDasharray="3 3" />
+      <path d="M -5 -5 Q 0 -12 5 -5 Q 8 -2 5 3 L 3 8" stroke="#7c3aed" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <circle cx="4" cy="12" r="2.5" fill="#7c3aed" />
+    </g>
+    {/* Right - mirror / self-image */}
+    <g transform="translate(320, 40)">
+      <ellipse cx="0" cy="35" rx="25" ry="35" fill="none" stroke="#ec4899" strokeWidth="3" />
+      <ellipse cx="0" cy="35" rx="18" ry="28" fill="#fbcfe8" opacity="0.5" />
+      {/* Reflection hints */}
+      <ellipse cx="-5" cy="25" rx="4" ry="2" fill="#fff" opacity="0.4" />
+    </g>
+    {/* Bottom dots */}
+    <circle cx="50" cy="120" r="3" fill="#a78bfa" opacity="0.6" />
+    <circle cx="350" cy="125" r="2.5" fill="#f472b6" opacity="0.5" />
+    <circle cx="100" cy="25" r="2" fill="#ec4899" opacity="0.4" />
+  </svg>
+);
+
+export const Illust_iief5 = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="iief5-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#dbeafe" />
+        <stop offset="100%" stopColor="#93c5fd" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#iief5-bg)" />
+    {/* Left - male symbol */}
+    <g transform="translate(110, 75)">
+      <circle cx="0" cy="0" r="24" fill="none" stroke="#1e40af" strokeWidth="4" />
+      <line x1="17" y1="-17" x2="35" y2="-35" stroke="#1e40af" strokeWidth="4" strokeLinecap="round" />
+      <line x1="24" y1="-35" x2="35" y2="-35" stroke="#1e40af" strokeWidth="4" strokeLinecap="round" />
+      <line x1="35" y1="-35" x2="35" y2="-24" stroke="#1e40af" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="0" cy="0" r="12" fill="#3b82f6" opacity="0.3" />
+    </g>
+    {/* Right - bar chart / function level */}
+    <g transform="translate(250, 45)">
+      <rect x="0" y="50" width="16" height="10" rx="4" fill="#93c5fd" />
+      <rect x="22" y="35" width="16" height="25" rx="4" fill="#60a5fa" />
+      <rect x="44" y="20" width="16" height="40" rx="4" fill="#3b82f6" />
+      <rect x="66" y="5" width="16" height="55" rx="4" fill="#1d4ed8" />
+      <rect x="88" y="-5" width="16" height="65" rx="4" fill="#1e40af" />
+      {/* Check mark on top */}
+      <path d="M 91 -15 L 96 -8 L 104 -20" stroke="#10b981" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+    {/* Arrow showing improvement */}
+    <path d="M 160 90 Q 195 70 230 55"
+      stroke="#3b82f6" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.5" strokeDasharray="5 4" />
+    <path d="M 230 55 L 220 52 M 230 55 L 225 63" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
+    {/* Bottom baseline */}
+    <line x1="50" y1="125" x2="350" y2="125" stroke="#93c5fd" strokeWidth="2" strokeDasharray="6 4" opacity="0.5" />
+    {/* Decorative dots */}
+    <circle cx="50" cy="35" r="3" fill="#60a5fa" opacity="0.6" />
+    <circle cx="350" cy="120" r="2.5" fill="#3b82f6" opacity="0.5" />
+    <circle cx="360" cy="30" r="2" fill="#1e40af" opacity="0.4" />
+  </svg>
+);
+
+export const Illust_sf_brief = () => (
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sfbrief-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#fce7f3" />
+        <stop offset="100%" stopColor="#ddd6fe" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#sfbrief-bg)" />
+    {/* Circular segments - dimensions of function */}
+    <g transform="translate(200, 75)">
+      {/* Outer ring segments */}
+      <path d="M 0 -50 A 50 50 0 0 1 43 -25 L 0 0 Z" fill="#ec4899" opacity="0.4" />
+      <path d="M 43 -25 A 50 50 0 0 1 43 25 L 0 0 Z" fill="#f472b6" opacity="0.4" />
+      <path d="M 43 25 A 50 50 0 0 1 0 50 L 0 0 Z" fill="#c084fc" opacity="0.4" />
+      <path d="M 0 50 A 50 50 0 0 1 -43 25 L 0 0 Z" fill="#a78bfa" opacity="0.4" />
+      <path d="M -43 25 A 50 50 0 0 1 -43 -25 L 0 0 Z" fill="#8b5cf6" opacity="0.4" />
+      <path d="M -43 -25 A 50 50 0 0 1 0 -50 L 0 0 Z" fill="#7c3aed" opacity="0.4" />
+      {/* Inner circle */}
+      <circle r="22" fill="#fff" opacity="0.7" />
+      <circle r="14" fill="#ec4899" opacity="0.5" />
+      <circle r="7" fill="#be185d" opacity="0.8" />
+    </g>
+    {/* Left - checklist */}
+    <g transform="translate(60, 45)">
+      <rect x="0" y="0" width="50" height="65" rx="5" fill="#fff" opacity="0.7" />
+      <rect x="0" y="0" width="50" height="15" rx="5" fill="#7c3aed" opacity="0.6" />
+      <line x1="8" y1="25" x2="42" y2="25" stroke="#e9d5ff" strokeWidth="2" strokeLinecap="round" />
+      <path d="M 8 35 L 15 42 L 25 30" stroke="#10b981" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="30" y1="35" x2="42" y2="35" stroke="#e9d5ff" strokeWidth="2" strokeLinecap="round" />
+      <path d="M 8 48 L 15 55 L 25 43" stroke="#10b981" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="30" y1="48" x2="42" y2="48" stroke="#e9d5ff" strokeWidth="2" strokeLinecap="round" />
+    </g>
+    {/* Right - heart shape */}
+    <g transform="translate(310, 55)">
+      <path d="M 0 20
+               Q -25 0 -20 -18
+               Q -15 -30 0 -20
+               Q 15 -30 20 -18
+               Q 25 0 0 20 Z"
+        fill="#f472b6" opacity="0.5" />
+      <path d="M 0 12
+               Q -16 -2 -12 -14
+               Q -8 -22 0 -14
+               Q 8 -22 12 -14
+               Q 16 -2 0 12 Z"
+        fill="#ec4899" opacity="0.8" />
+      <ellipse cx="-6" cy="-10" rx="4" ry="2.5" fill="#fff" opacity="0.5" transform="rotate(-30 -6 -10)" />
+    </g>
+    {/* Bottom arc dots */}
+    <circle cx="50" cy="120" r="3" fill="#c084fc" opacity="0.6" />
+    <circle cx="350" cy="125" r="2.5" fill="#f472b6" opacity="0.5" />
+    <circle cx="60" cy="30" r="2" fill="#ec4899" opacity="0.4" />
+  </svg>
+);

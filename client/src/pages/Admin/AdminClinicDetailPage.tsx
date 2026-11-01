@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
@@ -1369,7 +1369,7 @@ const AdminClinicDetailPage: React.FC = () => {
                            className={inputClass}
                          />
                        </div>
-                       <div className="flex items-center gap-2 pl-8">
+                       <div className="flex items-center gap-2 pl-8 flex-wrap">
                          <input
                            type="text"
                            value={d.icd10 || ''}
@@ -1379,7 +1379,18 @@ const AdminClinicDetailPage: React.FC = () => {
                              setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
                            }}
                            placeholder="ICD-10 编码（选填）"
-                           className={`${inputClass} text-[12px]`}
+                           className={`${inputClass} text-[12px] flex-1 min-w-[120px]`}
+                         />
+                         <input
+                           type="text"
+                           value={d.icd11 || ''}
+                           onChange={(e) => {
+                             const newDiagnoses = [...(editForm.diagnoses ?? [])];
+                             newDiagnoses[idx] = { ...d, icd11: e.target.value };
+                             setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
+                           }}
+                           placeholder="ICD-11 编码（选填）"
+                           className={`${inputClass} text-[12px] flex-1 min-w-[120px]`}
                          />
                          <button
                            onClick={() => {
@@ -1396,7 +1407,7 @@ const AdminClinicDetailPage: React.FC = () => {
                    ))}
                    <button
                      onClick={() => {
-                       const newDiagnoses = [...(editForm.diagnoses ?? []), { diseaseKey: `dx_${Date.now()}`, displayName: '', icd10: '' }];
+                       const newDiagnoses = [...(editForm.diagnoses ?? []), { diseaseKey: `dx_${Date.now()}`, displayName: '', icd10: '', icd11: '' }];
                        setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
                      }}
                      className="w-full py-2 text-[14px] text-[#3182ce] border border-dashed border-[#3182ce]/40 rounded-md hover:bg-blue-50 transition-all"
@@ -1412,13 +1423,8 @@ const AdminClinicDetailPage: React.FC = () => {
                         className="bg-gray-50 rounded-md p-3 text-[14px]"
                       >
                         <span className="text-gray-800 font-medium">
-                          {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
+                          {getDiagnosisWithIcdDisplay(d)}
                         </span>
-                       {d.icd10 && (
-                         <span className="text-gray-500 text-[12px] ml-2">
-                           ICD-10: {d.icd10}
-                         </span>
-                       )}
                      </div>
                    ))}
                  </div>
