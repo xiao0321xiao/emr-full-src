@@ -35,9 +35,11 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { ANESTHESIA_TYPES, SURGERY_LIBRARY } from '@client/src/data/surgery-library';
+import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
@@ -160,6 +162,7 @@ export default function SurgeryRecordPage() {
   const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
   const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -723,24 +726,38 @@ export default function SurgeryRecordPage() {
         </div>
         <div className="space-y-1 col-span-2">
           <Label className="text-xs">手术名称</Label>
-          <SearchableSelect
-            multiple
-            items={SURGERY_LIBRARY}
-            value={formData.surgeries}
-            onChange={(items) => {
-              const selected = Array.isArray(items) ? items : [items];
-              setFormData({
-                ...formData,
-                surgeries: selected.map((s) => s.name),
-              });
-            }}
-            searchKeys={['name', 'dept']}
-            labelKey="name"
-            valueKey="name"
-            showChips
-            allowCreate
-            placeholder="搜索或输入手术名称..."
-          />
+          <button
+            type="button"
+            onClick={() => setSurgeryPickerOpen(true)}
+            className="w-full min-h-[36px] px-3 py-1.5 text-left text-sm border border-slate-300 rounded-md bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors flex items-center gap-2"
+          >
+            <Search className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            {formData.surgeries.filter((s) => s.trim()).length > 0 ? (
+              <div className="flex flex-wrap gap-1 flex-1 min-w-0">
+                {formData.surgeries.filter((s) => s.trim()).map((s, i) => (
+                  <Badge key={i} variant="secondary" className="text-xs font-normal">
+                    {s}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFormData((prev) => ({
+                          ...prev,
+                          surgeries: prev.surgeries.filter((item) => item !== s),
+                        }));
+                      }}
+                      className="ml-1 hover:text-red-600"
+                      aria-label={`删除${s}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <span className="text-slate-400">点击选择手术名称</span>
+            )}
+          </button>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">主刀医生</Label>
@@ -1344,6 +1361,20 @@ export default function SurgeryRecordPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          const names = items.map((it) => it.name).filter(Boolean);
+          if (names.length > 0) {
+            setFormData((prev) => ({ ...prev, surgeries: names }));
+          }
+        }}
+        title="选择手术"
+        mode="multiple"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }

@@ -185,8 +185,16 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
     base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
     icd = getDiagnosisItemIcd10(item as DiagnosisItem);
   }
+  const parts: string[] = [];
   if (icd) {
-    base = `${base}（ICD-10: ${icd}）`;
+    parts.push(`ICD-10：${icd}`);
+  }
+  if (item.diseaseKey?.startsWith('icd11:')) {
+    const icd11Code = (item as DiagnosisItem).subtype || item.diseaseKey.slice(6);
+    parts.push(`ICD-11：${icd11Code}`);
+  }
+  if (parts.length > 0) {
+    base = `${base}（${parts.join('；')}）`;
   }
   if (item.isSuspected) {
     return base + '？';
@@ -1223,16 +1231,14 @@ const ClinicRecordPage = () => {
                const visible = signatureVisible[name] !== false;
                const showSig = hasSig && visible;
                 const isLast = idx === printDisplayDoctors.length - 1;
-                return `
+                 return `
                   <div class="signature-item">
+                    ${isLast && recordStamped
+                      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+                      : ''
+                    }
                     <span class="sig-label">医师签名：</span>
-                    <span class="sig-name-wrap">
-                      ${isLast && recordStamped
-                        ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
-                        : ''
-                      }
-                      <span class="sig-name">${name}</span>
-                    </span>
+                    <span class="sig-name">${name}</span>
                      ${showSig
                         ? `<span class="sig-image-box">
                                <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
@@ -1681,11 +1687,11 @@ const ClinicRecordPage = () => {
      }
      .record-stamp {
        position: absolute;
-       left: 50%;
+       left: 47%;
        top: 50%;
        transform: translate(-50%, -50%);
-       width: 42mm;
-       height: 42mm;
+       width: 45mm;
+       height: 45mm;
        z-index: 0;
        opacity: 0.85;
        pointer-events: none;
@@ -2284,11 +2290,11 @@ const ClinicRecordPage = () => {
                           alt="医院业务专用章"
                           style={{
                             position: 'absolute',
-                            right: '60px',
+                            right: '10px',
                             top: '50%',
                             transform: 'translateY(-50%)',
-                            width: '159px',
-                            height: '159px',
+                            width: '170px',
+                            height: '170px',
                             zIndex: 0,
                             opacity: 0.75,
                             pointerEvents: 'none',
