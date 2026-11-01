@@ -102,6 +102,13 @@ export function getScaleKeyFromAuxExamKey(itemKey: string): string | null {
   return itemKey.slice('scale-'.length);
 }
 
+export interface SpecialtyExamItem {
+  id: string;
+  category: string;
+  name: string;
+  result: string;
+}
+
 export interface PhysicalExam {
   general: string;
   consciousness: string[];
@@ -119,6 +126,7 @@ export interface PhysicalExam {
   behavior: string[];
   behaviorNotes: string;
   notes: string;
+  customSpecialtyExams: SpecialtyExamItem[];
 }
 
 export interface PrescriptionItem {
@@ -1690,6 +1698,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
        behavior: [],
        behaviorNotes: '',
        notes: '',
+       customSpecialtyExams: [],
      },
     auxiliaryExam: '',
     auxiliaryExamScales: [],

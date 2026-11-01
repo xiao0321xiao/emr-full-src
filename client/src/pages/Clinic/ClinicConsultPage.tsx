@@ -889,6 +889,16 @@ const ClinicConsultPage = () => {
                   behaviorNotes: serverRecord.physicalExam?.behaviorNotes ?? '',
                   general: serverRecord.physicalExam?.general ?? '',
                   notes: serverRecord.physicalExam?.notes ?? '',
+                  customSpecialtyExams: Array.isArray((serverRecord.physicalExam as { customSpecialtyExams?: unknown })?.customSpecialtyExams)
+                    ? ((serverRecord.physicalExam as { customSpecialtyExams: { id?: string; category?: string; name?: string; result?: string }[] }).customSpecialtyExams)
+                        .filter((e) => e && e.name)
+                        .map((e) => ({
+                          id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
+                          category: e.category ?? '',
+                          name: e.name ?? '',
+                          result: e.result ?? '',
+                        }))
+                    : [],
                 },
                 auxiliaryExam: serverRecord.auxiliaryExam || '',
                 auxiliaryExamScales: (serverRecord as { auxiliaryExamScales?: string[] })?.auxiliaryExamScales ?? [],
@@ -1081,6 +1091,70 @@ const ClinicConsultPage = () => {
       return {
         ...prev,
         physicalExam: { ...prev.physicalExam, [field]: next },
+      };
+    });
+  };
+
+  const SPECIALTY_CATEGORIES = [
+    '肛肠科',
+    '泌尿外科',
+    '骨科',
+    '妇科',
+    '眼科',
+    '耳鼻喉科',
+    '皮肤科',
+    '口腔科',
+    '神经内科',
+    '心血管内科',
+    '呼吸内科',
+    '消化内科',
+    '其他',
+  ];
+
+  const addCustomSpecialtyExam = (category: string, name: string, result: string) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const newItem = {
+        id: `custom-se-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        category: category || '其他',
+        name: name.trim(),
+        result: result.trim(),
+      };
+      if (!newItem.name) return prev;
+      return {
+        ...prev,
+        physicalExam: {
+          ...prev.physicalExam,
+          customSpecialtyExams: [...(prev.physicalExam.customSpecialtyExams || []), newItem],
+        },
+      };
+    });
+  };
+
+  const updateCustomSpecialtyExam = (id: string, patch: Partial<{ category: string; name: string; result: string }>) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        physicalExam: {
+          ...prev.physicalExam,
+          customSpecialtyExams: (prev.physicalExam.customSpecialtyExams || []).map((item) =>
+            item.id === id ? { ...item, ...patch } : item,
+          ),
+        },
+      };
+    });
+  };
+
+  const removeCustomSpecialtyExam = (id: string) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        physicalExam: {
+          ...prev.physicalExam,
+          customSpecialtyExams: (prev.physicalExam.customSpecialtyExams || []).filter((item) => item.id !== id),
+        },
       };
     });
   };
@@ -3132,6 +3206,78 @@ const ClinicConsultPage = () => {
                      </div>
                    </div>
                   ))}
+
+               {/* 自定义专科检查 */}
+               {(record.physicalExam.customSpecialtyExams?.length ?? 0) > 0 && (
+                 <div className="space-y-1.5 pt-1 border-t border-[#e2e8f0]">
+                   <p className="text-xs text-[#4a5568] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                     专科检查：
+                   </p>
+                   {(record.physicalExam.customSpecialtyExams || []).map((item) => (
+                     <div key={item.id} className="pl-2 space-y-1 bg-[#f0fff4] border border-[#c6f6d5] rounded-[2px] p-2">
+                       <div className="flex items-center gap-1">
+                         <select
+                           value={item.category}
+                           onChange={(e) => updateCustomSpecialtyExam(item.id, { category: e.target.value })}
+                           className={`${inputClass} text-xs w-24 flex-shrink-0`}
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         >
+                           {SPECIALTY_CATEGORIES.map((cat) => (
+                             <option key={cat} value={cat}>{cat}</option>
+                           ))}
+                         </select>
+                         <input
+                           type="text"
+                           value={item.name}
+                           onChange={(e) => updateCustomSpecialtyExam(item.id, { name: e.target.value })}
+                           placeholder="检查项目名称"
+                           className={`${inputClass} text-xs flex-1 min-w-0`}
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         />
+                         <button
+                           type="button"
+                           onClick={() => removeCustomSpecialtyExam(item.id)}
+                           className="text-[#c53030] hover:text-[#9b2c2c] text-xs px-1.5 py-0.5 flex-shrink-0"
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           aria-label={`删除${item.name}`}
+                         >
+                           删除
+                         </button>
+                       </div>
+                       <div className="flex items-start gap-2">
+                         <label className="text-xs text-[#718096] w-12 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                           结果：
+                         </label>
+                         <input
+                           type="text"
+                           value={item.result}
+                           onChange={(e) => updateCustomSpecialtyExam(item.id, { result: e.target.value })}
+                           placeholder="检查结果，如：未见异常、正常、充血水肿等"
+                           className={`${inputClass} text-xs flex-1`}
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         />
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+
+               <div className="flex items-center gap-2">
+                 <button
+                   type="button"
+                   onClick={() => {
+                     addCustomSpecialtyExam('肛肠科', '', '');
+                   }}
+                   className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors inline-flex items-center gap-1"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   + 添加专科检查
+                 </button>
+                 <span className="text-xs text-[#718096]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                   可自定义肛肠科/泌尿外科/骨科等专科检查项目
+                 </span>
+               </div>
+
                <div className="flex items-start gap-2">
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                        补充说明：

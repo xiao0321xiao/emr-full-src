@@ -403,6 +403,16 @@ const ClinicRecordPage = () => {
         behaviorNotes: typeof safeExam.behaviorNotes === 'string' ? safeExam.behaviorNotes : '',
         general: typeof safeExam.general === 'string' ? safeExam.general : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
+        customSpecialtyExams: Array.isArray(safeExam.customSpecialtyExams)
+          ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string }[])
+              .filter((e) => e && e.name)
+              .map((e) => ({
+                id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
+                category: e.category ?? '',
+                name: e.name ?? '',
+                result: e.result ?? '',
+              }))
+          : [],
       },
       auxiliaryExam: apiRecord.auxiliaryExam ?? '',
       auxiliaryExamScales: Array.isArray((apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales)
@@ -567,27 +577,41 @@ const ClinicRecordPage = () => {
     pushTextSection('familyHistory', '家　族　史：', record.familyHistory || '', false);
 
     // 体格检查
-    list.push({
-      key: 'physicalExam',
-      node: (
-        <div>
-          <p>
-            <span className="inline-block">体 格 检 查：</span>
-          </p>
-          <p className="pl-10 whitespace-pre-wrap">
-            {vitalSigns}
-          </p>
-          <p className="pl-10 whitespace-pre-wrap">
-             神经精神检查：{neuroPsychItems.length > 0 ? '' : ''}
-           </p>
-           {neuroPsychItems.map((item) => (
-             <div key={item.label} className="pl-16">
-               <p className="whitespace-pre-wrap">
-                 {item.label}：{item.items.join('、')}
-                 {item.notes && <span>{item.notes}</span>}
-               </p>
-             </div>
-           ))}
+    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || []).filter((e) => e.name);
+    const hasPhysicalExamContent =
+      !!vitalSigns
+      || neuroPsychItems.length > 0
+      || !!record.physicalExam.notes
+      || specialtyExamItems.length > 0;
+
+    if (hasPhysicalExamContent) {
+      list.push({
+        key: 'physicalExam',
+        node: (
+          <div>
+            <p>
+              <span className="inline-block">体 格 检 查：</span>
+            </p>
+            {vitalSigns && (
+              <p className="pl-10 whitespace-pre-wrap">
+                {vitalSigns}
+              </p>
+            )}
+            {neuroPsychItems.length > 0 && (
+              <>
+                <p className="pl-10 whitespace-pre-wrap">
+                  神经精神检查：
+                </p>
+                {neuroPsychItems.map((item) => (
+                  <div key={item.label} className="pl-16">
+                    <p className="whitespace-pre-wrap">
+                      {item.label}：{item.items.join('、')}
+                      {item.notes && <span>{item.notes}</span>}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
            {record.physicalExam.notes && (
              <div className="pl-16">
                <p className="whitespace-pre-wrap">
@@ -595,9 +619,24 @@ const ClinicRecordPage = () => {
                </p>
              </div>
            )}
-        </div>
-      ),
-    });
+           {specialtyExamItems.length > 0 && (
+             <>
+               <p className="pl-10 whitespace-pre-wrap mt-1">
+                 专科检查：
+               </p>
+               {specialtyExamItems.map((item) => (
+                 <div key={item.id} className="pl-16">
+                   <p className="whitespace-pre-wrap">
+                     {item.category ? `${item.category}：` : ''}{item.name}：{item.result || '待查'}
+                   </p>
+                 </div>
+               ))}
+             </>
+           )}
+          </div>
+        ),
+      });
+    }
 
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
@@ -1128,15 +1167,33 @@ const ClinicRecordPage = () => {
       ? `一般状况：${record.physicalExam.general}`
       : '';
 
-    const physicalExamHtml = `<div class="section">
+    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || [])
+      .filter((e) => e.name);
+    const specialtyExamHtml = specialtyExamItems.length > 0
+      ? `<div class="neuro-section">专科检查：</div>
+        <div class="neuro-list">${specialtyExamItems.map((item) => `
+          <div class="neuro-item">
+            <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
+          </div>`).join('')}
+        </div>`
+      : '';
+
+    const hasPhysicalExamPrintContent =
+      !!vitalSigns
+      || neuroPsychHtmlItems.length > 0
+      || !!record.physicalExam.notes
+      || specialtyExamItems.length > 0;
+
+    const physicalExamHtml = hasPhysicalExamPrintContent ? `<div class="section">
       <div class="section-label">体 格 检 查：</div>
       <div class="section-body indent-text">
-        <div>${vitalSigns}</div>
-        <div class="neuro-section">神经精神检查：</div>
-        <div class="neuro-list">${neuroPsychHtml}</div>
+        ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
+        ${neuroPsychHtmlItems.length > 0 ? `<div class="neuro-section">神经精神检查：</div>
+        <div class="neuro-list">${neuroPsychHtml}</div>` : ''}
+        ${specialtyExamHtml}
         ${record.physicalExam.notes ? `<div class="total-notes">补充说明：${record.physicalExam.notes}</div>` : ''}
       </div>
-    </div>`;
+    </div>` : '';
 
     // 医生签名（支持多医生 MDT）——右对齐，flex 多行换行，每格标签不折行
     const printDoctorNames = (record.doctorName || '')

@@ -391,6 +391,13 @@ export interface TaskParticipantAssessmentsResponse {
 
 // ==== Clinic Records (门诊病历) ====
 
+export interface ClinicSpecialtyExamItem {
+  id: string;
+  category: string;
+  name: string;
+  result: string;
+}
+
 export interface ClinicPhysicalExam {
   consciousness: string[];
   consciousnessNotes?: string;
@@ -408,6 +415,7 @@ export interface ClinicPhysicalExam {
   behaviorNotes?: string;
   general: string;
   notes: string;
+  customSpecialtyExams?: ClinicSpecialtyExamItem[];
 }
 
 export interface ClinicDiagnosisItem {
