@@ -178,12 +178,44 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-wch-17', code: 'CHILDHB', name: '儿童保健科', deptType: 'clinical', description: '儿童生长发育监测与保健指导' },
   { id: 'dept-wch-18', code: 'WOMHB', name: '妇女保健科', deptType: 'clinical', description: '妇女各期保健与两癌筛查' },
   { id: 'dept-wch-19', code: 'FAMPLAN', name: '计划生育科', deptType: 'clinical', description: '计划生育技术服务与避孕指导' },
+  // ===== 扩容新增（2026-11-01，目标 160+） =====
+
+  { id: 'dept-int-14', code: 'TROP', name: '热带病科', deptType: 'clinical', description: '热带与寄生虫感染性疾病诊治' },
+  { id: 'dept-int-15', code: 'GERIMED', name: '老年医学科', deptType: 'clinical', description: '老年综合评估与多病共存管理' },
+  { id: 'dept-psy-16', code: 'MEMORY', name: '记忆门诊', deptType: 'clinical', description: '认知功能筛查与记忆力障碍早期干预' },
+  { id: 'dept-wch-20', code: 'PRENATAL', name: '产前诊断科', deptType: 'clinical', description: '产前筛查、遗传咨询与介入性产前诊断' },
+  { id: 'dept-wch-21', code: 'PEDRESP', name: '小儿呼吸科', deptType: 'clinical', description: '儿童哮喘、肺炎与呼吸道疾病诊治' },
+  { id: 'dept-wch-22', code: 'PEDGI', name: '小儿消化科', deptType: 'clinical', description: '儿童腹泻、腹痛与消化系统疾病诊治' },
+  { id: 'dept-wch-23', code: 'PEDCARD', name: '小儿心血管科', deptType: 'clinical', description: '先天性心脏病与儿童心律失常诊治' },
+  { id: 'dept-wch-24', code: 'PEDNEURO', name: '小儿神经科', deptType: 'clinical', description: '儿童癫痫、脑瘫与神经系统疾病诊治' },
+  { id: 'dept-wch-25', code: 'PEDHEM', name: '小儿血液科', deptType: 'clinical', description: '儿童贫血、白血病与出凝血疾病诊治' },
+  { id: 'dept-wch-26', code: 'PEDNEPH', name: '小儿肾病科', deptType: 'clinical', description: '儿童肾病综合征、肾炎与泌尿系统疾病诊治' },
+  { id: 'dept-wch-27', code: 'PEDREHAB', name: '儿童康复科', deptType: 'clinical', description: '儿童运动、语言与认知发育康复训练' },
+  { id: 'dept-sur-26', code: 'NIR', name: '神经介入科', deptType: 'clinical', description: '颅内动脉瘤、血管狭窄的介入诊疗' },
+  { id: 'dept-sur-27', code: 'FOOTANKLE', name: '足踝外科', deptType: 'clinical', description: '足踝创伤、畸形矫正与运动损伤诊疗' },
+  { id: 'dept-sur-28', code: 'ORTHTRAUMA', name: '创伤骨科', deptType: 'clinical', description: '四肢与骨盆骨折的复位内固定治疗' },
+  { id: 'dept-sur-29', code: 'HANDSURG', name: '手外科', deptType: 'clinical', description: '手部创伤、显微修复与功能重建' },
+  { id: 'dept-ec-14', code: 'LIVER', name: '肝病科', deptType: 'clinical', description: '病毒性肝炎、肝硬化与肝衰竭诊治' },
+  { id: 'dept-tech-32', code: 'MICROLAB', name: '微生物检验室', deptType: 'medical_tech', description: '细菌培养、鉴定与药敏试验' },
+  { id: 'dept-tech-33', code: 'BIOCHEM', name: '生化检验室', deptType: 'medical_tech', description: '肝肾功能、血糖血脂等生化项目检测' },
+  { id: 'dept-tech-34', code: 'IMMUNOLAB', name: '免疫检验室', deptType: 'medical_tech', description: '免疫球蛋白、自身抗体与肿瘤标志物检测' },
+  { id: 'dept-tech-35', code: 'MOLDX', name: '分子诊断室', deptType: 'medical_tech', description: 'PCR 核酸检测与基因变异分析' },
+  { id: 'dept-tech-36', code: 'BMDROOM', name: '骨密度检查室', deptType: 'medical_tech', description: '双能 X 线骨密度测定与骨质疏松评估' },
+  { id: 'dept-tech-37', code: 'CATHLAB', name: '心导管室', deptType: 'medical_tech', description: '冠脉造影、支架植入及心电生理检查' },
+  { id: 'dept-tech-38', code: 'URODYN', name: '尿动力学检查室', deptType: 'medical_tech', description: '下尿路功能评估与神经源性膀胱检查' },
+  { id: 'dept-adm-18', code: 'MEDREC', name: '病案室', deptType: 'functional', description: '病案归档、编码与首页质量管理' },
+  { id: 'dept-adm-19', code: 'IRBOFF', name: '伦理委员会办公室', deptType: 'functional', description: '临床研究伦理审查与受试者权益保护' },
+  { id: 'dept-adm-20', code: 'RESEARCH', name: '科研科', deptType: 'functional', description: '科研项目申报、经费与成果管理' },
+  { id: 'dept-adm-21', code: 'TEACHING', name: '教学科', deptType: 'functional', description: '住院医师规范化培训与院校教学管理' },
+  { id: 'dept-adm-22', code: 'PRICEOFF', name: '物价科', deptType: 'functional', description: '医疗服务价格项目维护与收费核查' },
+  { id: 'dept-adm-23', code: 'UNION', name: '工会', deptType: 'functional', description: '职工权益维护与文体活动组织' },
+  { id: 'dept-adm-24', code: 'YOUTH', name: '团委', deptType: 'functional', description: '青年团员管理与志愿服务组织' },
 
 ];
 
 /**
  * 合并后端科室与前端统一科室
- * 以 EXTRA_DEPARTMENTS（138个）为基准，保持顺序和数量不变；
+ * 以 EXTRA_DEPARTMENTS（168个）为基准，保持顺序和数量不变；
  * 后端同名为科室的 id/code/deptType/description 等字段会覆盖前端默认值，
  * 确保后端真实 ID 被保留，同时科室列表永远完整。
  */
@@ -202,7 +234,7 @@ export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
 }
 
 /**
- * 所有科室（138 个）的名称数组，用于仅需要科室名的筛选/下拉场景
+ * 所有科室（168 个）的名称数组，用于仅需要科室名的筛选/下拉场景
  */
 export const DEPARTMENT_NAMES: string[] = EXTRA_DEPARTMENTS.map((d) => d.name);
 
@@ -332,6 +364,36 @@ const NAME_TO_KEY: Record<string, string> = {
   '儿童保健科': 'child-health',
   '妇女保健科': 'women-health',
   '计划生育科': 'family-planning',
+  '热带病科': 'trop',
+  '老年医学科': 'gerimed',
+  '记忆门诊': 'memory',
+  '产前诊断科': 'prenatal',
+  '小儿呼吸科': 'pedresp',
+  '小儿消化科': 'pedgi',
+  '小儿心血管科': 'pedcard',
+  '小儿神经科': 'pedneuro',
+  '小儿血液科': 'pedhem',
+  '小儿肾病科': 'pedneph',
+  '儿童康复科': 'pedrehab',
+  '神经介入科': 'nir',
+  '足踝外科': 'footankle',
+  '创伤骨科': 'orthtrauma',
+  '手外科': 'handsurg',
+  '肝病科': 'liver',
+  '微生物检验室': 'microlab',
+  '生化检验室': 'biochem',
+  '免疫检验室': 'immunolab',
+  '分子诊断室': 'moldx',
+  '骨密度检查室': 'bmdroom',
+  '心导管室': 'cathlab',
+  '尿动力学检查室': 'urodyn',
+  '病案室': 'medrec',
+  '伦理委员会办公室': 'irboff',
+  '科研科': 'research',
+  '教学科': 'teaching',
+  '物价科': 'priceoff',
+  '工会': 'union',
+  '团委': 'youth',
 };
 
 export const CLINIC_DEPARTMENTS: ClinicDepartmentOption[] = EXTRA_DEPARTMENTS.map(
