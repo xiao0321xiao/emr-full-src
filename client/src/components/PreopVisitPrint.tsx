@@ -1,6 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
+import { ICD9_SURGERY_LIST } from '@client/src/data/surgery-icd9cm3';
 
 interface DiagnosisItem {
   key: string;
@@ -51,6 +52,21 @@ interface PreopVisitPrintProps {
 }
 
 const DASH = '—';
+
+const surgeryNameToCodeMap = new Map<string, string>(
+  ICD9_SURGERY_LIST.map((item) => [item.name, item.code]),
+);
+
+const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
+  diagnosis.map((d) => (d.code ? `${d.name}（${d.code}）` : d.name)).join('、');
+
+const formatSurgeryWithCode = (surgeries: string[]): string =>
+  surgeries
+    .map((name) => {
+      const code = surgeryNameToCodeMap.get(name);
+      return code ? `${name}（${code}）` : name;
+    })
+    .join('、');
 
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return '';
@@ -121,8 +137,12 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     lineHeight: 1.4,
   };
 
-  const diagnosisNames = data.diagnosis?.map((d) => d.name).join('、') || DASH;
-  const surgeryNames = data.surgeries?.join('、') || DASH;
+  const diagnosisNames = data.diagnosis?.length
+    ? formatDiagnosisWithCode(data.diagnosis)
+    : DASH;
+  const surgeryNames = data.surgeries?.length
+    ? formatSurgeryWithCode(data.surgeries)
+    : DASH;
 
   const visitorSigSrc = data.anesthetist
     ? getSignatureByName(data.anesthetist, 'anesthesia')
