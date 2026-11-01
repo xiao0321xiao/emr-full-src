@@ -3275,57 +3275,34 @@ const ClinicConsultPage = () => {
                   ))}
 
                 {/* 专科检查 */}
-               <div className="pt-1 border-t border-[#e2e8f0] space-y-2">
+               <div className="pt-1 border-t border-[#e2e8f0] space-y-1.5">
                  <p className="text-xs text-[#4a5568] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                    专科检查：
                  </p>
                  {(record.physicalExam.customSpecialtyExams || []).length > 0 && (
                    <div className="space-y-1.5">
                      {(record.physicalExam.customSpecialtyExams || []).map((item) => (
-                       <div key={item.id} className="pl-2 space-y-1 bg-[#f0fff4] border border-[#c6f6d5] rounded-[2px] p-2">
-                         <div className="flex items-center gap-1 flex-wrap">
-                           <select
-                             value={item.category}
-                             onChange={(e) => {
-                               const newCat = e.target.value;
-                               updateCustomSpecialtyExam(item.id, {
-                                 category: newCat,
-                                 name: `${newCat}专科检查`,
-                               });
-                             }}
-                             className={`${inputClass} text-xs w-24 flex-shrink-0`}
-                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                           >
-                             {SPECIALTY_DEPARTMENTS.map((dept: string) => (
-                               <option key={dept} value={dept}>{dept}</option>
-                             ))}
-                           </select>
-                           <span className="text-xs text-[#2d3748] flex-1 min-w-0 truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             {item.name}
-                           </span>
-                           <button
-                             type="button"
-                             onClick={() => removeCustomSpecialtyExam(item.id)}
-                             className="text-[#c53030] hover:text-[#9b2c2c] text-xs px-1.5 py-0.5 flex-shrink-0"
-                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                             aria-label={`删除${item.name}`}
-                           >
-                             删除
-                           </button>
-                         </div>
-                         <div className="flex items-start gap-2">
-                           <label className="text-xs text-[#718096] w-12 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             结果：
-                           </label>
-                           <input
-                             type="text"
-                             value={item.result}
-                             onChange={(e) => updateCustomSpecialtyExam(item.id, { result: e.target.value })}
-                             placeholder="检查结果，如：未见异常、正常、充血水肿等"
-                             className={`${inputClass} text-xs flex-1 min-w-0`}
-                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                           />
-                         </div>
+                       <div key={item.id} className="flex items-center gap-1 flex-wrap">
+                         <span className="text-xs text-[#2d3748] flex-shrink-0 whitespace-nowrap" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                           {item.name}：
+                         </span>
+                         <input
+                           type="text"
+                           value={item.result}
+                           onChange={(e) => updateCustomSpecialtyExam(item.id, { result: e.target.value })}
+                           placeholder="请输入专科检查内容/结果"
+                           className={`${inputClass} text-xs flex-1 min-w-[120px]`}
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         />
+                         <button
+                           type="button"
+                           onClick={() => removeCustomSpecialtyExam(item.id)}
+                           className="text-[#c53030] hover:text-[#9b2c2c] text-xs px-1.5 py-0.5 flex-shrink-0"
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           aria-label={`删除${item.name}`}
+                         >
+                           删除
+                         </button>
                        </div>
                      ))}
                    </div>
@@ -3341,14 +3318,6 @@ const ClinicConsultPage = () => {
                        <option key={dept} value={dept}>{dept}</option>
                      ))}
                    </select>
-                   <input
-                     type="text"
-                     value={specialtyResult}
-                     onChange={(e) => setSpecialtyResult(e.target.value)}
-                     placeholder="检查结果（可选）"
-                     className={`${inputClass} text-xs flex-1 min-w-[120px]`}
-                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                   />
                    <button
                      type="button"
                      onClick={addSpecialtyExam}
