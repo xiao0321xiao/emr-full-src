@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -214,6 +214,30 @@ export default function PreopVisitPage() {
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // A4预览自动等比缩放
+  useEffect(() => {
+    if (!showAddDialog && !showEditDialog) return;
+    const paper = previewRef.current;
+    const container = containerRef.current;
+    if (!paper || !container) return;
+
+    const fitScale = () => {
+      const containerH = container.clientHeight - 32;
+      const containerW = container.clientWidth - 32;
+      const paperW = 210 * 3.78;
+      const paperH = 297 * 3.78;
+      const scale = Math.min(containerW / paperW, containerH / paperH, 1);
+      paper.style.transform = `scale(${scale})`;
+      paper.style.transformOrigin = 'top center';
+    };
+
+    fitScale();
+    window.addEventListener('resize', fitScale);
+    return () => window.removeEventListener('resize', fitScale);
+  }, [showAddDialog, showEditDialog, formData]);
 
   useEffect(() => {
     if (!showAddDialog && !showEditDialog) return;
@@ -1069,35 +1093,38 @@ export default function PreopVisitPage() {
         </div>
       </Card>
 
-      {/* 新增弹窗 - 左编辑 + 右A4实时预览 */}
+      {/* 新增弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">新增术前访视</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, '预览')}
                 />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>保存</Button>
           </DialogFooter>
@@ -1323,35 +1350,38 @@ export default function PreopVisitPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 编辑弹窗 - 左编辑 + 右A4实时预览 */}
+      {/* 编辑弹窗 - 左预览 + 右编辑 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
-          <DialogHeader className="px-5 pt-4 pb-2">
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle className="text-base font-medium">编辑术前访视</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
-            {/* 左侧编辑表单 */}
-            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
-              {renderForm()}
-            </div>
-            {/* 右侧A4实时预览 */}
-            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
+            {/* 左侧A4实时预览 */}
+            <div ref={containerRef} className="overflow-auto bg-slate-300 p-4 flex justify-center items-start">
               <div
+                ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
                   flexShrink: 0,
                   background: '#fff',
+                  transformOrigin: 'top center',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, editItem?.id || '预览')}
                 />
               </div>
             </div>
+            {/* 右侧编辑表单 */}
+            <div className="overflow-y-auto border-l border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>
