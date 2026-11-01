@@ -53,6 +53,7 @@ import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
+import { formatSurgery } from '@client/src/utils/surgery-code';
 
 interface DiagnosisItem {
   key: string;
@@ -841,7 +842,7 @@ export default function SurgeryRequestPage() {
                       <div className="space-y-0.5">
                         {r.surgeries.length > 0 ? (
                           r.surgeries.map((s, i) => (
-                            <div key={i} className="leading-tight">{s}</div>
+                            <div key={i} className="leading-tight">{formatSurgery(s)}</div>
                           ))
                         ) : (
                           <span className="text-slate-400">-</span>

@@ -41,6 +41,7 @@ import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -238,9 +239,7 @@ export default function ConsentSurgeryPage() {
     preDiagnosisItems, customDiagnoses,
   ]);
 
-  const surgeryDisplayText = surgeries.filter((s: string) => s.trim()).length > 0
-    ? surgeries.filter((s: string) => s.trim()).join('、')
-    : '';
+  const surgeryDisplayText = formatSurgeriesList(surgeries);
 
   const handleSurgeryChange = (index: number, value: string) => {
     setSurgeries((prev) => {

@@ -38,6 +38,7 @@ import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
@@ -328,7 +329,7 @@ export default function ConsentAnesthesiaPage() {
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
       <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
-      <div class="info-row"><span class="info-label">拟行手术：</span>${form.surgeries.filter((s: string) => s.trim()).join('、') || '—'}</div>
+      <div class="info-row"><span class="info-label">拟行手术：</span>${formatSurgeriesList(form.surgeries) || '—'}</div>
       <div class="info-row"><span class="info-label">拟施麻醉方式：</span>${form.anesthesia || '—'}</div>
       <div class="section-title">麻醉风险及可能发生的并发症</div>
       <ul class="risk-list">
@@ -911,7 +912,7 @@ export default function ConsentAnesthesiaPage() {
 
         <div style={{ margin: '6px 0' }}>
           <span style={{ fontWeight: 'bold' }}>拟行手术：</span>
-          {form.surgeries.filter((s: string) => s.trim()).join('、') || '—'}
+          {formatSurgeriesList(form.surgeries) || '—'}
         </div>
         <div style={{ margin: '6px 0' }}>
           <span style={{ fontWeight: 'bold' }}>拟施麻醉方式：</span>

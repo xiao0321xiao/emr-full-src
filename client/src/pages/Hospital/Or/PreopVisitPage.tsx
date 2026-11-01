@@ -44,6 +44,7 @@ import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
+import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 interface DiagnosisItem {
   key: string;
@@ -792,7 +793,7 @@ export default function PreopVisitPage() {
                <div key={idx} className="flex items-center gap-2">
                  <Input
                    readOnly
-                   value={surg}
+                   value={formatSurgery(surg)}
                    placeholder="点击选择手术名称"
                    onClick={() => setSurgeryPickerOpen(true)}
                    className="cursor-pointer bg-white h-9 text-sm flex-1"
@@ -1058,7 +1059,7 @@ export default function PreopVisitPage() {
                       <div className="space-y-0.5">
                         {v.surgeries.length > 0 ? (
                           v.surgeries.map((s, i) => (
-                            <div key={i} className="leading-tight">{s}</div>
+                            <div key={i} className="leading-tight">{formatSurgery(s)}</div>
                           ))
                         ) : (
                           <span className="text-slate-400">-</span>
@@ -1152,7 +1153,7 @@ export default function PreopVisitPage() {
                     <div className="flex justify-between"><span className="text-slate-500">科室</span><span className="font-medium text-slate-800 truncate ml-2">{viewFormData.dept}</span></div>
                     <div className="flex justify-between"><span className="text-slate-500">床号</span><span className="font-medium text-slate-800">{viewFormData.bedNo || '-'}</span></div>
                     <div className="flex justify-between col-span-2"><span className="text-slate-500">住院号</span><span className="font-medium text-slate-800">{viewFormData.patientNo || '-'}</span></div>
-                    <div className="flex justify-between col-span-2"><span className="text-slate-500">手术名称</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.surgeries.join('、') || '-'}</span></div>
+                    <div className="flex justify-between col-span-2"><span className="text-slate-500">手术名称</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{formatSurgeriesList(viewFormData.surgeries) || '-'}</span></div>
                     <div className="flex justify-between col-span-2"><span className="text-slate-500">麻醉方式</span><span className="font-medium text-slate-800 text-right ml-2 truncate">{viewFormData.anesthesiaType}</span></div>
                   </div>
                 </div>
