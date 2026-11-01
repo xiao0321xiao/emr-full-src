@@ -296,11 +296,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     alt="业务专用章"
                     style={{
                       position: 'absolute',
-                      left: '50%',
+                      left: '45%',
                       top: '50%',
                       transform: 'translate(-50%, -50%)',
-                      width: '42mm',
-                      height: '42mm',
+                      width: '45mm',
+                      height: '45mm',
                       zIndex: 0,
                       opacity: 1,
                       pointerEvents: 'none',

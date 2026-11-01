@@ -3872,14 +3872,9 @@ const ClinicConsultPage = () => {
                         <span className="max-w-[180px] truncate" title={displayName}>
                           {displayName}
                         </span>
-                        {icd10 && (
+                        {(icd10 || icd11) && (
                           <span className={`text-[10px] ${isPrimary ? 'text-blue-100' : 'text-[#718096]'}`}>
-                            ({icd10})
-                          </span>
-                        )}
-                        {icd11 && !icd10 && (
-                          <span className={`text-[10px] ${isPrimary ? 'text-blue-100' : 'text-[#718096]'}`}>
-                            (ICD-11: {icd11})
+                            （{[icd10 && `ICD-10：${icd10}`, icd11 && `ICD-11：${icd11}`].filter(Boolean).join('；')}）
                           </span>
                         )}
                         <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">

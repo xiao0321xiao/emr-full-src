@@ -473,10 +473,6 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
   if (item.isSuspected) {
     base = base + '？';
   }
-  const icd = item.customName ? customIcd : getDiagnosisItemIcd10(item);
-  if (icd) {
-    base = `${base}（${icd}）`;
-  }
   return base;
 }
 
@@ -565,10 +561,15 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
 
 export function getDiagnosisWithIcdDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
   const baseDisplay = getDiagnosisDisplay(item, diseaseNameFallback);
-  const icd10 = getDiagnosisIcd10(item.diseaseKey)
+  const icd10 = item.customIcd10
+    ?? getDiagnosisIcd10(item.diseaseKey)
     ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
   if (icd10) {
-    return `${baseDisplay}（ICD-10: ${icd10}）`;
+    return `${baseDisplay}（ICD-10：${icd10}）`;
+  }
+  if (item.diseaseKey.startsWith('icd11:')) {
+    const icd11 = item.subtype || item.diseaseKey.slice(6);
+    return `${baseDisplay}（ICD-11：${icd11}）`;
   }
   return baseDisplay;
 }

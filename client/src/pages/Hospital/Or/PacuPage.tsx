@@ -33,8 +33,8 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { SURGERY_LIBRARY, type SurgeryItem } from '@client/src/data/surgery-library';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { PacuPrint } from '@client/src/components/PacuPrint';
 
@@ -114,6 +114,7 @@ export default function PacuPage() {
   const [editItem, setEditItem] = useState<PacuRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!showEditDialog) return;
@@ -381,16 +382,16 @@ export default function PacuPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">手术名称</Label>
-          <SearchableSelect
-            items={SURGERY_LIBRARY}
-            value={formData.surgery}
-            onChange={(item: SurgeryItem) => setFormData({ ...formData, surgery: item.name })}
-            searchKeys={['name', 'dept']}
-            labelKey="name"
-            valueKey="name"
-            allowCreate
-            placeholder="搜索或输入手术名称..."
-          />
+          <button
+            type="button"
+            onClick={() => setSurgeryPickerOpen(true)}
+            className="w-full h-9 px-3 text-left text-sm border border-slate-300 rounded-md bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors flex items-center gap-2"
+          >
+            <Search className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            <span className={formData.surgery ? 'text-slate-800 truncate' : 'text-slate-400 truncate'}>
+              {formData.surgery || '点击选择手术名称'}
+            </span>
+          </button>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">复苏床位</Label>
@@ -659,6 +660,20 @@ export default function PacuPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          const item = items[0];
+          if (item) {
+            setFormData({ ...formData, surgery: item.name });
+          }
+        }}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }

@@ -19,8 +19,8 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { SURGERY_LIBRARY, type SurgeryItem } from '@client/src/data/surgery-library';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
@@ -73,6 +73,7 @@ export default function EmrAnesthesiaNotePage() {
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
   const STORAGE_KEY = 'emr_anesthesia_note';
 
@@ -85,8 +86,8 @@ export default function EmrAnesthesiaNotePage() {
 
   const surgeryDisplayText = surgeries.filter((s: string) => s.trim()).join('、');
 
-  const handleSurgeriesChange = (items: SurgeryItem[]) => {
-    const names = items.map((it: SurgeryItem) => it.name);
+  const handleSurgeriesChange = (items: SurgeryEntry[]) => {
+    const names = items.map((it: SurgeryEntry) => it.name).filter(Boolean);
     setSurgeries(names.length > 0 ? names : ['']);
   };
 
@@ -181,7 +182,8 @@ export default function EmrAnesthesiaNotePage() {
 
 
   return (
-    <div className="space-y-4">
+    <>
+      <div className="space-y-4">
       <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <div className="flex items-center justify-between">
@@ -278,18 +280,53 @@ export default function EmrAnesthesiaNotePage() {
               <div className="space-y-4">
                 <div>
                   <label className="text-sm font-bold text-slate-700 mb-2 block">手术名称</label>
-                  <SearchableSelect
-                    items={SURGERY_LIBRARY}
-                    value={surgeries.filter((s: string) => s.trim())}
-                    onChange={handleSurgeriesChange}
-                    searchKeys={['name', 'dept']}
-                    labelKey="name"
-                    valueKey="name"
-                    multiple
-                    showChips
-                    allowCreate
-                    placeholder="搜索或输入手术名称..."
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setSurgeryPickerOpen(true)}
+                    className="w-full min-h-[40px] px-3 py-1.5 text-left text-sm border border-slate-300 rounded-md bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors flex items-center gap-2"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="w-4 h-4 text-slate-400 flex-shrink-0"
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                    {surgeries.filter((s: string) => s.trim()).length > 0 ? (
+                      <div className="flex flex-wrap gap-1 flex-1 min-w-0">
+                        {surgeries.filter((s: string) => s.trim()).map((s: string, i: number) => (
+                          <span
+                            key={i}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded-md"
+                          >
+                            {s}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = surgeries.filter((item: string) => item !== s);
+                                setSurgeries(next.length > 0 ? next : ['']);
+                              }}
+                              className="hover:text-red-600"
+                              aria-label={`删除${s}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-400">点击选择手术名称</span>
+                    )}
+                  </button>
                 </div>
                 <Textarea
                   value={content}
@@ -508,5 +545,15 @@ export default function EmrAnesthesiaNotePage() {
         }
       `}</style>
     </div>
+
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={handleSurgeriesChange}
+        title="选择手术"
+        mode="multiple"
+        defaultSystem="icd9cm3"
+      />
+    </>
   );
 }

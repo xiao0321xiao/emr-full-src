@@ -52,8 +52,16 @@ const getDiseaseName = (item: {
     const fallback = lookupFallbackIcd(item.customName || item.displayName || getDiagnosisDisplayName(item.diseaseKey));
     if (fallback) icd = fallback;
   }
+  const parts: string[] = [];
   if (icd) {
-    return `${base}（ICD-10: ${icd}）`;
+    parts.push(`ICD-10：${icd}`);
+  }
+  if (item.diseaseKey?.startsWith('icd11:')) {
+    const icd11Code = item.subtype || item.diseaseKey.slice(6);
+    parts.push(`ICD-11：${icd11Code}`);
+  }
+  if (parts.length > 0) {
+    return `${base}（${parts.join('；')}）`;
   }
   return base;
 };
