@@ -100,7 +100,7 @@ import { usePatients } from '@client/src/hooks/usePatients';
 import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { scales, SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
   type AnesthesiaOption,
@@ -972,22 +972,22 @@ export default function ClinicWorkstationPage() {
   const [examResultListOpen, setExamResultListOpen] = useState(false);
   const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
 
-  // 全量量表列表（从全局字典读取，支持搜索+分类筛选）
+  // 全量量表列表（从 SCALE_LIST_FOR_EXAM 读取，已包含 scales + EXTRA_EXAM_SCALES，支持别名搜索+分类筛选）
   const availableScales = useMemo(() => {
-    const all = Object.values(scales);
+    const all = SCALE_LIST_FOR_EXAM;
     const keyword = scaleSearchText.trim().toLowerCase();
     return all
       .filter((s) => scaleCategoryFilter === 'all' || s.category === scaleCategoryFilter)
       .filter((s) => {
         if (!keyword) return true;
-        return (
-          s.name.toLowerCase().includes(keyword) ||
-          s.key.toLowerCase().includes(keyword) ||
-          s.briefIntro?.toLowerCase().includes(keyword)
+        const nameMatch = s.name.toLowerCase().includes(keyword);
+        const keyMatch = s.key.toLowerCase().includes(keyword);
+        const aliasMatch = (s.aliases || []).some((alias) =>
+          alias.toLowerCase().includes(keyword),
         );
+        return nameMatch || keyMatch || aliasMatch;
       })
-      .map((s) => ({ key: s.key, name: s.name, total: s.total, category: s.category }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      .map((s) => ({ key: s.key, name: s.name, total: 0, category: s.category }));
   }, [scaleSearchText, scaleCategoryFilter]);
 
   // 量表价格表
