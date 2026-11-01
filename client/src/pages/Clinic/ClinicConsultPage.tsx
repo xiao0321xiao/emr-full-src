@@ -3312,11 +3312,11 @@ const ClinicConsultPage = () => {
                      ))}
                    </div>
                  )}
-                 <div className="flex items-center gap-2 flex-wrap">
+                 <div className="flex items-center gap-2">
                    <select
                      value={specialtyDepartment}
                      onChange={(e) => setSpecialtyDepartment(e.target.value)}
-                     className={`${inputClass} text-xs w-32 flex-shrink-0`}
+                     className={`${inputClass} text-xs flex-1 min-w-[80px] max-w-[140px]`}
                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
                    >
                      {SPECIALTY_DEPARTMENTS.map((dept: string) => (
@@ -3326,7 +3326,7 @@ const ClinicConsultPage = () => {
                    <button
                      type="button"
                      onClick={addSpecialtyExam}
-                     className="px-3 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap"
+                     className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap"
                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
                    >
                      + 添加专科检查

@@ -249,7 +249,7 @@ export default function InventoryPage() {
             <DollarSign size={24} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap amount-nums">
               ¥{formatCurrency(stats.totalValue)}
             </div>
             <div className="text-sm text-slate-500 truncate">库存总金额</div>

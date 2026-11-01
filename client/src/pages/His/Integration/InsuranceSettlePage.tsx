@@ -467,7 +467,7 @@ export default function InsuranceSettlePage() {
                         <div className="bg-white rounded-lg p-4 space-y-2">
                           <div className="flex justify-between items-center">
                             <span className="text-slate-500">医疗总费用</span>
-                            <span className="text-lg font-bold text-slate-800">¥{result.total.toFixed(2)}</span>
+                            <span className="text-lg font-bold text-slate-800 amount-nums">¥{result.total.toFixed(2)}</span>
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-slate-500">起付线扣除</span>
@@ -475,11 +475,11 @@ export default function InsuranceSettlePage() {
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-slate-500">医保支付</span>
-                            <span className="text-lg font-bold text-green-600">¥{result.insurancePay.toFixed(2)}</span>
+                            <span className="text-lg font-bold text-green-600 amount-nums">¥{result.insurancePay.toFixed(2)}</span>
                           </div>
                           <div className="border-t pt-2 flex justify-between items-center">
                             <span className="text-slate-600 font-medium">个人自付</span>
-                            <span className="text-xl font-bold text-red-500">¥{result.selfPay.toFixed(2)}</span>
+                            <span className="text-xl font-bold text-red-500 amount-nums">¥{result.selfPay.toFixed(2)}</span>
                           </div>
                           <div className="text-xs text-slate-400 text-center">
                             实际报销比例：{((result.insurancePay / result.total) * 100).toFixed(1)}%

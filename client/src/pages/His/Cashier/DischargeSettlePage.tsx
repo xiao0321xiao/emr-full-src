@@ -299,14 +299,14 @@ export default function DischargeSettlePage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="p-5 bg-[#1e3a8a] text-white rounded-lg">
                       <div className="text-sm opacity-80 mb-1">总费用</div>
-                      <div className="text-3xl font-bold tabular-nums whitespace-nowrap">¥{formatCurrency(costSummary.total)}</div>
+                      <div className="text-3xl font-bold tabular-nums whitespace-nowrap amount-nums">¥{formatCurrency(costSummary.total)}</div>
                     </div>
                     <div className="p-5 bg-[#3182ce] text-white rounded-lg">
                       <div className="flex items-center gap-2 text-sm opacity-80 mb-1">
                         <Wallet className="w-4 h-4" />
                         已交押金
                       </div>
-                      <div className="text-3xl font-bold">
+                      <div className="text-3xl font-bold amount-nums">
                         ¥{formatCurrency(costSummary.depositBalance)}
                       </div>
                     </div>
@@ -323,7 +323,7 @@ export default function DischargeSettlePage() {
                         )}
                         {costSummary.diff >= 0 ? '应补金额' : '应退金额'}
                       </div>
-                      <div className="text-3xl font-bold">
+                      <div className="text-3xl font-bold amount-nums">
                         ¥{formatCurrency(Math.abs(costSummary.diff))}
                       </div>
                     </div>

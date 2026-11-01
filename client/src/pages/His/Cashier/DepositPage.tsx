@@ -227,20 +227,20 @@ export default function DepositPage() {
                 <div className="flex items-center gap-6 text-sm">
                   <div>
                     <span className="text-slate-500">累计缴纳：</span>
-                    <span className="text-lg font-bold text-[#38a169]">
+                    <span className="text-lg font-bold text-[#38a169] amount-nums">
                       ¥{formatCurrency(totalDeposit)}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500">累计退还：</span>
-                    <span className="text-lg font-bold text-[#e53e3e]">
+                    <span className="text-lg font-bold text-[#e53e3e] amount-nums">
                       ¥{formatCurrency(totalRefund)}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500">押金余额：</span>
                     <span
-                      className={`text-lg font-bold ${balance >= 0 ? 'text-[#3182ce]' : 'text-[#e53e3e]'}`}
+                      className={`text-lg font-bold amount-nums ${balance >= 0 ? 'text-[#3182ce]' : 'text-[#e53e3e]'}`}
                     >
                       ¥{formatCurrency(balance)}
                     </span>
