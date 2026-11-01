@@ -100,7 +100,7 @@ import { usePatients } from '@client/src/hooks/usePatients';
 import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { scales, SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
   type AnesthesiaOption,
@@ -972,23 +972,40 @@ export default function ClinicWorkstationPage() {
   const [examResultListOpen, setExamResultListOpen] = useState(false);
   const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
 
-  // 全量量表列表（从全局字典读取，支持搜索+分类筛选）
+  // 分类 key → 中文名映射
+  const scaleCategoryNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of SCALE_CATEGORIES) {
+      map[c.key] = c.name;
+    }
+    return map;
+  }, []);
+
+  // 全量量表列表（从 SCALE_LIST_FOR_EXAM 读取，已包含 scales + EXTRA_EXAM_SCALES，支持别名搜索+分类筛选）
   const availableScales = useMemo(() => {
-    const all = Object.values(scales);
+    const all = SCALE_LIST_FOR_EXAM;
     const keyword = scaleSearchText.trim().toLowerCase();
     return all
       .filter((s) => scaleCategoryFilter === 'all' || s.category === scaleCategoryFilter)
       .filter((s) => {
         if (!keyword) return true;
-        return (
-          s.name.toLowerCase().includes(keyword) ||
-          s.key.toLowerCase().includes(keyword) ||
-          s.briefIntro?.toLowerCase().includes(keyword)
+        const nameMatch = s.name.toLowerCase().includes(keyword);
+        const keyMatch = s.key.toLowerCase().includes(keyword);
+        const aliasMatch = (s.aliases || []).some((alias) =>
+          alias.toLowerCase().includes(keyword),
         );
+        const categoryMatch = (scaleCategoryNameMap[s.category] || '').toLowerCase().includes(keyword);
+        return nameMatch || keyMatch || aliasMatch || categoryMatch;
       })
-      .map((s) => ({ key: s.key, name: s.name, total: s.total, category: s.category }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-  }, [scaleSearchText, scaleCategoryFilter]);
+      .map((s) => ({
+        key: s.key,
+        name: s.name,
+        category: s.category,
+        categoryName: scaleCategoryNameMap[s.category] || '其他',
+        aliases: s.aliases || [],
+        price: s.price,
+      }));
+  }, [scaleSearchText, scaleCategoryFilter, scaleCategoryNameMap]);
 
   // 量表价格表
   const getScalePrice = (key: string): number => {
@@ -5371,57 +5388,77 @@ export default function ClinicWorkstationPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto border border-slate-200 rounded-md p-2">
+                    <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-md">
                     {availableScales.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-slate-400">没有匹配的量表</div>
+                      <div className="py-8 text-center text-sm text-slate-400">没有匹配的量表</div>
                     ) : (
-                    availableScales.map((s) => {
-                      const checked = selectedScaleKeys.includes(s.key);
-                      const price = getScalePrice(s.key);
-                      return (
-                        <button
-                          key={s.key}
-                          type="button"
-                          onClick={() => {
-                            setSelectedScaleKeys((prev) =>
+                      <div className="divide-y divide-slate-100">
+                      {availableScales.map((s) => {
+                        const checked = selectedScaleKeys.includes(s.key);
+                        const subtitle = s.aliases.length > 0
+                          ? s.aliases.slice(0, 3).join('、')
+                          : s.categoryName;
+                        return (
+                          <button
+                            key={s.key}
+                            type="button"
+                            onClick={() => {
+                              setSelectedScaleKeys((prev) =>
+                                checked
+                                  ? prev.filter((k) => k !== s.key)
+                                  : [...prev, s.key]
+                              );
+                            }}
+                            className={`w-full flex items-start gap-3 px-3 py-2.5 text-left transition-colors border-l-4 ${
                               checked
-                                ? prev.filter((k) => k !== s.key)
-                                : [...prev, s.key]
-                            );
-                          }}
-                          className={`flex items-center gap-2 px-3 py-2 text-left text-xs rounded-md border transition-colors ${
-                            checked
-                              ? 'bg-purple-50 border-purple-400 text-purple-700'
-                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                          }`}
-                        >
-                          <div
-                            className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
-                              checked ? 'bg-purple-500 border-purple-500' : 'border-slate-300'
+                                ? 'bg-blue-50/60 border-blue-500'
+                                : 'bg-white border-transparent hover:bg-slate-50'
                             }`}
                           >
-                            {checked && (
-                              <svg
-                                className="w-3 h-3 text-white"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                            )}
-                          </div>
-                          <span className="font-medium flex-1 truncate">{s.name}</span>
-                          <span className="text-slate-400 text-xs">{s.total}题</span>
-                          <span className="text-amber-600 font-medium text-xs whitespace-nowrap">
-                            ¥{price}
-                          </span>
-                        </button>
-                       );
-                    })
+                            <div
+                              className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                                checked
+                                  ? 'bg-blue-500 border-blue-500'
+                                  : 'border-slate-300'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {checked && (
+                                <svg
+                                  className="w-3 h-3 text-white"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                >
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                    clipRule="evenodd"
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className={`text-sm font-medium truncate ${
+                                checked ? 'text-slate-900' : 'text-slate-800'
+                              }`}>
+                                {s.name}
+                              </div>
+                              {subtitle && (
+                                <div className="text-xs text-slate-400 truncate mt-0.5">
+                                  {subtitle}
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-shrink-0 text-right pt-0.5">
+                              <div className="text-sm font-medium text-amber-600">
+                                ¥{s.price}
+                              </div>
+                              <div className="text-xs text-slate-400">{s.categoryName}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                      </div>
                     )}
                    </div>
                    {selectedScaleKeys.length > 0 && (

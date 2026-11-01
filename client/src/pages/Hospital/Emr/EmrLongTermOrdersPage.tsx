@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { toast } from 'sonner';
 import {
@@ -40,6 +40,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
+import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 interface LongTermOrder {
@@ -99,6 +100,10 @@ export default function EmrLongTermOrdersPage() {
   const [drugSearch, setDrugSearch] = useState('');
   const [showDrugDropdown, setShowDrugDropdown] = useState(false);
   const drugInputRef = useRef<HTMLInputElement>(null);
+  const { results: mixedDrugResults, nhsaLoading, search: doMixedDrugSearch } = useMixedDrugSearch({
+    commonLimit: 10,
+    nhsaLimit: 20,
+  });
 
   // 切换患者时加载对应医嘱
   useEffect(() => {
@@ -130,15 +135,13 @@ export default function EmrLongTermOrdersPage() {
     }
   }, [orders, patient]);
 
-  const filteredDrugs = useMemo(() => {
-    if (!drugSearch.trim()) return [];
-    const kw = drugSearch.trim().toLowerCase();
-    return DRUG_SPEC_LIST.filter(
-      (d) =>
-        d.genericName.toLowerCase().includes(kw) ||
-        d.brandName.toLowerCase().includes(kw)
-    ).slice(0, 15);
-  }, [drugSearch]);
+  // 触发混合搜索
+  const handleDrugSearchChange = (value: string) => {
+    setDrugSearch(value);
+    doMixedDrugSearch(value);
+  };
+
+  const filteredDrugs = mixedDrugResults.map((r) => r.drug);
 
   const filtered = orders.filter((o) => {
     if (filter === 'active' && o.status !== 'active') return false;
@@ -157,7 +160,8 @@ export default function EmrLongTermOrdersPage() {
       dosage: drug.spec,
       usage: drug.dosageForm === '注射液' ? '静脉滴注' : '口服',
     }));
-    setDrugSearch(drug.genericName);
+    setDrugSearch(`${drug.genericName} ${drug.spec}`);
+    setForm((prev) => ({ ...prev, content: `${drug.genericName} ${drug.spec}` }));
     setShowDrugDropdown(false);
   };
 
@@ -552,29 +556,40 @@ export default function EmrLongTermOrdersPage() {
                 ref={drugInputRef}
                 value={drugSearch}
                 onChange={(e) => {
-                  setDrugSearch(e.target.value);
+                  handleDrugSearchChange(e.target.value);
                   setForm((prev) => ({ ...prev, content: e.target.value }));
                   setShowDrugDropdown(true);
                 }}
                 onFocus={() => setShowDrugDropdown(true)}
                 onBlur={() => setTimeout(() => setShowDrugDropdown(false), 200)}
-                placeholder="输入药品名称搜索，或直接输入医嘱内容"
+                placeholder="输入药品名/商品名/医保编码搜索，或直接输入医嘱内容"
               />
-              {showDrugDropdown && filteredDrugs.length > 0 && (
+              {showDrugDropdown && (mixedDrugResults.length > 0 || nhsaLoading) && (
                 <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-60 overflow-y-auto shadow-lg">
-                  {filteredDrugs.map((drug) => (
-                    <div
-                      key={drug.id}
-                      className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => selectDrug(drug)}
-                    >
-                      <div className="font-medium text-slate-700">{drug.genericName}</div>
-                      <div className="text-xs text-slate-500">
-                        {drug.brandName} · {drug.spec}
+                  {nhsaLoading && mixedDrugResults.length === 0 && (
+                    <div className="px-3 py-2 text-xs text-slate-400">正在加载医保目录...</div>
+                  )}
+                  {mixedDrugResults.map((r) => {
+                    const drug = r.drug;
+                    return (
+                      <div
+                        key={drug.id}
+                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => selectDrug(drug)}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium text-slate-700">{drug.genericName}</span>
+                          {r.source === 'nhsa' && (
+                            <Badge className="text-[10px] h-4 px-1 bg-emerald-100 text-emerald-700 border-0">医保</Badge>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {drug.brandName} · {drug.spec} · {drug.manufacturer}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

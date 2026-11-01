@@ -49,7 +49,7 @@ import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS, SURGERY_LIBRARY } from '@client/
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
-import { searchIcd, type IcdEntry, lookupIcd11ByName } from '@client/src/data/icd-search';
+import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
@@ -146,7 +146,7 @@ export default function SurgeryRequestPage() {
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
-  const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [diagnosisCandidates, setDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -179,7 +179,7 @@ export default function SurgeryRequestPage() {
       setDiagnosisCandidates([]);
       return;
     }
-    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    const results = searchIcdGrouped(kw, { limit: 20, version: 'all' });
     setDiagnosisCandidates(results);
   };
 
@@ -193,15 +193,16 @@ export default function SurgeryRequestPage() {
     setDiagnosisSearch('');
   };
 
-  const handleToggleDiagnosis = (entry: IcdEntry) => {
+  const handleToggleDiagnosis = (entry: GroupedIcdEntry) => {
     setFormData((prev) => {
       const exists = prev.diagnosis.some((d) => d.key === entry.key);
       if (exists) {
         return { ...prev, diagnosis: prev.diagnosis.filter((d) => d.key !== entry.key) };
       }
+      const code = entry.icd10Code || entry.icd11Code || '';
       return {
         ...prev,
-        diagnosis: [...prev.diagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+        diagnosis: [...prev.diagnosis, { key: entry.key, name: entry.name, code }],
       };
     });
   };
@@ -677,10 +678,7 @@ export default function SurgeryRequestPage() {
         <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
           {formData.diagnosis.map((d) => (
             <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
-              {d.name}
-              <span className="text-slate-400 font-mono">
-                [{d.code || '—'}/{lookupIcd11ByName(d.name) || '—'}]
-              </span>
+              {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
               <button
                 className="ml-0.5 hover:text-red-500"
                 onClick={() => handleRemoveDiagnosis(d.key)}
@@ -694,17 +692,16 @@ export default function SurgeryRequestPage() {
             <span className="text-xs text-slate-400 px-1">未选择诊断</span>
           )}
         </div>
-        <SearchableSelect<IcdEntry>
+        <SearchableSelect<GroupedIcdEntry>
           items={diagnosisCandidates}
           value=""
           onChange={(v) => {
-            const item = v as IcdEntry;
+            const item = v as GroupedIcdEntry;
             if (item) handleToggleDiagnosis(item);
           }}
-          searchKeys={['name', 'code']}
+          searchKeys={['name', 'icd10Code', 'icd11Code']}
           labelKey="name"
           valueKey="key"
-          subLabelKey="code"
           placeholder="搜索ICD诊断名称或编码..."
           emptyText="输入关键词搜索诊断"
           allowCreate
@@ -714,14 +711,9 @@ export default function SurgeryRequestPage() {
           renderItem={(item) => (
             <div className="flex flex-col gap-0.5">
               <div className="text-sm font-medium">{item.name}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-2">
-                <span className="font-mono">{item.code}</span>
-                <span className="text-slate-400">{item.version}</span>
-                {item.version === 'ICD-10' && (
-                  <span className="text-slate-400">
-                    ICD-11: {lookupIcd11ByName(item.name) || '—'}
-                  </span>
-                )}
+              <div className="text-xs text-slate-500 flex items-center gap-3">
+                <span>ICD-10：<span className="font-mono">{item.icd10Code || '—'}</span></span>
+                <span>ICD-11：<span className="font-mono">{item.icd11Code || '—'}</span></span>
               </div>
             </div>
           )}

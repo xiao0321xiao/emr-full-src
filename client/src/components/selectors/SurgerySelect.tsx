@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
-import { SURGERY_CATALOG } from '@client/src/data/surgery-catalog';
 import {
   searchSurgeries,
   loadSurgeryIcd9,
   loadSurgeryIcd10Pcs,
   getSurgeryIcd9Status,
   getSurgeryIcd10PcsStatus,
+  getIcd9Data,
+  getIcd10PcsData,
 } from '@client/src/data/surgery-search';
 import type { SurgeryEntry } from '@client/src/data/surgery-search';
 import {
@@ -91,13 +92,32 @@ export function SurgerySelect({
     };
   }, []);
 
-  // 精选手术作为兜底 + 基础数据（含价格、分级等补充信息）
+  const [dataTick, setDataTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const s9 = getSurgeryIcd9Status();
+      const s10 = getSurgeryIcd10PcsStatus();
+      if (s9.loaded || s10.loaded) {
+        setDataTick((t) => t + 1);
+      }
+      if (s9.loaded && s10.loaded) {
+        clearInterval(timer);
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 全量 ICD-9-CM-3 作为基础数据（懒加载完成后从缓存取）
   const baseItems = useMemo(() => {
+    void dataTick;
+    const icd9Data = getIcd9Data();
+    const items = icd9Data.map((entry) => entryToItem(entry));
     if (chapterFilter) {
-      return SURGERY_CATALOG.filter((item) => item.chapter === chapterFilter);
+      return items.filter((item) => item.chapter === chapterFilter);
     }
-    return SURGERY_CATALOG;
-  }, [chapterFilter]);
+    return items.slice(0, 500);
+  }, [chapterFilter, dataTick]);
 
   const [customItems, setCustomItems] = useState<SurgeryItem[]>([]);
 
@@ -136,11 +156,17 @@ export function SurgerySelect({
   const [modalSearch, setModalSearch] = useState('');
   const [modalSelected, setModalSelected] = useState<SurgeryItem[]>([]);
 
-  // 弹窗章节 tabs 仅使用 ICD-9-CM-3 的章节（来自精选目录）
+  // 弹窗章节 tabs 使用全量 ICD-9-CM-3 的章节
   const chapterTabs = useMemo(() => {
-    const chapters = Array.from(new Set(SURGERY_CATALOG.map((s) => s.chapter)));
+    void dataTick;
+    const icd9Data = getIcd9Data();
+    const chapterSet = new Set<string>();
+    for (const entry of icd9Data) {
+      if (entry.chapter) chapterSet.add(entry.chapter);
+    }
+    const chapters = Array.from(chapterSet).sort();
     return ['全部', ...chapters];
-  }, []);
+  }, [dataTick]);
 
   // 弹窗模式下的搜索结果
   const modalSearchResults = useMemo(() => {
@@ -151,17 +177,20 @@ export function SurgerySelect({
 
   // 弹窗模式下的列表：
   // - 有搜索关键词 → 搜索结果（两体系混合）
-  // - 无搜索关键词 → 精选目录 + 章节筛选
+  // - 无搜索关键词 → 全量ICD-9-CM-3 + 章节筛选（限制 500 条）
   const modalFilteredItems = useMemo(() => {
     const kw = modalSearch.trim();
     if (kw) {
       return modalSearchResults.map((entry) => entryToItem(entry));
     }
-    const base = modalChapter === '全部'
-      ? baseItems
-      : baseItems.filter((item) => item.chapter === modalChapter);
-    return base;
-  }, [modalSearch, modalSearchResults, modalChapter, baseItems]);
+    void dataTick;
+    const icd9Data = getIcd9Data();
+    let filtered = icd9Data;
+    if (modalChapter !== '全部') {
+      filtered = icd9Data.filter((e) => e.chapter === modalChapter);
+    }
+    return filtered.slice(0, 500).map((entry) => entryToItem(entry));
+  }, [modalSearch, modalSearchResults, modalChapter, dataTick]);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -169,15 +198,19 @@ export function SurgerySelect({
   );
 
   const handleOpenModal = () => {
-    // 从 value 中找出已选中的 item（优先从 baseItems 匹配，再从搜索结果匹配）
+    // 从 value 中找出已选中的 item（从全量数据匹配）
     const selectedMap = new Map<string, SurgeryItem>();
-    for (const it of baseItems) {
-      if (valueArr.includes(it.id)) selectedMap.set(it.id, it);
+    void dataTick;
+    const allEntries = [...getIcd9Data(), ...getIcd10PcsData()];
+    for (const entry of allEntries) {
+      if (valueArr.includes(entry.key)) {
+        selectedMap.set(entry.key, entryToItem(entry));
+      }
     }
     for (const it of customItems) {
       if (valueArr.includes(it.id)) selectedMap.set(it.id, it);
     }
-    // 对于可能来自全量搜索的 id（如 icd9:xxx / icd10pcs:xxx），尝试通过搜索恢复
+    // 剩余未匹配的（可能是老格式 id）
     const remaining = valueArr.filter((v) => !selectedMap.has(v));
     if (remaining.length > 0 && searchResults.length > 0) {
       for (const entry of searchResults) {

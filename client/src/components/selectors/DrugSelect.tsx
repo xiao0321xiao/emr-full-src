@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Search, Pill, Plus, Check } from 'lucide-react';
 import {
   Dialog,
@@ -49,8 +49,6 @@ import {
   searchCustomDrugs,
   findCustomDrugsByGenericName,
 } from '@client/src/utils/custom-drug-store';
-
-type DrugSource = 'common' | 'nhsa';
 
 const DOSAGE_FORM_OPTIONS = [
   '片剂', '胶囊', '注射液', '缓释片', '控释片',
@@ -174,10 +172,8 @@ export function DrugSelect(props: DrugSelectProps) {
     new Map(),
   );
 
-  // 药品来源：common=常用药品(默认), nhsa=医保药品库
-  const [drugSource, setDrugSource] = useState<DrugSource>('common');
-
   // 医保库加载状态与搜索结果（单独保存，保留完整字段）
+  // 搜索时同时搜 common + nhsa，合并展示
   const [nhsaLoading, setNhsaLoading] = useState(false);
   const [nhsaResults, setNhsaResults] = useState<NhsaDrugItem[]>([]);
   const nhsaLoadedRef = useRef(false);
@@ -212,25 +208,19 @@ export function DrugSelect(props: DrugSelectProps) {
     };
   }, []);
 
-  // 切换到医保库时懒加载数据
-  const handleSwitchSource = useCallback((source: DrugSource) => {
-    setDrugSource(source);
-    setResults([]);
-    setNhsaResults([]);
-    setActiveIndex(0);
-    if (source === 'nhsa' && !nhsaLoadedRef.current) {
-      const status = getNhsaDrugStatus();
-      if (status.loaded) {
-        nhsaLoadedRef.current = true;
-        setNhsaLoading(false);
-      } else {
-        setNhsaLoading(true);
-        loadNhsaDrugs().then(() => {
-          nhsaLoadedRef.current = true;
-          setNhsaLoading(false);
-        });
-      }
+  // 触发医保库懒加载（首次搜索有内容时触发）
+  const triggerNhsaLoad = useCallback(() => {
+    if (nhsaLoadedRef.current) return;
+    nhsaLoadedRef.current = true; // 设为 true 避免重复触发
+    const status = getNhsaDrugStatus();
+    if (status.loaded) {
+      setNhsaLoading(false);
+      return;
     }
+    setNhsaLoading(true);
+    loadNhsaDrugs().then(() => {
+      setNhsaLoading(false);
+    });
   }, []);
 
   // 搜索函数：常用药品搜索，返回 DrugSpecItem[]（合并自定义药品）
@@ -313,61 +303,63 @@ export function DrugSelect(props: DrugSelectProps) {
     }, 200);
   }, []);
 
+  // 合并后的搜索结果：common 前 20 条 + nhsa 后 30 条 = 最多 50 条
+  const mergedResults: DrugSpecItem[] = useMemo(() => {
+    const commonPart = results.slice(0, 20);
+    const nhsaPart = nhsaResults.slice(0, 30).map(nhsaDrugToDrugSpec);
+    // 去重：按 id 去重（common 里可能已有的医保编码不重复展示）
+    const seen = new Set<string>();
+    const merged: DrugSpecItem[] = [];
+    for (const d of commonPart) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    for (const d of nhsaPart) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged.slice(0, 50);
+  }, [results, nhsaResults]);
+
   const handleSearch = (kw: string) => {
     setKeyword(kw);
-    if (drugSource === 'nhsa' && nhsaLoadedRef.current) {
-      debouncedNhsaSearch(kw);
-    } else if (drugSource === 'nhsa') {
-      // 医保库还在加载，清空结果
-      setNhsaResults([]);
-      setActiveIndex(0);
+    // 常用药品：同步搜索
+    const commonItems = doSearchCommon(kw);
+    setResults(commonItems);
+    setActiveIndex(0);
+    // 医保库：有内容时触发加载 + 防抖搜索
+    if (kw.trim()) {
+      triggerNhsaLoad();
+      if (getNhsaDrugStatus().loaded) {
+        debouncedNhsaSearch(kw);
+      }
     } else {
-      const items = doSearchCommon(kw);
-      setResults(items);
-      setActiveIndex(0);
+      setNhsaResults([]);
     }
   };
 
   const handleFocus = () => {
     setOpen(true);
     if (keyword) {
-      if (drugSource === 'nhsa' && !nhsaLoadedRef.current) {
-        setNhsaResults([]);
-      } else {
-        handleSearch(keyword);
-      }
-    } else if (drugSource === 'common') {
-      // 聚焦时显示前 20 条（仅常用药品）
+      handleSearch(keyword);
+    } else {
+      // 聚焦时显示前 20 条常用药品（医保库无关键词不展示全量）
       const top20 = apiDrugs && apiDrugs.length > 0
         ? apiDrugs.slice(0, 20)
         : DRUG_SPEC_LIST.slice(0, 20);
       setResults(top20);
-      setActiveIndex(0);
-    } else {
-      // 医保库无关键词时不展示全量
       setNhsaResults([]);
+      setActiveIndex(0);
     }
   };
 
-  const handleSelectNhsa = (d: NhsaDrugItem) => {
-    // 医保库来源：直接选中，不弹规格选择窗
-    const drug = nhsaDrugToDrugSpec(d);
-    if (multiple) {
-      // 多选模式：切换勾选
-      setTempSelected((prev) => {
-        const next = new Map(prev);
-        if (next.has(drug.id)) {
-          next.delete(drug.id);
-        } else {
-          next.set(drug.id, drug);
-        }
-        return next;
-      });
-    } else {
-      (props as DrugSelectSingleProps).onChange(drug);
-      setOpen(false);
-      setKeyword(formatDrugDisplayName(drug));
-    }
+  // 从 nhsa drug 中提取原始数据（如果有的话）
+  const getNhsaRawById = (id: string): NhsaDrugItem | undefined => {
+    return nhsaResults.find((d) => d.code === id);
   };
 
   const handleSelect = (drug: DrugSpecItem) => {
@@ -382,21 +374,31 @@ export function DrugSelect(props: DrugSelectProps) {
         }
         return next;
       });
+      return;
+    }
+    // 单选：医保库来源 → 直接选中，不弹规格选择窗
+    const rawNhsa = getNhsaRawById(drug.id);
+    if (rawNhsa) {
+      (props as DrugSelectSingleProps).onChange(drug);
+      setOpen(false);
+      setKeyword(formatDrugDisplayName(drug));
+      return;
+    }
+    // 单选：同一通用名多个规格 → 弹出规格选择窗
+    const sameGeneric = findByGenericName(drug.genericName);
+    if (sameGeneric.length > 1) {
+      setSpecGroup(sameGeneric);
+      setSpecGenericName(drug.genericName);
+      setSpecDialogOpen(true);
+      setOpen(false);
     } else {
-      // 单选：同一通用名多个规格 → 弹出规格选择窗
-      const sameGeneric = findByGenericName(drug.genericName);
-      if (sameGeneric.length > 1) {
-        setSpecGroup(sameGeneric);
-        setSpecGenericName(drug.genericName);
-        setSpecDialogOpen(true);
-        setOpen(false);
-      } else {
-        (props as DrugSelectSingleProps).onChange(drug);
-        setOpen(false);
-        setKeyword(formatDrugDisplayName(drug));
-      }
+      (props as DrugSelectSingleProps).onChange(drug);
+      setOpen(false);
+      setKeyword(formatDrugDisplayName(drug));
     }
   };
+
+
 
   const handleConfirmSpec = (drug: DrugSpecItem) => {
     if (multiple) {
@@ -558,7 +560,7 @@ export function DrugSelect(props: DrugSelectProps) {
       }
       return;
     }
-    const listCount = currentResultsCount + (showCustomOption ? 1 : 0);
+    const listCount = mergedResults.length + (showCustomOption ? 1 : 0);
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
@@ -572,12 +574,8 @@ export function DrugSelect(props: DrugSelectProps) {
         break;
        case 'Enter':
         e.preventDefault();
-        if (activeIndex < currentResultsCount) {
-          if (drugSource === 'nhsa') {
-            handleSelectNhsa(nhsaResults[activeIndex]);
-          } else {
-            handleSelect(results[activeIndex]);
-          }
+        if (activeIndex < mergedResults.length) {
+          handleSelect(mergedResults[activeIndex]);
         } else if (showCustomOption) {
           openCustomDialog('add-spec');
         }
@@ -610,8 +608,7 @@ export function DrugSelect(props: DrugSelectProps) {
   };
 
   const displayPlaceholder = loading ? '加载中...' : placeholder;
-  const isNhsaLoading = drugSource === 'nhsa' && nhsaLoading;
-  const currentResultsCount = drugSource === 'nhsa' ? nhsaResults.length : results.length;
+  const isNhsaLoading = nhsaLoading;
   const showCustomOption = allowCustom && keyword;
 
   // 多选模式：打开时同步已选项到临时状态
@@ -687,64 +684,37 @@ export function DrugSelect(props: DrugSelectProps) {
           ref={listRef}
           className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-80 overflow-hidden flex flex-col"
         >
-           {/* Tab 切换 + 新增按钮 */}
-           <div className="flex border-b border-slate-200 bg-slate-50 flex-shrink-0">
-             <div className="flex flex-1">
-               <button
-                 type="button"
-                 className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
-                   drugSource === 'common'
-                     ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
-                     : 'text-slate-500 hover:text-slate-700'
-                 }`}
-                 onClick={() => handleSwitchSource('common')}
-               >
-                 常用药品
-               </button>
-               <button
-                 type="button"
-                 className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
-                   drugSource === 'nhsa'
-                     ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
-                     : 'text-slate-500 hover:text-slate-700'
-                 }`}
-                 onClick={() => handleSwitchSource('nhsa')}
-               >
-                 医保药品库
-                 {drugSource === 'nhsa' && nhsaLoading && (
-                   <span className="ml-1 text-xs text-slate-400 font-normal">加载中...</span>
-                 )}
-               </button>
+           {/* 头部：加载状态 + 新增按钮 */}
+           <div className="flex border-b border-slate-200 bg-slate-50 flex-shrink-0 items-center px-3 py-1.5 gap-2">
+             <div className="flex-1 text-xs text-slate-500">
+               {isNhsaLoading ? (
+                 <span className="inline-flex items-center gap-1">
+                   <span className="inline-block w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
+                   正在加载医保药品库（26.2 万条）...
+                 </span>
+               ) : keyword && nhsaTotal > 0 ? (
+                 <span>医保目录匹配 <span className="font-medium text-slate-700">{nhsaTotal}</span> 条</span>
+               ) : (
+                 <span>常用药品 + 医保目录，合并搜索</span>
+               )}
              </div>
-              {allowCustom && (
+             {allowCustom && (
                 <button
                   type="button"
-                  className="px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 border-l border-slate-200 flex items-center gap-1 flex-shrink-0 transition-colors"
+                  className="px-2 py-1 text-sm text-blue-600 hover:bg-blue-50 rounded flex items-center gap-1 flex-shrink-0 transition-colors"
                   onClick={() => openCustomDialog('new-drug')}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span className="text-xs font-medium">新增药品</span>
+                  <span className="text-xs font-medium">新增</span>
                 </button>
               )}
            </div>
 
           {/* 搜索结果区 */}
           <div className="overflow-y-auto flex-1">
-            {drugSource === 'nhsa' && !isNhsaLoading && nhsaTotal > 0 && (
-              <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-100 flex justify-between">
-                <span>共匹配 <span className="font-medium text-slate-700">{nhsaTotal}</span> 条</span>
-                <span>{nhsaTotal > 200 ? '显示前 200 条' : `显示全部 ${nhsaTotal} 条`}</span>
-              </div>
-            )}
-            {isNhsaLoading ? (
-              <div className="p-6 text-center text-sm text-slate-400">
-                <div className="inline-block animate-pulse">正在加载医保药品库（26.2 万条）...</div>
-              </div>
-            ) : currentResultsCount === 0 ? (
+            {mergedResults.length === 0 ? (
               <div className="p-4 text-center text-sm text-slate-400">
-                {keyword ? '未找到相关药品' : (
-                  drugSource === 'nhsa' ? '请输入关键词搜索医保药品' : '请输入关键词搜索'
-                )}
+                {keyword ? '未找到相关药品' : '请输入关键词搜索'}
                 {showCustomOption && (
                    <div className="mt-2 space-y-1">
                      <Button
@@ -769,126 +739,98 @@ export function DrugSelect(props: DrugSelectProps) {
               </div>
             ) : (
               <>
-                {drugSource === 'common'
-                  ? results.map((drug, idx) => {
-                    const selected = multiple && tempSelected.has(drug.id);
-                    return (
-                      <div
-                        key={drug.id}
-                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${selected ? 'bg-blue-50/70' : ''} ${idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
-                        onClick={() => handleSelect(drug)}
-                        onMouseEnter={() => setActiveIndex(idx)}
-                      >
-                        <div className="flex items-start gap-2">
-                          {multiple && (
-                            <div
-                              className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300'}`}
-                            >
-                              {selected && <Check className="w-3 h-3" />}
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                             <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
-                               {drug.genericName}
-                               {drug.brandName && drug.brandName !== drug.genericName && (
-                                 <span className="text-slate-500 font-normal">（{drug.brandName}）</span>
-                               )}
-                               {drug.id.startsWith('custom_') && (
-                                 <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-purple-50 text-purple-700 border-purple-100">
-                                    自定义
-                                 </Badge>
-                               )}
-                             </div>
-                            <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                              {drug.dosageForm && <span>{drug.dosageForm}</span>}
-                              {drug.dosageForm && drug.spec && <span className="text-slate-300">|</span>}
-                              {drug.spec && <span>{drug.spec}</span>}
-                              {(drug.dosageForm || drug.spec) && drug.manufacturer && (
-                                <span className="text-slate-300">|</span>
-                              )}
-                              {drug.manufacturer && <span className="truncate">{drug.manufacturer}</span>}
-                            </div>
-                          </div>
-                          <div className="text-right flex-shrink-0">
-                            <div className="text-sm text-blue-600 font-semibold">¥{drug.price.toFixed(2)}</div>
-                            <div className="text-[11px] text-slate-400">/{drug.unit}</div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                  : nhsaResults.map((d, idx) => {
-                    const drug = nhsaDrugToDrugSpec(d);
-                    const selected = multiple && tempSelected.has(drug.id);
-                    return (
-                      <div
-                        key={d.code}
-                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${selected ? 'bg-blue-50/70' : ''} ${idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
-                        onClick={() => handleSelectNhsa(d)}
-                        onMouseEnter={() => setActiveIndex(idx)}
-                      >
-                        <div className="flex items-start gap-2">
-                          {multiple && (
-                            <div
-                              className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300'}`}
-                            >
-                              {selected && <Check className="w-3 h-3" />}
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
-                              {d.genericName}
-                              {d.tradeName && (
-                                <span className="text-slate-500 font-normal">（{d.tradeName}）</span>
-                              )}
-                              <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-emerald-50 text-emerald-700 border-emerald-100">
-                                医保
-                              </Badge>
-                              {d.otc === 1 && (
-                                <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-orange-50 text-orange-700 border-orange-100">
-                                  OTC
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                              {d.dosageForm && <span>{d.dosageForm}</span>}
-                              {d.dosageForm && d.spec && <span className="text-slate-300">|</span>}
-                              {d.spec && <span>{d.spec}</span>}
-                              {(d.dosageForm || d.spec) && d.manufacturer && (
-                                <span className="text-slate-300">|</span>
-                              )}
-                              {d.manufacturer && <span className="truncate">{d.manufacturer}</span>}
-                            </div>
-                            <div className="text-xs text-slate-400 mt-0.5 truncate">
-                              批准文号：{d.approvalNumber || '-'}
-                            </div>
-                          </div>
-                          <div className="text-right flex-shrink-0">
-                            <div className="text-[11px] text-slate-400">医保编码</div>
-                            <div className="text-xs text-slate-500 font-mono truncate max-w-[80px]">{d.code}</div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {showCustomOption && currentResultsCount > 0 && drugSource === 'common' && (
+                {mergedResults.map((drug, idx) => {
+                  const selected = multiple && tempSelected.has(drug.id);
+                  const isNhsa = drug.category === '医保目录';
+                  const rawNhsa = isNhsa ? getNhsaRawById(drug.id) : null;
+                  return (
                     <div
-                      className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
-                        activeIndex === currentResultsCount ? 'bg-blue-50' : 'hover:bg-slate-50'
-                      }`}
-                      onClick={() => {
-                        const base = results[0];
-                        openCustomDialog('add-spec', base);
-                      }}
-                      onMouseEnter={() => setActiveIndex(currentResultsCount)}
+                      key={drug.id}
+                      className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${selected ? 'bg-blue-50/70' : ''} ${idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
+                      onClick={() => handleSelect(drug)}
+                      onMouseEnter={() => setActiveIndex(idx)}
                     >
-                      <div className="text-sm text-blue-600 font-medium flex items-center gap-1">
-                        <Plus className="w-3.5 h-3.5" />
-                        自定义规格：{keyword}
+                      <div className="flex items-start gap-2">
+                        {multiple && (
+                          <div
+                            className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300'}`}
+                          >
+                            {selected && <Check className="w-3 h-3" />}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                           <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
+                             {drug.genericName}
+                             {drug.brandName && drug.brandName !== drug.genericName && (
+                               <span className="text-slate-500 font-normal">（{drug.brandName}）</span>
+                             )}
+                             {isNhsa && (
+                               <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-emerald-50 text-emerald-700 border-emerald-100">
+                                 医保
+                               </Badge>
+                             )}
+                             {drug.id.startsWith('custom_') && (
+                               <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-purple-50 text-purple-700 border-purple-100">
+                                  自定义
+                               </Badge>
+                             )}
+                             {rawNhsa && rawNhsa.otc === 1 && (
+                               <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-orange-50 text-orange-700 border-orange-100">
+                                 OTC
+                               </Badge>
+                             )}
+                           </div>
+                          <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                            {drug.dosageForm && <span>{drug.dosageForm}</span>}
+                            {drug.dosageForm && drug.spec && <span className="text-slate-300">|</span>}
+                            {drug.spec && <span>{drug.spec}</span>}
+                            {(drug.dosageForm || drug.spec) && drug.manufacturer && (
+                              <span className="text-slate-300">|</span>
+                            )}
+                            {drug.manufacturer && <span className="truncate">{drug.manufacturer}</span>}
+                          </div>
+                          {isNhsa && rawNhsa && (
+                            <div className="text-xs text-slate-400 mt-0.5 truncate">
+                              批准文号：{rawNhsa.approvalNumber || '-'}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          {drug.price > 0 ? (
+                            <>
+                              <div className="text-sm text-blue-600 font-semibold">¥{drug.price.toFixed(2)}</div>
+                              <div className="text-[11px] text-slate-400">/{drug.unit}</div>
+                            </>
+                          ) : isNhsa ? (
+                            <>
+                              <div className="text-[11px] text-slate-400">医保编码</div>
+                              <div className="text-xs text-slate-500 font-mono truncate max-w-[80px]">{drug.id}</div>
+                            </>
+                          ) : null}
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5">基于以上药品信息快速添加新规格</div>
                     </div>
-                  )}
+                  );
+                })}
+                {showCustomOption && mergedResults.length > 0 && (
+                  <div
+                    className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
+                      activeIndex === mergedResults.length ? 'bg-blue-50' : 'hover:bg-slate-50'
+                    }`}
+                    onClick={() => {
+                      const base = results[0];
+                      if (base) openCustomDialog('add-spec', base);
+                      else openCustomDialog('add-spec');
+                    }}
+                    onMouseEnter={() => setActiveIndex(mergedResults.length)}
+                  >
+                    <div className="text-sm text-blue-600 font-medium flex items-center gap-1">
+                      <Plus className="w-3.5 h-3.5" />
+                      自定义规格：{keyword}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">基于以上药品信息快速添加新规格</div>
+                  </div>
+                )}
               </>
             )}
           </div>

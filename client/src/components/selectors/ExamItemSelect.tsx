@@ -237,6 +237,7 @@ export function ExamItemSelect({
   };
 
   // 下拉模式：搜索合并（本地 + LOINC + RadLex）
+  // 分布：本地/API 前 20 条 + LOINC 中 20 条 + RadLex 后 10 条 = 最多 50 条
   const dropdownItems = useMemo<ExamItem[]>(() => {
     const kw = dropdownSearch.trim();
     const localItems = [...baseItems, ...customItems];
@@ -253,43 +254,50 @@ export function ExamItemSelect({
         })
       : localItems;
 
-    if (!kw) return allLocalItems;
+    if (!kw) return allLocalItems.slice(0, SEARCH_RESULT_LIMIT);
+
+    const localPart = allLocalItems.slice(0, 20);
 
     // LOINC 结果（仅 lab 或不过滤时）
-    let loincResults: ExamItem[] = [];
+    let loincPart: ExamItem[] = [];
     if (
       (!typeFilter || typeFilter === 'lab') &&
       loincData.length > 0 &&
       kw.length >= LAZY_LOAD_KEYWORD_MIN
     ) {
-      loincResults = searchLoincItems(loincData, kw, SEARCH_RESULT_LIMIT).map(
-        loincToExamItem,
-      );
+      loincPart = searchLoincItems(loincData, kw, 20).map(loincToExamItem);
     }
 
     // RadLex 结果（仅 imaging 或不过滤时）
-    let radLexResults: ExamItem[] = [];
+    let radLexPart: ExamItem[] = [];
     if (
       (!typeFilter || typeFilter === 'imaging') &&
       radLexData.length > 0 &&
       kw.length >= LAZY_LOAD_KEYWORD_MIN
     ) {
-      radLexResults = searchRadLexItems(radLexData, kw, SEARCH_RESULT_LIMIT).map(
-        radLexToExamItem,
-      );
+      radLexPart = searchRadLexItems(radLexData, kw, 10).map(radLexToExamItem);
     }
 
-    // 合并：本地优先，然后 LOINC / RadLex，总数不超过 limit
-    const merged: ExamItem[] = [...allLocalItems];
-    const localCount = merged.length;
-    const remainingSlots = Math.max(0, SEARCH_RESULT_LIMIT - localCount);
-
-    if (remainingSlots > 0) {
-      const half = Math.ceil(remainingSlots / 2);
-      merged.push(...loincResults.slice(0, half));
-      merged.push(
-        ...radLexResults.slice(0, Math.max(0, remainingSlots - loincResults.slice(0, half).length)),
-      );
+    // 按来源分组合并：本地 → LOINC → RadLex，去重
+    const seen = new Set<string>();
+    const merged: ExamItem[] = [];
+    for (const item of localPart) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    for (const item of loincPart) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    for (const item of radLexPart) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
     }
 
     return merged.slice(0, SEARCH_RESULT_LIMIT);

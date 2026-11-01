@@ -2,7 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
-import { lookupIcd11ByName } from '@client/src/data/icd-search';
+import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
 interface DiagnosisItem {
@@ -36,15 +36,9 @@ interface SurgeryRequestPrintProps {
 }
 
 const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
-  diagnosis.map((d) => {
-    const icd10 = d.code || '';
-    const icd11 = lookupIcd11ByName(d.name) || '';
-    const parts: string[] = [];
-    if (icd10) parts.push(`ICD-10：${icd10}`);
-    if (icd11) parts.push(`ICD-11：${icd11}`);
-    if (parts.length > 0) return `${d.name}（${parts.join('；')}）`;
-    return d.name;
-  }).join('、');
+  diagnosis.map((d) =>
+    formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
+  ).join('、');
 
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return '';

@@ -36,7 +36,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -276,7 +276,7 @@ export default function ConsentAnesthesiaPage() {
       .filter(Boolean) as string[];
     const mergedDiagnosis = mergeDiagnosisSubcategories(form.preDiagnosisItems);
     const diagnosisHtml = mergedDiagnosis.length > 0
-      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}</div>`).join('')}</div>`
+      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -526,15 +526,13 @@ export default function ConsentAnesthesiaPage() {
                       });
                     }}
                     renderItem={(item: DiagnosisOption, selected: boolean) => (
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-col gap-0.5">
                         <span className="text-sm font-medium text-slate-800 truncate">
                           {item.name}
                         </span>
-                        {item.code && (
-                          <span className="text-xs text-slate-500 flex-shrink-0 font-mono">
-                            {item.code}
-                          </span>
-                        )}
+                        <span className="text-xs text-slate-500 font-mono">
+                          ICD-10：{item.code || '—'}  ICD-11：{lookupIcd11ByName(item.name) || '—'}
+                        </span>
                       </div>
                     )}
                   />
@@ -544,8 +542,7 @@ export default function ConsentAnesthesiaPage() {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8 }}>
                       {mergeDiagnosisSubcategories(form.preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
                         <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                          {i + 1}. {d.name}
-                          {d.code ? `（${d.code}）` : ''}
+                          {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
                         </div>
                       ))}
                     </div>
@@ -896,8 +893,7 @@ export default function ConsentAnesthesiaPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
             {mergeDiagnosisSubcategories(form.preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
               <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                {i + 1}. {d.name}
-                {d.code ? `（${d.code}）` : ''}
+                {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
               </div>
             ))}
           </div>

@@ -40,6 +40,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
+import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 
 function formatCurrency(value: number): string {
   if (isNaN(value) || !isFinite(value)) return '0.00';
@@ -84,9 +85,21 @@ export default function DrugCatalogPage() {
     return DRUG_SPEC_LIST.map((d: DrugSpecItem) => toDrugRow(d));
   });
 
+  // 混合搜索（常用药 + 医保全量）
+  const { results: mixedResults, nhsaLoading, nhsaTotal, search: doMixedSearch } = useMixedDrugSearch({
+    commonLimit: 50,
+    nhsaLimit: 100,
+  });
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(drugs));
   }, [drugs]);
+
+  // 处理搜索变化
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    doMixedSearch(value);
+  };
   const [deleteTarget, setDeleteTarget] = useState<DrugRow | null>(null);
 
   // View dialog
@@ -118,20 +131,39 @@ export default function DrugCatalogPage() {
   const [formData, setFormData] = useState<DrugRow>(defaultForm());
 
   const filtered = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+
+    // 有搜索词：使用混合搜索结果，再叠加分类/状态过滤
+    if (kw) {
+      return mixedResults
+        .map((r) => {
+          // 优先用本地库已有的（保留价格/库存/自定义数据），其次用转换后的医保数据
+          const existing = drugs.find(
+            (d) =>
+              d.genericName === r.drug.genericName &&
+              d.spec === r.drug.spec &&
+              d.manufacturer === r.drug.manufacturer,
+          );
+          if (existing) return existing;
+          return {
+            ...toDrugRow(r.drug),
+            otc: r.source === 'nhsa' && r.nhsaItem ? r.nhsaItem.otc === 1 : false,
+          };
+        })
+        .filter((d) => {
+          const matchCategory = categoryFilter === 'all' || d.category === categoryFilter;
+          const matchStatus = statusFilter === 'all' || d.status === statusFilter;
+          return matchCategory && matchStatus;
+        });
+    }
+
+    // 无搜索词：用本地数据（常用药 + 自定义），叠加分类/状态过滤
     return drugs.filter((d) => {
-      const kw = search.trim().toLowerCase();
-      const matchKw = !kw ||
-        d.genericName.toLowerCase().includes(kw) ||
-        d.brandName.toLowerCase().includes(kw) ||
-        d.manufacturer.toLowerCase().includes(kw) ||
-        d.spec.toLowerCase().includes(kw) ||
-        d.id.toLowerCase().includes(kw) ||
-        d.dosageForm.toLowerCase().includes(kw);
       const matchCategory = categoryFilter === 'all' || d.category === categoryFilter;
       const matchStatus = statusFilter === 'all' || d.status === statusFilter;
-      return matchKw && matchCategory && matchStatus;
+      return matchCategory && matchStatus;
     });
-  }, [drugs, search, categoryFilter, statusFilter]);
+  }, [drugs, search, categoryFilter, statusFilter, mixedResults]);
 
   const getStatusBadge = (status: string, otc: boolean) => {
     if (status === 'outofstock') return <Badge className="text-xs bg-red-100 text-red-700">缺货</Badge>;
@@ -306,7 +338,12 @@ export default function DrugCatalogPage() {
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input placeholder="搜索药品名称/厂家/规格/编号" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input
+              placeholder="搜索药品名称/商品名/规格/厂家/医保编码"
+              className="pl-8 text-sm h-9"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
           </div>
           <ComboboxSelect
              value={categoryFilter}
@@ -336,7 +373,10 @@ export default function DrugCatalogPage() {
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium">
             药品列表
-            <Badge variant="secondary" className="ml-2 text-xs">共 {filtered.length} 条</Badge>
+            <Badge variant="secondary" className="ml-2 text-xs">
+              共 {search.trim() ? (nhsaTotal > 0 ? nhsaTotal : filtered.length) : filtered.length} 条
+              {nhsaLoading && <span className="ml-1 text-slate-400">（加载中）</span>}
+            </Badge>
           </CardTitle>
         </CardHeader>
         <div className="overflow-x-auto max-h-[60vh]">
@@ -361,7 +401,11 @@ export default function DrugCatalogPage() {
               {filtered.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={12} className="text-center py-12 text-slate-400 text-sm">
-                    无匹配药品
+                    {nhsaLoading
+                      ? '正在加载医保目录...'
+                      : search.trim()
+                        ? '无匹配药品，可尝试其他关键词'
+                        : '无匹配药品'}
                   </TableCell>
                 </TableRow>
               ) : (

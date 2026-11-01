@@ -55,6 +55,12 @@ import {
   type DrugSpecItem,
   formatDrugDisplayName,
 } from '@client/src/data/drugs';
+import {
+  loadNhsaDrugs,
+  searchNhsaDrugs,
+  getNhsaDrugStatus,
+  type NhsaDrugItem,
+} from '@client/src/data/drug-nhsa-loader';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
@@ -110,6 +116,25 @@ function getCategoryLabel(category: string): string {
   if (CATEGORY_CODE_TO_LABEL[category]) return CATEGORY_CODE_TO_LABEL[category];
   if (CHARGE_CATEGORIES.includes(category)) return category;
   return category;
+}
+
+function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
+  return {
+    id: d.code,
+    genericName: d.genericName,
+    brandName: d.tradeName || d.genericName,
+    dosageForm: d.dosageForm,
+    spec: d.spec,
+    packageSpec: '',
+    manufacturer: d.manufacturer,
+    unit: '盒',
+    price: 0,
+    stock: 0,
+    defaultUsage: '',
+    defaultFrequency: '',
+    defaultDosage: '',
+    category: '医保目录',
+  };
 }
 
 const DETAIL_STORAGE_KEY = 'his_outpatient_fee_detail';
@@ -284,14 +309,64 @@ export default function OutpatientPage() {
     return list.slice(0, 100);
   }, [itemTab, itemSearch]);
 
-  // 药品费搜索结果
+  // 医保库搜索结果（懒加载）
+  const [nhsaDrugResults, setNhsaDrugResults] = useState<DrugSpecItem[]>([]);
+  const nhsaLoadedRef = useRef(false);
+  const nhsaSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 触发医保库懒加载 + 防抖搜索
+  const triggerNhsaSearch = (kw: string) => {
+    if (!nhsaLoadedRef.current) {
+      nhsaLoadedRef.current = true;
+      const status = getNhsaDrugStatus();
+      if (!status.loaded) {
+        loadNhsaDrugs().then(() => {
+          // 加载完成后如果有搜索词再搜一次
+          if (kw.trim()) doNhsaSearch(kw.trim());
+        });
+      } else if (kw.trim()) {
+        doNhsaSearch(kw.trim());
+      }
+      return;
+    }
+    if (kw.trim()) doNhsaSearch(kw.trim());
+  };
+
+  const doNhsaSearch = (kw: string) => {
+    if (nhsaSearchTimerRef.current) clearTimeout(nhsaSearchTimerRef.current);
+    nhsaSearchTimerRef.current = setTimeout(() => {
+      const result = searchNhsaDrugs(kw, { limit: 80 });
+      setNhsaDrugResults(result.items.map(nhsaDrugToDrugSpec));
+    }, 200);
+  };
+
+  // 药品费搜索结果（常用药 + 医保目录合并）
   const filteredDrugItems = useMemo(() => {
     if (itemTab !== '药品费' && itemTab !== 'all') return [];
     if (!itemSearch.trim()) {
+      setNhsaDrugResults([]);
       return itemTab === '药品费' ? DRUG_SPEC_LIST.slice(0, 50) : [];
     }
-    return searchDrugSpecs(itemSearch);
-  }, [itemTab, itemSearch]);
+    const commonResults = searchDrugSpecs(itemSearch);
+    // 触发医保库搜索（异步，结果在 nhsaDrugResults state 中）
+    triggerNhsaSearch(itemSearch);
+    // 合并结果：常用药在前，医保在后，按 id 去重，最多 50 条
+    const seen = new Set<string>();
+    const merged: DrugSpecItem[] = [];
+    for (const d of commonResults) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    for (const d of nhsaDrugResults) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged.slice(0, 50);
+  }, [itemTab, itemSearch, nhsaDrugResults]);
 
   const totalAmount = useMemo(() => {
     return feeItems.reduce((sum, item) => sum + item.subtotal, 0);
