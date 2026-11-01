@@ -87,7 +87,7 @@ import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
   isMultiConsult,
 } from '@client/src/data/departments-extra';
-import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcdGrouped, formatDiagnosisDualCode, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
 
@@ -464,12 +464,18 @@ const ClinicConsultPage = () => {
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
   const [customDiagnosisIcd10, setCustomDiagnosisIcd10] = useState('');
   const [customIcdDropdownOpen, setCustomIcdDropdownOpen] = useState(false);
+  // 自定义诊断ICD编码搜索：用分组搜索展示双码，便于用户同时看到两个版本的编码
   const customIcdResults = useMemo(() => {
     if (!customDiagnosisIcd10.trim() || !customIcdDropdownOpen) return [];
-    return searchIcd(customDiagnosisIcd10.trim(), { limit: 8 });
+    return searchIcdGrouped(customDiagnosisIcd10.trim(), { limit: 8, version: 'all' });
   }, [customDiagnosisIcd10, customIcdDropdownOpen]);
-  const handlePickCustomIcd = (entry: IcdEntry) => {
-    setCustomDiagnosisIcd10(entry.code);
+  const handlePickCustomIcd = (entry: GroupedIcdEntry) => {
+    // 选中后回填 ICD-10 编码到输入框（保持原有数据结构，customIcd10 存 ICD-10）
+    if (entry.icd10Code) {
+      setCustomDiagnosisIcd10(entry.icd10Code);
+    } else if (entry.icd11Code) {
+      setCustomDiagnosisIcd10(entry.icd11Code);
+    }
     if (!customDiagnosisName.trim()) {
       setCustomDiagnosisName(entry.name);
     }
@@ -1313,31 +1319,33 @@ const ClinicConsultPage = () => {
         comboCount++;
       }
     }
-    // ICD 编码库搜索（最多 20 条，总结果上限 30）
+    // ICD 编码库搜索（按诊断名分组，同时携带ICD-10和ICD-11双码，总结果上限 30）
     const icdLimit = Math.max(0, 30 - results.length);
     if (icdLimit > 0) {
-      const icdHits = searchIcd(diagnosisQuery.trim(), { limit: icdLimit + 10 });
+      const icdHits = searchIcdGrouped(diagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
       for (const entry of icdHits) {
         if (results.length >= 30) break;
-        // 避免与已有结果重复（按编码近似判断）
-        const dup =
-          entry.version === 'ICD-10'
-            ? results.some((r) => r.icd10 === entry.code)
-            : results.some((r) => r.icd11 === entry.code);
+        // 避免与已有结果重复（按名称和编码近似判断）
+        const dup = results.some(
+          (r) =>
+            (entry.icd10Code && r.icd10 === entry.icd10Code) ||
+            (entry.icd11Code && r.icd11 === entry.icd11Code) ||
+            r.baseName === entry.name,
+        );
         if (dup) continue;
         const selected = selectedKeys.has(entry.key);
         results.push({
           key: entry.key,
           baseName: entry.name,
-          icd10: entry.version === 'ICD-10' ? entry.code : undefined,
-          icd11: entry.version === 'ICD-11' ? entry.code : undefined,
-          source: entry.version === 'ICD-10' ? 'icd10' : 'icd11',
+          icd10: entry.icd10Code,
+          icd11: entry.icd11Code,
+          source: entry.version === 'both' || entry.version === 'ICD-10' ? 'icd10' : 'icd11',
           selected,
-          icdVersion: entry.version,
-          icdCode: entry.code,
+          icdVersion: entry.version === 'both' ? 'ICD-10' : entry.version,
+          icdCode: entry.icd10Code || entry.icd11Code || '',
         });
-       }
-     }
+      }
+    }
      // 自定义诊断（排在官方数据之后）
      const customHits = searchCustomDiagnoses(diagnosisQuery.trim());
      for (const cd of customHits) {
@@ -1411,9 +1419,14 @@ const ClinicConsultPage = () => {
     }
   };
 
-  // 从 ICD 编码库直接添加诊断（ICD-10 或 ICD-11）
+  // 从 ICD 编码库直接添加诊断（支持双码：ICD-10 + ICD-11）
   // ICD-10 编码存入 customIcd10；ICD-11 编码暂存到 subtype 字段（复用现有类型结构）
-  const addIcdDiagnosis = (entry: IcdEntry) => {
+  const addIcdDiagnosis = (entry: {
+    key: string;
+    name: string;
+    icd10Code?: string;
+    icd11Code?: string;
+  }) => {
     if (!record) return;
     const existingIndex = record.diagnoses.findIndex(
       (d: DiagnosisItem) => d.diseaseKey === entry.key,
@@ -1425,11 +1438,11 @@ const ClinicConsultPage = () => {
     const item: DiagnosisItem = {
       diseaseKey: entry.key,
       customName: entry.name,
-      customIcd10: entry.version === 'ICD-10' ? entry.code : undefined,
+      customIcd10: entry.icd10Code,
     };
     // 把 ICD-11 编码也捎带存：利用 subtype 字段暂存 icd11 编码（避免扩展类型）
-    if (entry.version === 'ICD-11') {
-      item.subtype = entry.code;
+    if (entry.icd11Code) {
+      item.subtype = entry.icd11Code;
     }
     setRecord({
       ...record,
@@ -1585,7 +1598,13 @@ const ClinicConsultPage = () => {
           clinicalDiagnosis:
             existing?.clinicalDiagnosis ??
             (record?.diagnoses[0]?.diseaseKey
-              ? getDiagnosisDisplay(record.diagnoses[0])
+              ? formatDiagnosisDualCode(
+                  getDiagnosisDisplay(record.diagnoses[0]),
+                  record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                  record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                    ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                    : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+                )
               : ''),
         };
       }
@@ -2221,7 +2240,13 @@ const ClinicConsultPage = () => {
         clinicalPurpose: '',
         clinicalDiagnosis:
           record?.diagnoses[0]?.diseaseKey
-            ? getDiagnosisDisplay(record.diagnoses[0])
+            ? formatDiagnosisDualCode(
+                getDiagnosisDisplay(record.diagnoses[0]),
+                record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                  ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                  : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+              )
             : '',
       },
     }));
@@ -2562,15 +2587,23 @@ const ClinicConsultPage = () => {
         const isIcd11 = di.diseaseKey.startsWith('icd11:');
         let displayName = '';
         if (isCustom && di.customName) {
-          displayName = di.customIcd10
-            ? `${di.customName}（${di.customIcd10}）`
-            : di.customName;
+          displayName = formatDiagnosisDualCode(
+            di.customName,
+            di.customIcd10,
+            undefined,
+          );
         } else if (isIcd10 || isIcd11) {
           const name = di.customName || di.diseaseKey;
-          const code = isIcd10 ? di.customIcd10 : di.subtype;
-          displayName = code ? `${name}（${code}）` : name;
+          displayName = formatDiagnosisDualCode(
+            name,
+            isIcd10 ? (di.customIcd10 || di.diseaseKey.slice(6)) : undefined,
+            isIcd11 ? (di.subtype || di.diseaseKey.slice(6)) : undefined,
+          );
         } else {
-          displayName = getDiagnosisDisplay(di);
+          const baseName = getDiagnosisDisplay(di);
+          const icd10 = di.customIcd10 ?? getDiagnosisIcd10(di.diseaseKey);
+          const icd11 = getDiagnosisIcd11(di.diseaseKey);
+          displayName = formatDiagnosisDualCode(baseName, icd10, icd11);
         }
         let icd10: string | undefined;
         let icd11: string | undefined;
@@ -2674,7 +2707,14 @@ const ClinicConsultPage = () => {
   const openHospitalCertDialog = (): void => {
     if (!record) return;
     const diagnosisText = record.diagnoses
-      .map((d: DiagnosisItem) => getDiagnosisDisplay(d) || '')
+      .map((d: DiagnosisItem) => {
+        const name = getDiagnosisDisplay(d) || '';
+        if (!name) return '';
+        const icd10 = d.customIcd10 || getDiagnosisIcd10(d.diseaseKey);
+        const isIcd11 = d.diseaseKey.startsWith('icd11:');
+        const icd11 = isIcd11 ? (d.subtype || d.diseaseKey.slice(6)) : getDiagnosisIcd11(d.diseaseKey);
+        return formatDiagnosisDualCode(name, icd10, icd11);
+      })
       .filter(Boolean)
       .join('；');
     const primaryDoctorName = displayDoctors[0] || profile.name || '';
@@ -3736,7 +3776,13 @@ const ClinicConsultPage = () => {
                                      clinicalPurpose: '',
                                      clinicalDiagnosis:
                                        record?.diagnoses[0]?.diseaseKey
-                                         ? getDiagnosisDisplay(record.diagnoses[0])
+                                         ? formatDiagnosisDualCode(
+                                             getDiagnosisDisplay(record.diagnoses[0]),
+                                             record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                                             record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                                               ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                                               : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+                                           )
                                          : '',
                                    },
                                  }));
@@ -3846,10 +3892,11 @@ const ClinicConsultPage = () => {
                   )}
                   {record.diagnoses.map((item, index) => {
                     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-                    const displayName = getDiagnosisDisplay(item);
+                    const name = getDiagnosisDisplay(item);
                     const icd10 = item.customIcd10 || getDiagnosisIcd10(item.diseaseKey);
                     const isIcd11 = item.diseaseKey.startsWith('icd11:');
                     const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
+                    const displayName = formatDiagnosisDualCode(name, icd10, icd11);
                     const isPrimary = index === 0;
                     return (
                         <span
@@ -3981,10 +4028,10 @@ const ClinicConsultPage = () => {
                               });
                             } else if (isIcd) {
                               addIcdDiagnosis({
-                                code: d.icdCode || '',
-                                name: d.baseName,
-                                version: d.icdVersion as 'ICD-10' | 'ICD-11',
                                 key: d.key,
+                                name: d.baseName,
+                                icd10Code: d.icd10,
+                                icd11Code: d.icd11,
                               });
                             } else {
                               addDiagnosis(d.key);
@@ -4011,19 +4058,13 @@ const ClinicConsultPage = () => {
                                 自定义
                               </span>
                             )}
-                            {isIcd && d.icdVersion && (
-                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0] flex-shrink-0">
-                                {d.icdVersion}
-                              </span>
-                            )}
-                            {d.icd10 && (
+                            {(d.icd10 || d.icd11) && (
                               <span className="text-xs text-[#a0aec0] flex-shrink-0">
-                                {d.icd10}
-                              </span>
-                            )}
-                            {d.icd11 && !d.icd10 && (
-                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
-                                {d.icd11}
+                                {d.icd10 && d.icd11
+                                  ? `ICD-10：${d.icd10}；ICD-11：${d.icd11}`
+                                  : d.icd10
+                                  ? `ICD-10：${d.icd10}`
+                                  : `ICD-11：${d.icd11}`}
                               </span>
                             )}
                           </span>
@@ -4217,11 +4258,12 @@ const ClinicConsultPage = () => {
                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
                             >
                               <span className="flex-1 truncate">{entry.name}</span>
-                              <span className="flex items-center gap-1 flex-shrink-0">
-                                <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0]">
-                                  {entry.version}
-                                </span>
-                                <span className="text-[#a0aec0]">{entry.code}</span>
+                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
+                                {entry.icd10Code && entry.icd11Code
+                                  ? `ICD-10：${entry.icd10Code}；ICD-11：${entry.icd11Code}`
+                                  : entry.icd10Code
+                                  ? `ICD-10：${entry.icd10Code}`
+                                  : `ICD-11：${entry.icd11Code}`}
                               </span>
                             </button>
                           ))}
@@ -5573,7 +5615,11 @@ const ClinicConsultPage = () => {
                     诊断名称预览：
                   </p>
                   <p className="text-sm text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    {getDiagnosisDisplay(comboDraft, currentCombo.baseName)}
+                    {formatDiagnosisDualCode(
+                      getDiagnosisDisplay(comboDraft, currentCombo.baseName),
+                      getDiagnosisIcd10(comboDraft.diseaseKey),
+                      getDiagnosisIcd11(comboDraft.diseaseKey),
+                    )}
                   </p>
                 </div>
               </div>

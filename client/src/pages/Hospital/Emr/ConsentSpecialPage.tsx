@@ -11,7 +11,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -290,7 +290,7 @@ export default function ConsentSpecialPage() {
       .filter(Boolean) as string[];
     const mergedDiagnosis = mergeDiagnosisSubcategories(form.diagnosisItems);
     const diagnosisHtml = mergedDiagnosis.length > 0
-      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}</div>`).join('')}</div>`
+      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
     const typeText = form.itemType === '检查' ? '特殊检查' : form.itemType === '治疗' ? '特殊治疗' : '特殊操作';
     const printWindow = window.open('', '_blank');
@@ -570,15 +570,13 @@ export default function ConsentSpecialPage() {
                     });
                   }}
                   renderItem={(item: DiagnosisOption, selected: boolean) => (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-0.5">
                       <span className="text-sm font-medium text-slate-800 truncate">
                         {item.name}
                       </span>
-                      {item.code && (
-                        <span className="text-xs text-slate-500 flex-shrink-0 font-mono">
-                          {item.code}
-                        </span>
-                      )}
+                      <span className="text-xs text-slate-500 font-mono">
+                        ICD-10：{item.code || '—'}  ICD-11：{lookupIcd11ByName(item.name) || '—'}
+                      </span>
                     </div>
                   )}
                 />
@@ -588,8 +586,7 @@ export default function ConsentSpecialPage() {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8 }}>
                     {mergeDiagnosisSubcategories(form.diagnosisItems).map((d: DiagnosisOption, i: number) => (
                       <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                        {i + 1}. {d.name}
-                        {d.code ? `（${d.code}）` : ''}
+                        {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
                       </div>
                     ))}
                   </div>
@@ -974,8 +971,7 @@ export default function ConsentSpecialPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
             {mergeDiagnosisSubcategories(form.diagnosisItems).map((d: DiagnosisOption, i: number) => (
               <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                {i + 1}. {d.name}
-                {d.code ? `（${d.code}）` : ''}
+                {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
               </div>
             ))}
           </div>

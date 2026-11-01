@@ -606,6 +606,46 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
   return results.slice(0, limit).map((r) => r.entry);
 }
 
+export interface GroupedIcdEntry {
+  key: string;
+  name: string;
+  icd10Code?: string;
+  icd11Code?: string;
+  version: 'ICD-10' | 'ICD-11' | 'both';
+}
+
+/**
+ * 双版本搜索并按诊断名分组，合并 ICD-10 和 ICD-11 编码
+ * 返回每个诊断名一条，同时携带两个版本的编码
+ */
+export function searchIcdGrouped(
+  keyword: string,
+  options: { limit?: number; version?: 'ICD-10' | 'ICD-11' | 'all' } = {},
+): GroupedIcdEntry[] {
+  const { limit = 20, version = 'all' } = options;
+  const rawResults = searchIcd(keyword, { limit: limit * 3, version });
+  const map = new Map<string, GroupedIcdEntry>();
+
+  for (const entry of rawResults) {
+    const existing = map.get(entry.name);
+    if (existing) {
+      if (entry.version === 'ICD-10') existing.icd10Code = entry.code;
+      if (entry.version === 'ICD-11') existing.icd11Code = entry.code;
+      if (existing.icd10Code && existing.icd11Code) existing.version = 'both';
+    } else {
+      map.set(entry.name, {
+        key: `group_${entry.name}`,
+        name: entry.name,
+        icd10Code: entry.version === 'ICD-10' ? entry.code : undefined,
+        icd11Code: entry.version === 'ICD-11' ? entry.code : undefined,
+        version: entry.version,
+      });
+    }
+  }
+
+  return Array.from(map.values()).slice(0, limit);
+}
+
 /**
  * 根据诊断名称在 ICD-11 中查找精确或近似匹配的编码
  * 用于 ICD-10 条目查找对应的 ICD-11 编码以实现双码显示

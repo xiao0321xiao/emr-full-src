@@ -41,7 +41,7 @@ import {
 import { DoctorSelect } from '@client/src/components/selectors';
 import { DepartmentSelect } from '@client/src/components/selectors';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { lookupIcd11ByName } from '@client/src/data/icd-search';
+import { formatDiagnosisDualCode, lookupIcd10ByName, lookupIcd11ByName } from '@client/src/data/icd-search';
 import type { Doctor } from '@client/src/data/doctors';
 import type { HisDepartment } from '@shared/api.interface';
 
@@ -328,13 +328,15 @@ export default function InfectionSurveillancePage() {
                     <TableCell className="font-medium text-slate-800">{item.patientName}</TableCell>
                     <TableCell className="text-sm text-slate-600">{item.dept || '-'}</TableCell>
                     <TableCell className="text-sm text-slate-600">
-                      {item.infectionType}
-                      <span className="text-xs text-slate-400 ml-1 block leading-tight">
-                        {item.infectionTypeIcd || 'ICD-10：—'}
-                        {item.infectionTypeIcd && item.infectionTypeIcd.startsWith('ICD-10')
-                          ? `；ICD-11：${lookupIcd11ByName(item.infectionType) || '—'}`
-                          : ''}
-                      </span>
+                      {formatDiagnosisDualCode(
+                        item.infectionType,
+                        item.infectionTypeIcd?.startsWith('ICD-10')
+                          ? item.infectionTypeIcd.replace(/^ICD-10\s*/, '')
+                          : lookupIcd10ByName(item.infectionType),
+                        item.infectionTypeIcd?.startsWith('ICD-11')
+                          ? item.infectionTypeIcd.replace(/^ICD-11\s*/, '')
+                          : lookupIcd11ByName(item.infectionType),
+                      )}
                     </TableCell>
                     <TableCell className="text-sm text-slate-600">{item.pathogen || '-'}</TableCell>
                     <TableCell className="text-sm text-slate-500">{item.onsetDate}</TableCell>
@@ -494,9 +496,15 @@ export default function InfectionSurveillancePage() {
               </div>
               <div className="text-lg font-semibold text-slate-800">{currentCase?.patientName}</div>
               <div className="text-sm text-slate-500 mt-1">
-                {currentCase?.infectionType}（{currentCase?.infectionTypeIcd || 'ICD-10：—'}{currentCase?.infectionTypeIcd && currentCase.infectionTypeIcd.startsWith('ICD-10')
-                  ? `；ICD-11：${lookupIcd11ByName(currentCase.infectionType) || '—'}`
-                  : ''}）
+                {currentCase && formatDiagnosisDualCode(
+                  currentCase.infectionType,
+                  currentCase.infectionTypeIcd?.startsWith('ICD-10')
+                    ? currentCase.infectionTypeIcd.replace(/^ICD-10\s*/, '')
+                    : lookupIcd10ByName(currentCase.infectionType),
+                  currentCase.infectionTypeIcd?.startsWith('ICD-11')
+                    ? currentCase.infectionTypeIcd.replace(/^ICD-11\s*/, '')
+                    : lookupIcd11ByName(currentCase.infectionType),
+                )}
               </div>
             </div>
             <div>

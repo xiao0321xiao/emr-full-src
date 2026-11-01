@@ -40,7 +40,7 @@ import { exportToCsv } from '@client/src/utils/csv-export';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { searchIcd, type IcdEntry, lookupIcd11ByName } from '@client/src/data/icd-search';
+import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
@@ -159,9 +159,9 @@ export default function SurgeryRecordPage() {
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
   const [preDiagnosisSearch, setPreDiagnosisSearch] = useState('');
-  const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
-  const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -233,7 +233,7 @@ export default function SurgeryRecordPage() {
       setPreDiagnosisCandidates([]);
       return;
     }
-    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    const results = searchIcdGrouped(kw, { limit: 20, version: 'all' });
     setPreDiagnosisCandidates(results);
   };
 
@@ -247,15 +247,16 @@ export default function SurgeryRecordPage() {
     setPreDiagnosisSearch('');
   };
 
-  const handleTogglePreDiagnosis = (entry: IcdEntry) => {
+  const handleTogglePreDiagnosis = (entry: GroupedIcdEntry) => {
     setFormData((prev) => {
       const exists = prev.preDiagnosis.some((d) => d.key === entry.key);
       if (exists) {
         return { ...prev, preDiagnosis: prev.preDiagnosis.filter((d) => d.key !== entry.key) };
       }
+      const code = entry.icd10Code || entry.icd11Code || '';
       return {
         ...prev,
-        preDiagnosis: [...prev.preDiagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+        preDiagnosis: [...prev.preDiagnosis, { key: entry.key, name: entry.name, code }],
       };
     });
   };
@@ -271,7 +272,7 @@ export default function SurgeryRecordPage() {
       setPostDiagnosisCandidates([]);
       return;
     }
-    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    const results = searchIcdGrouped(kw, { limit: 20, version: 'all' });
     setPostDiagnosisCandidates(results);
   };
 
@@ -285,15 +286,16 @@ export default function SurgeryRecordPage() {
     setPostDiagnosisSearch('');
   };
 
-  const handleTogglePostDiagnosis = (entry: IcdEntry) => {
+  const handleTogglePostDiagnosis = (entry: GroupedIcdEntry) => {
     setFormData((prev) => {
       const exists = prev.postDiagnosis.some((d) => d.key === entry.key);
       if (exists) {
         return { ...prev, postDiagnosis: prev.postDiagnosis.filter((d) => d.key !== entry.key) };
       }
+      const code = entry.icd10Code || entry.icd11Code || '';
       return {
         ...prev,
-        postDiagnosis: [...prev.postDiagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+        postDiagnosis: [...prev.postDiagnosis, { key: entry.key, name: entry.name, code }],
       };
     });
   };
@@ -393,10 +395,10 @@ export default function SurgeryRecordPage() {
   const buildPrintHtml = (r: SurgeryRecord): string => {
     const statusText = r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿';
     const preDx = r.preDiagnosis && r.preDiagnosis.length > 0
-      ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+      ? r.preDiagnosis.map((d) => formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))).join('、')
       : '无';
     const postDx = r.postDiagnosis && r.postDiagnosis.length > 0
-      ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+      ? r.postDiagnosis.map((d) => formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))).join('、')
       : '无';
     const surgeonSigSrc = r.surgeonSign ? getSignatureByName(r.surgeonSign, 'doctor') : '';
     const anesthetistSigSrc = r.anesthetistSign ? getSignatureByName(r.anesthetistSign, 'doctor') : '';
@@ -835,10 +837,7 @@ export default function SurgeryRecordPage() {
         <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
           {formData.preDiagnosis.map((d: DiagnosisItem) => (
             <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
-              {d.name}
-              <span className="text-slate-400 font-mono">
-                [{d.code || '—'}/{lookupIcd11ByName(d.name) || '—'}]
-              </span>
+              {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
               <button
                 className="ml-0.5 hover:text-red-500"
                 onClick={() => handleRemovePreDiagnosis(d.key)}
@@ -852,17 +851,16 @@ export default function SurgeryRecordPage() {
             <span className="text-xs text-slate-400 px-1">未选择诊断</span>
           )}
         </div>
-        <SearchableSelect<IcdEntry>
+        <SearchableSelect<GroupedIcdEntry>
           items={preDiagnosisCandidates}
           value=""
           onChange={(v) => {
-            const item = v as IcdEntry;
+            const item = v as GroupedIcdEntry;
             if (item) handleTogglePreDiagnosis(item);
           }}
-          searchKeys={['name', 'code']}
+          searchKeys={['name', 'icd10Code', 'icd11Code']}
           labelKey="name"
           valueKey="key"
-          subLabelKey="code"
           placeholder="搜索诊断名称或ICD编码，如：阑尾炎、K35"
           emptyText="输入关键词搜索诊断"
           allowCreate
@@ -872,14 +870,9 @@ export default function SurgeryRecordPage() {
           renderItem={(item) => (
             <div className="flex flex-col gap-0.5">
               <div className="text-sm font-medium">{item.name}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-2">
-                <span className="font-mono">{item.code}</span>
-                <span className="text-slate-400">{item.version}</span>
-                {item.version === 'ICD-10' && (
-                  <span className="text-slate-400">
-                    ICD-11: {lookupIcd11ByName(item.name) || '—'}
-                  </span>
-                )}
+              <div className="text-xs text-slate-500 flex items-center gap-3">
+                <span>ICD-10：<span className="font-mono">{item.icd10Code || '—'}</span></span>
+                <span>ICD-11：<span className="font-mono">{item.icd11Code || '—'}</span></span>
               </div>
             </div>
           )}
@@ -890,10 +883,7 @@ export default function SurgeryRecordPage() {
         <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
           {formData.postDiagnosis.map((d: DiagnosisItem) => (
             <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
-              {d.name}
-              <span className="text-slate-400 font-mono">
-                [{d.code || '—'}/{lookupIcd11ByName(d.name) || '—'}]
-              </span>
+              {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
               <button
                 className="ml-0.5 hover:text-red-500"
                 onClick={() => handleRemovePostDiagnosis(d.key)}
@@ -907,17 +897,16 @@ export default function SurgeryRecordPage() {
             <span className="text-xs text-slate-400 px-1">未选择诊断</span>
           )}
         </div>
-        <SearchableSelect<IcdEntry>
+        <SearchableSelect<GroupedIcdEntry>
           items={postDiagnosisCandidates}
           value=""
           onChange={(v) => {
-            const item = v as IcdEntry;
+            const item = v as GroupedIcdEntry;
             if (item) handleTogglePostDiagnosis(item);
           }}
-          searchKeys={['name', 'code']}
+          searchKeys={['name', 'icd10Code', 'icd11Code']}
           labelKey="name"
           valueKey="key"
-          subLabelKey="code"
           placeholder="搜索诊断名称或ICD编码，如：阑尾炎、K35"
           emptyText="输入关键词搜索诊断"
           allowCreate
@@ -927,14 +916,9 @@ export default function SurgeryRecordPage() {
           renderItem={(item) => (
             <div className="flex flex-col gap-0.5">
               <div className="text-sm font-medium">{item.name}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-2">
-                <span className="font-mono">{item.code}</span>
-                <span className="text-slate-400">{item.version}</span>
-                {item.version === 'ICD-10' && (
-                  <span className="text-slate-400">
-                    ICD-11: {lookupIcd11ByName(item.name) || '—'}
-                  </span>
-                )}
+              <div className="text-xs text-slate-500 flex items-center gap-3">
+                <span>ICD-10：<span className="font-mono">{item.icd10Code || '—'}</span></span>
+                <span>ICD-11：<span className="font-mono">{item.icd11Code || '—'}</span></span>
               </div>
             </div>
           )}
@@ -1255,14 +1239,9 @@ export default function SurgeryRecordPage() {
                 <div className="text-xs text-slate-400">术前诊断</div>
                 <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
                   {viewItem.preDiagnosis && viewItem.preDiagnosis.length > 0
-                    ? viewItem.preDiagnosis.map((d: DiagnosisItem) => {
-                        const icd10 = d.code || '';
-                        const icd11 = lookupIcd11ByName(d.name) || '';
-                        const parts: string[] = [];
-                        if (icd10) parts.push(`ICD-10：${icd10}`);
-                        if (icd11) parts.push(`ICD-11：${icd11}`);
-                        return parts.length > 0 ? `${d.name}（${parts.join('；')}）` : d.name;
-                      }).join('、')
+                    ? viewItem.preDiagnosis.map((d: DiagnosisItem) =>
+                        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
+                      ).join('、')
                     : '无'}
                 </div>
               </div>
@@ -1270,14 +1249,9 @@ export default function SurgeryRecordPage() {
                 <div className="text-xs text-slate-400">术后诊断</div>
                 <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
                   {viewItem.postDiagnosis && viewItem.postDiagnosis.length > 0
-                    ? viewItem.postDiagnosis.map((d: DiagnosisItem) => {
-                        const icd10 = d.code || '';
-                        const icd11 = lookupIcd11ByName(d.name) || '';
-                        const parts: string[] = [];
-                        if (icd10) parts.push(`ICD-10：${icd10}`);
-                        if (icd11) parts.push(`ICD-11：${icd11}`);
-                        return parts.length > 0 ? `${d.name}（${parts.join('；')}）` : d.name;
-                      }).join('、')
+                    ? viewItem.postDiagnosis.map((d: DiagnosisItem) =>
+                        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
+                      ).join('、')
                     : '无'}
                 </div>
               </div>
