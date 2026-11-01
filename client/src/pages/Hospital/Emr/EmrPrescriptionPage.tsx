@@ -39,6 +39,7 @@ import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import { PatientSelect } from '@client/src/components/selectors';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -61,13 +62,14 @@ interface PrescriptionDrug {
   price: number;
 }
 
-// 按通用名聚合，用于搜索展示（一个通用名对应多个规格厂家）
-const GENERIC_NAMES = Array.from(new Set(DRUG_SPEC_LIST.map((d) => d.genericName)));
-
 export default function EmrPrescriptionPage() {
   const [search, setSearch] = useState('');
   const [drugs, setDrugs] = useState<PrescriptionDrug[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const { results: mixedResults, nhsaLoading, search: doMixedSearch } = useMixedDrugSearch({
+    commonLimit: 20,
+    nhsaLimit: 30,
+  });
   const [signingDoctor, setSigningDoctor] = useState('');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -112,17 +114,33 @@ export default function EmrPrescriptionPage() {
   const [selectedGenericName, setSelectedGenericName] = useState('');
   const [specSearch, setSpecSearch] = useState('');
 
-  const filteredGenericNames = useMemo(() => {
-    if (!search.trim()) return [];
-    const kw = search.trim().toLowerCase();
-    return GENERIC_NAMES.filter((name) => name.toLowerCase().includes(kw)).slice(0, 20);
-  }, [search]);
+  // 触发混合搜索
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    doMixedSearch(value);
+    setShowResults(value.length > 0);
+  };
 
-  // 当前通用名下的所有规格
+  // 当前通用名下的所有规格（从混合搜索结果中提取，同时查 DRUG_SPEC_LIST）
   const specItems = useMemo(() => {
     if (!selectedGenericName) return [];
-    return DRUG_SPEC_LIST.filter((d) => d.genericName === selectedGenericName);
-  }, [selectedGenericName]);
+    const fromList = DRUG_SPEC_LIST.filter((d) => d.genericName === selectedGenericName);
+    // 如果混合搜索结果里有匹配的医保药品且同通用名，也加入
+    const fromNhsa = mixedResults
+      .filter((r) => r.source === 'nhsa' && r.drug.genericName === selectedGenericName)
+      .map((r) => r.drug);
+    // 去重
+    const seen = new Set<string>();
+    const merged: DrugSpecItem[] = [];
+    for (const d of [...fromList, ...fromNhsa]) {
+      const key = `${d.spec}|${d.manufacturer}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(d);
+      }
+    }
+    return merged;
+  }, [selectedGenericName, mixedResults]);
 
   const filteredSpecItems = useMemo(() => {
     if (!specSearch.trim()) return specItems;
@@ -137,6 +155,15 @@ export default function EmrPrescriptionPage() {
   }, [specItems, specSearch]);
 
   const totalPrice = drugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
+
+  // 直接选择药品（混合搜索结果中直接点击）
+  const handleSelectDrug = (drug: DrugSpecItem) => {
+    setSelectedGenericName(drug.genericName);
+    setSpecSearch('');
+    setSpecDialogOpen(true);
+    setSearch('');
+    setShowResults(false);
+  };
 
   // 点击通用名 → 打开规格选择弹窗
   const handleSelectGeneric = (genericName: string) => {
@@ -297,40 +324,47 @@ export default function EmrPrescriptionPage() {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setShowResults(e.target.value.length > 0);
-                  }}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   onFocus={() => search && setShowResults(true)}
                   className="pl-9"
-                  placeholder="搜索药品名称..."
+                  placeholder="搜索药品名称/商品名/规格/厂家/医保编码..."
                 />
               </div>
               {showResults && (
                 <div className="mt-2 border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
-                  {filteredGenericNames.length > 0 ? (
-                    filteredGenericNames.map((name, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-0"
-                        onClick={() => handleSelectGeneric(name)}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded bg-blue-50 flex items-center justify-center flex-shrink-0">
-                            <PillIcon className="w-4 h-4 text-blue-500" />
-                          </div>
-                          <div>
-                            <div className="text-sm font-medium text-slate-800">{name}</div>
-                            <div className="text-xs text-slate-500">
-                              {DRUG_SPEC_LIST.filter((d) => d.genericName === name).length} 个规格厂家可选
+                  {mixedResults.length > 0 ? (
+                    mixedResults.map((r, idx) => {
+                      const d = r.drug;
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-0"
+                          onClick={() => handleSelectDrug(d)}
+                        >
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <div className="w-7 h-7 rounded bg-blue-50 flex items-center justify-center flex-shrink-0">
+                              <PillIcon className="w-4 h-4 text-blue-500" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-medium text-slate-800 truncate">{d.genericName}</span>
+                                {r.source === 'nhsa' && (
+                                  <Badge className="text-[10px] h-4 px-1 bg-emerald-100 text-emerald-700 border-0">医保</Badge>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500 truncate">
+                                {d.brandName} · {d.dosageForm} · {d.spec}
+                              </div>
                             </div>
                           </div>
+                          <Button size="sm" variant="default" className="h-7 text-xs flex-shrink-0">
+                            选择
+                          </Button>
                         </div>
-                        <Button size="sm" variant="default" className="h-7 text-xs">
-                          选择规格
-                        </Button>
-                      </div>
-                    ))
+                      );
+                    })
+                  ) : nhsaLoading ? (
+                    <div className="py-6 text-center text-slate-400 text-sm">正在加载医保目录...</div>
                   ) : (
                     <div className="py-6 text-center text-slate-400 text-sm">未找到匹配药品</div>
                   )}

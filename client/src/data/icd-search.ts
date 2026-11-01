@@ -1,12 +1,11 @@
 /**
  * ICD 编码搜索模块
  * - ICD-10：国家医保局国临版（10,635 条叶子编码），fetch 懒加载
- * - ICD-11：内置约7.7万条
+ * - ICD-11：MMS 线性化全集（约 16,500 条），fetch 懒加载
  * - 支持关键词模糊匹配（中文名称 + 编码），按相关度排序
  * - 按需懒加载，首屏不阻塞
  */
 
-import icd11Raw from './icd11.min.json';
 import { icd11Extra } from './icd11-extra';
 import { icd10Extra } from './icd10-extra';
 
@@ -22,6 +21,8 @@ let cachedIcd10: IcdEntry[] | null = null;
 let icd10LoadingPromise: Promise<IcdEntry[]> | null = null;
 let icd10LoadError: Error | null = null;
 let cachedIcd11: IcdEntry[] | null = null;
+let icd11LoadingPromise: Promise<IcdEntry[]> | null = null;
+let icd11LoadError: Error | null = null;
 let cachedAll: IcdEntry[] | null = null;
 
 function getBaseUrl(): string {
@@ -414,13 +415,74 @@ function expandKeywordByAlias(keyword: string): string[] {
 
 function transformIcd11(): IcdEntry[] {
   if (cachedIcd11) return cachedIcd11;
-  cachedIcd11 = mergeData(icd11Raw as [string, string][], icd11Extra).map(([code, name]) => ({
+  if (!icd11LoadingPromise) {
+    void loadIcd11();
+  }
+  return icd11Extra.map(([code, name]) => ({
     code,
     name,
     version: 'ICD-11' as const,
     key: `icd11:${code}`,
   }));
-  return cachedIcd11;
+}
+
+export function loadIcd11(): Promise<IcdEntry[]> {
+  if (cachedIcd11) return Promise.resolve(cachedIcd11);
+  if (icd11LoadingPromise) return icd11LoadingPromise;
+
+  icd11LoadingPromise = fetch(`${getBaseUrl()}data/icd11-mms.json`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`加载ICD-11数据失败: ${res.status}`);
+      return res.json();
+    })
+    .then((data: Array<{ code: string; name: string; chapter?: string }>) => {
+      const baseMap = new Map<string, IcdEntry>();
+      for (const item of data) {
+        baseMap.set(item.code, {
+          code: item.code,
+          name: item.name,
+          version: 'ICD-11' as const,
+          key: `icd11:${item.code}`,
+          chapter: item.chapter,
+        });
+      }
+      for (const [code, name] of icd11Extra) {
+        if (!baseMap.has(code)) {
+          baseMap.set(code, {
+            code,
+            name,
+            version: 'ICD-11' as const,
+            key: `icd11:${code}`,
+          });
+        }
+      }
+      cachedIcd11 = Array.from(baseMap.values());
+      icd11LoadingPromise = null;
+      cachedAll = null;
+      return cachedIcd11;
+    })
+    .catch((err) => {
+      icd11LoadError = err;
+      icd11LoadingPromise = null;
+      cachedIcd11 = icd11Extra.map(([code, name]) => ({
+        code,
+        name,
+        version: 'ICD-11' as const,
+        key: `icd11:${code}`,
+      }));
+      return cachedIcd11;
+    });
+
+  return icd11LoadingPromise;
+}
+
+export function getIcd11Status(): { loaded: boolean; loading: boolean; error: Error | null; count: number } {
+  return {
+    loaded: cachedIcd11 !== null,
+    loading: icd11LoadingPromise !== null,
+    error: icd11LoadError,
+    count: cachedIcd11?.length ?? 0,
+  };
 }
 
 export function getAllIcdEntries(): IcdEntry[] {

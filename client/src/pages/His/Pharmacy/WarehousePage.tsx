@@ -31,6 +31,7 @@ import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import * as hisApi from '@client/src/api/his';
+import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import type { HisDrugInventory } from '@shared/api.interface';
 
 const STORAGE_KEY = 'his_inventory_orders';
@@ -127,6 +128,10 @@ export default function PharmacyWarehousePage() {
   // 药品选择弹窗
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
   const [drugSearch, setDrugSearch] = useState('');
+  const { results: mixedDrugResults, nhsaLoading, search: doMixedDrugSearch } = useMixedDrugSearch({
+    commonLimit: 30,
+    nhsaLimit: 50,
+  });
 
   useEffect(() => {
     setOrders(loadOrders());
@@ -325,17 +330,16 @@ export default function PharmacyWarehousePage() {
     toast('已删除');
   };
 
-  const filteredDrugs = DRUG_SPEC_LIST.filter((d) => {
-    if (!drugSearch.trim()) return true;
-    const kw = drugSearch.toLowerCase().trim();
-    return (
-      d.genericName.toLowerCase().includes(kw) ||
-      d.brandName.toLowerCase().includes(kw) ||
-      d.spec.toLowerCase().includes(kw) ||
-      d.dosageForm.toLowerCase().includes(kw) ||
-      d.manufacturer.toLowerCase().includes(kw)
-    );
-  }).slice(0, 80);
+  // 药品选择弹窗搜索：混合搜索（常用药 + 医保全量）
+  const handleDrugDialogSearch = (value: string) => {
+    setDrugSearch(value);
+    doMixedDrugSearch(value);
+  };
+
+  // 无关键词时显示常用药前 50 条，有关键词时用混合搜索结果
+  const displayDrugs = drugSearch.trim()
+    ? mixedDrugResults.map((r) => r.drug)
+    : DRUG_SPEC_LIST.slice(0, 50);
 
   const formTotal = formData.items.reduce((sum, i) => sum + i.amount, 0);
 
@@ -604,38 +608,54 @@ export default function PharmacyWarehousePage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
               className="pl-9"
-              placeholder="搜索药品名称、商品名、厂家..."
+              placeholder="搜索药品名称、商品名、规格、厂家、医保编码..."
               value={drugSearch}
-              onChange={(e) => setDrugSearch(e.target.value)}
+              onChange={(e) => handleDrugDialogSearch(e.target.value)}
               autoFocus
             />
           </div>
           <div className="flex-1 overflow-y-auto -mx-6 px-6">
             <div className="space-y-1">
-              {filteredDrugs.length === 0 && (
+              {!drugSearch.trim() && (
+                <div className="text-center py-2 text-xs text-slate-400">
+                  显示常用药品 50 种，输入关键词可搜索医保全量 26 万+ 药品
+                </div>
+              )}
+              {displayDrugs.length === 0 && !nhsaLoading && (
                 <div className="text-center py-8 text-slate-400 text-sm">无匹配药品</div>
               )}
-              {filteredDrugs.map((drug) => (
-                <div
-                  key={drug.id}
-                  className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
-                  onClick={() => handleAddDrug(drug)}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-slate-800">
-                      {drug.genericName}
-                      <span className="text-xs text-slate-400 ml-2">{drug.brandName}</span>
+              {nhsaLoading && displayDrugs.length === 0 && (
+                <div className="text-center py-8 text-slate-400 text-sm">正在加载医保目录...</div>
+              )}
+              {displayDrugs.map((drug, idx) => {
+                const isNhsa = drug.id.startsWith('nhsa-');
+                return (
+                  <div
+                    key={drug.id + idx}
+                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+                    onClick={() => handleAddDrug(drug)}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium text-slate-800 truncate">{drug.genericName}</span>
+                        {isNhsa && (
+                          <Badge className="text-[10px] h-4 px-1 bg-emerald-100 text-emerald-700 border-0 flex-shrink-0">医保</Badge>
+                        )}
+                        <span className="text-xs text-slate-400 truncate">{drug.brandName}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">
+                        {drug.dosageForm} · {drug.spec} · {drug.manufacturer}
+                        {drug.category && drug.category !== '医保目录' ? (
+                          <span className="text-slate-400 ml-1">[{drug.category}]</span>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {drug.dosageForm} · {drug.spec} · {drug.manufacturer}
-                      {drug.category ? <span className="text-slate-400 ml-1">[{drug.category}]</span> : null}
+                    <div className="text-sm font-medium text-amber-600 flex-shrink-0">
+                      {drug.price > 0 ? `¥${drug.price.toFixed(2)}/${drug.unit}` : `—/${drug.unit}`}
                     </div>
                   </div>
-                  <div className="text-sm font-medium text-amber-600">
-                    ¥{drug.price.toFixed(2)}/{drug.unit}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </DialogContent>
