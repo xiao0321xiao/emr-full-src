@@ -438,8 +438,14 @@ export { resolveComboKey, getItemIcd10 };
 
 export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
   let base = '';
+  let customIcd: string | undefined;
   if (item.customName) {
     base = item.customName;
+    customIcd = item.customIcd10;
+    if (!customIcd) {
+      const fb = lookupFallbackIcd(item.customName);
+      if (fb) customIcd = fb;
+    }
   } else {
     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
     if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
@@ -467,7 +473,7 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
   if (item.isSuspected) {
     base = base + '？';
   }
-  const icd = getDiagnosisItemIcd10(item);
+  const icd = item.customName ? customIcd : getDiagnosisItemIcd10(item);
   if (icd) {
     base = `${base}（${icd}）`;
   }
@@ -475,17 +481,25 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
 }
 
 export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
-  return getIcd10(diseaseKey);
+  const comboIcd = getIcd10(diseaseKey);
+  if (comboIcd) return comboIcd;
+  const general = getGeneralDiagnosis(diseaseKey);
+  if (general?.icd10) return general.icd10;
+  return undefined;
 }
 
 export function getDiagnosisItemIcd10(item: DiagnosisItem): string | undefined {
   if (item.customIcd10) return item.customIcd10;
-  return getItemIcd10({
+  const comboIcd = getItemIcd10({
     diseaseKey: item.diseaseKey,
     episodeType: item.episodeType,
     severity: item.severity,
     subtype: item.subtype,
   });
+  if (comboIcd) return comboIcd;
+  const general = getGeneralDiagnosis(item.diseaseKey);
+  if (general?.icd10) return general.icd10;
+  return undefined;
 }
 
 export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
@@ -499,6 +513,7 @@ import {
   getGeneralDiagnosis,
   type GeneralDiagnosis,
 } from './general-diagnoses';
+import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { type MedicationInfo } from './medications';
 import { MEDICATION_FORM_LABELS, FREQUENCY_PRESETS } from './prescription-meta';
 

@@ -11,9 +11,10 @@ import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from '
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
+import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -167,17 +168,25 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
   if ('customName' in item && item.customName) {
     base = item.customName;
     icd = (item as { customIcd10?: string; icd10?: string }).customIcd10 ?? (item as { icd10?: string }).icd10;
+    if (!icd) {
+      const fallback = lookupFallbackIcd(item.customName);
+      if (fallback) icd = fallback;
+    }
   } else if ('displayName' in item && (item as { displayName?: string }).displayName) {
     base = (item as { displayName: string }).displayName;
     icd = (item as { icd10?: string }).icd10;
+    if (!icd) {
+      const fallback = lookupFallbackIcd(base);
+      if (fallback) icd = fallback;
+    }
   } else {
     const d = diseases[item.diseaseKey];
     const baseName = d?.icdDiagnosisName || d?.name;
     base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
-    return base;
+    icd = getDiagnosisItemIcd10(item as DiagnosisItem);
   }
   if (icd) {
-    base = `${base}（${icd}）`;
+    base = `${base}（ICD-10: ${icd}）`;
   }
   if (item.isSuspected) {
     return base + '？';
@@ -1203,12 +1212,8 @@ const ClinicRecordPage = () => {
      const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
      const signaturesHtml = `<div class="signatures-row">
          <div class="signatures-flex">
-           ${recordStamped
-             ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
-             : ''
-           }
            ${printDisplayDoctors
-              .map((name: string) => {
+               .map((name: string, idx: number) => {
                 const sigUrl = resolveSignatureUrl(name);
                 const sigAbsUrl = sigUrl.startsWith('data:')
                   ? sigUrl
@@ -1216,8 +1221,13 @@ const ClinicRecordPage = () => {
                 const hasSig = resolveHasSignature(name);
                const visible = signatureVisible[name] !== false;
                const showSig = hasSig && visible;
+                const isLast = idx === printDisplayDoctors.length - 1;
                 return `
                   <div class="signature-item">
+                    ${isLast && recordStamped
+                      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+                      : ''
+                    }
                     <span class="sig-label">医师签名：</span>
                     <span class="sig-name">${name}</span>
                      ${showSig
@@ -1607,6 +1617,8 @@ const ClinicRecordPage = () => {
          width: 224px;
          flex-shrink: 0;
          box-sizing: border-box;
+         position: relative;
+         z-index: 2;
        }
       .sig-label {
         font-size: 10.5pt;
@@ -1616,6 +1628,8 @@ const ClinicRecordPage = () => {
         height: 36px;
         line-height: 36px;
         flex-shrink: 0;
+        position: relative;
+        z-index: 1;
       }
       .sig-name {
         font-size: 10.5pt;
@@ -1626,6 +1640,8 @@ const ClinicRecordPage = () => {
         height: 36px;
         line-height: 36px;
         flex-shrink: 0;
+        position: relative;
+        z-index: 1;
       }
        .sig-image-box {
          display: flex;
@@ -1633,6 +1649,8 @@ const ClinicRecordPage = () => {
          justify-content: flex-start;
          height: 36px;
          overflow: hidden;
+         position: relative;
+         z-index: 1;
        }
        .signature-img {
          display: block;
@@ -1647,20 +1665,20 @@ const ClinicRecordPage = () => {
      .signature-blank {
        height: 36px;
        border-bottom: 1px solid #2d3748;
+       position: relative;
+       z-index: 1;
      }
      .record-stamp {
        position: absolute;
-       right: 20px;
-       bottom: -8px;
-       width: 110px;
-       height: 110px;
+       left: 50%;
+       top: 50%;
+       transform: translate(-50%, -50%);
+       width: 42mm;
+       height: 42mm;
        z-index: 0;
        opacity: 0.85;
        pointer-events: none;
        object-fit: contain;
-     }
-     .signatures-flex {
-       position: relative;
      }
      .psych-results {
        padding-left: 2em;
@@ -2255,12 +2273,13 @@ const ClinicRecordPage = () => {
                           alt="医院业务专用章"
                           style={{
                             position: 'absolute',
-                            right: '20px',
-                            bottom: '-10px',
-                            width: '110px',
-                            height: '110px',
+                            right: '60px',
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            width: '159px',
+                            height: '159px',
                             zIndex: 0,
-                            opacity: 0.85,
+                            opacity: 0.75,
                             pointerEvents: 'none',
                             objectFit: 'contain',
                             backgroundColor: 'transparent',
@@ -2297,6 +2316,8 @@ const ClinicRecordPage = () => {
                                 border: '1px dashed transparent',
                                 transition: 'border-color 0.15s, background-color 0.15s',
                                 flexShrink: 0,
+                                position: 'relative',
+                                zIndex: 2,
                                }}
                               onMouseEnter={(e) => {
                                 e.currentTarget.style.borderColor = '#cbd5e0';
