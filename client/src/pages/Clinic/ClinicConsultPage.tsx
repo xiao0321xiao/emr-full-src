@@ -110,6 +110,7 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser } from '@client/src/api/his';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
@@ -1161,11 +1162,10 @@ const ClinicConsultPage = () => {
     });
   };
 
-  const SPECIALTY_DEPARTMENTS = [
-    '肛肠科', '泌尿外科', '骨科', '妇科', '眼科', '耳鼻喉科',
-    '皮肤科', '口腔科', '神经内科', '神经外科', '胸外科', '普外科',
-    '心血管内科', '呼吸内科', '消化内科',
-  ];
+  const specialtyDeptOptions = EXTRA_DEPARTMENTS.map((d) => ({
+    value: d.name,
+    label: d.name,
+  }));
 
   const addCustomSpecialtyExam = (category: string, name: string, result: string) => {
     setRecord((prev) => {
@@ -3313,16 +3313,16 @@ const ClinicConsultPage = () => {
                    </div>
                  )}
                  <div className="flex items-center gap-2">
-                   <select
+                   <ComboboxSelect
                      value={specialtyDepartment}
-                     onChange={(e) => setSpecialtyDepartment(e.target.value)}
-                     className={`${inputClass} text-xs flex-1 min-w-[80px] max-w-[140px]`}
-                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                   >
-                     {SPECIALTY_DEPARTMENTS.map((dept: string) => (
-                       <option key={dept} value={dept}>{dept}</option>
-                     ))}
-                   </select>
+                     onChange={(val) => setSpecialtyDepartment(val || '')}
+                     options={specialtyDeptOptions}
+                     placeholder="选择科室"
+                     searchPlaceholder="输入科室名搜索..."
+                     allowCustom={true}
+                     size="sm"
+                     className="flex-1 min-w-[120px] max-w-[200px]"
+                   />
                    <button
                      type="button"
                      onClick={addSpecialtyExam}

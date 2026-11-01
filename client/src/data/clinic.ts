@@ -298,6 +298,11 @@ export function parseAuxExamText(
       continue;
     }
 
+    if (line === '（原专科检查）' || line === '【专科检查迁移】' || line === '【专科检查已迁移】') {
+      i += 1;
+      continue;
+    }
+
     let itemName = '';
     let itemResult = '';
     let isPending = false;
@@ -499,7 +504,11 @@ export function getDiagnosisItemIcd10(item: DiagnosisItem): string | undefined {
 }
 
 export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
-  return getIcd11(diseaseKey);
+  const comboIcd = getIcd11(diseaseKey);
+  if (comboIcd) return comboIcd;
+  const general = getGeneralDiagnosis(diseaseKey);
+  if (general?.icd11) return general.icd11;
+  return undefined;
 }
 
 import {
@@ -564,12 +573,17 @@ export function getDiagnosisWithIcdDisplay(item: DiagnosisItem, diseaseNameFallb
   const icd10 = item.customIcd10
     ?? getDiagnosisIcd10(item.diseaseKey)
     ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
-  if (icd10) {
-    return `${baseDisplay}（ICD-10：${icd10}）`;
-  }
+  let icd11: string | undefined;
   if (item.diseaseKey.startsWith('icd11:')) {
-    const icd11 = item.subtype || item.diseaseKey.slice(6);
-    return `${baseDisplay}（ICD-11：${icd11}）`;
+    icd11 = item.subtype || item.diseaseKey.slice(6);
+  } else {
+    icd11 = getDiagnosisIcd11(item.diseaseKey) ?? getGeneralDiagnosis(item.diseaseKey)?.icd11;
+  }
+  const parts: string[] = [];
+  if (icd10) parts.push(`ICD-10：${icd10}`);
+  if (icd11) parts.push(`ICD-11：${icd11}`);
+  if (parts.length > 0) {
+    return `${baseDisplay}（${parts.join('；')}）`;
   }
   return baseDisplay;
 }
@@ -1567,12 +1581,6 @@ export function migrateSpecialtyExamsToAuxiliary(
     };
   }
   const existing = r.auxiliaryExam?.trim() ?? '';
-  if (existing.includes('（原专科检查）')) {
-    return {
-      physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
-      auxiliaryExam: existing,
-    };
-  }
   const lines = items
     .filter((e) => e && e.name)
     .map((e) => `${e.name}：${e.result || ''}`.trim());
@@ -1582,7 +1590,7 @@ export function migrateSpecialtyExamsToAuxiliary(
       auxiliaryExam: existing,
     };
   }
-  const migratedText = '（原专科检查）\n' + lines.join('\n');
+  const migratedText = lines.join('\n');
   const nextAuxiliary = existing ? `${existing}\n\n${migratedText}` : migratedText;
   return {
     physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
