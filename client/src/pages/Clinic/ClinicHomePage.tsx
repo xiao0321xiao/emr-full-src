@@ -711,13 +711,6 @@ const ClinicHomePage = () => {
             </form>
           </div>
 
-          {/* 底部声明 */}
-          <p
-            className="text-xs text-center text-[#718096] mt-6"
-            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-          >
-            本功能为模拟体验，生成内容不构成诊疗建议
-          </p>
         </main>
       </div>
     </>

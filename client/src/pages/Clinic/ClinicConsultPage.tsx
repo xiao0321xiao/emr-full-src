@@ -3052,14 +3052,6 @@ const ClinicConsultPage = () => {
           </div>
         </div>
 
-         {/* 免责提示条 */}
-       <div className="bg-[#ebf8ff] border-b border-[#bee3f8]">
-         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-1.5 text-center">
-           <p className="text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-             本问诊为模拟体验，不构成真实诊疗建议
-           </p>
-         </div>
-       </div>
 
        <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
          <div
