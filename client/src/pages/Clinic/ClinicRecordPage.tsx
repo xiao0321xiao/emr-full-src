@@ -14,7 +14,7 @@ import { diseases } from '@client/src/data/encyclopedia';
 import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -272,8 +272,14 @@ const ClinicRecordPage = () => {
         if (serverRecord) {
           // 同步到本地，方便下次打开
           const localRecord = convertApiToLocal(serverRecord);
-          saveRecord(localRecord);
-          setRecord(localRecord);
+          const specMigrated = migrateSpecialtyExamsToAuxiliary(localRecord);
+          const migratedRecord = {
+            ...localRecord,
+            physicalExam: specMigrated.physicalExam,
+            auxiliaryExam: specMigrated.auxiliaryExam,
+          };
+          saveRecord(migratedRecord);
+          setRecord(migratedRecord);
         } else {
           setErrorType('notFound');
         }

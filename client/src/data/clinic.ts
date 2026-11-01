@@ -1509,18 +1509,26 @@ export function getAllRecords(): ClinicRecord[] {
     if (!raw) return [];
     const data = JSON.parse(raw) as ClinicRecord[];
     if (!Array.isArray(data)) return [];
-    return data.map((r) => ({
-      ...r,
-      departments: r.departments && r.departments.length > 0
+    return data.map((r) => {
+      const departments = r.departments && r.departments.length > 0
         ? r.departments
         : r.department
           ? r.department.includes(',')
             ? r.department.split(',').filter(Boolean)
             : [r.department]
-          : [],
-       diagnoses: migrateDiagnoses(r.diagnoses),
-       treatmentPlan: migrateTreatmentPlan(r.treatmentPlan),
-     }));
+          : [];
+      const diagnoses = migrateDiagnoses(r.diagnoses);
+      const treatmentPlan = migrateTreatmentPlan(r.treatmentPlan);
+      const migrated = migrateSpecialtyExamsToAuxiliary(r);
+      return {
+        ...r,
+        departments,
+        diagnoses,
+        treatmentPlan,
+        physicalExam: migrated.physicalExam,
+        auxiliaryExam: migrated.auxiliaryExam,
+      };
+    });
   } catch (e) {
     return [];
   }
@@ -1546,6 +1554,40 @@ export function migrateTreatmentPlan(items: TreatmentPlanItem[] | undefined | nu
     }
     return { ...t, type };
   });
+}
+
+export function migrateSpecialtyExamsToAuxiliary(
+  r: ClinicRecord,
+): { physicalExam: ClinicRecord['physicalExam']; auxiliaryExam: string } {
+  const items = r.physicalExam?.customSpecialtyExams;
+  if (!Array.isArray(items) || items.length === 0) {
+    return {
+      physicalExam: r.physicalExam as ClinicRecord['physicalExam'],
+      auxiliaryExam: r.auxiliaryExam ?? '',
+    };
+  }
+  const existing = r.auxiliaryExam?.trim() ?? '';
+  if (existing.includes('（原专科检查）')) {
+    return {
+      physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
+      auxiliaryExam: existing,
+    };
+  }
+  const lines = items
+    .filter((e) => e && e.name)
+    .map((e) => `${e.name}：${e.result || ''}`.trim());
+  if (lines.length === 0) {
+    return {
+      physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
+      auxiliaryExam: existing,
+    };
+  }
+  const migratedText = '（原专科检查）\n' + lines.join('\n');
+  const nextAuxiliary = existing ? `${existing}\n\n${migratedText}` : migratedText;
+  return {
+    physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
+    auxiliaryExam: nextAuxiliary,
+  };
 }
 
 export function getRecordById(id: string): ClinicRecord | undefined {
