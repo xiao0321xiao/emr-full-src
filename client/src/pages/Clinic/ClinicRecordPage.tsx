@@ -11,9 +11,10 @@ import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from '
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
+import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -167,17 +168,25 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
   if ('customName' in item && item.customName) {
     base = item.customName;
     icd = (item as { customIcd10?: string; icd10?: string }).customIcd10 ?? (item as { icd10?: string }).icd10;
+    if (!icd) {
+      const fallback = lookupFallbackIcd(item.customName);
+      if (fallback) icd = fallback;
+    }
   } else if ('displayName' in item && (item as { displayName?: string }).displayName) {
     base = (item as { displayName: string }).displayName;
     icd = (item as { icd10?: string }).icd10;
+    if (!icd) {
+      const fallback = lookupFallbackIcd(base);
+      if (fallback) icd = fallback;
+    }
   } else {
     const d = diseases[item.diseaseKey];
     const baseName = d?.icdDiagnosisName || d?.name;
     base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
-    return base;
+    icd = getDiagnosisItemIcd10(item as DiagnosisItem);
   }
   if (icd) {
-    base = `${base}（${icd}）`;
+    base = `${base}（ICD-10: ${icd}）`;
   }
   if (item.isSuspected) {
     return base + '？';
@@ -403,6 +412,16 @@ const ClinicRecordPage = () => {
         behaviorNotes: typeof safeExam.behaviorNotes === 'string' ? safeExam.behaviorNotes : '',
         general: typeof safeExam.general === 'string' ? safeExam.general : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
+        customSpecialtyExams: Array.isArray(safeExam.customSpecialtyExams)
+          ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string }[])
+              .filter((e) => e && e.name)
+              .map((e) => ({
+                id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
+                category: e.category ?? '',
+                name: e.name ?? '',
+                result: e.result ?? '',
+              }))
+          : [],
       },
       auxiliaryExam: apiRecord.auxiliaryExam ?? '',
       auxiliaryExamScales: Array.isArray((apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales)
@@ -567,27 +586,41 @@ const ClinicRecordPage = () => {
     pushTextSection('familyHistory', '家　族　史：', record.familyHistory || '', false);
 
     // 体格检查
-    list.push({
-      key: 'physicalExam',
-      node: (
-        <div>
-          <p>
-            <span className="inline-block">体 格 检 查：</span>
-          </p>
-          <p className="pl-10 whitespace-pre-wrap">
-            {vitalSigns}
-          </p>
-          <p className="pl-10 whitespace-pre-wrap">
-             神经精神检查：{neuroPsychItems.length > 0 ? '' : ''}
-           </p>
-           {neuroPsychItems.map((item) => (
-             <div key={item.label} className="pl-16">
-               <p className="whitespace-pre-wrap">
-                 {item.label}：{item.items.join('、')}
-                 {item.notes && <span>{item.notes}</span>}
-               </p>
-             </div>
-           ))}
+    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || []).filter((e) => e.name);
+    const hasPhysicalExamContent =
+      !!vitalSigns
+      || neuroPsychItems.length > 0
+      || !!record.physicalExam.notes
+      || specialtyExamItems.length > 0;
+
+    if (hasPhysicalExamContent) {
+      list.push({
+        key: 'physicalExam',
+        node: (
+          <div>
+            <p>
+              <span className="inline-block">体 格 检 查：</span>
+            </p>
+            {vitalSigns && (
+              <p className="pl-10 whitespace-pre-wrap">
+                {vitalSigns}
+              </p>
+            )}
+            {neuroPsychItems.length > 0 && (
+              <>
+                <p className="pl-10 whitespace-pre-wrap">
+                  神经精神检查：
+                </p>
+                {neuroPsychItems.map((item) => (
+                  <div key={item.label} className="pl-16">
+                    <p className="whitespace-pre-wrap">
+                      {item.label}：{item.items.join('、')}
+                      {item.notes && <span>{item.notes}</span>}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
            {record.physicalExam.notes && (
              <div className="pl-16">
                <p className="whitespace-pre-wrap">
@@ -595,9 +628,24 @@ const ClinicRecordPage = () => {
                </p>
              </div>
            )}
-        </div>
-      ),
-    });
+           {specialtyExamItems.length > 0 && (
+             <>
+               <p className="pl-10 whitespace-pre-wrap mt-1">
+                 专科检查：
+               </p>
+               {specialtyExamItems.map((item) => (
+                 <div key={item.id} className="pl-16">
+                   <p className="whitespace-pre-wrap">
+                     {item.category ? `${item.category}：` : ''}{item.name}：{item.result || '待查'}
+                   </p>
+                 </div>
+               ))}
+             </>
+           )}
+          </div>
+        ),
+      });
+    }
 
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
@@ -1128,15 +1176,33 @@ const ClinicRecordPage = () => {
       ? `一般状况：${record.physicalExam.general}`
       : '';
 
-    const physicalExamHtml = `<div class="section">
+    const specialtyExamItems = (record.physicalExam.customSpecialtyExams || [])
+      .filter((e) => e.name);
+    const specialtyExamHtml = specialtyExamItems.length > 0
+      ? `<div class="neuro-section">专科检查：</div>
+        <div class="neuro-list">${specialtyExamItems.map((item) => `
+          <div class="neuro-item">
+            <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
+          </div>`).join('')}
+        </div>`
+      : '';
+
+    const hasPhysicalExamPrintContent =
+      !!vitalSigns
+      || neuroPsychHtmlItems.length > 0
+      || !!record.physicalExam.notes
+      || specialtyExamItems.length > 0;
+
+    const physicalExamHtml = hasPhysicalExamPrintContent ? `<div class="section">
       <div class="section-label">体 格 检 查：</div>
       <div class="section-body indent-text">
-        <div>${vitalSigns}</div>
-        <div class="neuro-section">神经精神检查：</div>
-        <div class="neuro-list">${neuroPsychHtml}</div>
+        ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
+        ${neuroPsychHtmlItems.length > 0 ? `<div class="neuro-section">神经精神检查：</div>
+        <div class="neuro-list">${neuroPsychHtml}</div>` : ''}
+        ${specialtyExamHtml}
         ${record.physicalExam.notes ? `<div class="total-notes">补充说明：${record.physicalExam.notes}</div>` : ''}
       </div>
-    </div>`;
+    </div>` : '';
 
     // 医生签名（支持多医生 MDT）——右对齐，flex 多行换行，每格标签不折行
     const printDoctorNames = (record.doctorName || '')
@@ -1146,12 +1212,8 @@ const ClinicRecordPage = () => {
      const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
      const signaturesHtml = `<div class="signatures-row">
          <div class="signatures-flex">
-           ${recordStamped
-             ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
-             : ''
-           }
            ${printDisplayDoctors
-              .map((name: string) => {
+               .map((name: string, idx: number) => {
                 const sigUrl = resolveSignatureUrl(name);
                 const sigAbsUrl = sigUrl.startsWith('data:')
                   ? sigUrl
@@ -1159,8 +1221,13 @@ const ClinicRecordPage = () => {
                 const hasSig = resolveHasSignature(name);
                const visible = signatureVisible[name] !== false;
                const showSig = hasSig && visible;
+                const isLast = idx === printDisplayDoctors.length - 1;
                 return `
                   <div class="signature-item">
+                    ${isLast && recordStamped
+                      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+                      : ''
+                    }
                     <span class="sig-label">医师签名：</span>
                     <span class="sig-name">${name}</span>
                      ${showSig
@@ -1550,6 +1617,8 @@ const ClinicRecordPage = () => {
          width: 224px;
          flex-shrink: 0;
          box-sizing: border-box;
+         position: relative;
+         z-index: 2;
        }
       .sig-label {
         font-size: 10.5pt;
@@ -1559,6 +1628,8 @@ const ClinicRecordPage = () => {
         height: 36px;
         line-height: 36px;
         flex-shrink: 0;
+        position: relative;
+        z-index: 1;
       }
       .sig-name {
         font-size: 10.5pt;
@@ -1569,6 +1640,8 @@ const ClinicRecordPage = () => {
         height: 36px;
         line-height: 36px;
         flex-shrink: 0;
+        position: relative;
+        z-index: 1;
       }
        .sig-image-box {
          display: flex;
@@ -1576,6 +1649,8 @@ const ClinicRecordPage = () => {
          justify-content: flex-start;
          height: 36px;
          overflow: hidden;
+         position: relative;
+         z-index: 1;
        }
        .signature-img {
          display: block;
@@ -1590,20 +1665,20 @@ const ClinicRecordPage = () => {
      .signature-blank {
        height: 36px;
        border-bottom: 1px solid #2d3748;
+       position: relative;
+       z-index: 1;
      }
      .record-stamp {
        position: absolute;
-       right: 20px;
-       bottom: -8px;
-       width: 110px;
-       height: 110px;
+       left: 50%;
+       top: 50%;
+       transform: translate(-50%, -50%);
+       width: 42mm;
+       height: 42mm;
        z-index: 0;
        opacity: 0.85;
        pointer-events: none;
        object-fit: contain;
-     }
-     .signatures-flex {
-       position: relative;
      }
      .psych-results {
        padding-left: 2em;
@@ -2198,12 +2273,13 @@ const ClinicRecordPage = () => {
                           alt="医院业务专用章"
                           style={{
                             position: 'absolute',
-                            right: '20px',
-                            bottom: '-10px',
-                            width: '110px',
-                            height: '110px',
+                            right: '60px',
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            width: '159px',
+                            height: '159px',
                             zIndex: 0,
-                            opacity: 0.85,
+                            opacity: 0.75,
                             pointerEvents: 'none',
                             objectFit: 'contain',
                             backgroundColor: 'transparent',
@@ -2240,6 +2316,8 @@ const ClinicRecordPage = () => {
                                 border: '1px dashed transparent',
                                 transition: 'border-color 0.15s, background-color 0.15s',
                                 flexShrink: 0,
+                                position: 'relative',
+                                zIndex: 2,
                                }}
                               onMouseEnter={(e) => {
                                 e.currentTarget.style.borderColor = '#cbd5e0';

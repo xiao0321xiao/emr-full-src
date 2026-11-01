@@ -1,6 +1,15 @@
 export type { ExamItem } from './exam-item';
 import type { ExamItem } from './exam-item';
 import { EXAM_FULL_CHUNK_4 } from './exam-full-chunk-4';
+import {
+  EXAM_CHUNK_LAB,
+  EXAM_CHUNK_IMAGING,
+  EXAM_CHUNK_RADLEX,
+  EXAM_CHUNK_DICOM,
+  EXAM_CHUNK_JLAC10,
+  EXAM_CHUNK_INTERNATIONAL,
+  EXAM_CHUNK_ACR,
+} from './exam-chunks-index';
 
 /**
  * 检查检验项目完整库（~2620+ 项）
@@ -534,6 +543,13 @@ export const EXAM_ITEMS_FULL: ExamItem[] = [
   ...EXAM_FULL_CHUNK_2,
   ...EXAM_FULL_CHUNK_3,
   ...EXAM_FULL_CHUNK_4,
+  ...EXAM_CHUNK_LAB,
+  ...EXAM_CHUNK_IMAGING,
+  ...EXAM_CHUNK_RADLEX,
+  ...EXAM_CHUNK_DICOM,
+  ...EXAM_CHUNK_JLAC10,
+  ...EXAM_CHUNK_INTERNATIONAL,
+  ...EXAM_CHUNK_ACR,
 ];
 
 /**

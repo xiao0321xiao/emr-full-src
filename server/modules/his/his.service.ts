@@ -4250,6 +4250,24 @@ export class HisService implements OnModuleInit {
     dto: CreateHisAdmissionRequestRequest,
   ): Promise<{ id: string; requestNo: string }> {
     const requestNo = `RY${Date.now()}`;
+
+    let safeBedId: string | undefined;
+    if (dto.bedId) {
+      safeBedId = safeUuid(dto.bedId);
+      if (!safeBedId && dto.toDepartmentId) {
+        const [bedByNo] = await this.db
+          .select({ id: hisBeds.id })
+          .from(hisBeds)
+          .where(and(
+            eq(hisBeds.deptId, dto.toDepartmentId),
+            eq(hisBeds.bedNo, dto.bedId),
+            eq(hisBeds.status, 'empty'),
+          ))
+          .limit(1);
+        if (bedByNo) safeBedId = bedByNo.id;
+      }
+    }
+
     const [result] = await this.db
       .insert(hisAdmissionRequests)
       .values({
@@ -4275,6 +4293,10 @@ export class HisService implements OnModuleInit {
         id: hisAdmissionRequests.id,
         requestNo: hisAdmissionRequests.requestNo,
       });
+
+    if (safeBedId) {
+      await this.db.update(hisBeds).set({ status: 'reserved' }).where(eq(hisBeds.id, safeBedId));
+    }
     return { id: result.id, requestNo: result.requestNo };
   }
 
@@ -5201,14 +5223,19 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 清理测试性质的患者数据（一次性清理逻辑）
+  // 清理测试性质的患者数据（每次启动执行，确保测试数据不残留）
   private async cleanupTestPatients(): Promise<void> {
     try {
-      const testPatterns = ['%测试%', '%复测%'];
-      const testNames = ['星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊'];
+      const testPatterns = ['%测试%', '%复测%', '%占位%', '%演示%', '%示例%'];
+      const testNames = [
+        '星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊',
+        '王丽华', '张建国', '学习哥',
+      ];
+      const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'MZ202610252200'];
       const conditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
         inArray(hisPatients.name, testNames),
+        inArray(hisPatients.patientNo, testPatientNos),
       ];
       const result = await this.db
         .delete(hisPatients)
@@ -5223,22 +5250,36 @@ export class HisService implements OnModuleInit {
   }
 
   // 预置患者初始数据
+  // 用 app_settings 标记控制：首次启动插入种子并写入标记，之后不再回写
+  // 避免用户删除种子患者后，服务重启又被自动写回
   private async seedPatients(): Promise<void> {
     try {
+      const SEED_MARKER_KEY = 'seed_patients_v1';
+      const [marker] = await this.db
+        .select({ settingValue: appSettings.settingValue })
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+        .limit(1);
+      if (marker) {
+        return;
+      }
+
+      const seedPatientNos = ['MZ20261025018', 'MZ202610242199', 'MZ202610252200'];
+      const [existingSample] = await this.db
+        .select({ id: hisPatients.id })
+        .from(hisPatients)
+        .where(inArray(hisPatients.patientNo, seedPatientNos))
+        .limit(1);
+      if (existingSample) {
+        await this.db.insert(appSettings).values({
+          settingKey: SEED_MARKER_KEY,
+          settingValue: 'done',
+        }).catch(() => undefined);
+        this.logger.log('HIS 患者种子数据已存在，写入标记后跳过');
+        return;
+      }
+
       const seedList = [
-        {
-          patientNo: 'MZ20240112001',
-          name: '李仁杰',
-          gender: '男',
-          age: '15',
-          phone: '13900139001',
-          idCard: '110102200903202345',
-          address: '北京市朝阳区建国路88号',
-          department: '精神心理科',
-          diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
-          patientType: 'outpatient' as const,
-          status: 'active' as const,
-        },
         {
           patientNo: 'MZ20261025018',
           name: '雷琪媛',
@@ -5256,13 +5297,13 @@ export class HisService implements OnModuleInit {
           patientNo: 'MZ202610242199',
           name: '李仁杰',
           gender: '男',
-          age: '58',
+          age: '15',
           phone: '13900139003',
           idCard: '110101196803120012',
           address: '北京市西城区复兴门内大街1号',
-          department: '心内科',
-          diagnosis: '冠心病 不稳定型心绞痛；高血压3级',
-          patientType: 'inpatient' as const,
+          department: '精神心理科',
+          diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
+          patientType: 'outpatient' as const,
           status: 'active' as const,
         },
         {
@@ -5276,32 +5317,6 @@ export class HisService implements OnModuleInit {
           department: '精神心理科',
           diagnosis: '适应障碍；学习焦虑',
           patientType: 'outpatient' as const,
-          status: 'active' as const,
-        },
-        {
-          patientNo: 'ZY20261020001',
-          name: '张建国',
-          gender: '男',
-          age: '45',
-          phone: '13600136005',
-          idCard: '110102198108152345',
-          address: '北京市东城区东长安街1号',
-          department: '普通外科',
-          diagnosis: '急性阑尾炎；胆囊结石',
-          patientType: 'inpatient' as const,
-          status: 'active' as const,
-        },
-        {
-          patientNo: 'ZY20261020002',
-          name: '王丽华',
-          gender: '女',
-          age: '38',
-          phone: '13500135006',
-          idCard: '110103198805203456',
-          address: '北京市朝阳区光华路9号',
-          department: '妇产科',
-          diagnosis: '子宫肌瘤；卵巢囊肿',
-          patientType: 'inpatient' as const,
           status: 'active' as const,
         },
       ];
@@ -5326,6 +5341,10 @@ export class HisService implements OnModuleInit {
             },
           });
       }
+      await this.db.insert(appSettings).values({
+        settingKey: SEED_MARKER_KEY,
+        settingValue: 'done',
+      }).catch(() => undefined);
       this.logger.log(`HIS 患者数据已同步：${seedList.length} 人`);
     } catch (err) {
       this.logger.warn('HIS 患者数据同步失败，可能表结构不兼容，跳过: ' + (err as Error).message);

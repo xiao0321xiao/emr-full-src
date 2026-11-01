@@ -1,13 +1,23 @@
 // 检验/检查项目数据库（按科室分类组织）
 // 用于检查申请、检验申请时的项目搜索与选择
 
+import {
+  EXAM_CHUNK_LAB,
+  EXAM_CHUNK_IMAGING,
+  EXAM_CHUNK_RADLEX,
+  EXAM_CHUNK_DICOM,
+  EXAM_CHUNK_JLAC10,
+  EXAM_CHUNK_INTERNATIONAL,
+  EXAM_CHUNK_ACR,
+} from './exam-chunks-index';
+
 export interface ExamItem {
   id: string;
   name: string;            // 项目名称
   code: string;            // 项目编码
   category: string;        // 所属科室/分类：检验科/放射科/超声科/功能科/内镜中心/病理科/核医学科
-  type: 'lab' | 'imaging'; // 类型：检验/影像
-  price: number;           // 价格（元）
+  type: 'lab' | 'imaging' | 'function' | 'pathology' | 'nuclear' | 'endoscopy'; // 类型
+  price?: number;           // 价格（元）
   unit?: string;           // 单位（项/次/部位）
   specimen?: string;       // 标本类型（检验科项目用，如血清、血浆、全血、尿液、粪便等）
   description?: string;    // 项目描述
@@ -26741,6 +26751,13 @@ export const EXAM_ITEMS_EXPANSION_P4: ExamItem[] = [
 export const EXAM_ITEMS: ExamItem[] = [
   ...EXAM_ITEMS_EXPANSION,
   ...EXAM_ITEMS_EXPANSION_P4,
+  ...EXAM_CHUNK_LAB,
+  ...EXAM_CHUNK_IMAGING,
+  ...EXAM_CHUNK_RADLEX,
+  ...EXAM_CHUNK_DICOM,
+  ...EXAM_CHUNK_JLAC10,
+  ...EXAM_CHUNK_INTERNATIONAL,
+  ...EXAM_CHUNK_ACR,
   // ============================================================
   // 检验科（临床检验）
   // ============================================================

@@ -567,12 +567,7 @@ export default function ConsentAnesthesiaPage() {
                       }}
                     >
                       {surgery ? (
-                        <>
-                          <span className="text-sm text-slate-800 flex-1 truncate">{surgery}</span>
-                          {form.surgeryCode && (
-                            <span className="text-xs text-slate-400 flex-shrink-0">{form.surgeryCode}</span>
-                          )}
-                        </>
+                        <span className="text-sm text-slate-800 flex-1 truncate">{surgery}</span>
                       ) : (
                         <span className="text-sm text-slate-400 flex-1">点击选择手术</span>
                       )}

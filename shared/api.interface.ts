@@ -391,6 +391,13 @@ export interface TaskParticipantAssessmentsResponse {
 
 // ==== Clinic Records (门诊病历) ====
 
+export interface ClinicSpecialtyExamItem {
+  id: string;
+  category: string;
+  name: string;
+  result: string;
+}
+
 export interface ClinicPhysicalExam {
   consciousness: string[];
   consciousnessNotes?: string;
@@ -408,6 +415,7 @@ export interface ClinicPhysicalExam {
   behaviorNotes?: string;
   general: string;
   notes: string;
+  customSpecialtyExams?: ClinicSpecialtyExamItem[];
 }
 
 export interface ClinicDiagnosisItem {
@@ -603,7 +611,7 @@ export interface HisBed {
   ward?: string;
   roomNo?: string;
   bedType: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
   deptName?: string;
   patientName?: string;
   patientId?: string;
@@ -622,7 +630,7 @@ export interface HisCreateBedRequest {
   ward?: string;
   roomNo?: string;
   bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 }
 
 export interface HisUpdateBedRequest {
@@ -630,7 +638,7 @@ export interface HisUpdateBedRequest {
   ward?: string;
   roomNo?: string;
   bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
-  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  status?: 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
   deptId?: string;
 }
 
@@ -1629,6 +1637,7 @@ export interface CreateHisAdmissionRequestRequest {
   preliminaryDiagnosis?: string;
   clinicRecordId?: string;
   priority?: string;
+  bedId?: string;
 }
 
 export interface HisAdmissionRequestListResponse {

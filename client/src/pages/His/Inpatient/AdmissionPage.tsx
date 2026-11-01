@@ -55,8 +55,6 @@ import {
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
-import { Label } from '@client/src/components/ui/label';
-import { Switch } from '@client/src/components/ui/switch';
 import { getDiagnosisDisplayName, stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
@@ -175,6 +173,7 @@ export default function AdmissionPage() {
   // 性别编辑状态
   const [genderValue, setGenderValue] = useState<string>('');
   const [genderCustom, setGenderCustom] = useState<string>('');
+  const [patientAge, setPatientAge] = useState<string>('');
   const isGenderOther = genderValue === '其他';
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [nursingGrade, setNursingGrade] = useState('二级');
@@ -521,6 +520,7 @@ export default function AdmissionPage() {
 
   const handleSelectPatient = (record: ClinicRecord) => {
     setSelectedRecord(record);
+    setPatientAge(record.age || '');
     if (record.diagnoses && record.diagnoses.length > 0) {
       const diagText = record.diagnoses
         .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
@@ -645,7 +645,7 @@ export default function AdmissionPage() {
       recordNo: patient.id.startsWith('custom_') ? '自定义' : patient.id,
       patientName: patient.name,
       gender: '男',
-      age: '',
+        age: String(patient.age || ''),
       phone: '',
       department: patient.department || '',
       departments: patient.department ? [patient.department] : [],
@@ -679,6 +679,7 @@ export default function AdmissionPage() {
       updatedAt: new Date().toISOString(),
     };
     setSelectedRecord(pseudoRecord);
+    setPatientAge(String(patient.age || ''));
     if (patient.diagnosis) {
       setDiagnosis(normalizeDiagnosisToList(patient.diagnosis));
     }
@@ -795,6 +796,7 @@ export default function AdmissionPage() {
     };
 
     setSelectedRecord(pseudoRecord);
+    setPatientAge(String(cert.age) || '');
     setDiagnosis(normalizeDiagnosisToList(cert.diagnosis || ''));
     setAdmissionReason(cert.admissionReason || '');
     const g = cert.gender || '男';
@@ -1121,7 +1123,7 @@ export default function AdmissionPage() {
         gender: isGenderOther
           ? (genderCustom.trim() || '其他')
           : genderValue,
-        age: Number(selectedRecord.age) || 0,
+        age: Number(patientAge) || 0,
         phone: selectedRecord.phone,
         clinicRecordId: selectedRecord.id.startsWith('cert_')
           ? undefined
@@ -1226,21 +1228,7 @@ export default function AdmissionPage() {
               <TabsTrigger value="admission">入院登记</TabsTrigger>
             </TabsList>
           </Tabs>
-          {/* 盖章开关（显眼位置，点击打印前可直接设置） */}
-          <div className="flex items-center gap-2 pl-4 border-l border-slate-200">
-            <Label htmlFor="admission-stamp-header" className="text-sm font-medium text-slate-600 cursor-pointer select-none whitespace-nowrap">
-              加盖院章
-            </Label>
-            <Switch
-              id="admission-stamp-header"
-              checked={certStamped}
-              onCheckedChange={setCertStamped}
-              aria-label="加盖院章"
-            />
-            <span className={`text-xs ${certStamped ? 'text-green-600' : 'text-slate-400'}`}>
-              {certStamped ? '已盖章' : '未盖章'}
-            </span>
-          </div>
+
         </div>
       </div>
 
@@ -1619,11 +1607,12 @@ export default function AdmissionPage() {
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">年龄</label>
-                <input
+                <Input
                   type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700"
-                  value={selectedRecord?.age || ''}
-                  readOnly
+                  value={patientAge}
+                  onChange={(e) => setPatientAge(e.target.value)}
+                  placeholder="请输入年龄"
+                  className="text-sm"
                 />
               </div>
               <div>

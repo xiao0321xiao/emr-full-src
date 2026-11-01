@@ -290,6 +290,19 @@ export default function ClinicRecordsPage() {
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
 
+  const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
+    try {
+      const raw = localStorage.getItem('his_admission_certificates');
+      if (!raw) return 'pending';
+      const list = JSON.parse(raw) as Array<{ id: string; status?: string }>;
+      if (!Array.isArray(list)) return 'pending';
+      const found = list.find((c) => c.id === certId);
+      return found?.status === 'admitted' ? 'admitted' : 'pending';
+    } catch {
+      return 'pending';
+    }
+  };
+
   const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
   const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [editScaleKeys, setEditScaleKeys] = useState<string[]>([]);
@@ -3100,6 +3113,9 @@ export default function ClinicRecordsPage() {
                               </span>
                               <Badge variant={cert.condition === 'urgent' ? 'destructive' : 'secondary'} className="text-xs">
                                 {cert.condition === 'urgent' ? '紧急' : '普通'}
+                              </Badge>
+                              <Badge variant="secondary" className={`text-xs ${getCertAdmitStatus(cert.id) === 'admitted' ? 'bg-green-100 text-green-700 hover:bg-green-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-100'}`}>
+                                {getCertAdmitStatus(cert.id) === 'admitted' ? '已入院' : '未入院'}
                               </Badge>
                               {cert.isDaycare && (
                                 <Badge variant="outline" className="text-xs">日间</Badge>

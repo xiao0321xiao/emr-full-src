@@ -18,6 +18,7 @@ import type {
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
@@ -46,8 +47,13 @@ const getDiseaseName = (item: {
   episodeType?: string;
 }): string => {
   const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-  if (item.icd10) {
-    return `${base}（${item.icd10}）`;
+  let icd = item.icd10;
+  if (!icd) {
+    const fallback = lookupFallbackIcd(item.customName || item.displayName || getDiagnosisDisplayName(item.diseaseKey));
+    if (fallback) icd = fallback;
+  }
+  if (icd) {
+    return `${base}（ICD-10: ${icd}）`;
   }
   return base;
 };
@@ -206,6 +212,7 @@ function buildPrintHtml(
                   const name = getDiseaseName({
                     diseaseKey: item.diseaseKey,
                     displayName: item.displayName,
+                    icd10: item.icd10,
                   });
                   return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${name}${item.isSuspected ? '？' : ''}</span></div>`;
                 })
@@ -580,20 +587,47 @@ function buildPrintHtml(
 
   const vitalSigns = physExam?.general?.trim()
     ? `一般状况：${physExam.general.trim()}`
-      : '';
+    : '';
 
-  const physicalExamHtml = `<div class="section">
+  const specialtyExamItems = (physExam?.customSpecialtyExams ?? [])
+    .filter((e) => e.name);
+  const specialtyExamHtml = specialtyExamItems.length > 0
+    ? specialtyExamItems
+      .map((item) => `
+        <div class="neuro-item">
+          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
+        </div>`)
+      .join('')
+    : '';
+
+  const hasPhysicalExamContent =
+    !!vitalSigns
+    || neuroPsychHtmlItems.length > 0
+    || specialtyExamItems.length > 0
+    || !!physExam?.notes?.trim();
+
+  const physicalExamHtml = hasPhysicalExamContent
+    ? `<div class="section">
     <div class="section-label">体 格 检 查：</div>
     <div class="section-body indent-text">
       ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
-      <div class="neuro-section">神经精神检查：</div>
-      <div class="neuro-list">${neuroPsychHtml}</div>
+      ${neuroPsychHtmlItems.length > 0
+        ? `<div class="neuro-section">神经精神检查：</div>
+        <div class="neuro-list">${neuroPsychHtml}</div>`
+        : ''
+      }
+      ${specialtyExamHtml
+        ? `<div class="neuro-section">专科检查：</div>
+        <div class="neuro-list">${specialtyExamHtml}</div>`
+        : ''
+      }
       ${physExam?.notes?.trim()
         ? `<div class="total-notes">补充说明：${physExam.notes.trim()}</div>`
         : ''
       }
     </div>
-  </div>`;
+  </div>`
+    : '';
 
   // 医生签名（支持多医生 MDT）——右对齐，三列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
   const doctorNames = (record.doctorName || '')
