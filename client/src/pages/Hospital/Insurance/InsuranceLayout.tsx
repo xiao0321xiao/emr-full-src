@@ -50,6 +50,7 @@ const menuItems: MenuItem[] = [
   },
   { key: 'report', label: '统计报表', icon: <BarChart3 size={18} />, path: '/hospital/insurance/report' },
   { key: 'policy', label: '政策管理', icon: <FileText size={18} />, path: '/hospital/insurance/policy' },
+  { key: 'docs', label: '医保文书', icon: <FileText size={18} />, path: '/hospital/insurance/docs' },
 ];
 
 export default function InsuranceLayout() {
