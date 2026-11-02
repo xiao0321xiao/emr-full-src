@@ -39,6 +39,7 @@ import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
@@ -148,6 +149,8 @@ function formatDiagnosisString(items: DiagnosisOption[]): string {
 }
 
 export default function ConsentAnesthesiaPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
   const initialState: AnesthesiaData = {
     selectedPatientId: '',
     patientName: '',
@@ -310,7 +313,7 @@ export default function ConsentAnesthesiaPage() {
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
+              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
            </div>
          </div>
          <div class="print-title">麻醉知情同意书</div>
@@ -435,7 +438,7 @@ export default function ConsentAnesthesiaPage() {
              />
              <div>
                 <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                  奶龙国第一人民医院
+                  {hospitalName}
                 </div>
               </div>
             </div>
@@ -850,7 +853,7 @@ export default function ConsentAnesthesiaPage() {
             />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
-                奶龙国第一人民医院
+                {hospitalName}
               </div>
             </div>
           </div>

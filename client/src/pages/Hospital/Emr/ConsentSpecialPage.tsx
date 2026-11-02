@@ -36,6 +36,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -167,6 +168,8 @@ interface SpecialData {
 }
 
 export default function ConsentSpecialPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
   const initialState: SpecialData = {
     selectedPatientId: '',
     patientName: '',
@@ -325,7 +328,7 @@ export default function ConsentSpecialPage() {
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
+              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
            </div>
          </div>
          <div class="print-title">特殊检查/治疗知情同意书</div>
@@ -459,7 +462,7 @@ export default function ConsentSpecialPage() {
              />
              <div>
                   <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                    奶龙国第一人民医院
+                    {hospitalName}
                   </div>
               </div>
             </div>
@@ -928,7 +931,7 @@ export default function ConsentSpecialPage() {
             />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
-                奶龙国第一人民医院
+                {hospitalName}
               </div>
             </div>
           </div>

@@ -1,0 +1,595 @@
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import { Pill, Save, Printer, Send, Image as ImageIcon } from 'lucide-react';
+import { Card, CardContent } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import SignatureSelect from '@client/src/components/SignatureSelect';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+
+const STORAGE_KEY = 'consent_narcotics_data';
+
+interface NarcoticsData {
+  selectedPatientId: string;
+  patientName: string;
+  idCardNo: string;
+  patientNo: string;
+  patientSignature: string;
+  guardianName: string;
+  guardianRelation: string;
+  doctorName: string;
+  doctorSigned: boolean;
+  signDate: string;
+}
+
+const formatDate = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const splitDate = (dateStr: string) => {
+  if (!dateStr) return { year: '____', month: '__', day: '__' };
+  const parts = dateStr.split('-');
+  return {
+    year: parts[0] || '____',
+    month: parts[1] || '__',
+    day: parts[2] || '__',
+  };
+};
+
+const CLAUSES = [
+  '本人已知悉麻精药品具有特殊属性，应严格按照医师处方/医嘱使用，不得擅自调整用药剂量；使用过程中可能产生耐受、身体依赖和成瘾等风险，需按医嘱定期复诊。',
+  '本人已知悉麻精药品不得套开。',
+  '本人已知悉麻精药品应妥善保管，防止遗失、误用或被他人获取。',
+  '本人已知悉过期、未使用的麻精药品以及使用后的废贴、空安瓿等，须交回医疗机构，不得自行处理。',
+  '本人已知悉麻精药品仅限本人治疗使用，如将麻精药品转让、赠予、转售或者以其他方式提供给他人使用，涉嫌毒品犯罪，将依法承担严重法律后果。',
+  '未成年人开具麻精药品处方，必须取得监护人书面知情同意。',
+];
+
+const COMMITMENT_TEXT =
+  '本人已认真阅读并完全理解以上全部内容，清楚知晓麻精药品院外使用的相关规定、安全风险及法律责任，承诺严格遵守各项要求，自愿承担因违规行为产生的一切后果。';
+
+export default function ConsentNarcoticsPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
+  const initialState: NarcoticsData = {
+    selectedPatientId: '',
+    patientName: '',
+    idCardNo: '',
+    patientNo: '',
+    patientSignature: '',
+    guardianName: '',
+    guardianRelation: '',
+    doctorName: '乐可',
+    doctorSigned: false,
+    signDate: formatDate(new Date()),
+  };
+
+  const [form, setForm] = useState<NarcoticsData>(() => {
+    if (typeof window === 'undefined') return initialState;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        return { ...initialState, ...JSON.parse(saved) };
+      }
+    } catch {
+      // ignore
+    }
+    return initialState;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+    } catch {
+      // ignore
+    }
+  }, [form]);
+
+  const updateField = <K extends keyof NarcoticsData>(
+    key: K,
+    value: NarcoticsData[K]
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setForm((prev) => ({
+        ...prev,
+        selectedPatientId: '',
+        patientName: '',
+        idCardNo: '',
+        patientNo: '',
+      }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      selectedPatientId: patient.id,
+      patientName: patient.name,
+      idCardNo: patient.idCard || '',
+      patientNo: patient.patientNo || '',
+    }));
+  };
+
+  const handleExportImage = () => {
+    const node = document.querySelector(
+      '[data-print-content], .consent-content, .print-content'
+    );
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          exportA4PagedImages(node as HTMLElement, {
+            fileName: '麻精药品院外使用知情同意书',
+          }).catch(() => {});
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handlePrint = () => {
+    const title = '麻醉药品和精神药品院外使用知情同意书';
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    const signParts = splitDate(form.signDate);
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html><head><meta charset="utf-8">
+      <title>${title}</title>
+      <style>
+        @page { size: A4 portrait; margin: 15mm; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; }
+        .print-header { text-align: center; margin-bottom: 20px; }
+        .print-emblem { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; margin: 0 auto 6px; display: block; }
+        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
+        .print-hospital-en { font-size: 12px; letter-spacing: 1px; color: #555; margin-top: 2px; }
+        .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 2px; text-align: center; }
+        .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
+        .info-item { display: flex; align-items: baseline; flex: 1; }
+        .info-label { white-space: nowrap; }
+        .info-line { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-width: 100px; height: 22px; display: inline-block; }
+        .info-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-width: 100px; height: 22px; display: inline-block; line-height: 22px; text-indent: 4px; }
+        .clauses { margin: 16px 0; }
+        .clause-item { margin-bottom: 8px; text-indent: 0; line-height: 2; }
+        .commitment { margin: 16px 0; text-indent: 2em; line-height: 2; }
+        .signature-block { margin-top: 30px; }
+        .signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
+        .signature-col { flex: 1; display: flex; align-items: baseline; }
+        .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; margin-left: 6px; }
+        .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
+        .date-parts { white-space: nowrap; display: inline-flex; align-items: center; }
+        .date-parts .date-line { display: inline-block; border-bottom: 1px solid #000; text-align: center; }
+      </style></head><body>
+       <div class="print-header">
+         <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
+         <div class="print-hospital-name">${hospitalName}</div>
+         <div class="print-hospital-en">${hospitalEnName}</div>
+         <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
+       </div>
+
+       <div class="info-row">
+         <div class="info-item">
+           <span class="info-label">患者姓名：</span>
+           <span class="info-value">${form.patientName || ''}</span>
+         </div>
+         <div class="info-item">
+           <span class="info-label">身份证号：</span>
+           <span class="info-value">${form.idCardNo || ''}</span>
+         </div>
+       </div>
+       <div class="info-row">
+         <div class="info-item">
+           <span class="info-label">专用病历编号（门诊号）：</span>
+           <span class="info-value">${form.patientNo || ''}</span>
+         </div>
+       </div>
+
+       <div class="clauses">
+         ${CLAUSES.map(
+           (c, i) =>
+             `<div class="clause-item">${i + 1}.${c}</div>`
+         ).join('')}
+       </div>
+
+       <div class="commitment">${COMMITMENT_TEXT}</div>
+
+       <div class="signature-block">
+         <div class="signature-row">
+           <div class="signature-col">
+             <span class="signature-label">患者签名：</span>
+             <span class="signature-line"></span>
+           </div>
+           <div class="signature-col">
+             <span class="signature-label">日期：</span>
+             <span class="signature-line">
+               <span style="position:absolute;bottom:2px;left:4px;">
+                 ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
+               </span>
+             </span>
+           </div>
+         </div>
+         <div class="signature-row">
+           <div class="signature-col">
+             <span class="signature-label">监护人/代办人（如适用）：</span>
+             <span class="signature-line">${form.guardianName || ''}</span>
+           </div>
+         </div>
+         <div class="signature-row">
+           <div class="signature-col">
+             <span class="signature-label">与患者关系：</span>
+             <span class="signature-line">${form.guardianRelation || ''}</span>
+           </div>
+           <div class="signature-col">
+             <span class="signature-label">日期：</span>
+             <span class="signature-line">
+               <span style="position:absolute;bottom:2px;left:4px;">
+                 ${form.guardianName ? `${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日` : '____年__月__日'}
+               </span>
+             </span>
+           </div>
+         </div>
+         <div class="signature-row">
+           <div class="signature-col">
+             <span class="signature-label">经治医师签名：</span>
+             <span class="signature-line">
+               ${form.doctorSigned
+                 ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />`
+                 : ''}
+             </span>
+           </div>
+           <div class="signature-col">
+             <span class="signature-label">日期：</span>
+             <span class="signature-line">
+               <span style="position:absolute;bottom:2px;left:4px;">
+                 ${form.doctorSigned
+                   ? `${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日`
+                   : '____年__月__日'}
+               </span>
+             </span>
+           </div>
+         </div>
+       </div>
+
+      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
+      </body></html>
+    `);
+    printWindow.document.close();
+  };
+
+  const handleSave = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      toast.success('知情同意书已保存至本地');
+    } catch {
+      toast.error('保存失败');
+    }
+  };
+
+  const handleSubmit = () => {
+    toast.success('知情同意书已签发');
+  };
+
+  const handleDoctorSelect = (person: {
+    id: string;
+    name: string;
+    title: string;
+    department: string;
+  }) => {
+    setForm((prev) => ({
+      ...prev,
+      doctorName: person.name,
+      doctorSigned: true,
+    }));
+  };
+
+  const signParts = splitDate(form.signDate);
+
+  return (
+    <div className="consent-narcotics-page space-y-4 pb-8">
+      {/* 顶栏 */}
+      <div className="flex items-center justify-between print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Pill className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">
+              麻精药品院外使用知情同意书
+            </h2>
+            <p className="text-sm text-slate-500">
+              患者：{form.patientName || '未选择'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
+            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+          </div>
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />
+            打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
+          </Button>
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" />
+            保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" />
+            签发
+          </Button>
+        </div>
+      </div>
+
+      {/* 患者选择栏 */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={form.selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
+      </div>
+
+      {/* 打印内容区 */}
+      <div className="max-w-4xl mx-auto" data-print-content>
+        <Card className="border-slate-200 overflow-hidden">
+          <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+            {/* 表头区 */}
+            <div className="text-center mb-5">
+              <Image
+                src={nailongEmblem}
+                alt="医院院徽"
+                className="mx-auto rounded-full object-cover mb-2"
+                style={{ height: '52px', width: '52px' }}
+              />
+              <div
+                className="font-bold text-slate-800 tracking-wide"
+                style={{ fontSize: '26px' }}
+              >
+                {hospitalName}
+              </div>
+              <div
+                className="text-slate-500 mt-1"
+                style={{ fontSize: '12px', letterSpacing: '1px' }}
+              >
+                {hospitalEnName}
+              </div>
+              <div
+                className="font-bold text-slate-800"
+                style={{ fontSize: '22px', margin: '20px 0' }}
+              >
+                麻醉药品和精神药品院外使用知情同意书
+              </div>
+            </div>
+
+            {/* 患者信息行 */}
+            <div className="mb-4" style={{ fontSize: '14px', lineHeight: 2 }}>
+              <div className="flex justify-between gap-6">
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">患者姓名：</span>
+                  <Input
+                    value={form.patientName}
+                    onChange={(e) =>
+                      updateField('patientName', e.target.value)
+                    }
+                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 font-simsun"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
+                </div>
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">身份证号：</span>
+                  <Input
+                    value={form.idCardNo}
+                    onChange={(e) =>
+                      updateField('idCardNo', e.target.value)
+                    }
+                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-baseline mt-2">
+                <span className="whitespace-nowrap">
+                  专用病历编号（门诊号）：
+                </span>
+                <Input
+                  value={form.patientNo}
+                  onChange={(e) => updateField('patientNo', e.target.value)}
+                  className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 max-w-[280px]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+              </div>
+            </div>
+
+            {/* 条款区 */}
+            <div
+              className="mb-4"
+              style={{
+                fontSize: '14px',
+                lineHeight: 2,
+                breakInside: 'avoid',
+                pageBreakInside: 'avoid',
+              }}
+            >
+              {CLAUSES.map((clause, i) => (
+                <div key={i} className="mb-1">
+                  {i + 1}.{clause}
+                </div>
+              ))}
+            </div>
+
+            {/* 承诺段 */}
+            <div
+              className="mb-6"
+              style={{
+                fontSize: '14px',
+                lineHeight: 2,
+                textIndent: '2em',
+                breakInside: 'avoid',
+                pageBreakInside: 'avoid',
+              }}
+            >
+              {COMMITMENT_TEXT}
+            </div>
+
+            {/* 签名区 */}
+            <div
+              className="pt-4"
+              style={{
+                fontSize: '14px',
+                lineHeight: 2,
+                breakInside: 'avoid',
+                pageBreakInside: 'avoid',
+              }}
+            >
+              {/* 第一行：患者签名 + 日期 */}
+              <div className="flex justify-between gap-6 mb-3">
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">患者签名：</span>
+                  <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block" />
+                </div>
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">日期：</span>
+                  <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block relative">
+                    <span className="absolute bottom-0 left-1 text-xs">
+                      {signParts.year}年{signParts.month}月{signParts.day}日
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              {/* 第二行：监护人/代办人 */}
+              <div className="flex items-baseline mb-3">
+                <span className="whitespace-nowrap">监护人/代办人（如适用）：</span>
+                <Input
+                  value={form.guardianName}
+                  onChange={(e) =>
+                    updateField('guardianName', e.target.value)
+                  }
+                  className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 max-w-[280px]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  placeholder=""
+                />
+              </div>
+
+              {/* 第三行：与患者关系 + 日期 */}
+              <div className="flex justify-between gap-6 mb-3">
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">与患者关系：</span>
+                  <Input
+                    value={form.guardianRelation}
+                    onChange={(e) =>
+                      updateField('guardianRelation', e.target.value)
+                    }
+                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 max-w-[200px]"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    placeholder=""
+                  />
+                </div>
+                <div className="flex items-baseline flex-1">
+                  <span className="whitespace-nowrap">日期：</span>
+                  <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block relative">
+                    <span className="absolute bottom-0 left-1 text-xs">
+                      ____年__月__日
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              {/* 第四行：经治医师签名 + 日期 */}
+              <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
+                <SignatureSelect
+                  role="doctor"
+                  value={form.doctorName}
+                  editable
+                  variant="text"
+                  onSelect={handleDoctorSelect}
+                  onRevoke={() => updateField('doctorSigned', false)}
+                  label="经治医师签名"
+                  width={140}
+                />
+                <div className="text-right">
+                  <div className="text-xs text-slate-500">
+                    日期：{form.signDate}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <style>{`
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .consent-narcotics-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: 1px solid #e2e8f0 !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] section,
+          [data-print-content] .mb-4,
+          [data-print-content] .mb-5,
+          [data-print-content] .mb-6 {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          [data-print-content] input {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: #1a202c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          [data-print-content] .border-b {
+            border-bottom: 1px solid #94a3b8 !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 15mm;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}

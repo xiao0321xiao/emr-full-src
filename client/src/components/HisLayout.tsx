@@ -121,6 +121,8 @@ function filterMenuByRole(items: MenuItem[], role: string): MenuItem[] {
     .filter((item): item is MenuItem => item !== null);
 }
 
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+
 const DEFAULT_CAMPUSES = [
   { id: 'main', name: '中心院区' },
   { id: 'east', name: '东院（肿瘤医院）' },
@@ -391,6 +393,8 @@ export default function HisLayout() {
   }, [location.pathname, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
+  const { campusId, setCampusId, hospitalName, campusOptions } = useHospitalName();
+  const [settingsCampusId, setSettingsCampusId] = useState(campusId);
 
   // 添加新医生弹窗
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
@@ -443,6 +447,7 @@ export default function HisLayout() {
 
   const openSettings = () => {
     setSelectedDoctorName(dutyDoctor.name);
+    setSettingsCampusId(campusId);
     setSettingsOpen(true);
   };
 
@@ -461,7 +466,9 @@ export default function HisLayout() {
         // ignore
       }
     }
+    setCampusId(settingsCampusId);
     setSettingsOpen(false);
+    toast.success('设置已保存');
   };
 
   const handleAddDoctor = () => {
@@ -508,7 +515,7 @@ export default function HisLayout() {
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
           <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 mr-2 rounded-full object-cover" />
-          <span className="font-bold text-base leading-tight">奶龙国第一人民医院<br />HIS 系统</span>
+          <span className="font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {visibleMenuItems.map((item) => (
@@ -590,7 +597,7 @@ export default function HisLayout() {
           </div>
           <div className="ml-4 text-sm text-slate-400">|</div>
           <span className="ml-4 text-sm text-slate-500">
-            当前位置：奶龙国第一人民医院 HIS 系统
+            当前位置：{hospitalName} HIS 系统
           </span>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
             <div className="flex items-center gap-2">
@@ -637,9 +644,27 @@ export default function HisLayout() {
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>值班医生设置</DialogTitle>
+            <DialogTitle>系统设置</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">院区显示</label>
+              <Select value={settingsCampusId} onValueChange={setSettingsCampusId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择院区" />
+                </SelectTrigger>
+                <SelectContent>
+                  {campusOptions.map((c) => (
+                    <SelectItem key={c.id || 'none'} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-slate-400">选择后，文书表头、打印件及系统名称将显示对应院区；选择"不显示院区"则仅显示医院名。</p>
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+              <p className="text-sm font-medium text-slate-700 mb-3">值班医生</p>
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">选择医生</label>
               <Select value={selectedDoctorName} onValueChange={setSelectedDoctorName}>
@@ -678,6 +703,7 @@ export default function HisLayout() {
               <Plus className="w-4 h-4 mr-2" />
               添加新医生
             </Button>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSettingsOpen(false)}>

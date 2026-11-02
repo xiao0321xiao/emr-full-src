@@ -41,6 +41,7 @@ import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -132,6 +133,8 @@ function formatDiagnosisString(items: DiagnosisOption[]): string {
 }
 
 export default function ConsentSurgeryPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [patientName, setPatientName] = useState('');
   const [patientGender, setPatientGender] = useState<string>('');
@@ -381,7 +384,7 @@ export default function ConsentSurgeryPage() {
        <div class="print-header">
          <div class="print-header-row">
            <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-           <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
+           <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
          </div>
          <div class="print-title">手术知情同意书</div>
         <div class="print-divider"></div>
@@ -641,7 +644,7 @@ export default function ConsentSurgeryPage() {
             />
             <div>
               <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 {hospitalName}
                </div>
              </div>
            </div>
@@ -670,7 +673,7 @@ export default function ConsentSurgeryPage() {
                    />
                    <div className="text-left">
                       <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                        奶龙国第一人民医院
+                        {hospitalName}
                       </div>
                     </div>
                   </div>
@@ -1134,7 +1137,7 @@ export default function ConsentSurgeryPage() {
             />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
-                奶龙国第一人民医院
+                {hospitalName}
               </div>
             </div>
           </div>

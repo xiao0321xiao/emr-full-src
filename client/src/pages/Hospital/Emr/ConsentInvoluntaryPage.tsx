@@ -39,6 +39,7 @@ import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -83,6 +84,7 @@ function formatDiagnosisStr(items: DiagnosisOption[]): string {
 
 export default function ConsentInvoluntaryPage() {
   const navigate = useNavigate();
+  const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [patientName, setPatientName] = useState('');
@@ -259,7 +261,7 @@ export default function ConsentInvoluntaryPage() {
            <div style="display:inline-flex;align-items:center;gap:12px;">
              <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
              <div style="text-align:left;">
-                <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
+                <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">${hospitalName}</div>
 
              </div>
            </div>
@@ -395,7 +397,7 @@ export default function ConsentInvoluntaryPage() {
             />
             <div>
               <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 {hospitalName}
                </div>
              </div>
            </div>
@@ -416,8 +418,8 @@ export default function ConsentInvoluntaryPage() {
                  />
                  <div className="text-left">
                     <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                      奶龙国第一人民医院
-                    </div>
+                      {hospitalName}
+                     </div>
 
                  </div>
                </div>

@@ -93,6 +93,7 @@ const menuItems: MenuItem[] = [
       { key: 'cn-selfpay', label: '自费项目同意书', path: '/hospital/emr/consent/self-pay' },
       { key: 'cn-critical', label: '病危/病重通知书', path: '/hospital/emr/consent/critical' },
       { key: 'cn-involuntary', label: '精神卫生法第三十条第二款 非自愿住院通知书', path: '/hospital/emr/consent/involuntary' },
+      { key: 'cn-narcotics', label: '麻精药品院外使用知情同意书', path: '/hospital/emr/consent/narcotics' },
     ],
   },
   {
