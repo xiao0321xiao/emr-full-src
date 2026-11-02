@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -219,7 +220,7 @@ export default function ConsentSelfPayPage() {
           <div>年龄：${form.patientAge}岁</div>
           <div>科室：${form.department}</div>
           <div>床号：${form.bedNo}</div>
-          <div>住院号：${form.patientNo}</div>
+          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
         </div>
       </div>
       <div class="section-title">自费项目明细</div>

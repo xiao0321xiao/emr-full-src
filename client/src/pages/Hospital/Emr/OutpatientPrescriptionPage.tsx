@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import {
   useQuery,
   useMutation,
@@ -426,7 +427,7 @@ export default function OutpatientPrescriptionPage() {
           </div>
           <div className="flex-1 overflow-y-auto">
             {isLoading && (
-              <div className="p-4 text-center text-sm text-slate-400">加载中...</div>
+              <ListLoader />
             )}
             {!isLoading && items.length === 0 && (
               <div className="p-6 text-center text-sm text-slate-400">

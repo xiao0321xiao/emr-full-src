@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { FileText, Search, Clock, UserRound, Monitor, Download, Trash2, Server, Cpu, HardDrive, Users, Activity, Database, Timer } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -357,7 +358,7 @@ export default function OperationLogPage() {
             </DialogTitle>
           </DialogHeader>
           {metricsLoading ? (
-            <div className="py-8 text-center text-slate-400 text-sm">加载中...</div>
+            <ListLoader />
           ) : metrics ? (
             <div className="grid grid-cols-2 gap-3 py-2">
               <div className="p-3 bg-slate-50 rounded-lg">

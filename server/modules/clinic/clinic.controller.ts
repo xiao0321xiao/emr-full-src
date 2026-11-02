@@ -28,6 +28,7 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  PatientSearchResponse,
 } from '@shared/api.interface';
 
 class CreateClinicRecordDto implements CreateClinicRecordRequest {
@@ -373,5 +374,26 @@ export class ClinicController {
   ): Promise<BatchDeleteClinicRecordsResponse> {
     const { userId } = req.userContext;
     return this.clinicService.batchDelete(dto.ids, userId);
+  }
+}
+
+@Controller('api/clinic/patients')
+export class ClinicPatientsController {
+  constructor(private readonly clinicService: ClinicService) {}
+
+  @NeedLogin()
+  @Get('search')
+  async search(
+    @Req() req: Request,
+    @Query('keyword') keyword: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<PatientSearchResponse> {
+    const { userId } = req.userContext;
+    return this.clinicService.searchPatients(userId, {
+      keyword: keyword ?? '',
+      page: parseInt(page, 10),
+      pageSize: parseInt(pageSize, 10),
+    });
   }
 }

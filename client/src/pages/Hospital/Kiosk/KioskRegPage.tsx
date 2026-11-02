@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -301,7 +302,10 @@ export default function KioskRegPage() {
             <h2 className="text-lg font-bold text-slate-800 mb-1">请选择科室</h2>
             <p className="text-sm text-slate-500 mb-4">点击选择您要挂号的科室</p>
             {loadingDepts ? (
-              <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+              <div className="text-center py-10 text-slate-400 text-sm flex items-center justify-center gap-2">
+                <Spinner className="w-5 h-5" />
+                加载中...
+              </div>
             ) : departments.length === 0 ? (
               <div className="text-center py-10 text-slate-400 text-sm">暂无科室数据</div>
             ) : (
@@ -332,7 +336,10 @@ export default function KioskRegPage() {
               当前科室：<span className="text-blue-600 font-medium">{selectedDept?.name}</span>
             </p>
             {loadingDoctors ? (
-              <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+              <div className="text-center py-10 text-slate-400 text-sm flex items-center justify-center gap-2">
+                <Spinner className="w-5 h-5" />
+                加载中...
+              </div>
             ) : doctors.length === 0 ? (
               <div className="text-center py-10 text-slate-400 text-sm">该科室暂无医生</div>
             ) : (

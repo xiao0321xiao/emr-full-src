@@ -1172,6 +1172,14 @@ export const clinicRecords = pgTable("clinic_records", {
   address: varchar("address", { length: 500 }),
   signatureHidden: text("signature_hidden").array().notNull().default([]),
   education: varchar("education", { length: 100 }),
+  /**
+   * @type { key: string, content: string, impressionType: string }[]
+   */
+  preliminaryImpressions: jsonb("preliminary_impressions").default('[]'),
+  /**
+   * @type { name: string, category: string, details?: string }[]
+   */
+  auxiliaryExamSpecialtyExams: jsonb("auxiliary_exam_specialty_exams").default('[]'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   FileText,
@@ -453,7 +454,7 @@ export default function RecordHomePage() {
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
           {loadingRecord && (
             <Card className="p-8">
-              <div className="text-center text-slate-400">加载中...</div>
+              <ListLoader />
             </Card>
           )}
 

@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
-import { clinicRecords, hisPatients } from '@server/database/schema';
+import { clinicRecords, hisPatients, hisExaminationRequests } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -9,6 +9,8 @@ import type {
   ClinicRecordListParams,
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsResponse,
+  ClinicSpecialtyExamItem,
+  PatientSearchResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -25,6 +27,16 @@ export class ClinicService {
       await this.db.execute(sql`
         ALTER TABLE clinic_records
         ADD COLUMN IF NOT EXISTS preliminary_impressions jsonb DEFAULT '[]'::jsonb
+      `);
+    } catch (err) {
+      // 列已存在或权限不足时静默跳过，不影响启动
+    }
+
+    // 幂等加列：auxiliary_exam_specialty_exams jsonb（专科检查项目）
+    try {
+      await this.db.execute(sql`
+        ALTER TABLE clinic_records
+        ADD COLUMN IF NOT EXISTS auxiliary_exam_specialty_exams jsonb DEFAULT '[]'::jsonb
       `);
     } catch (err) {
       // 列已存在或权限不足时静默跳过，不影响启动
@@ -477,54 +489,71 @@ export class ClinicService {
     const doctorName = this.truncateVarchar(dto.doctorName, 200);
     const preliminaryImpressionsJson = JSON.stringify(dto.preliminaryImpressions ?? []);
 
-    const [result] = await this.db
-      .insert(clinicRecords)
-      .values({
-        recordNo: dto.recordNo,
-        patientName,
-        gender,
-        age,
-        phone,
-        visitMethod,
-        cooperation,
-        occupation,
-        education,
-        ethnicity,
-        nativePlace,
-        address,
-        department,
-        visitDate,
-        chiefComplaint: dto.chiefComplaint ?? '',
-        presentIllness: dto.presentIllness ?? '',
-        pastHistory: dto.pastHistory ?? '',
-        personalHistory: dto.personalHistory ?? '',
-        familyHistory: dto.familyHistory ?? '',
-        physicalExam: JSON.stringify(dto.physicalExam ?? {}),
-        auxiliaryExam: dto.auxiliaryExam ?? '',
-        auxiliaryExamSpecialtyExams: JSON.stringify(dto.auxiliaryExamSpecialtyExams ?? []),
-        diagnoses: JSON.stringify(dto.diagnoses ?? []),
-        treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
-        nonDrugTreatment: dto.nonDrugTreatment ?? '',
-        healthEducation: dto.healthEducation ?? '',
-        prescriptions: JSON.stringify(dto.prescriptions ?? []),
-        doctorName,
-        signatureHidden: dto.signatureHidden ?? [],
-        userId,
-      } as typeof clinicRecords.$inferInsert)
-      .returning({ id: clinicRecords.id });
+    const recordId = await this.db.transaction(async (tx) => {
+      const [result] = await tx
+        .insert(clinicRecords)
+        .values({
+          recordNo: dto.recordNo,
+          patientName,
+          gender,
+          age,
+          phone,
+          visitMethod,
+          cooperation,
+          occupation,
+          education,
+          ethnicity,
+          nativePlace,
+          address,
+          department,
+          visitDate,
+          chiefComplaint: dto.chiefComplaint ?? '',
+          presentIllness: dto.presentIllness ?? '',
+          pastHistory: dto.pastHistory ?? '',
+          personalHistory: dto.personalHistory ?? '',
+          familyHistory: dto.familyHistory ?? '',
+          physicalExam: JSON.stringify(dto.physicalExam ?? {}),
+          auxiliaryExam: dto.auxiliaryExam ?? '',
+          auxiliaryExamSpecialtyExams: JSON.stringify(dto.auxiliaryExamSpecialtyExams ?? []),
+          diagnoses: JSON.stringify(dto.diagnoses ?? []),
+          treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
+          nonDrugTreatment: dto.nonDrugTreatment ?? '',
+          healthEducation: dto.healthEducation ?? '',
+          prescriptions: JSON.stringify(dto.prescriptions ?? []),
+          doctorName,
+          signatureHidden: dto.signatureHidden ?? [],
+          userId,
+        } as typeof clinicRecords.$inferInsert)
+        .returning({ id: clinicRecords.id });
 
-    // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
-    try {
-      await this.db.execute(sql`
-        UPDATE clinic_records
-        SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb
-        WHERE id = ${result.id}::uuid
-      `);
-    } catch {
-      // 列不存在时静默忽略
-    }
+      // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
+      try {
+        await tx.execute(sql`
+          UPDATE clinic_records
+          SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb
+          WHERE id = ${result.id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
 
-    return { id: result.id };
+      // 自动生成检查申请单
+      const specialtyExams = dto.auxiliaryExamSpecialtyExams ?? [];
+      if (specialtyExams.length > 0) {
+        await this.insertExamRequests(tx, {
+          clinicRecordId: result.id,
+          exams: specialtyExams,
+          patientName,
+          department,
+          orderingDoctor: doctorName,
+          clinicalIndication: dto.chiefComplaint ?? '',
+        });
+      }
+
+      return result.id;
+    });
+
+    return { id: recordId };
   }
 
   async getById(id: string): Promise<ClinicRecord> {
@@ -603,36 +632,71 @@ export class ClinicService {
     const hasPatch = Object.keys(patch).length > 0;
     const hasPrelim = preliminaryImpressionsJson !== null;
 
-    if (hasPatch) {
-      patch.updatedAt = new Date();
-      patch.updatedBy = userId;
-      await this.db
-        .update(clinicRecords)
-        .set(patch as typeof clinicRecords.$inferInsert)
-        .where(and(eq(clinicRecords.id, id), or(
-          sql`(${clinicRecords.userId}).user_id = ${userId}`,
-          sql`(${clinicRecords.userId}).user_id IS NULL`,
-          sql`(${clinicRecords.userId}).user_id = ''`,
-          sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
-          sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-          sql`(${clinicRecords.createdBy}).user_id = ''`,
-        )));
-    }
-
-    if (hasPrelim) {
-      try {
-        await this.db.execute(sql`
-          UPDATE clinic_records
-          SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb,
-              _updated_at = CURRENT_TIMESTAMP
-          WHERE id = ${id}::uuid
-        `);
-      } catch {
-        // 列不存在时静默忽略
+    await this.db.transaction(async (tx) => {
+      if (hasPatch) {
+        patch.updatedAt = new Date();
+        patch.updatedBy = userId;
+        await tx
+          .update(clinicRecords)
+          .set(patch as typeof clinicRecords.$inferInsert)
+          .where(and(eq(clinicRecords.id, id), or(
+            sql`(${clinicRecords.userId}).user_id = ${userId}`,
+            sql`(${clinicRecords.userId}).user_id IS NULL`,
+            sql`(${clinicRecords.userId}).user_id = ''`,
+            sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+            sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+            sql`(${clinicRecords.createdBy}).user_id = ''`,
+          )));
       }
-    }
 
-    if (!hasPatch && !hasPrelim) return;
+      if (hasPrelim) {
+        try {
+          await tx.execute(sql`
+            UPDATE clinic_records
+            SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb,
+                _updated_at = CURRENT_TIMESTAMP
+            WHERE id = ${id}::uuid
+          `);
+        } catch {
+          // 列不存在时静默忽略
+        }
+      }
+
+      // 同步更新检查申请单（仅当 auxiliaryExamSpecialtyExams 有变化时）
+      if (dto.auxiliaryExamSpecialtyExams !== undefined) {
+        // 删除 pending 状态的申请单（已有结果的保留）
+        await tx.delete(hisExaminationRequests).where(and(
+          eq(hisExaminationRequests.clinicRecordId, id),
+          eq(hisExaminationRequests.status, 'pending'),
+        ));
+
+        const exams = dto.auxiliaryExamSpecialtyExams ?? [];
+        if (exams.length > 0) {
+          // 重新获取最新病历信息用于生成申请单
+          const [record] = await tx
+            .select({
+              patientName: clinicRecords.patientName,
+              department: clinicRecords.department,
+              doctorName: clinicRecords.doctorName,
+              chiefComplaint: clinicRecords.chiefComplaint,
+            })
+            .from(clinicRecords)
+            .where(eq(clinicRecords.id, id))
+            .limit(1);
+
+          await this.insertExamRequests(tx, {
+            clinicRecordId: id,
+            exams,
+            patientName: record?.patientName ?? '',
+            department: record?.department ?? '',
+            orderingDoctor: record?.doctorName ?? '',
+            clinicalIndication: record?.chiefComplaint ?? '',
+          });
+        }
+      }
+    });
+
+    if (!hasPatch && !hasPrelim && dto.auxiliaryExamSpecialtyExams === undefined) return;
   }
 
   async delete(id: string, userId: string): Promise<void> {
@@ -702,6 +766,105 @@ export class ClinicService {
       page,
       pageSize,
     };
+  }
+
+  /**
+   * 从门诊病历中搜索患者（按姓名模糊匹配，去重，取最新记录）
+   */
+  async searchPatients(
+    userId: string,
+    params: { keyword: string; page: number; pageSize: number },
+  ): Promise<PatientSearchResponse> {
+    const keyword = params.keyword?.trim();
+    const page = Math.max(1, Number(params.page) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 20));
+    const offset = (page - 1) * pageSize;
+
+    // keyword 为空时返回空列表
+    if (!keyword) {
+      return { items: [], total: 0, page, pageSize };
+    }
+
+    const userCondition = or(
+      sql`(${clinicRecords.userId}).user_id = ${userId}`,
+      sql`(${clinicRecords.userId}).user_id IS NULL`,
+      sql`(${clinicRecords.userId}).user_id = ''`,
+    );
+
+    // 去重：按患者姓名+手机号分组，取最新一条记录的 id
+    // 使用子查询找到每组最新的 id
+    const distinctQuery = sql`
+      SELECT DISTINCT ON (patient_name, phone) id
+      FROM clinic_records
+      WHERE ${userCondition}
+        AND patient_name ILIKE ${'%' + keyword + '%'}
+      ORDER BY patient_name, phone, _created_at DESC
+    `;
+
+    const countQuery = sql`
+      SELECT COUNT(*) AS cnt FROM (
+        SELECT DISTINCT ON (patient_name, phone) 1
+        FROM clinic_records
+        WHERE ${userCondition}
+          AND patient_name ILIKE ${'%' + keyword + '%'}
+      ) AS sub
+    `;
+
+    const countRows = await this.db.execute(countQuery);
+    const total = Number((countRows as unknown as Array<{ cnt: string }>)[0]?.cnt || 0);
+
+    if (total === 0) {
+      return { items: [], total: 0, page, pageSize };
+    }
+
+    const pagedIdsQuery = sql`
+      SELECT id FROM (
+        SELECT DISTINCT ON (patient_name, phone) id, patient_name, phone, _created_at
+        FROM clinic_records
+        WHERE ${userCondition}
+          AND patient_name ILIKE ${'%' + keyword + '%'}
+        ORDER BY patient_name, phone, _created_at DESC
+      ) AS sub
+      ORDER BY _created_at DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `;
+
+    const idRows = await this.db.execute(pagedIdsQuery);
+    const ids: string[] = (idRows as unknown as Array<{ id: string }>).map((r: { id: string }) => r.id);
+
+    if (ids.length === 0) {
+      return { items: [], total, page, pageSize };
+    }
+
+    const records = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(inArray(clinicRecords.id, ids));
+
+    // 按 id 建 Map 保持分页排序
+    const recordMap = new Map<string, typeof clinicRecords.$inferSelect>();
+    for (const r of records) {
+      recordMap.set(r.id, r);
+    }
+
+    const items = ids.map((id: string) => {
+      const r = recordMap.get(id);
+      if (!r) return null;
+      return {
+        id: r.id,
+        patientNo: r.recordNo,
+        name: r.patientName,
+        gender: r.gender ?? '',
+        age: r.age ?? '',
+        phone: r.phone ?? '',
+        address: '',
+        department: r.department ?? '',
+        patientType: '门诊',
+        status: 'active',
+      };
+    }).filter(Boolean) as PatientSearchResponse['items'];
+
+    return { items, total, page, pageSize };
   }
 
   async getByIdForAdmin(id: string): Promise<ClinicRecord> {
@@ -836,6 +999,70 @@ export class ClinicService {
       patch.signatureHidden = dto.signatureHidden;
     }
     return patch;
+  }
+
+  /**
+   * 根据专科检查项目批量插入检查申请单
+   */
+  private async insertExamRequests(
+    tx: PostgresJsDatabase,
+    params: {
+      clinicRecordId: string;
+      exams: ClinicSpecialtyExamItem[];
+      patientName: string;
+      department: string;
+      orderingDoctor: string;
+      clinicalIndication: string;
+    },
+  ): Promise<void> {
+    const { clinicRecordId, exams, patientName, department, orderingDoctor, clinicalIndication } = params;
+    const values = exams.map((exam: ClinicSpecialtyExamItem) => ({
+      requestType: this.mapExamCategoryToRequestType(exam.category, exam.name),
+      clinicRecordId,
+      examItem: exam.name,
+      examCategory: exam.category || '',
+      clinicalIndication,
+      orderingDoctor,
+      status: 'pending',
+      billingStatus: 'unbilled',
+      amount: '0',
+      patientName,
+      department,
+    } as typeof hisExaminationRequests.$inferInsert));
+
+    if (values.length > 0) {
+      await tx.insert(hisExaminationRequests).values(values);
+    }
+  }
+
+  /**
+   * 将检查项目分类映射到医技模块的 request_type
+   */
+  private mapExamCategoryToRequestType(category: string, name: string): string {
+    const text = `${category || ''}${name || ''}`.toLowerCase();
+
+    // 放射/影像/X线/CT/MRI/DR
+    if (/放射|影像|x线|x光|ct|mri|dr|拍片|胸部平片/.test(text)) {
+      return 'radiology';
+    }
+    // 超声/B超
+    if (/超声|b超|彩超|多普勒/.test(text)) {
+      return 'ultrasound';
+    }
+    // 心电图/心电
+    if (/心电|心电图|ecg|动态心电/.test(text)) {
+      return 'ecg';
+    }
+    // 内镜/胃镜/肠镜/支气管镜
+    if (/内镜|胃镜|肠镜|支气管镜|喉镜|鼻咽镜|膀胱镜|关节镜/.test(text)) {
+      return 'endoscopy';
+    }
+    // 病理/活检
+    if (/病理|活检|病检/.test(text)) {
+      return 'pathology';
+    }
+    // 检验/化验/实验室（默认）
+    return 'lab';
   }
 
   /** preliminaryImpressions 单独走 raw sql 更新，返回 true 表示有变更 */

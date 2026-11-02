@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { useNavigate } from 'react-router-dom';
 import { BedDouble, CalendarClock, Filter, UserCheck, UserPlus, X } from 'lucide-react';
 import * as api from '@client/src/api';
@@ -194,7 +195,7 @@ export default function BedsPage() {
   if (loading) {
     return (
       <div className="bg-white rounded-lg p-6 shadow-sm">
-        <div className="text-slate-500 text-center py-12">加载中...</div>
+        <ListLoader />
       </div>
     );
   }

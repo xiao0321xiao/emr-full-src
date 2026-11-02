@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -718,7 +719,7 @@ export default function EmrPrescriptionPage() {
             <span>年龄：{patient?.age || '-'}岁</span>
             <span>科室：{patient?.department || '-'}</span>
             <span>床号：{patient?.bedNo || '-'}</span>
-            <span>住院号：{patient?.patientNo || '-'}</span>
+            <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
           </div>
           <div className="print-patient-row">
             <span>诊断：{patient?.diagnosis || '-'}</span>

@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import ListLoader from '@client/src/components/ListLoader';
 import {
   Search,
   UserRound,
@@ -392,7 +394,7 @@ export default function PatientManagementPage() {
       <Card>
         <CardContent className="pt-4">
           {loading ? (
-            <div className="text-center py-12 text-slate-400">加载中...</div>
+            <ListLoader />
           ) : patients.length === 0 ? (
             <div className="text-center py-12 text-slate-400">
               <UserRound className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -755,8 +757,12 @@ export default function PatientManagementPage() {
                   </span>
                   {getStatusBadge(viewingPatient.status)}
                 </div>
-                <p className="text-slate-500 mt-1 font-mono text-xs">
-                  病历号：{viewingPatient.patientNo}
+                <p className="text-slate-500 mt-1 text-xs">
+                  {formatPatientLine({
+                    department: viewingPatient.department,
+                    bedNo: viewingPatient.bedNo,
+                    patientNo: viewingPatient.patientNo,
+                  })}
                 </p>
               </div>
 
@@ -788,6 +794,11 @@ export default function PatientManagementPage() {
                 </h4>
                 <div className="grid grid-cols-2 gap-3 pl-3">
                   <DetailItem label="就诊科室" value={viewingPatient.department} />
+                  <DetailItem label="床号" value={viewingPatient.bedNo || '-'} />
+                  <DetailItem
+                    label={getPatientNoLabel(viewingPatient.patientNo || '')}
+                    value={viewingPatient.patientNo || '-'}
+                  />
                   <DetailItem label="诊断" value={viewingPatient.diagnosis} full />
                 </div>
               </div>

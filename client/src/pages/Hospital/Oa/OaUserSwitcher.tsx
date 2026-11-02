@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { Search, X, Plus, UserCircle2, ChevronDown } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { toast } from 'sonner';
@@ -196,7 +197,7 @@ export function OaUserSwitcher({
 
           <div className="max-h-72 overflow-y-auto py-1">
             {loading ? (
-              <div className="py-6 text-center text-sm text-slate-400">加载中...</div>
+              <ListLoader />
             ) : filtered.length === 0 && !showCreate ? (
               <div className="py-6 text-center text-sm text-slate-400">无匹配人员</div>
             ) : (

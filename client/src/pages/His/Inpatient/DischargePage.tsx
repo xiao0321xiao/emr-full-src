@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { FileText, Search, X, LogOut, Plus, Trash2, Pill } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, DischargeRequest } from '@shared/api.interface';
@@ -290,7 +291,7 @@ export default function DischargePage() {
       {/* Table */}
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         {loading ? (
-          <div className="text-slate-500 text-center py-12">加载中...</div>
+          <ListLoader />
         ) : inpatients.length === 0 ? (
           <div className="text-slate-400 text-center py-12">暂无在院患者</div>
         ) : (

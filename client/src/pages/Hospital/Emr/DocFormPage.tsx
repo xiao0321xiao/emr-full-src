@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import PageLoader from '@client/src/components/PageLoader';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -117,7 +118,7 @@ export default function DocFormPage() {
   }
 
   if (!record) {
-    return <div className="p-8 text-slate-400">加载中...</div>;
+    return <PageLoader />;
   }
 
   const updateField = (key: string, value: string) => {

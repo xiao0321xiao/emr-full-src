@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserRound,
@@ -1236,7 +1237,7 @@ export default function AdmissionPage() {
   if (loading) {
     return (
       <div className="bg-white rounded-lg p-6 shadow-sm">
-        <div className="text-slate-500 text-center py-12">加载中...</div>
+        <ListLoader />
       </div>
     );
   }
@@ -1246,7 +1247,7 @@ export default function AdmissionPage() {
   if (loading) {
     return (
       <div className="bg-white rounded-lg p-6 shadow-sm">
-        <div className="text-slate-500 text-center py-12">加载中...</div>
+        <ListLoader />
       </div>
     );
   }
@@ -1331,7 +1332,7 @@ export default function AdmissionPage() {
 
           <div className="px-6 py-4">
             {requestsLoading ? (
-              <div className="py-8 text-center text-slate-400 text-sm">加载中...</div>
+              <ListLoader />
              ) : admissionRequests.length === 0 && pendingCerts.length === 0 && pendingTransfers.length === 0 ? (
               <div className="py-12 text-center text-slate-400 text-sm">
                 暂无待入院申请
@@ -1562,7 +1563,7 @@ export default function AdmissionPage() {
           </div>
 
           {recordsLoading ? (
-            <div className="text-slate-500 text-center py-8 text-sm">加载中...</div>
+            <ListLoader />
           ) : clinicRecords.length === 0 ? (
             <div className="text-slate-400 text-center py-8 text-sm">
               {outpatientDeptId ? '暂无门诊患者' : '请先选择科室'}

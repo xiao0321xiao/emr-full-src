@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -276,7 +277,7 @@ export default function ConsentInvoluntaryPage() {
           <div>年龄：${patientAge}岁</div>
           <div>科室：${department}</div>
           <div>床号：${bedNo}</div>
-          <div>住院号：${patientNo}</div>
+          <div>${getPatientNoLabel(patientNo)}：${patientNo}</div>
         </div>
       </div>
       <div class="section-title">诊断</div>
@@ -403,7 +404,7 @@ export default function ConsentInvoluntaryPage() {
            </div>
            <div className="text-right text-xs text-slate-600 mt-2 w-full">
             <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
-            <div>科室：{department} &nbsp; 床号：{bedNo} &nbsp; 住院号：{patientNo}</div>
+            <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
           </div>
         </div>
 

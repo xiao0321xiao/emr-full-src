@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisProgressNote } from '@shared/api.interface';
@@ -302,7 +303,7 @@ export default function ProgressPage() {
   };
 
   if (patientsLoading) {
-    return <div className="p-6 text-slate-500">加载中...</div>;
+    return <ListLoader />;
   }
 
   return (
@@ -847,7 +848,7 @@ export default function ProgressPage() {
                 </div>
                 <div className="p-4 space-y-3 max-h-[calc(100vh-380px)] overflow-y-auto">
                   {notesLoading ? (
-                    <div className="text-slate-500 text-center py-8">加载中...</div>
+                    <ListLoader />
                   ) : notes.length === 0 ? (
                     <div className="text-slate-400 text-center py-8 text-sm">暂无病历记录</div>
                   ) : (

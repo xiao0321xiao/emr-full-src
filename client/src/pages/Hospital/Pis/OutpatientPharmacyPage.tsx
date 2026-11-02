@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
   useMutation,
@@ -281,7 +282,10 @@ export default function OutpatientPharmacyPage() {
               {isLoading && (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
-                    加载中...
+                    <div className="flex items-center justify-center gap-2">
+                      <Spinner className="w-4 h-4" />
+                      加载中...
+                    </div>
                   </TableCell>
                 </TableRow>
               )}

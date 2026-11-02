@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Skull,
@@ -174,7 +175,7 @@ export default function EmrDeathRecordPage() {
           <div className="flex items-center gap-4 text-sm text-slate-500">
             <span><span className="text-slate-400">科室：</span><span className="text-slate-700">{patient.department}</span></span>
             <span><span className="text-slate-400">床号：</span><span className="text-slate-700">{patient.bedNo}</span></span>
-            <span><span className="text-slate-400">住院号：</span><span className="text-slate-700">{patient.patientNo}</span></span>
+            <span><span className="text-slate-400">{getPatientNoLabel(patient.patientNo)}：</span><span className="text-slate-700">{patient.patientNo}</span></span>
           </div>
         )}
       </div>
@@ -402,7 +403,7 @@ export default function EmrDeathRecordPage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
-              <div>科室：{department} &nbsp; 床号：{bedNo} &nbsp; 住院号：{patientNo}</div>
+              <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
             </div>
           </div>
           <h1 className="print-title">

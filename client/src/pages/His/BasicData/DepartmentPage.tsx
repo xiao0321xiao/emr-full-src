@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { Building2, Plus, Search, Phone, MapPin, Edit2, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -387,7 +388,10 @@ export default function DepartmentPage() {
                 {loading ? (
                   <TableRow>
                     <TableCell colSpan={9} className="text-center text-slate-400 py-12 text-sm">
-                      加载中...
+                      <div className="flex items-center justify-center gap-2">
+                        <Spinner className="w-4 h-4" />
+                        加载中...
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (

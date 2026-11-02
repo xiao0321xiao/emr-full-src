@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -267,7 +268,7 @@ export default function InpatientEmrPage() {
                   <div className="text-right text-xs text-slate-600">
                     <div>姓名：{selectedPatient.name} &nbsp; 性别：{selectedPatient.gender} &nbsp; 年龄：{selectedPatient.age}岁</div>
                     <div>科室：{selectedPatient.dept} &nbsp; 病区：{selectedPatient.ward} &nbsp; 床号：{selectedPatient.bedNo}</div>
-                    <div>住院号：{selectedPatient.patientId} &nbsp; 入院日期：{selectedPatient.admitDate}</div>
+                    <div>{getPatientNoLabel(selectedPatient.patientId)}：{selectedPatient.patientId} &nbsp; 入院日期：{selectedPatient.admitDate}</div>
                   </div>
                 )}
               </div>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Plus, X, Pill, ChevronUp, Printer, Image as ImageIcon } from 'lucide-react';
 import * as hisApi from '@client/src/api/his';
@@ -763,7 +765,10 @@ export default function DispensePage() {
                     colSpan={7}
                     className="px-4 py-8 text-center text-slate-500"
                   >
-                    加载中...
+                    <div className="flex items-center justify-center gap-2">
+                      <Spinner className="w-4 h-4" />
+                      加载中...
+                    </div>
                   </td>
                 </tr>
               )}
@@ -887,7 +892,10 @@ export default function DispensePage() {
                     colSpan={7}
                     className="px-4 py-8 text-center text-slate-500"
                   >
-                    加载中...
+                    <div className="flex items-center justify-center gap-2">
+                      <Spinner className="w-4 h-4" />
+                      加载中...
+                    </div>
                   </td>
                 </tr>
               )}
@@ -1058,7 +1066,12 @@ export default function DispensePage() {
           </div>
           <div className="flex-1 overflow-y-auto -mx-6 px-6">
             {loading ? (
-              <div className="text-center py-8 text-slate-400 text-sm">加载中...</div>
+              <div className="text-center py-8 text-slate-400 text-sm">
+                <div className="flex items-center justify-center gap-2">
+                  <Spinner className="w-4 h-4" />
+                  加载中...
+                </div>
+              </div>
             ) : filteredDrugs.length === 0 ? (
               <div className="space-y-4 py-4">
                 <div className="text-center py-4 text-slate-400 text-sm">无匹配药品</div>

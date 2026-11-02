@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   LogOut,
@@ -261,7 +262,7 @@ export default function EmrDischargeSummaryPage() {
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
                   <div>科室：{patient?.department || ''} &nbsp; 入院：{patient?.admissionDate || '-'} &nbsp; 出院：-</div>
-                  <div>住院号：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
+                  <div>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
               </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">出 院 小 结</h2>
@@ -313,7 +314,7 @@ export default function EmrDischargeSummaryPage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
           <h1 className="print-title">出 院 小 结</h1>

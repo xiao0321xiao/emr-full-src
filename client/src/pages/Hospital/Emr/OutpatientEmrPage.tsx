@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   FileText,
   Search,
@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -34,6 +35,9 @@ import {
   DialogFooter,
   DialogClose,
 } from '@client/src/components/ui/dialog';
+import * as clinicApi from '@client/src/api/clinic';
+import type { ClinicRecord } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 
 interface OutpatientEmrRecord {
   id: string;
@@ -48,8 +52,6 @@ interface OutpatientEmrRecord {
   status: 'completed' | 'draft' | 'in-progress' | 'pending-review';
   doctor: string;
 }
-
-const INITIAL_OUTPATIENT_EMR: OutpatientEmrRecord[] = [];
 
 interface EmrFormData {
   chiefComplaint: string;
@@ -151,6 +153,7 @@ function buildInitialAuxChecks(): AuxCheckItem[] {
 }
 
 interface NewEmrFormData {
+  patientId: string;
   patientName: string;
   gender: string;
   age: string;
@@ -166,6 +169,7 @@ interface NewEmrFormData {
 }
 
 const EMPTY_NEW_FORM: NewEmrFormData = {
+  patientId: '',
   patientName: '',
   gender: '男',
   age: '',
@@ -180,38 +184,240 @@ const EMPTY_NEW_FORM: NewEmrFormData = {
   prescription: '',
 };
 
+// 将 ClinicRecord 转换为 EMR 列表展示用的精简格式
+function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
+  const diagnosisText =
+    record.diagnoses && record.diagnoses.length > 0
+      ? record.diagnoses
+          .map((d) => {
+            const ext = d as { displayName?: string; diseaseName?: string };
+            return ext.displayName || ext.diseaseName || d.diseaseKey;
+          })
+          .join('、')
+      : '';
+  const preliminaryText =
+    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
+      ? record.preliminaryImpressions
+          .map((p) => {
+            const ext = p as { displayName?: string; diseaseName?: string };
+            return ext.displayName || ext.diseaseName || p.diseaseKey;
+          })
+          .join('、')
+      : '';
+
+  return {
+    id: record.id,
+    patientName: record.patientName,
+    patientId: record.recordNo,
+    gender: record.gender,
+    age: Number.parseInt(record.age, 10) || 0,
+    visitDate: record.visitDate ? record.visitDate.slice(0, 10) : '',
+    dept: record.department,
+    diagnosis: diagnosisText,
+    preliminaryDiagnosis: preliminaryText,
+    status: 'completed',
+    doctor: record.doctorName,
+  };
+}
+
+// 从 ClinicRecord 填充详情表单
+function fillFormFromRecord(record: ClinicRecord): EmrFormData {
+  const physicalExam = record.physicalExam;
+  const physicalExamStr =
+    typeof physicalExam === 'string'
+      ? physicalExam
+      : JSON.stringify(physicalExam);
+
+  const diagnosisText =
+    record.diagnoses && record.diagnoses.length > 0
+      ? record.diagnoses
+          .map((d, idx) => {
+            const ext = d as { displayName?: string; diseaseName?: string; icd10?: string };
+            const name = ext.displayName || ext.diseaseName || d.diseaseKey;
+            const icd = ext.icd10 ? `（${ext.icd10}）` : '';
+            return `${idx + 1}. ${name}${icd}`;
+          })
+          .join('\n')
+      : '';
+
+  const preliminaryText =
+    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
+      ? record.preliminaryImpressions
+          .map((p, idx) => {
+            const ext = p as { displayName?: string; diseaseName?: string; suspected?: boolean };
+            const name = ext.displayName || ext.diseaseName || p.diseaseKey;
+            return `${idx + 1}. ${name}${ext.suspected ? '（疑似）' : ''}`;
+          })
+          .join('\n')
+      : '';
+
+  const treatmentText =
+    record.treatmentPlan && record.treatmentPlan.length > 0
+      ? record.treatmentPlan
+          .map((t) => {
+            const ext = t as { type?: string; dosage?: string; usage?: string; frequency?: string };
+            const usage = [ext.dosage, ext.usage, ext.frequency].filter(Boolean).join('，');
+            return usage ? `${t.name}（${usage}）` : t.name;
+          })
+          .join('\n')
+      : record.nonDrugTreatment || '';
+
+  return {
+    chiefComplaint: record.chiefComplaint || '',
+    presentIllness: record.presentIllness || '',
+    pastHistory: record.pastHistory || '',
+    personalHistory: record.personalHistory || '',
+    familyHistory: record.familyHistory || '',
+    physicalExam: physicalExamStr,
+    preliminaryDiagnosis: preliminaryText,
+    diagnosis: diagnosisText,
+    treatmentPlan: treatmentText,
+  };
+}
+
 export default function OutpatientEmrPage() {
-  const [selectedId, setSelectedId] = useState<string | null>('OP001');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [emrList, setEmrList] = useState<OutpatientEmrRecord[]>(INITIAL_OUTPATIENT_EMR);
+  const [emrList, setEmrList] = useState<OutpatientEmrRecord[]>([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [newFormData, setNewFormData] = useState<NewEmrFormData>(EMPTY_NEW_FORM);
 
+  // 新建病历的患者搜索
+  const [patientSearchKw, setPatientSearchKw] = useState('');
+  const [patientSearchResults, setPatientSearchResults] = useState<Patient[]>([]);
+  const [patientSearching, setPatientSearching] = useState(false);
+  const [showPatientDropdown, setShowPatientDropdown] = useState(false);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const patientInputRef = useRef<HTMLDivElement>(null);
+
   const [formData, setFormData] = useState<EmrFormData>({
-    chiefComplaint: '反复头晕头痛3年，加重1周',
-    presentIllness:
-      '患者3年前无明显诱因出现头晕头痛，呈阵发性胀痛，以双侧颞部为主，休息后可缓解，当时测血压160/100mmHg，诊断为"高血压病"，间断口服降压药物治疗，血压控制欠佳。1周前因劳累后上述症状加重，伴心悸、乏力，无恶心呕吐，无胸痛胸闷，无肢体活动障碍。为求进一步诊治来我院门诊就诊。',
-    pastHistory:
-      '既往体健，否认糖尿病、冠心病病史。否认肝炎、结核等传染病史。否认手术外伤史，否认输血史。预防接种史随社会。',
-    personalHistory: '生于原籍，久居本地。无烟酒嗜好。否认毒物、放射性物质接触史。',
-    familyHistory: '父亲患有高血压病，母亲体健。否认家族性遗传病史。',
-    physicalExam:
-      'T: 36.5℃  P: 82次/分  R: 18次/分  BP: 165/105mmHg\n一般情况：发育正常，营养中等，神志清楚，精神可，自主体位，查体合作。\n皮肤黏膜：全身皮肤黏膜无黄染、皮疹及出血点。弹性可。\n淋巴结：全身浅表淋巴结未触及肿大。\n头颈部：头颅无畸形，眼睑无水肿，结膜无充血，巩膜无黄染，双瞳孔等大等圆，对光反射灵敏。耳鼻咽喉未见异常。颈软，无抵抗，颈静脉无怒张，气管居中，甲状腺未触及肿大。\n胸部：胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。\n心脏：心前区无隆起，心尖搏动位于第五肋间左锁骨中线内0.5cm，心界不大，心率82次/分，律齐，各瓣膜听诊区未闻及病理性杂音。\n腹部：腹平坦，未见胃肠型及蠕动波，腹软，无压痛及反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常。',
-    preliminaryDiagnosis: '1. 疑似：高血压病（I10）\n2. 疑似：高脂血症（E78.5）',
-    diagnosis: '1. 高血压病2级（很高危组）\n2. 高脂血症',
-    treatmentPlan:
-      '1. 低盐低脂饮食，适量运动，控制体重\n2. 监测血压\n3. 药物治疗：\n   - 苯磺酸氨氯地平片 5mg qd po\n   - 阿托伐他汀钙片 20mg qn po\n4. 1周后门诊复诊，监测血压变化及药物不良反应\n5. 完善肝肾功能、电解质等检查',
+    chiefComplaint: '',
+    presentIllness: '',
+    pastHistory: '',
+    personalHistory: '',
+    familyHistory: '',
+    physicalExam: '',
+    preliminaryDiagnosis: '',
+    diagnosis: '',
+    treatmentPlan: '',
   });
 
-  const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(buildInitialAuxChecks);
+  const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(buildInitialAuxChecks());
   const [customName, setCustomName] = useState('');
   const [customCategory, setCustomCategory] = useState('检验科');
   const [showCustomInput, setShowCustomInput] = useState(false);
 
+  // 加载我的门诊病历列表
+  const loadEmrList = useCallback(async () => {
+    setListLoading(true);
+    try {
+      const res = await clinicApi.listMyClinicRecords({
+        page: 1,
+        pageSize: 100,
+        patientName: searchKeyword.trim() || undefined,
+      });
+      const items = res.items || [];
+      const emrItems = items.map(clinicRecordToEmrItem);
+      setEmrList(emrItems);
+      // 选中第一条
+      if (emrItems.length > 0 && !selectedId) {
+        setSelectedId(emrItems[0].id);
+      }
+    } catch (err) {
+      logger.error('加载门诊病历列表失败', err);
+      setEmrList([]);
+    } finally {
+      setListLoading(false);
+    }
+  }, [searchKeyword, selectedId]);
+
+  useEffect(() => {
+    void loadEmrList();
+  }, [loadEmrList]);
+
+  // 加载病历详情
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
+    const loadDetail = async () => {
+      setDetailLoading(true);
+      try {
+        const record = await clinicApi.getClinicRecord(selectedId);
+        if (cancelled) return;
+        if (record) {
+          setFormData(fillFormFromRecord(record));
+        }
+      } catch (err) {
+        logger.error('加载病历详情失败', err);
+      } finally {
+        if (!cancelled) setDetailLoading(false);
+      }
+    };
+    void loadDetail();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  // 患者搜索防抖
+  const triggerPatientSearch = useCallback((kw: string) => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    const trimmed = kw.trim();
+    if (!trimmed) {
+      setPatientSearchResults([]);
+      return;
+    }
+    setPatientSearching(true);
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const results = await clinicApi.searchPatients({
+          keyword: trimmed,
+          pageSize: 10,
+        });
+        setPatientSearchResults(results);
+      } catch (err) {
+        logger.error('搜索患者失败', err);
+        setPatientSearchResults([]);
+      } finally {
+        setPatientSearching(false);
+      }
+    }, 300);
+  }, []);
+
+  const handleSelectPatient = (patient: Patient) => {
+    setNewFormData((prev) => ({
+      ...prev,
+      patientId: patient.id,
+      patientName: patient.name,
+      gender: patient.gender,
+      age: typeof patient.age === 'number' ? String(patient.age) : patient.age,
+      dept: patient.department || prev.dept,
+    }));
+    setPatientSearchKw(patient.name);
+    setShowPatientDropdown(false);
+  };
+
+  // 点击外部关闭患者搜索下拉
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        patientInputRef.current &&
+        !patientInputRef.current.contains(e.target as Node)
+      ) {
+        setShowPatientDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const filteredList = emrList.filter((item) => {
     const matchKeyword =
+      !searchKeyword.trim() ||
       item.patientName.includes(searchKeyword) ||
       item.patientId.includes(searchKeyword) ||
       item.diagnosis.includes(searchKeyword);
@@ -242,18 +448,11 @@ export default function OutpatientEmrPage() {
 
   const handleSubmitReview = () => {
     if (!selectedId) return;
-    setEmrList((prev) =>
-      prev.map((item) =>
-        item.id === selectedId && (item.status === 'draft' || item.status === 'in-progress')
-          ? { ...item, status: 'pending-review' as const }
-          : item
-      )
-    );
-    toast.success('病历已提交审核，状态：待质控');
+    toast.info('病历提交功能暂未开放');
   };
 
   const handleSaveDraft = () => {
-    toast.success('病历草稿已保存');
+    toast.info('草稿保存功能暂未开放');
   };
 
   const toggleAuxCheck = (id: string) => {
@@ -301,7 +500,7 @@ export default function OutpatientEmrPage() {
     setNewFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleCreateEmr = () => {
+  const handleCreateEmr = async () => {
     if (!newFormData.patientName.trim()) {
       toast.error('请输入患者姓名');
       return;
@@ -319,36 +518,95 @@ export default function OutpatientEmrPage() {
       toast.error('请输入有效的年龄');
       return;
     }
-    const newId = `OP${String(emrList.length + 1).padStart(3, '0')}`;
-    const newRecord: OutpatientEmrRecord = {
-      id: newId,
-      patientName: newFormData.patientName.trim(),
-      patientId: `P${Date.now().toString().slice(-6)}`,
-      gender: newFormData.gender,
-      age: ageNum,
-      visitDate: newFormData.visitDate,
-      dept: newFormData.dept,
-      diagnosis: newFormData.diagnosis.trim(),
-      preliminaryDiagnosis: newFormData.preliminaryDiagnosis.trim(),
-      status: 'in-progress',
-      doctor: '乐可',
-    };
-    setEmrList((prev) => [newRecord, ...prev]);
-    setSelectedId(newId);
-    setFormData({
-      chiefComplaint: newFormData.chiefComplaint,
-      presentIllness: newFormData.presentIllness,
-      pastHistory: newFormData.pastHistory,
-      personalHistory: '',
-      familyHistory: '',
-      physicalExam: '',
-      preliminaryDiagnosis: newFormData.preliminaryDiagnosis,
-      diagnosis: newFormData.diagnosis,
-      treatmentPlan: newFormData.treatmentPlan,
-    });
-    setShowNewDialog(false);
-    setNewFormData(EMPTY_NEW_FORM);
-    toast.success('新建成功');
+
+    try {
+      const visitDateStr = newFormData.visitDate || new Date().toISOString().slice(0, 10);
+      const visitDate = new Date(visitDateStr).toISOString();
+
+      // 构造诊断项
+      const diagnosisLines = newFormData.diagnosis
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l);
+      const diagnoses = diagnosisLines.map((line) => {
+        // 去掉序号前缀
+        const clean = line.replace(/^\d+[.、\s]+/, '');
+        return { diseaseKey: clean, displayName: clean, isSuspected: false };
+      });
+
+      const preliminaryLines = newFormData.preliminaryDiagnosis
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l);
+      const preliminaryImpressions = preliminaryLines.map((line) => {
+        const clean = line.replace(/^\d+[.、\s]+/, '').replace(/（疑似）$/, '');
+        return { diseaseKey: clean, diseaseName: clean, suspected: true };
+      });
+
+      const treatmentPlan = newFormData.treatmentPlan
+        ? newFormData.treatmentPlan
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l)
+            .map((l) => ({ key: 'general', name: l, type: 'general' }))
+        : [];
+
+      const request = {
+        recordNo: `MZ${Date.now().toString().slice(-8)}`,
+        patientName: newFormData.patientName.trim(),
+        gender: newFormData.gender,
+        age: String(ageNum),
+        phone: '',
+        department: newFormData.dept,
+        departments: [newFormData.dept],
+        visitDate,
+        chiefComplaint: newFormData.chiefComplaint,
+        presentIllness: newFormData.presentIllness,
+        pastHistory: newFormData.pastHistory,
+        personalHistory: '',
+        familyHistory: '',
+        physicalExam: {
+          consciousness: ['清醒'],
+          orientation: ['正常'],
+          perception: ['正常'],
+          thinking: ['正常'],
+          emotion: ['稳定'],
+          cognition: ['正常'],
+          behavior: ['正常'],
+          general: '',
+          notes: '',
+        },
+        auxiliaryExam: '',
+        diagnoses,
+        preliminaryImpressions,
+        treatmentPlan,
+        nonDrugTreatment: '',
+        healthEducation: '',
+        prescriptions: [],
+        doctorName: '乐可',
+      };
+
+      const result = await clinicApi.createClinicRecord(request);
+      // 重新加载列表
+      await loadEmrList();
+      // 选中新创建的
+      setSelectedId(result.id);
+      setShowNewDialog(false);
+      setNewFormData(EMPTY_NEW_FORM);
+      setPatientSearchKw('');
+      toast.success('新建门诊病历成功');
+    } catch (err) {
+      logger.error('新建门诊病历失败', err);
+      toast.error('新建失败，请重试');
+    }
+  };
+
+  const handlePatientInputChange = (value: string) => {
+    setPatientSearchKw(value);
+    setShowPatientDropdown(true);
+    triggerPatientSearch(value);
+    // 同时更新表单
+    setNewFormData((prev) => ({ ...prev, patientName: value, patientId: '' }));
   };
 
   return (
@@ -392,31 +650,43 @@ export default function OutpatientEmrPage() {
           </Select>
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-0">
-          <div className="divide-y divide-slate-100">
-            {filteredList.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => setSelectedId(item.id)}
-                className={`p-3 cursor-pointer transition-colors ${
-                  selectedId === item.id
-                    ? 'bg-blue-50 border-l-2 border-blue-500'
-                    : 'bg-white hover:bg-slate-50 border-l-2 border-transparent'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-medium text-sm text-slate-800">{item.patientName}</span>
-                  {getStatusBadge(item.status)}
+          {listLoading ? (
+            <div className="py-12 text-center text-slate-400 text-sm">
+              <Clock className="w-6 h-6 mx-auto mb-2 animate-spin" />
+              加载中...
+            </div>
+          ) : filteredList.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 text-sm">
+              <FileText className="w-10 h-10 mx-auto mb-2 opacity-30" />
+              {searchKeyword ? '未找到匹配的病历' : '暂无门诊病历记录'}
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {filteredList.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedId(item.id)}
+                  className={`p-3 cursor-pointer transition-colors ${
+                    selectedId === item.id
+                      ? 'bg-blue-50 border-l-2 border-blue-500'
+                      : 'bg-white hover:bg-slate-50 border-l-2 border-transparent'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-medium text-sm text-slate-800">{item.patientName}</span>
+                    {getStatusBadge(item.status)}
+                  </div>
+                  <div className="text-xs text-slate-500 flex items-center gap-2 mb-1">
+                    <span>{item.gender} · {item.age}岁</span>
+                    <span>·</span>
+                    <span>{item.dept}</span>
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">诊断：{item.diagnosis}</div>
+                  <div className="text-xs text-slate-400 mt-1">{item.visitDate}</div>
                 </div>
-                <div className="text-xs text-slate-500 flex items-center gap-2 mb-1">
-                  <span>{item.gender} · {item.age}岁</span>
-                  <span>·</span>
-                  <span>{item.dept}</span>
-                </div>
-                <div className="text-xs text-slate-400 truncate">诊断：{item.diagnosis}</div>
-                <div className="text-xs text-slate-400 mt-1">{item.visitDate}</div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -461,224 +731,231 @@ export default function OutpatientEmrPage() {
 
             {/* 病历内容区 */}
             <CardContent className="flex-1 overflow-y-auto p-4">
-              <div className="max-w-4xl mx-auto space-y-5">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                    主诉
-                  </h3>
-                  <Textarea
-                    value={formData.chiefComplaint}
-                    onChange={(e) => handleInputChange('chiefComplaint', e.target.value)}
-                    className="min-h-[60px] text-sm"
-                    placeholder="请输入主诉..."
-                  />
+              {detailLoading ? (
+                <div className="py-20 text-center text-slate-400">
+                  <Clock className="w-8 h-8 mx-auto mb-2 animate-spin" />
+                  加载病历详情中...
                 </div>
-
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                    现病史
-                  </h3>
-                  <Textarea
-                    value={formData.presentIllness}
-                    onChange={(e) => handleInputChange('presentIllness', e.target.value)}
-                    className="min-h-[120px] text-sm"
-                    placeholder="请输入现病史..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ) : (
+                <div className="max-w-4xl mx-auto space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      既往史
+                      主诉
                     </h3>
                     <Textarea
-                      value={formData.pastHistory}
-                      onChange={(e) => handleInputChange('pastHistory', e.target.value)}
-                      className="min-h-[100px] text-sm"
-                      placeholder="请输入既往史..."
+                      value={formData.chiefComplaint}
+                      onChange={(e) => handleInputChange('chiefComplaint', e.target.value)}
+                      className="min-h-[60px] text-sm"
+                      placeholder="请输入主诉..."
                     />
                   </div>
+
                   <div>
                     <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      个人史
+                      现病史
                     </h3>
                     <Textarea
-                      value={formData.personalHistory}
-                      onChange={(e) => handleInputChange('personalHistory', e.target.value)}
-                      className="min-h-[100px] text-sm"
-                      placeholder="请输入个人史..."
+                      value={formData.presentIllness}
+                      onChange={(e) => handleInputChange('presentIllness', e.target.value)}
+                      className="min-h-[120px] text-sm"
+                      placeholder="请输入现病史..."
                     />
                   </div>
-                </div>
 
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                    家族史
-                  </h3>
-                  <Textarea
-                    value={formData.familyHistory}
-                    onChange={(e) => handleInputChange('familyHistory', e.target.value)}
-                    className="min-h-[80px] text-sm"
-                    placeholder="请输入家族史..."
-                  />
-                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                        既往史
+                      </h3>
+                      <Textarea
+                        value={formData.pastHistory}
+                        onChange={(e) => handleInputChange('pastHistory', e.target.value)}
+                        className="min-h-[100px] text-sm"
+                        placeholder="请输入既往史..."
+                      />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                        个人史
+                      </h3>
+                      <Textarea
+                        value={formData.personalHistory}
+                        onChange={(e) => handleInputChange('personalHistory', e.target.value)}
+                        className="min-h-[100px] text-sm"
+                        placeholder="请输入个人史..."
+                      />
+                    </div>
+                  </div>
 
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                    体格检查
-                  </h3>
-                  <Textarea
-                    value={formData.physicalExam}
-                    onChange={(e) => handleInputChange('physicalExam', e.target.value)}
-                    className="min-h-[160px] text-sm whitespace-pre-wrap"
-                    placeholder="请输入体格检查..."
-                  />
-                </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                      家族史
+                    </h3>
+                    <Textarea
+                      value={formData.familyHistory}
+                      onChange={(e) => handleInputChange('familyHistory', e.target.value)}
+                      className="min-h-[80px] text-sm"
+                      placeholder="请输入家族史..."
+                    />
+                  </div>
 
-                {/* 辅助检查 - 可勾选清单 */}
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                    辅助检查
-                  </h3>
-                  <div className="space-y-4">
-                    {groupedChecks.map((group) => (
-                      group.items.length > 0 && (
-                        <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden">
-                          <div className="bg-slate-50 px-3 py-2 border-b border-slate-200">
-                            <span className="text-sm font-medium text-slate-700">{group.category}</span>
-                            <span className="text-xs text-slate-400 ml-2">
-                              {group.items.filter((i) => i.checked).length}/{group.items.length} 项
-                            </span>
-                          </div>
-                          <div className="divide-y divide-slate-100">
-                            {group.items.map((item) => (
-                              <div
-                                key={item.id}
-                                className={`flex items-center gap-3 px-3 py-2 ${
-                                  item.checked ? 'bg-blue-50/30' : ''
-                                }`}
-                              >
-                                <Checkbox
-                                  checked={item.checked}
-                                  onCheckedChange={() => toggleAuxCheck(item.id)}
-                                  id={`aux-${item.id}`}
-                                />
-                                <label
-                                  htmlFor={`aux-${item.id}`}
-                                  className="text-sm text-slate-700 cursor-pointer flex-1 min-w-0 truncate"
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                      体格检查
+                    </h3>
+                    <Textarea
+                      value={formData.physicalExam}
+                      onChange={(e) => handleInputChange('physicalExam', e.target.value)}
+                      className="min-h-[160px] text-sm whitespace-pre-wrap"
+                      placeholder="请输入体格检查..."
+                    />
+                  </div>
+
+                  {/* 辅助检查 - 可勾选清单 */}
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                      辅助检查
+                    </h3>
+                    <div className="space-y-4">
+                      {groupedChecks.map((group) => (
+                        group.items.length > 0 && (
+                          <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden">
+                            <div className="bg-slate-50 px-3 py-2 border-b border-slate-200">
+                              <span className="text-sm font-medium text-slate-700">{group.category}</span>
+                              <span className="text-xs text-slate-400 ml-2">
+                                {group.items.filter((i) => i.checked).length}/{group.items.length} 项
+                              </span>
+                            </div>
+                            <div className="divide-y divide-slate-100">
+                              {group.items.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className={`flex items-center gap-3 px-3 py-2 ${
+                                    item.checked ? 'bg-blue-50/30' : ''
+                                  }`}
                                 >
-                                  {item.name}
-                                </label>
-                                <Input
-                                  value={item.result}
-                                  onChange={(e) => updateAuxResult(item.id, e.target.value)}
-                                  placeholder="结果"
-                                  className="w-28 h-8 text-xs"
-                                  disabled={!item.checked}
-                                />
-                                <span className="text-xs text-slate-400 w-12 text-right">{item.unit}</span>
-                                {item.isCustom && (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-                                    onClick={() => removeCustomItem(item.id)}
-                                    aria-label="删除"
+                                  <Checkbox
+                                    checked={item.checked}
+                                    onCheckedChange={() => toggleAuxCheck(item.id)}
+                                    id={`aux-${item.id}`}
+                                  />
+                                  <label
+                                    htmlFor={`aux-${item.id}`}
+                                    className="text-sm text-slate-700 cursor-pointer flex-1 min-w-0 truncate"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
-                              </div>
-                            ))}
+                                    {item.name}
+                                  </label>
+                                  <Input
+                                    value={item.result}
+                                    onChange={(e) => updateAuxResult(item.id, e.target.value)}
+                                    placeholder="结果"
+                                    className="w-28 h-8 text-xs"
+                                    disabled={!item.checked}
+                                  />
+                                  <span className="text-xs text-slate-400 w-12 text-right">{item.unit}</span>
+                                  {item.isCustom && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                      onClick={() => removeCustomItem(item.id)}
+                                      aria-label="删除"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      ))}
+
+                      {/* 自定义添加 */}
+                      {showCustomInput ? (
+                        <div className="border border-dashed border-blue-300 rounded-lg p-3 bg-blue-50/30">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-sm text-slate-600">分类：</span>
+                            <Select value={customCategory} onValueChange={setCustomCategory}>
+                              <SelectTrigger className="h-8 w-32 text-sm">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {AUX_CHECK_CATEGORIES.map((cat) => (
+                                  <SelectItem key={cat.category} value={cat.category}>
+                                    {cat.category}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={customName}
+                              onChange={(e) => setCustomName(e.target.value)}
+                              placeholder="输入自定义项目名称"
+                              className="flex-1 h-9 text-sm"
+                              autoFocus
+                            />
+                            <Button size="sm" onClick={addCustomItem}>确认添加</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setShowCustomInput(false)}>
+                              取消
+                            </Button>
                           </div>
                         </div>
-                      )
-                    ))}
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full border-dashed"
+                          onClick={() => setShowCustomInput(true)}
+                        >
+                          <Plus className="w-4 h-4 mr-1" />
+                          自定义添加项目
+                        </Button>
+                      )}
+                    </div>
+                  </div>
 
-                    {/* 自定义添加 */}
-                    {showCustomInput ? (
-                      <div className="border border-dashed border-blue-300 rounded-lg p-3 bg-blue-50/30">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="text-sm text-slate-600">分类：</span>
-                          <Select value={customCategory} onValueChange={setCustomCategory}>
-                            <SelectTrigger className="h-8 w-32 text-sm">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {AUX_CHECK_CATEGORIES.map((cat) => (
-                                <SelectItem key={cat.category} value={cat.category}>
-                                  {cat.category}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            value={customName}
-                            onChange={(e) => setCustomName(e.target.value)}
-                            placeholder="输入自定义项目名称"
-                            className="flex-1 h-9 text-sm"
-                            autoFocus
-                          />
-                          <Button size="sm" onClick={addCustomItem}>确认添加</Button>
-                          <Button size="sm" variant="ghost" onClick={() => setShowCustomInput(false)}>
-                            取消
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full border-dashed"
-                        onClick={() => setShowCustomInput(true)}
-                      >
-                        <Plus className="w-4 h-4 mr-1" />
-                        自定义添加项目
-                      </Button>
-                    )}
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-amber-500 pl-2">
+                      初步印象
+                    </h3>
+                    <IcdSearchInput
+                      value={formData.preliminaryDiagnosis}
+                      onChange={(val) => handleInputChange('preliminaryDiagnosis', val)}
+                      rows={2}
+                      icdVersion="all"
+                      placeholder="搜索诊断名称或ICD编码，支持疑似标记"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-red-500 pl-2">
+                      诊断
+                    </h3>
+                    <IcdSearchInput
+                      value={formData.diagnosis}
+                      onChange={(val) => handleInputChange('diagnosis', val)}
+                      rows={3}
+                      icdVersion="all"
+                      placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-emerald-500 pl-2">
+                      处置计划
+                    </h3>
+                    <Textarea
+                      value={formData.treatmentPlan}
+                      onChange={(e) => handleInputChange('treatmentPlan', e.target.value)}
+                      className="min-h-[120px] text-sm whitespace-pre-wrap"
+                      placeholder="请输入处置计划..."
+                    />
                   </div>
                 </div>
-
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-amber-500 pl-2">
-                    初步印象
-                  </h3>
-                  <IcdSearchInput
-                    value={formData.preliminaryDiagnosis}
-                    onChange={(val) => handleInputChange('preliminaryDiagnosis', val)}
-                    rows={2}
-                    icdVersion="all"
-                    placeholder="搜索诊断名称或ICD编码，支持疑似标记"
-                  />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-red-500 pl-2">
-                    诊断
-                  </h3>
-                  <IcdSearchInput
-                    value={formData.diagnosis}
-                    onChange={(val) => handleInputChange('diagnosis', val)}
-                    rows={3}
-                    icdVersion="all"
-                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
-                  />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-emerald-500 pl-2">
-                    处置计划
-                  </h3>
-                  <Textarea
-                    value={formData.treatmentPlan}
-                    onChange={(e) => handleInputChange('treatmentPlan', e.target.value)}
-                    className="min-h-[120px] text-sm whitespace-pre-wrap"
-                    placeholder="请输入处置计划..."
-                  />
-                </div>
-              </div>
+              )}
             </CardContent>
           </>
         ) : (
@@ -710,14 +987,47 @@ export default function OutpatientEmrPage() {
               患者信息
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              <div>
+              <div className="relative" ref={patientInputRef}>
                 <label className="text-xs text-slate-600 mb-1 block">姓名 <span className="text-red-500">*</span></label>
                 <Input
-                  placeholder="请输入患者姓名"
+                  placeholder="搜索患者姓名（如：李仁杰）"
                   className="h-9 text-sm"
-                  value={newFormData.patientName}
-                  onChange={(e) => handleNewFieldChange('patientName', e.target.value)}
+                  value={patientSearchKw}
+                  onChange={(e) => handlePatientInputChange(e.target.value)}
+                  onFocus={() => {
+                    setShowPatientDropdown(true);
+                    if (patientSearchKw.trim()) triggerPatientSearch(patientSearchKw);
+                  }}
                 />
+                {/* 搜索下拉 */}
+                {showPatientDropdown && (
+                  <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                    {patientSearching && (
+                      <div className="px-3 py-2 text-sm text-slate-400 text-center">搜索中...</div>
+                    )}
+                    {!patientSearching && patientSearchResults.length === 0 && patientSearchKw.trim() && (
+                      <div className="px-3 py-2 text-sm text-slate-400 text-center">未找到匹配的患者</div>
+                    )}
+                    {patientSearchResults.map((p) => (
+                      <div
+                        key={p.id}
+                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
+                        onClick={() => handleSelectPatient(p)}
+                      >
+                        <div className="font-medium text-slate-700">
+                          {p.name}
+                          <span className="text-xs text-slate-500 ml-2 font-normal">
+                            {p.gender} · {p.age}岁
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {p.patientNo && <span>{p.patientNo} · </span>}
+                          {p.department || '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div>
                 <label className="text-xs text-slate-600 mb-1 block">性别</label>

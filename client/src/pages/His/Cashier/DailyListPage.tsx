@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisFeeRecord, HisInpatient } from '@shared/api.interface';
@@ -249,7 +250,7 @@ export default function DailyListPage() {
             </CardHeader>
             <CardContent>
               {loadingRecords ? (
-                <div className="text-center py-8 text-slate-500">加载中...</div>
+                <ListLoader />
               ) : filteredRecords.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">当日暂无费用记录</div>
               ) : (
