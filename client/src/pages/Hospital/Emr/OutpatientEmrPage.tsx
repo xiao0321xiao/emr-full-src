@@ -611,9 +611,9 @@ export default function OutpatientEmrPage() {
 
   return (
     <>
-    <div className="h-[calc(100vh-6rem)] flex gap-4">
+    <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
       {/* 左侧病历列表 */}
-      <Card className="w-80 flex-shrink-0 flex flex-col overflow-hidden">
+      <Card className="w-full lg:w-80 flex-shrink-0 flex flex-col overflow-hidden max-h-64 lg:max-h-none">
         <CardHeader className="py-3 px-4 border-b border-slate-200 space-y-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-base font-medium flex items-center gap-2">
@@ -695,7 +695,7 @@ export default function OutpatientEmrPage() {
         {selectedPatient ? (
           <>
             {/* 患者信息栏 */}
-            <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+            <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
                   <User className="w-5 h-5 text-blue-600" />
@@ -712,7 +712,7 @@ export default function OutpatientEmrPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
                 <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                   <Save className="w-4 h-4 mr-1" />
                   保存草稿
@@ -849,10 +849,10 @@ export default function OutpatientEmrPage() {
                                     value={item.result}
                                     onChange={(e) => updateAuxResult(item.id, e.target.value)}
                                     placeholder="结果"
-                                    className="w-28 h-8 text-xs"
+                                    className="w-20 md:w-28 h-8 text-xs flex-shrink-0"
                                     disabled={!item.checked}
                                   />
-                                  <span className="text-xs text-slate-400 w-12 text-right">{item.unit}</span>
+                                  <span className="text-xs text-slate-400 w-10 md:w-12 text-right flex-shrink-0">{item.unit}</span>
                                   {item.isCustom && (
                                     <Button
                                       size="sm"

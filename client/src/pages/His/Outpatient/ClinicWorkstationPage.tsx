@@ -2429,7 +2429,7 @@ export default function ClinicWorkstationPage() {
             onClick={() => setStatusFilter('已完成')}
           />
         </div>
-        <div className="flex items-center gap-2 md:w-64">
+        <div className="flex items-center gap-2 w-full md:w-auto md:min-w-64 md:w-64 justify-between md:justify-start">
           <Label className="text-sm text-slate-600 whitespace-nowrap">出诊科室：</Label>
           <DepartmentSelect
             value={DEPT_ID_BY_NAME[currentDept] || ''}
@@ -2471,6 +2471,7 @@ export default function ClinicWorkstationPage() {
            </CardHeader>
           <CardContent className="p-0">
             <div className="max-h-[calc(100vh-280px)] overflow-auto">
+              <div className="overflow-x-auto min-w-max">
               <Table>
                  <TableHeader className="sticky top-0 bg-slate-50">
                    <TableRow>
@@ -2552,6 +2553,7 @@ export default function ClinicWorkstationPage() {
                    )}
                  </TableBody>
               </Table>
+              </div>
             </div>
           </CardContent>
         </Card>

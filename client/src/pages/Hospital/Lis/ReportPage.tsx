@@ -388,9 +388,9 @@ export default function ReportPage() {
   const displayItems = isEditing ? editedItems : selectedReport?.items ?? [];
 
   return (
-    <div className="h-[calc(100vh-6rem)] flex gap-4 print:block">
+    <div className="h-[calc(100vh-6rem)] flex flex-col md:flex-row gap-4 print:block">
       {/* 左侧报告列表 */}
-      <Card className="w-80 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
+      <Card className="w-full md:w-80 flex-shrink-0 flex flex-col overflow-hidden print:hidden max-h-[40vh] md:max-h-none">
         <CardHeader className="py-3 px-4 border-b border-slate-200 space-y-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <FileCheck className="w-4 h-4 text-blue-600" />
@@ -525,8 +525,8 @@ export default function ReportPage() {
         {selectedReport ? (
           <>
              {/* 操作栏 */}
-             <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between print:hidden">
-              <div className="flex items-center gap-2">
+             <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-2 print:hidden">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Button size="sm" variant="outline" onClick={handlePrev} disabled={currentIndex <= 0}>
                   <ChevronLeft className="w-4 h-4" />
                   上一份
@@ -539,7 +539,7 @@ export default function ReportPage() {
                   {currentIndex + 1} / {filtered.length}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
                 <Button size="sm" variant="outline" onClick={handlePrint}>
                   <Printer className="w-4 h-4 mr-1" />
                   打印
@@ -599,14 +599,14 @@ export default function ReportPage() {
 
              {/* 报告内容 */}
              <CardContent className="flex-1 overflow-y-auto p-4 print:overflow-visible print:p-0">
-              <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-6">
+              <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-4 md:p-6">
                 {/* 报告标题 */}
                 <div className="text-center mb-6 pb-4 border-b border-slate-200">
                   <h2 className="text-xl font-bold text-slate-800">临床生化检验报告单</h2>
                 </div>
 
                 {/* 患者信息 */}
-                <div className="grid grid-cols-4 gap-4 mb-6 text-sm">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6 text-sm">
                   <div>
                     <span className="text-slate-400">姓名：</span>
                     <span className="text-slate-800 font-medium">{selectedReport.patientName}</span>
@@ -642,7 +642,7 @@ export default function ReportPage() {
                 </div>
 
                 {/* 标本信息 */}
-                <div className="grid grid-cols-3 gap-4 mb-6 text-sm bg-slate-50 p-3 rounded-lg">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 mb-6 text-sm bg-slate-50 p-3 rounded-lg">
                   <div>
                     <span className="text-slate-400">标本编号：</span>
                     <span className="text-slate-800 font-mono">{selectedReport.sampleNo}</span>
@@ -677,7 +677,8 @@ export default function ReportPage() {
                       共 {displayItems.length} 项
                     </Badge>
                   </h4>
-                  <div className="border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                    <div className="min-w-[500px]">
                     <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 border-b border-slate-200">
                       <div className="col-span-5">项目名称</div>
                       <div className="col-span-2 text-right">结果</div>
@@ -715,6 +716,7 @@ export default function ReportPage() {
                         </div>
                       </div>
                     ))}
+                    </div>
                   </div>
                 </div>
 
@@ -748,7 +750,7 @@ export default function ReportPage() {
                 </div>
 
                 {/* 签名 */}
-                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm items-end">
                   <div>
                     <SignatureSelect
                       role="technician"

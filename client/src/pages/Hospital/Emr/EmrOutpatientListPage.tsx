@@ -110,7 +110,7 @@ export default function EmrOutpatientListPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <FileText className="w-5 h-5 text-white" />
@@ -140,7 +140,7 @@ export default function EmrOutpatientListPage() {
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full md:w-36">
                 <SelectValue placeholder="全部状态" />
               </SelectTrigger>
               <SelectContent>
@@ -152,7 +152,7 @@ export default function EmrOutpatientListPage() {
               </SelectContent>
             </Select>
             <Select value={deptFilter} onValueChange={setDeptFilter}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full md:w-36">
                 <SelectValue placeholder="全部科室" />
               </SelectTrigger>
               <SelectContent>

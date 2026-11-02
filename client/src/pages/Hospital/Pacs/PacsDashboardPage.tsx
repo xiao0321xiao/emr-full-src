@@ -95,7 +95,7 @@ export default function PacsDashboardPage() {
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-center gap-2">
         <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
           <BarChart3 className="w-5 h-5 text-white" />
         </div>
@@ -241,23 +241,23 @@ export default function PacsDashboardPage() {
 
       {/* 待写报告列表 */}
       <Card className="overflow-hidden">
-         <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between gap-3">
+         <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
            <CardTitle className="text-base font-medium flex items-center gap-2">
              <Clock className="w-4 h-4 text-amber-500" />
              待写报告
            </CardTitle>
-           <div className="flex items-center gap-3 ml-auto">
-             <div className="relative">
+           <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
+             <div className="relative flex-1 sm:w-44">
                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                <Input
                  placeholder="搜索患者姓名"
                  value={patientSearch}
                  onChange={(e) => setPatientSearch(e.target.value)}
-                 className="pl-8 h-8 w-44 text-sm"
+                 className="pl-8 h-8 w-full text-sm"
                />
              </div>
-             <Badge variant="secondary" className="text-xs">共 {filteredPending.length} 例</Badge>
-           </div>
+             <Badge variant="secondary" className="text-xs self-start sm:self-auto">共 {filteredPending.length} 例</Badge>
+            </div>
          </CardHeader>
         <div className="overflow-x-auto">
           <Table>

@@ -1,3 +1,4 @@
+@import 'tailwindcss';
 @import '@lark-apaas/client-toolkit/lib/index.css';
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
@@ -43,6 +44,27 @@
   }
   #report-content .report-title {
     font-size: 16px !important;
+  }
+}
+
+/* ========== 暗黑模式基础样式 ========== */
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+/* 打印时强制浅色模式 */
+@media print {
+  html, body {
+    background: white !important;
+    color: black !important;
   }
 }
 

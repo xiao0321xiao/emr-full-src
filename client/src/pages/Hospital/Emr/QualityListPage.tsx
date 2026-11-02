@@ -209,7 +209,7 @@ export default function QualityListPage() {
 
   return (
     <div className="space-y-4">
-       <div className="flex items-center justify-between">
+       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
          <h2 className="text-xl font-bold text-slate-800">病历质控评分</h2>
        </div>
 
@@ -218,6 +218,7 @@ export default function QualityListPage() {
           <CardTitle className="text-base">质控评分列表</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -326,6 +327,7 @@ export default function QualityListPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 
