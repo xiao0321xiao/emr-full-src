@@ -270,9 +270,8 @@ export default function EmrOutpatientNewPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* 选择患者 */}
+            {/* 患者搜索 */}
             <div>
-              <label className="text-sm text-slate-600 mb-1.5 block">选择患者</label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input

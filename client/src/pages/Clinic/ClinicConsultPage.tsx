@@ -349,6 +349,8 @@ const ClinicConsultPage = () => {
   const [diagnosisDialogTab, setDiagnosisDialogTab] = useState<'psych' | 'general'>('psych');
   const [diagnosisQuery, setDiagnosisQuery] = useState('');
   const [expandedDiagnosisCatKey, setExpandedDiagnosisCatKey] = useState<string | null>(null);
+  // 诊断弹窗目标：'preliminary'=加到初步印象，'final'=加到诊断
+  const [diagnosisTarget, setDiagnosisTarget] = useState<'preliminary' | 'final'>('final');
 
   // 诊断组合二级弹层：精神科诊断选择具体分型/严重程度/病程等细分选项
   // comboDraft 为正在编辑的诊断草稿，comboEditIndex 为其在诊断列表中的位置（null 表示新增）
@@ -1337,14 +1339,17 @@ const ClinicConsultPage = () => {
   const diseaseResults = useMemo(() => {
     if (!diagnosisQuery.trim()) return [];
     const q = diagnosisQuery.toLowerCase();
+     const targetDiags = diagnosisTarget === 'preliminary'
+       ? (record?.preliminaryDiagnoses ?? [])
+       : (record?.diagnoses ?? []);
      const selectedKeys = new Set(
-       record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
+       targetDiags.map((di: DiagnosisItem) => di.diseaseKey),
      );
      // 自定义诊断按名称去重（因为每次添加都会生成新 key）
      const selectedCustomNames = new Set(
-       record?.diagnoses
+       targetDiags
          .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('custom-user-'))
-         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()) ?? [],
+         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
      );
     type ResultItem = {
       key: string;
@@ -1439,7 +1444,7 @@ const ClinicConsultPage = () => {
        });
      }
      return results;
-   }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
+   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -1475,11 +1480,16 @@ const ClinicConsultPage = () => {
   // 业务规则：1) 已存在则移除（支持取消勾选）；2) 若为精神科诊断组合（含亚型/严重程度等选项），先打开组合编辑弹窗
   const addDiagnosis = (diseaseKey: string) => {
     if (!record) return;
-    const existingIndex = record.diagnoses.findIndex(
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    const existingIndex = targetArr.findIndex(
       (d: DiagnosisItem) => d.diseaseKey === diseaseKey,
     );
     if (existingIndex >= 0) {
-      removeDiagnosis(existingIndex);
+      if (diagnosisTarget === 'preliminary') {
+        removePreliminaryDiagnosis(existingIndex);
+      } else {
+        removeDiagnosis(existingIndex);
+      }
       return;
     }
     const resolvedKey = resolveComboKey(diseaseKey) ?? diseaseKey;
@@ -1488,10 +1498,17 @@ const ClinicConsultPage = () => {
       openComboModal(resolvedKey);
     } else {
       const item: DiagnosisItem = { diseaseKey: resolvedKey };
-      setRecord({
-        ...record,
-        diagnoses: [...record.diagnoses, item],
-      });
+      if (diagnosisTarget === 'preliminary') {
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+        });
+      } else {
+        setRecord({
+          ...record,
+          diagnoses: [...record.diagnoses, item],
+        });
+      }
     }
   };
 
@@ -1504,11 +1521,16 @@ const ClinicConsultPage = () => {
     icd11Code?: string;
   }) => {
     if (!record) return;
-    const existingIndex = record.diagnoses.findIndex(
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    const existingIndex = targetArr.findIndex(
       (d: DiagnosisItem) => d.diseaseKey === entry.key,
     );
     if (existingIndex >= 0) {
-      removeDiagnosis(existingIndex);
+      if (diagnosisTarget === 'preliminary') {
+        removePreliminaryDiagnosis(existingIndex);
+      } else {
+        removeDiagnosis(existingIndex);
+      }
       return;
     }
     const item: DiagnosisItem = {
@@ -1520,30 +1542,51 @@ const ClinicConsultPage = () => {
     if (entry.icd11Code) {
       item.subtype = entry.icd11Code;
     }
-    setRecord({
-      ...record,
-      diagnoses: [...record.diagnoses, item],
-    });
+    if (diagnosisTarget === 'preliminary') {
+      setRecord({
+        ...record,
+        preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+      });
+    } else {
+      setRecord({
+        ...record,
+        diagnoses: [...record.diagnoses, item],
+      });
+    }
   };
 
   const confirmCombo = () => {
     if (!record || !comboDraft) return;
     if (comboEditIndex !== null) {
-      const newDiagnoses = [...record.diagnoses];
-      newDiagnoses[comboEditIndex] = comboDraft;
-      setRecord({ ...record, diagnoses: newDiagnoses });
+      if (diagnosisTarget === 'preliminary') {
+        const newArr = [...record.preliminaryDiagnoses];
+        newArr[comboEditIndex] = comboDraft;
+        setRecord({ ...record, preliminaryDiagnoses: newArr });
+      } else {
+        const newDiagnoses = [...record.diagnoses];
+        newDiagnoses[comboEditIndex] = comboDraft;
+        setRecord({ ...record, diagnoses: newDiagnoses });
+      }
     } else {
+      const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
       // 去重：已存在则不添加
-      if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === comboDraft.diseaseKey)) {
+      if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === comboDraft.diseaseKey)) {
         setComboModalOpen(false);
         setComboDraft(null);
         setComboEditIndex(null);
         return;
       }
-      setRecord({
-        ...record,
-        diagnoses: [...record.diagnoses, comboDraft],
-      });
+      if (diagnosisTarget === 'preliminary') {
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: [...record.preliminaryDiagnoses, comboDraft],
+        });
+      } else {
+        setRecord({
+          ...record,
+          diagnoses: [...record.diagnoses, comboDraft],
+        });
+      }
     }
     setComboModalOpen(false);
     setComboDraft(null);
@@ -1573,6 +1616,14 @@ const ClinicConsultPage = () => {
     setRecord({ ...record, diagnoses: newDiagnoses });
   };
 
+  // 删除指定位置的初步印象条目
+  const removePreliminaryDiagnosis = (index: number) => {
+    if (!record) return;
+    const newArr = [...record.preliminaryDiagnoses];
+    newArr.splice(index, 1);
+    setRecord({ ...record, preliminaryDiagnoses: newArr });
+  };
+
   // 切换诊断的"疑似"标记：用于表示该诊断为疑似诊断而非确诊
   const toggleDiagnosisSuspected = (index: number) => {
     if (!record) return;
@@ -1581,6 +1632,16 @@ const ClinicConsultPage = () => {
     item.isSuspected = !item.isSuspected;
     newDiagnoses[index] = item;
     setRecord({ ...record, diagnoses: newDiagnoses });
+  };
+
+  // 切换初步印象的"疑似"标记
+  const togglePreliminarySuspected = (index: number) => {
+    if (!record) return;
+    const newArr = [...record.preliminaryDiagnoses];
+    const item = { ...newArr[index] };
+    item.isSuspected = !item.isSuspected;
+    newArr[index] = item;
+    setRecord({ ...record, preliminaryDiagnoses: newArr });
   };
 
   const moveDiagnosis = (index: number, direction: 'up' | 'down') => {
@@ -2225,13 +2286,21 @@ const ClinicConsultPage = () => {
       customName: name,
       customIcd10: icd10,
     };
-    if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
       return;
     }
-    setRecord({
-      ...record,
-      diagnoses: [...record.diagnoses, item],
-    });
+    if (diagnosisTarget === 'preliminary') {
+      setRecord({
+        ...record,
+        preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+      });
+    } else {
+      setRecord({
+        ...record,
+        diagnoses: [...record.diagnoses, item],
+      });
+    }
     // 持久化到 localStorage，供下次搜索时复用
     saveCustomDiagnosis({
       key: customKey,
@@ -4091,6 +4160,87 @@ const ClinicConsultPage = () => {
             </DialogContent>
           </Dialog>
 
+          {/* 初步印象 */}
+           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#fffaf0] border-y border-[#feebc8]">
+             <h3 className="text-sm font-bold text-[#c05621] pl-2 border-l-2 border-[#dd6b20]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+               初步印象
+             </h3>
+           </div>
+           <div className="mb-2">
+            <p className="mb-1" style={labelStyle}>
+              初步印象：
+            </p>
+            <div className="pl-10 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDiagnosisTarget('preliminary');
+                  setDiagnosisDialogOpen(true);
+                }}
+                className="px-3 py-1.5 text-sm border border-[#dd6b20] text-[#dd6b20] bg-white rounded-[2px] hover:bg-[#fffaf0] transition-colors inline-flex items-center gap-1"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                添加初步印象
+              </button>
+
+                      {/* 已选初步印象 chip 列表 */}
+              {record.preliminaryDiagnoses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {record.preliminaryDiagnoses.map((item, index) => {
+                    const name = getDiagnosisDisplay(item);
+                    const icd10 = item.customIcd10 || getDiagnosisIcd10(item.diseaseKey);
+                    const isIcd11 = item.diseaseKey.startsWith('icd11:');
+                    const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
+                    const displayName = formatDiagnosisDualCode(name, icd10, icd11);
+                    const isPrimary = index === 0;
+                    return (
+                        <span
+                          key={item.diseaseKey}
+                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
+                            isPrimary
+                              ? 'bg-[#dd6b20] text-white border-[#dd6b20]'
+                              : 'bg-[#fffaf0] text-[#c05621] border-[#feebc8]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                        <span className="max-w-[180px] truncate" title={displayName}>
+                          {displayName}
+                        </span>
+                        <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={item.isSuspected ?? false}
+                            onChange={() => togglePreliminarySuspected(index)}
+                            className={`w-3 h-3 cursor-pointer ${isPrimary ? 'accent-white' : 'accent-[#dd6b20]'}`}
+                            aria-label="疑似"
+                          />
+                          <span className={`text-[10px] ${isPrimary ? 'text-orange-100' : 'text-[#7c2d12]'}`}>
+                            疑似？
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => removePreliminaryDiagnosis(index)}
+                          className={`flex-shrink-0 ${isPrimary ? 'text-white/80 hover:text-white' : 'text-[#c05621]/60 hover:text-[#c53030]'}`}
+                          aria-label="删除初步印象"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {record.preliminaryDiagnoses.length === 0 && (
+                <p className="text-xs text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                  尚未添加初步印象
+                </p>
+              )}
+            </div>
+          </div>
+
           {/* 诊断 */}
            <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -4104,7 +4254,10 @@ const ClinicConsultPage = () => {
             <div className="pl-10 space-y-2">
               <button
                 type="button"
-                onClick={() => setDiagnosisDialogOpen(true)}
+                onClick={() => {
+                  setDiagnosisTarget('final');
+                  setDiagnosisDialogOpen(true);
+                }}
                 className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors inline-flex items-center gap-1"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               >
@@ -4235,11 +4388,16 @@ const ClinicConsultPage = () => {
                           onClick={() => {
                             if (isCustom) {
                               if (!record) return;
-                              const existingIndex = record.diagnoses.findIndex(
+                              const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+                              const existingIndex = targetArr.findIndex(
                                 (diag: DiagnosisItem) => diag.customName === d.baseName,
                               );
                               if (existingIndex >= 0) {
-                                removeDiagnosis(existingIndex);
+                                if (diagnosisTarget === 'preliminary') {
+                                  removePreliminaryDiagnosis(existingIndex);
+                                } else {
+                                  removeDiagnosis(existingIndex);
+                                }
                                 return;
                               }
                               const rand = Math.random().toString(36).slice(2, 8);
@@ -4248,10 +4406,17 @@ const ClinicConsultPage = () => {
                                 customName: d.baseName,
                                 customIcd10: d.icd10,
                               };
-                              setRecord({
-                                ...record,
-                                diagnoses: [...record.diagnoses, item],
-                              });
+                              if (diagnosisTarget === 'preliminary') {
+                                setRecord({
+                                  ...record,
+                                  preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+                                });
+                              } else {
+                                setRecord({
+                                  ...record,
+                                  diagnoses: [...record.diagnoses, item],
+                                });
+                              }
                             } else if (isIcd) {
                               addIcdDiagnosis({
                                 key: d.key,

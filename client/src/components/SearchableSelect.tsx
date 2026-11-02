@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, X, Plus, Check } from 'lucide-react';
+import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -26,6 +26,8 @@ export interface SearchableSelectProps<T> {
   disabled?: boolean;
   emptyText?: string;
   createText?: (keyword: string) => string;
+  /** 加载状态，显示旋转动画 */
+  loading?: boolean;
   renderItem?: (item: T, selected: boolean) => React.ReactNode;
   renderSelectedLabel?: (item: T) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
@@ -50,6 +52,7 @@ export function SearchableSelect<T extends object>({
   multiple = false,
   allowCreate = false,
   onCreate,
+  loading = false,
   width,
   disabled = false,
   emptyText = '无匹配结果',
@@ -375,9 +378,16 @@ export function SearchableSelect<T extends object>({
              style={{ maxHeight: 'calc(min(var(--radix-popover-content-available-height, 320px), 320px) - 60px)' }}
           >
           {filteredItems.length === 0 && !showCreateOption ? (
-            <div className="py-6 text-center text-sm text-slate-400">
-              {emptyText}
-            </div>
+            loading ? (
+              <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                加载中...
+              </div>
+            ) : (
+              <div className="py-6 text-center text-sm text-slate-400">
+                {emptyText}
+              </div>
+            )
           ) : (
             <>
               {filteredItems.map((item) => {

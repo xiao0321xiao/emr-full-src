@@ -6,6 +6,9 @@ import {
   Eye,
   Copy,
   Star,
+  Plus,
+  Trash2,
+  Edit,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -19,54 +22,51 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@client/src/components/ui/table';
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { CLINIC_RECORD_TEMPLATES, type ClinicRecordTemplate } from '@client/src/data/clinic-templates';
 
-interface EmrTemplate {
-  id: string;
-  name: string;
-  category: string;
-  department: string;
-  type: '通用' | '专科' | '专家';
-  usageCount: number;
-  updateTime: string;
-  starred: boolean;
-}
-
-const INITIAL_TEMPLATES: EmrTemplate[] = [];
-
-const typeVariant: Record<EmrTemplate['type'], 'default' | 'secondary' | 'outline'> = {
+const typeVariant: Record<ClinicRecordTemplate['type'], 'default' | 'secondary' | 'outline'> = {
   '通用': 'secondary',
   '专科': 'default',
   '专家': 'outline',
 };
 
-export default function EmrOutpatientTemplatesPage() {
-  const [templates, setTemplates] = useState<EmrTemplate[]>(INITIAL_TEMPLATES);
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState('all');
+const CATEGORIES = ['全部', '内科', '儿科', '妇产科', '外科', '骨科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科', '急诊科', '中医科'];
 
-  const categories = Array.from(new Set(templates.map((t) => t.category)));
+export default function EmrOutpatientTemplatesPage() {
+  const [templates, setTemplates] = useState<ClinicRecordTemplate[]>(CLINIC_RECORD_TEMPLATES);
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('全部');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [viewTpl, setViewTpl] = useState<ClinicRecordTemplate | null>(null);
+  const [viewTab, setViewTab] = useState('summary');
 
   const filtered = templates.filter((t) => {
     const matchKeyword =
-      t.name.includes(searchKeyword) || t.category.includes(searchKeyword);
-    const matchCategory = categoryFilter === 'all' || t.category === categoryFilter;
+      t.name.includes(searchKeyword) || t.category.includes(searchKeyword) || t.department.includes(searchKeyword);
+    const matchCategory = categoryFilter === '全部' || t.category === categoryFilter;
     const matchType = typeFilter === 'all' || t.type === typeFilter;
     return matchKeyword && matchCategory && matchType;
   });
 
-  const handleView = (tpl: EmrTemplate) => {
-    toast.info(`查看模板：${tpl.name}`);
+  const handleView = (tpl: ClinicRecordTemplate) => {
+    setViewTpl(tpl);
+    setViewTab('summary');
   };
 
-  const handleUse = (tpl: EmrTemplate) => {
+  const handleUse = (tpl: ClinicRecordTemplate) => {
     toast.success(`已引用模板：${tpl.name}`);
   };
 
@@ -88,9 +88,12 @@ export default function EmrOutpatientTemplatesPage() {
             <p className="text-sm text-slate-500">共 {filtered.length} 个模板</p>
           </div>
         </div>
+        <Button>
+          <Plus className="w-4 h-4 mr-1" />
+          新建模板
+        </Button>
       </div>
 
-      {/* 筛选栏 */}
       <Card>
         <CardContent className="py-3">
           <div className="flex items-center gap-3 flex-wrap">
@@ -104,18 +107,17 @@ export default function EmrOutpatientTemplatesPage() {
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-36">
                 <SelectValue placeholder="全部分类" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">全部分类</SelectItem>
-                {categories.map((c) => (
+                {CATEGORIES.map((c) => (
                   <SelectItem key={c} value={c}>{c}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-28">
                 <SelectValue placeholder="全部类型" />
               </SelectTrigger>
               <SelectContent>
@@ -129,69 +131,131 @@ export default function EmrOutpatientTemplatesPage() {
         </CardContent>
       </Card>
 
-      {/* 模板列表 */}
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-slate-50">
-                <TableHead>模板名称</TableHead>
-                <TableHead>所属分类</TableHead>
-                <TableHead>模板类型</TableHead>
-                <TableHead>使用次数</TableHead>
-                <TableHead>更新时间</TableHead>
-                <TableHead className="text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((tpl) => (
-                <TableRow key={tpl.id} className="hover:bg-slate-50">
-                  <TableCell className="font-medium text-slate-800">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => toggleStar(tpl.id)}
-                        className="text-amber-400 hover:text-amber-500 transition-colors"
-                        aria-label={tpl.starred ? '取消收藏' : '收藏'}
-                      >
-                        <Star className={`w-4 h-4 ${tpl.starred ? 'fill-amber-400' : 'fill-none'}`} />
-                      </button>
-                      {tpl.name}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{tpl.category}</TableCell>
-                  <TableCell>
-                    <Badge variant={typeVariant[tpl.type]} className="text-xs">{tpl.type}</Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{tpl.usageCount} 次</TableCell>
-                  <TableCell className="text-sm text-slate-500">{tpl.updateTime}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                        onClick={() => handleView(tpl)}
-                      >
-                        <Eye className="w-3.5 h-3.5 mr-1" />
-                        查看
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="default"
-                        className="h-7 px-2 text-xs"
-                        onClick={() => handleUse(tpl)}
-                      >
-                        <Copy className="w-3.5 h-3.5 mr-1" />
-                        使用模板
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filtered.map((tpl) => (
+          <Card key={tpl.id} className="hover:shadow-md transition-shadow">
+            <CardContent className="py-4">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => toggleStar(tpl.id)}
+                      className="text-amber-400 hover:text-amber-500 transition-colors shrink-0"
+                      aria-label={tpl.starred ? '取消收藏' : '收藏'}
+                    >
+                      <Star className={`w-4 h-4 ${tpl.starred ? 'fill-amber-400' : 'fill-none'}`} />
+                    </button>
+                    <h3 className="font-semibold text-slate-800 truncate">{tpl.name}</h3>
+                  </div>
+                </div>
+                <Badge variant={typeVariant[tpl.type]} className="text-xs shrink-0">{tpl.type}</Badge>
+              </div>
+              <div className="flex items-center gap-2 mb-3">
+                <Badge variant="outline" className="text-xs">{tpl.category}</Badge>
+                <span className="text-xs text-slate-400">{tpl.department}</span>
+              </div>
+              <p className="text-xs text-slate-500 mb-3 line-clamp-2">
+                含主诉、现病史、既往史、体格检查、初步诊断、处置计划等标准门诊病历结构
+              </p>
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>使用 {tpl.usageCount} 次</span>
+                <span>更新 {tpl.updateTime}</span>
+              </div>
+              <div className="flex items-center justify-end gap-1 mt-3 pt-3 border-t border-slate-100">
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => handleView(tpl)}>
+                  <Eye className="w-3.5 h-3.5 mr-1" />
+                  查看
+                </Button>
+                <Button size="sm" variant="default" className="h-7 px-2 text-xs" onClick={() => handleUse(tpl)}>
+                  <Copy className="w-3.5 h-3.5 mr-1" />
+                  引用
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {filtered.length === 0 && (
+        <div className="text-center py-16 text-slate-400">
+          <Bookmark className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p>暂无匹配的模板</p>
         </div>
-      </Card>
+      )}
+
+      <Dialog open={!!viewTpl} onOpenChange={(o) => !o && setViewTpl(null)}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>{viewTpl?.name}</DialogTitle>
+          </DialogHeader>
+          <Tabs value={viewTab} onValueChange={setViewTab} className="flex-1 flex flex-col overflow-hidden">
+            <TabsList className="shrink-0">
+              <TabsTrigger value="summary">模板概览</TabsTrigger>
+              <TabsTrigger value="detail">详细内容</TabsTrigger>
+            </TabsList>
+            <TabsContent value="summary" className="flex-1 overflow-y-auto">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-slate-500">所属分类：</span>
+                  <span className="text-slate-800">{viewTpl?.category}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">使用科室：</span>
+                  <span className="text-slate-800">{viewTpl?.department}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">模板类型：</span>
+                  <Badge variant={typeVariant[viewTpl?.type || '专科']} className="text-xs">{viewTpl?.type}</Badge>
+                </div>
+                <div>
+                  <span className="text-slate-500">使用次数：</span>
+                  <span className="text-slate-800">{viewTpl?.usageCount} 次</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">最后更新：</span>
+                  <span className="text-slate-800">{viewTpl?.updateTime}</span>
+                </div>
+              </div>
+            </TabsContent>
+            <TabsContent value="detail" className="flex-1 overflow-y-auto">
+              <div className="space-y-3 text-sm">
+                {viewTpl && Object.entries(viewTpl.content).map(([key, value]) => {
+                  const labelMap: Record<string, string> = {
+                    chiefComplaint: '主诉',
+                    presentIllness: '现病史',
+                    pastHistory: '既往史',
+                    personalHistory: '个人史',
+                    familyHistory: '家族史',
+                    physicalExam: '体格检查',
+                    auxiliaryExam: '辅助检查',
+                    preliminaryImpressions: '初步印象',
+                    diagnosis: '诊断',
+                    treatmentPlan: '处置计划',
+                  };
+                  const label = labelMap[key] || key;
+                  return (
+                    <div key={key}>
+                      <div className="font-semibold text-slate-700 mb-1">{label}</div>
+                      {Array.isArray(value) ? (
+                        <div className="text-slate-600 pl-4 text-xs text-slate-400">（模板无预置内容）</div>
+                      ) : (
+                        <div className="text-slate-600 pl-4 whitespace-pre-wrap leading-relaxed">{value || '—'}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </TabsContent>
+          </Tabs>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewTpl(null)}>关闭</Button>
+            <Button onClick={() => viewTpl && handleUse(viewTpl)}>
+              <Copy className="w-4 h-4 mr-1" />
+              引用模板
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

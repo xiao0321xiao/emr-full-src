@@ -134,6 +134,7 @@ export function NurseSelect(props: NurseSelectProps) {
       labelKey="name"
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
+      loading={loading}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}

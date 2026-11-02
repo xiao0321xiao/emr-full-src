@@ -28,8 +28,8 @@ function hasTechSignature(name: string): boolean {
 
 function generateHandwrittenSigSvg(name: string, seed: number): string {
   const chars = name.split('');
-  const width = 160;
-  const height = 50;
+  const width = 100;
+  const height = 32;
   const charWidth = width / chars.length;
 
   const randomFromSeed = (offset: number): number => {

@@ -144,6 +144,7 @@ export function TherapistSelect(props: TherapistSelectProps) {
       labelKey="name"
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
+      loading={loading}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}
