@@ -1629,9 +1629,9 @@ export default function ClinicRecordsPage() {
     <div className="space-y-4">
        <div className="flex items-center justify-between">
          <div>
-           <h1 className="text-xl font-bold text-slate-800">模拟门诊病历</h1>
+           <h1 className="text-xl font-bold text-slate-800">LEKE门诊病历</h1>
            <p className="text-sm text-slate-500 mt-1">
-             查看和管理所有模拟门诊系统的病历记录
+             查看和管理所有LEKE门诊系统的病历记录
            </p>
          </div>
          <Button

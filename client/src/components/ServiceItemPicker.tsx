@@ -71,7 +71,7 @@ export function ServiceItemPicker({
         if (!cancelled) {
           const msg = err instanceof Error ? err.message : '加载失败';
           setError(msg);
-          logger.error('加载医疗服务项目数据失败', err);
+          logger.warn('加载医疗服务项目数据失败', err);
         }
       } finally {
         if (!cancelled) setLoading(false);

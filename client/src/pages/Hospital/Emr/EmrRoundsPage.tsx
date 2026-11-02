@@ -39,6 +39,7 @@ export default function EmrRoundsPage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
+  const [newDoctor, setNewDoctor] = useState('');
   const [level, setLevel] = useState<RoundsRecord['level']>('主治医师');
   const [patient, setPatient] = useState<Patient | null>(null);
 
@@ -97,17 +98,23 @@ export default function EmrRoundsPage() {
       toast.error('请先选择患者');
       return;
     }
+    if (!newDoctor.trim()) {
+      toast.error('请选择签名医生');
+      return;
+    }
+    const sigTime = new Date().toLocaleString('zh-CN', { hour12: false });
     const newRecord: RoundsRecord = {
       id: `R-${Date.now()}`,
-      date: new Date().toLocaleString('zh-CN', { hour12: false }),
-      doctor: '乐可',
+      date: sigTime,
+      doctor: newDoctor,
       level,
       content: newContent,
       signed: true,
-      signatureTime: new Date().toLocaleString('zh-CN', { hour12: false }),
+      signatureTime: sigTime,
     };
     setRecords((prev) => [newRecord, ...prev]);
     setNewContent('');
+    setNewDoctor('');
     setShowNew(false);
     toast.success('查房记录已保存');
   };
@@ -149,6 +156,7 @@ export default function EmrRoundsPage() {
   };
 
   return (
+    <>
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -180,7 +188,10 @@ export default function EmrRoundsPage() {
             <CheckCircle className="w-4 h-4 mr-1" />
             提交审核
           </Button>
-          <Button variant="default" onClick={() => setShowNew(true)}>
+          <Button variant="default" onClick={() => {
+            setNewDoctor(signingDoctor || '');
+            setShowNew(true);
+          }}>
             <Plus className="w-4 h-4 mr-1" />
             新增查房
           </Button>
@@ -215,14 +226,30 @@ export default function EmrRoundsPage() {
               className="min-h-[200px] text-sm whitespace-pre-wrap"
               placeholder="请输入查房记录内容..."
             />
-            <div className="flex justify-end gap-2 mt-3">
+            <div className="flex items-center justify-between mt-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-slate-600">签名医生：</span>
+                <div className="w-48">
+                  <SignatureSelect
+                    role="doctor"
+                    value={newDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setNewDoctor(doc.name)}
+                    onRevoke={() => setNewDoctor('')}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
                 取消
               </Button>
               <Button variant="default" size="sm" onClick={handleAdd}>
                 <Save className="w-4 h-4 mr-1" />
-                保存
+                保存签名
               </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -272,22 +299,23 @@ export default function EmrRoundsPage() {
         </CardContent>
       </Card>
 
-      {/* 签名区 */}
-      <Card>
-        <CardContent className="py-4 flex justify-end">
+      {/* 默认签名医生设置 */}
+      <Card className="print:hidden">
+        <CardContent className="py-4 flex items-center justify-end gap-3">
+          <span className="text-sm text-slate-500">默认签名医生：</span>
           <SignatureSelect
             role="doctor"
             value={signingDoctor || undefined}
-            label="医师签名"
+            label=""
             editable
-            variant="text"
+            variant="button"
             onSelect={(doc) => {
               setSigningDoctor(doc.name);
-              toast.success('签名成功');
+              toast.success('已设置默认签名医生');
             }}
             onRevoke={() => {
               setSigningDoctor('');
-              toast.info('已撤销签名');
+              toast.info('已清除默认签名医生');
             }}
           />
         </CardContent>
@@ -332,23 +360,6 @@ export default function EmrRoundsPage() {
               ))
             )}
           </div>
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">医师签名：</div>
-               <div className="print-signature-img">
-                 {signingDoctor && (
-                    <Image
-                      src={getSignatureByName(signingDoctor, 'doctor')}
-                      alt="医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                    />
-                 )}
-               </div>
-            </div>
-            <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
-            </div>
           </div>
         </div>
       </div>
@@ -417,6 +428,6 @@ export default function EmrRoundsPage() {
           img { max-width: 100% !important; }
         }
       `}</style>
-    </div>
+    </>
   );
 }

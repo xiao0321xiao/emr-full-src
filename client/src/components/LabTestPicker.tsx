@@ -143,7 +143,7 @@ export function LabTestPicker({
         if (!cancelled) {
           const msg = err instanceof Error ? err.message : '加载失败';
           setError(msg);
-          logger.error('加载检验/检查项目数据失败', err);
+          logger.warn('加载检验/检查项目数据失败', err);
         }
       } finally {
         if (!cancelled) setLoading(false);
