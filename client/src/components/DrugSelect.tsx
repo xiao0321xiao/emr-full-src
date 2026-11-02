@@ -29,7 +29,6 @@ export default function DrugSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
   const sourceDrugs = useMemo(() => {
     if (!category) return DRUG_SPEC_LIST;
@@ -72,21 +71,7 @@ export default function DrugSelect({
      }
    }, [open]);
 
-   useEffect(() => {
-     if (!open) return;
-     const handleWheel = (e: WheelEvent) => {
-       const el = listRef.current;
-       if (!el) return;
-       if (!el.contains(e.target as Node)) return;
-       e.stopPropagation();
-       e.preventDefault();
-       el.scrollTop += e.deltaY;
-     };
-     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-     return () => {
-       document.removeEventListener('wheel', handleWheel, { capture: true });
-     };
-   }, [open]);
+
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -136,17 +121,7 @@ export default function DrugSelect({
             className="pl-8"
           />
         </div>
-        <div
-          ref={listRef}
-          className="max-h-[320px] overflow-y-auto"
-          onWheel={(e) => {
-            const el = listRef.current;
-            if (!el) return;
-            e.stopPropagation();
-            e.preventDefault();
-            el.scrollTop += e.deltaY;
-          }}
-        >
+        <div className="max-h-[320px] overflow-y-auto">
           {filteredDrugs.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
               未找到匹配的药品

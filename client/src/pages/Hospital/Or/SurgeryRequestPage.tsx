@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -66,19 +67,55 @@ interface SurgeryRequest {
   patient: string;
   gender: string;
   age: number;
+  birthDate: string;
+  phone: string;
   dept: string;
   bedNo: string;
   patientNo: string;
+  medicalRecordNo: string;
   surgeries: string[];
+  surgeryCode: string;
+  surgerySite: string;
+  surgeryPosition: string;
+  incisionType: string;
+  surgeryIndication: string;
+  surgeryPurpose: string;
+  anesthesiaRequirements: string;
+  intraoperativeRequirements: string;
+  postoperativeNotes: string;
   level: string;
   date: string;
   doctor: string;
+  firstAssistant: string;
+  secondAssistant: string;
+  anesthesiologist: string;
+  scrubNurse: string;
+  circulatingNurse: string;
+  operatingRoom: string;
+  estimatedDuration: string;
+  bloodPreparation: string;
+  bloodAmount: string;
+  skinTest: string;
+  implants: string;
+  preoperativeMeds: string;
+  needIcu: string;
   status: string;
   urgency: string;
   anesthesiaType: string;
   diagnosis: DiagnosisItem[];
+  preoperativePrep: string;
+  specialNotes: string;
+  allergies: string;
+  pastSurgeryHistory: string;
+  pastMedicalHistory: string;
+  comorbidities: string;
+  directorOpinion: string;
+  anesthesiaOpinion: string;
   directorSignName?: string;
+  directorTitle?: string;
   anesthesiologistSignName?: string;
+  anesDate?: string;
+  applicantTitle?: string;
   createdAt?: string;
   patientType?: string;
 }
@@ -89,34 +126,104 @@ interface FormData {
   patient: string;
   gender: string;
   age: string;
+  birthDate: string;
+  phone: string;
   dept: string;
+  depts: string[];
   bedNo: string;
   patientNo: string;
+  medicalRecordNo: string;
   surgeries: string[];
+  surgeryCode: string;
+  surgerySite: string;
+  surgeryPosition: string;
+  incisionType: string;
+  surgeryIndication: string;
+  surgeryPurpose: string;
+  anesthesiaRequirements: string;
+  intraoperativeRequirements: string;
+  postoperativeNotes: string;
   level: string;
   date: string;
   doctor: string;
+  firstAssistant: string;
+  secondAssistant: string;
+  anesthesiologist: string;
+  scrubNurse: string;
+  circulatingNurse: string;
+  operatingRoom: string;
+  estimatedDuration: string;
+  bloodPreparation: string;
+  bloodAmount: string;
+  skinTest: string;
+  implants: string;
+  preoperativeMeds: string;
+  needIcu: string;
   urgency: string;
   anesthesiaType: string;
   diagnosis: DiagnosisItem[];
+  preoperativePrep: string;
+  specialNotes: string;
+  allergies: string;
+  pastSurgeryHistory: string;
+  pastMedicalHistory: string;
+  comorbidities: string;
+  directorOpinion: string;
+  anesthesiaOpinion: string;
   patientType: string;
+  applicantTitle: string;
 }
 
 const emptyForm: FormData = {
   patient: '',
   gender: '男',
   age: '',
+  birthDate: '',
+  phone: '',
   dept: '普通外科',
+  depts: ['普通外科'],
   bedNo: '',
   patientNo: '',
+  medicalRecordNo: '',
   surgeries: [''],
+  surgeryCode: '',
+  surgerySite: '',
+  surgeryPosition: '',
+  incisionType: 'Ⅰ类',
+  surgeryIndication: '',
+  surgeryPurpose: '',
+  anesthesiaRequirements: '',
+  intraoperativeRequirements: '',
+  postoperativeNotes: '',
   level: '',
   date: new Date().toISOString().split('T')[0],
   doctor: '',
-  patientType: '',
+  firstAssistant: '',
+  secondAssistant: '',
+  anesthesiologist: '',
+  scrubNurse: '',
+  circulatingNurse: '',
+  operatingRoom: '',
+  estimatedDuration: '',
+  bloodPreparation: '否',
+  bloodAmount: '',
+  skinTest: '否',
+  implants: '无',
+  preoperativeMeds: '无',
+  needIcu: '否',
   urgency: '择期',
   anesthesiaType: '全身麻醉（气管插管全麻）',
   diagnosis: [],
+  preoperativePrep: '',
+  specialNotes: '',
+  allergies: '无',
+  pastSurgeryHistory: '无',
+  pastMedicalHistory: '无',
+  comorbidities: '无',
+  directorOpinion: '',
+  anesthesiaOpinion: '',
+  patientType: '',
+  applicantTitle: '',
 };
 
 export default function SurgeryRequestPage() {
@@ -343,20 +450,56 @@ export default function SurgeryRequestPage() {
   const handleEdit = (r: SurgeryRequest) => {
     setEditItem(r);
     setFormData({
+      ...emptyForm,
       patient: r.patient,
       gender: r.gender,
       age: String(r.age),
+      birthDate: r.birthDate || '',
+      phone: r.phone || '',
       dept: r.dept,
+      depts: r.dept ? [r.dept] : ['普通外科'],
       bedNo: r.bedNo || '',
       patientNo: r.patientNo || '',
+      medicalRecordNo: r.medicalRecordNo || '',
       surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [''],
+      surgeryCode: r.surgeryCode || '',
+      surgerySite: r.surgerySite || '',
+      surgeryPosition: r.surgeryPosition || '',
+      incisionType: r.incisionType || 'Ⅰ类',
+      surgeryIndication: r.surgeryIndication || '',
+      surgeryPurpose: r.surgeryPurpose || '',
+      anesthesiaRequirements: r.anesthesiaRequirements || '',
+      intraoperativeRequirements: r.intraoperativeRequirements || '',
+      postoperativeNotes: r.postoperativeNotes || '',
       level: r.level,
       date: r.date,
       doctor: r.doctor,
+      firstAssistant: r.firstAssistant || '',
+      secondAssistant: r.secondAssistant || '',
+      anesthesiologist: r.anesthesiologist || '',
+      scrubNurse: r.scrubNurse || '',
+      circulatingNurse: r.circulatingNurse || '',
+      operatingRoom: r.operatingRoom || '',
+      estimatedDuration: r.estimatedDuration || '',
+      bloodPreparation: r.bloodPreparation || '否',
+      bloodAmount: r.bloodAmount || '',
+      skinTest: r.skinTest || '否',
+      implants: r.implants || '无',
+      preoperativeMeds: r.preoperativeMeds || '无',
+      needIcu: r.needIcu || '否',
       urgency: r.urgency,
       anesthesiaType: r.anesthesiaType,
       diagnosis: r.diagnosis ? [...r.diagnosis] : [],
+      preoperativePrep: r.preoperativePrep || '',
+      specialNotes: r.specialNotes || '',
+      allergies: r.allergies || '无',
+      pastSurgeryHistory: r.pastSurgeryHistory || '无',
+      pastMedicalHistory: r.pastMedicalHistory || '无',
+      comorbidities: r.comorbidities || '无',
+      directorOpinion: r.directorOpinion || '',
+      anesthesiaOpinion: r.anesthesiaOpinion || '',
       patientType: '',
+      applicantTitle: r.applicantTitle || '',
     });
     setSelectedPatientId('');
     setShowEditDialog(true);
@@ -386,17 +529,51 @@ export default function SurgeryRequestPage() {
       patient: formData.patient,
       gender: formData.gender,
       age: Number(formData.age) || 0,
+      birthDate: formData.birthDate,
+      phone: formData.phone,
       dept: formData.dept,
       bedNo: formData.bedNo,
       patientNo: formData.patientNo,
+      medicalRecordNo: formData.medicalRecordNo,
       surgeries: formData.surgeries.filter((s) => s.trim()),
+      surgeryCode: formData.surgeryCode,
+      surgerySite: formData.surgerySite,
+      surgeryPosition: formData.surgeryPosition,
+      incisionType: formData.incisionType,
+      surgeryIndication: formData.surgeryIndication,
+      surgeryPurpose: formData.surgeryPurpose,
+      anesthesiaRequirements: formData.anesthesiaRequirements,
+      intraoperativeRequirements: formData.intraoperativeRequirements,
+      postoperativeNotes: formData.postoperativeNotes,
       level: formData.level,
       date: formData.date,
       doctor: formData.doctor,
+      firstAssistant: formData.firstAssistant,
+      secondAssistant: formData.secondAssistant,
+      anesthesiologist: formData.anesthesiologist,
+      scrubNurse: formData.scrubNurse,
+      circulatingNurse: formData.circulatingNurse,
+      operatingRoom: formData.operatingRoom,
+      estimatedDuration: formData.estimatedDuration,
+      bloodPreparation: formData.bloodPreparation,
+      bloodAmount: formData.bloodAmount,
+      skinTest: formData.skinTest,
+      implants: formData.implants,
+      preoperativeMeds: formData.preoperativeMeds,
+      needIcu: formData.needIcu,
       status: 'pending',
       urgency: formData.urgency,
       anesthesiaType: formData.anesthesiaType,
       diagnosis: formData.diagnosis,
+      preoperativePrep: formData.preoperativePrep,
+      specialNotes: formData.specialNotes,
+      allergies: formData.allergies,
+      pastSurgeryHistory: formData.pastSurgeryHistory,
+      pastMedicalHistory: formData.pastMedicalHistory,
+      comorbidities: formData.comorbidities,
+      directorOpinion: formData.directorOpinion,
+      anesthesiaOpinion: formData.anesthesiaOpinion,
+      applicantTitle: formData.applicantTitle,
       createdAt: new Date().toISOString(),
     };
     setRequests((prev) => [...prev, newRequest]);
@@ -442,20 +619,54 @@ export default function SurgeryRequestPage() {
         item.id === editItem.id
           ? {
               ...item,
-          patient: formData.patient,
-          gender: formData.gender,
-          age: Number(formData.age) || 0,
-          dept: formData.dept,
-          bedNo: formData.bedNo,
-          patientNo: formData.patientNo,
-          surgeries: formData.surgeries.filter((s) => s.trim()),
-          level: formData.level,
-          date: formData.date,
-          doctor: formData.doctor,
-          urgency: formData.urgency,
-          anesthesiaType: formData.anesthesiaType,
-          diagnosis: formData.diagnosis,
-        }
+              patient: formData.patient,
+              gender: formData.gender,
+              age: Number(formData.age) || 0,
+              birthDate: formData.birthDate,
+              phone: formData.phone,
+              dept: formData.dept,
+              bedNo: formData.bedNo,
+              patientNo: formData.patientNo,
+              medicalRecordNo: formData.medicalRecordNo,
+              surgeries: formData.surgeries.filter((s) => s.trim()),
+              surgeryCode: formData.surgeryCode,
+              surgerySite: formData.surgerySite,
+              surgeryPosition: formData.surgeryPosition,
+              incisionType: formData.incisionType,
+              surgeryIndication: formData.surgeryIndication,
+              surgeryPurpose: formData.surgeryPurpose,
+              anesthesiaRequirements: formData.anesthesiaRequirements,
+              intraoperativeRequirements: formData.intraoperativeRequirements,
+              postoperativeNotes: formData.postoperativeNotes,
+              level: formData.level,
+              date: formData.date,
+              doctor: formData.doctor,
+              firstAssistant: formData.firstAssistant,
+              secondAssistant: formData.secondAssistant,
+              anesthesiologist: formData.anesthesiologist,
+              scrubNurse: formData.scrubNurse,
+              circulatingNurse: formData.circulatingNurse,
+              operatingRoom: formData.operatingRoom,
+              estimatedDuration: formData.estimatedDuration,
+              bloodPreparation: formData.bloodPreparation,
+              bloodAmount: formData.bloodAmount,
+              skinTest: formData.skinTest,
+              implants: formData.implants,
+              preoperativeMeds: formData.preoperativeMeds,
+              needIcu: formData.needIcu,
+              urgency: formData.urgency,
+              anesthesiaType: formData.anesthesiaType,
+              diagnosis: formData.diagnosis,
+              preoperativePrep: formData.preoperativePrep,
+              specialNotes: formData.specialNotes,
+              allergies: formData.allergies,
+              pastSurgeryHistory: formData.pastSurgeryHistory,
+              pastMedicalHistory: formData.pastMedicalHistory,
+              comorbidities: formData.comorbidities,
+              directorOpinion: formData.directorOpinion,
+              anesthesiaOpinion: formData.anesthesiaOpinion,
+              applicantTitle: formData.applicantTitle,
+            }
           : item,
       ),
     );
@@ -531,14 +742,18 @@ export default function SurgeryRequestPage() {
             value={selectedPatientId}
             onChange={(p) => {
               setSelectedPatientId(p.id);
-              const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
+              const no = p.patientNo || '';
+              const upper = no.toUpperCase().trim();
+              const isIp = upper.startsWith('ZY') || (!upper.startsWith('MZ') && (p.patientType === '住院' || p.patientType === 'inpatient'));
               setFormData({
                 ...formData,
                 patient: p.name,
                 gender: p.gender || formData.gender,
                 age: String(p.age) || formData.age,
+                phone: p.phone || formData.phone,
                 patientNo: p.patientNo || formData.patientNo,
                 dept: p.department || formData.dept,
+                depts: p.department ? [p.department] : formData.depts,
                 bedNo: isIp ? (p.bedNo || formData.bedNo) : '',
                 patientType: isIp ? '住院' : '门诊',
               });
@@ -568,11 +783,20 @@ export default function SurgeryRequestPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm font-medium text-slate-700">手术科室</Label>
+          <Label className="text-sm font-medium text-slate-700">手术科室（多选）</Label>
           <DepartmentSelect
-            value={formData.dept}
-            onChange={(d) => setFormData({ ...formData, dept: d.name })}
+            value={formData.depts}
+            onChange={(items) => {
+              const arr = Array.isArray(items) ? items : [items];
+              const names = arr.map((d) => d.name).filter(Boolean);
+              setFormData({
+                ...formData,
+                depts: names.length > 0 ? names : ['普通外科'],
+                dept: names[0] || '普通外科',
+              });
+            }}
             allowCreate
+            multiple
           />
         </div>
         <div className="space-y-1.5">
@@ -688,6 +912,283 @@ export default function SurgeryRequestPage() {
               <SelectItem value="加急">加急</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+      </div>
+
+      {/* 手术扩展信息 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术部位</Label>
+          <Input
+            value={formData.surgerySite}
+            onChange={(e) => setFormData({ ...formData, surgerySite: e.target.value })}
+            placeholder="如：右上腹、左下肢"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术体位</Label>
+          <Select value={formData.surgeryPosition} onValueChange={(v) => setFormData({ ...formData, surgeryPosition: v })}>
+            <SelectTrigger>
+              <SelectValue placeholder="请选择体位" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="仰卧位">仰卧位</SelectItem>
+              <SelectItem value="侧卧位">侧卧位</SelectItem>
+              <SelectItem value="俯卧位">俯卧位</SelectItem>
+              <SelectItem value="截石位">截石位</SelectItem>
+              <SelectItem value="半坐卧位">半坐卧位</SelectItem>
+              <SelectItem value="膀胱截石位">膀胱截石位</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">切口类型</Label>
+          <Select value={formData.incisionType} onValueChange={(v) => setFormData({ ...formData, incisionType: v })}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Ⅰ类">Ⅰ类（清洁切口）</SelectItem>
+              <SelectItem value="Ⅱ类">Ⅱ类（清洁-污染）</SelectItem>
+              <SelectItem value="Ⅲ类">Ⅲ类（污染切口）</SelectItem>
+              <SelectItem value="Ⅳ类">Ⅳ类（感染切口）</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">是否需ICU</Label>
+          <Select value={formData.needIcu} onValueChange={(v) => setFormData({ ...formData, needIcu: v })}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="否">否</SelectItem>
+              <SelectItem value="是">是</SelectItem>
+              <SelectItem value="待定">待定</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* 人员与手术室扩展 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">第一助手</Label>
+          <DoctorSelect
+            value={formData.firstAssistant}
+            onChange={(d) => setFormData({ ...formData, firstAssistant: d.name })}
+            placeholder="搜索或输入姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">第二助手</Label>
+          <DoctorSelect
+            value={formData.secondAssistant}
+            onChange={(d) => setFormData({ ...formData, secondAssistant: d.name })}
+            placeholder="搜索或输入姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">麻醉医师</Label>
+          <DoctorSelect
+            value={formData.anesthesiologist}
+            onChange={(d) => setFormData({ ...formData, anesthesiologist: d.name })}
+            placeholder="搜索或输入姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术间</Label>
+          <Select value={formData.operatingRoom} onValueChange={(v) => setFormData({ ...formData, operatingRoom: v })}>
+            <SelectTrigger>
+              <SelectValue placeholder="请选择手术间" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="OR-01">OR-01</SelectItem>
+              <SelectItem value="OR-02">OR-02</SelectItem>
+              <SelectItem value="OR-03">OR-03</SelectItem>
+              <SelectItem value="OR-04">OR-04</SelectItem>
+              <SelectItem value="OR-05">OR-05</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* 备血与用药 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">预计时长</Label>
+          <Input
+            value={formData.estimatedDuration}
+            onChange={(e) => setFormData({ ...formData, estimatedDuration: e.target.value })}
+            placeholder="如：2小时30分钟"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">是否备血</Label>
+          <Select value={formData.bloodPreparation} onValueChange={(v) => setFormData({ ...formData, bloodPreparation: v })}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="否">否</SelectItem>
+              <SelectItem value="是">是</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">备血量</Label>
+          <Input
+            value={formData.bloodAmount}
+            onChange={(e) => setFormData({ ...formData, bloodAmount: e.target.value })}
+            placeholder="如：悬浮红细胞2U"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">是否皮试</Label>
+          <Select value={formData.skinTest} onValueChange={(v) => setFormData({ ...formData, skinTest: v })}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="否">否</SelectItem>
+              <SelectItem value="是">是</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* 植入物与术前用药 */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">植入物/特殊器材</Label>
+          <Input
+            value={formData.implants}
+            onChange={(e) => setFormData({ ...formData, implants: e.target.value })}
+            placeholder="如：人工关节、补片等"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">术前用药</Label>
+          <Input
+            value={formData.preoperativeMeds}
+            onChange={(e) => setFormData({ ...formData, preoperativeMeds: e.target.value })}
+            placeholder="如：术前30分钟静注抗生素"
+          />
+        </div>
+      </div>
+
+      {/* 既往史与过敏史 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">过敏史</Label>
+          <Input
+            value={formData.allergies}
+            onChange={(e) => setFormData({ ...formData, allergies: e.target.value })}
+            placeholder="如：青霉素过敏"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">既往史</Label>
+          <Input
+            value={formData.pastMedicalHistory}
+            onChange={(e) => setFormData({ ...formData, pastMedicalHistory: e.target.value })}
+            placeholder="如：高血压、糖尿病"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">既往手术史</Label>
+          <Input
+            value={formData.pastSurgeryHistory}
+            onChange={(e) => setFormData({ ...formData, pastSurgeryHistory: e.target.value })}
+            placeholder="如：2018年阑尾切除术"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">合并症</Label>
+          <Input
+            value={formData.comorbidities}
+            onChange={(e) => setFormData({ ...formData, comorbidities: e.target.value })}
+            placeholder="如：冠心病、慢阻肺"
+          />
+        </div>
+      </div>
+
+      {/* 手术指征与目的 */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术指征</Label>
+          <Textarea
+            value={formData.surgeryIndication}
+            onChange={(e) => setFormData({ ...formData, surgeryIndication: e.target.value })}
+            placeholder="简述手术适应症"
+            rows={2}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术目的</Label>
+          <Textarea
+            value={formData.surgeryPurpose}
+            onChange={(e) => setFormData({ ...formData, surgeryPurpose: e.target.value })}
+            placeholder="简述手术目的与预期效果"
+            rows={2}
+          />
+        </div>
+      </div>
+
+      {/* 麻醉要求 / 术中特殊要求 / 术后注意事项 */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">麻醉要求</Label>
+          <Textarea
+            value={formData.anesthesiaRequirements}
+            onChange={(e) => setFormData({ ...formData, anesthesiaRequirements: e.target.value })}
+            placeholder="对麻醉的特殊要求"
+            rows={2}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">术中特殊要求</Label>
+          <Textarea
+            value={formData.intraoperativeRequirements}
+            onChange={(e) => setFormData({ ...formData, intraoperativeRequirements: e.target.value })}
+            placeholder="术中特殊注意事项"
+            rows={2}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-slate-700">术后注意事项</Label>
+        <Textarea
+          value={formData.postoperativeNotes}
+          onChange={(e) => setFormData({ ...formData, postoperativeNotes: e.target.value })}
+          placeholder="术后护理、监测、用药等注意事项"
+          rows={2}
+        />
+      </div>
+
+      {/* 术前准备 / 特殊注意 */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">术前准备</Label>
+          <Textarea
+            value={formData.preoperativePrep}
+            onChange={(e) => setFormData({ ...formData, preoperativePrep: e.target.value })}
+            placeholder="术前准备工作"
+            rows={2}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">特殊注意事项</Label>
+          <Textarea
+            value={formData.specialNotes}
+            onChange={(e) => setFormData({ ...formData, specialNotes: e.target.value })}
+            placeholder="其他特殊注意事项"
+            rows={2}
+          />
         </div>
       </div>
 

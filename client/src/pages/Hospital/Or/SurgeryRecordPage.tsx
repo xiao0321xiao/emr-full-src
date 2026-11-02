@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image } from '@client/src/components/ui/image';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon, Trash2 } from 'lucide-react';
@@ -58,6 +59,7 @@ interface SurgeryRequestSource {
   gender: string;
   age: number;
   dept: string;
+  depts: string[];
   bedNo: string;
   patientNo: string;
   surgeries: string[];
@@ -71,7 +73,7 @@ interface SurgeryRequestSource {
 interface SurgeryRecord {
   id: string;
   patient: string;
-  dept: string;
+  depts: string[];
   surgeries: string[];
   surgeon: string;
   anesthetist: string;
@@ -92,7 +94,7 @@ const MOCK_RECORDS: SurgeryRecord[] = [];
 
 interface FormData {
   patient: string;
-  dept: string;
+  depts: string[];
   surgeries: string[];
   surgeon: string;
   anesthetist: string;
@@ -111,7 +113,7 @@ interface FormData {
 
 const emptyForm: FormData = {
   patient: '',
-  dept: '普通外科',
+  depts: ['普通外科'],
   surgeries: [],
   surgeon: '',
   anesthetist: '',
@@ -133,19 +135,21 @@ const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'O
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string })[]>('or_surgery_records', MOCK_RECORDS);
+  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string })[]>('or_surgery_records', MOCK_RECORDS);
   const records: SurgeryRecord[] = rawRecords.map((r) => ({
     ...r,
     surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+    depts: r.depts ?? (typeof r.dept === 'string' && r.dept ? [r.dept] : ['普通外科']),
   }));
   const setRecords = (value: SurgeryRecord[] | ((prev: SurgeryRecord[]) => SurgeryRecord[])) => {
     setRawRecords((prevRaw) => {
       const prevMapped: SurgeryRecord[] = prevRaw.map((r) => ({
         ...r,
         surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        depts: r.depts ?? (typeof r.dept === 'string' && r.dept ? [r.dept] : ['普通外科']),
       }));
       const next = typeof value === 'function' ? value(prevMapped) : value;
-      return next as (SurgeryRecord & { surgery?: string })[];
+      return next as (SurgeryRecord & { surgery?: string; dept?: string })[];
     });
   };
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -174,13 +178,11 @@ export default function SurgeryRecordPage() {
     if (!paper || !container) return;
 
     const fitScale = () => {
-      const containerH = container.clientHeight - 32;
       const containerW = container.clientWidth - 32;
       const paperW = 210 * 3.78;
-      const paperH = 297 * 3.78;
-      const scale = Math.min(containerW / paperW, containerH / paperH, 1);
+      const scale = Math.min(containerW / paperW, 1);
       paper.style.transform = `scale(${scale})`;
-      paper.style.transformOrigin = 'center center';
+      paper.style.transformOrigin = 'top center';
     };
 
     fitScale();
@@ -213,7 +215,7 @@ export default function SurgeryRecordPage() {
     setFormData({
       ...formData,
       patient: item.patient,
-      dept: item.dept || formData.dept,
+      depts: item.depts && item.depts.length > 0 ? [...item.depts] : (item.dept ? [item.dept] : formData.depts),
       surgeries: item.surgeries && item.surgeries.length > 0 ? [...item.surgeries] : formData.surgeries,
       surgeon: item.doctor || formData.surgeon,
       anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
@@ -305,7 +307,7 @@ export default function SurgeryRecordPage() {
   };
 
   const filtered = records.filter((r: SurgeryRecord) => {
-    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgeries.some((s) => s.includes(search));
+    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgeries.some((s) => s.includes(search)) || r.depts.some((d) => d.includes(search));
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     return matchKw && matchStatus;
   });
@@ -366,7 +368,7 @@ export default function SurgeryRecordPage() {
     setEditItem(r);
     setFormData({
       patient: r.patient,
-      dept: r.dept,
+      depts: r.depts && r.depts.length > 0 ? [...r.depts] : ['普通外科'],
       surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [],
       surgeon: r.surgeon,
       anesthetist: r.anesthetist,
@@ -394,6 +396,7 @@ export default function SurgeryRecordPage() {
 
   const buildPrintHtml = (r: SurgeryRecord): string => {
     const statusText = r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿';
+    const deptDisplay = r.depts && r.depts.length > 0 ? r.depts.join('、') : '—';
     const preDx = r.preDiagnosis && r.preDiagnosis.length > 0
       ? r.preDiagnosis.map((d) => formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))).join('、')
       : '无';
@@ -454,7 +457,7 @@ export default function SurgeryRecordPage() {
     <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
     <div class="info-row"><span class="info-label">状态：</span>${statusText}</div>
     <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
-    <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
+    <div class="info-row"><span class="info-label">手术科室：</span>${deptDisplay}</div>
     <div class="info-row"><span class="info-label">手术名称：</span><span class="surgery-list">${surgeriesText}</span></div>
     <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
     <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
@@ -650,7 +653,7 @@ export default function SurgeryRecordPage() {
       [
         { key: 'id', label: '记录编号' },
         { key: 'patient', label: '患者' },
-        { key: 'dept', label: '科室' },
+        { key: 'depts', label: '手术科室' },
         { key: 'surgeries', label: '手术名称' },
         { key: 'surgeon', label: '主刀医生' },
         { key: 'anesthetist', label: '麻醉医师' },
@@ -670,6 +673,28 @@ export default function SurgeryRecordPage() {
     ongoing: records.filter((r) => r.status === 'ongoing').length,
     completed: records.filter((r) => r.status === 'completed').length,
     draft: records.filter((r) => r.status === 'draft').length,
+  };
+
+  // A4详情页表格样式
+  const viewLabelStyle: React.CSSProperties = {
+    border: '1px solid #000',
+    padding: '6px 10px',
+    verticalAlign: 'middle',
+    whiteSpace: 'nowrap',
+    height: 36,
+    width: '14%',
+    textAlign: 'center',
+    fontWeight: 'normal',
+    background: 'transparent',
+  };
+
+  const viewValueStyle: React.CSSProperties = {
+    border: '1px solid #000',
+    padding: '6px 10px',
+    verticalAlign: 'middle',
+    textAlign: 'left',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   };
 
   const renderForm = () => (
@@ -717,12 +742,13 @@ export default function SurgeryRecordPage() {
             )}
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">科室</Label>
+        <div className="space-y-1 col-span-2">
+          <Label className="text-xs">手术科室（可多选）</Label>
           <DepartmentSelect
-            value={formData.dept}
-            onChange={(d) => setFormData({ ...formData, dept: d.name })}
-            placeholder="搜索或选择科室"
+            multiple
+            value={formData.depts}
+            onChange={(depts) => setFormData({ ...formData, depts: depts.map((d) => d.name) })}
+            placeholder="搜索或选择科室，支持多选"
             allowCreate
           />
         </div>
@@ -1046,7 +1072,9 @@ export default function SurgeryRecordPage() {
                   <TableRow key={r.id} className="hover:bg-slate-50">
                     <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
                     <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {r.depts && r.depts.length > 0 ? r.depts.join('、') : '-'}
+                    </TableCell>
                     <TableCell className="text-sm text-slate-700">
                       <div className="space-y-0.5">
                         {r.surgeries.length > 0 ? (
@@ -1118,8 +1146,8 @@ export default function SurgeryRecordPage() {
             <DialogTitle className="text-base font-medium">新增手术记录</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
-            {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
+            {/* 左侧A4实时预览 - 可滚动 */}
+            <div ref={containerRef} className="overflow-y-auto bg-slate-300 p-2 flex items-start justify-center">
               <div
                 ref={previewRef}
                 style={{
@@ -1135,7 +1163,7 @@ export default function SurgeryRecordPage() {
                 <SurgeryRecordPrint data={{
                   id: '预览',
                   patient: formData.patient || '—',
-                  dept: formData.dept || '—',
+                  depts: formData.depts,
                   surgeries: formData.surgeries.filter((s) => s.trim()),
                   surgeon: formData.surgeon || '—',
                   anesthetist: formData.anesthetist || '—',
@@ -1165,126 +1193,198 @@ export default function SurgeryRecordPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看 */}
+      {/* 查看 - A4纸张风格 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>手术记录详情</DialogTitle></DialogHeader>
-          {viewItem && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">记录编号</div>
-                  <div className="font-mono text-slate-800">{viewItem.id}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">状态</div>
-                  {getStatusBadge(viewItem.status)}
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">患者</div>
-                  <div className="font-medium text-slate-800">{viewItem.patient}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">科室</div>
-                  <div className="text-slate-800">{viewItem.dept}</div>
-                </div>
-                <div className="space-y-1 col-span-1">
-                  <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">
-                    <div className="space-y-0.5">
-                      {viewItem.surgeries.length > 0 ? (
-                        viewItem.surgeries.map((s, i) => (
-                          <div key={i} className="leading-tight">{s}</div>
-                        ))
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
+        <DialogContent className="max-w-[900px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
+            <DialogTitle className="text-base font-medium flex items-center gap-2">
+              手术记录详情
+              {viewItem && (
+                <span className="ml-2">{getStatusBadge(viewItem.status)}</span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="overflow-y-auto bg-slate-100 p-6 flex-1 min-h-0">
+            {viewItem && (
+              <div
+                style={{
+                  width: '210mm',
+                  maxWidth: '100%',
+                  minHeight: '297mm',
+                  padding: '15mm 18mm',
+                  margin: '0 auto',
+                  background: '#fff',
+                  boxShadow: '0 2px 16px rgba(0,0,0,0.12)',
+                  boxSizing: 'border-box',
+                  fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
+                  color: '#000',
+                  fontSize: 12.5,
+                  lineHeight: 1.6,
+                }}
+              >
+                {/* 医院名称 */}
+                <div style={{ textAlign: 'center', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 4 }}>
+                    <Image
+                      src={nailongEmblem}
+                      alt="院徽"
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div>
+                      <div style={{ fontSize: 24, fontWeight: 'bold', letterSpacing: '0.12em', lineHeight: 1.3 }}>
+                        奶龙国第一人民医院中心院区
+                      </div>
+                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#333', letterSpacing: '0.2em', marginTop: 2 }}>
+                        NAILONG CENTRAL FIRST PEOPLE&apos;S HOSPITAL
+                      </div>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">麻醉方式</div>
-                  <div className="text-slate-800">{viewItem.anesthesiaType}</div>
+
+                {/* 标题 */}
+                <div style={{ textAlign: 'center', fontSize: 24, fontWeight: 'bold', letterSpacing: '0.5em', paddingLeft: '0.5em', marginTop: 10, marginBottom: 4 }}>
+                  手 术 记 录
                 </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">主刀医生</div>
-                  <div className="text-slate-800">{viewItem.surgeon}</div>
+                <div style={{ borderBottom: '2px solid #000', marginTop: 6, marginBottom: 12 }} />
+
+                {/* 信息表格 */}
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, fontFamily: '"Songti SC", "SimSun", "宋体", serif', lineHeight: 1.6, color: '#000' }}>
+                  <tbody>
+                    <tr>
+                      <td style={viewLabelStyle}>记录编号</td>
+                      <td style={viewValueStyle}>{viewItem.id}</td>
+                      <td style={viewLabelStyle}>状态</td>
+                      <td style={viewValueStyle}>
+                        {viewItem.status === 'completed' ? '已完成' : viewItem.status === 'ongoing' ? '进行中' : viewItem.status === 'scheduled' ? '已排程' : '草稿'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>患者姓名</td>
+                      <td style={viewValueStyle}>{viewItem.patient || '—'}</td>
+                      <td style={viewLabelStyle}>手术科室</td>
+                      <td style={viewValueStyle}>
+                        {viewItem.depts && viewItem.depts.length > 0 ? viewItem.depts.join('、') : '—'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>手术名称</td>
+                      <td style={{ ...viewValueStyle, minHeight: 40 }} colSpan={3}>
+                        {viewItem.surgeries && viewItem.surgeries.length > 0
+                          ? viewItem.surgeries.map((s: string, i: number) => (
+                              <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 4, lineHeight: 1.6 }}>
+                                <span style={{ flexShrink: 0, minWidth: 20, textAlign: 'right' }}>{i + 1}.</span>
+                                <span style={{ flex: 1 }}>{s}</span>
+                              </div>
+                            ))
+                          : '—'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>麻醉方式</td>
+                      <td style={viewValueStyle}>{viewItem.anesthesiaType || '—'}</td>
+                      <td style={viewLabelStyle}>主刀医生</td>
+                      <td style={viewValueStyle}>{viewItem.surgeon || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>麻醉医师</td>
+                      <td style={viewValueStyle}>{viewItem.anesthetist || '—'}</td>
+                      <td style={viewLabelStyle}>手术间</td>
+                      <td style={viewValueStyle}>{viewItem.room || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>手术日期</td>
+                      <td style={viewValueStyle}>{viewItem.date || '—'}</td>
+                      <td style={viewLabelStyle}>手术时长</td>
+                      <td style={viewValueStyle}>{viewItem.duration || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断</td>
+                      <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
+                        {viewItem.preDiagnosis && viewItem.preDiagnosis.length > 0
+                          ? viewItem.preDiagnosis.map((d: DiagnosisItem) =>
+                              formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
+                            ).join('、')
+                          : '无'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后诊断</td>
+                      <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
+                        {viewItem.postDiagnosis && viewItem.postDiagnosis.length > 0
+                          ? viewItem.postDiagnosis.map((d: DiagnosisItem) =>
+                              formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
+                            ).join('、')
+                          : '无'}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* 手术过程 - 段落式 */}
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontWeight: 'bold', fontSize: 14, marginBottom: 6, borderBottom: '1px solid #ccc', paddingBottom: 4 }}>
+                    手术过程
+                  </div>
+                  <div style={{
+                    fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
+                    fontSize: 13,
+                    lineHeight: 1.9,
+                    whiteSpace: 'pre-wrap',
+                    textIndent: '2em',
+                    minHeight: 120,
+                    color: '#000',
+                  }}>
+                    {viewItem.process || '—'}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">麻醉医师</div>
-                  <div className="text-slate-800">{viewItem.anesthetist}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">手术间</div>
-                  <div className="text-slate-800">{viewItem.room}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">手术日期 / 时长</div>
-                  <div className="text-slate-800">{viewItem.date} · {viewItem.duration || '-'}</div>
+
+                {/* 签名区 */}
+                <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
+                  {[
+                    { label: '术者签名', name: viewItem.surgeonSign },
+                    { label: '麻醉医师签名', name: viewItem.anesthetistSign },
+                    { label: '记录日期', name: viewItem.date },
+                  ].map((item, idx) => (
+                    <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                          {item.label}：
+                        </span>
+                        <div style={{
+                          flex: 1,
+                          borderBottom: '1px solid #000',
+                          height: 40,
+                          position: 'relative',
+                        }}>
+                          {item.name && (
+                            <span style={{
+                              position: 'absolute',
+                              left: '50%',
+                              bottom: 4,
+                              transform: 'translateX(-50%)',
+                              fontFamily: '"KaiTi", "楷体", serif',
+                              fontSize: 18,
+                              color: '#000',
+                              whiteSpace: 'nowrap',
+                            }}>
+                              {item.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">术前诊断</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
-                  {viewItem.preDiagnosis && viewItem.preDiagnosis.length > 0
-                    ? viewItem.preDiagnosis.map((d: DiagnosisItem) =>
-                        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-                      ).join('、')
-                    : '无'}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">术后诊断</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
-                  {viewItem.postDiagnosis && viewItem.postDiagnosis.length > 0
-                    ? viewItem.postDiagnosis.map((d: DiagnosisItem) =>
-                        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-                      ).join('、')
-                    : '无'}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">手术过程</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3 whitespace-pre-wrap">{viewItem.process || ''}</div>
-              </div>
-              <div className="space-y-1 pt-2 border-t border-slate-200">
-                <div className="text-xs text-slate-400 mb-2">签名</div>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <SignatureSelect
-                    role="doctor"
-                    label="主刀医生签名"
-                    value={viewItem.surgeonSign}
-                    editable
-                    variant="text"
-                    onSelect={(p) => handleViewSignSelect('surgeonSign', p.name)}
-                    onRevoke={() => handleViewSignRevoke('surgeonSign')}
-                    width={110}
-                  />
-                  <SignatureSelect
-                    role="doctor"
-                    label="麻醉医师签名"
-                    value={viewItem.anesthetistSign}
-                    editable
-                    variant="text"
-                    onSelect={(p) => handleViewSignSelect('anesthetistSign', p.name)}
-                    onRevoke={() => handleViewSignRevoke('anesthetistSign')}
-                    width={110}
-                  />
-                  <SignatureSelect
-                    role="nurse"
-                    label="巡回护士签名"
-                    value={viewItem.scrubNurseSign}
-                    editable
-                    variant="text"
-                    onSelect={(p) => handleViewSignSelect('scrubNurseSign', p.name)}
-                    onRevoke={() => handleViewSignRevoke('scrubNurseSign')}
-                    width={110}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
+            )}
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
             {viewItem?.status === 'completed' && (
               <Button variant="outline" onClick={handleExportImage}>
@@ -1307,8 +1407,8 @@ export default function SurgeryRecordPage() {
             <DialogTitle className="text-base font-medium">编辑手术记录</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
-            {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
+            {/* 左侧A4实时预览 - 可滚动 */}
+            <div ref={containerRef} className="overflow-y-auto bg-slate-300 p-2 flex items-start justify-center">
               <div
                 ref={previewRef}
                 style={{
@@ -1324,7 +1424,7 @@ export default function SurgeryRecordPage() {
                 <SurgeryRecordPrint data={{
                   id: editItem?.id || '预览',
                   patient: formData.patient || '—',
-                  dept: formData.dept || '—',
+                  depts: formData.depts,
                   surgeries: formData.surgeries.filter((s) => s.trim()),
                   surgeon: formData.surgeon || '—',
                   anesthetist: formData.anesthetist || '—',

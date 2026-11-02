@@ -20,7 +20,6 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
   const selectedPatient = patients.find((p) => p.id === selectedPatientId);
 
@@ -54,21 +53,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
      }
    }, [open]);
 
-   useEffect(() => {
-     if (!open) return;
-     const handleWheel = (e: WheelEvent) => {
-       const el = listRef.current;
-       if (!el) return;
-       if (!el.contains(e.target as Node)) return;
-       e.stopPropagation();
-       e.preventDefault();
-       el.scrollTop += e.deltaY;
-     };
-     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-     return () => {
-       document.removeEventListener('wheel', handleWheel, { capture: true });
-     };
-   }, [open]);
+
 
   return (
     <div className="flex items-center gap-4">
@@ -106,17 +91,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
                 className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
               />
             </div>
-            <div
-              ref={listRef}
-              className="max-h-72 overflow-y-auto"
-              onWheel={(e) => {
-                const el = listRef.current;
-                if (!el) return;
-                e.stopPropagation();
-                e.preventDefault();
-                el.scrollTop += e.deltaY;
-              }}
-            >
+            <div className="max-h-72 overflow-y-auto">
               {filteredPatients.length === 0 ? (
                 <div className="py-6 text-center text-sm text-slate-400">
                   无匹配患者
