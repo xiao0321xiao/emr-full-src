@@ -54,6 +54,7 @@ const menuItems: MenuItem[] = [
       { key: 'nursing-doc', label: '护理记录', path: '/hospital/nis/nursing-doc' },
       { key: 'vital-signs', label: '体温单', path: '/hospital/nis/vital-signs' },
       { key: 'assessment', label: '评估单', path: '/hospital/nis/nursing-doc' },
+      { key: 'nursing-docs', label: '全部护理文书', path: '/hospital/nis/nursing-docs' },
     ],
   },
   {

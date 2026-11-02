@@ -8,6 +8,7 @@ export const CAMPUS_OPTIONS = [
   { id: 'east', name: '东院' },
   { id: 'west', name: '西院' },
   { id: 'south', name: '南院' },
+  { id: 'north', name: '北院区' },
 ];
 
 const BASE_NAME = '奶龙国第一人民医院';
@@ -29,6 +30,7 @@ export function getHospitalEnName(campusId?: string): string {
     east: 'EAST CAMPUS',
     west: 'WEST CAMPUS',
     south: 'SOUTH CAMPUS',
+    north: 'NORTH CAMPUS',
   };
   return `${BASE_EN_NAME} ${enMap[campus.id] || ''}`.trim();
 }

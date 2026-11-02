@@ -1,0 +1,227 @@
+import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  FileText,
+  Search,
+  Folder,
+  ChevronRight,
+  Clock,
+  Plus,
+} from 'lucide-react';
+import { Input } from '@client/src/components/ui/input';
+import { Card, CardContent } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  docTemplates,
+  type DocTemplate,
+} from '@client/src/data/doc-templates';
+import { getDocHistoryCount } from '@client/src/utils/doc-storage';
+
+interface CategoryDocListProps {
+  categories?: string[];
+  docIds?: number[];
+  basePath: string;
+  title?: string;
+  showCategoryTabs?: boolean;
+  emptyTip?: string;
+  className?: string;
+}
+
+export default function CategoryDocList({
+  categories,
+  docIds,
+  basePath,
+  title = '文书列表',
+  showCategoryTabs = true,
+  emptyTip = '暂无该类文书',
+  className = '',
+}: CategoryDocListProps) {
+  const navigate = useNavigate();
+  const [activeCat, setActiveCat] = useState<string>('全部');
+  const [searchText, setSearchText] = useState('');
+
+  const visibleDocs = useMemo(() => {
+    if (docIds && docIds.length > 0) {
+      return docTemplates.filter((d: DocTemplate) => docIds.includes(d.id));
+    }
+    if (!categories || categories.length === 0) return docTemplates;
+    return docTemplates.filter((d: DocTemplate) => categories.includes(d.cat));
+  }, [categories, docIds]);
+
+  const visibleCats = useMemo(() => {
+    if (docIds && docIds.length > 0) {
+      return Array.from(
+        new Set(
+          docTemplates
+            .filter((d: DocTemplate) => docIds.includes(d.id))
+            .map((d: DocTemplate) => d.cat)
+        )
+      );
+    }
+    if (!categories || categories.length === 0) {
+      return Array.from(new Set(docTemplates.map((d: DocTemplate) => d.cat)));
+    }
+    return categories;
+  }, [categories, docIds]);
+
+  const filteredDocs = visibleDocs.filter((doc: DocTemplate) => {
+    const matchCat = activeCat === '全部' || doc.cat === activeCat;
+    const matchSearch =
+      !searchText ||
+      doc.name.includes(searchText) ||
+      doc.desc.includes(searchText);
+    return matchCat && matchSearch;
+  });
+
+  const catCounts = visibleCats.reduce(
+    (acc: Record<string, number>, cat: string) => {
+      acc[cat] = visibleDocs.filter((d: DocTemplate) => d.cat === cat).length;
+      return acc;
+    },
+    {}
+  );
+
+  const tabOptions = ['全部', ...visibleCats];
+
+  return (
+    <div className={`flex gap-4 h-full ${className}`}>
+      {showCategoryTabs && visibleCats.length > 1 && (
+        <aside className="w-52 flex-shrink-0 bg-white rounded-lg border border-slate-200 p-3 flex flex-col">
+          <div className="flex items-center gap-2 mb-3 px-2">
+            <Folder size={18} className="text-blue-600" />
+            <span className="font-semibold text-slate-800 text-sm">{title}</span>
+            <Badge variant="secondary" className="ml-auto text-xs">
+              {visibleDocs.length}
+            </Badge>
+          </div>
+          <div className="flex-1 overflow-y-auto -mx-1">
+            {tabOptions.map((cat) => {
+              const count =
+                cat === '全部'
+                  ? visibleDocs.length
+                  : catCounts[cat] || 0;
+              if (cat !== '全部' && count === 0) return null;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCat(cat)}
+                  className={`w-full flex items-center justify-between px-2 py-2 text-sm rounded-md transition-colors ${
+                    activeCat === cat
+                      ? 'bg-blue-50 text-blue-700 font-medium'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    {cat === '全部' ? (
+                      <FileText size={14} />
+                    ) : (
+                      <ChevronRight size={14} />
+                    )}
+                    <span className="truncate">{cat}</span>
+                  </span>
+                  <span className="text-xs text-slate-400 flex-shrink-0">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex items-center gap-3 mb-4">
+          {(!showCategoryTabs || visibleCats.length <= 1) && (
+            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+              <FileText size={18} className="text-blue-600" />
+              {title}
+              <Badge variant="secondary" className="text-xs font-normal">
+                {visibleDocs.length} 份
+              </Badge>
+            </h2>
+          )}
+          <div className="relative flex-1 max-w-md ml-auto">
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <Input
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="搜索文书名称、用途..."
+              className="pl-9"
+            />
+          </div>
+          {showCategoryTabs && visibleCats.length > 1 && (
+            <div className="text-sm text-slate-500">
+              共{' '}
+              <span className="font-semibold text-slate-700">
+                {filteredDocs.length}
+              </span>{' '}
+              份文书
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto -mx-1 px-1">
+          {filteredDocs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+              <FileText size={40} className="mb-3 opacity-50" />
+              <p>{emptyTip}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredDocs.map((doc: DocTemplate) => {
+                const historyCount = getDocHistoryCount(doc.id);
+                return (
+                  <Card
+                    key={doc.id}
+                    className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3 mb-2">
+                        <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
+                          <FileText size={20} className="text-blue-600" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-slate-800 truncate">
+                            {doc.name}
+                          </div>
+                          <div className="text-xs text-slate-400 mt-0.5">
+                            {doc.cat} · #{doc.id}
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500 line-clamp-2 mb-3 h-8">
+                        {doc.desc}
+                      </p>
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div className="flex items-center gap-1 text-xs text-slate-400">
+                          <Clock size={12} />
+                          {historyCount > 0
+                            ? `${historyCount} 份历史`
+                            : '暂无记录'}
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            navigate(`${basePath}/${doc.id}/new`)
+                          }
+                          className="gap-1"
+                        >
+                          <Plus size={14} />
+                          新建
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

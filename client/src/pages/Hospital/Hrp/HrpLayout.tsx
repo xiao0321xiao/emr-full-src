@@ -8,6 +8,7 @@ import {
   Package,
   Wrench,
   PieChart,
+  FileText,
   Home as HomeIcon,
   Building2,
   ChevronDown,
@@ -87,6 +88,12 @@ const menuItems: MenuItem[] = [
     label: '成本核算',
     icon: <PieChart size={18} />,
     path: '/hospital/hrp/cost',
+  },
+  {
+    key: 'admin-docs',
+    label: '行政文书',
+    icon: <FileText size={18} />,
+    path: '/hospital/hrp/admin-docs',
   },
 ];
 

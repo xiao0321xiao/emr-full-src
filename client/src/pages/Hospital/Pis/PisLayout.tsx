@@ -7,6 +7,7 @@ import {
   PackageCheck,
   Pill,
   ClipboardList,
+  FileText,
   AlertTriangle,
   Home as HomeIcon,
   Building2,
@@ -49,6 +50,7 @@ const menuItems: MenuItem[] = [
   { key: 'special', label: '特殊药品管理', icon: <AlertTriangle size={18} />, path: '/hospital/pis/special' },
   { key: 'catalog', label: '药品目录', icon: <BookOpen size={18} />, path: '/hospital/pis/drug-catalog' },
   { key: 'report', label: '统计报表', icon: <BarChart3 size={18} />, path: '/hospital/pis/report' },
+  { key: 'pharmacy-docs', label: '药事文书', icon: <FileText size={18} />, path: '/hospital/pis/pharmacy-docs' },
 ];
 
 export default function PisLayout() {

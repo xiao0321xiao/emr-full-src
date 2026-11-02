@@ -1,23 +1,23 @@
 import type { ReactNode } from 'react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
   Activity,
-  FileText,
+  Stethoscope,
   ClipboardList,
-  Home as HomeIcon,
-  Building2,
-  Heart,
+  FileText,
+  Calculator,
   Users,
   Handshake,
-  Microscope,
+  ShieldCheck,
   Wrench,
+  Home as HomeIcon,
+  Building2,
   ChevronDown,
   ChevronRight,
   MapPin,
 } from 'lucide-react';
-import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 interface MenuItem {
   key: string;
@@ -28,80 +28,21 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  {
-    key: 'dashboard',
-    label: '工作台',
-    icon: <LayoutDashboard size={18} />,
-    path: '/hospital/icu/dashboard',
-  },
-  {
-    key: 'patient',
-    label: '患者一览',
-    icon: <Users size={18} />,
-    path: '/hospital/icu/patients',
-  },
-  {
-    key: 'monitor',
-    label: '监护记录',
-    icon: <Activity size={18} />,
-    path: '/hospital/icu/monitor',
-  },
-  {
-    key: 'nursing',
-    label: '护理文书',
-    icon: <FileText size={18} />,
-    path: '/hospital/icu/nursing',
-  },
-  {
-    key: 'orders',
-    label: '医嘱管理',
-    icon: <ClipboardList size={18} />,
-    path: '/hospital/icu/orders',
-  },
-  {
-    key: 'scores',
-    label: '评分系统',
-    icon: <Heart size={18} />,
-    children: [
-      { key: 'apache', label: 'APACHE II', path: '/hospital/icu/scores' },
-      { key: 'sofa', label: 'SOFA评分', path: '/hospital/icu/scores' },
-      { key: 'gcs', label: 'GCS评分', path: '/hospital/icu/scores' },
-    ],
-  },
-  {
-    key: 'handover',
-    label: '交班记录',
-    icon: <Handshake size={18} />,
-    path: '/hospital/icu/handover',
-  },
-  {
-    key: 'infection',
-    label: '感染监控',
-    icon: <Microscope size={18} />,
-    path: '/hospital/icu/infection',
-  },
-  {
-    key: 'equipment',
-    label: '设备管理',
-    icon: <Wrench size={18} />,
-    path: '/hospital/icu/equipment',
-  },
+  { key: 'dashboard', label: '工作台', icon: <LayoutDashboard size={18} />, path: '/hospital/icu/dashboard' },
+  { key: 'monitor', label: '监护监测', icon: <Activity size={18} />, path: '/hospital/icu/monitor' },
+  { key: 'patients', label: '患者一览', icon: <Users size={18} />, path: '/hospital/icu/patients' },
+  { key: 'nursing', label: '护理文书', icon: <ClipboardList size={18} />, path: '/hospital/icu/nursing' },
+  { key: 'orders', label: '医嘱管理', icon: <Stethoscope size={18} />, path: '/hospital/icu/orders' },
+  { key: 'scores', label: '评分系统', icon: <Calculator size={18} />, path: '/hospital/icu/scores' },
+  { key: 'handover', label: '交班记录', icon: <Handshake size={18} />, path: '/hospital/icu/handover' },
+  { key: 'infection', label: '院感监测', icon: <ShieldCheck size={18} />, path: '/hospital/icu/infection' },
+  { key: 'equipment', label: '设备管理', icon: <Wrench size={18} />, path: '/hospital/icu/equipment' },
+  { key: 'docs', label: '重症文书', icon: <FileText size={18} />, path: '/hospital/icu/docs' },
 ];
 
 export default function IcuLayout() {
   const location = useLocation();
-  const { profile } = useDoctorProfile();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    for (const item of menuItems) {
-      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
-        setExpandedKey(item.key);
-        return;
-      }
-    }
-    setExpandedKey(null);
-  }, [location.pathname]);
 
   const toggle = (key: string) => {
     setExpandedKey((prev) => (prev === key ? null : key));
@@ -112,7 +53,7 @@ export default function IcuLayout() {
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700">
           <Building2 size={22} className="text-blue-400 mr-2" />
-          <span className="font-bold text-lg">ICU 重症监护</span>
+          <span className="font-bold text-lg">ICU重症监护</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2">
           {menuItems.map((item) => (
@@ -121,7 +62,7 @@ export default function IcuLayout() {
                 <NavLink
                   to={item.path}
                   className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                    location.pathname === item.path
+                    location.pathname.startsWith(item.path)
                       ? 'bg-blue-600 text-white'
                       : 'text-slate-200'
                   }`}
@@ -172,18 +113,17 @@ export default function IcuLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
-          <span className="text-sm text-slate-500">当前位置：ICU 重症监护系统</span>
-          <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <NavLink
-              to="/hospital"
-              className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              <MapPin size={14} />
-              🏥 医院导航
-            </NavLink>
-            <span>ICU病区</span>
-            <span>值班医生：{profile.name || '未设置'}</span>
-          </div>
+          <span className="text-sm text-slate-500">当前位置：ICU重症监护系统</span>
+           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
+             <NavLink
+               to="/hospital"
+               className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+             >
+               <MapPin size={14} />
+               🏥 医院导航
+             </NavLink>
+             <span>科室：ICU</span>
+           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>
       </div>
