@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@hookform/resolvers": "^5.2.2",
-    "@lark-apaas/client-toolkit": "^1.2.77",
+    "@lark-apaas/client-toolkit": "^1.2.78",
     "@lark-apaas/coding-preset-vite-react": "^1.0.27",
     "@lark-apaas/fullstack-presets": "^1.1.25",
     "@nestjs/cli": "^10.4.9",

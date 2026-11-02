@@ -149,23 +149,23 @@ export default function ExecutePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-3 md:p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-[#1e3a8a]">医嘱执行</h1>
-          <p className="text-slate-500 mt-1">护士工作站 · 医嘱执行管理</p>
+        <div className="mb-4 md:mb-6">
+          <h1 className="text-xl md:text-2xl font-bold text-[#1e3a8a]">医嘱执行</h1>
+          <p className="text-slate-500 mt-1 text-sm">护士工作站 · 医嘱执行管理</p>
         </div>
 
         {/* 筛选栏 */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4 flex flex-wrap gap-4 items-center">
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600 w-16">科室</label>
+        <div className="bg-white rounded-lg shadow-sm p-3 md:p-4 mb-4 flex flex-wrap gap-3 md:gap-4 items-center">
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <label className="text-sm text-slate-600 w-14 md:w-16 shrink-0">科室</label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-48 justify-between text-sm font-normal"
+                  className="w-full md:w-48 justify-between text-sm font-normal"
                 >
                   {deptId
                     ? departments.find((d) => d.id === deptId)?.name ?? '选择科室'
@@ -173,7 +173,7 @@ export default function ExecutePage() {
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-48 p-0" align="start">
+              <PopoverContent className="w-64 md:w-48 p-0" align="start">
                 <Command>
                   <CommandInput placeholder="搜索科室..." />
                   <CommandList>
@@ -202,8 +202,8 @@ export default function ExecutePage() {
               </PopoverContent>
             </Popover>
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600 w-16">状态</label>
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <label className="text-sm text-slate-600 w-14 md:w-16 shrink-0">状态</label>
             <ComboboxSelect
               value={statusFilter}
               onChange={setStatusFilter}
@@ -211,12 +211,12 @@ export default function ExecutePage() {
               placeholder="全部"
               searchPlaceholder="搜索状态..."
               allowCustom={false}
-              className="w-32"
+              className="w-full md:w-32"
               size="sm"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600 w-16">类型</label>
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <label className="text-sm text-slate-600 w-14 md:w-16 shrink-0">类型</label>
             <ComboboxSelect
               value={typeFilter}
               onChange={setTypeFilter}
@@ -224,7 +224,7 @@ export default function ExecutePage() {
               placeholder="全部"
               searchPlaceholder="搜索类型..."
               allowCustom={false}
-              className="w-32"
+              className="w-full md:w-32"
               size="sm"
             />
           </div>
@@ -337,7 +337,7 @@ export default function ExecutePage() {
       {/* 执行确认弹窗 */}
       {confirmOpen && selectedOrder && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-96 p-6">
+          <div className="bg-white rounded-lg shadow-xl w-[calc(100vw-2rem)] md:w-96 max-w-md p-4 md:p-6">
             <h3 className="text-lg font-bold text-slate-800 mb-4">执行医嘱确认</h3>
             <div className="space-y-3 text-sm">
               <div className="flex">

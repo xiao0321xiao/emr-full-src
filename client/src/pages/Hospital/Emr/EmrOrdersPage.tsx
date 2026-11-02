@@ -215,9 +215,9 @@ export default function EmrOrdersPage() {
   };
 
   return (
-    <div className="h-[calc(100vh-6rem)] flex gap-4">
+    <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
       {/* 左侧患者信息 + 医嘱分类 */}
-      <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden">
+      <Card className="w-full lg:w-72 flex-shrink-0 flex flex-col overflow-hidden max-h-64 lg:max-h-none">
         <CardHeader className="py-3 px-4 border-b border-slate-200 space-y-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <User className="w-4 h-4 text-blue-600" />
@@ -292,12 +292,12 @@ export default function EmrOrdersPage() {
       <div className="flex-1 flex flex-col gap-4 overflow-hidden">
         {/* 顶部操作栏 */}
         <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Pill className="w-4 h-4 text-blue-600" />
               医嘱录入
             </CardTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
               <Button size="sm" variant="outline">
                 模板引用
               </Button>
@@ -343,8 +343,8 @@ export default function EmrOrdersPage() {
           </div>
 
           {/* 搜索/添加栏 */}
-          <div className="p-3 border-b border-slate-100 flex items-center gap-2 bg-slate-50">
-            <div className="relative flex-1 max-w-md">
+          <div className="p-3 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slate-50">
+            <div className="relative flex-1 max-w-md w-full">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder="搜索药品/检查/检验项目..."
@@ -353,11 +353,11 @@ export default function EmrOrdersPage() {
                 onChange={(e) => setSearchDrug(e.target.value)}
               />
             </div>
-            <Button size="sm" variant="default">
+            <Button size="sm" variant="default" className="w-full sm:w-auto">
               <Plus className="w-4 h-4 mr-1" />
               添加医嘱
             </Button>
-            <span className="text-xs text-slate-500 ml-auto">
+            <span className="text-xs text-slate-500 ml-auto sm:ml-0 text-center sm:text-right">
               已选择 {selectedOrders.length} 条
             </span>
           </div>

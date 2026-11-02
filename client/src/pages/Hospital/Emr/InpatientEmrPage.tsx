@@ -134,9 +134,9 @@ export default function InpatientEmrPage() {
   };
 
   return (
-    <div className="h-[calc(100vh-6rem)] flex gap-4">
+    <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
       {/* 左侧患者列表 */}
-      <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
+      <Card className="w-full lg:w-72 flex-shrink-0 flex flex-col overflow-hidden print:hidden max-h-64 lg:max-h-none">
         <CardHeader className="py-3 px-4 border-b border-slate-200 space-y-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <BedDouble className="w-4 h-4 text-blue-600" />
@@ -189,7 +189,7 @@ export default function InpatientEmrPage() {
           <>
             {/* 顶部患者信息 */}
             <CardHeader className="py-3 px-4 border-b border-slate-200">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
                     <User className="w-6 h-6 text-blue-600" />
@@ -201,7 +201,7 @@ export default function InpatientEmrPage() {
                         {selectedPatient.gender} · {selectedPatient.age}岁
                       </span>
                     </div>
-                    <div className="text-sm text-slate-500 flex items-center gap-3">
+                    <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span><BedDouble className="w-3 h-3 inline mr-1" />{selectedPatient.ward} {selectedPatient.bedNo}床</span>
                       <span><Calendar className="w-3 h-3 inline mr-1" />入院：{selectedPatient.admitDate}</span>
                       <span>主治医师：{selectedPatient.doctor}</span>
@@ -213,9 +213,9 @@ export default function InpatientEmrPage() {
             </CardHeader>
 
             {/* 标签页 */}
-            <div className="border-b border-slate-200 bg-white">
+            <div className="border-b border-slate-200 bg-white overflow-x-auto">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="px-4 bg-transparent gap-1 h-auto py-0 print:hidden">
+                <TabsList className="px-4 bg-transparent gap-1 h-auto py-0 print:hidden min-w-max">
                   <TabsTrigger
                     value="admission"
                     className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
@@ -306,7 +306,7 @@ export default function InpatientEmrPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4 print:hidden">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">
                       <FileCheck className="w-4 h-4 mr-1" />
                       查看质控
@@ -330,7 +330,7 @@ export default function InpatientEmrPage() {
 
               {activeTab === 'progress' && (
                 <div className="max-w-4xl mx-auto">
-                  <div className="flex justify-between items-center mb-4">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
                     <h3 className="font-medium text-slate-700">病程记录（{MOCK_PROGRESS_NOTES.length}条）</h3>
                     <Button size="sm">
                       <Plus className="w-4 h-4 mr-1" />
@@ -344,7 +344,7 @@ export default function InpatientEmrPage() {
                         <div key={index} className="relative pl-10">
                           <div className="absolute left-2 top-2 w-5 h-5 rounded-full bg-blue-500 border-2 border-white" />
                           <Card className="overflow-hidden">
-                            <CardHeader className="py-2 px-4 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+                            <CardHeader className="py-2 px-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1">
                               <div className="flex items-center gap-2">
                                 <Badge variant="secondary" className="text-xs">{note.type}</Badge>
                                 <span className="text-sm font-medium text-slate-700">{note.doctor}</span>
@@ -401,7 +401,7 @@ export default function InpatientEmrPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4 print:hidden">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">打印记录</Button>
                     <Button variant="default" size="sm">
                       <Save className="w-4 h-4 mr-1" />
@@ -413,8 +413,8 @@ export default function InpatientEmrPage() {
 
               {activeTab === 'discharge' && (
                 <div className="max-w-4xl mx-auto">
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 text-amber-600" />
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                    <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
                     <span className="text-sm text-amber-700">患者预计2024-01-20出院，请及时完成出院小结</span>
                   </div>
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
@@ -449,7 +449,7 @@ export default function InpatientEmrPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4 print:hidden">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">预览打印</Button>
                     <Button variant="default" size="sm">
                       <CheckCircle className="w-4 h-4 mr-1" />

@@ -133,7 +133,7 @@ export default function EmrTemplatesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-violet-600 flex items-center justify-center">
             <LayoutTemplate className="w-5 h-5 text-white" />
@@ -179,8 +179,8 @@ export default function EmrTemplatesPage() {
       </Card>
 
       <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
+        <CardContent className="p-0 overflow-x-auto">
+          <table className="w-full text-sm min-w-[800px]">
             <thead>
               <tr className="bg-slate-50 text-slate-600">
                 <th className="text-left py-2.5 px-4 font-medium">模板名称</th>
@@ -265,7 +265,7 @@ export default function EmrTemplatesPage() {
                 placeholder="请输入模板名称"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">模板分类</label>
                 <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>

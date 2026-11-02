@@ -100,7 +100,7 @@ export default function EmrDashboardPage() {
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <BarChart3 className="w-5 h-5 text-white" />
@@ -119,7 +119,7 @@ export default function EmrDashboardPage() {
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         <StatCard
           icon={<FileText className="w-5 h-5" />}
           value={0}
@@ -154,12 +154,12 @@ export default function EmrDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 左侧：待办病历列表 */}
         <Card className="lg:col-span-2 overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Clock className="w-4 h-4 text-blue-600" />
               待办病历列表
             </CardTitle>
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap w-full sm:w-auto">
               <Button
                 variant={activeTab === 'pending' ? 'default' : 'ghost'}
                 size="sm"
@@ -253,7 +253,7 @@ export default function EmrDashboardPage() {
             {activeTab === 'quality' && (
               MOCK_QUALITY_STATS.length > 0 ? (
                 <div className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-6">
                     {MOCK_QUALITY_STATS.map((item) => (
                       <div key={item.category} className="text-center p-4 bg-slate-50 rounded-lg">
                         <div className="text-3xl font-bold text-slate-800">{item.count}</div>

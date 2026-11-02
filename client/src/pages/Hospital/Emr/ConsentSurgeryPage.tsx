@@ -350,7 +350,10 @@ export default function ConsentSurgeryPage() {
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
@@ -585,7 +588,7 @@ export default function ConsentSurgeryPage() {
         }
       `}</style>
 
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
             <FileCheck className="w-5 h-5 text-white" />
@@ -597,8 +600,8 @@ export default function ConsentSurgeryPage() {
             </p>
           </div>
         </div>
-         <div className="flex items-center gap-2">
-           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
+         <div className="flex items-center gap-2 flex-wrap justify-end">
+           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight w-full md:w-auto md:max-w-[200px]">
               打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
            </div>
            <Button variant="outline" onClick={handlePrint}>
@@ -621,9 +624,9 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 患者选择栏 */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
-        <span className="text-sm font-medium text-slate-600">当前患者：</span>
-        <div className="w-72">
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        <span className="text-sm font-medium text-slate-600 flex-shrink-0">当前患者：</span>
+        <div className="w-full sm:w-72 flex-1 max-w-md">
           <PatientSelect
             value={selectedPatientId}
             onChange={handlePatientChange}
@@ -896,7 +899,7 @@ export default function ConsentSurgeryPage() {
                   医生已向我详细告知以下手术风险，我已充分理解：
                 </p>
                 <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {SURGERY_RISKS.map((risk) => (
                       <div key={risk.id} className="flex items-start gap-2">
                         <Checkbox
@@ -954,7 +957,7 @@ export default function ConsentSurgeryPage() {
                   <RadioGroup
                     value={consentOpinion}
                     onValueChange={(v) => setConsentOpinion(v as typeof consentOpinion)}
-                    className="flex gap-6"
+                    className="flex gap-4 sm:gap-6 flex-wrap"
                   >
                     <div className="flex items-center gap-2">
                       <RadioGroupItem value="agree" id="agree" />

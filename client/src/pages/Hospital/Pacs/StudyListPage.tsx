@@ -291,7 +291,7 @@ export default function StudyListPage() {
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <ImageIcon className="w-5 h-5 text-white" />
@@ -316,7 +316,7 @@ export default function StudyListPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
+          <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 overflow-x-auto w-full sm:w-auto">
             {[
               { key: 'all', label: '全部' },
               { key: 'CT', label: 'CT' },
@@ -364,7 +364,7 @@ export default function StudyListPage() {
             </SelectContent>
           </Select>
 
-          <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}>
+          <Button variant="outline" size="sm" className="h-9 sm:ml-auto ml-0" onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}>
              <Filter className="w-4 h-4 mr-1" />
              高级筛选
            </Button>

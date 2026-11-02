@@ -321,7 +321,7 @@ export default function SpecimenPage() {
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <FlaskConical className="w-5 h-5 text-white" />
@@ -331,7 +331,7 @@ export default function SpecimenPage() {
             <p className="text-sm text-slate-500">标本采集登记 · 扫码签收 · 标本管理</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={() => setShowScanner(true)}>
             <Scan className="w-4 h-4 mr-1" />
             扫码签收

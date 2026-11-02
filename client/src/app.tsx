@@ -4,6 +4,7 @@ import { AlertTriangle, Home } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
 
+import { ThemeProvider } from './contexts/ThemeContext';
 import { checkAndClearOldData } from './utils/clear-stale-data';
 
 checkAndClearOldData();
@@ -524,6 +525,7 @@ const RoutesComponent = () => {
   );
 
   return (
+    <ThemeProvider>
     <HisAuthProvider>
       <SiteGuard>
         <ErrorBoundary key={location.pathname} fallback={errorFallback}>
@@ -1087,6 +1089,7 @@ const RoutesComponent = () => {
         </ErrorBoundary>
       </SiteGuard>
     </HisAuthProvider>
+    </ThemeProvider>
   );
 };
 

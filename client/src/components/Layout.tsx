@@ -7,6 +7,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
+import { ThemeToggle } from './ThemeToggle';
 
 const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%233182ce"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
 
@@ -152,6 +153,8 @@ const Layout = () => {
               <Settings size={16} strokeWidth={2} />
               <span className="hidden sm:inline">管理</span>
             </Link>
+
+            <ThemeToggle />
           </div>
         </div>
       </header>

@@ -1627,9 +1627,9 @@ export default function ClinicRecordsPage() {
 
   return (
     <div className="space-y-4">
-       <div className="flex items-center justify-between">
+       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
          <div>
-           <h1 className="text-xl font-bold text-slate-800">LEKE门诊病历</h1>
+           <h1 className="text-xl md:text-2xl font-bold text-slate-800">LEKE门诊病历</h1>
            <p className="text-sm text-slate-500 mt-1">
              查看和管理所有LEKE门诊系统的病历记录
            </p>
@@ -1638,7 +1638,7 @@ export default function ClinicRecordsPage() {
            variant="destructive"
            onClick={handleBatchDeleteClick}
            disabled={selectedIds.size === 0 || loading}
-           className="gap-1"
+           className="gap-1 w-full md:w-auto"
          >
            <Trash2 className="w-4 h-4" />
            批量删除（{selectedIds.size}条）
@@ -2957,7 +2957,7 @@ export default function ClinicRecordsPage() {
                   {/* 医生签名 */}
                    <div className="pt-3 border-t border-slate-200">
                      {editing ? (
-                       <div className="w-64 ml-auto">
+                       <div className="w-full md:w-64 md:ml-auto">
                          <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
                             <DoctorSelect
                               value=""

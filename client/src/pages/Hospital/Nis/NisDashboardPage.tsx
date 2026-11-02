@@ -183,7 +183,7 @@ export default function NisDashboardPage() {
   return (
     <div className="space-y-4">
       {/* 页面标题 + 科室选择 */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <LayoutDashboard className="w-5 h-5 text-white" />
@@ -193,7 +193,7 @@ export default function NisDashboardPage() {
             <p className="text-sm text-slate-500">病区概览 · 护理工作量统计</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
           <span className="text-sm text-slate-500">当前科室：</span>
           <Select value={currentDept} onValueChange={handleDeptChange}>
             <SelectTrigger className="w-48">
@@ -275,7 +275,7 @@ export default function NisDashboardPage() {
                 暂无在院患者
               </div>
             ) : (
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                 {beds.map((bed) => (
                   <div
                     key={bed.no}
@@ -365,7 +365,7 @@ export default function NisDashboardPage() {
 
       {/* 今日护理任务 */}
       <Card className="overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-500" />
             今日护理任务

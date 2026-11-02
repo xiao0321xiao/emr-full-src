@@ -85,9 +85,9 @@ export default function CategoryDocList({
   const tabOptions = ['全部', ...visibleCats];
 
   return (
-    <div className={`flex gap-4 h-full ${className}`}>
+    <div className={`flex flex-col md:flex-row gap-4 h-full ${className}`}>
       {showCategoryTabs && visibleCats.length > 1 && (
-        <aside className="w-52 flex-shrink-0 bg-white rounded-lg border border-slate-200 p-3 flex flex-col">
+        <aside className="w-full md:w-52 flex-shrink-0 bg-white rounded-lg border border-slate-200 p-3 flex flex-col max-h-64 md:max-h-none overflow-y-auto">
           <div className="flex items-center gap-2 mb-3 px-2">
             <Folder size={18} className="text-blue-600" />
             <span className="font-semibold text-slate-800 text-sm">{title}</span>
@@ -131,9 +131,9 @@ export default function CategoryDocList({
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           {(!showCategoryTabs || visibleCats.length <= 1) && (
-            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-80 flex items-center gap-2">
               <FileText size={18} className="text-blue-600" />
               {title}
               <Badge variant="secondary" className="text-xs font-normal">
@@ -141,7 +141,7 @@ export default function CategoryDocList({
               </Badge>
             </h2>
           )}
-          <div className="relative flex-1 max-w-md ml-auto">
+          <div className="relative flex-1 max-w-md ml-auto w-full sm:w-auto">
             <Search
               size={16}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
