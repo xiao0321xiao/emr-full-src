@@ -49,6 +49,7 @@ const menuItems: MenuItem[] = [
       { key: 'op-new', label: '新建门诊病历', path: '/hospital/emr/outpatient/new' },
       { key: 'op-list', label: '我的门诊病历', path: '/hospital/emr/outpatient/list' },
       { key: 'op-templates', label: '门诊病历模板', path: '/hospital/emr/outpatient/templates' },
+      { key: 'op-docs', label: '门急诊文书', path: '/hospital/emr/outpatient-docs' },
     ],
   },
   {
@@ -70,6 +71,7 @@ const menuItems: MenuItem[] = [
       { key: 'ip-anesthesia', label: '麻醉记录', path: '/hospital/emr/inpatient/anesthesia' },
       { key: 'ip-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
       { key: 'ip-death', label: '死亡记录/死亡讨论', path: '/hospital/emr/inpatient/death' },
+      { key: 'ip-docs', label: '住院病案文书', path: '/hospital/emr/inpatient-docs' },
     ],
   },
   {
@@ -81,6 +83,7 @@ const menuItems: MenuItem[] = [
       { key: 'ord-temp', label: '临时医嘱', path: '/hospital/emr/orders/temporary' },
       { key: 'ord-rx', label: '处方开具', path: '/hospital/emr/orders/prescription' },
       { key: 'ord-exec', label: '医嘱执行查询', path: '/hospital/emr/orders/execution' },
+      { key: 'ord-docs', label: '医嘱处方文书', path: '/hospital/emr/orders-docs' },
     ],
   },
   {
@@ -95,6 +98,15 @@ const menuItems: MenuItem[] = [
       { key: 'cn-critical', label: '病危/病重通知书', path: '/hospital/emr/consent/critical' },
       { key: 'cn-involuntary', label: '精神卫生法第三十条第二款 非自愿住院通知书', path: '/hospital/emr/consent/involuntary' },
       { key: 'cn-narcotics', label: '麻精药品院外使用知情同意书', path: '/hospital/emr/consent/narcotics' },
+      { key: 'cn-docs', label: '全部知情同意书', path: '/hospital/emr/consent-docs' },
+    ],
+  },
+  {
+    key: 'specialty',
+    label: '专科记录',
+    icon: <Stethoscope size={18} />,
+    children: [
+      { key: 'sp-docs', label: '专科文书', path: '/hospital/emr/specialty-docs' },
     ],
   },
   {
@@ -126,7 +138,7 @@ const menuItems: MenuItem[] = [
   },
   {
     key: 'doc-center',
-    label: '文书中心',
+    label: '全部文书',
     icon: <BookOpen size={18} />,
     path: '/hospital/emr/center',
   },

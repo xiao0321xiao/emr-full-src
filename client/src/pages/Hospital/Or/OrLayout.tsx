@@ -90,6 +90,12 @@ const menuItems: MenuItem[] = [
     path: '/hospital/or/rooms',
   },
   {
+    key: 'surgery-docs',
+    label: '手术麻醉文书',
+    icon: <FileText size={18} />,
+    path: '/hospital/or/surgery-docs',
+  },
+  {
     key: 'statistics',
     label: '统计分析',
     icon: <BarChart3 size={18} />,

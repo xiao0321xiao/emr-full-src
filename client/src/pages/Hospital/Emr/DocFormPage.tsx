@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Save,
@@ -61,7 +61,23 @@ const splitDate = (dateStr: string) => {
 export default function DocFormPage() {
   const { docId, recordId } = useParams<{ docId: string; recordId?: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { hospitalName, hospitalEnName } = useHospitalName();
+
+  const listPath = (() => {
+    const path = location.pathname;
+    if (path.startsWith('/hospital/emr/')) {
+      if (path.includes('/outpatient-docs/')) return '/hospital/emr/outpatient-docs';
+      if (path.includes('/inpatient-docs/')) return '/hospital/emr/inpatient-docs';
+      if (path.includes('/specialty-docs/')) return '/hospital/emr/specialty-docs';
+      if (path.includes('/consent-docs/')) return '/hospital/emr/consent-docs';
+      if (path.includes('/orders-docs/')) return '/hospital/emr/orders-docs';
+      return '/hospital/emr/center';
+    }
+    if (path.startsWith('/hospital/nis/')) return '/hospital/nis/nursing-docs';
+    if (path.startsWith('/hospital/or/')) return '/hospital/or/surgery-docs';
+    return '/hospital/emr/center';
+  })();
   const printRef = useRef<HTMLDivElement>(null);
 
   const template = docTemplates.find(
@@ -91,9 +107,9 @@ export default function DocFormPage() {
         <Button
           variant="ghost"
           className="mt-4"
-          onClick={() => navigate('/hospital/emr/center')}
+          onClick={() => navigate(listPath)}
         >
-          返回文书中心
+          返回文书列表
         </Button>
       </div>
     );
@@ -267,7 +283,7 @@ export default function DocFormPage() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate('/hospital/emr/center')}
+            onClick={() => navigate(listPath)}
             aria-label="返回"
           >
             <ArrowLeft size={18} />
@@ -315,7 +331,7 @@ export default function DocFormPage() {
                 <button
                   key={h.id}
                   onClick={() => {
-                    navigate(`/hospital/emr/center/${template.id}/${h.id}`);
+                    navigate(`${listPath}/${template.id}/${h.id}`);
                     setShowHistory(false);
                   }}
                   className="w-full text-left px-3 py-2 text-sm rounded hover:bg-slate-50 flex items-center justify-between"

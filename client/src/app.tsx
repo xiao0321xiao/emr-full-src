@@ -124,6 +124,13 @@ import ConsentInvoluntaryPage from './pages/Hospital/Emr/ConsentInvoluntaryPage'
 import ConsentNarcoticsPage from './pages/Hospital/Emr/ConsentNarcoticsPage';
 import DocCenterPage from './pages/Hospital/Emr/DocCenterPage';
 import DocFormPage from './pages/Hospital/Emr/DocFormPage';
+import EmrOutpatientDocsPage from './pages/Hospital/Emr/EmrOutpatientDocsPage';
+import EmrInpatientDocsPage from './pages/Hospital/Emr/EmrInpatientDocsPage';
+import EmrSpecialtyDocsPage from './pages/Hospital/Emr/EmrSpecialtyDocsPage';
+import EmrConsentDocsPage from './pages/Hospital/Emr/EmrConsentDocsPage';
+import EmrOrdersDocsPage from './pages/Hospital/Emr/EmrOrdersDocsPage';
+import NisNursingDocsPage from './pages/Hospital/Nis/NisNursingDocsPage';
+import OrSurgeryDocsPage from './pages/Hospital/Or/OrSurgeryDocsPage';
 import EmrLongTermOrdersPage from './pages/Hospital/Emr/EmrLongTermOrdersPage';
 import EmrTemporaryOrdersPage from './pages/Hospital/Emr/EmrTemporaryOrdersPage';
 import EmrPrescriptionPage from './pages/Hospital/Emr/EmrPrescriptionPage';
@@ -602,6 +609,26 @@ const RoutesComponent = () => {
             <Route path="consent/critical" element={<ConsentCriticalPage />} />
             <Route path="consent/involuntary" element={<ConsentInvoluntaryPage />} />
             <Route path="consent/narcotics" element={<ConsentNarcoticsPage />} />
+            <Route path="outpatient-docs" element={<EmrOutpatientDocsPage />} />
+            <Route path="outpatient-docs/:docId" element={<DocFormPage />} />
+            <Route path="outpatient-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="outpatient-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="inpatient-docs" element={<EmrInpatientDocsPage />} />
+            <Route path="inpatient-docs/:docId" element={<DocFormPage />} />
+            <Route path="inpatient-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="inpatient-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="specialty-docs" element={<EmrSpecialtyDocsPage />} />
+            <Route path="specialty-docs/:docId" element={<DocFormPage />} />
+            <Route path="specialty-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="specialty-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="consent-docs" element={<EmrConsentDocsPage />} />
+            <Route path="consent-docs/:docId" element={<DocFormPage />} />
+            <Route path="consent-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="consent-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="orders-docs" element={<EmrOrdersDocsPage />} />
+            <Route path="orders-docs/:docId" element={<DocFormPage />} />
+            <Route path="orders-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="orders-docs/:docId/:recordId" element={<DocFormPage />} />
             <Route path="center" element={<DocCenterPage />} />
             <Route path="center/:docId" element={<DocFormPage />} />
             <Route path="center/:docId/new" element={<DocFormPage />} />
@@ -645,6 +672,10 @@ const RoutesComponent = () => {
             <Route path="order-execute" element={<OrderExecutePage />} />
             <Route path="nursing-doc" element={<NursingDocPage />} />
             <Route path="vital-signs" element={<NisVitalSignsPage />} />
+            <Route path="nursing-docs" element={<NisNursingDocsPage />} />
+            <Route path="nursing-docs/:docId" element={<DocFormPage />} />
+            <Route path="nursing-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="nursing-docs/:docId/:recordId" element={<DocFormPage />} />
             <Route path="schedule" element={<NisSchedulePage />} />
             <Route path="quality" element={<NisQualityPage />} />
             <Route path="performance" element={<NisPerformancePage />} />
@@ -661,6 +692,10 @@ const RoutesComponent = () => {
             <Route path="preop-visit" element={<PreopVisitPage />} />
             <Route path="surgery-record" element={<SurgeryRecordPage />} />
             <Route path="pacu" element={<PacuPage />} />
+            <Route path="surgery-docs" element={<OrSurgeryDocsPage />} />
+            <Route path="surgery-docs/:docId" element={<DocFormPage />} />
+            <Route path="surgery-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="surgery-docs/:docId/:recordId" element={<DocFormPage />} />
             <Route path="statistics" element={<OrStatisticsPage />} />
           </Route>
           <Route path="icu" element={<IcuLayout />}>
