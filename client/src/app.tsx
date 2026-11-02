@@ -106,7 +106,10 @@ import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
 import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
+import EmrInpatientRecordPage from './pages/Hospital/Emr/EmrInpatientRecordPage';
 import EmrFirstCoursePage from './pages/Hospital/Emr/EmrFirstCoursePage';
+import EmrPreopSummaryPage from './pages/Hospital/Emr/EmrPreopSummaryPage';
+import EmrPostopCoursePage from './pages/Hospital/Emr/EmrPostopCoursePage';
 import EmrDailyCoursePage from './pages/Hospital/Emr/EmrDailyCoursePage';
 import EmrRoundsPage from './pages/Hospital/Emr/EmrRoundsPage';
 import EmrDiscussionPage from './pages/Hospital/Emr/EmrDiscussionPage';
@@ -569,7 +572,10 @@ const RoutesComponent = () => {
             <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
+            <Route path="inpatient/record" element={<EmrInpatientRecordPage />} />
             <Route path="inpatient/first-course" element={<EmrFirstCoursePage />} />
+            <Route path="inpatient/preop-summary" element={<EmrPreopSummaryPage />} />
+            <Route path="inpatient/postop-course" element={<EmrPostopCoursePage />} />
             <Route path="inpatient/daily-course" element={<EmrDailyCoursePage />} />
             <Route path="inpatient/rounds" element={<EmrRoundsPage />} />
             <Route path="inpatient/discussion" element={<EmrDiscussionPage />} />
