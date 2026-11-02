@@ -255,15 +255,23 @@ export function PatientSelect(props: PatientSelectProps) {
       emptyText={emptyText}
       multiple={multiple}
       createText={(kw) => `新建患者：${kw}`}
-      renderItem={(item, selected) => (
+      renderItem={(item, selected) => {
+        const isIp = item.patientType === '住院' || item.patientType === 'inpatient';
+        const typeLabel = isIp ? '住院' : '门诊';
+        const typeClass = isIp ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700';
+        const noLabel = isIp ? '住院号' : '门诊号';
+        return (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
             <User className="w-4 h-4 text-blue-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">
+            <div className="text-sm font-medium flex items-center gap-1.5">
               {item.name}
-              <span className="text-xs text-slate-500 ml-2 font-normal">
+              <span className={`text-[10px] px-1.5 py-0.5 rounded ${typeClass} flex-shrink-0`}>
+                {typeLabel}
+              </span>
+              <span className="text-xs text-slate-500 font-normal">
                 （{item.gender || '—'}，
                 {item.age != null && item.age !== undefined
                   ? `${item.age}岁`
@@ -272,12 +280,13 @@ export function PatientSelect(props: PatientSelectProps) {
               </span>
             </div>
             <div className="text-xs text-slate-500 truncate">
-              {item.department} · {item.bedNo || '—'}床 ·{' '}
-              {item.patientNo || '—'}
+              {item.department || '—'} · {isIp ? `${item.bedNo || '—'}床` : '床号 ×'} ·{' '}
+              {noLabel}：{item.patientNo || '—'}
             </div>
           </div>
         </div>
-      )}
+        );
+      }}
       onSearch={handleSearch}
     />
   );
