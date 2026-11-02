@@ -1,0 +1,764 @@
+import { useState, useMemo } from 'react';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  MessageSquare,
+  Plus,
+  Search,
+  Eye,
+  X,
+  Check,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import {
+  listConsultations,
+  createConsultation,
+  submitConsultation,
+  replyConsultation,
+  cancelConsultation,
+} from '@client/src/api/his';
+import type {
+  HisConsultation,
+  HisConsultationStatus,
+  HisConsultationType,
+} from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+type ConsultationTab = 'mine' | 'pending_reply' | 'completed' | 'all';
+
+const STATUS_LABELS: Record<HisConsultationStatus, string> = {
+  draft: '草稿',
+  pending_reply: '待回复',
+  replied: '已回复',
+  cancelled: '已取消',
+};
+
+const STATUS_COLORS: Record<HisConsultationStatus, string> = {
+  draft: 'bg-slate-100 text-slate-600',
+  pending_reply: 'bg-amber-100 text-amber-700',
+  replied: 'bg-emerald-100 text-emerald-700',
+  cancelled: 'bg-red-100 text-red-700',
+};
+
+const CONSULTATION_TYPES: { value: HisConsultationType; label: string }[] = [
+  { value: 'general', label: '普通会诊' },
+  { value: 'specialty', label: '专科会诊' },
+  { value: 'emergency', label: '急诊会诊' },
+  { value: 'mdt', label: '多学科会诊' },
+  { value: 'remote', label: '远程会诊' },
+];
+
+export default function ConsultationPage() {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
+  const [search, setSearch] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
+  const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
+  const [actionForm, setActionForm] = useState<Record<string, string>>({});
+
+  const [form, setForm] = useState({
+    patientName: '',
+    patientGender: 'male',
+    patientAge: '',
+    fromDepartment: '',
+    toDepartment: '',
+    consultationType: 'general' as HisConsultationType,
+    diagnosis: '',
+    consultationReason: '',
+    requestingDoctor: '',
+    consultationDate: '',
+    consultationTime: '',
+    consultationPlace: '',
+  });
+
+  const tabStatusFilter = useMemo(() => {
+    switch (activeTab) {
+      case 'pending_reply':
+        return ['pending_reply'];
+      case 'completed':
+        return ['replied'];
+      default:
+        return undefined;
+    }
+  }, [activeTab]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['consultations', activeTab, search],
+    queryFn: () =>
+      listConsultations({
+        page: 1,
+        pageSize: 50,
+        keyword: search || undefined,
+      }),
+  });
+
+  const filteredItems = useMemo(() => {
+    let items = data?.items ?? [];
+    if (tabStatusFilter) {
+      items = items.filter((i) => tabStatusFilter.includes(i.status));
+    }
+    if (activeTab === 'mine') {
+      items = items.filter((i) => i.status === 'draft' || i.status === 'pending_reply');
+    }
+    return items;
+  }, [data, tabStatusFilter, activeTab]);
+
+  const createMutation = useMutation({
+    mutationFn: () => createConsultation({ ...form, toDepartment: form.toDepartment || '相关科室' }),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('会诊申请创建成功');
+      setCreateOpen(false);
+      resetForm();
+    },
+    onError: (err) => {
+      logger.error('创建会诊申请失败', err);
+      toast.error('创建失败');
+    },
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: (id: string) => submitConsultation(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('已提交');
+      setActionDialog({ type: '', open: false });
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('提交失败', err);
+      toast.error('提交失败');
+    },
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: (id: string) =>
+      replyConsultation(id, {
+        consultantDoctor: actionForm.consultantDoctor || '会诊医师',
+        replyContent: actionForm.replyContent || '',
+      }),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('会诊已回复');
+      setActionDialog({ type: '', open: false });
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('回复失败', err);
+      toast.error('回复失败');
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => cancelConsultation(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('已取消');
+      setActionDialog({ type: '', open: false });
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('取消失败', err);
+      toast.error('取消失败');
+    },
+  });
+
+  const resetForm = () => {
+    setForm({
+      patientName: '',
+      patientGender: 'male',
+      patientAge: '',
+      fromDepartment: '',
+      toDepartment: '',
+      consultationType: 'general',
+      diagnosis: '',
+      consultationReason: '',
+      requestingDoctor: '',
+      consultationDate: '',
+      consultationTime: '',
+      consultationPlace: '',
+    });
+  };
+
+  const openDetail = (record: HisConsultation) => {
+    setSelectedRecord(record);
+    setDetailOpen(true);
+  };
+
+  const handleAction = (type: string, record: HisConsultation) => {
+    setSelectedRecord(record);
+    setActionForm({});
+    setActionDialog({ type, open: true });
+  };
+
+  const confirmAction = () => {
+    if (!selectedRecord) return;
+    switch (actionDialog.type) {
+      case 'submit':
+        submitMutation.mutate(selectedRecord.id);
+        break;
+      case 'reply':
+        replyMutation.mutate(selectedRecord.id);
+        break;
+      case 'cancel':
+        cancelMutation.mutate(selectedRecord.id);
+        break;
+    }
+  };
+
+  const isActionPending =
+    submitMutation.isPending ||
+    replyMutation.isPending ||
+    cancelMutation.isPending;
+
+  const tabs: { key: ConsultationTab; label: string }[] = [
+    { key: 'mine', label: '我发起的' },
+    { key: 'pending_reply', label: '待我回复' },
+    { key: 'completed', label: '已完成' },
+    { key: 'all', label: '全部' },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#2b6cb0] flex items-center justify-center">
+            <MessageSquare className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">会诊申请</h1>
+            <p className="text-sm text-slate-500">院内会诊申请与回复管理</p>
+          </div>
+        </div>
+        <Button
+          className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+          onClick={() => setCreateOpen(true)}
+        >
+          <Plus className="w-4 h-4 mr-1" /> 新建申请
+        </Button>
+      </div>
+
+      <Card className="overflow-hidden rounded-lg shadow-sm">
+        <CardContent className="p-3 flex items-center gap-3 flex-wrap">
+          <div className="flex gap-1">
+            {tabs.map((t) => (
+              <Button
+                key={t.key}
+                size="sm"
+                variant={activeTab === t.key ? 'default' : 'ghost'}
+                className="h-8 text-xs"
+                style={activeTab === t.key ? { backgroundColor: '#2b6cb0' } : undefined}
+                onClick={() => setActiveTab(t.key)}
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
+          <div className="h-6 w-px bg-slate-200" />
+          <div className="relative flex-1 min-w-[200px] max-w-md ml-auto">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              placeholder="搜索申请单号 / 患者 / 科室"
+              className="pl-8 text-sm h-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="overflow-hidden rounded-lg shadow-sm">
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            会诊列表
+            <Badge variant="secondary" className="text-xs">
+              共 {filteredItems.length} 条
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50">
+                <TableHead>申请单号</TableHead>
+                <TableHead>患者</TableHead>
+                <TableHead>申请科室</TableHead>
+                <TableHead>被邀科室</TableHead>
+                <TableHead>类型</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead>申请医生</TableHead>
+                <TableHead>申请时间</TableHead>
+                <TableHead className="text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                    加载中...
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading && filteredItems.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                    暂无数据
+                  </TableCell>
+                </TableRow>
+              )}
+              {filteredItems.map((item) => (
+                <TableRow key={item.id} className="hover:bg-slate-50">
+                  <TableCell className="font-mono text-xs text-slate-600">
+                    {item.requestNo}
+                  </TableCell>
+                  <TableCell className="text-sm font-medium text-slate-800">
+                    {item.patientName}
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    {item.fromDepartment || '-'}
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    {item.toDepartment || '-'}
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    {CONSULTATION_TYPES.find((t) => t.value === item.consultationType)?.label}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="secondary"
+                      className={`text-xs ${STATUS_COLORS[item.status]}`}
+                    >
+                      {STATUS_LABELS[item.status]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    {item.requestingDoctor || '-'}
+                  </TableCell>
+                  <TableCell className="text-xs text-slate-500">
+                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs"
+                        onClick={() => openDetail(item)}
+                      >
+                        <Eye className="w-3.5 h-3.5 mr-1" /> 查看
+                      </Button>
+                      {item.status === 'draft' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => handleAction('submit', item)}
+                        >
+                          提交
+                        </Button>
+                      )}
+                      {item.status === 'pending_reply' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs text-amber-600 border-amber-200"
+                          onClick={() => handleAction('reply', item)}
+                        >
+                          回复
+                        </Button>
+                      )}
+                      {item.status !== 'replied' && item.status !== 'cancelled' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-red-500"
+                          onClick={() => handleAction('cancel', item)}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+
+      {/* 新建申请 */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>新建会诊申请</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+                <Input
+                  value={form.patientName}
+                  onChange={(e) => setForm({ ...form, patientName: e.target.value })}
+                  placeholder="请输入患者姓名"
+                  className="h-9"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
+                  <Select
+                    value={form.patientGender}
+                    onValueChange={(v) => setForm({ ...form, patientGender: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">男</SelectItem>
+                      <SelectItem value="female">女</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
+                  <Input
+                    value={form.patientAge}
+                    onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
+                    placeholder="岁"
+                    className="h-9"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
+                <Input
+                  value={form.fromDepartment}
+                  onChange={(e) => setForm({ ...form, fromDepartment: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">被邀科室 *</Label>
+                <Input
+                  value={form.toDepartment}
+                  onChange={(e) => setForm({ ...form, toDepartment: e.target.value })}
+                  placeholder="请输入被邀科室"
+                  className="h-9"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">会诊类型</Label>
+                <Select
+                  value={form.consultationType}
+                  onValueChange={(v) =>
+                    setForm({ ...form, consultationType: v as HisConsultationType })
+                  }
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CONSULTATION_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">申请医生</Label>
+                <Input
+                  value={form.requestingDoctor}
+                  onChange={(e) => setForm({ ...form, requestingDoctor: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-slate-200 pt-4">
+              <div className="text-sm font-medium text-slate-700 mb-3">会诊信息</div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">诊断</Label>
+                <Input
+                  value={form.diagnosis}
+                  onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">会诊理由 *</Label>
+                <Textarea
+                  value={form.consultationReason}
+                  onChange={(e) => setForm({ ...form, consultationReason: e.target.value })}
+                  rows={3}
+                  placeholder="请详细描述会诊目的和理由"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">会诊日期</Label>
+                  <Input
+                    type="date"
+                    value={form.consultationDate}
+                    onChange={(e) => setForm({ ...form, consultationDate: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">时间</Label>
+                  <Input
+                    type="time"
+                    value={form.consultationTime}
+                    onChange={(e) => setForm({ ...form, consultationTime: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">地点</Label>
+                  <Input
+                    value={form.consultationPlace}
+                    onChange={(e) => setForm({ ...form, consultationPlace: e.target.value })}
+                    placeholder="会诊地点"
+                    className="h-9"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => createMutation.mutate()}
+              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+            >
+              {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 详情 */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>会诊申请详情</span>
+              {selectedRecord && (
+                <Badge
+                  variant="secondary"
+                  className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
+                >
+                  {STATUS_LABELS[selectedRecord.status]}
+                </Badge>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedRecord && (
+            <div className="space-y-4 text-sm">
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">申请单号</div>
+                  <div className="font-mono text-slate-800">{selectedRecord.requestNo}</div>
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">申请时间</div>
+                  <div className="text-slate-800">
+                    {new Date(selectedRecord.createdAt).toLocaleString('zh-CN')}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">会诊类型</div>
+                  <div className="text-slate-800">
+                    {CONSULTATION_TYPES.find((t) => t.value === selectedRecord.consultationType)?.label}
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-slate-200 pt-3">
+                <div className="text-sm font-medium text-slate-700 mb-2">患者信息</div>
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">姓名</div>
+                    <div className="text-slate-800">{selectedRecord.patientName}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">性别</div>
+                    <div className="text-slate-800">
+                      {selectedRecord.patientGender === 'male' ? '男' : '女'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">年龄</div>
+                    <div className="text-slate-800">{selectedRecord.patientAge || '-'}</div>
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-slate-200 pt-3">
+                <div className="text-sm font-medium text-slate-700 mb-2">会诊信息</div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">申请科室</div>
+                    <div className="text-slate-800">{selectedRecord.fromDepartment || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">被邀科室</div>
+                    <div className="text-slate-800">{selectedRecord.toDepartment || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">申请医生</div>
+                    <div className="text-slate-800">{selectedRecord.requestingDoctor || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 text-xs mb-1">会诊时间</div>
+                    <div className="text-slate-800">
+                      {selectedRecord.consultationDate || '-'} {selectedRecord.consultationTime || ''}
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <div className="text-slate-500 text-xs mb-1">会诊地点</div>
+                    <div className="text-slate-800">{selectedRecord.consultationPlace || '-'}</div>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500 text-xs mb-1">诊断</div>
+                <div className="text-slate-800">{selectedRecord.diagnosis || '-'}</div>
+              </div>
+              <div>
+                <div className="text-slate-500 text-xs mb-1">会诊理由</div>
+                <div className="text-slate-800 whitespace-pre-wrap">
+                  {selectedRecord.consultationReason || '-'}
+                </div>
+              </div>
+              {selectedRecord.replyContent && (
+                <div className="border-t border-slate-200 pt-3">
+                  <div className="text-slate-500 text-xs mb-1">
+                    会诊回复（{selectedRecord.consultantDoctor || '会诊医师'}，
+                    {selectedRecord.repliedAt ? new Date(selectedRecord.repliedAt).toLocaleString('zh-CN') : ''}）
+                  </div>
+                  <div className="text-slate-800 whitespace-pre-wrap mt-1 p-3 bg-emerald-50 rounded-lg">
+                    {selectedRecord.replyContent}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 操作对话框 */}
+      <Dialog open={actionDialog.open} onOpenChange={(o) => !o && setActionDialog({ type: '', open: false })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {actionDialog.type === 'submit' && '提交会诊申请'}
+              {actionDialog.type === 'reply' && '会诊回复'}
+              {actionDialog.type === 'cancel' && '取消申请'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {actionDialog.type === 'reply' && (
+              <>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">回复医师</Label>
+                  <Input
+                    value={actionForm.consultantDoctor || ''}
+                    onChange={(e) =>
+                      setActionForm({ ...actionForm, consultantDoctor: e.target.value })
+                    }
+                    placeholder="请输入回复医师姓名"
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">回复内容</Label>
+                  <Textarea
+                    value={actionForm.replyContent || ''}
+                    onChange={(e) =>
+                      setActionForm({ ...actionForm, replyContent: e.target.value })
+                    }
+                    rows={5}
+                    placeholder="请输入会诊意见和回复内容"
+                  />
+                </div>
+              </>
+            )}
+            {actionDialog.type === 'submit' && (
+              <p className="text-sm text-slate-600">确定提交会诊申请？提交后将通知被邀科室。</p>
+            )}
+            {actionDialog.type === 'cancel' && (
+              <p className="text-sm text-slate-600">确定取消该会诊申请？取消后不可恢复。</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setActionDialog({ type: '', open: false })}>
+              取消
+            </Button>
+            <Button
+              className={
+                actionDialog.type === 'cancel'
+                  ? 'bg-red-500 hover:bg-red-600'
+                  : 'bg-[#2b6cb0] hover:bg-[#2c5282]'
+              }
+              onClick={confirmAction}
+              disabled={isActionPending}
+            >
+              <Check className="w-4 h-4 mr-1" /> 确认
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

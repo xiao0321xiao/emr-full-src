@@ -27,6 +27,7 @@ import {
   IsInt,
   Min,
   Max,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
@@ -109,10 +110,41 @@ import type {
    HisCreateBedRequest,
    HisUpdateBedRequest,
     ExamItemListResponse,
-   HisOutpatientSchedule,
-   HisInpatientSchedule,
-   HisNurseSchedule,
+  HisOutpatientSchedule,
+  HisInpatientSchedule,
+  HisNurseSchedule,
     HisScheduleListResponse,
+  HisPrescription,
+  HisPrescriptionListParams,
+  HisPrescriptionListResponse,
+  CreateHisPrescriptionRequest,
+  UpdateHisPrescriptionRequest,
+  SendPrescriptionToPaymentRequest,
+  ConfirmPrescriptionPaymentRequest,
+  SendExamToPaymentRequest,
+  ConfirmExamPaymentRequest,
+  HisSurgeryRequest,
+  HisSurgeryRequestListParams,
+  HisSurgeryRequestListResponse,
+  CreateHisSurgeryRequestRequest,
+  UpdateHisSurgeryRequestRequest,
+  ApproveSurgeryRequestRequest,
+  ScheduleSurgeryRequest,
+  CompleteSurgeryRequest,
+  HisBloodRequest,
+  HisBloodRequestListParams,
+  HisBloodRequestListResponse,
+  CreateHisBloodRequestRequest,
+  UpdateHisBloodRequestRequest,
+  AuditBloodRequestRequest,
+  IssueBloodRequestRequest,
+  TransfuseBloodRequestRequest,
+  HisConsultation,
+  HisConsultationListParams,
+  HisConsultationListResponse,
+  CreateHisConsultationRequest,
+  UpdateHisConsultationRequest,
+  ReplyConsultationRequest,
   HospitalCertificate,
    HospitalCertificateListResponse,
    CreateHospitalCertificateRequest,
@@ -717,6 +749,760 @@ class BatchGenerateUsersDto {
   role?: 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist' | 'medtech';
 }
 
+// ===== 处方 DTO =====
+
+class PrescriptionItemDto {
+  @IsString()
+  @IsOptional()
+  drugKey?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '药品名称不能为空' })
+  @MaxLength(200)
+  drugName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  specLabel?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  dosage?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  frequency?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  route?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  unit?: string;
+
+  @Type(() => Number)
+  @IsOptional()
+  unitPrice?: number;
+
+  @Type(() => Number)
+  @IsOptional()
+  durationDays?: number;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+
+  @Type(() => Number)
+  @IsOptional()
+  sortOrder?: number;
+}
+
+class CreatePrescriptionDto implements CreateHisPrescriptionRequest {
+  @IsString()
+  @IsIn(['outpatient', 'inpatient', 'emergency'])
+  prescriptionType!: 'outpatient' | 'inpatient' | 'emergency';
+
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsOptional()
+  inpatientId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department?: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  prescribingDoctor?: string;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: '处方至少需要一条药品明细' })
+  @ValidateNested({ each: true })
+  @Type(() => PrescriptionItemDto)
+  items!: PrescriptionItemDto[];
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+}
+
+class UpdatePrescriptionDto implements UpdateHisPrescriptionRequest {
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  prescribingDoctor?: string;
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => PrescriptionItemDto)
+  items?: PrescriptionItemDto[];
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+}
+
+class SendPrescriptionToPaymentDto implements SendPrescriptionToPaymentRequest {
+  @IsArray()
+  @ArrayMinSize(1, { message: '处方ID列表不能为空' })
+  @IsString({ each: true })
+  prescriptionIds!: string[];
+}
+
+class ConfirmPrescriptionPaymentDto implements ConfirmPrescriptionPaymentRequest {
+  @IsArray()
+  @ArrayMinSize(1, { message: '处方ID列表不能为空' })
+  @IsString({ each: true })
+  prescriptionIds!: string[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  paymentMethod?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  cashierName?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  autoSendToPharmacy?: boolean;
+}
+
+class DispensePrescriptionDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  pharmacistName?: string;
+}
+
+class CancelPrescriptionDto {
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+// ========== 手术申请 DTO ==========
+
+class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
+  @IsString()
+  @IsOptional()
+  inpatientId?: string;
+
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  bedNo?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '手术名称不能为空' })
+  @MaxLength(200)
+  surgeryName!: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['level_1', 'level_2', 'level_3', 'level_4'])
+  surgeryLevel?: 'level_1' | 'level_2' | 'level_3' | 'level_4';
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['elective', 'emergency'])
+  surgeryType?: 'elective' | 'emergency';
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiaType?: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  indication?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  surgeonName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  assistantName?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  autoSubmit?: boolean;
+}
+
+class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
+  surgeryName?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['level_1', 'level_2', 'level_3', 'level_4'])
+  surgeryLevel?: 'level_1' | 'level_2' | 'level_3' | 'level_4';
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['elective', 'emergency'])
+  surgeryType?: 'elective' | 'emergency';
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiaType?: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  indication?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  surgeonName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  assistantName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiologistName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  scheduledDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  scheduledTime?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  operatingRoom?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+}
+
+class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {
+  @IsString()
+  @IsIn(['department', 'anesthesia'])
+  approvalType!: 'department' | 'anesthesia';
+
+  @IsString()
+  @IsNotEmpty({ message: '审批人姓名不能为空' })
+  @MaxLength(50)
+  approverName!: string;
+
+  @IsString()
+  @IsOptional()
+  opinion?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  approved!: boolean;
+}
+
+class ScheduleSurgeryRequestDto implements ScheduleSurgeryRequest {
+  @IsString()
+  @IsNotEmpty({ message: '手术日期不能为空' })
+  @MaxLength(20)
+  scheduledDate!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '手术时间不能为空' })
+  @MaxLength(20)
+  scheduledTime!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  operatingRoom?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiologistName?: string;
+}
+
+class CompleteSurgeryRequestDto implements CompleteSurgeryRequest {
+  @IsString()
+  @IsOptional()
+  actualStartTime!: string;
+
+  @IsString()
+  @IsOptional()
+  actualEndTime!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '手术总结不能为空' })
+  surgerySummary!: string;
+}
+
+class CancelSurgeryRequestDto {
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+// ========== 输血申请 DTO ==========
+
+class CreateBloodRequestDto implements CreateHisBloodRequestRequest {
+  @IsString()
+  @IsOptional()
+  inpatientId?: string;
+
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  bedNo?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  bloodType?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  rhType?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '血液成分不能为空' })
+  @MaxLength(50)
+  bloodComponent!: 'whole_blood' | 'rbc' | 'platelet' | 'plasma' | 'cryoprecipitate';
+
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  quantity!: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  unit?: string;
+
+  @IsString()
+  @IsOptional()
+  indication?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  hemoglobin?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  requestingDoctor?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  autoSubmit?: boolean;
+}
+
+class UpdateBloodRequestDto implements UpdateHisBloodRequestRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  bloodComponent?: 'whole_blood' | 'rbc' | 'platelet' | 'plasma' | 'cryoprecipitate';
+
+  @IsInt()
+  @Type(() => Number)
+  @IsOptional()
+  @Min(1)
+  quantity?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  unit?: string;
+
+  @IsString()
+  @IsOptional()
+  indication?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  hemoglobin?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  bloodType?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  rhType?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+}
+
+class AuditBloodRequestDto implements AuditBloodRequestRequest {
+  @IsString()
+  @IsNotEmpty({ message: '审核医生不能为空' })
+  @MaxLength(50)
+  auditDoctor!: string;
+
+  @IsString()
+  @IsOptional()
+  auditOpinion?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  approved!: boolean;
+}
+
+class IssueBloodRequestDto implements IssueBloodRequestRequest {
+  @IsString()
+  @IsNotEmpty({ message: '发血人不能为空' })
+  @MaxLength(50)
+  issuedBy!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  bloodBagNo?: string;
+}
+
+class TransfuseBloodRequestDto implements TransfuseBloodRequestRequest {
+  @IsString()
+  @IsNotEmpty({ message: '输血执行人不能为空' })
+  @MaxLength(50)
+  transfusedBy!: string;
+
+  @IsString()
+  @IsOptional()
+  transfusionReaction?: string;
+}
+
+class CancelBloodRequestDto {
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+// ========== 会诊申请 DTO ==========
+
+class CreateConsultationDto implements CreateHisConsultationRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationType?: 'general' | 'specialty' | 'emergency' | 'mdt' | 'remote';
+
+  @IsString()
+  @IsOptional()
+  inpatientId?: string;
+
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  fromDepartment?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '申请科室不能为空' })
+  @MaxLength(100)
+  toDepartment!: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '会诊原因不能为空' })
+  consultationReason!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  requestingDoctor?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationTime?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  consultationPlace?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  autoSubmit?: boolean;
+}
+
+class UpdateConsultationDto implements UpdateHisConsultationRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationType?: 'general' | 'specialty' | 'emergency' | 'mdt' | 'remote';
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  toDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  consultationReason?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  consultationTime?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  consultationPlace?: string;
+
+  @IsString()
+  @IsOptional()
+  remark?: string;
+}
+
+class ReplyConsultationDto implements ReplyConsultationRequest {
+  @IsString()
+  @IsNotEmpty({ message: '会诊医生不能为空' })
+  @MaxLength(50)
+  consultantDoctor!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '回复内容不能为空' })
+  replyContent!: string;
+}
+
+class CancelConsultationDto {
+  @IsString()
+  @IsOptional()
+  reason?: string;
+}
+
+// ========== 检查申请收费流转 DTO ==========
+
+class SendExamToPaymentDto implements SendExamToPaymentRequest {
+  @IsArray()
+  @ArrayMinSize(1, { message: '检查申请单ID列表不能为空' })
+  @IsString({ each: true })
+  examRequestIds!: string[];
+}
+
+class ConfirmExamPaymentDto implements ConfirmExamPaymentRequest {
+  @IsArray()
+  @ArrayMinSize(1, { message: '检查申请单ID列表不能为空' })
+  @IsString({ each: true })
+  examRequestIds!: string[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  paymentMethod?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  cashierName?: string;
+}
+
+class ExecuteExamDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  resultDoctor?: string;
+}
+
+class ReportExamDto {
+  @IsString()
+  resultText!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  resultDoctor?: string;
+}
+
+// ========== 住院医嘱流转 DTO ==========
+
+class VerifyOrderDto {
+  @IsString()
+  @IsNotEmpty({ message: '护士姓名不能为空' })
+  @MaxLength(50)
+  nurseName!: string;
+}
+
+class DispenseOrderDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  pharmacistName?: string;
+}
+
 @Controller('api/his')
 export class HisController {
   constructor(private readonly hisService: HisService) {}
@@ -982,14 +1768,18 @@ export class HisController {
     });
   }
 
-  // 查询检查申请单列表，可按类型、状态、患者过滤
+  // 查询检查申请单列表，可按类型、状态、患者、收费状态过滤
   @Get('exam-requests')
   async listExamRequests(
     @Query('requestType') requestType?: string,
     @Query('status') status?: string,
     @Query('inpatientId') inpatientId?: string,
+    @Query('billingStatus') billingStatus?: string,
+    @Query('patientName') patientName?: string,
   ) {
-    return this.hisService.listExamRequests(requestType, status, inpatientId);
+    return this.hisService.listExamRequests(
+      requestType, status, inpatientId, billingStatus, patientName,
+    );
   }
 
   // 创建检查申请（检验/影像/病理等）
@@ -1842,5 +2632,423 @@ export class HisController {
       endDate,
       pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
     });
+  }
+
+  // ========== 处方流转 ==========
+
+  @Get('prescriptions')
+  async listPrescriptions(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('status') status?: string,
+    @Query('billingStatus') billingStatus?: string,
+    @Query('patientName') patientName?: string,
+    @Query('department') department?: string,
+    @Query('prescriptionType') prescriptionType?: string,
+    @Query('keyword') keyword?: string,
+  ): Promise<HisPrescriptionListResponse> {
+    return this.hisService.listPrescriptions({
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 20,
+      status: status as HisPrescriptionListParams['status'],
+      billingStatus,
+      patientName,
+      department,
+      prescriptionType: prescriptionType as HisPrescriptionListParams['prescriptionType'],
+      keyword,
+    });
+  }
+
+  @Post('prescriptions')
+  async createPrescription(
+    @Body() dto: CreatePrescriptionDto,
+  ): Promise<{ id: string }> {
+    return this.hisService.createPrescription(dto);
+  }
+
+  @Get('prescriptions/:id')
+  async getPrescription(@Param('id') id: string): Promise<HisPrescription> {
+    return this.hisService.getPrescription(id);
+  }
+
+  @Patch('prescriptions/:id')
+  async updatePrescription(
+    @Param('id') id: string,
+    @Body() dto: UpdatePrescriptionDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.updatePrescription(id, dto);
+    return { success: true };
+  }
+
+  @Delete('prescriptions/:id')
+  async deletePrescription(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deletePrescription(id);
+    return { success: true };
+  }
+
+  @Post('prescriptions/send-to-payment')
+  async sendPrescriptionsToPayment(
+    @Body() dto: SendPrescriptionToPaymentDto,
+  ): Promise<{ updatedCount: number }> {
+    return this.hisService.sendPrescriptionsToPayment(dto.prescriptionIds);
+  }
+
+  @Post('prescriptions/confirm-payment')
+  async confirmPrescriptionPayment(
+    @Body() dto: ConfirmPrescriptionPaymentDto,
+  ): Promise<{ updatedCount: number }> {
+    return this.hisService.confirmPrescriptionPayment(
+      dto.prescriptionIds,
+      dto.paymentMethod ?? 'self_pay',
+      dto.cashierName,
+      dto.autoSendToPharmacy ?? false,
+    );
+  }
+
+  @Post('prescriptions/:id/dispense')
+  async dispensePrescription(
+    @Param('id') id: string,
+    @Body() dto: DispensePrescriptionDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.dispensePrescription(id, dto.pharmacistName);
+    return { success: true };
+  }
+
+  @Post('prescriptions/:id/cancel')
+  async cancelPrescription(
+    @Param('id') id: string,
+    @Body() dto: CancelPrescriptionDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.cancelPrescription(id, dto.reason);
+    return { success: true };
+  }
+
+  // ========== 手术申请 ==========
+
+  @Get('surgery-requests')
+  async listSurgeryRequests(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('status') status?: string,
+    @Query('patientName') patientName?: string,
+    @Query('department') department?: string,
+    @Query('scheduledDate') scheduledDate?: string,
+    @Query('keyword') keyword?: string,
+  ): Promise<HisSurgeryRequestListResponse> {
+    return this.hisService.listSurgeryRequests({
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 20,
+      status: status as HisSurgeryRequestListParams['status'],
+      patientName,
+      department,
+      scheduledDate,
+      keyword,
+    });
+  }
+
+  @Post('surgery-requests')
+  async createSurgeryRequest(
+    @Body() dto: CreateSurgeryRequestDto,
+  ): Promise<{ id: string }> {
+    return this.hisService.createSurgeryRequest(dto);
+  }
+
+  @Get('surgery-requests/:id')
+  async getSurgeryRequest(@Param('id') id: string): Promise<HisSurgeryRequest> {
+    return this.hisService.getSurgeryRequest(id);
+  }
+
+  @Patch('surgery-requests/:id')
+  async updateSurgeryRequest(
+    @Param('id') id: string,
+    @Body() dto: UpdateSurgeryRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.updateSurgeryRequest(id, dto);
+    return { success: true };
+  }
+
+  @Delete('surgery-requests/:id')
+  async deleteSurgeryRequest(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteSurgeryRequest(id);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/submit')
+  async submitSurgeryRequest(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.submitSurgeryRequest(id);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/approve')
+  async approveSurgeryRequest(
+    @Param('id') id: string,
+    @Body() dto: ApproveSurgeryRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.approveSurgeryRequest(id, dto);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/schedule')
+  async scheduleSurgery(
+    @Param('id') id: string,
+    @Body() dto: ScheduleSurgeryRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.scheduleSurgery(id, dto);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/start')
+  async startSurgery(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.startSurgery(id);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/complete')
+  async completeSurgery(
+    @Param('id') id: string,
+    @Body() dto: CompleteSurgeryRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.completeSurgery(id, dto);
+    return { success: true };
+  }
+
+  @Post('surgery-requests/:id/cancel')
+  async cancelSurgeryRequest(
+    @Param('id') id: string,
+    @Body() dto: CancelSurgeryRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.cancelSurgeryRequest(id, dto.reason);
+    return { success: true };
+  }
+
+  // ========== 输血申请 ==========
+
+  @Get('blood-requests')
+  async listBloodRequests(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('status') status?: string,
+    @Query('patientName') patientName?: string,
+    @Query('department') department?: string,
+    @Query('keyword') keyword?: string,
+  ): Promise<HisBloodRequestListResponse> {
+    return this.hisService.listBloodRequests({
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 20,
+      status: status as HisBloodRequestListParams['status'],
+      patientName,
+      department,
+      keyword,
+    });
+  }
+
+  @Post('blood-requests')
+  async createBloodRequest(
+    @Body() dto: CreateBloodRequestDto,
+  ): Promise<{ id: string }> {
+    return this.hisService.createBloodRequest(dto);
+  }
+
+  @Get('blood-requests/:id')
+  async getBloodRequest(@Param('id') id: string): Promise<HisBloodRequest> {
+    return this.hisService.getBloodRequest(id);
+  }
+
+  @Patch('blood-requests/:id')
+  async updateBloodRequest(
+    @Param('id') id: string,
+    @Body() dto: UpdateBloodRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.updateBloodRequest(id, dto);
+    return { success: true };
+  }
+
+  @Delete('blood-requests/:id')
+  async deleteBloodRequest(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteBloodRequest(id);
+    return { success: true };
+  }
+
+  @Post('blood-requests/:id/submit')
+  async submitBloodRequest(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.submitBloodRequest(id);
+    return { success: true };
+  }
+
+  @Post('blood-requests/:id/audit')
+  async auditBloodRequest(
+    @Param('id') id: string,
+    @Body() dto: AuditBloodRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.auditBloodRequest(id, dto);
+    return { success: true };
+  }
+
+  @Post('blood-requests/:id/issue')
+  async issueBloodRequest(
+    @Param('id') id: string,
+    @Body() dto: IssueBloodRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.issueBloodRequest(id, dto);
+    return { success: true };
+  }
+
+  @Post('blood-requests/:id/transfuse')
+  async transfuseBloodRequest(
+    @Param('id') id: string,
+    @Body() dto: TransfuseBloodRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.transfuseBloodRequest(id, dto);
+    return { success: true };
+  }
+
+  @Post('blood-requests/:id/cancel')
+  async cancelBloodRequest(
+    @Param('id') id: string,
+    @Body() dto: CancelBloodRequestDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.cancelBloodRequest(id, dto.reason);
+    return { success: true };
+  }
+
+  // ========== 会诊申请 ==========
+
+  @Get('consultations')
+  async listConsultations(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('status') status?: string,
+    @Query('patientName') patientName?: string,
+    @Query('fromDepartment') fromDepartment?: string,
+    @Query('toDepartment') toDepartment?: string,
+    @Query('keyword') keyword?: string,
+  ): Promise<HisConsultationListResponse> {
+    return this.hisService.listConsultations({
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 20,
+      status: status as HisConsultationListParams['status'],
+      patientName,
+      fromDepartment,
+      toDepartment,
+      keyword,
+    });
+  }
+
+  @Post('consultations')
+  async createConsultation(
+    @Body() dto: CreateConsultationDto,
+  ): Promise<{ id: string }> {
+    return this.hisService.createConsultation(dto);
+  }
+
+  @Get('consultations/:id')
+  async getConsultation(@Param('id') id: string): Promise<HisConsultation> {
+    return this.hisService.getConsultation(id);
+  }
+
+  @Patch('consultations/:id')
+  async updateConsultation(
+    @Param('id') id: string,
+    @Body() dto: UpdateConsultationDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.updateConsultation(id, dto);
+    return { success: true };
+  }
+
+  @Delete('consultations/:id')
+  async deleteConsultation(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteConsultation(id);
+    return { success: true };
+  }
+
+  @Post('consultations/:id/submit')
+  async submitConsultation(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.submitConsultation(id);
+    return { success: true };
+  }
+
+  @Post('consultations/:id/reply')
+  async replyConsultation(
+    @Param('id') id: string,
+    @Body() dto: ReplyConsultationDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.replyConsultation(id, dto);
+    return { success: true };
+  }
+
+  @Post('consultations/:id/cancel')
+  async cancelConsultation(
+    @Param('id') id: string,
+    @Body() dto: CancelConsultationDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.cancelConsultation(id, dto.reason);
+    return { success: true };
+  }
+
+  // 护士核对医嘱
+  @Post('orders/:id/verify')
+  async verifyOrder(
+    @Param('id') id: string,
+    @Body() dto: VerifyOrderDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.verifyOrder(id, dto.nurseName);
+    return { success: true };
+  }
+
+  // 住院药品医嘱发送药房
+  @Post('orders/:id/send-to-pharmacy')
+  async sendOrderToPharmacy(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.sendOrderToPharmacy(id);
+    return { success: true };
+  }
+
+  // 住院药房发药确认
+  @Post('orders/:id/dispense')
+  async dispenseOrder(
+    @Param('id') id: string,
+    @Body() dto: DispenseOrderDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.dispenseOrder(id, dto.pharmacistName ?? '');
+    return { success: true };
+  }
+
+  // 批量发送检查申请到收费处
+  @Post('exam-requests/send-to-payment')
+  async sendExamToPayment(
+    @Body() dto: SendExamToPaymentDto,
+  ) {
+    return this.hisService.sendExamToPayment(dto.examRequestIds);
+  }
+
+  // 确认检查收费
+  @Post('exam-requests/confirm-payment')
+  async confirmExamPayment(
+    @Body() dto: ConfirmExamPaymentDto,
+  ) {
+    return this.hisService.confirmExamPayment(
+      dto.examRequestIds,
+      dto.paymentMethod,
+      dto.cashierName,
+    );
+  }
+
+  // 开始执行检查
+  @Post('exam-requests/:id/execute')
+  async executeExam(
+    @Param('id') id: string,
+    @Body() dto: ExecuteExamDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.executeExam(id, dto.resultDoctor);
+    return { success: true };
+  }
+
+  // 出具检查报告
+  @Post('exam-requests/:id/report')
+  async reportExam(
+    @Param('id') id: string,
+    @Body() dto: ReportExamDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.reportExam(id, dto.resultText, dto.resultDoctor);
+    return { success: true };
   }
 }

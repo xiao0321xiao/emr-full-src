@@ -1,5 +1,21 @@
-import { useState, useEffect } from 'react';
-import { Pill, Search, Eye, Download, Package, AlertTriangle, CheckCircle, Clock, User } from 'lucide-react';
+import { useState } from 'react';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  Pill,
+  Search,
+  Eye,
+  Download,
+  Package,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  User,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,71 +36,101 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';
 import {
-  getPrescriptions,
-  updatePrescriptionStatus,
-  subscribePrescriptions,
-  type PharmacyOrder,
-} from '@client/src/utils/pharmacy-data';
+  listPrescriptions,
+  dispensePrescription,
+  cancelPrescription,
+} from '@client/src/api/his';
+import type { HisPrescription, HisPrescriptionStatus } from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
+  pending_payment: { label: '待收费', className: 'bg-orange-100 text-orange-700' },
+  paid: { label: '已收费', className: 'bg-blue-100 text-blue-700' },
+  pending_dispense: { label: '待发药', className: 'bg-purple-100 text-purple-700' },
+  dispensed: { label: '已发药', className: 'bg-emerald-100 text-emerald-700' },
+  cancelled: { label: '已退药', className: 'bg-red-100 text-red-700' },
+  draft: { label: '草稿', className: 'bg-slate-100 text-slate-700' },
+};
 
 export default function OutpatientPharmacyPage() {
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [windowFilter, setWindowFilter] = useState('all');
-  const [orders, setOrders] = useState<PharmacyOrder[]>(() => getPrescriptions());
+  const [statusFilter, setStatusFilter] = useState('pending_dispense');
+  const [detail, setDetail] = useState<HisPrescription | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [dispenseId, setDispenseId] = useState<string | null>(null);
 
-  // 订阅共享处方数据变化
-  useEffect(() => {
-    const unsubscribe = subscribePrescriptions((updated) => {
-      setOrders(updated);
-    });
-    return unsubscribe;
-  }, []);
-
-  const filtered = orders.filter((o) => {
-    const matchKw =
-      o.patient.includes(search) ||
-      o.prescriptionNo.includes(search) ||
-      o.drugs.includes(search);
-    const matchStatus = statusFilter === 'all' || o.status === statusFilter;
-    const matchWindow = windowFilter === 'all' || String(o.window) === windowFilter;
-    return matchKw && matchStatus && matchWindow;
+  const { data, isLoading } = useQuery({
+    queryKey: ['pharmacy-prescriptions', statusFilter, search],
+    queryFn: () =>
+      listPrescriptions({
+        page: 1,
+        pageSize: 100,
+        status: statusFilter === 'all' ? undefined : (statusFilter as HisPrescriptionStatus),
+        keyword: search || undefined,
+        prescriptionType: 'outpatient',
+      }),
   });
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; className: string }> = {
-      pending: { label: '待调配', className: 'bg-slate-100 text-slate-700' },
-      approved: { label: '待调配', className: 'bg-slate-100 text-slate-700' },
-      picking: { label: '调配中', className: 'bg-blue-100 text-blue-700' },
-      dispensed: { label: '已发药', className: 'bg-emerald-100 text-emerald-700' },
-      returned: { label: '已退药', className: 'bg-red-100 text-red-700' },
-    };
-    const cfg = map[status] || map.pending;
-    return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
+  const orders = data?.items ?? [];
+
+  const dispenseMutation = useMutation({
+    mutationFn: (id: string) => dispensePrescription(id, '药房药师'),
+    retry: false,
+    onSuccess: (p) => {
+      queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
+      toast.success(`已发药：${p.patientName} - ${p.prescriptionNo}`);
+      setDispenseId(null);
+      setDetailOpen(false);
+      setDetail(null);
+    },
+    onError: (err) => {
+      logger.error('发药失败', err);
+      toast.error('发药失败');
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => cancelPrescription(id),
+    retry: false,
+    onSuccess: (p) => {
+      queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
+      toast.success(`已退药：${p.prescriptionNo}`);
+    },
+    onError: (err) => {
+      logger.error('退药失败', err);
+      toast.error('退药失败');
+    },
+  });
+
+  const handleView = async (o: HisPrescription) => {
+    setDetail(o);
+    setDetailOpen(true);
   };
 
-  const handleDispense = (order: PharmacyOrder) => {
-    updatePrescriptionStatus(order.id, 'dispensed', {
-      pharmacistName: '药房药师',
-      dispensedAt: new Date().toISOString(),
-    });
-    toast.success(`已发药：${order.patient} - ${order.prescriptionNo}`);
+  const handleDispense = (o: HisPrescription) => {
+    setDispenseId(o.id);
   };
 
-  const handleStartPicking = (order: PharmacyOrder) => {
-    updatePrescriptionStatus(order.id, 'picking');
-    toast.info(`开始调配：${order.prescriptionNo}`);
+  const confirmDispense = () => {
+    if (dispenseId) {
+      dispenseMutation.mutate(dispenseId);
+    }
   };
 
-  const handleReturn = (order: PharmacyOrder) => {
-    updatePrescriptionStatus(order.id, 'returned');
-    toast.success(`已退药：${order.prescriptionNo}`);
-  };
-
-  const handleView = (o: PharmacyOrder) => {
-    toast.info(`查看处方详情：${o.prescriptionNo}`);
+  const handleReturn = (o: HisPrescription) => {
+    cancelMutation.mutate(o.id);
   };
 
   const handlePatientSelect = (patient: Patient) => {
@@ -94,12 +140,16 @@ export default function OutpatientPharmacyPage() {
 
   const stats = {
     total: orders.length,
-    pending: orders.filter((o) => o.status === 'pending' || o.status === 'approved').length,
-    picking: orders.filter((o) => o.status === 'picking').length,
+    pending: orders.filter((o) => o.status === 'pending_dispense').length,
     dispensed: orders.filter((o) => o.status === 'dispensed').length,
   };
 
   const allPatients: Patient[] = [];
+
+  const getStatusBadge = (status: string) => {
+    const cfg = STATUS_MAP[status] || STATUS_MAP.pending_dispense;
+    return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
+  };
 
   return (
     <div className="space-y-4">
@@ -126,7 +176,7 @@ export default function OutpatientPharmacyPage() {
 
       {/* 统计卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="overflow-hidden border-l-4 border-l-blue-500">
+        <Card className="overflow-hidden border-l-4 border-l-blue-500 rounded-lg shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <Package className="w-4 h-4 text-blue-500" />
@@ -136,19 +186,17 @@ export default function OutpatientPharmacyPage() {
             <div className="text-xs text-slate-400 mt-1">张</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-amber-500">
+        <Card className="overflow-hidden border-l-4 border-l-amber-500 rounded-lg shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <Clock className="w-4 h-4 text-amber-500" />
-              待调配
+              待发药
             </div>
-            <div className="text-2xl font-bold text-amber-600 mt-1">
-              {stats.pending + stats.picking}
-            </div>
+            <div className="text-2xl font-bold text-amber-600 mt-1">{stats.pending}</div>
             <div className="text-xs text-slate-400 mt-1">需处理</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-emerald-500">
+        <Card className="overflow-hidden border-l-4 border-l-emerald-500 rounded-lg shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <CheckCircle className="w-4 h-4 text-emerald-500" />
@@ -158,7 +206,7 @@ export default function OutpatientPharmacyPage() {
             <div className="text-xs text-slate-400 mt-1">已完成</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-red-500">
+        <Card className="overflow-hidden border-l-4 border-l-red-500 rounded-lg shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <AlertTriangle className="w-4 h-4 text-red-500" />
@@ -171,7 +219,7 @@ export default function OutpatientPharmacyPage() {
       </div>
 
       {/* 筛选栏 */}
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden rounded-lg shadow-sm">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -190,38 +238,27 @@ export default function OutpatientPharmacyPage() {
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm">
+            <SelectTrigger className="w-32 h-9 text-sm">
               <SelectValue placeholder="状态" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="pending">待调配</SelectItem>
-              <SelectItem value="picking">调配中</SelectItem>
+              <SelectItem value="pending_dispense">待发药</SelectItem>
+              <SelectItem value="paid">已收费</SelectItem>
               <SelectItem value="dispensed">已发药</SelectItem>
-              <SelectItem value="returned">已退药</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={windowFilter} onValueChange={setWindowFilter}>
-            <SelectTrigger className="w-24 h-9 text-sm">
-              <SelectValue placeholder="窗口" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部</SelectItem>
-              <SelectItem value="1">1号窗口</SelectItem>
-              <SelectItem value="2">2号窗口</SelectItem>
-              <SelectItem value="3">3号窗口</SelectItem>
+              <SelectItem value="cancelled">已退药</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
       {/* 处方列表 */}
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden rounded-lg shadow-sm">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium">
-            待发药处方列表
+            门诊处方列表
             <Badge variant="secondary" className="ml-2 text-xs">
-              共 {filtered.length} 张
+              共 {orders.length} 张
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -233,16 +270,29 @@ export default function OutpatientPharmacyPage() {
                 <TableHead>患者姓名</TableHead>
                 <TableHead>科室</TableHead>
                 <TableHead>医生</TableHead>
-                <TableHead>药品</TableHead>
-                <TableHead className="text-center">数量</TableHead>
+                <TableHead>诊断/药品</TableHead>
+                <TableHead className="text-center">药品种数</TableHead>
                 <TableHead className="text-right">金额</TableHead>
-                <TableHead className="text-center">窗口</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((o) => (
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                    加载中...
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading && orders.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                    暂无处方数据
+                  </TableCell>
+                </TableRow>
+              )}
+              {orders.map((o: HisPrescription) => (
                 <TableRow key={o.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-xs text-slate-600">
                     {o.prescriptionNo}
@@ -250,24 +300,21 @@ export default function OutpatientPharmacyPage() {
                   <TableCell className="text-sm font-medium text-slate-800">
                     <div className="flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-slate-400" />
-                      {o.patient}
+                      {o.patientName}
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm text-slate-600">{o.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{o.doctor}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{o.department || '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{o.prescribingDoctor || '-'}</TableCell>
                   <TableCell className="text-sm text-slate-600 max-w-[250px]">
-                    <div className="truncate" title={o.drugs}>
-                      {o.drugs}
+                    <div className="truncate" title={o.diagnosis || ''}>
+                      {o.diagnosis || '-'}
                     </div>
                   </TableCell>
-                  <TableCell className="text-center text-sm text-slate-700">{o.qty}</TableCell>
-                  <TableCell className="text-right text-sm font-medium text-slate-800">
-                    ¥{o.amount.toFixed(2)}
+                  <TableCell className="text-center text-sm text-slate-700">
+                    {o.items?.length ?? 0}
                   </TableCell>
-                  <TableCell className="text-center">
-                    <Badge variant="outline" className="text-xs">
-                      {o.window}号窗
-                    </Badge>
+                  <TableCell className="text-right text-sm font-medium text-slate-800">
+                    ¥{o.totalAmount.toFixed(2)}
                   </TableCell>
                   <TableCell>{getStatusBadge(o.status)}</TableCell>
                   <TableCell className="text-right">
@@ -280,12 +327,7 @@ export default function OutpatientPharmacyPage() {
                       >
                         <Eye className="w-3 h-3 mr-0.5" /> 详情
                       </Button>
-                      {(o.status === 'pending' || o.status === 'approved') && (
-                        <Button size="sm" className="h-7 text-xs" onClick={() => handleStartPicking(o)}>
-                          调配
-                        </Button>
-                      )}
-                      {o.status === 'picking' && (
+                      {o.status === 'pending_dispense' && (
                         <Button
                           size="sm"
                           className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
@@ -312,6 +354,168 @@ export default function OutpatientPharmacyPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 处方详情弹窗 */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>处方详情</span>
+              {detail && getStatusBadge(detail.status)}
+            </DialogTitle>
+            <DialogDescription>
+              处方号：{detail?.prescriptionNo}
+            </DialogDescription>
+          </DialogHeader>
+          {detail && (
+            <div className="flex-1 overflow-y-auto space-y-4 py-2">
+              {/* 患者信息 */}
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <h4 className="text-sm font-medium text-slate-700 mb-2">患者信息</h4>
+                <div className="grid grid-cols-3 gap-3 text-sm">
+                  <div>
+                    <span className="text-slate-500">姓名：</span>
+                    <span className="text-slate-800 font-medium">{detail.patientName}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">性别：</span>
+                    <span className="text-slate-800">{detail.patientGender || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">年龄：</span>
+                    <span className="text-slate-800">{detail.patientAge || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">科室：</span>
+                    <span className="text-slate-800">{detail.department || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">医生：</span>
+                    <span className="text-slate-800">{detail.prescribingDoctor || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">开方时间：</span>
+                    <span className="text-slate-800">
+                      {new Date(detail.createdAt).toLocaleString('zh-CN')}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-2 text-sm">
+                  <span className="text-slate-500">诊断：</span>
+                  <span className="text-slate-800">{detail.diagnosis || '-'}</span>
+                </div>
+              </div>
+
+              {/* 药品明细 */}
+              <div>
+                <h4 className="text-sm font-medium text-slate-700 mb-2">
+                  药品明细（共 {detail.items?.length ?? 0} 种）
+                </h4>
+                <div className="border border-slate-200 rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50">
+                        <TableHead className="text-xs">药品名称</TableHead>
+                        <TableHead className="text-xs">规格</TableHead>
+                        <TableHead className="text-xs">剂量</TableHead>
+                        <TableHead className="text-xs">频次</TableHead>
+                        <TableHead className="text-xs">用法</TableHead>
+                        <TableHead className="text-xs text-right">数量</TableHead>
+                        <TableHead className="text-xs text-right">单价</TableHead>
+                        <TableHead className="text-xs text-right">小计</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detail.items?.map((item, idx) => (
+                        <TableRow key={item.id || idx}>
+                          <TableCell className="text-sm">{item.drugName}</TableCell>
+                          <TableCell className="text-xs text-slate-600">{item.specLabel || '-'}</TableCell>
+                          <TableCell className="text-xs text-slate-600">{item.dosage || '-'}</TableCell>
+                          <TableCell className="text-xs text-slate-600">{item.frequency || '-'}</TableCell>
+                          <TableCell className="text-xs text-slate-600">{item.route || '-'}</TableCell>
+                          <TableCell className="text-right text-sm">
+                            {item.quantity} {item.unit || ''}
+                          </TableCell>
+                          <TableCell className="text-right text-sm">
+                            ¥{(item.unitPrice ?? 0).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right text-sm font-medium">
+                            ¥{(item.subtotal ?? (item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {(!detail.items || detail.items.length === 0) && (
+                        <TableRow>
+                          <TableCell colSpan={8} className="text-center py-4 text-slate-400 text-sm">
+                            暂无药品明细
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                <div className="flex justify-end mt-3">
+                  <div className="text-sm text-slate-600 flex items-center gap-3">
+                    <span>合计：</span>
+                    <span className="text-xl font-bold text-[#2b6cb0]">
+                      ¥{detail.totalAmount.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 发药信息 */}
+              {detail.status === 'dispensed' && (
+                <div className="p-3 bg-emerald-50 rounded-lg text-sm">
+                  <p className="text-emerald-700 font-medium">发药信息</p>
+                  <p className="text-emerald-600 text-xs mt-1">
+                    发药药师：{detail.pharmacistName || '-'} ｜{' '}
+                    发药时间：{detail.dispensedAt ? new Date(detail.dispensedAt).toLocaleString('zh-CN') : '-'}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailOpen(false)}>
+              关闭
+            </Button>
+            {detail?.status === 'pending_dispense' && (
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => dispenseMutation.mutate(detail.id)}
+                disabled={dispenseMutation.isPending}
+              >
+                <CheckCircle className="w-4 h-4 mr-1" /> 确认发药
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 发药确认对话框 */}
+      <Dialog open={!!dispenseId && !detailOpen} onOpenChange={(o) => !o && setDispenseId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>确认发药</DialogTitle>
+            <DialogDescription>
+              确认后处方状态将变为「已发药」，是否继续？
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDispenseId(null)}>
+              取消
+            </Button>
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700"
+              onClick={confirmDispense}
+              disabled={dispenseMutation.isPending}
+            >
+              <CheckCircle className="w-4 h-4 mr-1" /> 确认发药
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

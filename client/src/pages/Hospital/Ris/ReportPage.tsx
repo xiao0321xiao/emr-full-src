@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   FileEdit,
   Search,
@@ -19,8 +19,10 @@ import {
   X,
   Plus,
   Trash2,
+  Play,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -47,9 +49,14 @@ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSel
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
 import type { Patient } from '@client/src/data/patients';
-import type { HisDepartment } from '@shared/api.interface';
+import type { HisDepartment, HisExamRequest } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import {
+  listExamRequests,
+  executeExam as executeExamApi,
+  reportExam as reportExamApi,
+} from '@client/src/api/his';
 
 // 影像检查项目选择器（本地封装以避免 JSX 泛型类型问题）
 function ImagingItemSelectForReport({
@@ -186,7 +193,164 @@ export default function RisReportPage() {
   const [newItem, setNewItem] = useState('');
   const [newDoctor, setNewDoctor] = useState('');
 
+  // 检查申请单相关状态
+  const [examRequests, setExamRequests] = useState<HisExamRequest[]>([]);
+  const [examLoading, setExamLoading] = useState(false);
+  const [activeExamId, setActiveExamId] = useState<string | null>(null);
+  const [examStatusFilter, setExamStatusFilter] = useState<string>('to_execute');
+  const [leftPanelTab, setLeftPanelTab] = useState<'tasks' | 'exams'>('exams');
+
+  // 报告弹窗相关
+  const [showReportDialog, setShowReportDialog] = useState(false);
+  const [reportDialogExamId, setReportDialogExamId] = useState<string | null>(null);
+  const [reportText, setReportText] = useState('');
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+
+  // 查看报告弹窗
+  const [showViewReportDialog, setShowViewReportDialog] = useState(false);
+  const [viewReportExam, setViewReportExam] = useState<HisExamRequest | null>(null);
+
   const currentTask = tasks.find((t) => t.id === activeTaskId);
+  const currentExam = examRequests.find((e) => e.id === activeExamId);
+
+  // 加载检查申请单
+  const fetchExamRequests = async () => {
+    setExamLoading(true);
+    try {
+      const data = await listExamRequests({ requestType: 'radiology' });
+      setExamRequests(data);
+    } catch (err) {
+      logger.error('加载检查申请失败', err);
+    } finally {
+      setExamLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchExamRequests();
+  }, []);
+
+  // 检查申请状态徽标
+  const getExamStatusBadge = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <Badge variant="secondary" className="text-xs">待收费</Badge>;
+      case 'paid':
+        return <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 bg-amber-50">待执行</Badge>;
+      case 'processing':
+        return <Badge variant="outline" className="text-xs text-blue-600 border-blue-300 bg-blue-50">执行中</Badge>;
+      case 'resulted':
+        return <Badge variant="default" className="text-xs bg-emerald-500">已出报告</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive" className="text-xs">已取消</Badge>;
+      case 'sampling':
+        return <Badge variant="outline" className="text-xs text-purple-600 border-purple-300">采样中</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  // 过滤检查申请
+  const filteredExamRequests = examRequests.filter((e) => {
+    if (examStatusFilter === 'all') return true;
+    if (examStatusFilter === 'to_execute') return e.status === 'paid' || e.status === 'processing';
+    return e.status === examStatusFilter;
+  });
+
+  // 开始执行
+  const handleStartExecute = async (id: string) => {
+    try {
+      await executeExamApi(id, '王影像');
+      toast.success('已开始执行');
+      await fetchExamRequests();
+      // 更新当前选中的状态
+      if (activeExamId === id) {
+        setActiveExamId(id); // 触发重新渲染
+      }
+    } catch (err) {
+      toast.error('执行失败，请重试');
+      logger.error('开始执行失败', err);
+    }
+  };
+
+  // 打开报告弹窗
+  const handleOpenReportDialog = (id: string) => {
+    const exam = examRequests.find((e) => e.id === id);
+    setReportDialogExamId(id);
+    setReportText(exam?.result || '');
+    setShowReportDialog(true);
+  };
+
+  // 提交报告
+  const handleSubmitReport = async () => {
+    if (!reportDialogExamId) return;
+    if (!reportText.trim()) {
+      toast.error('请输入报告结果');
+      return;
+    }
+    setReportSubmitting(true);
+    try {
+      await reportExamApi(reportDialogExamId, reportText, '王影像');
+      toast.success('报告已出具');
+      setShowReportDialog(false);
+      setReportDialogExamId(null);
+      setReportText('');
+      await fetchExamRequests();
+    } catch (err) {
+      toast.error('报告提交失败，请重试');
+      logger.error('报告提交失败', err);
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
+
+  // 查看报告
+  const handleViewReport = (exam: HisExamRequest) => {
+    setViewReportExam(exam);
+    setShowViewReportDialog(true);
+  };
+
+  // 选择检查申请
+  const handleSelectExam = (id: string) => {
+    setActiveExamId(id);
+    setActiveTaskId(null);
+    const exam = examRequests.find((e) => e.id === id);
+    if (exam?.result) {
+      setFindingText(exam.result);
+      setImpressionText('');
+      setSuggestionText('');
+    } else {
+      setFindingText('');
+      setImpressionText('');
+      setSuggestionText('');
+    }
+    setIsEditing(false);
+  };
+
+  // 从报告编辑区执行/出具报告
+  const handleReportFromEditor = async () => {
+    if (!currentExam) return;
+    if (currentExam.status === 'paid') {
+      await handleStartExecute(currentExam.id);
+      return;
+    }
+    if (currentExam.status === 'processing') {
+      // 直接用当前编辑的影像所见作为报告结果
+      const resultContent = findingText.trim();
+      if (!resultContent) {
+        toast.error('请先填写影像所见内容');
+        return;
+      }
+      try {
+        await reportExamApi(currentExam.id, resultContent, '王影像');
+        toast.success('报告已出具');
+        await fetchExamRequests();
+      } catch (err) {
+        toast.error('报告提交失败，请重试');
+        logger.error('从编辑区出具报告失败', err);
+      }
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -208,6 +372,14 @@ export default function RisReportPage() {
   const filteredTasks = tasks.filter((t) =>
     filterStatus === 'all' ? true : t.status === filterStatus
   );
+
+  const examStatusTabs = [
+    { key: 'to_execute', label: '待执行' },
+    { key: 'all', label: '全部' },
+    { key: 'paid', label: '已收费' },
+    { key: 'processing', label: '执行中' },
+    { key: 'resulted', label: '已完成' },
+  ];
 
   const handleSelectTask = (id: string) => {
     const task = tasks.find((t) => t.id === id);
@@ -471,82 +643,219 @@ export default function RisReportPage() {
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4 print:block">
        {/* 左侧：任务列表 */}
-      <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
-        <CardHeader className="py-3 px-3 border-b border-slate-200">
-          <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <FileEdit className="w-4 h-4 text-blue-600" />
-            待写报告
-            <Button size="sm" variant="default" className="ml-auto h-7 px-2 text-xs" onClick={() => setShowNewDialog(true)}>
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              新增
-            </Button>
-          </CardTitle>
-          <div className="flex gap-1 mt-2">
-            {[
-              { key: 'all', label: '全部' },
-              { key: 'draft', label: '草稿' },
-              { key: 'writing', label: '书写中' },
-              { key: 'pending', label: '待审' },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setFilterStatus(tab.key)}
-                className={`flex-1 text-xs py-1 rounded ${
-                  filterStatus === tab.key
-                    ? 'bg-blue-50 text-blue-600 font-medium'
-                    : 'text-slate-500 hover:bg-slate-100'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1 overflow-y-auto p-2 space-y-1.5">
-          {filteredTasks.map((task) => (
-            <div
-              key={task.id}
-              onClick={() => handleSelectTask(task.id)}
-              className={`p-3 rounded-lg cursor-pointer transition-all border ${
-                activeTaskId === task.id
-                  ? 'border-blue-400 bg-blue-50 shadow-sm'
-                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+      <Card className="w-80 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
+        <CardHeader className="py-2 px-3 border-b border-slate-200">
+          <div className="flex gap-1 mb-2">
+            <button
+              onClick={() => setLeftPanelTab('exams')}
+              className={`flex-1 text-xs py-1.5 rounded font-medium transition-colors ${
+                leftPanelTab === 'exams'
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              <div className="flex items-start justify-between mb-1">
-                <div className="flex items-center gap-1.5">
-                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                    {task.type}
-                  </Badge>
-                  {task.urgent && <Badge variant="destructive" className="text-xs">急</Badge>}
-                </div>
-                {getStatusBadge(task.status)}
+              检查申请
+            </button>
+            <button
+              onClick={() => setLeftPanelTab('tasks')}
+              className={`flex-1 text-xs py-1.5 rounded font-medium transition-colors ${
+                leftPanelTab === 'tasks'
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              报告任务
+            </button>
+          </div>
+
+          {leftPanelTab === 'exams' ? (
+            <>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <FileEdit className="w-4 h-4 text-blue-600" />
+                检查申请单
+                <span className="ml-auto text-xs text-slate-400 font-normal">
+                  共 {examRequests.length} 条
+                </span>
+              </CardTitle>
+              <div className="flex gap-1 mt-2 flex-wrap">
+                {examStatusTabs.map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setExamStatusFilter(tab.key)}
+                    className={`text-xs py-1 px-2 rounded transition-colors ${
+                      examStatusFilter === tab.key
+                        ? 'bg-blue-50 text-blue-600 font-medium'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-              <div className="font-medium text-slate-800 text-sm flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-400" />
-                {task.patientName}
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5 truncate">{task.item}</div>
-              <div className="flex items-center justify-between text-xs text-slate-400 mt-1">
-                <span>{task.examTime}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-5 px-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveTaskId(task.id);
-                    setShowDeleteDialog(true);
-                  }}
-                  aria-label="删除"
-                >
-                  <Trash2 className="w-3 h-3" />
+            </>
+          ) : (
+            <>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <FileEdit className="w-4 h-4 text-blue-600" />
+                待写报告
+                <Button size="sm" variant="default" className="ml-auto h-7 px-2 text-xs" onClick={() => setShowNewDialog(true)}>
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  新增
                 </Button>
+              </CardTitle>
+              <div className="flex gap-1 mt-2">
+                {[
+                  { key: 'all', label: '全部' },
+                  { key: 'draft', label: '草稿' },
+                  { key: 'writing', label: '书写中' },
+                  { key: 'pending', label: '待审' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setFilterStatus(tab.key)}
+                    className={`flex-1 text-xs py-1 rounded ${
+                      filterStatus === tab.key
+                        ? 'bg-blue-50 text-blue-600 font-medium'
+                        : 'text-slate-500 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-            </div>
-          ))}
-          {filteredTasks.length === 0 && (
-            <div className="p-8 text-center text-sm text-slate-400">暂无报告</div>
+            </>
+          )}
+        </CardHeader>
+        <CardContent className="flex-1 overflow-y-auto p-2 space-y-1.5">
+          {leftPanelTab === 'exams' ? (
+            examLoading ? (
+              <div className="p-8 text-center text-sm text-slate-400">加载中...</div>
+            ) : filteredExamRequests.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-400">暂无检查申请</div>
+            ) : (
+              filteredExamRequests.map((exam) => (
+                <div
+                  key={exam.id}
+                  onClick={() => handleSelectExam(exam.id)}
+                  className={`p-3 rounded-lg cursor-pointer transition-all border ${
+                    activeExamId === exam.id
+                      ? 'border-blue-400 bg-blue-50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        {exam.examCategory || '放射'}
+                      </Badge>
+                    </div>
+                    {getExamStatusBadge(exam.status)}
+                  </div>
+                  <div className="font-medium text-slate-800 text-sm flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                    {exam.patientName || '未填写'}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">{exam.examItem}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    申请科室：{exam.department || '-'}
+                  </div>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-xs text-slate-400">
+                      {exam.resultTime || exam.paidAt || ''}
+                    </span>
+                    <div className="flex gap-1">
+                      {exam.status === 'paid' && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-6 px-2 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleStartExecute(exam.id);
+                          }}
+                        >
+                          开始执行
+                        </Button>
+                      )}
+                      {exam.status === 'processing' && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-6 px-2 text-xs bg-emerald-500 hover:bg-emerald-600"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenReportDialog(exam.id);
+                          }}
+                        >
+                          出具报告
+                        </Button>
+                      )}
+                      {exam.status === 'resulted' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleViewReport(exam);
+                          }}
+                        >
+                          查看报告
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )
+          ) : (
+            <>
+              {filteredTasks.map((task) => (
+                <div
+                  key={task.id}
+                  onClick={() => handleSelectTask(task.id)}
+                  className={`p-3 rounded-lg cursor-pointer transition-all border ${
+                    activeTaskId === task.id
+                      ? 'border-blue-400 bg-blue-50 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        {task.type}
+                      </Badge>
+                      {task.urgent && <Badge variant="destructive" className="text-xs">急</Badge>}
+                    </div>
+                    {getStatusBadge(task.status)}
+                  </div>
+                  <div className="font-medium text-slate-800 text-sm flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                    {task.patientName}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">{task.item}</div>
+                  <div className="flex items-center justify-between text-xs text-slate-400 mt-1">
+                    <span>{task.examTime}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-5 px-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveTaskId(task.id);
+                        setShowDeleteDialog(true);
+                      }}
+                      aria-label="删除"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {filteredTasks.length === 0 && (
+                <div className="p-8 text-center text-sm text-slate-400">暂无报告</div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
@@ -567,19 +876,40 @@ export default function RisReportPage() {
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={handlePrint}>
-                <Printer className="w-4 h-4 mr-1" />
-                打印
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4 mr-1" />
-                导出图片
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleDownload}>
-                <Download className="w-4 h-4 mr-1" />
-                下载
-              </Button>
+             <div className="flex items-center gap-2 flex-wrap">
+              {currentExam && currentExam.status === 'paid' && (
+                <Button variant="default" size="sm" onClick={() => handleStartExecute(currentExam.id)}>
+                  <Play className="w-4 h-4 mr-1" />
+                  开始执行
+                </Button>
+              )}
+              {currentExam && currentExam.status === 'processing' && (
+                <Button variant="default" size="sm" className="bg-emerald-500 hover:bg-emerald-600" onClick={handleReportFromEditor}>
+                  <FileText className="w-4 h-4 mr-1" />
+                  出具报告
+                </Button>
+              )}
+              {currentExam && currentExam.status === 'resulted' && (
+                <Badge variant="default" className="bg-emerald-500">
+                  <CheckCircle className="w-3 h-3 mr-1" />已出报告
+                </Badge>
+              )}
+              {currentTask && (
+                <>
+                  <Button variant="outline" size="sm" onClick={handlePrint}>
+                    <Printer className="w-4 h-4 mr-1" />
+                    打印
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={handleExportImage}>
+                    <ImageIcon className="w-4 h-4 mr-1" />
+                    导出图片
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={handleDownload}>
+                    <Download className="w-4 h-4 mr-1" />
+                    下载
+                  </Button>
+                </>
+              )}
               {!isEditing && canEdit && (
                 <Button variant="outline" size="sm" onClick={handleEdit}>
                   <Edit className="w-4 h-4 mr-1" />
@@ -626,7 +956,76 @@ export default function RisReportPage() {
            </div>
          </CardHeader>
          <CardContent className="flex-1 overflow-y-auto p-4 space-y-4 print:overflow-visible print:p-0">
-          {currentTask ? (
+          {currentExam ? (
+            <>
+              {/* 检查申请基本信息 */}
+              <div className="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg text-sm">
+                <div><span className="text-slate-400">患者姓名：</span><span className="font-medium text-slate-800">{currentExam.patientName || '未填写'}</span></div>
+                <div><span className="text-slate-400">申请单号：</span><span className="text-slate-800 font-mono">{currentExam.id.slice(0, 12)}</span></div>
+                <div><span className="text-slate-400">检查项目：</span><span className="text-slate-800">{currentExam.examItem}</span></div>
+                <div className="flex items-center justify-end">
+                  {getExamStatusBadge(currentExam.status)}
+                </div>
+                <div><span className="text-slate-400">申请科室：</span><span className="text-slate-800">{currentExam.department || '-'}</span></div>
+                <div><span className="text-slate-400">申请医生：</span><span className="text-slate-800">{currentExam.orderingDoctor || '-'}</span></div>
+                <div><span className="text-slate-400">检查分类：</span><span className="text-slate-800">{currentExam.examCategory || '-'}</span></div>
+                <div><span className="text-slate-400">费用：</span><span className="text-slate-800">{currentExam.amount ? `¥${currentExam.amount}` : '-'}</span></div>
+                {currentExam.clinicalIndication && (
+                  <div className="col-span-4"><span className="text-slate-400">临床指征：</span><span className="text-slate-800">{currentExam.clinicalIndication}</span></div>
+                )}
+                {currentExam.resultDoctor && (
+                  <div><span className="text-slate-400">报告医师：</span><span className="text-slate-800">{currentExam.resultDoctor}</span></div>
+                )}
+                {currentExam.resultTime && (
+                  <div><span className="text-slate-400">报告时间：</span><span className="text-slate-800">{currentExam.resultTime}</span></div>
+                )}
+                {currentExam.paidAt && (
+                  <div><span className="text-slate-400">收费时间：</span><span className="text-slate-800">{currentExam.paidAt}</span></div>
+                )}
+              </div>
+
+              {/* 检查结果 */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-bold text-slate-700 border-l-4 border-blue-500 pl-2">检查结果</h4>
+                  <div className="text-xs text-slate-400">{(currentExam.result || findingText).length} 字</div>
+                </div>
+                {currentExam.status === 'processing' ? (
+                  <Textarea
+                    value={findingText}
+                    onChange={(e) => setFindingText(e.target.value)}
+                    className="min-h-[200px] text-sm leading-relaxed resize-y"
+                    placeholder="请输入检查结果描述..."
+                  />
+                ) : (
+                  <div className="p-3 bg-white border border-slate-200 rounded-lg text-sm text-slate-600 leading-relaxed whitespace-pre-wrap min-h-[120px]">
+                    {currentExam.result || '（暂无结果）'}
+                  </div>
+                )}
+              </div>
+
+              {/* 底部操作区 */}
+              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
+                {currentExam.status === 'paid' && (
+                  <Button variant="default" onClick={() => handleStartExecute(currentExam.id)}>
+                    <Play className="w-4 h-4 mr-1" />
+                    开始执行
+                  </Button>
+                )}
+                {currentExam.status === 'processing' && (
+                  <Button variant="default" className="bg-emerald-500 hover:bg-emerald-600" onClick={handleReportFromEditor}>
+                    <FileText className="w-4 h-4 mr-1" />
+                    出具报告
+                  </Button>
+                )}
+                {currentExam.status === 'resulted' && (
+                  <Badge variant="default" className="bg-emerald-500 text-sm py-1 px-3">
+                    <CheckCircle className="w-3.5 h-3.5 mr-1" />报告已出具
+                  </Badge>
+                )}
+              </div>
+            </>
+          ) : currentTask ? (
             <>
               {/* 患者基本信息 */}
               <div className="grid grid-cols-6 gap-3 bg-slate-50 p-3 rounded-lg text-sm">
@@ -713,7 +1112,7 @@ export default function RisReportPage() {
                 )}
               </div>
 
-              {/* 签名 */}
+              {/* 签名  仅报告任务显示 */}
               <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm items-end">
                 <div>
                   <SignatureSelect
@@ -758,7 +1157,7 @@ export default function RisReportPage() {
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-slate-400 h-full">
-              <p>请选择报告任务</p>
+              <p>请从左侧选择检查申请或报告任务</p>
             </div>
           )}
         </CardContent>
@@ -808,10 +1207,10 @@ export default function RisReportPage() {
             ))}
           </TabsContent>
         </Tabs>
-        <div className="border-t border-slate-200 p-3 text-xs text-slate-400 space-y-1">
+          <div className="border-t border-slate-200 p-3 text-xs text-slate-400 space-y-1">
           <div>报告医师：王影像</div>
           <div>所属科室：放射科</div>
-          <div>今日已完成：<span className="text-emerald-600 font-medium">{tasks.filter((t) => t.status === 'approved').length}</span> 份</div>
+          <div>今日已完成：<span className="text-emerald-600 font-medium">{examRequests.filter((e) => e.status === 'resulted').length + tasks.filter((t) => t.status === 'approved').length}</span> 份</div>
         </div>
       </Card>
 
@@ -910,6 +1309,94 @@ export default function RisReportPage() {
             <Button variant="default" onClick={handleCreateTask}>
               <Plus className="w-4 h-4 mr-1" />
               创建任务
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 出具报告 Dialog */}
+      <Dialog open={showReportDialog} onOpenChange={(o) => {
+        if (!o) {
+          setReportDialogExamId(null);
+          setReportText('');
+        }
+        setShowReportDialog(o);
+      }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>出具检查报告</DialogTitle>
+            <DialogDescription>请填写检查结果，提交后报告将正式生效。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="report-result">检查结果 <span className="text-red-500">*</span></Label>
+              <Textarea
+                id="report-result"
+                value={reportText}
+                onChange={(e) => setReportText(e.target.value)}
+                placeholder="请输入详细的检查结果描述..."
+                className="min-h-[200px] text-sm leading-relaxed resize-y"
+              />
+            </div>
+            <div className="text-xs text-slate-400">
+              报告医师：王影像
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowReportDialog(false);
+              setReportDialogExamId(null);
+              setReportText('');
+            }}>取消</Button>
+            <Button variant="default" className="bg-emerald-500 hover:bg-emerald-600" onClick={handleSubmitReport} disabled={reportSubmitting}>
+              {reportSubmitting ? '提交中...' : (
+                <>
+                  <FileText className="w-4 h-4 mr-1" />
+                  确认出具报告
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 查看报告 Dialog */}
+      <Dialog open={showViewReportDialog} onOpenChange={(o) => {
+        if (!o) setViewReportExam(null);
+        setShowViewReportDialog(o);
+      }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-emerald-500" />
+              检查报告
+            </DialogTitle>
+            <DialogDescription>
+              {viewReportExam?.patientName} - {viewReportExam?.examItem}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
+              <div><span className="text-slate-400">患者：</span><span className="text-slate-800">{viewReportExam?.patientName}</span></div>
+              <div><span className="text-slate-400">科室：</span><span className="text-slate-800">{viewReportExam?.department || '-'}</span></div>
+              <div><span className="text-slate-400">报告医师：</span><span className="text-slate-800">{viewReportExam?.resultDoctor || '-'}</span></div>
+              <div><span className="text-slate-400">报告时间：</span><span className="text-slate-800">{viewReportExam?.resultTime || '-'}</span></div>
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-slate-700 border-l-4 border-blue-500 pl-2 mb-2">检查结果</h4>
+              <div className="p-3 bg-white border border-slate-200 rounded-lg text-sm text-slate-600 leading-relaxed whitespace-pre-wrap min-h-[150px]">
+                {viewReportExam?.result || '（暂无结果）'}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowViewReportDialog(false);
+              setViewReportExam(null);
+            }}>关闭</Button>
+            <Button variant="default" size="sm" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
             </Button>
           </DialogFooter>
         </DialogContent>

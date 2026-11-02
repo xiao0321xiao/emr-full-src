@@ -24,6 +24,7 @@ import {
   User,
   MapPin,
   BookOpen,
+  MessageSquare,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -82,6 +83,7 @@ const menuItems: MenuItem[] = [
       { key: 'ord-long', label: '长期医嘱', path: '/hospital/emr/orders/long-term' },
       { key: 'ord-temp', label: '临时医嘱', path: '/hospital/emr/orders/temporary' },
       { key: 'ord-rx', label: '处方开具', path: '/hospital/emr/orders/prescription' },
+      { key: 'ord-outpatient-rx', label: '门诊处方', path: '/hospital/emr/outpatient-prescription' },
       { key: 'ord-exec', label: '医嘱执行查询', path: '/hospital/emr/orders/execution' },
       { key: 'ord-docs', label: '医嘱处方文书', path: '/hospital/emr/orders-docs' },
     ],
@@ -107,6 +109,14 @@ const menuItems: MenuItem[] = [
     icon: <Stethoscope size={18} />,
     children: [
       { key: 'sp-docs', label: '专科文书', path: '/hospital/emr/specialty-docs' },
+    ],
+  },
+  {
+    key: 'consultation',
+    label: '会诊管理',
+    icon: <MessageSquare size={18} />,
+    children: [
+      { key: 'cs-list', label: '会诊申请', path: '/hospital/emr/consultation' },
     ],
   },
   {
