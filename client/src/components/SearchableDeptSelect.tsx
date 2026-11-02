@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ChevronDown, Check, Building2, Plus } from 'lucide-react';
 import {
   Popover,
@@ -85,7 +85,6 @@ export function SearchableDeptSelect({
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
 
   /**
    * 加载科室列表
@@ -155,25 +154,7 @@ export function SearchableDeptSelect({
     setOpen(false);
   };
 
-  /**
-   * 滚轮事件处理：打开下拉时监听 document wheel 事件（capture + passive:false）
-   * 确保滚轮在列表区域内时只滚动列表内容、不滚动页面
-   */
-  useEffect(() => {
-    if (!open) return;
-    const handleWheel = (e: WheelEvent) => {
-      const el = listRef.current;
-      if (!el) return;
-      if (!el.contains(e.target as Node)) return;
-      e.stopPropagation();
-      e.preventDefault();
-      el.scrollTop += e.deltaY;
-    };
-    document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-    return () => {
-      document.removeEventListener('wheel', handleWheel, { capture: true });
-    };
-  }, [open]);
+
 
   /**
    * 模糊搜索过滤
@@ -248,13 +229,6 @@ export function SearchableDeptSelect({
          style={{
            maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
          }}
-         onWheel={(e) => {
-           const el = listRef.current;
-           if (!el) return;
-           e.stopPropagation();
-           e.preventDefault();
-           el.scrollTop += e.deltaY;
-         }}
        >
         <Command filter={searchFilter} className="h-auto">
           {/* 搜索输入框：输入关键词实时过滤科室列表 */}
@@ -264,7 +238,7 @@ export function SearchableDeptSelect({
              value={searchValue}
              onValueChange={setSearchValue}
            />
-          <CommandList ref={listRef} className="max-h-[280px] overflow-y-auto">
+          <CommandList className="max-h-[280px] overflow-y-auto">
             {loading ? (
               <div className="py-6 text-center text-sm text-slate-400">
                 加载中...

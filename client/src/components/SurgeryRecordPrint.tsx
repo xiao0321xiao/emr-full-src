@@ -12,7 +12,7 @@ interface DiagnosisItem {
 export interface SurgeryRecordPrintData {
   id: string;
   patient: string;
-  dept: string;
+  depts: string[];
   surgeries: string[];
   surgeon: string;
   anesthetist: string;
@@ -127,7 +127,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         <div><span style={{ fontWeight: 'bold' }}>记录编号：</span>{data.id}</div>
         <div><span style={{ fontWeight: 'bold' }}>状态：</span>{statusText}</div>
         <div><span style={{ fontWeight: 'bold' }}>患者姓名：</span>{data.patient || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>科室：</span>{data.dept || '—'}</div>
+        <div><span style={{ fontWeight: 'bold' }}>手术科室：</span>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</div>
         <div style={{ gridColumn: 'span 2 / span 2' }}>
           <span style={{ fontWeight: 'bold', verticalAlign: 'top' }}>手术名称：</span>
           <span style={{ display: 'inline-block', verticalAlign: 'top' }}>
