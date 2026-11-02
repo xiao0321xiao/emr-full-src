@@ -29,6 +29,7 @@ interface RoundsRecord {
   level: '主任医师' | '副主任医师' | '主治医师';
   content: string;
   signed: boolean;
+  signatureTime?: string;
 }
 
 const INITIAL_RECORDS: RoundsRecord[] = [];
@@ -103,6 +104,7 @@ export default function EmrRoundsPage() {
       level,
       content: newContent,
       signed: true,
+      signatureTime: new Date().toLocaleString('zh-CN', { hour12: false }),
     };
     setRecords((prev) => [newRecord, ...prev]);
     setNewContent('');
@@ -251,8 +253,15 @@ export default function EmrRoundsPage() {
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
                         {record.content}
                       </p>
-                      <div className="flex justify-end mt-3 pt-2 border-t border-slate-100">
-                        <span className="text-xs text-slate-400">查房医师：{record.doctor}</span>
+                      <div className="flex justify-end items-center gap-3 mt-3 pt-2 border-t border-slate-100">
+                        <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
+                        <span className="text-sm font-medium text-slate-700">{record.doctor}</span>
+                        <Image
+                          src={getSignatureByName(record.doctor, 'doctor')}
+                          alt="签名"
+                          style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}
+                          className="object-contain opacity-85"
+                        />
                       </div>
                     </CardContent>
                   </Card>
@@ -314,8 +323,10 @@ export default function EmrRoundsPage() {
                     <span>医师：{record.doctor}</span>
                   </div>
                   <pre className="print-pre">{record.content}</pre>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b' }}>查房医师：{record.doctor}</span>
+                  <div className="print-note-sign">
+                    <span style={{ fontSize: '13px', color: '#64748b', marginRight: '12px' }}>{record.signatureTime || record.date}</span>
+                    <span style={{ fontSize: '13px', color: '#334155', marginRight: '8px' }}>{record.doctor}</span>
+                    <img src={getSignatureByName(record.doctor, 'doctor')} alt="签名" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
                   </div>
                 </div>
               ))
