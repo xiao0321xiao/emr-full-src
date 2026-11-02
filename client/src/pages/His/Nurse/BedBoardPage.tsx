@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import PageLoader from '@client/src/components/PageLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import { extractWardNumber } from '@client/src/data/beds';
@@ -156,8 +158,8 @@ export default function BedBoardPage() {
 
         {/* 床位卡片 */}
         {loading && (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center text-slate-400">
-            加载中...
+          <div className="bg-white rounded-lg shadow-sm">
+            <PageLoader />
           </div>
         )}
 
@@ -229,7 +231,7 @@ export default function BedBoardPage() {
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-slate-500">
-                            <span>住院号：{ip.inpatientNo}</span>
+                            <span>{getPatientNoLabel(ip.inpatientNo || '')}：{ip.inpatientNo}</span>
                           </div>
                           <div className="text-xs text-slate-500">
                             入科：{formatDate(ip.admissionDate)}

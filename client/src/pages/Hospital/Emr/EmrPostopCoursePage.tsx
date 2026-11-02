@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -176,7 +177,7 @@ export default function EmrPostopCoursePage() {
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
-                  <span>住院号：{patient?.patientNo || '-'}</span>
+                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
               </div>
             </div>
@@ -259,7 +260,7 @@ export default function EmrPostopCoursePage() {
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">术后首次病程记录</h2>
@@ -328,7 +329,7 @@ export default function EmrPostopCoursePage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
 

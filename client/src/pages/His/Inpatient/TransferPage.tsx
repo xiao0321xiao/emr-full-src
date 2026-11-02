@@ -1,4 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { ArrowRightLeft, Search, Users, BedDouble } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment, HisBed, TransferRequest } from '@shared/api.interface';
@@ -289,7 +291,7 @@ export default function TransferPage() {
           </div>
 
           {loading ? (
-            <div className="text-slate-500 text-center py-12 text-sm">加载中...</div>
+            <ListLoader />
           ) : inpatients.length === 0 ? (
             <div className="text-slate-400 text-center py-12 text-sm">暂无患者</div>
           ) : (
@@ -432,7 +434,8 @@ export default function TransferPage() {
                     目标床位 <span className="text-red-500">*</span>
                   </label>
                   {bedsLoading ? (
-                    <div className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-400 bg-slate-50">
+                    <div className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-400 bg-slate-50 flex items-center gap-2">
+                      <Spinner className="w-4 h-4" />
                       加载中...
                     </div>
                   ) : (

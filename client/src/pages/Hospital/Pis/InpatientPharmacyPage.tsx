@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { Pill, Search, Eye, Package, CheckCircle, Clock, Users, FlaskConical } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -248,9 +249,7 @@ export default function InpatientPharmacyPage() {
         </CardHeader>
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="py-12 text-center text-sm text-slate-400">
-              加载中...
-            </div>
+            <ListLoader />
           ) : filtered.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-400">
               暂无符合条件的医嘱

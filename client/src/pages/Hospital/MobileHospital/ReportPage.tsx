@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import {
   Search,
   FileText,
@@ -183,7 +184,7 @@ export default function ReportPage() {
           {/* 报告列表 */}
           <div className="flex-1 overflow-y-auto p-3 space-y-3">
             {loading ? (
-              <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+              <ListLoader />
             ) : (
               <>
                 <TabsContent value="exam" className="p-0 m-0 space-y-3 h-full">

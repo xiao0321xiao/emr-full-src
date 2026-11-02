@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import ListLoader from '@client/src/components/ListLoader';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -560,7 +563,7 @@ export default function InpatientListPage() {
         </CardHeader>
         <CardContent className="pt-0">
           {loading ? (
-            <div className="text-center py-12 text-slate-400">加载中...</div>
+            <ListLoader />
           ) : inpatients.length === 0 ? (
             <div className="text-center py-12 text-slate-400">
               <BedDouble className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -758,7 +761,7 @@ export default function InpatientListPage() {
                         </div>
                       </div>
                      <div>
-                       <div className="text-slate-500 text-xs mb-1">住院号</div>
+                       <div className="text-slate-500 text-xs mb-1">{getPatientNoLabel(detailPatient.inpatientNo || '')}</div>
                        <div className="text-slate-700 font-mono">{detailPatient.inpatientNo || '-'}</div>
                      </div>
                      <div>
@@ -768,6 +771,10 @@ export default function InpatientListPage() {
                      <div>
                        <div className="text-slate-500 text-xs mb-1">科室</div>
                        <div className="text-slate-700">{detailPatient.currentDeptName || '-'}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">病区</div>
+                       <div className="text-slate-700">{detailPatient.ward || '-'}</div>
                      </div>
                      <div>
                        <div className="text-slate-500 text-xs mb-1">床号</div>
@@ -924,7 +931,8 @@ export default function InpatientListPage() {
               <div>
                 <Label className="mb-1 block">床位 <span className="text-red-500">*</span></Label>
                 {assignBedsLoading ? (
-                  <div className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-400 bg-slate-50">
+                  <div className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-slate-400 bg-slate-50 flex items-center gap-2">
+                    <Spinner className="w-4 h-4" />
                     加载中...
                   </div>
                 ) : (

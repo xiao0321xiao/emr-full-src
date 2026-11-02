@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
@@ -250,7 +251,10 @@ export default function ExecutePage() {
                 {loading && (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
-                      加载中...
+                      <div className="flex items-center justify-center gap-2">
+                        <Spinner className="w-4 h-4" />
+                        加载中...
+                      </div>
                     </td>
                   </tr>
                 )}

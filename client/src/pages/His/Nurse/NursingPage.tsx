@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisNursingRecord } from '@shared/api.interface';
@@ -159,7 +160,7 @@ export default function NursingPage() {
               </div>
               <div className="space-y-3 max-h-96 overflow-y-auto">
                 {loading && (
-                  <div className="text-center text-slate-400 text-sm py-8">加载中...</div>
+                  <ListLoader />
                 )}
                 {!loading && records.length === 0 && (
                   <div className="text-center text-slate-400 text-sm py-8">暂无护理记录</div>

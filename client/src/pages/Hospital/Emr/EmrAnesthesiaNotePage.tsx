@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -272,7 +273,7 @@ export default function EmrAnesthesiaNotePage() {
               </div>
               <div className="text-right text-xs text-slate-600">
                 <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</div>
               </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">麻 醉 记 录</h2>
@@ -376,7 +377,7 @@ export default function EmrAnesthesiaNotePage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || '未选择'} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
-              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; 住院号：{patient?.patientNo || '-'}</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
             </div>
           </div>
           <h1 className="print-title">麻 醉 记 录</h1>

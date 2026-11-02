@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisFeeRecord, HisInpatient, HisDeposit } from '@shared/api.interface';
@@ -274,7 +275,7 @@ export default function DischargeSettlePage() {
             </CardHeader>
             <CardContent>
               {loadingData ? (
-                <div className="text-center py-8 text-slate-500">加载中...</div>
+                <ListLoader />
               ) : (
                 <>
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">

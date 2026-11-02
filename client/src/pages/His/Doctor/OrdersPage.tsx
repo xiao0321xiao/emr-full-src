@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -787,7 +788,7 @@ export default function OrdersPage() {
 
   if (patientsLoading) {
     return (
-      <div className="p-6 text-slate-500">加载中...</div>
+      <ListLoader />
     );
   }
 
@@ -913,7 +914,7 @@ export default function OrdersPage() {
 
                  <div className="flex-1 overflow-auto">
                  {ordersLoading ? (
-                   <div className="p-6 text-slate-500 text-center">加载中...</div>
+                    <ListLoader />
                  ) : filteredOrders.length === 0 ? (
                    <div className="p-6 text-slate-400 text-center text-sm">
                      暂无{activeTab === 'long_term' ? '长期' : activeTab === 'temporary' ? '临时' : '即刻'}医嘱

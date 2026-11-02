@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ClinicController } from './clinic.controller';
+import { ClinicController, ClinicPatientsController } from './clinic.controller';
 import { ClinicService } from './clinic.service';
 
 @Module({
-  controllers: [ClinicController],
+  controllers: [ClinicController, ClinicPatientsController],
   providers: [ClinicService],
   exports: [ClinicService],
 })

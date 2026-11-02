@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   MessageSquare,
@@ -35,6 +36,7 @@ interface DiscussionRecord {
   opinions: string;
   conclusion: string;
   signed: boolean;
+  signatureTime?: string;
 }
 
 const INITIAL_RECORDS: DiscussionRecord[] = [];
@@ -134,6 +136,7 @@ export default function EmrDiscussionPage() {
       opinions,
       conclusion,
       signed: true,
+      signatureTime: new Date().toLocaleString('zh-CN', { hour12: false }),
     };
     setRecords((prev) => [newRecord, ...prev]);
     setShowNew(false);
@@ -358,8 +361,15 @@ export default function EmrDiscussionPage() {
                 </p>
               </div>
             </div>
-            <div className="flex justify-end mt-4 pt-3 border-t border-slate-100">
-              <span className="text-xs text-slate-400">主持人：{record.chairman}</span>
+            <div className="flex justify-end items-center gap-3 mt-4 pt-3 border-t border-slate-100">
+              <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
+              <span className="text-sm font-medium text-slate-700">主持人：{record.chairman}</span>
+              <Image
+                src={getSignatureByName(record.chairman, 'doctor')}
+                alt="签名"
+                style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}
+                className="object-contain opacity-85"
+              />
             </div>
           </CardContent>
         </Card>
@@ -399,7 +409,7 @@ export default function EmrDiscussionPage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
           <h1 className="print-title">疑难病例讨论记录</h1>
@@ -432,8 +442,10 @@ export default function EmrDiscussionPage() {
                     <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>总结意见</div>
                     <pre className="print-pre">{record.conclusion}</pre>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
+                  <div className="print-note-sign">
+                    <span style={{ fontSize: '13px', color: '#64748b', marginRight: '12px' }}>{record.signatureTime || record.date}</span>
+                    <span style={{ fontSize: '13px', color: '#334155', marginRight: '8px' }}>主持人：{record.chairman}</span>
+                    <img src={getSignatureByName(record.chairman, 'doctor')} alt="签名" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
                   </div>
                 </div>
               ))

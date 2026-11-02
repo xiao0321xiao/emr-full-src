@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import {
   Users,
   Plus,
@@ -538,7 +539,10 @@ function UserManagementPage() {
                 {loading ? (
                   <TableRow>
                       <TableCell colSpan={9} className="text-center text-slate-400 py-12 text-sm">
-                      加载中...
+                      <div className="flex items-center justify-center gap-2">
+                        <Spinner className="w-4 h-4" />
+                        加载中...
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (

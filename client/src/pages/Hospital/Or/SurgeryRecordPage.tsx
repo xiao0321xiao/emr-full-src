@@ -135,7 +135,9 @@ const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'O
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string })[]>('or_surgery_records', MOCK_RECORDS);
+  // 使用共享 key，与 EMR 端共用同一份手术记录数据
+  // TODO: 后续接入后端 his_surgery_requests API 实现真正跨系统共享
+  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]>('shared_surgery_records', MOCK_RECORDS);
   const records: SurgeryRecord[] = rawRecords.map((r) => ({
     ...r,
     surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
@@ -189,6 +191,26 @@ export default function SurgeryRecordPage() {
     window.addEventListener('resize', fitScale);
     return () => window.removeEventListener('resize', fitScale);
   }, [showAddDialog, showEditDialog, formData]);
+
+  // 从旧 key 迁移手术记录到共享 key（仅当共享 key 为空时）
+  useEffect(() => {
+    try {
+      const shared = window.localStorage.getItem('shared_surgery_records');
+      if (shared && JSON.parse(shared)?.length > 0) return;
+      const oldRaw = window.localStorage.getItem('or_surgery_records');
+      if (oldRaw) {
+        const oldData = JSON.parse(oldRaw);
+        if (Array.isArray(oldData) && oldData.length > 0) {
+          setRawRecords(oldData);
+          logger.info('手术记录已从旧 key or_surgery_records 迁移到 shared_surgery_records', { count: oldData.length });
+        }
+      }
+    } catch (e) {
+      logger.warn('手术记录旧数据迁移失败', e);
+    }
+    // 只在组件挂载时执行一次迁移
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 读取已批准手术申请
   useEffect(() => {

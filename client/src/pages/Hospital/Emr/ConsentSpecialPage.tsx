@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -342,7 +343,7 @@ export default function ConsentSpecialPage() {
           <div>年龄：${form.patientAge}岁</div>
           <div>科室：${form.department}</div>
           <div>床号：${form.bedNo}</div>
-          <div>住院号：${form.patientNo}</div>
+          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
         </div>
       </div>
       <div class="info-row"><span class="info-label">临床诊断：</span></div>
@@ -957,7 +958,7 @@ export default function ConsentSpecialPage() {
             <div>年龄：{form.patientAge}岁</div>
             <div>科室：{form.department}</div>
             <div>床号：{form.bedNo}</div>
-            <div>住院号：{form.patientNo}</div>
+            <div>{getPatientNoLabel(form.patientNo)}：{form.patientNo}</div>
           </div>
         </div>
 

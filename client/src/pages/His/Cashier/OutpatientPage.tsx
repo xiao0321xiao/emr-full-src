@@ -3,6 +3,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisFeeRecord, CreateFeeRecordRequest, HisInpatient } from '@shared/api.interface';
 import { Button } from '@client/src/components/ui/button';
+import ListLoader from '@client/src/components/ListLoader';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -340,20 +341,34 @@ export default function OutpatientPage() {
     }, 200);
   };
 
-  // 药品费搜索结果（常用药 + 医保目录合并）
-  const filteredDrugItems = useMemo(() => {
+  // 药品费搜索：常用药（同步）+ 医保目录（异步）
+  // 常用药搜索结果（同步计算）
+  const commonDrugResults = useMemo(() => {
     if (itemTab !== '药品费' && itemTab !== 'all') return [];
     if (!itemSearch.trim()) {
-      setNhsaDrugResults([]);
       return itemTab === '药品费' ? DRUG_SPEC_LIST.slice(0, 50) : [];
     }
-    const commonResults = searchDrugSpecs(itemSearch);
-    // 触发医保库搜索（异步，结果在 nhsaDrugResults state 中）
+    return searchDrugSpecs(itemSearch);
+  }, [itemTab, itemSearch]);
+
+  // 医保库搜索触发移到 useEffect，避免渲染期 setState
+  useEffect(() => {
+    if (itemTab !== '药品费' && itemTab !== 'all') {
+      setNhsaDrugResults([]);
+      return;
+    }
+    if (!itemSearch.trim()) {
+      setNhsaDrugResults([]);
+      return;
+    }
     triggerNhsaSearch(itemSearch);
-    // 合并结果：常用药在前，医保在后，按 id 去重，最多 50 条
+  }, [itemTab, itemSearch]);
+
+  // 合并结果：常用药在前，医保在后，按 id 去重，最多 50 条
+  const filteredDrugItems = useMemo(() => {
     const seen = new Set<string>();
     const merged: DrugSpecItem[] = [];
-    for (const d of commonResults) {
+    for (const d of commonDrugResults) {
       if (!seen.has(d.id)) {
         seen.add(d.id);
         merged.push(d);
@@ -366,7 +381,7 @@ export default function OutpatientPage() {
       }
     }
     return merged.slice(0, 50);
-  }, [itemTab, itemSearch, nhsaDrugResults]);
+  }, [commonDrugResults, nhsaDrugResults]);
 
   const totalAmount = useMemo(() => {
     return feeItems.reduce((sum, item) => sum + item.subtotal, 0);
@@ -875,7 +890,7 @@ export default function OutpatientPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-center py-8 text-slate-500">加载中...</div>
+            <ListLoader />
           ) : records.length === 0 ? (
             <div className="text-center py-12 text-slate-400">
               <DollarSign className="w-12 h-12 mx-auto mb-3 opacity-30" />

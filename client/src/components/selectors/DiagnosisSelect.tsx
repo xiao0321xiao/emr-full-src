@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, Check } from 'lucide-react';
+import { Search, Check, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -88,6 +88,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const [keyword, setKeyword] = useState('');
   const [results, setResults] = useState<DiagnosisItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isSearching, setIsSearching] = useState(false);
   const [selectedDiagnosis, setSelectedDiagnosis] = useState<DiagnosisItem | null>(null);
   // 多选模式下的临时选中（确认前的状态）
   const [tempSelected, setTempSelected] = useState<DiagnosisItem[]>([]);
@@ -166,8 +167,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     if (!searchKw) {
       setResults([]);
       setActiveIndex(0);
+      setIsSearching(false);
       return;
     }
+    setIsSearching(true);
     try {
       const entries = searchIcd(searchKw, {
         limit: 30,
@@ -179,6 +182,8 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       logger.error('ICD搜索失败', err);
       setResults([]);
     }
+    // 前端搜索实际很快，延迟一小段让用户感知到加载反馈
+    setTimeout(() => setIsSearching(false), 150);
   };
 
   const handleFocus = () => {
@@ -365,7 +370,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         />
         <Input
           ref={inputRef}
-          className="pl-9"
+          className={`pl-9 ${isSearching ? 'pr-9' : ''}`}
           placeholder={placeholder}
           value={open ? keyword : displayText}
           onChange={(e) => handleSearch(e.target.value)}
@@ -373,6 +378,9 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           onKeyDown={handleKeyDown}
           disabled={disabled}
         />
+        {isSearching && (
+          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+        )}
       </div>
 
       {/* 下拉列表 */}
@@ -383,21 +391,28 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         >
           <div className="max-h-72 overflow-y-auto">
             {results.length === 0 ? (
-              <div className="p-4 text-center text-sm text-slate-400">
-                {keyword ? '无匹配诊断' : '请输入关键词搜索'}
-                {allowCreate && keyword && (
-                  <div className="mt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddCustom}
-                      className="w-full"
-                    >
-                      + 自定义诊断：{keyword}
-                    </Button>
-                  </div>
-                )}
-              </div>
+              isSearching ? (
+                <div className="p-4 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  正在搜索...
+                </div>
+              ) : (
+                <div className="p-4 text-center text-sm text-slate-400">
+                  {keyword ? '无匹配诊断' : '请输入关键词搜索'}
+                  {allowCreate && keyword && (
+                    <div className="mt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddCustom}
+                        className="w-full"
+                      >
+                        + 自定义诊断：{keyword}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
             ) : (
               <>
                 {results.map((item, idx) => {

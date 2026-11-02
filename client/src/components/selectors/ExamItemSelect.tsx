@@ -487,6 +487,7 @@ export function ExamItemSelect({
           labelKey="name"
           valueKey="id"
           multiple
+          loading={loading || standardLoading}
           placeholder={displayPlaceholder}
           allowCreate={allowCreate}
           onCreate={handleCreate}

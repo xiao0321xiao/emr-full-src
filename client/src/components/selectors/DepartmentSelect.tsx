@@ -175,6 +175,7 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       labelKey="name"
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
+      loading={loading}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       disableClientFilter

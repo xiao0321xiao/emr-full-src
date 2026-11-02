@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisDeposit, HisInpatient } from '@shared/api.interface';
@@ -181,7 +182,7 @@ export default function DepositPage() {
               </div>
               <div className="space-y-1 max-h-[600px] overflow-y-auto">
                 {loading ? (
-                  <div className="text-center py-6 text-slate-500 text-sm">加载中...</div>
+                  <ListLoader />
                 ) : inpatients.length === 0 ? (
                   <div className="text-center py-6 text-slate-500 text-sm">暂无患者</div>
                 ) : (
@@ -255,7 +256,7 @@ export default function DepositPage() {
                   请从左侧选择患者查看押金记录
                 </div>
               ) : loadingDeposits ? (
-                <div className="text-center py-8 text-slate-500">加载中...</div>
+                <ListLoader />
               ) : deposits.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">暂无押金记录</div>
               ) : (

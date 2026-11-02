@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ListLoader from '@client/src/components/ListLoader';
 import {
   FileEdit,
   Search,
@@ -729,7 +730,7 @@ export default function RisReportPage() {
         <CardContent className="flex-1 overflow-y-auto p-2 space-y-1.5">
           {leftPanelTab === 'exams' ? (
             examLoading ? (
-              <div className="p-8 text-center text-sm text-slate-400">加载中...</div>
+              <ListLoader />
             ) : filteredExamRequests.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-400">暂无检查申请</div>
             ) : (

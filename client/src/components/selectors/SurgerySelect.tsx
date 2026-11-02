@@ -333,6 +333,7 @@ export function SurgerySelect({
           labelKey="name"
           valueKey="id"
           multiple={multiple}
+          loading={isLoading}
           placeholder={isLoading ? '加载中...' : placeholder}
           allowCreate={allowCreate}
           onCreate={handleCreate}

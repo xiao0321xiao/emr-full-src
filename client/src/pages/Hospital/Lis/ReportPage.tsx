@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   FileCheck,
   Search,
@@ -248,7 +249,7 @@ export default function ReportPage() {
     lines.push(`性别：${selectedReport.gender}`);
     lines.push(`年龄：${selectedReport.age}岁`);
     lines.push(`科室：${selectedReport.dept}`);
-    lines.push(`住院号：${selectedReport.patientId}`);
+    lines.push(`${getPatientNoLabel(selectedReport.patientId)}：${selectedReport.patientId}`);
     lines.push(`床号：${selectedReport.bedNo}`);
     lines.push(`临床诊断：${selectedReport.diagnosis}`);
     lines.push(`送检医生：${selectedReport.doctor}`);
@@ -623,7 +624,7 @@ export default function ReportPage() {
                     <span className="text-slate-800">{selectedReport.dept}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400">住院号：</span>
+                    <span className="text-slate-400">{getPatientNoLabel(selectedReport.patientId)}：</span>
                     <span className="text-slate-800 font-mono">{selectedReport.patientId}</span>
                   </div>
                   <div>

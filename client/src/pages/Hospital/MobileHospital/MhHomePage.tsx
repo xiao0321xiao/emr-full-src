@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -149,7 +150,10 @@ export default function MhHomePage() {
             </button>
           </div>
           {loading ? (
-            <div className="text-center py-4 text-slate-400 text-xs">加载中...</div>
+            <div className="text-center py-4 text-slate-400 text-xs flex items-center justify-center gap-2">
+              <Spinner className="w-3 h-3" />
+              加载中...
+            </div>
           ) : departments.length === 0 ? (
             <div className="text-center py-4 text-slate-400 text-xs">暂无科室</div>
           ) : (
@@ -175,7 +179,10 @@ export default function MhHomePage() {
             </button>
           </div>
           {loading ? (
-            <div className="text-center py-6 text-slate-400 text-xs">加载中...</div>
+            <div className="text-center py-6 text-slate-400 text-xs flex items-center justify-center gap-2">
+              <Spinner className="w-3 h-3" />
+              加载中...
+            </div>
           ) : doctors.length === 0 ? (
             <div className="text-center py-6 text-slate-400 text-xs">暂无医生数据</div>
           ) : (

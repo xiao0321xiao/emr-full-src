@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -327,7 +328,7 @@ export default function ConsentAnesthesiaPage() {
           <div>年龄：${form.patientAge}岁</div>
           <div>科室：${form.department}</div>
           <div>床号：${form.bedNo}</div>
-          <div>住院号：${form.patientNo}</div>
+          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
         </div>
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
@@ -444,7 +445,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
             <div className="text-right text-xs text-slate-600 mt-2 w-full">
               <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{form.patientAge}岁</div>
-              <div>科室：{form.department} &nbsp; 床号：{form.bedNo} &nbsp; 病案号：{form.patientNo}</div>
+              <div>{formatPatientLine({ department: form.department, bedNo: form.bedNo, patientNo: form.patientNo })}</div>
            </div>
          </div>
         <Card>
@@ -879,7 +880,7 @@ export default function ConsentAnesthesiaPage() {
             <div>年龄：{form.patientAge}岁</div>
             <div>科室：{form.department}</div>
             <div>床号：{form.bedNo}</div>
-            <div>住院号：{form.patientNo}</div>
+            <div>{getPatientNoLabel(form.patientNo)}：{form.patientNo}</div>
           </div>
         </div>
 

@@ -248,6 +248,7 @@ export function PatientSelect(props: PatientSelectProps) {
       labelKey="name"
       valueKey="id"
       placeholder={placeholder}
+      loading={loading}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}

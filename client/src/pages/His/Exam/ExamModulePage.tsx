@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import {
   Tabs,
@@ -26,10 +26,16 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import { Plus, Search, Zap } from 'lucide-react';
+import { Plus, Search, Zap, FileText, Download, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  ExamRequestPrint,
+  type ExamRequestData,
+  type ExamRequestPrintHandle,
+} from '@client/src/components/ExamRequestPrint';
 import type {
   HisExamRequest,
   CreateExamRequestRequest,
@@ -103,6 +109,13 @@ export default function ExamModulePage({
   const [resultConclusion, setResultConclusion] = useState('');
   const [resultDoctor, setResultDoctor] = useState('');
   const [resultTime, setResultTime] = useState('');
+
+  // 申请单打印弹窗
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [printRequest, setPrintRequest] = useState<ExamRequestData | null>(null);
+  const [exportingImage, setExportingImage] = useState(false);
+  const printRef = useRef<ExamRequestPrintHandle>(null);
+  const { hospitalName } = useHospitalName();
 
   // 检查项目多选弹窗
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
@@ -393,6 +406,50 @@ export default function ExamModulePage({
     }
   };
 
+  const buildExamRequestData = (item: HisExamRequest): ExamRequestData => {
+    return {
+      id: item.id,
+      requestType: item.requestType,
+      patientName: item.patientName || '',
+      department: item.departmentTo || item.department || '',
+      ward: '',
+      bedNo: '',
+      patientNo: '',
+      examItem: item.examItem,
+      examCategory: item.examCategory || '',
+      clinicalIndication: item.clinicalIndication || '',
+      orderingDoctor: item.orderingDoctor || '',
+      status: item.status,
+      createdAt: item.id.slice(0, 10),
+      requestNo: item.id.slice(0, 12),
+    };
+  };
+
+  const handleOpenRequestPrint = (item: HisExamRequest) => {
+    setPrintRequest(buildExamRequestData(item));
+    setPrintDialogOpen(true);
+  };
+
+  const handlePrintRequest = () => {
+    if (printRef.current) {
+      printRef.current.handlePrint();
+    }
+  };
+
+  const handleExportImage = async () => {
+    if (!printRef.current) return;
+    setExportingImage(true);
+    try {
+      await printRef.current.handleExportImage();
+      toast.success('申请单图片已导出');
+    } catch (err) {
+      logger.error('导出申请单图片失败', err);
+      toast.error('导出图片失败，请重试');
+    } finally {
+      setExportingImage(false);
+    }
+  };
+
   const handleStartExam = async (item: HisExamRequest) => {
     try {
       await hisApi.updateExamStatus(item.id, 'processing');
@@ -592,35 +649,47 @@ export default function ExamModulePage({
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          {item.status === 'pending' && (
-                            <Button
-                              size="sm"
-                              onClick={() => handleStartExam(item)}
-                              className="bg-blue-600 hover:bg-blue-700 border-blue-700"
-                            >
-                              开始检查
-                            </Button>
-                          )}
-                          {(item.status === 'sampling' || item.status === 'processing') && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleOpenResult(item)}
-                              className="border-blue-400 text-blue-600 hover:bg-blue-50"
-                            >
-                              录入结果
-                            </Button>
-                          )}
-                          {item.status === 'resulted' && (
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => handleOpenResultReadonly(item)}
-                              className="text-slate-600"
+                              onClick={() => handleOpenRequestPrint(item)}
+                              className="text-blue-600 hover:bg-blue-50 h-7 px-2"
+                              title="查看申请单"
                             >
-                              查看结果
+                              <FileText className="w-3.5 h-3.5 mr-1" />
+                              申请单
                             </Button>
-                          )}
+                            {item.status === 'pending' && (
+                              <Button
+                                size="sm"
+                                onClick={() => handleStartExam(item)}
+                                className="bg-blue-600 hover:bg-blue-700 border-blue-700"
+                              >
+                                开始检查
+                              </Button>
+                            )}
+                            {(item.status === 'sampling' || item.status === 'processing') && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenResult(item)}
+                                className="border-blue-400 text-blue-600 hover:bg-blue-50"
+                              >
+                                录入结果
+                              </Button>
+                            )}
+                            {item.status === 'resulted' && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleOpenResultReadonly(item)}
+                                className="text-slate-600"
+                              >
+                                查看结果
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -631,6 +700,54 @@ export default function ExamModulePage({
           </Tabs>
         </CardContent>
       </Card>
+
+      {/* 申请单打印预览弹窗 */}
+      <Dialog open={printDialogOpen} onOpenChange={setPrintDialogOpen}>
+        <DialogContent className="max-w-[850px] max-h-[90vh] overflow-y-auto p-0">
+          <DialogHeader className="px-6 py-3 border-b border-slate-200">
+            <DialogTitle className="text-base font-medium flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              检查申请单预览
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-4 py-4 bg-slate-100 overflow-auto flex justify-center">
+            <div
+              style={{
+                transform: 'scale(0.7)',
+                transformOrigin: 'top center',
+                marginBottom: '-30%',
+              }}
+              className="shadow-lg"
+            >
+              {printRequest && (
+                <ExamRequestPrint
+                  ref={printRef}
+                  request={printRequest}
+                  hospitalName={hospitalName}
+                />
+              )}
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-3 border-t border-slate-200 gap-2">
+            <Button variant="outline" onClick={() => setPrintDialogOpen(false)}>
+              关闭
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleExportImage}
+              disabled={exportingImage}
+              className="border-amber-400 text-amber-600 hover:bg-amber-50"
+            >
+              <Download className="w-4 h-4 mr-1" />
+              {exportingImage ? '导出中...' : '导出图片'}
+            </Button>
+            <Button onClick={handlePrintRequest} className="bg-blue-600 hover:bg-blue-700">
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 录入/查看结果弹窗 */}
       <Dialog open={resultDialogOpen} onOpenChange={setResultDialogOpen}>

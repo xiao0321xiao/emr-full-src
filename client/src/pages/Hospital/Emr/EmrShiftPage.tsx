@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   ArrowRightLeft,
@@ -366,7 +367,7 @@ export default function EmrShiftPage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
           <h1 className="print-title">交 接 班 记 录</h1>

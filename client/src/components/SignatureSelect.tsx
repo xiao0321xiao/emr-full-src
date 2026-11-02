@@ -43,7 +43,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   onRevoke,
   variant = 'text',
   className = '',
-  width = 120,
+  width = 90,
 }) => {
   const { doctors } = useDoctors();
   const { users: nurseUsers } = useRoleUsers({ role: 'nurse' });

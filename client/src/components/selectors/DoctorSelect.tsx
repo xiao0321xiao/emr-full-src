@@ -143,6 +143,7 @@ export function DoctorSelect({
       disabled={disabled || loading}
       multiple={multiple}
       emptyText={deptFilter ? '该科室暂无医生' : '无匹配医生'}
+      loading={loading}
       createText={(kw) => `新建医生：${kw}`}
       showChips={multiple}
       renderItem={(item: Doctor) => (

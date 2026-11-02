@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -397,7 +398,7 @@ export default function ConsentSurgeryPage() {
           <div>年龄：${patientAge}岁</div>
           <div>科室：${department}</div>
           <div>床号：${bedNo}</div>
-          <div>住院号：${patientNo}</div>
+          <div>${getPatientNoLabel(patientNo)}：${patientNo}</div>
         </div>
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
@@ -730,7 +731,7 @@ export default function ConsentSurgeryPage() {
                     />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                    <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(patientNo)}：</span>
                     <Input
                       value={patientNo}
                       onChange={(e) => setPatientNo(e.target.value)}
@@ -1163,7 +1164,7 @@ export default function ConsentSurgeryPage() {
             <div>年龄：{patientAge}岁</div>
             <div>科室：{department}</div>
             <div>床号：{bedNo}</div>
-            <div>住院号：{patientNo}</div>
+            <div>{getPatientNoLabel(patientNo)}：{patientNo}</div>
           </div>
         </div>
 

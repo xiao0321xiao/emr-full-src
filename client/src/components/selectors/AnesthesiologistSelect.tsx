@@ -126,6 +126,7 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
       labelKey="name"
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
+      loading={loading}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}

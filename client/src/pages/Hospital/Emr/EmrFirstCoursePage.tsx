@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -26,6 +27,7 @@ interface CourseNote {
   doctor: string;
   type: string;
   content: string;
+  signatureTime?: string;
 }
 
 const INITIAL_NOTES: CourseNote[] = [];
@@ -35,6 +37,7 @@ export default function EmrFirstCoursePage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
+  const [newNoteDoctor, setNewNoteDoctor] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [patient, setPatient] = useState<Patient | null>(null);
 
@@ -69,9 +72,11 @@ export default function EmrFirstCoursePage() {
       }
       setShowNew(false);
       setNewContent('');
+      setNewNoteDoctor('');
     } catch {
       setNotes([]);
       setSigningDoctor('');
+      setNewNoteDoctor('');
     }
   }, [patient]);
 
@@ -95,15 +100,22 @@ export default function EmrFirstCoursePage() {
       toast.error('请先选择患者');
       return;
     }
+    if (!newNoteDoctor.trim()) {
+      toast.error('请选择签名医生');
+      return;
+    }
+    const sigTime = new Date().toLocaleString('zh-CN', { hour12: false });
     const newNote: CourseNote = {
       id: `FC-${Date.now()}`,
-      date: new Date().toLocaleString('zh-CN', { hour12: false }),
-      doctor: '乐可',
+      date: sigTime,
+      doctor: newNoteDoctor,
       type: '病程记录',
       content: newContent,
+      signatureTime: sigTime,
     };
     setNotes((prev) => [newNote, ...prev]);
     setNewContent('');
+    setNewNoteDoctor('');
     setShowNew(false);
     toast.success('首次病程记录已保存');
   };
@@ -170,7 +182,10 @@ export default function EmrFirstCoursePage() {
             导出图片
           </Button>
           {status === 'draft' && (
-            <Button variant="outline" onClick={() => setShowNew(!showNew)}>
+            <Button variant="outline" onClick={() => {
+              setNewNoteDoctor(signingDoctor || '');
+              setShowNew(!showNew);
+            }}>
               <Plus className="w-4 h-4 mr-1" />
               编辑病程
             </Button>
@@ -201,7 +216,22 @@ export default function EmrFirstCoursePage() {
               className="min-h-[300px] text-sm whitespace-pre-wrap"
               placeholder="请输入首次病程记录内容..."
             />
-            <div className="flex justify-end gap-2 mt-3">
+            <div className="flex items-center justify-between mt-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-slate-600">签名医生：</span>
+                <div className="w-48">
+                  <SignatureSelect
+                    role="doctor"
+                    value={newNoteDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
+                    onRevoke={() => setNewNoteDoctor('')}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
                 取消
               </Button>
@@ -209,6 +239,7 @@ export default function EmrFirstCoursePage() {
                 <Save className="w-4 h-4 mr-1" />
                 保存
               </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -241,8 +272,19 @@ export default function EmrFirstCoursePage() {
                       <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
                         {note.content}
                       </p>
-                      <div className="flex justify-end mt-4 pt-3 border-t border-slate-100">
-                        <span className="text-xs text-slate-400">记录医师：{note.doctor}</span>
+                      <div className="flex justify-end items-center mt-4 pt-3 border-t border-slate-100 gap-3">
+                        <span className="text-xs text-slate-400">
+                          {note.signatureTime || note.date}
+                        </span>
+                        <span className="text-sm font-medium text-slate-700">
+                          {note.doctor}
+                        </span>
+                        <Image
+                          src={getSignatureByName(note.doctor, 'doctor')}
+                          alt={`${note.doctor}签名`}
+                          className="object-contain opacity-85"
+                          style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}
+                        />
                       </div>
                     </CardContent>
                   </Card>
@@ -253,22 +295,23 @@ export default function EmrFirstCoursePage() {
         </CardContent>
       </Card>
 
-      {/* 签名区 */}
+      {/* 默认签名医生设置 */}
       <Card>
-        <CardContent className="py-4 flex justify-end">
+        <CardContent className="py-4 flex items-center justify-end gap-3">
+          <span className="text-sm text-slate-500">默认签名医生：</span>
           <SignatureSelect
             role="doctor"
             value={signingDoctor || undefined}
-            label="医师签名"
+            label=""
             editable
-            variant="text"
+            variant="button"
             onSelect={(doc) => {
               setSigningDoctor(doc.name);
-              toast.success('签名成功');
+              toast.success('已设置默认签名医生');
             }}
             onRevoke={() => {
               setSigningDoctor('');
-              toast.info('已撤销签名');
+              toast.info('已清除默认签名医生');
             }}
           />
         </CardContent>
@@ -287,7 +330,7 @@ export default function EmrFirstCoursePage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
           <h1 className="print-title">首 次 病 程 记 录</h1>
@@ -304,30 +347,20 @@ export default function EmrFirstCoursePage() {
                     <span>医师：{note.doctor}</span>
                   </div>
                   <pre className="print-pre">{note.content}</pre>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b' }}>记录医师：{note.doctor}</span>
+                  <div className="print-note-sign-block">
+                    <div className="print-note-sign-img">
+                      <Image
+                        src={getSignatureByName(note.doctor, 'doctor')}
+                        alt="医师签名"
+                        style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: '28px', objectFit: 'contain', backgroundColor: 'transparent' }}
+                      />
+                    </div>
+                    <div className="print-note-sign-name">{note.doctor}</div>
+                    <div className="print-note-sign-time">{note.signatureTime || note.date}</div>
                   </div>
                 </div>
               ))
             )}
-          </div>
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">医师签名：</div>
-               <div className="print-signature-img">
-                 {signingDoctor && (
-                    <Image
-                      src={getSignatureByName(signingDoctor, 'doctor')}
-                      alt="医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                    />
-                 )}
-               </div>
-            </div>
-            <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
-            </div>
           </div>
         </div>
       </div>
@@ -371,25 +404,28 @@ export default function EmrFirstCoursePage() {
             margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;
           }
           .print-note-sign { display: flex; justify-content: flex-end; margin-top: 8px; height: 32px; overflow: hidden; align-items: flex-end; }
+          .print-note-sign-block {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            margin-top: 12px;
+            gap: 2px;
+          }
+          .print-note-sign-img {
+            height: 28px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-end;
+          }
+          .print-note-sign-name {
+            font-size: 13px;
+            color: #1a202c;
+          }
+          .print-note-sign-time {
+            font-size: 12px;
+            color: #64748b;
+          }
           .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
-          .print-signature-block {
-            margin-top: 40px !important; padding-top: 16px !important;
-            display: flex !important; justify-content: flex-end !important; gap: 40px !important;
-          }
-          .print-signature-row {
-            display: flex !important; align-items: flex-end !important;
-            gap: 8px !important; margin-bottom: 8px !important;
-          }
-          .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
-          .print-signature-img {
-            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
-            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
-          }
-          .print-signature-value {
-            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
-          }
           body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           @page { size: A4 portrait !important; margin: 0 !important; }
