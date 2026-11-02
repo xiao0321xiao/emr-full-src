@@ -56,9 +56,12 @@ const menuItems: MenuItem[] = [
     icon: <Stethoscope size={18} />,
     children: [
       { key: 'ip-admission', label: '入院记录', path: '/hospital/emr/inpatient/admission' },
+      { key: 'ip-record', label: '住院病历（大病历）', path: '/hospital/emr/inpatient/record' },
       { key: 'ip-first-course', label: '首次病程记录', path: '/hospital/emr/inpatient/first-course' },
       { key: 'ip-daily-course', label: '日常病程记录', path: '/hospital/emr/inpatient/daily-course' },
       { key: 'ip-rounds', label: '上级医师查房记录', path: '/hospital/emr/inpatient/rounds' },
+      { key: 'ip-preop-summary', label: '术前小结', path: '/hospital/emr/inpatient/preop-summary' },
+      { key: 'ip-postop-course', label: '术后首次病程', path: '/hospital/emr/inpatient/postop-course' },
       { key: 'ip-discussion', label: '疑难病例讨论', path: '/hospital/emr/inpatient/discussion' },
       { key: 'ip-shift', label: '交接班记录', path: '/hospital/emr/inpatient/shift' },
       { key: 'ip-transfer', label: '转科记录', path: '/hospital/emr/inpatient/transfer' },

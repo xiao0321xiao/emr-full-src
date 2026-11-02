@@ -1,10 +1,97 @@
+export type SurgeryGrade = '一级' | '二级' | '三级' | '四级';
+
 export interface SurgeryItem {
   id: string;
   name: string;
   dept: string;
+  grade?: SurgeryGrade;
   price?: number;
   note?: string;
   aliases?: string[];
+}
+
+const GRADE_WEIGHT: Record<SurgeryGrade, number> = {
+  '一级': 1,
+  '二级': 2,
+  '三级': 3,
+  '四级': 4,
+};
+
+export function compareGrade(a: SurgeryGrade, b: SurgeryGrade): number {
+  return GRADE_WEIGHT[a] - GRADE_WEIGHT[b];
+}
+
+export function maxGrade(grades: SurgeryGrade[]): SurgeryGrade {
+  if (grades.length === 0) return '二级';
+  return grades.reduce((max, g) => (compareGrade(g, max) > 0 ? g : max), grades[0]);
+}
+
+const GRADE4_KEYWORDS = [
+  '根治术', '移植', '再植', '再造', '延长术', '增粗术', '成形术', '置换术',
+  '冠脉搭桥', '心脏手术', '主动脉', '动脉瘤', '脑瘤', '脑肿瘤', '垂体瘤',
+  '脊髓', '动脉瘤夹闭', '栓塞术', '胰十二指肠', 'whipple', 'Whipple',
+  '肝切除', '肝癌', '肺癌', '食道癌', '食管癌', '胃癌根治', '直肠癌根治',
+  '结肠癌根治', '颈清扫', '甲状腺癌', '乳癌根治', '乳腺癌根治',
+  '脊柱', '腰椎间盘突出', '颈椎', '人工关节', '全髋', '全膝',
+  '显微外科', '游离皮瓣', '皮瓣移植', '断指再植', '断肢再植',
+  '法洛', '先天性心脏病', '心内直视', '二尖瓣', '主动脉瓣',
+  '阴茎延长', '阴茎增粗', '阴道成形', '变性', '性别重置',
+  '肝移植', '肾移植', '心肺移植', '骨髓移植',
+  '胰头癌', '胆管癌', '胆囊癌',
+];
+
+const GRADE3_KEYWORDS = [
+  '切除术', '次全切除', '部分切除', '修补术', '吻合术', '重建术',
+  '结肠切除', '胃大部', '脾切除', '胆囊切除', '阑尾切除',
+  '疝修补', '甲状腺次全', '乳腺改良', '乳房切除',
+  '骨折内固定', '切开复位', '椎间盘', '椎管', '人工晶体',
+  '白内障超声乳化', '玻璃体切割', '视网膜脱离',
+  '子宫切除', '卵巢切除', '剖腹产', '剖宫产',
+  '前列腺切除', '肾癌根治', '膀胱切除',
+  '腮腺', '颌下腺', '舌下腺', '颈部',
+  'ERCP', 'TACE', '支架植入', '球囊扩张',
+  '大隐静脉', '剥脱术',
+  '痔疮切除', '痔切除', '肛瘘', '肛裂',
+  '胸腔闭式引流', '肺大泡', '气胸',
+];
+
+const GRADE2_KEYWORDS = [
+  '切开引流', '脓肿', '清创', '缝合', '修补', '包皮', '环切',
+  '脂肪瘤', '皮脂腺', '粉瘤', '纤维瘤', '体表', '皮下',
+  '腋臭', '鞘膜积液', '包茎', '嵌顿', '复位',
+  '穿刺', '活检', '内镜', '镜检',
+  '拔甲', '鸡眼', '胼胝', '痣切除',
+  '导尿', '灌肠', '洗胃', '胃肠减压',
+  '拆线', '换药', '包扎',
+];
+
+const GRADE1_KEYWORDS = [
+  '肌肉注射', '皮下注射', '静脉穿刺', '采血', '测血压',
+  '伤口换药', '拆线',
+];
+
+export function inferSurgeryGrade(name: string, dept?: string): SurgeryGrade {
+  const n = name || '';
+  for (const kw of GRADE4_KEYWORDS) {
+    if (n.includes(kw)) return '四级';
+  }
+  for (const kw of GRADE3_KEYWORDS) {
+    if (n.includes(kw)) return '三级';
+  }
+  for (const kw of GRADE2_KEYWORDS) {
+    if (n.includes(kw)) return '二级';
+  }
+  for (const kw of GRADE1_KEYWORDS) {
+    if (n.includes(kw)) return '一级';
+  }
+  if (dept === '麻醉科') return '二级';
+  if (dept === '口腔科' && n.includes('拔牙')) return '二级';
+  if (dept === '眼科' && n.includes('验光')) return '一级';
+  return '二级';
+}
+
+export function getSurgeryGrade(item: SurgeryItem): SurgeryGrade {
+  return item.grade ?? inferSurgeryGrade(item.name, item.dept);
 }
 
 export const SURGERY_DEPARTMENTS = [

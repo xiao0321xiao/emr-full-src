@@ -20,6 +20,7 @@ interface SurgeryRequestPrintProps {
     dept: string;
     bedNo: string;
     patientNo: string;
+    patientType?: string;
     surgeries: string[];
     level: string;
     date: string;
@@ -53,8 +54,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   embedded = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
-  const FONT_SIZE = 16;
-  const LINE_HEIGHT = 1.8;
+  const FONT_SIZE = 14;
+  const LINE_HEIGHT = 1.5;
 
   const outerStyle: React.CSSProperties = embedded
     ? {
@@ -89,22 +90,25 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const cellStyle: React.CSSProperties = {
     border: '1px solid #000',
-    padding: '10px 12px',
+    padding: '6px 10px',
     verticalAlign: 'middle',
+    whiteSpace: 'nowrap',
+    height: 36,
   };
 
   const labelStyle: React.CSSProperties = {
     ...cellStyle,
-    width: '15%',
+    width: '12%',
     textAlign: 'center',
     fontWeight: 'normal',
     background: 'transparent',
-    whiteSpace: 'nowrap',
   };
 
   const valueStyle: React.CSSProperties = {
     ...cellStyle,
     textAlign: 'left',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   };
 
   const diagnosisNames = data.diagnosis?.length
@@ -120,12 +124,20 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const anesSigSrc = data.anesthesiologistSignName
     ? getSignatureByName(data.anesthesiologistSignName, 'doctor')
     : '';
+  const doctorSigSrc = data.doctor
+    ? getSignatureByName(data.doctor, 'doctor')
+    : '';
+
+  const isInpatient = !data.patientType || data.patientType === 'inpatient' || data.patientType === '住院';
+  const noLabel = isInpatient ? '住院号' : '门诊号';
+  const bedDisplay = isInpatient ? (data.bedNo || '') : '×';
 
   const SignLine: React.FC<{
     label: string;
     name?: string;
     sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
+    showNameText?: boolean;
+  }> = ({ label, name, sigSrc, showNameText = true }) => (
     <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
         {label}：
@@ -135,19 +147,19 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           flex: 1,
           borderBottom: '1px solid #000',
           position: 'relative',
-          height: 50,
+          height: 44,
           minWidth: 140,
         }}
       >
-        {sigSrc ? (
+        {sigSrc && name ? (
           <div
             style={{
               position: 'absolute',
               left: '50%',
               bottom: 4,
               transform: 'translateX(-50%)',
-              width: '80%',
-              height: 40,
+              width: 120,
+              height: 36,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -158,8 +170,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             alt={`${name || ''}签名`}
             style={{
               maxWidth: '100%',
-              maxHeight: '36px',
-              height: '36px',
+              maxHeight: 36,
+              height: 36,
               width: 'auto',
               objectFit: 'contain',
               backgroundColor: 'transparent',
@@ -167,15 +179,15 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             }}
           />
           </div>
-        ) : name ? (
+        ) : name && showNameText ? (
           <span
             style={{
               position: 'absolute',
               left: '50%',
               bottom: 4,
               transform: 'translateX(-50%)',
-              fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-              fontSize: 24,
+              fontFamily: '"KaiTi", "楷体", serif',
+              fontSize: 22,
               color: '#000',
               whiteSpace: 'nowrap',
             }}
@@ -203,7 +215,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               textAlign: 'center',
             }}
           >
-            奶龙国第一人民医院中心医院
+            奶龙国第一人民医院中心院区
           </div>
           <div
             style={{
@@ -257,11 +269,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={labelStyle}>科室</td>
               <td style={valueStyle}>{data.dept || ''}</td>
             </tr>
-            {/* 第2行：床号 / 住院号 / 手术日期 */}
+            {/* 第2行：床号 / 住院号或门诊号 / 手术日期 */}
             <tr className="no-break-inside">
               <td style={labelStyle}>床号</td>
-              <td style={valueStyle}>{data.bedNo || ''}</td>
-              <td style={labelStyle}>住院号</td>
+              <td style={valueStyle}>{bedDisplay}</td>
+              <td style={labelStyle}>{noLabel}</td>
               <td style={valueStyle}>{data.patientNo || ''}</td>
               <td style={labelStyle}>手术日期</td>
               <td style={valueStyle} colSpan={3}>
@@ -326,7 +338,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           }}
           className="no-break-inside"
         >
-          <SignLine label="申请医师" name={data.doctor} sigSrc={data.doctor ? getSignatureByName(data.doctor, 'doctor') : ''} />
+          <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} showNameText={false} />
           <SignLine label="申请日期" name={formatDate(data.createdAt) || formatDate(data.date)} />
         </div>
 
@@ -347,11 +359,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             label="科主任审批"
             name={data.directorSignName}
             sigSrc={directorSigSrc}
+            showNameText={false}
           />
           <SignLine
             label="麻醉科审批"
             name={data.anesthesiologistSignName}
             sigSrc={anesSigSrc}
+            showNameText={false}
           />
         </div>
 

@@ -21,6 +21,7 @@ import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
@@ -650,41 +651,53 @@ function buildPrintHtml(
   // 医生签名（支持多医生 MDT）——右对齐，三列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
-    .filter((n: string) => n && n !== '未设置');
-  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signaturesHtml = `<div class="signatures-wrap">
+    .filter((n: string) => n && n !== '未设置' && n.trim());
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : [];
+  const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
+  const signaturesHtml = `<div class="signatures-wrap" style="position: relative;">
     <div class="signatures-grid">
-      ${displayDoctors
-        .map((name: string, idx: number) => {
-          const sigUrl = getDoctorSignature(name);
-          const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
-          const hasSig = hasDoctorSignature(name);
-          const hiddenSet = new Set(record.signatureHidden ?? []);
-          let visible: boolean;
-          if (signatureVisible) {
-            visible = signatureVisible[name] !== false;
-          } else {
-            visible = hasSig && !hiddenSet.has(name);
-          }
-          const showSig = hasSig && visible;
-           const total = displayDoctors.length;
-           // 最后一行右对齐：不足 3 个的行从右侧开始，与上行对齐
-           const lastRowCount = total % 3 === 0 ? 3 : total % 3;
-           const isLastRow = idx >= total - lastRowCount;
-           const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
-           return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
-            <span class="sig-label">医师签名：</span>
-            <span class="sig-name">${name}</span>
-            ${showSig
-              ? `<span class="sig-image-box">
-                   <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
-                 </span>`
-              : `<span class="signature-blank"></span>`
+      ${displayDoctors.length > 0
+        ? displayDoctors
+          .map((name: string, idx: number) => {
+            const sigUrl = getDoctorSignature(name);
+            const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
+            const hasSig = hasDoctorSignature(name);
+            const hiddenSet = new Set(record.signatureHidden ?? []);
+            let visible: boolean;
+            if (signatureVisible) {
+              visible = signatureVisible[name] !== false;
+            } else {
+              visible = hasSig && !hiddenSet.has(name);
             }
-          </div>`;
-        })
-        .join('')}
+            const showSig = hasSig && visible;
+            const total = displayDoctors.length;
+            // 最后一行右对齐：不足 3 个的行从右侧开始，与上行对齐
+            const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+            const isLastRow = idx >= total - lastRowCount;
+            const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
+            return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
+              <span class="sig-label">医师签名：</span>
+              <span class="sig-name">${name}</span>
+              ${showSig
+                ? `<span class="sig-image-box">
+                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                   </span>`
+                : `<span class="signature-blank"></span>`
+              }
+            </div>`;
+          })
+          .join('')
+        : `<div class="signature-item">
+            <span class="sig-label">医师签名：</span>
+            <span class="sig-name">&nbsp;</span>
+            <span class="signature-blank"></span>
+          </div>`
+      }
     </div>
+    ${displayDoctors.length > 0
+      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+      : ''
+    }
   </div>`;
 
    // 科室显示
@@ -783,17 +796,17 @@ function buildPrintHtml(
       border-top: none;
     }
     .patient-row span {
-      white-space: normal;
-      word-break: break-all;
-      line-height: 1.5;
+      white-space: nowrap;
+      line-height: 1.6;
+      flex-shrink: 0;
     }
     .patient-row .dept-cell {
-      flex: 1;
+      flex: 1 1 auto;
       min-width: 0;
-      white-space: normal;
-      word-break: break-all;
-      overflow-wrap: break-word;
-      line-height: 1.5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.6;
     }
      .section {
        margin-bottom: 6px;
@@ -895,11 +908,14 @@ function buildPrintHtml(
        .signatures-row {
           margin-top: 12px;
           margin-bottom: 4px;
+          padding-bottom: 28mm;
           page-break-inside: avoid;
           break-inside: avoid;
           display: flex;
           justify-content: flex-end;
           width: 100%;
+          position: relative;
+          box-sizing: border-box;
         }
        .signatures-wrap {
           display: inline-block;
@@ -920,6 +936,8 @@ function buildPrintHtml(
            height: 36px;
            line-height: 1;
            width: 200px;
+           position: relative;
+           z-index: 2;
          }
         .sig-label {
           font-size: 10.5pt;
@@ -937,6 +955,8 @@ function buildPrintHtml(
           text-align: center;
           height: 36px;
           line-height: 36px;
+          position: relative;
+          z-index: 1;
         }
         .sig-image-box {
           display: flex;
@@ -959,7 +979,20 @@ function buildPrintHtml(
           width: 100%;
           height: 36px;
           border-bottom: 1px solid #2d3748;
+          position: relative;
+          z-index: 1;
         }
+       .record-stamp {
+         position: absolute;
+         right: 20px;
+         bottom: -10px;
+         width: 50mm;
+         height: 50mm;
+         z-index: 0;
+         opacity: 0.85;
+         pointer-events: none;
+         object-fit: contain;
+       }
        .psych-results {
          padding-left: 2em;
          margin-top: 2px;
@@ -1082,8 +1115,13 @@ export function printClinicRecord(
   printWin.document.write(htmlContent);
   printWin.document.close();
 
+  let onloadTimer: ReturnType<typeof setTimeout> | null = null;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let hasPrinted = false;
+
   const tryPrint = (): void => {
     if (printWin.closed) return;
+    if (hasPrinted) return;
     // 内容未写入完成时不打印（防止空白页）
     try {
       if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
@@ -1092,6 +1130,7 @@ export function printClinicRecord(
     } catch (_e) {
       return;
     }
+    hasPrinted = true;
     try {
       printWin.focus();
       printWin.print();
@@ -1099,14 +1138,6 @@ export function printClinicRecord(
       logger.warn('打印窗口打印失败', e);
     }
   };
-
-  // 即时尝试：document.close 后下一帧立即检查是否可打印
-  // （不会打印空白因为 tryPrint 会检查 body 内容长度）
-  setTimeout(tryPrint, 0);
-
-  let onloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let hasPrinted = false;
 
   const cleanupAndClose = (): void => {
     if (onloadTimer) {
@@ -1137,44 +1168,51 @@ export function printClinicRecord(
 
   printWin.addEventListener('afterprint', closeAfterPrint);
 
-  printWin.onload = () => {
-    // 等待所有图片（含签名图）加载完成后再打印
+  // 等待所有图片（含签名图、公章）加载完成后再打印
+  const waitForImagesAndPrint = (): void => {
+    if (hasPrinted) return;
     const imgs = printWin.document.querySelectorAll('img');
     let pending = imgs.length;
-    const tryPrintWhenReady = (): void => {
+    if (pending === 0) {
+      tryPrint();
+      return;
+    }
+    let settled = false;
+    const checkDone = (): void => {
+      if (settled) return;
+      pending -= 1;
       if (pending <= 0) {
+        settled = true;
         tryPrint();
-        return;
       }
-      // 有未加载的图片，等它们 onload
-      imgs.forEach((img) => {
-        if (img.complete) {
-          pending -= 1;
-        } else {
-          img.onload = () => {
-            pending -= 1;
-            if (pending <= 0) tryPrint();
-          };
-          img.onerror = () => {
-            pending -= 1;
-            if (pending <= 0) tryPrint();
-          };
-        }
-      });
-      // 所有都已 complete 的情况
-      if (pending <= 0) tryPrint();
     };
-    // 最多等 2s，避免某张图卡住
+    imgs.forEach((img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth !== 0) {
+        checkDone();
+      } else if (img.complete) {
+        // 已加载但加载失败（naturalWidth 为 0），也算完成
+        checkDone();
+      } else {
+        img.onload = checkDone;
+        img.onerror = checkDone;
+      }
+    });
+  };
+
+  printWin.onload = () => {
+    waitForImagesAndPrint();
+    // onload 内部兜底：3 秒后强制打印，避免某张图卡住
     onloadTimer = setTimeout(() => {
       if (!hasPrinted) tryPrint();
-    }, 2000);
-    tryPrintWhenReady();
+    }, 3000);
   };
+
+  // 全局兜底：onload 可能因资源问题不触发，5 秒后强制打印
   fallbackTimer = setTimeout(() => {
-    if (!printWin.closed) {
+    if (!printWin.closed && !hasPrinted) {
       tryPrint();
     }
-  }, 1500);
+  }, 5000);
 }
 
 /**

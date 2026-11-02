@@ -45,7 +45,7 @@ import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS, SURGERY_LIBRARY } from '@client/src/data/surgery-library';
+import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS, SURGERY_LIBRARY, getSurgeryGrade, maxGrade, inferSurgeryGrade } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
@@ -80,6 +80,7 @@ interface SurgeryRequest {
   directorSignName?: string;
   anesthesiologistSignName?: string;
   createdAt?: string;
+  patientType?: string;
 }
 
 const MOCK_REQUESTS: SurgeryRequest[] = [];
@@ -98,6 +99,7 @@ interface FormData {
   urgency: string;
   anesthesiaType: string;
   diagnosis: DiagnosisItem[];
+  patientType: string;
 }
 
 const emptyForm: FormData = {
@@ -108,9 +110,10 @@ const emptyForm: FormData = {
   bedNo: '',
   patientNo: '',
   surgeries: [''],
-  level: '二级',
+  level: '',
   date: new Date().toISOString().split('T')[0],
   doctor: '',
+  patientType: '',
   urgency: '择期',
   anesthesiaType: '全身麻醉（气管插管全麻）',
   diagnosis: [],
@@ -353,6 +356,7 @@ export default function SurgeryRequestPage() {
       urgency: r.urgency,
       anesthesiaType: r.anesthesiaType,
       diagnosis: r.diagnosis ? [...r.diagnosis] : [],
+      patientType: '',
     });
     setSelectedPatientId('');
     setShowEditDialog(true);
@@ -527,6 +531,7 @@ export default function SurgeryRequestPage() {
             value={selectedPatientId}
             onChange={(p) => {
               setSelectedPatientId(p.id);
+              const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
               setFormData({
                 ...formData,
                 patient: p.name,
@@ -534,7 +539,8 @@ export default function SurgeryRequestPage() {
                 age: String(p.age) || formData.age,
                 patientNo: p.patientNo || formData.patientNo,
                 dept: p.department || formData.dept,
-                bedNo: p.bedNo || formData.bedNo,
+                bedNo: isIp ? (p.bedNo || formData.bedNo) : '',
+                patientType: isIp ? '住院' : '门诊',
               });
             }}
             placeholder="搜索患者姓名/住院号..."
@@ -572,17 +578,20 @@ export default function SurgeryRequestPage() {
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">床号</Label>
           <Input
-            value={formData.bedNo}
+            value={formData.patientType === '门诊' ? '—' : formData.bedNo}
             onChange={(e) => setFormData({ ...formData, bedNo: e.target.value })}
             placeholder="如：12床"
+            disabled={formData.patientType === '门诊'}
           />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-sm font-medium text-slate-700">住院号</Label>
+          <Label className="text-sm font-medium text-slate-700">
+            {formData.patientType === '门诊' ? '门诊号' : '住院号'}
+          </Label>
           <Input
             value={formData.patientNo}
             onChange={(e) => setFormData({ ...formData, patientNo: e.target.value })}
-            placeholder="住院号"
+            placeholder={formData.patientType === '门诊' ? '门诊号' : '住院号'}
           />
         </div>
       </div>
@@ -595,7 +604,16 @@ export default function SurgeryRequestPage() {
             value={formData.surgeries.filter((s) => s.trim())}
             onChange={(v) => {
               const arr = Array.isArray(v) ? v.map((item) => item.name) : [v.name];
-              setFormData({ ...formData, surgeries: arr.length > 0 ? arr : [''] });
+              const validNames = arr.filter((s) => s && s.trim());
+              setFormData({ ...formData, surgeries: validNames.length > 0 ? validNames : [''] });
+              if (validNames.length > 0) {
+                const grades: ('一级' | '二级' | '三级' | '四级')[] = validNames.map((name) => {
+                  const found = SURGERY_LIBRARY.find((s) => s.name === name);
+                  return found ? getSurgeryGrade(found) : inferSurgeryGrade(name);
+                });
+                const highest = maxGrade(grades);
+                setFormData((prev) => ({ ...prev, level: highest }));
+              }
             }}
             multiple={true}
             showChips={true}
@@ -925,13 +943,14 @@ export default function SurgeryRequestPage() {
                     surgeries: formData.surgeries.filter((s) => s.trim()),
                     level: formData.level,
                     date: formData.date,
-                    doctor: formData.doctor || '—',
+                    doctor: formData.doctor || '',
                     urgency: formData.urgency,
                     anesthesiaType: formData.anesthesiaType,
                     diagnosis: formData.diagnosis,
                     directorSignName: '',
                     anesthesiologistSignName: '',
                     createdAt: new Date().toISOString().split('T')[0],
+                    patientType: formData.patientType as any,
                   }}
                 />
               </div>

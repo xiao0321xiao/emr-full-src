@@ -98,11 +98,13 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     border: '1px solid #000',
     padding: '6px 10px',
     verticalAlign: 'middle',
+    whiteSpace: 'nowrap',
+    height: 36,
   };
 
   const labelStyle: React.CSSProperties = {
     ...cellStyle,
-    width: '14%',
+    width: '12%',
     textAlign: 'center',
     fontWeight: 'normal',
     background: 'transparent',
@@ -114,6 +116,8 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     ...cellStyle,
     textAlign: 'left',
     fontSize: FONT_SIZE,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -167,19 +171,19 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
           flex: 1,
           borderBottom: '1px solid #000',
           position: 'relative',
-          height: 50,
+          height: 44,
           minWidth: 140,
         }}
       >
-        {sigSrc ? (
+        {sigSrc && name ? (
           <div
             style={{
               position: 'absolute',
               left: '50%',
               bottom: 4,
               transform: 'translateX(-50%)',
-              width: '80%',
-              height: 40,
+              width: 120,
+              height: 36,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -190,8 +194,8 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
               alt={`${name || ''}签名`}
               style={{
                 maxWidth: '100%',
-                maxHeight: '36px',
-                height: '36px',
+                maxHeight: 36,
+                height: 36,
                 width: 'auto',
                 objectFit: 'contain',
                 backgroundColor: 'transparent',
@@ -199,21 +203,6 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
               }}
             />
           </div>
-        ) : name ? (
-          <span
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 4,
-              transform: 'translateX(-50%)',
-              fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-              fontSize: 24,
-              color: '#000',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {name}
-          </span>
         ) : null}
       </div>
     </div>
