@@ -1592,12 +1592,14 @@ const ClinicRecordPage = () => {
      .signatures-row {
         margin-top: 40px;
        margin-bottom: 4px;
+       padding-bottom: 28mm;
        page-break-inside: avoid;
        break-inside: avoid;
        display: flex;
        justify-content: flex-end;
        width: 100%;
        box-sizing: border-box;
+       position: relative;
      }
        .signatures-flex {
           display: flex;
@@ -1791,9 +1793,13 @@ const ClinicRecordPage = () => {
     printWin.document.write(htmlContent);
     printWin.document.close();
 
-    // 等待内容和字体加载后打印
+    let onloadTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasPrinted = false;
+
     const tryPrint = (): void => {
       if (printWin.closed) return;
+      if (hasPrinted) return;
       // 内容未写入完成时不打印（防止空白页）
       try {
         if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
@@ -1802,6 +1808,7 @@ const ClinicRecordPage = () => {
       } catch (_e) {
         return;
       }
+      hasPrinted = true;
       try {
         printWin.focus();
         printWin.print();
@@ -1809,14 +1816,6 @@ const ClinicRecordPage = () => {
         logger.warn('打印窗口打印失败', e);
       }
     };
-
-    // 即时尝试：document.close 后下一帧立即检查是否可打印
-    setTimeout(tryPrint, 0);
-
-    // 等一帧让 DOM 渲染，再等字体
-    let onloadTimer: ReturnType<typeof setTimeout> | null = null;
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    let hasPrinted = false;
 
     const cleanupAndClose = (): void => {
       if (onloadTimer) {
@@ -1847,41 +1846,51 @@ const ClinicRecordPage = () => {
     };
     printWin.addEventListener('afterprint', closeAfterPrint);
 
-    printWin.onload = () => {
+    // 等待所有图片（含签名图、公章）加载完成后再打印
+    const waitForImagesAndPrint = (): void => {
+      if (hasPrinted) return;
       const imgs = printWin.document.querySelectorAll('img');
       let pending = imgs.length;
-      const tryPrintWhenReady = (): void => {
+      if (pending === 0) {
+        tryPrint();
+        return;
+      }
+      let settled = false;
+      const checkDone = (): void => {
+        if (settled) return;
+        pending -= 1;
         if (pending <= 0) {
+          settled = true;
           tryPrint();
-          return;
         }
-        imgs.forEach((img) => {
-          if (img.complete) {
-            pending -= 1;
-          } else {
-            img.onload = () => {
-              pending -= 1;
-              if (pending <= 0) tryPrint();
-            };
-            img.onerror = () => {
-              pending -= 1;
-              if (pending <= 0) tryPrint();
-            };
-          }
-        });
-        if (pending <= 0) tryPrint();
       };
+      imgs.forEach((img: HTMLImageElement) => {
+        if (img.complete && img.naturalWidth !== 0) {
+          checkDone();
+        } else if (img.complete) {
+          // 已加载但加载失败（naturalWidth 为 0），也算完成
+          checkDone();
+        } else {
+          img.onload = checkDone;
+          img.onerror = checkDone;
+        }
+      });
+    };
+
+    printWin.onload = () => {
+      waitForImagesAndPrint();
+      // onload 内部兜底：3 秒后强制打印，避免某张图卡住
       onloadTimer = setTimeout(() => {
         if (!hasPrinted) tryPrint();
-      }, 2000);
-      tryPrintWhenReady();
+      }, 3000);
     };
-    // 兜底：onload 可能因资源问题不触发
+
+    // 全局兜底：onload 可能因资源问题不触发，5 秒后强制打印
     fallbackTimer = setTimeout(() => {
-      if (!printWin.closed) {
+      if (!printWin.closed && !hasPrinted) {
         tryPrint();
       }
-    }, 1500);
+    }, 5000);
   };
 
    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {

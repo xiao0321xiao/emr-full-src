@@ -122,7 +122,7 @@ function filterMenuByRole(items: MenuItem[], role: string): MenuItem[] {
 }
 
 const DEFAULT_CAMPUSES = [
-  { id: 'main', name: '中心医院' },
+  { id: 'main', name: '中心院区' },
   { id: 'east', name: '东院（肿瘤医院）' },
   { id: 'north', name: '北院（儿童医院）' },
   { id: 'south', name: '南院（康复医院）' },
