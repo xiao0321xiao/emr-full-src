@@ -526,4 +526,58 @@ export function isMultiConsult(department: string, departments?: string[]): bool
   return false;
 }
 
+const DEPT_ICON_RULES: Array<{ pattern: RegExp; icon: string; color: string }> = [
+  { pattern: /精神|心理|心身|成瘾|睡眠|MECT|rTMS|康复/, icon: 'Brain', color: '#805ad5' },
+  { pattern: /神经/, icon: 'Brain', color: '#805ad5' },
+  { pattern: /心内|心血管|心脏|心胸/, icon: 'Heart', color: '#e53e3e' },
+  { pattern: /呼吸|肺/, icon: 'Wind', color: '#3182ce' },
+  { pattern: /消化|胃肠|肝胆|脾胃/, icon: 'UtensilsCrossed', color: '#dd6b20' },
+  { pattern: /肾内|泌尿|肾病|肾脏|尿动力/, icon: 'Droplets', color: '#3182ce' },
+  { pattern: /内分泌|代谢|糖尿病|甲亢|甲减/, icon: 'Pill', color: '#d69e2e' },
+  { pattern: /血液|血/, icon: 'Droplet', color: '#c53030' },
+  { pattern: /感染|传染/, icon: 'Bug', color: '#c05621' },
+  { pattern: /风湿|免疫/, icon: 'Shield', color: '#319795' },
+  { pattern: /全科|老年/, icon: 'Stethoscope', color: '#2c5282' },
+  { pattern: /普外|外科/, icon: 'Scissors', color: '#c53030' },
+  { pattern: /骨科|骨伤/, icon: 'Bone', color: '#a0aec0' },
+  { pattern: /胸外|肿瘤|肿瘤科/, icon: 'Target', color: '#b83280' },
+  { pattern: /肛肠/, icon: 'Activity', color: '#dd6b20' },
+  { pattern: /妇产|产科|妇科/, icon: 'Baby', color: '#d53f8c' },
+  { pattern: /儿科|儿童|小儿/, icon: 'Baby', color: '#ed64a6' },
+  { pattern: /眼科|视光|眼底/, icon: 'Eye', color: '#3182ce' },
+  { pattern: /耳鼻喉|耳鼻咽喉|听力|咽喉/, icon: 'Ear', color: '#38a169' },
+  { pattern: /皮肤/, icon: 'Hand', color: '#38b2ac' },
+  { pattern: /口腔|牙科|牙体|牙髓|正畸|种植/, icon: 'Sparkles', color: '#d69e2e' },
+  { pattern: /急诊|急救|ICU|重症/, icon: 'Siren', color: '#c53030' },
+  { pattern: /康复/, icon: 'Dumbbell', color: '#38a169' },
+  { pattern: /中医|中药|针灸|推拿|骨伤/, icon: 'Leaf', color: '#38a169' },
+  { pattern: /放射|影像|CT|MRI|核医学|介入/, icon: 'ScanLine', color: '#718096' },
+  { pattern: /检验|化验|输血/, icon: 'FlaskConical', color: '#d69e2e' },
+  { pattern: /超声|B超|彩超|心电|心电图|脑电图|肌电|肺功能/, icon: 'Activity', color: '#319795' },
+  { pattern: /病理/, icon: 'Microscope', color: '#805ad5' },
+  { pattern: /药剂|药学|药房|药/, icon: 'Pill', color: '#38a169' },
+  { pattern: /营养|营养师/, icon: 'Apple', color: '#38a169' },
+  { pattern: /康复治疗|理疗|物理治疗/, icon: 'Dumbbell', color: '#68d391' },
+  { pattern: /病案|病历|病史/, icon: 'FileText', color: '#718096' },
+  { pattern: /伦理/, icon: 'Scale', color: '#805ad5' },
+  { pattern: /科研|研究|实验室/, icon: 'FlaskConical', color: '#4a5568' },
+  { pattern: /教学|教育|培训/, icon: 'GraduationCap', color: '#2b6cb0' },
+  { pattern: /物价|财务|收费|结算|医保/, icon: 'DollarSign', color: '#38a169' },
+  { pattern: /工会/, icon: 'Users', color: '#dd6b20' },
+  { pattern: /团委|青年/, icon: 'HeartHandshake', color: '#ed64a6' },
+  { pattern: /护理|护士|门诊|导诊/, icon: 'HeartPulse', color: '#fc8181' },
+  { pattern: /行政|办公|院长|主任|人事|宣传|信息/, icon: 'Building2', color: '#a0aec0' },
+  { pattern: /供应|消毒|设备|维修/, icon: 'Wrench', color: '#718096' },
+  { pattern: /内窥镜|内镜|腔镜/, icon: 'Camera', color: '#4299e1' },
+];
+
+export function getDeptIconName(deptName: string): { icon: string; color: string } {
+  for (const rule of DEPT_ICON_RULES) {
+    if (rule.pattern.test(deptName)) {
+      return { icon: rule.icon, color: rule.color };
+    }
+  }
+  return { icon: 'Building2', color: '#a0aec0' };
+}
+
 export default EXTRA_DEPARTMENTS;
