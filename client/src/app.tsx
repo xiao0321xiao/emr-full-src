@@ -122,6 +122,8 @@ import EmrDeathRecordPage from './pages/Hospital/Emr/EmrDeathRecordPage';
 import EmrDeathDiscussionPage from './pages/Hospital/Emr/EmrDeathDiscussionPage';
 import ConsentInvoluntaryPage from './pages/Hospital/Emr/ConsentInvoluntaryPage';
 import ConsentNarcoticsPage from './pages/Hospital/Emr/ConsentNarcoticsPage';
+import DocCenterPage from './pages/Hospital/Emr/DocCenterPage';
+import DocFormPage from './pages/Hospital/Emr/DocFormPage';
 import EmrLongTermOrdersPage from './pages/Hospital/Emr/EmrLongTermOrdersPage';
 import EmrTemporaryOrdersPage from './pages/Hospital/Emr/EmrTemporaryOrdersPage';
 import EmrPrescriptionPage from './pages/Hospital/Emr/EmrPrescriptionPage';
@@ -600,6 +602,10 @@ const RoutesComponent = () => {
             <Route path="consent/critical" element={<ConsentCriticalPage />} />
             <Route path="consent/involuntary" element={<ConsentInvoluntaryPage />} />
             <Route path="consent/narcotics" element={<ConsentNarcoticsPage />} />
+            <Route path="center" element={<DocCenterPage />} />
+            <Route path="center/:docId" element={<DocFormPage />} />
+            <Route path="center/:docId/new" element={<DocFormPage />} />
+            <Route path="center/:docId/:recordId" element={<DocFormPage />} />
             <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />

@@ -23,6 +23,7 @@ import {
   Building,
   User,
   MapPin,
+  BookOpen,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -122,6 +123,12 @@ const menuItems: MenuItem[] = [
     label: '模板管理',
     icon: <Bookmark size={18} />,
     path: '/hospital/emr/templates',
+  },
+  {
+    key: 'doc-center',
+    label: '文书中心',
+    icon: <BookOpen size={18} />,
+    path: '/hospital/emr/center',
   },
 ];
 
