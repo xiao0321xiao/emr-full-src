@@ -501,6 +501,7 @@ export class ClinicService {
         familyHistory: dto.familyHistory ?? '',
         physicalExam: JSON.stringify(dto.physicalExam ?? {}),
         auxiliaryExam: dto.auxiliaryExam ?? '',
+        auxiliaryExamSpecialtyExams: JSON.stringify(dto.auxiliaryExamSpecialtyExams ?? []),
         diagnoses: JSON.stringify(dto.diagnoses ?? []),
         treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
         nonDrugTreatment: dto.nonDrugTreatment ?? '',
@@ -810,6 +811,9 @@ export class ClinicService {
       patch.physicalExam = JSON.stringify(dto.physicalExam ?? {});
     }
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
+    if (dto.auxiliaryExamSpecialtyExams !== undefined) {
+      patch.auxiliaryExamSpecialtyExams = JSON.stringify(dto.auxiliaryExamSpecialtyExams ?? []);
+    }
     if (dto.diagnoses !== undefined) {
       patch.diagnoses = JSON.stringify(dto.diagnoses ?? []);
     }
@@ -871,6 +875,10 @@ export class ClinicService {
           ? JSON.parse(row.physicalExam)
           : (row.physicalExam as unknown) ?? {},
       auxiliaryExam: row.auxiliaryExam ?? '',
+      auxiliaryExamSpecialtyExams:
+        typeof (row as any).auxiliaryExamSpecialtyExams === 'string'
+          ? JSON.parse((row as any).auxiliaryExamSpecialtyExams)
+          : (row as any).auxiliaryExamSpecialtyExams ?? [],
       diagnoses:
         typeof row.diagnoses === 'string'
           ? JSON.parse(row.diagnoses)

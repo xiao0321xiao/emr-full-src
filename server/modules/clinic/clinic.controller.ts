@@ -124,6 +124,11 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsOptional()
   @IsArray()
   @Type(() => Object)
+  auxiliaryExamSpecialtyExams!: CreateClinicRecordRequest['auxiliaryExamSpecialtyExams'];
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
   diagnoses!: CreateClinicRecordRequest['diagnoses'];
 
   @IsOptional()
@@ -245,6 +250,11 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsOptional()
   @IsString()
   auxiliaryExam?: string;
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  auxiliaryExamSpecialtyExams?: UpdateClinicRecordRequest['auxiliaryExamSpecialtyExams'];
 
   @IsOptional()
   @IsArray()

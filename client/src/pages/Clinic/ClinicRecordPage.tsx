@@ -11,11 +11,9 @@ import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from '
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
-import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisItemIcd10, getDiagnosisIcd11, getDiagnosisWithIcdDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
-import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDiagnosisWithIcdDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -166,23 +164,7 @@ const formatPrintTime = (): string => {
 const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean; icd10?: string; customIcd10?: string; subtype?: string }): string => {
   const diagItem = item as DiagnosisItem;
   const baseDisplay = getDiagnosisDisplay(diagItem);
-  let icd10 = diagItem.customIcd10;
-  if (!icd10) icd10 = getDiagnosisItemIcd10(diagItem);
-  if (!icd10 && diagItem.customName) {
-    const fallback = lookupFallbackIcd(diagItem.customName);
-    if (fallback) icd10 = fallback;
-  }
-  let icd11: string | undefined;
-  if (diagItem.diseaseKey?.startsWith('icd11:')) {
-    icd11 = diagItem.subtype || diagItem.diseaseKey.slice(6);
-  } else {
-    icd11 = getDiagnosisIcd11(diagItem.diseaseKey) ?? getGeneralDiagnosis(diagItem.diseaseKey)?.icd11;
-  }
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
   let result = baseDisplay;
-  if (parts.length > 0) result = `${baseDisplay}（${parts.join('；')}）`;
   if (item.isSuspected) result += '？';
   return result;
 };
@@ -412,17 +394,33 @@ const ClinicRecordPage = () => {
         general: typeof safeExam.general === 'string' ? safeExam.general : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
         customSpecialtyExams: Array.isArray(safeExam.customSpecialtyExams)
-          ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string }[])
+          ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[])
               .filter((e) => e && e.name)
               .map((e) => ({
                 id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
                 category: e.category ?? '',
                 name: e.name ?? '',
                 result: e.result ?? '',
+                examSite: e.examSite ?? '',
+                examPurpose: e.examPurpose ?? '',
+                clinicalDiagnosis: e.clinicalDiagnosis ?? '',
               }))
           : [],
       },
       auxiliaryExam: apiRecord.auxiliaryExam ?? '',
+      auxiliaryExamSpecialtyExams: Array.isArray((apiRecord as { auxiliaryExamSpecialtyExams?: unknown }).auxiliaryExamSpecialtyExams)
+        ? ((apiRecord as { auxiliaryExamSpecialtyExams: { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[] }).auxiliaryExamSpecialtyExams)
+            .filter((e) => e && e.name)
+            .map((e) => ({
+              id: e.id ?? `aux-se-${Math.random().toString(36).slice(2, 9)}`,
+              category: e.category ?? '',
+              name: e.name ?? '',
+              result: e.result ?? '',
+              examSite: e.examSite ?? '',
+              examPurpose: e.examPurpose ?? '',
+              clinicalDiagnosis: e.clinicalDiagnosis ?? '',
+            }))
+        : [],
       auxiliaryExamScales: Array.isArray((apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales)
         ? (apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales!
         : [],
@@ -1681,8 +1679,8 @@ const ClinicRecordPage = () => {
        left: 47%;
        top: 50%;
        transform: translate(-50%, -50%);
-       width: 45mm;
-       height: 45mm;
+       width: 50mm;
+       height: 50mm;
        z-index: 0;
        opacity: 0.85;
        pointer-events: none;
@@ -2284,8 +2282,8 @@ const ClinicRecordPage = () => {
                             right: '10px',
                             top: '50%',
                             transform: 'translateY(-50%)',
-                            width: '170px',
-                            height: '170px',
+                            width: '189px',
+                            height: '189px',
                             zIndex: 0,
                             opacity: 0.75,
                             pointerEvents: 'none',
@@ -2546,8 +2544,8 @@ const ClinicRecordPage = () => {
                          position: 'absolute',
                          right: '20px',
                          bottom: '-10px',
-                         width: '110px',
-                         height: '110px',
+                         width: '122px',
+                         height: '122px',
                          zIndex: 0,
                          opacity: 0.85,
                          pointerEvents: 'none',

@@ -39,7 +39,6 @@ import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
@@ -129,7 +128,7 @@ function parseDiagnosisString(str: string): DiagnosisOption[] {
 function formatDiagnosisString(items: DiagnosisOption[]): string {
   if (!items || items.length === 0) return '';
   const merged = mergeDiagnosisSubcategories(items);
-  return merged.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}${item.code ? `（${item.code}）` : ''}`).join('\n');
+  return merged.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`).join('\n');
 }
 
 export default function ConsentSurgeryPage() {
@@ -376,8 +375,7 @@ export default function ConsentSurgeryPage() {
             .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
             .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
             .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
-           .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
-           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; min-height: 42mm; padding: 4mm 0; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
+           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 4mm 0; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
           .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
        <div class="print-header">
@@ -451,7 +449,6 @@ export default function ConsentSurgeryPage() {
          </div>
          <div style="margin-top:16px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;overflow:visible;">
             <div class="seal-date-wrap">
-              <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
               <div class="seal-date-text">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
             </div>
          </div>
@@ -769,15 +766,10 @@ export default function ConsentSurgeryPage() {
                       setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
                       setPreDiagnosisItems((prev: DiagnosisOption[]) => [...prev, newItem]);
                     }}
-                    renderItem={(item: DiagnosisOption, selected: boolean) => (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium text-slate-800 truncate">
-                          {item.name}
-                        </span>
-                        <span className="text-xs text-slate-500 font-mono">
-                          ICD-10：{item.code || '—'}  ICD-11：{lookupIcd11ByName(item.name) || '—'}
-                        </span>
-                      </div>
+                    renderItem={(item: DiagnosisOption, _selected: boolean) => (
+                      <span className="text-sm font-medium text-slate-800 truncate">
+                        {item.name}
+                      </span>
                     )}
                   />
                 </div>
@@ -1058,14 +1050,7 @@ export default function ConsentSurgeryPage() {
                         className="text-right mt-2 flex items-end justify-end"
                         style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                       >
-                         <div className="relative inline-block px-4 text-center" style={{ minHeight: '42mm', minWidth: '240px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
-                            {/* 公章：42mm，水平垂直居中于日期中央 */}
-                           <Image
-                             src={hospitalSeal}
-                             alt="医院公章"
-                             className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                             style={{ width: '42mm', height: '42mm', opacity: 1, zIndex: 0 }}
-                           />
+                         <div className="relative inline-block px-4 text-center" style={{ minWidth: '240px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
                           <label className="relative z-10 text-sm text-slate-600 mb-1 block text-left">
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
                             日期时间
@@ -1474,28 +1459,12 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '240px',
               textAlign: 'center',
-              minHeight: '42mm',
               padding: '4mm 0',
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
               overflow: 'visible',
             }}
           >
-            <Image
-              src={hospitalSeal}
-              alt="医院公章"
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                transform: 'translate(-50%, -50%)',
-                width: '42mm',
-                height: '42mm',
-                zIndex: 0,
-                pointerEvents: 'none',
-                opacity: 1,
-              }}
-            />
             <div style={{ position: 'relative', zIndex: 1 }}>
               日期：{consentDate || new Date().toLocaleDateString('zh-CN')}
             </div>

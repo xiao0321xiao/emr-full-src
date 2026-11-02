@@ -220,11 +220,11 @@ export function getIcdCodeByNameSync(
 }
 
 /**
- * 格式化诊断名称 + ICD 编码的显示字符串
- * 例："精神分裂症" + "F20.900" → "精神分裂症（F20.900）"
+ * 格式化诊断名称显示
+ * 仅返回疾病名本身，不附带 ICD 编码后缀
+ * （编码字段保留在数据中，搜索仍可按编码匹配，仅显示时不拼接）
  */
-export function formatDiagnosisWithCode(name: string, code?: string | null): string {
+export function formatDiagnosisWithCode(name: string, _code?: string | null): string {
   if (!name) return '';
-  if (!code) return name;
-  return `${name}（${code}）`;
+  return name;
 }

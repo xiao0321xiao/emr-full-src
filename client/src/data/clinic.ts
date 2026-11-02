@@ -107,6 +107,65 @@ export interface SpecialtyExamItem {
   category: string;
   name: string;
   result: string;
+  examSite?: string;
+  examPurpose?: string;
+  clinicalDiagnosis?: string;
+}
+
+// 专科检查目的预设（按科室）
+export const SPECIALTY_PURPOSE_PRESETS: Record<string, string[]> = {
+  '泌尿外科': ['排查发育异常', '排查感染', '评估性功能', '术前评估', '随访复查', '评估生育能力', '排查结石', '排查肿瘤'],
+  '肛肠科': ['排查痔疮', '排查肛裂', '排查感染', '评估损伤', '术后复查', '排查直肠病变', '排查肛瘘', '评估排便功能'],
+  '消化内科': ['排查溃疡', '排查炎症', '评估肝功能', '排查肿瘤', '随访复查', '评估营养状况', '排查感染', '评估胃肠功能'],
+  '神经内科': ['排查脑血管病', '评估认知功能', '排查癫痫', '评估神经损伤', '随访复查', '排查感染', '评估运动功能', '排查头痛原因'],
+  '心血管内科': ['排查冠心病', '评估心功能', '排查心律失常', '随访复查', '评估血压控制', '排查心肌病', '排查感染', '评估血管状况'],
+  '妇产科': ['排查炎症', '排查肿瘤', '评估生育功能', '孕期检查', '随访复查', '排查内分泌疾病', '评估子宫卵巢功能', '术前评估'],
+  '眼科': ['排查近视/屈光不正', '排查青光眼', '排查白内障', '评估眼底', '随访复查', '排查感染', '评估视力', '排查角膜病变'],
+  '耳鼻喉科': ['排查炎症', '评估听力', '排查肿瘤', '随访复查', '排查过敏', '评估前庭功能', '排查鼻息肉', '排查声带病变'],
+  '骨科': ['排查骨折', '评估关节功能', '排查椎间盘病变', '随访复查', '术前评估', '排查骨肿瘤', '评估骨质疏松', '排查感染'],
+  '普外科': ['排查急腹症', '排查肿瘤', '术前评估', '随访复查', '排查感染', '评估伤口愈合', '排查疝气', '评估甲状腺功能'],
+  '皮肤科': ['排查感染', '排查过敏', '评估皮损', '随访复查', '排查自身免疫病', '排查肿瘤', '评估治疗效果'],
+  '呼吸内科': ['排查感染', '评估肺功能', '排查哮喘', '随访复查', '排查肿瘤', '排查结核', '评估气道状况', '排查间质性肺病'],
+  '心理科': ['评估情绪', '评估认知', '评估行为', '评估人格', '评估睡眠', '疗效评估'],
+  '精神科': ['评估情绪', '评估认知', '评估行为', '评估人格', '疗效评估', '入院评估'],
+  '口腔科': ['牙痛原因待查', '牙龈出血检查', '术前评估', '拔牙评估'],
+  '内分泌科': ['血糖评估', '甲状腺功能评估', '激素水平评估'],
+  '肾内科': ['肾功能评估', '蛋白尿排查', '血尿原因待查'],
+  '血液科': ['贫血原因待查', '血常规异常评估', '凝血功能评估'],
+  '儿科': ['发育评估', '营养评估', '常见病排查'],
+};
+
+// 专科检查部位预设（按科室）
+export const SPECIALTY_SITE_PRESETS: Record<string, string[]> = {
+  '泌尿外科': ['阴茎', '包皮', '尿道口', '睾丸', '阴囊', '附睾', '精索', '前列腺', '膀胱', '尿道'],
+  '肛肠科': ['肛门', '肛管', '直肠', '肛周皮肤', '括约肌', '肛窦', '肛乳头'],
+  '消化内科': ['胃', '食管', '十二指肠', '结肠', '直肠', '肝脏', '胆囊', '胰腺', '脾脏', '腹腔'],
+  '神经内科': ['头部', '脑部', '颈椎', '腰椎', '四肢', '周围神经', '脑膜', '脊髓'],
+  '心血管内科': ['心脏', '冠状动脉', '颈动脉', '主动脉', '下肢血管', '上肢血管', '心包', '心肌'],
+  '妇产科': ['外阴', '阴道', '宫颈', '子宫', '卵巢', '输卵管', '盆腔', '附件'],
+  '眼科': ['左眼', '右眼', '双眼', '角膜', '晶状体', '眼底', '视网膜', '眼压', '结膜', '虹膜'],
+  '耳鼻喉科': ['左耳', '右耳', '双耳', '鼻腔', '鼻窦', '咽喉', '扁桃体', '声带', '鼓膜', '外耳道'],
+  '骨科': ['颈椎', '胸椎', '腰椎', '肩关节', '肘关节', '腕关节', '髋关节', '膝关节', '踝关节', '上肢', '下肢', '脊柱'],
+  '普外科': ['腹部', '甲状腺', '乳腺', '腹股沟', '阑尾', '胆囊', '腹壁', '切口'],
+  '皮肤科': ['面部', '躯干', '四肢', '头皮', '手掌', '足底', '指（趾）甲', '黏膜'],
+  '呼吸内科': ['左肺', '右肺', '双肺', '气管', '支气管', '胸膜', '胸腔', '鼻咽部'],
+  '心理科': [],
+  '精神科': [],
+  '口腔科': ['全口', '上颌', '下颌', '前牙区', '后牙区'],
+  '内分泌科': ['甲状腺', '全身'],
+  '肾内科': ['左肾', '右肾', '双肾'],
+  '血液科': ['全身'],
+  '儿科': ['全身'],
+};
+
+/**
+ * 判断某科室是否需要显示检查部位栏
+ */
+export function specialtyHasExamSite(category: string): boolean {
+  const presets = SPECIALTY_SITE_PRESETS[category];
+  // 没有预设的科室默认显示（允许手输）
+  if (presets === undefined) return true;
+  return presets.length > 0;
 }
 
 export interface PhysicalExam {
@@ -570,24 +629,6 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
 
 export function getDiagnosisWithIcdDisplay(item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; customIcd10?: string; icd10?: string; icd11?: string; subtype?: string; isSuspected?: boolean }, diseaseNameFallback?: string): string {
   const baseDisplay = getDiagnosisDisplay(item as DiagnosisItem, diseaseNameFallback);
-  const icd10 = (item as { icd10?: string }).icd10
-    ?? item.customIcd10
-    ?? getDiagnosisIcd10(item.diseaseKey)
-    ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
-  let icd11: string | undefined;
-  if ('icd11' in item && (item as { icd11?: string }).icd11) {
-    icd11 = (item as { icd11: string }).icd11;
-  } else if (item.diseaseKey.startsWith('icd11:')) {
-    icd11 = item.subtype || item.diseaseKey.slice(6);
-  } else {
-    icd11 = getDiagnosisIcd11(item.diseaseKey) ?? getGeneralDiagnosis(item.diseaseKey)?.icd11;
-  }
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
-  if (parts.length > 0) {
-    return `${baseDisplay}（${parts.join('；')}）`;
-  }
   return baseDisplay;
 }
 
@@ -1122,6 +1163,7 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   auxiliaryExamScales: string[];
+  auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];
   preliminaryImpressions: PreliminaryImpressionItem[];
@@ -1537,6 +1579,9 @@ export function getAllRecords(): ClinicRecord[] {
       const diagnoses = migrateDiagnoses(r.diagnoses);
       const treatmentPlan = migrateTreatmentPlan(r.treatmentPlan);
       const migrated = migrateSpecialtyExamsToAuxiliary(r);
+      const auxSpecialtyExams = Array.isArray((r as { auxiliaryExamSpecialtyExams?: unknown }).auxiliaryExamSpecialtyExams)
+        ? ((r as { auxiliaryExamSpecialtyExams: SpecialtyExamItem[] }).auxiliaryExamSpecialtyExams)
+        : [];
       return {
         ...r,
         departments,
@@ -1544,6 +1589,7 @@ export function getAllRecords(): ClinicRecord[] {
         treatmentPlan,
         physicalExam: migrated.physicalExam,
         auxiliaryExam: migrated.auxiliaryExam,
+        auxiliaryExamSpecialtyExams: auxSpecialtyExams,
       };
     });
   } catch (e) {
@@ -1771,6 +1817,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
      },
     auxiliaryExam: '',
     auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
     diagnoses: [],
     preliminaryDiagnoses: [],
     preliminaryImpressions: [],

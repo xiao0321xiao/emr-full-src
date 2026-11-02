@@ -4200,6 +4200,9 @@ export class HisService implements OnModuleInit {
       patch.physicalExam = JSON.stringify(dto.physicalExam);
     }
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
+    if (dto.auxiliaryExamSpecialtyExams !== undefined) {
+      patch.auxiliaryExamSpecialtyExams = JSON.stringify(dto.auxiliaryExamSpecialtyExams ?? []);
+    }
     if (dto.diagnoses !== undefined) {
       patch.diagnoses = JSON.stringify(dto.diagnoses);
     }
@@ -4266,6 +4269,10 @@ export class HisService implements OnModuleInit {
               notes: '',
             },
       auxiliaryExam: row.auxiliaryExam || '',
+      auxiliaryExamSpecialtyExams:
+        typeof (row as any).auxiliaryExamSpecialtyExams === 'string'
+          ? JSON.parse((row as any).auxiliaryExamSpecialtyExams)
+          : (row as any).auxiliaryExamSpecialtyExams ?? [],
       diagnoses:
         typeof row.diagnoses === 'string'
           ? JSON.parse(row.diagnoses)
