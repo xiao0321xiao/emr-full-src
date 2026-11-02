@@ -148,11 +148,21 @@ import LisReportPage from './pages/Hospital/Lis/ReportPage';
 import QcPage from './pages/Hospital/Lis/QcPage';
 import LisHistoryPage from './pages/Hospital/Lis/LisHistoryPage';
 import LisStatisticsPage from './pages/Hospital/Lis/LisStatisticsPage';
+import LisLabReportsPage from './pages/Hospital/Lis/LisLabReportsPage';
+import LisLabQcDocsPage from './pages/Hospital/Lis/LisLabQcDocsPage';
 import PacsLayout from './pages/Hospital/Pacs/PacsLayout';
 import PacsDashboardPage from './pages/Hospital/Pacs/PacsDashboardPage';
 import StudyListPage from './pages/Hospital/Pacs/StudyListPage';
 import ViewerPage from './pages/Hospital/Pacs/ViewerPage';
 import PacsReportPage from './pages/Hospital/Pacs/ReportPage';
+import PacsImagingReportsPage from './pages/Hospital/Pacs/PacsImagingReportsPage';
+import PacsPathologyDocsPage from './pages/Hospital/Pacs/PacsPathologyDocsPage';
+import PacsContrastDocsPage from './pages/Hospital/Pacs/PacsContrastDocsPage';
+import PacsNuclearMedDocsPage from './pages/Hospital/Pacs/PacsNuclearMedDocsPage';
+import PacsRadiotherapyDocsPage from './pages/Hospital/Pacs/PacsRadiotherapyDocsPage';
+import PacsEndoscopyDocsPage from './pages/Hospital/Pacs/PacsEndoscopyDocsPage';
+import PacsCssdDocsPage from './pages/Hospital/Pacs/PacsCssdDocsPage';
+import PacsHboDocsPage from './pages/Hospital/Pacs/PacsHboDocsPage';
 import RisLayout from './pages/Hospital/Ris/RisLayout';
 import RisDashboardPage from './pages/Hospital/Ris/RisDashboardPage';
 import RisAppointmentPage from './pages/Hospital/Ris/AppointmentPage';
@@ -200,6 +210,7 @@ import DrugCatalogPage from './pages/Hospital/Pis/DrugCatalogPage';
 import OutpatientPharmacyPage from './pages/Hospital/Pis/OutpatientPharmacyPage';
 import InpatientPharmacyPage from './pages/Hospital/Pis/InpatientPharmacyPage';
 import PisReportPage from './pages/Hospital/Pis/PisReportPage';
+import PisPharmacyDocsPage from './pages/Hospital/Pis/PisPharmacyDocsPage';
 import HrpLayout from './pages/Hospital/Hrp/HrpLayout';
 import HrpDashboardPage from './pages/Hospital/Hrp/HrpDashboardPage';
 import HrPage from './pages/Hospital/Hrp/HrPage';
@@ -213,6 +224,7 @@ import HrpSalaryPage from './pages/Hospital/Hrp/HrpSalaryPage';
 import HrpRevenuePage from './pages/Hospital/Hrp/HrpRevenuePage';
 import HrpExpensePage from './pages/Hospital/Hrp/HrpExpensePage';
 import HrpFinanceReportPage from './pages/Hospital/Hrp/HrpFinanceReportPage';
+import HrpAdminDocsPage from './pages/Hospital/Hrp/HrpAdminDocsPage';
 import HrpMaterialInventoryPage from './pages/Hospital/Hrp/HrpMaterialInventoryPage';
 import HrpPurchasePage from './pages/Hospital/Hrp/HrpPurchasePage';
 import HrpWarehousePage from './pages/Hospital/Hrp/HrpWarehousePage';
@@ -224,6 +236,8 @@ import RemotePage from './pages/Hospital/Insurance/RemotePage';
 import InsuranceCatalogPage from './pages/Hospital/Insurance/InsuranceCatalogPage';
 import InsuranceReportPage from './pages/Hospital/Insurance/InsuranceReportPage';
 import InsurancePolicyPage from './pages/Hospital/Insurance/InsurancePolicyPage';
+import TransfusionLayout from './pages/Hospital/Transfusion/TransfusionLayout';
+import TransfusionDocsPage from './pages/Hospital/Transfusion/TransfusionDocsPage';
 import InfectionLayout from './pages/Hospital/Infection/InfectionLayout';
 import InfectionDashboardPage from './pages/Hospital/Infection/InfectionDashboardPage';
 import SurveillancePage from './pages/Hospital/Infection/SurveillancePage';
@@ -234,6 +248,7 @@ import InfectionHandHygienePage from './pages/Hospital/Infection/InfectionHandHy
 import TargetedSurveillancePage from './pages/Hospital/Infection/TargetedSurveillancePage';
 import EnvironmentMonitorPage from './pages/Hospital/Infection/EnvironmentMonitorPage';
 import TrainingPage from './pages/Hospital/Infection/TrainingPage';
+import InfectionReportDocsPage from './pages/Hospital/Infection/InfectionReportDocsPage';
 import MedicalRecordsPage from './pages/Hospital/MedicalRecords/MedicalRecordsPage';
 import QualityControlPage from './pages/Hospital/QualityControl/QualityControlPage';
 import OaLayout from './pages/Hospital/Oa/OaLayout';
@@ -650,6 +665,14 @@ const RoutesComponent = () => {
             <Route path="qc" element={<QcPage />} />
             <Route path="query/history" element={<LisHistoryPage />} />
             <Route path="query/statistics" element={<LisStatisticsPage />} />
+            <Route path="lab-reports" element={<LisLabReportsPage />} />
+            <Route path="lab-reports/:docId" element={<DocFormPage />} />
+            <Route path="lab-reports/:docId/new" element={<DocFormPage />} />
+            <Route path="lab-reports/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="lab-qc-docs" element={<LisLabQcDocsPage />} />
+            <Route path="lab-qc-docs/:docId" element={<DocFormPage />} />
+            <Route path="lab-qc-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="lab-qc-docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
           <Route path="pacs" element={<PacsLayout />}>
             <Route index element={<PacsDashboardPage />} />
@@ -657,6 +680,38 @@ const RoutesComponent = () => {
             <Route path="study-list" element={<StudyListPage />} />
             <Route path="viewer" element={<ViewerPage />} />
             <Route path="report" element={<PacsReportPage />} />
+            <Route path="imaging-reports" element={<PacsImagingReportsPage />} />
+            <Route path="imaging-reports/:docId" element={<DocFormPage />} />
+            <Route path="imaging-reports/:docId/new" element={<DocFormPage />} />
+            <Route path="imaging-reports/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="pathology-docs" element={<PacsPathologyDocsPage />} />
+            <Route path="pathology-docs/:docId" element={<DocFormPage />} />
+            <Route path="pathology-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="pathology-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="contrast-docs" element={<PacsContrastDocsPage />} />
+            <Route path="contrast-docs/:docId" element={<DocFormPage />} />
+            <Route path="contrast-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="contrast-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="nuclear-med-docs" element={<PacsNuclearMedDocsPage />} />
+            <Route path="nuclear-med-docs/:docId" element={<DocFormPage />} />
+            <Route path="nuclear-med-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="nuclear-med-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="radiotherapy-docs" element={<PacsRadiotherapyDocsPage />} />
+            <Route path="radiotherapy-docs/:docId" element={<DocFormPage />} />
+            <Route path="radiotherapy-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="radiotherapy-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="endoscopy-docs" element={<PacsEndoscopyDocsPage />} />
+            <Route path="endoscopy-docs/:docId" element={<DocFormPage />} />
+            <Route path="endoscopy-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="endoscopy-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="cssd-docs" element={<PacsCssdDocsPage />} />
+            <Route path="cssd-docs/:docId" element={<DocFormPage />} />
+            <Route path="cssd-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="cssd-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="hbo-docs" element={<PacsHboDocsPage />} />
+            <Route path="hbo-docs/:docId" element={<DocFormPage />} />
+            <Route path="hbo-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="hbo-docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
           <Route path="ris" element={<RisLayout />}>
             <Route index element={<RisDashboardPage />} />
@@ -722,6 +777,10 @@ const RoutesComponent = () => {
             <Route path="outpatient" element={<OutpatientPharmacyPage />} />
             <Route path="inpatient" element={<InpatientPharmacyPage />} />
             <Route path="report" element={<PisReportPage />} />
+            <Route path="pharmacy-docs" element={<PisPharmacyDocsPage />} />
+            <Route path="pharmacy-docs/:docId" element={<DocFormPage />} />
+            <Route path="pharmacy-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="pharmacy-docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
           <Route path="hrp" element={<HrpLayout />}>
             <Route index element={<HrpDashboardPage />} />
@@ -740,6 +799,10 @@ const RoutesComponent = () => {
             <Route path="finance/revenue" element={<HrpRevenuePage />} />
             <Route path="finance/expense" element={<HrpExpensePage />} />
             <Route path="finance/report" element={<HrpFinanceReportPage />} />
+            <Route path="admin-docs" element={<HrpAdminDocsPage />} />
+            <Route path="admin-docs/:docId" element={<DocFormPage />} />
+            <Route path="admin-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="admin-docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
           <Route path="insurance" element={<InsuranceLayout />}>
             <Route index element={<InsuranceDashboardPage />} />
@@ -764,6 +827,18 @@ const RoutesComponent = () => {
             <Route path="targeted" element={<TargetedSurveillancePage />} />
             <Route path="environment" element={<EnvironmentMonitorPage />} />
             <Route path="training" element={<TrainingPage />} />
+            <Route path="report-docs" element={<InfectionReportDocsPage />} />
+            <Route path="report-docs/:docId" element={<DocFormPage />} />
+            <Route path="report-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="report-docs/:docId/:recordId" element={<DocFormPage />} />
+          </Route>
+          <Route path="transfusion" element={<TransfusionLayout />}>
+            <Route index element={<TransfusionDocsPage />} />
+            <Route path="dashboard" element={<TransfusionDocsPage />} />
+            <Route path="transfusion-docs" element={<TransfusionDocsPage />} />
+            <Route path="transfusion-docs/:docId" element={<DocFormPage />} />
+            <Route path="transfusion-docs/:docId/new" element={<DocFormPage />} />
+            <Route path="transfusion-docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
           <Route path="oa" element={<OaLayout />}>
             <Route index element={<OaDashboardPage />} />

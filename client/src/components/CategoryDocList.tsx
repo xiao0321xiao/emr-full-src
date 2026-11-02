@@ -20,6 +20,7 @@ import { getDocHistoryCount } from '@client/src/utils/doc-storage';
 
 interface CategoryDocListProps {
   categories?: string[];
+  docIds?: number[];
   basePath: string;
   title?: string;
   showCategoryTabs?: boolean;
@@ -29,6 +30,7 @@ interface CategoryDocListProps {
 
 export default function CategoryDocList({
   categories,
+  docIds,
   basePath,
   title = '文书列表',
   showCategoryTabs = true,
@@ -40,16 +42,28 @@ export default function CategoryDocList({
   const [searchText, setSearchText] = useState('');
 
   const visibleDocs = useMemo(() => {
+    if (docIds && docIds.length > 0) {
+      return docTemplates.filter((d: DocTemplate) => docIds.includes(d.id));
+    }
     if (!categories || categories.length === 0) return docTemplates;
     return docTemplates.filter((d: DocTemplate) => categories.includes(d.cat));
-  }, [categories]);
+  }, [categories, docIds]);
 
   const visibleCats = useMemo(() => {
+    if (docIds && docIds.length > 0) {
+      return Array.from(
+        new Set(
+          docTemplates
+            .filter((d: DocTemplate) => docIds.includes(d.id))
+            .map((d: DocTemplate) => d.cat)
+        )
+      );
+    }
     if (!categories || categories.length === 0) {
       return Array.from(new Set(docTemplates.map((d: DocTemplate) => d.cat)));
     }
     return categories;
-  }, [categories]);
+  }, [categories, docIds]);
 
   const filteredDocs = visibleDocs.filter((doc: DocTemplate) => {
     const matchCat = activeCat === '全部' || doc.cat === activeCat;

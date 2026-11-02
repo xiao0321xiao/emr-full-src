@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,6 +12,7 @@ import {
   Building2,
   Activity,
   MapPin,
+  Stethoscope,
 } from 'lucide-react';
 import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
@@ -48,11 +49,41 @@ const menuItems: MenuItem[] = [
     icon: <FileText size={18} />,
     path: '/hospital/pacs/report',
   },
+  {
+    key: 'imaging-reports',
+    label: '影像报告文书',
+    icon: <FileText size={18} />,
+    path: '/hospital/pacs/imaging-reports',
+  },
+  {
+    key: 'tech-docs',
+    label: '医技文书',
+    icon: <Stethoscope size={18} />,
+    children: [
+      { key: 'pathology', label: '病理科', path: '/hospital/pacs/pathology-docs' },
+      { key: 'contrast', label: '增强介入', path: '/hospital/pacs/contrast-docs' },
+      { key: 'nuclear-med', label: '核医学', path: '/hospital/pacs/nuclear-med-docs' },
+      { key: 'radiotherapy', label: '放疗科', path: '/hospital/pacs/radiotherapy-docs' },
+      { key: 'endoscopy', label: '内镜中心', path: '/hospital/pacs/endoscopy-docs' },
+      { key: 'cssd', label: '消毒供应', path: '/hospital/pacs/cssd-docs' },
+      { key: 'hbo', label: '高压氧', path: '/hospital/pacs/hbo-docs' },
+    ],
+  },
 ];
 
 export default function PacsLayout() {
   const location = useLocation();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    for (const item of menuItems) {
+      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
+        setExpandedKey(item.key);
+        return;
+      }
+    }
+    setExpandedKey(null);
+  }, [location.pathname]);
 
   const toggle = (key: string) => {
     setExpandedKey((prev) => (prev === key ? null : key));

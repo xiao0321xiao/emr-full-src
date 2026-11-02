@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Building2,
   MapPin,
+  FileText,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -45,6 +46,18 @@ const menuItems: MenuItem[] = [
     label: '质控管理',
     icon: <Activity size={18} />,
     path: '/hospital/lis/qc',
+  },
+  {
+    key: 'lab-reports',
+    label: '检验文书',
+    icon: <FileText size={18} />,
+    path: '/hospital/lis/lab-reports',
+  },
+  {
+    key: 'lab-qc-docs',
+    label: '质管文书',
+    icon: <FileText size={18} />,
+    path: '/hospital/lis/lab-qc-docs',
   },
   {
     key: 'query',

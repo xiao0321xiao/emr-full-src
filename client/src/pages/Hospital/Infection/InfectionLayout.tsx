@@ -17,6 +17,7 @@ import {
   Wind,
   GraduationCap,
   MapPin,
+  FileText,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -37,6 +38,7 @@ const menuItems: MenuItem[] = [
   { key: 'targeted', label: '目标性监测', icon: <Target size={18} />, path: '/hospital/infection/targeted' },
   { key: 'environment', label: '环境监测', icon: <Wind size={18} />, path: '/hospital/infection/environment' },
   { key: 'training', label: '培训考核', icon: <GraduationCap size={18} />, path: '/hospital/infection/training' },
+  { key: 'report-docs', label: '报告卡', icon: <FileText size={18} />, path: '/hospital/infection/report-docs' },
 ];
 
 export default function InfectionLayout() {
