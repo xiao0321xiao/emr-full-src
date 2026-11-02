@@ -51,10 +51,8 @@ const CLAUSES = [
   '本人已知悉过期、未使用的麻精药品以及使用后的废贴、空安瓿等，须交回医疗机构，不得自行处理。',
   '本人已知悉麻精药品仅限本人治疗使用，如将麻精药品转让、赠予、转售或者以其他方式提供给他人使用，涉嫌毒品犯罪，将依法承担严重法律后果。',
   '未成年人开具麻精药品处方，必须取得监护人书面知情同意。',
+  '本人已认真阅读并完全理解以上全部内容，清楚知晓麻精药品院外使用的相关规定、安全风险及法律责任，承诺严格遵守各项要求，自愿承担因违规行为产生的一切后果。',
 ];
-
-const COMMITMENT_TEXT =
-  '本人已认真阅读并完全理解以上全部内容，清楚知晓麻精药品院外使用的相关规定、安全风险及法律责任，承诺严格遵守各项要求，自愿承担因违规行为产生的一切后果。';
 
 export default function ConsentNarcoticsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -199,8 +197,6 @@ export default function ConsentNarcoticsPage() {
              `<div class="clause-item">${i + 1}.${c}</div>`
          ).join('')}
        </div>
-
-       <div class="commitment">${COMMITMENT_TEXT}</div>
 
        <div class="signature-block">
          <div class="signature-row">
@@ -418,7 +414,7 @@ export default function ConsentNarcoticsPage() {
 
             {/* 条款区 */}
             <div
-              className="mb-4"
+              className="mb-6"
               style={{
                 fontSize: '14px',
                 lineHeight: 2,
@@ -431,20 +427,6 @@ export default function ConsentNarcoticsPage() {
                   {i + 1}.{clause}
                 </div>
               ))}
-            </div>
-
-            {/* 承诺段 */}
-            <div
-              className="mb-6"
-              style={{
-                fontSize: '14px',
-                lineHeight: 2,
-                textIndent: '2em',
-                breakInside: 'avoid',
-                pageBreakInside: 'avoid',
-              }}
-            >
-              {COMMITMENT_TEXT}
             </div>
 
             {/* 签名区 */}
