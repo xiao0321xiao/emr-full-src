@@ -6851,6 +6851,32 @@ export class HisService implements OnModuleInit {
       .where(eq(hisExaminationRequests.id, id));
   }
 
+  // 出具检查报告（执行中 → 已出报告）
+  async reportExam(
+    id: string,
+    resultText: string,
+    resultDoctor?: string,
+  ): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisExaminationRequests)
+      .where(eq(hisExaminationRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('检查申请单不存在');
+    const record = existing[0];
+    if (record.status !== 'processing' && record.status !== 'paid') {
+      throw new BadRequestException('只有执行中或已收费的申请单才能出具报告');
+    }
+    await this.db
+      .update(hisExaminationRequests)
+      .set({
+        status: 'resulted',
+        result: resultText,
+        resultDoctor: resultDoctor ?? record.resultDoctor ?? undefined,
+        resultTime: new Date(),
+      })
+      .where(eq(hisExaminationRequests.id, id));
+  }
+
   // ========== 住院医嘱流转扩展 ==========
 
   // 护士核对医嘱（临时医嘱：pending → verified → 可执行；长期医嘱：active 保持，加核对标记）
@@ -6883,15 +6909,15 @@ export class HisService implements OnModuleInit {
       .leftJoin(hisInpatients, eq(hisOrders.inpatientId, hisInpatients.id))
       .where(eq(hisOrders.id, id));
     if (existing.length === 0) throw new NotFoundException('医嘱不存在');
-    const { order: orderRow, ...rest } = existing[0] as any;
-    const order = orderRow || existing[0];
+    const row = existing[0] as any;
+    const order = row.his_orders || row;
+    const inpatient = row.his_inpatients || null;
     if (order.orderCategory !== 'drug') {
       throw new BadRequestException('只有药品类医嘱才能发送药房');
     }
-    if (order.pharmacyStatus && order.pharmacyStatus !== 'none') {
+    if (order.pharmacyStatus && order.pharmacyStatus !== 'none' && order.pharmacyStatus !== 'not_applicable') {
       throw new BadRequestException('该医嘱已在药房流程中');
     }
-    const inpatient = (rest as any).his_inpatients || (rest as any);
     const patientName = inpatient?.patientName ?? order.patientName ?? '';
     await this.db.transaction(async (tx) => {
       await tx

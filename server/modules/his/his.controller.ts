@@ -1477,6 +1477,16 @@ class ExecuteExamDto {
   resultDoctor?: string;
 }
 
+class ReportExamDto {
+  @IsString()
+  resultText!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  resultDoctor?: string;
+}
+
 // ========== 住院医嘱流转 DTO ==========
 
 class VerifyOrderDto {
@@ -3029,6 +3039,16 @@ export class HisController {
     @Body() dto: ExecuteExamDto,
   ): Promise<{ success: boolean }> {
     await this.hisService.executeExam(id, dto.resultDoctor);
+    return { success: true };
+  }
+
+  // 出具检查报告
+  @Post('exam-requests/:id/report')
+  async reportExam(
+    @Param('id') id: string,
+    @Body() dto: ReportExamDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.reportExam(id, dto.resultText, dto.resultDoctor);
     return { success: true };
   }
 }

@@ -10,9 +10,11 @@ import {
   Printer,
   Search,
   X,
-  Save,
+  Send,
+  FlaskConical,
   FileText,
   Image as ImageIcon,
+  Loader2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -35,53 +37,78 @@ import {
 } from '@client/src/components/ui/select';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import {
+  listOrders,
+  createOrder,
+  stopOrder as apiStopOrder,
+  verifyOrder,
+  sendOrderToPharmacy,
+} from '@client/src/api/his';
+import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
-interface LongTermOrder {
-  id: string;
-  content: string;
-  usage: string;
-  dosage: string;
-  frequency: string;
-  doctor: string;
-  doctorSigned: boolean;
-  startDate: string;
-  stopDate: string;
-  status: 'active' | 'stopped';
-  category: string;
-  isRefused: boolean;
-  refuseType: string;
-  refuseReason: string;
-  executionTime: string;
-}
-
-const STORAGE_KEY = 'emr_longterm_orders';
 const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
 const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每日四次', '每6小时一次', '每8小时一次', '每12小时一次', '隔日一次', '每周一次', '必要时'];
 const CATEGORY_OPTIONS = ['护理常规', '饮食', '药物治疗', '检查化验', '手术相关', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
+// 中文类别 → orderCategory 映射
+const CATEGORY_TO_ORDER_CATEGORY: Record<string, CreateHisOrderRequest['orderCategory']> = {
+  '药物治疗': 'drug',
+  '检查化验': 'examination',
+  '护理常规': 'nursing',
+  '饮食': 'diet',
+  '手术相关': 'treatment',
+  '其他': 'monitor',
+};
+
+const ORDER_CATEGORY_TO_CN: Record<string, string> = {
+  drug: '药物治疗',
+  examination: '检查化验',
+  nursing: '护理常规',
+  diet: '饮食',
+  treatment: '手术相关',
+  monitor: '其他',
+};
+
+// 状态 → 中文标签 + badge 样式
+const STATUS_INFO: Record<string, { label: string; className: string }> = {
+  active: { label: '有效中', className: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100' },
+  pending: { label: '待核对', className: 'bg-amber-100 text-amber-700 hover:bg-amber-100' },
+  verified: { label: '已核对', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100' },
+  executed: { label: '已执行', className: 'bg-green-100 text-green-700 hover:bg-green-100' },
+  stopped: { label: '已停止', className: 'bg-slate-200 text-slate-600 hover:bg-slate-200' },
+  cancelled: { label: '已取消', className: 'bg-slate-200 text-slate-600 hover:bg-slate-200' },
+};
+
+// 药房状态 → 中文标签
+const PHARMACY_STATUS_LABELS: Record<string, string> = {
+  none: '无',
+  not_applicable: '无',
+  pending_dispense: '待发药',
+  dispensed: '已发药',
+};
+
+// 获取显示状态：长期医嘱 active 且有护士签名 → 显示为已核对
+function getDisplayStatus(order: HisOrder): string {
+  if (order.orderType === 'long_term' && order.status === 'active' && order.nurseName) {
+    return 'verified';
+  }
+  return order.status;
+}
+
 export default function EmrLongTermOrdersPage() {
-  const [orders, setOrders] = useState<LongTermOrder[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  const [orders, setOrders] = useState<HisOrder[]>([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'stopped'>('all');
   const [showAdd, setShowAdd] = useState(false);
-  const [editingOrder, setEditingOrder] = useState<LongTermOrder | null>(null);
+  const [editingOrder, setEditingOrder] = useState<HisOrder | null>(null);
   const [stopReason, setStopReason] = useState('');
   const [showStop, setShowStop] = useState(false);
   const [stoppingId, setStoppingId] = useState('');
@@ -105,35 +132,32 @@ export default function EmrLongTermOrdersPage() {
     nhsaLimit: 20,
   });
 
-  // 切换患者时加载对应医嘱
-  useEffect(() => {
+  // 加载医嘱列表
+  const loadOrders = async () => {
     if (!patient) {
       setOrders([]);
       return;
     }
+    setLoading(true);
     try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        setOrders(JSON.parse(saved));
-      } else {
-        setOrders([]);
-      }
+      const data = await listOrders({
+        inpatientId: patient.id,
+        orderType: 'long_term',
+      });
+      setOrders(data);
     } catch {
+      toast.error('加载医嘱失败');
       setOrders([]);
+    } finally {
+      setLoading(false);
     }
-  }, [patient]);
+  };
 
-  // 医嘱变化时保存到对应患者的 localStorage
+  // 切换患者时加载对应医嘱
   useEffect(() => {
-    if (!patient) return;
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify(orders));
-    } catch {
-      // ignore
-    }
-  }, [orders, patient]);
+    void loadOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient]);
 
   // 触发混合搜索
   const handleDrugSearchChange = (value: string) => {
@@ -146,7 +170,7 @@ export default function EmrLongTermOrdersPage() {
   const filtered = orders.filter((o) => {
     if (filter === 'active' && o.status !== 'active') return false;
     if (filter === 'stopped' && o.status !== 'stopped') return false;
-    if (search && !o.content.includes(search) && !o.doctor.includes(search)) return false;
+    if (search && !o.content.includes(search) && !(o.doctorName || '').includes(search)) return false;
     return true;
   });
 
@@ -165,65 +189,77 @@ export default function EmrLongTermOrdersPage() {
     setShowDrugDropdown(false);
   };
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
     if (!form.content.trim()) {
       toast.error('请输入医嘱内容');
       return;
     }
-    const newOrder: LongTermOrder = {
-      id: `LT-${Date.now()}`,
-      content: form.content,
-      usage: form.usage,
-      dosage: form.dosage,
-      frequency: form.frequency,
-      doctor: '乐可',
-      doctorSigned: false,
-      startDate: new Date().toISOString().split('T')[0],
-      stopDate: '',
-      status: 'active',
-      category: form.category,
-      isRefused: form.isRefused,
-      refuseType: form.refuseType,
-      refuseReason: form.refuseReason,
-      executionTime: form.executionTime,
-    };
-    setOrders((prev) => [newOrder, ...prev]);
-    setShowAdd(false);
-    setForm({
-      content: '', usage: '口服', dosage: '', frequency: '每日一次',
-      category: '药物治疗', executionTime: '',
-      isRefused: false, refuseType: '', refuseReason: '',
-    });
-    setDrugSearch('');
-    toast.success('长期医嘱已开具');
+    const orderCategory = CATEGORY_TO_ORDER_CATEGORY[form.category] || 'drug';
+    const remarkParts: string[] = [];
+    if (form.executionTime) remarkParts.push(`执行时间：${form.executionTime}`);
+    if (form.isRefused) {
+      remarkParts.push(`患者拒绝${form.refuseType}`);
+      if (form.refuseReason) remarkParts.push(`原因：${form.refuseReason}`);
+    }
+    try {
+      const payload: CreateHisOrderRequest = {
+        inpatientId: patient.id,
+        orderType: 'long_term',
+        orderCategory,
+        content: form.content,
+        dosage: form.dosage || undefined,
+        frequency: form.frequency || undefined,
+        route: form.usage || undefined,
+        doctorName: '乐可',
+        remark: remarkParts.length > 0 ? remarkParts.join('；') : undefined,
+      };
+      await createOrder(payload);
+      toast.success('长期医嘱已开具');
+      setShowAdd(false);
+      setForm({
+        content: '', usage: '口服', dosage: '', frequency: '每日一次',
+        category: '药物治疗', executionTime: '',
+        isRefused: false, refuseType: '', refuseReason: '',
+      });
+      setDrugSearch('');
+      void loadOrders();
+    } catch {
+      toast.error('开具医嘱失败');
+    }
   };
 
-  const handleEdit = (order: LongTermOrder) => {
+  const handleEdit = (order: HisOrder) => {
     setEditingOrder(order);
+    const categoryCn = ORDER_CATEGORY_TO_CN[order.orderCategory] || '其他';
     setForm({
-      content: order.content, usage: order.usage, dosage: order.dosage,
-      frequency: order.frequency, category: order.category,
-      executionTime: order.executionTime,
-      isRefused: order.isRefused, refuseType: order.refuseType,
-      refuseReason: order.refuseReason,
+      content: order.content,
+      usage: order.route || '口服',
+      dosage: order.dosage || '',
+      frequency: order.frequency || '每日一次',
+      category: categoryCn,
+      executionTime: '',
+      isRefused: false,
+      refuseType: '',
+      refuseReason: '',
     });
     setDrugSearch(order.content);
   };
 
   const handleSaveEdit = () => {
     if (!editingOrder || !form.content.trim()) return;
+    // 编辑保持本地模拟，不强制走后端
     setOrders((prev) =>
       prev.map((o) => (o.id === editingOrder.id ? {
         ...o,
         content: form.content,
-        usage: form.usage,
+        route: form.usage,
         dosage: form.dosage,
         frequency: form.frequency,
-        category: form.category,
-        executionTime: form.executionTime,
-        isRefused: form.isRefused,
-        refuseType: form.refuseType,
-        refuseReason: form.refuseReason,
+        orderCategory: CATEGORY_TO_ORDER_CATEGORY[form.category] || o.orderCategory,
       } : o))
     );
     setEditingOrder(null);
@@ -236,27 +272,47 @@ export default function EmrLongTermOrdersPage() {
     setShowStop(true);
   };
 
-  const confirmStop = () => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === stoppingId
-          ? { ...o, status: 'stopped' as const, stopDate: new Date().toISOString().split('T')[0] }
-          : o
-      )
-    );
-    setShowStop(false);
-    toast.success('医嘱已停止');
+  const confirmStop = async () => {
+    try {
+      await apiStopOrder(stoppingId);
+      setShowStop(false);
+      toast.success('医嘱已停止');
+      void loadOrders();
+    } catch {
+      toast.error('停止医嘱失败');
+    }
   };
 
   const handleDelete = (id: string) => {
+    // 保留删除交互（本地移除），不强制后端删除
     setOrders((prev) => prev.filter((o) => o.id !== id));
   };
 
   const handleSign = (id: string) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, doctorSigned: true } : o))
-    );
+    // 签名保持本地模拟
     toast.success('医师已签名');
+  };
+
+  // 发送护士站（核对）
+  const handleVerify = async (id: string) => {
+    try {
+      await verifyOrder(id, '护士');
+      toast.success('医嘱已发送至护士站');
+      void loadOrders();
+    } catch {
+      toast.error('发送失败');
+    }
+  };
+
+  // 发送药房
+  const handleSendPharmacy = async (id: string) => {
+    try {
+      await sendOrderToPharmacy(id);
+      toast.success('已发送至住院药房');
+      void loadOrders();
+    } catch {
+      toast.error('发送药房失败');
+    }
   };
 
   const handlePrint = () => {
@@ -280,20 +336,6 @@ export default function EmrLongTermOrdersPage() {
     }
   };
 
-  const handleSave = () => {
-    if (!patient) {
-      toast.error('请先选择患者');
-      return;
-    }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify(orders));
-      toast.success('长期医嘱已保存');
-    } catch {
-      toast.error('保存失败');
-    }
-  };
-
   return (
     <div className="emr-longterm-page space-y-4 pb-8">
       <div className="flex items-center justify-between gap-4 print:hidden">
@@ -309,9 +351,11 @@ export default function EmrLongTermOrdersPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />保存
-          </Button>
+          {loading && (
+            <div className="flex items-center gap-1 text-sm text-slate-400">
+              <Loader2 className="w-4 h-4 animate-spin" />加载中
+            </div>
+          )}
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
           </Button>
@@ -331,6 +375,7 @@ export default function EmrLongTermOrdersPage() {
           <PatientSelect
             value={patient?.id || ''}
             onChange={(p) => setPatient(p)}
+            patientType="inpatient"
           />
         </div>
       </div>
@@ -426,10 +471,29 @@ export default function EmrLongTermOrdersPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((order, idx) => (
+                    {filtered.map((order, idx) => {
+                      const displayStatus = getDisplayStatus(order);
+                      const statusInfo = STATUS_INFO[displayStatus] || STATUS_INFO.active;
+                      const isStopped = order.status === 'stopped' || order.status === 'cancelled';
+                      const isRefused = (order.remark || '').includes('患者拒绝');
+                      const pharmacyLabel = order.orderCategory === 'drug'
+                        ? PHARMACY_STATUS_LABELS[order.pharmacyStatus || 'not_applicable'] || '无'
+                        : null;
+                      const canSendNurse = order.status === 'active' && !order.nurseName;
+                      const canSendPharmacy =
+                        order.orderCategory === 'drug' &&
+                        displayStatus === 'verified' &&
+                        (order.pharmacyStatus === 'none' || order.pharmacyStatus === 'not_applicable' || !order.pharmacyStatus);
+                      const startDateStr = order.startTime
+                        ? new Date(order.startTime).toLocaleDateString('zh-CN')
+                        : '';
+                      const stopDateStr = order.stopTime
+                        ? new Date(order.stopTime).toLocaleDateString('zh-CN')
+                        : '';
+                      return (
                       <tr
                         key={order.id}
-                        className={`border-t border-slate-100 ${order.status === 'stopped' ? 'bg-slate-50/50 text-slate-500' : ''} ${order.isRefused ? 'bg-red-50/30' : ''}`}
+                        className={`border-t border-slate-100 ${isStopped ? 'bg-slate-50/50 text-slate-500' : ''} ${isRefused ? 'bg-red-50/30' : ''}`}
                       >
                         <td className="py-2 px-3 text-slate-400">{idx + 1}</td>
                         <td className="py-2 px-3">
@@ -437,45 +501,54 @@ export default function EmrLongTermOrdersPage() {
                           {order.dosage && (
                             <div className="text-xs text-slate-500">剂量：{order.dosage}</div>
                           )}
-                          {order.isRefused && (
-                            <Badge variant="destructive" className="mt-1 text-xs">
-                              患者拒绝{order.refuseType}
+                          {order.orderCategory === 'drug' && pharmacyLabel && pharmacyLabel !== '无' && (
+                            <Badge
+                              className={`mt-1 text-xs ${order.pharmacyStatus === 'dispensed' ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-100 text-amber-700 hover:bg-amber-100'}`}
+                            >
+                              药房：{pharmacyLabel}
                             </Badge>
                           )}
-                          {order.isRefused && order.refuseReason && (
-                            <div className="text-xs text-red-500 mt-1">
-                              原因：{order.refuseReason}
-                            </div>
+                          {isRefused && (
+                            <Badge variant="destructive" className="mt-1 text-xs">
+                              患者拒绝
+                            </Badge>
                           )}
                         </td>
-                        <td className="py-2 px-3">{order.usage}</td>
-                        <td className="py-2 px-3">{order.frequency}</td>
-                        <td className="py-2 px-3 text-slate-500">{order.startDate}</td>
-                        <td className="py-2 px-3 text-slate-500">{order.stopDate || '-'}</td>
+                        <td className="py-2 px-3">{order.route || '-'}</td>
+                        <td className="py-2 px-3">{order.frequency || '-'}</td>
+                        <td className="py-2 px-3 text-slate-500">{startDateStr || '-'}</td>
+                        <td className="py-2 px-3 text-slate-500">{stopDateStr || '-'}</td>
                         <td className="py-2 px-3">
-                          {order.doctorSigned ? (
-                            <div className="font-serif italic text-blue-700">{order.doctor}</div>
-                          ) : (
-                            <span className="text-slate-400">{order.doctor}</span>
+                          <span className={order.doctorName ? 'text-slate-700' : 'text-slate-400'}>
+                            {order.doctorName || '-'}
+                          </span>
+                          {order.nurseName && (
+                            <div className="text-xs text-blue-600 mt-0.5">护士：{order.nurseName}</div>
                           )}
                         </td>
                         <td className="py-2 px-3">
-                          {order.status === 'active' ? (
-                            <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">执行中</Badge>
-                          ) : (
-                            <Badge variant="secondary">已停止</Badge>
-                          )}
+                          <Badge className={statusInfo.className}>{statusInfo.label}</Badge>
                         </td>
                         <td className="py-2 px-3 print:hidden">
-                          <div className="flex items-center gap-1">
-                            {order.status === 'active' && !order.doctorSigned && (
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {canSendNurse && (
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => handleSign(order.id)}
+                                onClick={() => handleVerify(order.id)}
                                 className="h-7 text-blue-600 text-xs px-2"
                               >
-                                签名
+                                <Send className="w-3 h-3 mr-1" />发送护士站
+                              </Button>
+                            )}
+                            {canSendPharmacy && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleSendPharmacy(order.id)}
+                                className="h-7 text-emerald-600 text-xs px-2"
+                              >
+                                <FlaskConical className="w-3 h-3 mr-1" />发送药房
                               </Button>
                             )}
                             <Button
@@ -483,6 +556,7 @@ export default function EmrLongTermOrdersPage() {
                               variant="ghost"
                               onClick={() => handleEdit(order)}
                               className="h-7 w-7 p-0"
+                              aria-label="编辑"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </Button>
@@ -492,6 +566,7 @@ export default function EmrLongTermOrdersPage() {
                                 variant="ghost"
                                 onClick={() => handleStop(order.id)}
                                 className="h-7 w-7 p-0 text-amber-600"
+                                aria-label="停止"
                               >
                                 <StopCircle className="w-3.5 h-3.5" />
                               </Button>
@@ -501,13 +576,15 @@ export default function EmrLongTermOrdersPage() {
                               variant="ghost"
                               onClick={() => handleDelete(order.id)}
                               className="h-7 w-7 p-0 text-red-500"
+                              aria-label="删除"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -516,7 +593,7 @@ export default function EmrLongTermOrdersPage() {
         </Card>
 
         {/* 打印时显示医师签名 */}
-        {orders.some((o) => o.doctorSigned) && (
+        {orders.some((o) => !!o.doctorName) && (
           <div className="hidden print:flex justify-end mt-6">
             <div className="text-right">
               <div className="text-sm text-slate-600 mb-1">医师签名：</div>

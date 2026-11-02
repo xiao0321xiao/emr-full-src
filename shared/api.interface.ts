@@ -774,15 +774,17 @@ export interface HisOrder {
   route?: string;
   startTime?: string;
   stopTime?: string;
-  status: 'pending' | 'active' | 'executed' | 'stopped' | 'cancelled';
+  status: 'pending' | 'active' | 'verified' | 'executed' | 'stopped' | 'cancelled';
   orderUrgency?: 'normal' | 'stat';
   billingStatus?: 'unbilled' | 'billed';
+  pharmacyStatus?: 'none' | 'not_applicable' | 'pending_dispense' | 'dispensed';
   price?: number;
   doctorName?: string;
   nurseName?: string;
   executedAt?: string;
   remark?: string;
   patientName?: string;
+  department?: string;
   bedNo?: string;
 }
 

@@ -265,6 +265,30 @@ export async function stopOrder(id: string): Promise<void> {
   await axiosForBackend.post(`/api/his/orders/${id}/stop`, {});
 }
 
+export async function verifyOrder(id: string, nurseName: string): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName });
+}
+
+export async function sendOrderToPharmacy(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.post(`/api/his/orders/${id}/send-to-pharmacy`);
+  return res.data;
+}
+
+export async function dispenseOrder(id: string, pharmacistName?: string): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/dispense`, { pharmacistName });
+}
+
+export async function listPharmacyOrders(params?: {
+  pharmacyStatus?: string;
+  ward?: string;
+  patientName?: string;
+}): Promise<HisOrder[]> {
+  const res = await axiosForBackend.get('/api/his/orders', {
+    params: { ...params, orderType: 'medication' },
+  });
+  return res.data;
+}
+
 export async function listProgressNotes(inpatientId: string): Promise<HisProgressNote[]> {
   const res = await axiosForBackend.get('/api/his/progress-notes', { params: { inpatientId } });
   return res.data;
@@ -1053,6 +1077,18 @@ export async function executeExam(
   resultDoctor?: string,
 ): Promise<HisExamRequest> {
   const res = await axiosForBackend.post(`/api/his/exam-requests/${id}/execute`, { resultDoctor });
+  return res.data;
+}
+
+export async function reportExam(
+  id: string,
+  resultText: string,
+  resultDoctor?: string,
+): Promise<HisExamRequest> {
+  const res = await axiosForBackend.post(`/api/his/exam-requests/${id}/report`, {
+    resultText,
+    resultDoctor,
+  });
   return res.data;
 }
 
