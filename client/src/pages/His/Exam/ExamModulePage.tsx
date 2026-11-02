@@ -541,9 +541,9 @@ export default function ExamModulePage({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">{departmentName}系统</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">{departmentName}系统</h1>
           <p className="text-sm text-slate-500 mt-1">
             {requestType === 'radiology' ? '放射影像检查申请与报告管理' : '检验申请与结果报告管理'}
           </p>
@@ -557,7 +557,7 @@ export default function ExamModulePage({
       {/* 患者搜索筛选 */}
       <Card className="mb-0">
         <CardContent className="p-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input

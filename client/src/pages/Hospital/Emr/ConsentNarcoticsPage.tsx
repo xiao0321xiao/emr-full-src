@@ -136,7 +136,10 @@ export default function ConsentNarcoticsPage() {
   const handlePrint = () => {
     const title = '麻醉药品和精神药品院外使用知情同意书';
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     const signParts = splitDate(form.signDate);
     printWindow.document.write(`
       <!DOCTYPE html>

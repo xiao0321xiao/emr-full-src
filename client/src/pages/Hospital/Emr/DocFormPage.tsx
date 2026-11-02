@@ -327,7 +327,10 @@ export default function DocFormPage() {
     if (!printRef.current || !record) return;
     const title = template.name;
     const win = window.open('', '_blank');
-    if (!win) return;
+    if (!win) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
 
     const dateField = template.fields.find((f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime');
     const dateVal = dateField ? record.formData[dateField.key] : '';

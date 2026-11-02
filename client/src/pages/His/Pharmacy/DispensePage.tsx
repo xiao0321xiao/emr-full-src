@@ -576,16 +576,16 @@ export default function DispensePage() {
   return (
     <div className="space-y-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">处方发药</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">处方发药</h1>
           <p className="text-sm text-slate-500 mt-1">
             处理待发药处方，查看发药历史记录
           </p>
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors w-full md:w-auto"
           data-ai-section-type="button"
         >
           {showForm ? (

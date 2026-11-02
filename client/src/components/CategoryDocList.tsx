@@ -133,7 +133,7 @@ export default function CategoryDocList({
       <div className="flex-1 flex flex-col min-w-0">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           {(!showCategoryTabs || visibleCats.length <= 1) && (
-            <h2 className="text-base font-semibold text-slate-80 flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
               <FileText size={18} className="text-blue-600" />
               {title}
               <Badge variant="secondary" className="text-xs font-normal">

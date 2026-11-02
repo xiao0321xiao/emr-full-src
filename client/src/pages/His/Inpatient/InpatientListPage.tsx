@@ -480,12 +480,12 @@ export default function InpatientListPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">在院患者</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">在院患者</h1>
            <p className="text-sm text-slate-500 mt-1">查看所有住院患者信息，共 {totalCount} 人</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {selectedIds.size > 0 && (
             <Button variant="destructive" onClick={handleBatchDeleteClick}>
               <Trash2 className="w-4 h-4 mr-2" />
@@ -518,7 +518,7 @@ export default function InpatientListPage() {
                 />
               </div>
             </div>
-            <div className="w-48">
+            <div className="w-full md:w-48">
               <label className="text-sm text-slate-600 mb-1 block">科室</label>
               <DepartmentSelect
                 value={deptId}
@@ -527,7 +527,7 @@ export default function InpatientListPage() {
                 placeholder="全部科室"
               />
             </div>
-            <div className="w-40">
+            <div className="w-full md:w-40">
               <label className="text-sm text-slate-600 mb-1 block">状态</label>
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger>
