@@ -26,6 +26,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_selfpay_data';
@@ -63,6 +64,8 @@ const DEFAULT_ITEMS: SelfPayItem[] = [
 ];
 
 export default function ConsentSelfPayPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
   const initialState: SelfPayData = {
     selectedPatientId: '',
     patientName: '',
@@ -202,7 +205,7 @@ export default function ConsentSelfPayPage() {
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
+              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
            </div>
          </div>
          <div class="print-title">自费项目知情同意书</div>
@@ -325,7 +328,7 @@ export default function ConsentSelfPayPage() {
              />
              <div>
                 <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                  奶龙国第一人民医院
+                  {hospitalName}
                 </div>
               </div>
             </div>
