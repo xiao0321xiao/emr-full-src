@@ -1611,11 +1611,11 @@ const ClinicRecordPage = () => {
        }
        .signature-item {
          display: grid;
-         grid-template-columns: 72px 48px 100px;
+         grid-template-columns: 72px 48px 80px;
          gap: 0 4px;
          align-items: center;
-         height: 36px;
-         width: 224px;
+         height: 28px;
+         width: 204px;
          flex-shrink: 0;
          box-sizing: border-box;
          position: relative;
@@ -1626,8 +1626,8 @@ const ClinicRecordPage = () => {
         color: #1a202c;
         white-space: nowrap;
         text-align: right;
-        height: 36px;
-        line-height: 36px;
+        height: 28px;
+        line-height: 28px;
         flex-shrink: 0;
         position: relative;
         z-index: 1;
@@ -1638,8 +1638,8 @@ const ClinicRecordPage = () => {
         font-weight: 600;
         white-space: nowrap;
         text-align: center;
-        height: 36px;
-        line-height: 36px;
+        height: 28px;
+        line-height: 28px;
         flex-shrink: 0;
         position: relative;
         z-index: 1;
@@ -1647,8 +1647,8 @@ const ClinicRecordPage = () => {
       }
       .sig-name-wrap {
         position: relative;
-        height: 36px;
-        line-height: 36px;
+        height: 28px;
+        line-height: 28px;
         text-align: center;
         z-index: 2;
       }
@@ -1656,7 +1656,7 @@ const ClinicRecordPage = () => {
          display: flex;
          align-items: center;
          justify-content: flex-start;
-         height: 36px;
+         height: 28px;
          overflow: hidden;
          position: relative;
          z-index: 1;
@@ -1664,7 +1664,7 @@ const ClinicRecordPage = () => {
        .signature-img {
          display: block;
          max-width: 100%;
-         height: 28px;
+         height: 20px;
          width: auto;
          object-fit: contain;
          vertical-align: middle;
@@ -1672,7 +1672,7 @@ const ClinicRecordPage = () => {
          filter: none;
        }
      .signature-blank {
-       height: 36px;
+       height: 28px;
        border-bottom: 1px solid #2d3748;
        position: relative;
        z-index: 1;
@@ -2409,7 +2409,7 @@ const ClinicRecordPage = () => {
           {/* 底部说明 */}
           <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
             <p>
-              本病历由「模拟门诊」生成。
+              本病历由「LEKE门诊」生成。
               <Link
                 to="/clinic"
                  className="text-black hover:underline ml-1"
@@ -2487,8 +2487,8 @@ const ClinicRecordPage = () => {
                            display: 'flex',
                            alignItems: 'center',
                            gap: '4px',
-                            height: '40px',
-                            minWidth: '180px',
+                            height: '32px',
+                            minWidth: '160px',
                             flexShrink: 0,
                          }}
                        >
@@ -2519,8 +2519,8 @@ const ClinicRecordPage = () => {
                                  display: 'flex',
                                  alignItems: 'center',
                                  justifyContent: 'center',
-                                 height: '32px',
-                                 minWidth: '80px',
+                                 height: '24px',
+                                 minWidth: '64px',
                                  flexShrink: 0,
                                  padding: '0',
                                  overflow: 'visible',
@@ -2531,10 +2531,10 @@ const ClinicRecordPage = () => {
                                  alt={`${name} 签名`}
                                  style={{
                                    display: 'block',
-                                   maxWidth: '140px',
-                                   maxHeight: '30px',
+                                   maxWidth: '100px',
+                                   maxHeight: '22px',
                                     width: 'auto',
-                                    height: '30px',
+                                    height: '22px',
                                     objectFit: 'contain',
                                    backgroundColor: 'transparent',
                                    transform: 'none',

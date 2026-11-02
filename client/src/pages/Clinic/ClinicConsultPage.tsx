@@ -6216,7 +6216,7 @@ const ClinicConsultPage = () => {
                       >
                         {visibleRows.map((row, rowIdx) => (
                           <div
-                            key={startIndex + rowIdx}
+                            key={`row-${startIndex + rowIdx}-${row.scales[0]?.key || 'empty'}`}
                             className="flex flex-wrap gap-1.5"
                             style={{ height: ROW_HEIGHT - ROW_GAP }}
                           >
@@ -6752,11 +6752,11 @@ const ClinicConsultPage = () => {
                     />
                   </div>
                    {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                     <div style={{ minHeight: '28px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
                        <Image
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
                          alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
+                         style={{ maxWidth: '100%', maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
                    )}

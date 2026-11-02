@@ -923,19 +923,19 @@ function buildPrintHtml(
         }
        .signatures-grid {
            display: grid;
-           grid-template-columns: repeat(3, 200px);
+           grid-template-columns: repeat(3, 180px);
            gap: 2px 10px;
            align-items: center;
            justify-content: end;
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 78px 52px 62px;
+           grid-template-columns: 72px 48px 56px;
            gap: 0 4px;
            align-items: center;
-           height: 36px;
+           height: 28px;
            line-height: 1;
-           width: 200px;
+           width: 180px;
            position: relative;
            z-index: 2;
          }
@@ -943,8 +943,8 @@ function buildPrintHtml(
           font-size: 10.5pt;
           color: #1a202c;
           text-align: right;
-          height: 36px;
-          line-height: 36px;
+          height: 28px;
+          line-height: 28px;
           white-space: nowrap;
           overflow: visible;
         }
@@ -953,8 +953,8 @@ function buildPrintHtml(
           color: #1a202c;
           font-weight: 600;
           text-align: center;
-          height: 36px;
-          line-height: 36px;
+          height: 28px;
+          line-height: 28px;
           position: relative;
           z-index: 1;
         }
@@ -962,11 +962,11 @@ function buildPrintHtml(
           display: flex;
           align-items: center;
           justify-content: flex-start;
-          height: 36px;
+          height: 28px;
           overflow: hidden;
         }
         .signature-img {
-          height: 28px;
+          height: 20px;
           width: auto;
           max-width: 100%;
           object-fit: contain;
@@ -977,7 +977,7 @@ function buildPrintHtml(
         .signature-blank {
           display: inline-block;
           width: 100%;
-          height: 36px;
+          height: 28px;
           border-bottom: 1px solid #2d3748;
           position: relative;
           z-index: 1;

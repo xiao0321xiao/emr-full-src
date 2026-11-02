@@ -229,33 +229,69 @@ const ClinicListPage = () => {
       // 合并手动上传记录（去重）
       const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
       const allLocal = [...uploadedOnly, ...localOnly];
-      allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      // 本地记录按ID去重（防止上传记录与本地记录ID冲突）
+      const localSeen = new Set<string>();
+      const dedupedLocal = allLocal.filter((r) => {
+        if (localSeen.has(r.id)) return false;
+        localSeen.add(r.id);
+        return true;
+      });
+      dedupedLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-      const merged: MergedRecord[] = [...allLocal, ...result.items];
+      // 合并时按ID全局去重，防止服务端记录与本地记录ID重复
+      const mergedSeen = new Set<string>();
+      const merged: MergedRecord[] = [];
+      for (const r of dedupedLocal) {
+        if (!mergedSeen.has(r.id)) {
+          mergedSeen.add(r.id);
+          merged.push(r);
+        }
+      }
+      for (const r of result.items) {
+        if (!mergedSeen.has(r.id)) {
+          mergedSeen.add(r.id);
+          merged.push(r);
+        }
+      }
       setRecords(merged);
-      setTotal(result.total + allLocal.length);
+      setTotal(result.total + dedupedLocal.length);
     } catch (err: unknown) {
-      logger.error('加载我的病历失败', err);
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
+        logger.warn('加载我的病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
         // 未登录也展示本地+上传记录
         const allLocal = [...uploadedRecords, ...localMerged];
-        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(allLocal);
-        setTotal(allLocal.length);
+        // 按ID去重，避免上传记录与本地记录ID冲突
+        const seen = new Set<string>();
+        const deduped = allLocal.filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
+        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(deduped);
+        setTotal(deduped.length);
       } else {
+        logger.error('加载我的病历失败', err);
         // 其他错误：仍展示本地+上传记录
         const allLocal = [...uploadedRecords, ...localMerged];
-        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(allLocal);
-        setTotal(allLocal.length);
-          setError(
-            axiosErr.response?.data?.error?.message ||
-              '当前为离线数据（云端加载失败）',
-          );
+        // 按ID去重，避免上传记录与本地记录ID冲突
+        const seen = new Set<string>();
+        const deduped = allLocal.filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
+        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(deduped);
+        setTotal(deduped.length);
+        setError(
+          axiosErr.response?.data?.error?.message ||
+            '当前为离线数据（云端加载失败）',
+        );
       }
     } finally {
       setLoading(false);
@@ -1378,7 +1414,7 @@ const ClinicListPage = () => {
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
               <Plus className="w-4 h-4" />
-              去模拟门诊体验一下
+              去LEKE门诊体验一下
             </Link>
           </div>
         )}

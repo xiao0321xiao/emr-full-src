@@ -49,14 +49,14 @@ const modules: ModuleCard[] = [
   },
   {
     key: 'clinic',
-    title: '模拟问诊',
-    subtitle: '门诊诊疗模拟',
-    description: '模拟门诊医生接诊、病历书写、处方开具、治疗方案制定',
+    title: 'LEKE门诊',
+    subtitle: '门诊诊疗·病历书写',
+    description: 'LEKE门诊医生接诊、病历书写、处方开具、治疗方案制定',
     icon: <Stethoscope className="w-8 h-8" />,
     color: 'text-emerald-600',
     bgColor: 'bg-emerald-50',
     path: '/clinic',
-    badge: '教学模拟',
+    badge: 'LEKE',
   },
   {
     key: 'outpatient',
