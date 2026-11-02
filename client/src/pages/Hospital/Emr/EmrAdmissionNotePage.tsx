@@ -280,8 +280,8 @@ export default function EmrAdmissionNotePage() {
                       position: 'absolute',
                       right: '-20px',
                       bottom: '-30px',
-                      width: '42mm',
-                      height: '42mm',
+                      width: '50mm',
+                      height: '50mm',
                       zIndex: 0,
                       pointerEvents: 'none',
                       opacity: 0.85,
@@ -475,8 +475,8 @@ export default function EmrAdmissionNotePage() {
             position: absolute !important;
             right: -30px !important;
             bottom: -40px !important;
-            width: 42mm !important;
-            height: 42mm !important;
+            width: 50mm !important;
+            height: 50mm !important;
             z-index: 0 !important;
             pointer-events: none !important;
             opacity: 1 !important;

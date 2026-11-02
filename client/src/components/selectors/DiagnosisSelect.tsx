@@ -427,37 +427,6 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                           <div className="text-sm font-medium text-slate-800 truncate">
                             {item.name}
                           </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            {dualCodeDisplay ? (
-                              <>
-                                {item.icdType === 'ICD-10' ? (
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                                    ICD-10 {item.code}
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-slate-200 text-slate-500">
-                                    ICD-10 {lookupIcd10ByName(item.name) || '—'}
-                                  </Badge>
-                                )}
-                                {item.icdType === 'ICD-11' ? (
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                                    ICD-11 {item.code}
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-slate-200 text-slate-500">
-                                    ICD-11 {lookupIcd11ByName(item.name) || '—'}
-                                  </Badge>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                                  {item.code}
-                                </Badge>
-                                <span className="text-slate-400">{item.icdType}</span>
-                              </>
-                            )}
-                          </div>
                         </div>
                       </div>
                     </div>

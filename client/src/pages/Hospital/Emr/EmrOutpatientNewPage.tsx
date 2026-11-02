@@ -432,7 +432,7 @@ export default function EmrOutpatientNewPage() {
                       src={hospitalSeal}
                       alt="医院公章"
                       className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ width: '36mm', height: '36mm', opacity: 1 }}
+                      style={{ width: '50mm', height: '50mm', opacity: 1 }}
                     />
                   )}
                   <div className="relative z-10">

@@ -15,12 +15,10 @@ import type {
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
   ClinicAssessmentResult,
+  ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
-import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
-import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
-import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
@@ -49,26 +47,6 @@ const getDiseaseName = (item: {
   episodeType?: string;
 }): string => {
   const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-  let icd10 = item.icd10;
-  if (!icd10) {
-    icd10 = getDiagnosisIcd10(item.diseaseKey);
-  }
-  if (!icd10) {
-    const fallback = lookupFallbackIcd(item.customName || item.displayName || getDiagnosisDisplayName(item.diseaseKey));
-    if (fallback) icd10 = fallback;
-  }
-  let icd11: string | undefined;
-  if (item.diseaseKey?.startsWith('icd11:')) {
-    icd11 = item.subtype || item.diseaseKey.slice(6);
-  } else {
-    icd11 = getDiagnosisIcd11(item.diseaseKey) || getGeneralDiagnosis(item.diseaseKey)?.icd11;
-  }
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
-  if (parts.length > 0) {
-    return `${base}（${parts.join('；')}）`;
-  }
   return base;
 };
 
@@ -437,6 +415,25 @@ function buildPrintHtml(
   const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
   const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
+
+  // 辅助检查-专科检查
+  const auxSpecialtyExamItems = (record as { auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[] }).auxiliaryExamSpecialtyExams ?? [];
+  const auxSpecialtyExamHtml = auxSpecialtyExamItems.length > 0
+    ? `<div class="neuro-section">专科检查：</div>
+      <div class="neuro-list">${
+        auxSpecialtyExamItems
+          .filter((e) => e.name)
+          .map((item) => {
+            const subFields: string[] = [];
+            if (item.examSite) subFields.push(`部位：${item.examSite}`);
+            if (item.examPurpose) subFields.push(`目的：${item.examPurpose}`);
+            if (item.clinicalDiagnosis) subFields.push(`诊断：${item.clinicalDiagnosis}`);
+            const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
+            return `<div class="neuro-item"><div>${item.name}：${item.result || '待查'}${subInfo}</div></div>`;
+          })
+          .join('')
+      }</div>`
+    : '';
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
@@ -607,10 +604,17 @@ function buildPrintHtml(
     .filter((e) => e.name);
   const specialtyExamHtml = specialtyExamItems.length > 0
     ? specialtyExamItems
-      .map((item) => `
+      .map((item) => {
+        const subFields: string[] = [];
+        if ((item as { examSite?: string }).examSite) subFields.push(`部位：${(item as { examSite?: string }).examSite}`);
+        if ((item as { examPurpose?: string }).examPurpose) subFields.push(`目的：${(item as { examPurpose?: string }).examPurpose}`);
+        if ((item as { clinicalDiagnosis?: string }).clinicalDiagnosis) subFields.push(`诊断：${(item as { clinicalDiagnosis?: string }).clinicalDiagnosis}`);
+        const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
+        return `
         <div class="neuro-item">
-          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
-        </div>`)
+          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}${subInfo}</div>
+        </div>`;
+      })
       .join('')
     : '';
 
@@ -1031,7 +1035,18 @@ function buildPrintHtml(
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintText || '', true)}
+   ${(() => {
+     const hasAuxText = !!auxExamPrintText;
+     const hasAuxSpecialty = auxSpecialtyExamItems.length > 0;
+     if (!hasAuxText && !hasAuxSpecialty) return '';
+     return `<div class="section">
+       <div class="section-label">辅 助 检 查：</div>
+       <div class="section-body indent-text">
+         ${hasAuxText ? `<div class="whitespace-pre-wrap">${auxExamPrintText}</div>` : ''}
+         ${hasAuxSpecialty ? auxSpecialtyExamHtml : ''}
+       </div>
+     </div>`;
+   })()}
    ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}

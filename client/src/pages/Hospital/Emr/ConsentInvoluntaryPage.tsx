@@ -35,7 +35,6 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -116,7 +115,6 @@ export default function ConsentInvoluntaryPage() {
   const [doctorName, setDoctorName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [noticeDate, setNoticeDate] = useState('');
-  const [showSeal, setShowSeal] = useState(true);
 
   const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
@@ -254,8 +252,7 @@ export default function ConsentInvoluntaryPage() {
         .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 44px; position: relative; display: block; overflow: visible; }
         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
-         .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
-         .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 18mm 0; break-inside: avoid; page-break-inside: avoid; }
+         .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 10px 0; break-inside: avoid; page-break-inside: avoid; }
         .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
          <div class="print-header">
@@ -305,9 +302,7 @@ export default function ConsentInvoluntaryPage() {
          </div>
          <div style="margin-top:24px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
             <div class="seal-date-wrap">
-              ${showSeal ? `<img src="${new URL(hospitalSeal, window.location.href).href}" class="seal-stamp" alt="医院公章" />` : ''}
               <div class="seal-date-text">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
-               <div class="seal-date-text" style="font-size:12px;color:#666;margin-top:4px;">（医院盖章处）</div>
             </div>
          </div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
@@ -370,18 +365,6 @@ export default function ConsentInvoluntaryPage() {
            <div className="flex items-center gap-2">
              <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
                 打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-             </div>
-             {/* 盖章开关（显眼位置） */}
-             <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-200 rounded-md mr-1">
-               <Label htmlFor="consent-stamp-toggle" className="text-sm font-medium text-red-700 cursor-pointer select-none whitespace-nowrap">
-                 加盖院章
-               </Label>
-               <Switch
-                 id="consent-stamp-toggle"
-                 checked={showSeal}
-                 onCheckedChange={setShowSeal}
-                 aria-label="加盖院章"
-               />
              </div>
              <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />打印</Button>
              <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" />导出图片</Button>
@@ -689,18 +672,8 @@ export default function ConsentInvoluntaryPage() {
                       className="text-right mt-2 flex items-end justify-end"
                       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                     >
-                          <div className="relative inline-block text-center px-4 py-[18mm]" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                         {/* 公章：42mm，水平垂直居中于日期文字中央 */}
-                         {showSeal && (
-                           <Image
-                             src={hospitalSeal}
-                             alt="医院公章"
-                             className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                             style={{ width: '42mm', height: '42mm', opacity: 1 }}
-                           />
-                         )}
+                          <div className="relative inline-block text-center px-4 py-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                         <div className="relative z-10 text-sm text-slate-600">{noticeDate}</div>
-                        <div className="relative z-10 text-xs text-slate-500 mt-1">（医院盖章处）</div>
                       </div>
                     </div>
                </div>

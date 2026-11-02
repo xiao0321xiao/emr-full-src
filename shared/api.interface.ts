@@ -396,6 +396,9 @@ export interface ClinicSpecialtyExamItem {
   category: string;
   name: string;
   result: string;
+  examSite?: string;
+  examPurpose?: string;
+  clinicalDiagnosis?: string;
 }
 
 export interface ClinicPhysicalExam {
@@ -493,6 +496,7 @@ export interface ClinicRecord {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
@@ -529,6 +533,7 @@ export interface CreateClinicRecordRequest {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
@@ -561,6 +566,7 @@ export interface UpdateClinicRecordRequest {
   familyHistory?: string;
   physicalExam?: ClinicPhysicalExam;
   auxiliaryExam?: string;
+  auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses?: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan?: ClinicTreatmentItem[];

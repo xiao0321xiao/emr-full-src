@@ -134,7 +134,7 @@ function formatDiagnosisString(items: DiagnosisOption[]): string {
   if (!items || items.length === 0) return '';
   const merged = mergeDiagnosisSubcategories(items);
   return merged
-    .map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}${item.code ? `（${item.code}）` : ''}`)
+    .map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`)
     .join('\n');
 }
 
@@ -569,15 +569,10 @@ export default function ConsentSpecialPage() {
                       };
                     });
                   }}
-                  renderItem={(item: DiagnosisOption, selected: boolean) => (
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium text-slate-800 truncate">
-                        {item.name}
-                      </span>
-                      <span className="text-xs text-slate-500 font-mono">
-                        ICD-10：{item.code || '—'}  ICD-11：{lookupIcd11ByName(item.name) || '—'}
-                      </span>
-                    </div>
+                  renderItem={(item: DiagnosisOption, _selected: boolean) => (
+                    <span className="text-sm font-medium text-slate-800 truncate">
+                      {item.name}
+                    </span>
                   )}
                 />
               </div>

@@ -689,68 +689,29 @@ export function lookupIcd10ByName(name: string): string | undefined {
 }
 
 /**
- * 格式化诊断名称 + 双码显示
- * 格式：诊断名（ICD-10：xxx；ICD-11：yyy）
- * 缺失的编码位置显示 "—"
+ * 格式化诊断名称显示
+ * 仅返回疾病名本身，不附带 ICD 编码后缀
+ * （编码字段保留在数据中，搜索仍可按编码匹配，仅显示时不拼接）
  */
 export function formatDiagnosisDualCode(
   name: string,
-  icd10?: string,
-  icd11?: string,
+  _icd10?: string,
+  _icd11?: string,
 ): string {
   if (!name) return '';
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
-  if (parts.length === 0) return name;
-  return `${name}（${parts.join('；')}）`;
+  return name;
 }
 
 /**
- * 将纯文本诊断信息（来自 HIS 等系统）补充双码显示
- * 支持格式："疾病名"、"疾病名（ICD-10 A00.0）"、"疾病名（ICD-11 1A00）"等
- * 返回增强后的文本，尽量保留原有格式并补充缺失的编码
+ * 纯文本诊断信息标准化
+ * 去除可能存在的 ICD 编码后缀，仅返回疾病名本身
+ * （编码字段保留在数据中，搜索仍可按编码匹配，仅显示时不拼接）
  */
 export function enrichDiagnosisText(text: string): string {
   if (!text || !text.trim()) return text;
   const trimmed = text.trim();
 
-  // 尝试解析已有 ICD 编码和疾病名
-  // 匹配格式：名称（ICD-10 xxx）或 名称(ICD-11 yyy) 等
-  const icd10Match = trimmed.match(/^(.+?)[（(](?:ICD-10|ICD10)\s*([^）)]+)[）)]$/i);
-  const icd11Match = trimmed.match(/^(.+?)[（(](?:ICD-11|ICD11)\s*([^）)]+)[）)]$/i);
-
-  if (icd10Match) {
-    // 已有 ICD-10，补充 ICD-11
-    const name = icd10Match[1].trim();
-    const icd10Code = icd10Match[2].trim();
-    const icd11Code = lookupIcd11ByName(name);
-    if (icd11Code) {
-      return `${name}（ICD-10：${icd10Code}；ICD-11：${icd11Code}）`;
-    }
-    return `${name}（ICD-10：${icd10Code}）`;
-  }
-
-  if (icd11Match) {
-    // 已有 ICD-11，补充 ICD-10（ICD-10 为懒加载，可能拿不到）
-    const name = icd11Match[1].trim();
-    const icd11Code = icd11Match[2].trim();
-    const icd10Code = lookupIcd10ByName(name);
-    if (icd10Code) {
-      return `${name}（ICD-10：${icd10Code}；ICD-11：${icd11Code}）`;
-    }
-    return `${name}（ICD-11：${icd11Code}）`;
-  }
-
-  // 纯名称，尝试查找双码
-  const icd11Code = lookupIcd11ByName(trimmed);
-  const icd10Code = lookupIcd10ByName(trimmed);
-  if (icd10Code || icd11Code) {
-    const parts: string[] = [];
-    if (icd10Code) parts.push(`ICD-10：${icd10Code}`);
-    if (icd11Code) parts.push(`ICD-11：${icd11Code}`);
-    if (parts.length > 0) return `${trimmed}（${parts.join('；')}）`;
-  }
-
-  return trimmed;
+  // 去掉可能附带的 ICD 编码后缀
+  const cleaned = trimmed.replace(/[（(]ICD-1[01][^）)]*[）)]/g, '').trim();
+  return cleaned || trimmed;
 }

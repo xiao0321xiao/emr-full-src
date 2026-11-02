@@ -4,7 +4,7 @@ import { searchIcd, loadIcd10, getIcd10Entries, getIcd11Entries, type IcdEntry }
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
-// 选中后自动拼接到下方 textarea，格式为："1. 疾病名（ICD-10 A00.0）"
+// 选中后自动拼接到下方 textarea，格式为："1. 疾病名"（仅显示名称，编码用于搜索匹配）
 interface IcdSearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -120,12 +120,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return Array.from(map.values()).slice(0, 20);
   }, [results, icdVersion]);
 
-  // 生成带双码的显示文本
-  const formatDualCodeDisplay = (name: string, icd10?: string, icd11?: string): string => {
-    const parts: string[] = [];
-    if (icd10) parts.push(`ICD-10：${icd10}`);
-    if (icd11) parts.push(`ICD-11：${icd11}`);
-    if (parts.length > 0) return `${name}（${parts.join('；')}）`;
+  // 生成诊断显示文本（仅疾病名，不带 ICD 编码后缀）
+  const formatDualCodeDisplay = (name: string, _icd10?: string, _icd11?: string): string => {
     return name;
   };
 
@@ -166,8 +162,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     onChange(formatDiagnosisText(newItems, enableNumbering));
   };
 
-  // 选中诊断条目：拼接到列表末尾，自动续号（带双码显示）
-  // 输出格式："N. 疾病名（ICD-10：xxx；ICD-11：yyy）"
+  // 选中诊断条目：拼接到列表末尾，自动续号（仅疾病名，不带 ICD 编码后缀）
+  // 输出格式："N. 疾病名"
   // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
   const handleSelect = (group: GroupedDiagnosis) => {
     const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);

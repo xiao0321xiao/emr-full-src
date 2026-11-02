@@ -868,13 +868,7 @@ export default function SurgeryRecordPage() {
           createText={(kw) => `新增自定义诊断：${kw}`}
           onSearch={handlePreDiagnosisSearch}
           renderItem={(item) => (
-            <div className="flex flex-col gap-0.5">
-              <div className="text-sm font-medium">{item.name}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-3">
-                <span>ICD-10：<span className="font-mono">{item.icd10Code || '—'}</span></span>
-                <span>ICD-11：<span className="font-mono">{item.icd11Code || '—'}</span></span>
-              </div>
-            </div>
+            <div className="text-sm font-medium">{item.name}</div>
           )}
         />
       </div>
@@ -914,13 +908,7 @@ export default function SurgeryRecordPage() {
           createText={(kw) => `新增自定义诊断：${kw}`}
           onSearch={handlePostDiagnosisSearch}
           renderItem={(item) => (
-            <div className="flex flex-col gap-0.5">
-              <div className="text-sm font-medium">{item.name}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-3">
-                <span>ICD-10：<span className="font-mono">{item.icd10Code || '—'}</span></span>
-                <span>ICD-11：<span className="font-mono">{item.icd11Code || '—'}</span></span>
-              </div>
-            </div>
+            <div className="text-sm font-medium">{item.name}</div>
           )}
         />
         <p className="text-xs text-slate-400 mt-1">搜索后点击选择，输入自定义诊断名回车新增</p>
