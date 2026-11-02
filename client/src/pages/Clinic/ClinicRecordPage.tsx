@@ -244,6 +244,7 @@ const ClinicRecordPage = () => {
             ...localRecord,
             physicalExam: specMigrated.physicalExam,
             auxiliaryExam: specMigrated.auxiliaryExam,
+            auxiliaryExamSpecialtyExams: specMigrated.auxiliaryExamSpecialtyExams,
           };
           saveRecord(migratedRecord);
           setRecord(migratedRecord);

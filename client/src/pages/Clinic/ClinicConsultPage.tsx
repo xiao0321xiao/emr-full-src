@@ -113,8 +113,9 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser } from '@client/src/api/his';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
@@ -962,13 +963,16 @@ const ClinicConsultPage = () => {
                   general: serverRecord.physicalExam?.general ?? '',
                   notes: serverRecord.physicalExam?.notes ?? '',
                   customSpecialtyExams: Array.isArray((serverRecord.physicalExam as { customSpecialtyExams?: unknown })?.customSpecialtyExams)
-                    ? ((serverRecord.physicalExam as { customSpecialtyExams: { id?: string; category?: string; name?: string; result?: string }[] }).customSpecialtyExams)
+                    ? ((serverRecord.physicalExam as { customSpecialtyExams: { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[] }).customSpecialtyExams)
                         .filter((e) => e && e.name)
                         .map((e) => ({
                           id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
                           category: e.category ?? '',
                           name: e.name ?? '',
                           result: e.result ?? '',
+                          examSite: e.examSite ?? '',
+                          examPurpose: e.examPurpose ?? '',
+                          clinicalDiagnosis: e.clinicalDiagnosis ?? '',
                         }))
                     : [],
                 },
@@ -1089,6 +1093,7 @@ const ClinicConsultPage = () => {
               const specMigrated = migrateSpecialtyExamsToAuxiliary(localRecord);
               localRecord.physicalExam = specMigrated.physicalExam;
               localRecord.auxiliaryExam = specMigrated.auxiliaryExam;
+              localRecord.auxiliaryExamSpecialtyExams = specMigrated.auxiliaryExamSpecialtyExams;
               // 缓存到本地，方便后续离线查看
               saveRecord(localRecord);
               setRecord(localRecord);
@@ -1184,10 +1189,14 @@ const ClinicConsultPage = () => {
     });
   };
 
-  const specialtyDeptOptions = EXTRA_DEPARTMENTS.map((d) => ({
-    value: d.name,
-    label: d.name,
-  }));
+  const specialtyDeptOptions = EXTRA_DEPARTMENTS.map((d) => {
+    const { icon, color } = getDeptIconName(d.name);
+    return {
+      value: d.name,
+      label: d.name,
+      icon: <DeptIcon iconName={icon} color={color} />,
+    };
+  });
 
   const addCustomSpecialtyExam = (category: string, name: string, result: string) => {
     setRecord((prev) => {

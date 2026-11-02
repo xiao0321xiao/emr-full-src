@@ -20,6 +20,7 @@ import { cn } from '@client/src/lib/utils';
 export interface ComboboxSelectOption {
   value: string;
   label: string;
+  icon?: React.ReactNode;
 }
 
 interface ComboboxSelectProps {
@@ -149,12 +150,23 @@ export function ComboboxSelect({
                   value={option.label}
                   onSelect={() => handleSelect(option.value)}
                 >
-                  <Check
-                    className={cn(
-                      'mr-2 h-4 w-4',
-                      value === option.value ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
+                  {option.icon ? (
+                    <span
+                      className={cn(
+                        'mr-2 flex h-4 w-4 shrink-0 items-center justify-center',
+                        value === option.value ? 'opacity-100' : 'opacity-60',
+                      )}
+                    >
+                      {option.icon}
+                    </span>
+                  ) : (
+                    <Check
+                      className={cn(
+                        'mr-2 h-4 w-4',
+                        value === option.value ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                  )}
                   {option.label}
                 </CommandItem>
               ))}

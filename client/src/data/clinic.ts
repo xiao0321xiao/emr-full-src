@@ -362,6 +362,15 @@ export function parseAuxExamText(
       continue;
     }
 
+    if (/专科检查[：:]/.test(line) || line.endsWith('专科检查')) {
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim().startsWith('[')) {
+        j += 1;
+      }
+      i = j;
+      continue;
+    }
+
     let itemName = '';
     let itemResult = '';
     let isPending = false;
@@ -1579,9 +1588,6 @@ export function getAllRecords(): ClinicRecord[] {
       const diagnoses = migrateDiagnoses(r.diagnoses);
       const treatmentPlan = migrateTreatmentPlan(r.treatmentPlan);
       const migrated = migrateSpecialtyExamsToAuxiliary(r);
-      const auxSpecialtyExams = Array.isArray((r as { auxiliaryExamSpecialtyExams?: unknown }).auxiliaryExamSpecialtyExams)
-        ? ((r as { auxiliaryExamSpecialtyExams: SpecialtyExamItem[] }).auxiliaryExamSpecialtyExams)
-        : [];
       return {
         ...r,
         departments,
@@ -1589,7 +1595,7 @@ export function getAllRecords(): ClinicRecord[] {
         treatmentPlan,
         physicalExam: migrated.physicalExam,
         auxiliaryExam: migrated.auxiliaryExam,
-        auxiliaryExamSpecialtyExams: auxSpecialtyExams,
+        auxiliaryExamSpecialtyExams: migrated.auxiliaryExamSpecialtyExams,
       };
     });
   } catch (e) {
@@ -1621,22 +1627,36 @@ export function migrateTreatmentPlan(items: TreatmentPlanItem[] | undefined | nu
 
 export function migrateSpecialtyExamsToAuxiliary(
   r: ClinicRecord,
-): { physicalExam: ClinicRecord['physicalExam']; auxiliaryExam: string } {
+): { physicalExam: ClinicRecord['physicalExam']; auxiliaryExam: string; auxiliaryExamSpecialtyExams: SpecialtyExamItem[] } {
   const items = r.physicalExam?.customSpecialtyExams;
+  const existingAuxSpecialtyExams = Array.isArray((r as { auxiliaryExamSpecialtyExams?: unknown }).auxiliaryExamSpecialtyExams)
+    ? ((r as { auxiliaryExamSpecialtyExams: SpecialtyExamItem[] }).auxiliaryExamSpecialtyExams)
+    : [];
   if (!Array.isArray(items) || items.length === 0) {
     return {
       physicalExam: r.physicalExam as ClinicRecord['physicalExam'],
       auxiliaryExam: r.auxiliaryExam ?? '',
+      auxiliaryExamSpecialtyExams: existingAuxSpecialtyExams,
     };
   }
   const existing = r.auxiliaryExam?.trim() ?? '';
-  const lines = items
-    .filter((e) => e && e.name)
-    .map((e) => `${e.name}：${e.result || ''}`.trim());
+  const validItems = items.filter((e) => e && e.name);
+  const lines = validItems.map((e) => `${e.name}：${e.result || ''}`.trim());
+  const migratedStructured: SpecialtyExamItem[] = validItems.map((e, idx) => ({
+    id: e.id || `migrated-aux-se-${Date.now()}-${idx}`,
+    category: e.category || '',
+    name: e.name,
+    result: e.result || '',
+    examSite: e.examSite || '',
+    examPurpose: e.examPurpose || '',
+    clinicalDiagnosis: e.clinicalDiagnosis || '',
+  }));
+  const mergedStructured = [...existingAuxSpecialtyExams, ...migratedStructured];
   if (lines.length === 0) {
     return {
       physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
       auxiliaryExam: existing,
+      auxiliaryExamSpecialtyExams: mergedStructured,
     };
   }
   const migratedText = lines.join('\n');
@@ -1644,6 +1664,7 @@ export function migrateSpecialtyExamsToAuxiliary(
   return {
     physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
     auxiliaryExam: nextAuxiliary,
+    auxiliaryExamSpecialtyExams: mergedStructured,
   };
 }
 
