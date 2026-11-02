@@ -48,6 +48,7 @@ const menuItems: MenuItem[] = [
     label: '财务管理',
     icon: <Wallet size={18} />,
     children: [
+      { key: 'fin-charge', label: '收费处', path: '/hospital/hrp/charge-desk' },
       { key: 'fin-revenue', label: '收入管理', path: '/hospital/hrp/finance/revenue' },
       { key: 'fin-expense', label: '支出管理', path: '/hospital/hrp/finance/expense' },
       { key: 'fin-report', label: '财务报表', path: '/hospital/hrp/finance/report' },

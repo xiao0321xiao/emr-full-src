@@ -134,6 +134,7 @@ import OrSurgeryDocsPage from './pages/Hospital/Or/OrSurgeryDocsPage';
 import EmrLongTermOrdersPage from './pages/Hospital/Emr/EmrLongTermOrdersPage';
 import EmrTemporaryOrdersPage from './pages/Hospital/Emr/EmrTemporaryOrdersPage';
 import EmrPrescriptionPage from './pages/Hospital/Emr/EmrPrescriptionPage';
+import OutpatientPrescriptionPage from './pages/Hospital/Emr/OutpatientPrescriptionPage';
 import EmrOrderExecutionPage from './pages/Hospital/Emr/EmrOrderExecutionPage';
 import QualityArchivePage from './pages/Hospital/Emr/QualityArchivePage';
 import QualityFinalPage from './pages/Hospital/Emr/QualityFinalPage';
@@ -141,6 +142,7 @@ import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
 import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
 import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
 import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
+import ConsultationPage from './pages/Hospital/Emr/ConsultationPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
 import SpecimenPage from './pages/Hospital/Lis/SpecimenPage';
@@ -248,6 +250,7 @@ import HrpRevenuePage from './pages/Hospital/Hrp/HrpRevenuePage';
 import HrpExpensePage from './pages/Hospital/Hrp/HrpExpensePage';
 import HrpFinanceReportPage from './pages/Hospital/Hrp/HrpFinanceReportPage';
 import HrpAdminDocsPage from './pages/Hospital/Hrp/HrpAdminDocsPage';
+import ChargeDeskPage from './pages/Hospital/Hrp/ChargeDeskPage';
 import HrpMaterialInventoryPage from './pages/Hospital/Hrp/HrpMaterialInventoryPage';
 import HrpPurchasePage from './pages/Hospital/Hrp/HrpPurchasePage';
 import HrpWarehousePage from './pages/Hospital/Hrp/HrpWarehousePage';
@@ -261,6 +264,7 @@ import InsuranceReportPage from './pages/Hospital/Insurance/InsuranceReportPage'
 import InsurancePolicyPage from './pages/Hospital/Insurance/InsurancePolicyPage';
 import TransfusionLayout from './pages/Hospital/Transfusion/TransfusionLayout';
 import TransfusionDocsPage from './pages/Hospital/Transfusion/TransfusionDocsPage';
+import BloodRequestPage from './pages/Hospital/Transfusion/BloodRequestPage';
 import InfectionLayout from './pages/Hospital/Infection/InfectionLayout';
 import InfectionDashboardPage from './pages/Hospital/Infection/InfectionDashboardPage';
 import SurveillancePage from './pages/Hospital/Infection/SurveillancePage';
@@ -661,6 +665,7 @@ const RoutesComponent = () => {
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
             <Route path="orders/prescription" element={<EmrPrescriptionPage />} />
             <Route path="orders/execution" element={<EmrOrderExecutionPage />} />
+            <Route path="outpatient-prescription" element={<OutpatientPrescriptionPage />} />
             <Route path="consent/surgery" element={<ConsentSurgeryPage />} />
             <Route path="consent/anesthesia" element={<ConsentAnesthesiaPage />} />
             <Route path="consent/special" element={<ConsentSpecialPage />} />
@@ -696,6 +701,7 @@ const RoutesComponent = () => {
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />
             <Route path="quality/final" element={<QualityFinalPage />} />
+            <Route path="consultation" element={<ConsultationPage />} />
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
@@ -788,6 +794,7 @@ const RoutesComponent = () => {
             <Route path="consumables" element={<ConsumablesPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="surgery-request" element={<SurgeryRequestPage />} />
+            <Route path="surgery-requests" element={<SurgeryRequestPage />} />
             <Route path="preop-visit" element={<PreopVisitPage />} />
             <Route path="surgery-record" element={<SurgeryRecordPage />} />
             <Route path="pacu" element={<PacuPage />} />
@@ -851,6 +858,7 @@ const RoutesComponent = () => {
             <Route path="admin-docs/:docId" element={<DocFormPage />} />
             <Route path="admin-docs/:docId/new" element={<DocFormPage />} />
             <Route path="admin-docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="charge-desk" element={<ChargeDeskPage />} />
           </Route>
           <Route path="insurance" element={<InsuranceLayout />}>
             <Route index element={<InsuranceDashboardPage />} />
@@ -894,6 +902,7 @@ const RoutesComponent = () => {
             <Route index element={<TransfusionDocsPage />} />
             <Route path="dashboard" element={<TransfusionDocsPage />} />
             <Route path="transfusion-docs" element={<TransfusionDocsPage />} />
+            <Route path="blood-requests" element={<BloodRequestPage />} />
             <Route path="transfusion-docs/:docId" element={<DocFormPage />} />
             <Route path="transfusion-docs/:docId/new" element={<DocFormPage />} />
             <Route path="transfusion-docs/:docId/:recordId" element={<DocFormPage />} />

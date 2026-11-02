@@ -117,6 +117,225 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const hisConsultations = pgTable("his_consultations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requestNo: varchar("request_no", { length: 30 }).notNull().unique(),
+  consultationType: varchar("consultation_type", { length: 20 }).notNull().default('general'),
+  inpatientId: uuid("inpatient_id"),
+  clinicRecordId: uuid("clinic_record_id"),
+  patientName: varchar("patient_name", { length: 100 }).notNull(),
+  patientGender: varchar("patient_gender", { length: 10 }),
+  patientAge: varchar("patient_age", { length: 20 }),
+  fromDepartment: varchar("from_department", { length: 100 }),
+  toDepartment: varchar("to_department", { length: 100 }),
+  diagnosis: text("diagnosis"),
+  consultationReason: text("consultation_reason"),
+  requestingDoctor: varchar("requesting_doctor", { length: 50 }),
+  requestingDoctorId: uuid("requesting_doctor_id"),
+  status: varchar("status", { length: 30 }).notNull().default('draft'),
+  consultantDoctor: varchar("consultant_doctor", { length: 50 }),
+  consultantDoctorId: uuid("consultant_doctor_id"),
+  replyContent: text("reply_content"),
+  repliedAt: customTimestamptz("replied_at", { precision: 3 }),
+  consultationDate: varchar("consultation_date", { length: 20 }),
+  consultationTime: varchar("consultation_time", { length: 20 }),
+  consultationPlace: varchar("consultation_place", { length: 100 }),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("his_consultations_request_no_key").on(table.requestNo),
+  index("idx_his_consultations_status").on(table.status),
+  index("idx_his_consultations_to_dept").on(table.toDepartment),
+  index("idx_his_consultations_patient").on(table.patientName),
+  index("idx_his_consultations_created").on(table.createdAt),
+]);
+
+export const hisBloodRequests = pgTable("his_blood_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requestNo: varchar("request_no", { length: 30 }).notNull().unique(),
+  inpatientId: uuid("inpatient_id"),
+  clinicRecordId: uuid("clinic_record_id"),
+  patientName: varchar("patient_name", { length: 100 }).notNull(),
+  patientGender: varchar("patient_gender", { length: 10 }),
+  patientAge: varchar("patient_age", { length: 20 }),
+  department: varchar("department", { length: 100 }),
+  ward: varchar("ward", { length: 50 }),
+  bedNo: varchar("bed_no", { length: 20 }),
+  bloodType: varchar("blood_type", { length: 10 }),
+  rhType: varchar("rh_type", { length: 10 }),
+  bloodComponent: varchar("blood_component", { length: 50 }).notNull(),
+  quantity: integer("quantity").notNull(),
+  unit: varchar("unit", { length: 10 }).default('U'),
+  indication: text("indication"),
+  hemoglobin: varchar("hemoglobin", { length: 20 }),
+  requestingDoctor: varchar("requesting_doctor", { length: 50 }),
+  requestingDoctorId: uuid("requesting_doctor_id"),
+  status: varchar("status", { length: 30 }).notNull().default('draft'),
+  auditDoctor: varchar("audit_doctor", { length: 50 }),
+  auditOpinion: text("audit_opinion"),
+  auditedAt: customTimestamptz("audited_at", { precision: 3 }),
+  issuedAt: customTimestamptz("issued_at", { precision: 3 }),
+  issuedBy: varchar("issued_by", { length: 50 }),
+  bloodBagNo: varchar("blood_bag_no", { length: 100 }),
+  transfusedAt: customTimestamptz("transfused_at", { precision: 3 }),
+  transfusedBy: varchar("transfused_by", { length: 50 }),
+  transfusionReaction: text("transfusion_reaction"),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("his_blood_requests_request_no_key").on(table.requestNo),
+  index("idx_his_blood_requests_status").on(table.status),
+  index("idx_his_blood_requests_patient").on(table.patientName),
+  index("idx_his_blood_requests_created").on(table.createdAt),
+]);
+
+export const hisSurgeryRequests = pgTable("his_surgery_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requestNo: varchar("request_no", { length: 30 }).notNull().unique(),
+  inpatientId: uuid("inpatient_id"),
+  clinicRecordId: uuid("clinic_record_id"),
+  patientName: varchar("patient_name", { length: 100 }).notNull(),
+  patientGender: varchar("patient_gender", { length: 10 }),
+  patientAge: varchar("patient_age", { length: 20 }),
+  department: varchar("department", { length: 100 }),
+  ward: varchar("ward", { length: 50 }),
+  bedNo: varchar("bed_no", { length: 20 }),
+  surgeryName: varchar("surgery_name", { length: 200 }).notNull(),
+  surgeryLevel: varchar("surgery_level", { length: 20 }).default('level_1'),
+  surgeryType: varchar("surgery_type", { length: 20 }).default('elective'),
+  anesthesiaType: varchar("anesthesia_type", { length: 50 }),
+  diagnosis: text("diagnosis"),
+  indication: text("indication"),
+  surgeonName: varchar("surgeon_name", { length: 50 }),
+  surgeonId: uuid("surgeon_id"),
+  assistantName: varchar("assistant_name", { length: 50 }),
+  anesthesiologistName: varchar("anesthesiologist_name", { length: 50 }),
+  scheduledDate: varchar("scheduled_date", { length: 20 }),
+  scheduledTime: varchar("scheduled_time", { length: 20 }),
+  operatingRoom: varchar("operating_room", { length: 50 }),
+  status: varchar("status", { length: 30 }).notNull().default('draft'),
+  deptApprover: varchar("dept_approver", { length: 50 }),
+  deptApprovedAt: customTimestamptz("dept_approved_at", { precision: 3 }),
+  deptApprovalOpinion: text("dept_approval_opinion"),
+  anesthesiaApprover: varchar("anesthesia_approver", { length: 50 }),
+  anesthesiaApprovedAt: customTimestamptz("anesthesia_approved_at", { precision: 3 }),
+  anesthesiaOpinion: text("anesthesia_opinion"),
+  actualStartTime: customTimestamptz("actual_start_time", { precision: 3 }),
+  actualEndTime: customTimestamptz("actual_end_time", { precision: 3 }),
+  surgerySummary: text("surgery_summary"),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("his_surgery_requests_request_no_key").on(table.requestNo),
+  index("idx_his_surgery_requests_status").on(table.status),
+  index("idx_his_surgery_requests_patient").on(table.patientName),
+  index("idx_his_surgery_requests_scheduled_date").on(table.scheduledDate),
+]);
+
+export const hisPrescriptionItems = pgTable("his_prescription_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  prescriptionId: uuid("prescription_id").notNull(),
+  drugKey: varchar("drug_key", { length: 50 }),
+  drugName: varchar("drug_name", { length: 200 }).notNull(),
+  specLabel: varchar("spec_label", { length: 100 }),
+  dosage: varchar("dosage", { length: 100 }),
+  frequency: varchar("frequency", { length: 50 }),
+  route: varchar("route", { length: 50 }),
+  quantity: integer("quantity").notNull().default(1),
+  unit: varchar("unit", { length: 20 }),
+  unitPrice: numeric("unit_price").default('0'),
+  subtotal: numeric("subtotal").default('0'),
+  durationDays: integer("duration_days"),
+  remark: text("remark"),
+  sortOrder: integer("sort_order").default(0),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_his_prescription_items_prescription").on(table.prescriptionId),
+  foreignKey({
+    columns: [table.prescriptionId],
+    foreignColumns: [hisPrescriptions.id],
+    name: "his_prescription_items_prescription_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const hisPrescriptions = pgTable("his_prescriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  prescriptionNo: varchar("prescription_no", { length: 30 }).notNull().unique(),
+  prescriptionType: varchar("prescription_type", { length: 20 }).notNull().default('outpatient'),
+  clinicRecordId: uuid("clinic_record_id"),
+  inpatientId: uuid("inpatient_id"),
+  patientName: varchar("patient_name", { length: 100 }).notNull(),
+  patientGender: varchar("patient_gender", { length: 10 }),
+  patientAge: varchar("patient_age", { length: 20 }),
+  department: varchar("department", { length: 100 }),
+  diagnosis: text("diagnosis"),
+  prescribingDoctor: varchar("prescribing_doctor", { length: 50 }),
+  prescribingDoctorId: uuid("prescribing_doctor_id"),
+  totalAmount: numeric("total_amount").notNull().default('0'),
+  status: varchar("status", { length: 30 }).notNull().default('draft'),
+  billingStatus: varchar("billing_status", { length: 20 }).default('unbilled'),
+  paidAt: customTimestamptz("paid_at", { precision: 3 }),
+  cashierName: varchar("cashier_name", { length: 50 }),
+  paymentMethod: varchar("payment_method", { length: 20 }).default('self_pay'),
+  dispensedAt: customTimestamptz("dispensed_at", { precision: 3 }),
+  pharmacistName: varchar("pharmacist_name", { length: 50 }),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("his_prescriptions_prescription_no_key").on(table.prescriptionNo),
+  index("idx_his_prescriptions_status").on(table.status),
+  index("idx_his_prescriptions_billing_status").on(table.billingStatus),
+  index("idx_his_prescriptions_patient").on(table.patientName),
+  index("idx_his_prescriptions_clinic_record").on(table.clinicRecordId),
+  index("idx_his_prescriptions_inpatient").on(table.inpatientId),
+  index("idx_his_prescriptions_created").on(table.createdAt),
+]);
+
 export const hospitalCertificates = pgTable("hospital_certificates", {
   id: uuid("id").primaryKey().defaultRandom(),
   clinicRecordId: uuid("clinic_record_id"),
@@ -514,6 +733,10 @@ export const hisFeeRecords = pgTable("his_fee_records", {
   cashierName: varchar("cashier_name", { length: 50 }),
   paidAt: customTimestamptz("paid_at", { precision: 3 }),
   remark: text("remark"),
+  prescriptionId: uuid("prescription_id"),
+  examRequestId: uuid("exam_request_id"),
+  surgeryRequestId: uuid("surgery_request_id"),
+  sourceId: uuid("source_id"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -527,6 +750,8 @@ export const hisFeeRecords = pgTable("his_fee_records", {
 }, (table) => [
   index("idx_his_fee_inpatient").on(table.inpatientId),
   index("idx_his_fee_type").on(table.feeType),
+  index("idx_his_fee_records_status").on(table.status),
+  index("idx_his_fee_records_created").on(table.createdAt),
   foreignKey({
     columns: [table.inpatientId],
     foreignColumns: [hisInpatients.id],
@@ -557,6 +782,13 @@ export const hisExaminationRequests = pgTable("his_examination_requests", {
   resultDoctor: varchar("result_doctor", { length: 50 }),
   resultTime: customTimestamptz("result_time", { precision: 3 }),
   departmentTo: varchar("department_to", { length: 50 }),
+  billingStatus: varchar("billing_status", { length: 20 }).default('unbilled'),
+  paidAt: customTimestamptz("paid_at", { precision: 3 }),
+  cashierName: varchar("cashier_name", { length: 50 }),
+  paymentMethod: varchar("payment_method", { length: 20 }).default('self_pay'),
+  amount: numeric("amount").default('0'),
+  patientName: varchar("patient_name", { length: 100 }),
+  department: varchar("department", { length: 100 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -570,6 +802,7 @@ export const hisExaminationRequests = pgTable("his_examination_requests", {
 }, (table) => [
   index("idx_his_exam_req_status").on(table.status),
   index("idx_his_exam_req_type").on(table.requestType),
+  index("idx_his_exam_billing_status").on(table.billingStatus),
   foreignKey({
     columns: [table.clinicRecordId],
     foreignColumns: [clinicRecords.id],
@@ -595,6 +828,8 @@ export const hisPharmacyDispenses = pgTable("his_pharmacy_dispenses", {
   pharmacistName: varchar("pharmacist_name", { length: 50 }),
   status: varchar("status", { length: 20 }).notNull().default('pending'),
   dispensedAt: customTimestamptz("dispensed_at", { precision: 3 }),
+  prescriptionId: uuid("prescription_id"),
+  amount: numeric("amount").default('0'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -755,6 +990,12 @@ export const hisOrders = pgTable("his_orders", {
   nurseName: varchar("nurse_name", { length: 50 }),
   executedAt: customTimestamptz("executed_at", { precision: 3 }),
   remark: text("remark"),
+  billingStatus: varchar("billing_status", { length: 20 }).default('unbilled'),
+  pharmacyStatus: varchar("pharmacy_status", { length: 20 }).default('not_applicable'),
+  price: numeric("price").default('0'),
+  patientName: varchar("patient_name", { length: 100 }),
+  department: varchar("department", { length: 100 }),
+  bedNo: varchar("bed_no", { length: 20 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -768,6 +1009,8 @@ export const hisOrders = pgTable("his_orders", {
 }, (table) => [
   index("idx_his_orders_inpatient").on(table.inpatientId),
   index("idx_his_orders_status").on(table.status),
+  index("idx_his_orders_billing_status").on(table.billingStatus),
+  index("idx_his_orders_pharmacy_status").on(table.pharmacyStatus),
   foreignKey({
     columns: [table.inpatientId],
     foreignColumns: [hisInpatients.id],
@@ -1176,7 +1419,9 @@ export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
 export const hisAdmissionRequestsTable = hisAdmissionRequests;
 export const hisBedsTable = hisBeds;
+export const hisBloodRequestsTable = hisBloodRequests;
 export const hisCampusesTable = hisCampuses;
+export const hisConsultationsTable = hisConsultations;
 export const hisDepartmentsTable = hisDepartments;
 export const hisDepositsTable = hisDeposits;
 export const hisDischargeSummariesTable = hisDischargeSummaries;
@@ -1192,7 +1437,10 @@ export const hisOrdersTable = hisOrders;
 export const hisOutpatientSchedulesTable = hisOutpatientSchedules;
 export const hisPatientsTable = hisPatients;
 export const hisPharmacyDispensesTable = hisPharmacyDispenses;
+export const hisPrescriptionItemsTable = hisPrescriptionItems;
+export const hisPrescriptionsTable = hisPrescriptions;
 export const hisProgressNotesTable = hisProgressNotes;
+export const hisSurgeryRequestsTable = hisSurgeryRequests;
 export const hisTransfersTable = hisTransfers;
 export const hisVitalSignsTable = hisVitalSigns;
 export const hospitalCertificatesTable = hospitalCertificates;

@@ -5,6 +5,7 @@ import {
   Building2,
   MapPin,
   FileText,
+  Droplets,
 } from 'lucide-react';
 
 const menuItems = [
@@ -13,6 +14,12 @@ const menuItems = [
     label: '工作台',
     icon: <LayoutDashboard size={18} />,
     path: '/hospital/transfusion/dashboard',
+  },
+  {
+    key: 'blood-requests',
+    label: '输血申请',
+    icon: <Droplets size={18} />,
+    path: '/hospital/transfusion/blood-requests',
   },
   {
     key: 'transfusion-docs',

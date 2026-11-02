@@ -7,7 +7,7 @@ import type {
     HisInpatient,
    HisInpatientListResponse,
    CreateHisInpatientRequest,
-   DischargeRequest,
+    DischargeRequest,
    TransferRequest,
    HisOrder,
    CreateHisOrderRequest,
@@ -17,9 +17,9 @@ import type {
    CreateHisVitalSignRequest,
    HisNursingRecord,
    CreateHisNursingRecordRequest,
-   HisDrugInventory,
-   HisPharmacyDispense,
-   CreatePharmacyDispenseRequest,
+    HisDrugInventory,
+    HisPharmacyDispense,
+    CreatePharmacyDispenseRequest,
    HisExamRequest,
    CreateExamRequestRequest,
    UpdateExamResultRequest,
@@ -27,7 +27,7 @@ import type {
    CreateFeeRecordRequest,
    HisDeposit,
    CreateDepositRequest,
-   HisDischargeSummary,
+    HisDischargeSummary,
     HisInpatientRecordHome,
     HisStatisticsOverview,
     MedicalRecordsStatisticsResponse,
@@ -47,7 +47,7 @@ import type {
     HisAnnouncementListResponse,
     HisCreateAnnouncementRequest,
     HisUpdateAnnouncementRequest,
-    Announcement,
+     Announcement,
     HisAuditLogListResponse,
     HisDictItem,
     HisCreateDictItemRequest,
@@ -57,13 +57,42 @@ import type {
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
     PatientSearchItem,
-     PatientSearchResponse,
+      PatientSearchResponse,
      ExamItemListResponse,
      PatientItem,
      PatientListResponse,
      CreatePatientRequest,
      UpdatePatientRequest,
-
+     HisPrescription,
+     HisPrescriptionListResponse,
+     HisPrescriptionListParams,
+     CreateHisPrescriptionRequest,
+     UpdateHisPrescriptionRequest,
+     SendPrescriptionToPaymentRequest,
+     ConfirmPrescriptionPaymentRequest,
+     DispensePrescriptionRequest,
+     HisSurgeryRequest,
+     HisSurgeryRequestListResponse,
+     HisSurgeryRequestListParams,
+     CreateHisSurgeryRequestRequest,
+     UpdateHisSurgeryRequestRequest,
+     ApproveSurgeryRequestRequest,
+     ScheduleSurgeryRequest,
+     CompleteSurgeryRequest,
+     HisBloodRequest,
+     HisBloodRequestListResponse,
+     HisBloodRequestListParams,
+     CreateHisBloodRequestRequest,
+     UpdateHisBloodRequestRequest,
+     AuditBloodRequestRequest,
+     IssueBloodRequestRequest,
+     TransfuseBloodRequestRequest,
+     HisConsultation,
+     HisConsultationListResponse,
+     HisConsultationListParams,
+     CreateHisConsultationRequest,
+     UpdateHisConsultationRequest,
+     ReplyConsultationRequest,
    } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
@@ -733,6 +762,299 @@ export async function exportSystemLogs(params?: {
   return res.data;
 }
 
+// ========== 处方管理（公开接口，无需 HIS token）==========
+
+export async function listPrescriptions(
+  params: HisPrescriptionListParams,
+): Promise<HisPrescriptionListResponse> {
+  const res = await axiosForBackend.get('/api/his/prescriptions', { params });
+  return res.data;
+}
+
+export async function getPrescription(id: string): Promise<HisPrescription> {
+  const res = await axiosForBackend.get(`/api/his/prescriptions/${id}`);
+  return res.data;
+}
+
+export async function createPrescription(
+  data: CreateHisPrescriptionRequest,
+): Promise<HisPrescription> {
+  const res = await axiosForBackend.post('/api/his/prescriptions', data);
+  return res.data;
+}
+
+export async function updatePrescription(
+  id: string,
+  data: UpdateHisPrescriptionRequest,
+): Promise<HisPrescription> {
+  const res = await axiosForBackend.patch(`/api/his/prescriptions/${id}`, data);
+  return res.data;
+}
+
+export async function deletePrescription(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/prescriptions/${id}`);
+}
+
+export async function sendPrescriptionsToPayment(
+  ids: string[],
+): Promise<{ success: boolean; updated: number }> {
+  const data: SendPrescriptionToPaymentRequest = { prescriptionIds: ids };
+  const res = await axiosForBackend.post(
+    '/api/his/prescriptions/send-to-payment',
+    data,
+  );
+  return res.data;
+}
+
+export async function confirmPrescriptionPayment(
+  data: ConfirmPrescriptionPaymentRequest,
+): Promise<{ success: boolean; updated: number }> {
+  const res = await axiosForBackend.post(
+    '/api/his/prescriptions/confirm-payment',
+    data,
+  );
+  return res.data;
+}
+
+export async function dispensePrescription(
+  id: string,
+  pharmacistName?: string,
+): Promise<HisPrescription> {
+  const data: DispensePrescriptionRequest = { prescriptionId: id, pharmacistName };
+  const res = await axiosForBackend.post(
+    `/api/his/prescriptions/${id}/dispense`,
+    data,
+  );
+  return res.data;
+}
+
+export async function cancelPrescription(id: string): Promise<HisPrescription> {
+  const res = await axiosForBackend.post(
+    `/api/his/prescriptions/${id}/cancel`,
+    {},
+  );
+  return res.data;
+}
+
+// ========== 手术申请 ==========
+
+export async function listSurgeryRequests(
+  params: HisSurgeryRequestListParams,
+): Promise<HisSurgeryRequestListResponse> {
+  const res = await axiosForBackend.get('/api/his/surgery-requests', { params });
+  return res.data;
+}
+
+export async function getSurgeryRequest(id: string): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.get(`/api/his/surgery-requests/${id}`);
+  return res.data;
+}
+
+export async function createSurgeryRequest(
+  data: CreateHisSurgeryRequestRequest,
+): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post('/api/his/surgery-requests', data);
+  return res.data;
+}
+
+export async function updateSurgeryRequest(
+  id: string,
+  data: UpdateHisSurgeryRequestRequest,
+): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.patch(`/api/his/surgery-requests/${id}`, data);
+  return res.data;
+}
+
+export async function deleteSurgeryRequest(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/surgery-requests/${id}`);
+}
+
+export async function submitSurgeryRequest(id: string): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/submit`);
+  return res.data;
+}
+
+export async function approveSurgeryRequest(
+  id: string,
+  data: ApproveSurgeryRequestRequest,
+): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/approve`, data);
+  return res.data;
+}
+
+export async function scheduleSurgery(
+  id: string,
+  data: ScheduleSurgeryRequest,
+): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/schedule`, data);
+  return res.data;
+}
+
+export async function startSurgery(id: string): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/start`);
+  return res.data;
+}
+
+export async function completeSurgery(
+  id: string,
+  data: CompleteSurgeryRequest,
+): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/complete`, data);
+  return res.data;
+}
+
+export async function cancelSurgeryRequest(id: string): Promise<HisSurgeryRequest> {
+  const res = await axiosForBackend.post(`/api/his/surgery-requests/${id}/cancel`, {});
+  return res.data;
+}
+
+// ========== 输血申请 ==========
+
+export async function listBloodRequests(
+  params: HisBloodRequestListParams,
+): Promise<HisBloodRequestListResponse> {
+  const res = await axiosForBackend.get('/api/his/blood-requests', { params });
+  return res.data;
+}
+
+export async function getBloodRequest(id: string): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.get(`/api/his/blood-requests/${id}`);
+  return res.data;
+}
+
+export async function createBloodRequest(
+  data: CreateHisBloodRequestRequest,
+): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post('/api/his/blood-requests', data);
+  return res.data;
+}
+
+export async function updateBloodRequest(
+  id: string,
+  data: UpdateHisBloodRequestRequest,
+): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.patch(`/api/his/blood-requests/${id}`, data);
+  return res.data;
+}
+
+export async function deleteBloodRequest(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/blood-requests/${id}`);
+}
+
+export async function submitBloodRequest(id: string): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post(`/api/his/blood-requests/${id}/submit`);
+  return res.data;
+}
+
+export async function auditBloodRequest(
+  id: string,
+  data: AuditBloodRequestRequest,
+): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post(`/api/his/blood-requests/${id}/audit`, data);
+  return res.data;
+}
+
+export async function issueBloodRequest(
+  id: string,
+  data: IssueBloodRequestRequest,
+): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post(`/api/his/blood-requests/${id}/issue`, data);
+  return res.data;
+}
+
+export async function transfuseBloodRequest(
+  id: string,
+  data: TransfuseBloodRequestRequest,
+): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post(`/api/his/blood-requests/${id}/transfuse`, data);
+  return res.data;
+}
+
+export async function cancelBloodRequest(id: string): Promise<HisBloodRequest> {
+  const res = await axiosForBackend.post(`/api/his/blood-requests/${id}/cancel`, {});
+  return res.data;
+}
+
+// ========== 会诊申请 ==========
+
+export async function listConsultations(
+  params: HisConsultationListParams,
+): Promise<HisConsultationListResponse> {
+  const res = await axiosForBackend.get('/api/his/consultations', { params });
+  return res.data;
+}
+
+export async function getConsultation(id: string): Promise<HisConsultation> {
+  const res = await axiosForBackend.get(`/api/his/consultations/${id}`);
+  return res.data;
+}
+
+export async function createConsultation(
+  data: CreateHisConsultationRequest,
+): Promise<HisConsultation> {
+  const res = await axiosForBackend.post('/api/his/consultations', data);
+  return res.data;
+}
+
+export async function updateConsultation(
+  id: string,
+  data: UpdateHisConsultationRequest,
+): Promise<HisConsultation> {
+  const res = await axiosForBackend.patch(`/api/his/consultations/${id}`, data);
+  return res.data;
+}
+
+export async function deleteConsultation(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/consultations/${id}`);
+}
+
+export async function submitConsultation(id: string): Promise<HisConsultation> {
+  const res = await axiosForBackend.post(`/api/his/consultations/${id}/submit`);
+  return res.data;
+}
+
+export async function replyConsultation(
+  id: string,
+  data: ReplyConsultationRequest,
+): Promise<HisConsultation> {
+  const res = await axiosForBackend.post(`/api/his/consultations/${id}/reply`, data);
+  return res.data;
+}
+
+export async function cancelConsultation(id: string): Promise<HisConsultation> {
+  const res = await axiosForBackend.post(`/api/his/consultations/${id}/cancel`, {});
+  return res.data;
+}
+
+// ========== 检查申请收费扩展 ==========
+
+export async function sendExamToPayment(
+  ids: string[],
+): Promise<{ success: boolean; updated: number }> {
+  const res = await axiosForBackend.post('/api/his/exam-requests/send-to-payment', { ids });
+  return res.data;
+}
+
+export async function confirmExamPayment(
+  ids: string[],
+  paymentMethod?: string,
+  cashierName?: string,
+): Promise<{ success: boolean; updated: number }> {
+  const res = await axiosForBackend.post('/api/his/exam-requests/confirm-payment', {
+    ids,
+    paymentMethod,
+    cashierName,
+  });
+  return res.data;
+}
+
+export async function executeExam(
+  id: string,
+  resultDoctor?: string,
+): Promise<HisExamRequest> {
+  const res = await axiosForBackend.post(`/api/his/exam-requests/${id}/execute`, { resultDoctor });
+  return res.data;
+}
 
 
 

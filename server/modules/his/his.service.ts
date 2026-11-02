@@ -41,11 +41,38 @@ import {
   hisInpatientSchedules,
   hisNurseSchedules,
   hospitalCertificates,
+  hisPrescriptions,
+  hisPrescriptionItems,
+  hisSurgeryRequests,
+  hisBloodRequests,
+  hisConsultations,
 } from '@server/database/schema';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
 import type { ExamItem, ExamItemListResponse } from '@shared/api.interface';
 import type {
+  CreateHisSurgeryRequestRequest,
+  UpdateHisSurgeryRequestRequest,
+  HisSurgeryRequest,
+  HisSurgeryRequestListResponse,
+  HisSurgeryRequestListParams,
+  ApproveSurgeryRequestRequest,
+  ScheduleSurgeryRequest,
+  CompleteSurgeryRequest,
+  CreateHisBloodRequestRequest,
+  UpdateHisBloodRequestRequest,
+  HisBloodRequest,
+  HisBloodRequestListResponse,
+  HisBloodRequestListParams,
+  AuditBloodRequestRequest,
+  IssueBloodRequestRequest,
+  TransfuseBloodRequestRequest,
+  CreateHisConsultationRequest,
+  UpdateHisConsultationRequest,
+  HisConsultation,
+  HisConsultationListResponse,
+  HisConsultationListParams,
+  ReplyConsultationRequest,
   CreateHisInpatientRequest,
   DischargeRequest,
   ClinicRecord,
@@ -98,6 +125,12 @@ import type {
   HisUpdateDrugRequest,
   HisPurchaseOrder,
   HisPurchaseOrderListResponse,
+  HisPrescription,
+  HisPrescriptionItem,
+  HisPrescriptionListParams,
+  HisPrescriptionListResponse,
+  CreateHisPrescriptionRequest,
+  UpdateHisPrescriptionRequest,
   HisCreatePurchaseOrderRequest,
   HisRequisition,
   HisRequisitionListResponse,
@@ -1864,32 +1897,48 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('发药单不存在');
   }
 
-  // 查询检查申请单列表，可按类型、状态、患者过滤
-  async listExamRequests(requestType?: string, status?: string, inpatientId?: string): Promise<HisExamRequest[]> {
+  // 查询检查申请单列表，可按类型、状态、患者、收费状态过滤
+  async listExamRequests(
+    requestType?: string,
+    status?: string,
+    inpatientId?: string,
+    billingStatus?: string,
+    patientName?: string,
+  ): Promise<HisExamRequest[]> {
     const conditions = [];
     if (requestType) conditions.push(eq(hisExaminationRequests.requestType, requestType));
     if (status) conditions.push(eq(hisExaminationRequests.status, status));
     if (inpatientId) conditions.push(eq(hisExaminationRequests.inpatientId, inpatientId));
+    if (billingStatus) conditions.push(eq(hisExaminationRequests.billingStatus, billingStatus));
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     const rows = await this.db
       .select({
         exam: hisExaminationRequests,
-        patientName: hisInpatients.patientName,
+        inpatientPatientName: hisInpatients.patientName,
       })
       .from(hisExaminationRequests)
       .leftJoin(hisInpatients, eq(hisExaminationRequests.inpatientId, hisInpatients.id))
       .where(where)
       .orderBy(desc(hisExaminationRequests.createdAt));
 
-    return rows.map((row) => {
-      const e = row.exam as any;
-      return {
-        ...e,
-        resultTime: toDateStr(e.resultTime),
-        patientName: row.patientName ?? '',
-      } as HisExamRequest;
-    });
+    return rows
+      .filter((row) => {
+        if (!patientName) return true;
+        const e = row.exam as any;
+        const name = e.patientName || row.inpatientPatientName || '';
+        return name.toLowerCase().includes(patientName.toLowerCase());
+      })
+      .map((row) => {
+        const e = row.exam as any;
+        return {
+          ...e,
+          resultTime: toDateStr(e.resultTime),
+          paidAt: toDateStr(e.paidAt),
+          amount: toNum(e.amount),
+          patientName: e.patientName || row.inpatientPatientName || '',
+        } as HisExamRequest;
+      });
   }
 
   // 创建检查申请单（检验/影像/病理/心电等）
@@ -5530,5 +5579,1359 @@ export class HisService implements OnModuleInit {
     } catch (err) {
       this.logger.warn('HIS 患者数据同步失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
+  }
+
+  // ========== 处方流转 ==========
+
+  private async generatePrescriptionNo(): Promise<string> {
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
+    const prefix = `RX${datePart}`;
+
+    const rows = await this.db.select({ maxNo: hisPrescriptions.prescriptionNo })
+      .from(hisPrescriptions)
+      .where(like(hisPrescriptions.prescriptionNo, prefix + '%'))
+      .orderBy(desc(hisPrescriptions.prescriptionNo))
+      .limit(1);
+
+    let seq = 1;
+    if (rows.length > 0 && rows[0].maxNo) {
+      const seqStr = rows[0].maxNo.slice(prefix.length);
+      seq = parseInt(seqStr, 10) + 1;
+    }
+    return `${prefix}${String(seq).padStart(6, '0')}`;
+  }
+
+  // 创建处方（含明细）
+  async createPrescription(dto: CreateHisPrescriptionRequest): Promise<{ id: string }> {
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('处方至少需要一条药品明细');
+    }
+
+    const totalAmount = dto.items.reduce((sum: number, item) => {
+      const unitPrice = item.unitPrice ?? 0;
+      const qty = item.quantity ?? 1;
+      return sum + unitPrice * qty;
+    }, 0);
+
+    const prescriptionNo = await this.generatePrescriptionNo();
+
+    const [result] = await this.db.transaction(async (tx) => {
+      const [inserted] = await tx.insert(hisPrescriptions).values({
+        prescriptionNo,
+        prescriptionType: dto.prescriptionType,
+        clinicRecordId: dto.clinicRecordId,
+        inpatientId: dto.inpatientId,
+        patientName: dto.patientName,
+        patientGender: dto.patientGender,
+        patientAge: dto.patientAge,
+        department: dto.department,
+        diagnosis: dto.diagnosis,
+        prescribingDoctor: dto.prescribingDoctor,
+        totalAmount: totalAmount.toString(),
+        status: 'draft',
+        billingStatus: 'unbilled',
+        remark: dto.remark,
+      }).returning({ id: hisPrescriptions.id });
+
+      const itemRows = dto.items.map((item, idx) => ({
+        prescriptionId: inserted.id,
+        drugKey: item.drugKey,
+        drugName: item.drugName,
+        specLabel: item.specLabel,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        route: item.route,
+        quantity: item.quantity ?? 1,
+        unit: item.unit,
+        unitPrice: (item.unitPrice ?? 0).toString(),
+        subtotal: ((item.unitPrice ?? 0) * (item.quantity ?? 1)).toString(),
+        durationDays: item.durationDays,
+        remark: item.remark,
+        sortOrder: item.sortOrder ?? idx,
+      }));
+      await tx.insert(hisPrescriptionItems).values(itemRows);
+
+      return [inserted];
+    });
+
+    return { id: result.id };
+  }
+
+  // 获取处方详情（含明细）
+  async getPrescription(id: string): Promise<HisPrescription> {
+    const rows = await this.db.select().from(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+    if (rows.length === 0) throw new NotFoundException('处方不存在');
+
+    const p = rows[0] as any;
+    const itemRows = await this.db.select().from(hisPrescriptionItems)
+      .where(eq(hisPrescriptionItems.prescriptionId, id))
+      .orderBy(asc(hisPrescriptionItems.sortOrder), asc(hisPrescriptionItems.createdAt));
+
+    const items: HisPrescriptionItem[] = itemRows.map((row: any) => ({
+      id: row.id,
+      prescriptionId: row.prescriptionId,
+      drugKey: row.drugKey ?? undefined,
+      drugName: row.drugName,
+      specLabel: row.specLabel ?? undefined,
+      dosage: row.dosage ?? undefined,
+      frequency: row.frequency ?? undefined,
+      route: row.route ?? undefined,
+      quantity: Number(row.quantity),
+      unit: row.unit ?? undefined,
+      unitPrice: toNum(row.unitPrice),
+      subtotal: toNum(row.subtotal),
+      durationDays: row.durationDays ?? undefined,
+      remark: row.remark ?? undefined,
+      sortOrder: row.sortOrder ?? undefined,
+    }));
+
+    return {
+      id: p.id,
+      prescriptionNo: p.prescriptionNo,
+      prescriptionType: p.prescriptionType as HisPrescription['prescriptionType'],
+      clinicRecordId: p.clinicRecordId ?? undefined,
+      inpatientId: p.inpatientId ?? undefined,
+      patientName: p.patientName,
+      patientGender: p.patientGender ?? undefined,
+      patientAge: p.patientAge ?? undefined,
+      department: p.department ?? undefined,
+      diagnosis: p.diagnosis ?? undefined,
+      prescribingDoctor: p.prescribingDoctor ?? undefined,
+      totalAmount: toNum(p.totalAmount),
+      status: p.status as HisPrescription['status'],
+      billingStatus: (p.billingStatus ?? 'unbilled') as HisPrescription['billingStatus'],
+      paidAt: toDateStr(p.paidAt),
+      cashierName: p.cashierName ?? undefined,
+      paymentMethod: p.paymentMethod ?? undefined,
+      dispensedAt: toDateStr(p.dispensedAt),
+      pharmacistName: p.pharmacistName ?? undefined,
+      remark: p.remark ?? undefined,
+      items,
+      createdAt: toDateStr(p.createdAt) ?? '',
+      updatedAt: toDateStr(p.updatedAt) ?? '',
+    };
+  }
+
+  // 分页列表
+  async listPrescriptions(params: HisPrescriptionListParams): Promise<HisPrescriptionListResponse> {
+    const page = params.page || 1;
+    const pageSize = params.pageSize || 20;
+
+    const conditions = [];
+    if (params.status) conditions.push(eq(hisPrescriptions.status, params.status));
+    if (params.billingStatus) conditions.push(eq(hisPrescriptions.billingStatus, params.billingStatus));
+    if (params.patientName) conditions.push(ilike(hisPrescriptions.patientName, `%${params.patientName}%`));
+    if (params.department) conditions.push(eq(hisPrescriptions.department, params.department));
+    if (params.prescriptionType) conditions.push(eq(hisPrescriptions.prescriptionType, params.prescriptionType));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisPrescriptions.prescriptionNo, kw),
+        ilike(hisPrescriptions.patientName, kw),
+        ilike(hisPrescriptions.diagnosis, kw),
+        ilike(hisPrescriptions.prescribingDoctor, kw),
+      ));
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db.select().from(hisPrescriptions)
+      .where(where)
+      .orderBy(desc(hisPrescriptions.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const [{ total }] = await this.db
+      .select({ total: count() })
+      .from(hisPrescriptions)
+      .where(where);
+
+    const items: HisPrescription[] = rows.map((row: any) => ({
+      id: row.id,
+      prescriptionNo: row.prescriptionNo,
+      prescriptionType: row.prescriptionType as HisPrescription['prescriptionType'],
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      inpatientId: row.inpatientId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      department: row.department ?? undefined,
+      diagnosis: row.diagnosis ?? undefined,
+      prescribingDoctor: row.prescribingDoctor ?? undefined,
+      totalAmount: toNum(row.totalAmount),
+      status: row.status as HisPrescription['status'],
+      billingStatus: (row.billingStatus ?? 'unbilled') as HisPrescription['billingStatus'],
+      paidAt: toDateStr(row.paidAt),
+      cashierName: row.cashierName ?? undefined,
+      paymentMethod: row.paymentMethod ?? undefined,
+      dispensedAt: toDateStr(row.dispensedAt),
+      pharmacistName: row.pharmacistName ?? undefined,
+      remark: row.remark ?? undefined,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    }));
+
+    return {
+      items,
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  // 更新处方（仅 draft 状态可改）
+  async updatePrescription(id: string, dto: UpdateHisPrescriptionRequest): Promise<void> {
+    const existing = await this.db.select().from(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+    if (existing.length === 0) throw new NotFoundException('处方不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态的处方可修改');
+    }
+
+    if (!dto.items) {
+      // 只更新主表字段
+      const patch: Record<string, unknown> = {};
+      if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
+      if (dto.prescribingDoctor !== undefined) patch.prescribingDoctor = dto.prescribingDoctor;
+      if (dto.remark !== undefined) patch.remark = dto.remark;
+      if (Object.keys(patch).length === 0) return;
+      await this.db.update(hisPrescriptions).set(patch).where(eq(hisPrescriptions.id, id));
+      return;
+    }
+
+    // 含明细更新：事务内先删旧明细再插新明细，并重算总额
+    const newItems = dto.items;
+    if (newItems.length === 0) {
+      throw new BadRequestException('处方至少需要一条药品明细');
+    }
+    const totalAmount = newItems.reduce((sum: number, item) => {
+      const unitPrice = item.unitPrice ?? 0;
+      const qty = item.quantity ?? 1;
+      return sum + unitPrice * qty;
+    }, 0);
+
+    await this.db.transaction(async (tx) => {
+      const patch: Record<string, unknown> = {};
+      if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
+      if (dto.prescribingDoctor !== undefined) patch.prescribingDoctor = dto.prescribingDoctor;
+      if (dto.remark !== undefined) patch.remark = dto.remark;
+      patch.totalAmount = totalAmount.toString();
+      await tx.update(hisPrescriptions).set(patch).where(eq(hisPrescriptions.id, id));
+
+      await tx.delete(hisPrescriptionItems).where(eq(hisPrescriptionItems.prescriptionId, id));
+
+      const itemRows = newItems.map((item, idx) => ({
+        prescriptionId: id,
+        drugKey: item.drugKey,
+        drugName: item.drugName,
+        specLabel: item.specLabel,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        route: item.route,
+        quantity: item.quantity ?? 1,
+        unit: item.unit,
+        unitPrice: (item.unitPrice ?? 0).toString(),
+        subtotal: ((item.unitPrice ?? 0) * (item.quantity ?? 1)).toString(),
+        durationDays: item.durationDays,
+        remark: item.remark,
+        sortOrder: item.sortOrder ?? idx,
+      }));
+      await tx.insert(hisPrescriptionItems).values(itemRows);
+    });
+  }
+
+  // 删除处方（仅 draft 状态可删）
+  async deletePrescription(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+    if (existing.length === 0) throw new NotFoundException('处方不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态的处方可删除');
+    }
+    await this.db.delete(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+  }
+
+  // 批量发送到收费处
+  async sendPrescriptionsToPayment(ids: string[]): Promise<{ updatedCount: number }> {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestException('处方ID列表不能为空');
+    }
+
+    const prescriptions = await this.db.select().from(hisPrescriptions)
+      .where(inArray(hisPrescriptions.id, ids));
+
+    const invalid = prescriptions.filter((p) => p.status !== 'draft' || p.billingStatus !== 'unbilled');
+    if (invalid.length > 0) {
+      throw new BadRequestException(
+        `存在不可提交收费的处方（需 draft 且 unbilled），涉及 ${invalid.length} 条`,
+      );
+    }
+
+    const result = await this.db.update(hisPrescriptions).set({
+      status: 'pending_payment',
+      billingStatus: 'billed',
+    }).where(inArray(hisPrescriptions.id, ids))
+      .returning({ id: hisPrescriptions.id });
+
+    return { updatedCount: result.length };
+  }
+
+  // 确认收费
+  async confirmPrescriptionPayment(
+    ids: string[],
+    paymentMethod: string = 'self_pay',
+    cashierName?: string,
+    autoSendToPharmacy: boolean = false,
+  ): Promise<{ updatedCount: number }> {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestException('处方ID列表不能为空');
+    }
+
+    const prescriptions = await this.db.select().from(hisPrescriptions)
+      .where(inArray(hisPrescriptions.id, ids));
+
+    if (prescriptions.length !== ids.length) {
+      throw new NotFoundException('部分处方不存在');
+    }
+
+    const invalid = prescriptions.filter((p) => p.status !== 'pending_payment' || p.billingStatus !== 'billed');
+    if (invalid.length > 0) {
+      throw new BadRequestException(
+        `存在不可收费的处方（需 pending_payment 且 billed），涉及 ${invalid.length} 条`,
+      );
+    }
+
+    const targetStatus = autoSendToPharmacy ? 'pending_dispense' : 'paid';
+    const now = new Date();
+
+    const result = await this.db.transaction(async (tx) => {
+      const updated = await tx.update(hisPrescriptions).set({
+        status: targetStatus,
+        billingStatus: 'paid',
+        paidAt: now,
+        cashierName,
+        paymentMethod,
+      }).where(inArray(hisPrescriptions.id, ids))
+        .returning({ id: hisPrescriptions.id });
+
+      // 插入收费记录（每条处方一条）
+      const feeRows = prescriptions.map((p) => ({
+        feeType: 'prescription',
+        sourceType: p.inpatientId ? 'inpatient' : 'outpatient' as const,
+        clinicRecordId: p.clinicRecordId,
+        inpatientId: p.inpatientId,
+        prescriptionId: p.id,
+        itemName: `处方费-${p.prescriptionNo}`,
+        amount: p.totalAmount,
+        quantity: 1,
+        paymentMethod,
+        cashierName,
+        paidAt: now,
+        status: 'paid' as const,
+        remark: `处方收费确认`,
+      }));
+      await tx.insert(hisFeeRecords).values(feeRows);
+
+      // autoSendToPharmacy 时生成待发药记录
+      if (autoSendToPharmacy) {
+        const allItems = await tx.select().from(hisPrescriptionItems)
+          .where(inArray(hisPrescriptionItems.prescriptionId, ids));
+
+        if (allItems.length > 0) {
+          const rxMap = new Map(prescriptions.map((p) => [p.id, p]));
+          const dispenseRows = allItems.map((item) => {
+            const rx = rxMap.get(item.prescriptionId!);
+            return {
+              dispenseType: rx?.inpatientId ? 'inpatient' : 'outpatient' as const,
+              clinicRecordId: rx?.clinicRecordId,
+              inpatientId: rx?.inpatientId,
+              prescriptionId: item.prescriptionId,
+              drugName: item.drugName,
+              specLabel: item.specLabel,
+              quantity: item.quantity ?? 1,
+              unit: item.unit,
+              status: 'pending' as const,
+              amount: item.subtotal,
+            };
+          });
+          await tx.insert(hisPharmacyDispenses).values(dispenseRows);
+        }
+      }
+
+      return updated;
+    });
+
+    return { updatedCount: result.length };
+  }
+
+  // 药房发药
+  async dispensePrescription(id: string, pharmacistName?: string): Promise<void> {
+    const existing = await this.db.select().from(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+    if (existing.length === 0) throw new NotFoundException('处方不存在');
+
+    const rx = existing[0];
+    if (rx.status !== 'paid' && rx.status !== 'pending_dispense') {
+      throw new BadRequestException('仅已收费或待发药状态的处方可发药');
+    }
+
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx.update(hisPrescriptions).set({
+        status: 'dispensed',
+        dispensedAt: now,
+        pharmacistName,
+      }).where(eq(hisPrescriptions.id, id));
+
+      await tx.update(hisPharmacyDispenses).set({
+        status: 'dispensed',
+        dispensedAt: now,
+        pharmacistName,
+      }).where(eq(hisPharmacyDispenses.prescriptionId, id));
+    });
+  }
+
+  // 作废处方
+  async cancelPrescription(id: string, reason?: string): Promise<void> {
+    const existing = await this.db.select().from(hisPrescriptions).where(eq(hisPrescriptions.id, id));
+    if (existing.length === 0) throw new NotFoundException('处方不存在');
+
+    if (existing[0].status === 'dispensed' || existing[0].status === 'cancelled') {
+      throw new BadRequestException('当前状态不可作废');
+    }
+
+    const remark = reason ? `作废原因：${reason}` : undefined;
+    await this.db.update(hisPrescriptions).set({
+      status: 'cancelled',
+      remark: existing[0].remark
+        ? `${existing[0].remark}；${remark || '已作废'}`
+        : (remark || '已作废'),
+    }).where(eq(hisPrescriptions.id, id));
+  }
+
+  // ========== 手术申请 ==========
+
+  private async generateSurgeryRequestNo(): Promise<string> {
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
+    const prefix = `OP${datePart}`;
+
+    const rows = await this.db.select({ maxNo: hisSurgeryRequests.requestNo })
+      .from(hisSurgeryRequests)
+      .where(like(hisSurgeryRequests.requestNo, prefix + '%'))
+      .orderBy(desc(hisSurgeryRequests.requestNo))
+      .limit(1);
+
+    let seq = 1;
+    if (rows.length > 0 && rows[0].maxNo) {
+      const seqStr = rows[0].maxNo.slice(prefix.length);
+      seq = parseInt(seqStr, 10) + 1;
+    }
+    return `${prefix}${String(seq).padStart(6, '0')}`;
+  }
+
+  private toSurgeryRequest(row: any): HisSurgeryRequest {
+    return {
+      id: row.id,
+      requestNo: row.requestNo,
+      inpatientId: row.inpatientId ?? undefined,
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      department: row.department ?? undefined,
+      ward: row.ward ?? undefined,
+      bedNo: row.bedNo ?? undefined,
+      surgeryName: row.surgeryName,
+      surgeryLevel: (row.surgeryLevel ?? 'level_1') as HisSurgeryRequest['surgeryLevel'],
+      surgeryType: (row.surgeryType ?? 'elective') as HisSurgeryRequest['surgeryType'],
+      anesthesiaType: row.anesthesiaType ?? undefined,
+      diagnosis: row.diagnosis ?? undefined,
+      indication: row.indication ?? undefined,
+      surgeonName: row.surgeonName ?? undefined,
+      assistantName: row.assistantName ?? undefined,
+      anesthesiologistName: row.anesthesiologistName ?? undefined,
+      scheduledDate: row.scheduledDate ?? undefined,
+      scheduledTime: row.scheduledTime ?? undefined,
+      operatingRoom: row.operatingRoom ?? undefined,
+      status: row.status as HisSurgeryRequest['status'],
+      deptApprover: row.deptApprover ?? undefined,
+      deptApprovedAt: toDateStr(row.deptApprovedAt),
+      deptApprovalOpinion: row.deptApprovalOpinion ?? undefined,
+      anesthesiaApprover: row.anesthesiaApprover ?? undefined,
+      anesthesiaApprovedAt: toDateStr(row.anesthesiaApprovedAt),
+      anesthesiaOpinion: row.anesthesiaOpinion ?? undefined,
+      actualStartTime: toDateStr(row.actualStartTime),
+      actualEndTime: toDateStr(row.actualEndTime),
+      surgerySummary: row.surgerySummary ?? undefined,
+      remark: row.remark ?? undefined,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    };
+  }
+
+  async createSurgeryRequest(dto: CreateHisSurgeryRequestRequest): Promise<{ id: string }> {
+    const requestNo = await this.generateSurgeryRequestNo();
+    const status = dto.autoSubmit ? 'pending_dept_approval' : 'draft';
+
+    const [result] = await this.db.insert(hisSurgeryRequests).values({
+      requestNo,
+      inpatientId: dto.inpatientId,
+      clinicRecordId: dto.clinicRecordId,
+      patientName: dto.patientName,
+      patientGender: dto.patientGender,
+      patientAge: dto.patientAge,
+      department: dto.department,
+      ward: dto.ward,
+      bedNo: dto.bedNo,
+      surgeryName: dto.surgeryName,
+      surgeryLevel: dto.surgeryLevel ?? 'level_1',
+      surgeryType: dto.surgeryType ?? 'elective',
+      anesthesiaType: dto.anesthesiaType,
+      diagnosis: dto.diagnosis,
+      indication: dto.indication,
+      surgeonName: dto.surgeonName,
+      assistantName: dto.assistantName,
+      status,
+      remark: dto.remark,
+    }).returning({ id: hisSurgeryRequests.id });
+
+    return { id: result.id };
+  }
+
+  async getSurgeryRequest(id: string): Promise<HisSurgeryRequest> {
+    const rows = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (rows.length === 0) throw new NotFoundException('手术申请不存在');
+    return this.toSurgeryRequest(rows[0]);
+  }
+
+  async listSurgeryRequests(params: HisSurgeryRequestListParams): Promise<HisSurgeryRequestListResponse> {
+    const page = params.page || 1;
+    const pageSize = params.pageSize || 20;
+
+    const conditions = [];
+    if (params.status) conditions.push(eq(hisSurgeryRequests.status, params.status));
+    if (params.patientName) conditions.push(ilike(hisSurgeryRequests.patientName, `%${params.patientName}%`));
+    if (params.department) conditions.push(eq(hisSurgeryRequests.department, params.department));
+    if (params.scheduledDate) conditions.push(eq(hisSurgeryRequests.scheduledDate, params.scheduledDate));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisSurgeryRequests.requestNo, kw),
+        ilike(hisSurgeryRequests.patientName, kw),
+        ilike(hisSurgeryRequests.surgeryName, kw),
+        ilike(hisSurgeryRequests.diagnosis, kw),
+      ));
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db.select().from(hisSurgeryRequests)
+      .where(where)
+      .orderBy(desc(hisSurgeryRequests.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const [{ total }] = await this.db.select({ total: count() })
+      .from(hisSurgeryRequests)
+      .where(where);
+
+    return {
+      items: rows.map((r) => this.toSurgeryRequest(r)),
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  async updateSurgeryRequest(id: string, dto: UpdateHisSurgeryRequestRequest): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可修改');
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (dto.surgeryName !== undefined) patch.surgeryName = dto.surgeryName;
+    if (dto.surgeryLevel !== undefined) patch.surgeryLevel = dto.surgeryLevel;
+    if (dto.surgeryType !== undefined) patch.surgeryType = dto.surgeryType;
+    if (dto.anesthesiaType !== undefined) patch.anesthesiaType = dto.anesthesiaType;
+    if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
+    if (dto.indication !== undefined) patch.indication = dto.indication;
+    if (dto.surgeonName !== undefined) patch.surgeonName = dto.surgeonName;
+    if (dto.assistantName !== undefined) patch.assistantName = dto.assistantName;
+    if (dto.anesthesiologistName !== undefined) patch.anesthesiologistName = dto.anesthesiologistName;
+    if (dto.scheduledDate !== undefined) patch.scheduledDate = dto.scheduledDate;
+    if (dto.scheduledTime !== undefined) patch.scheduledTime = dto.scheduledTime;
+    if (dto.operatingRoom !== undefined) patch.operatingRoom = dto.operatingRoom;
+    if (dto.remark !== undefined) patch.remark = dto.remark;
+
+    if (Object.keys(patch).length === 0) return;
+
+    await this.db.update(hisSurgeryRequests).set(patch).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async deleteSurgeryRequest(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可删除');
+    }
+    await this.db.delete(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async submitSurgeryRequest(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可提交');
+    }
+    await this.db.update(hisSurgeryRequests).set({
+      status: 'pending_dept_approval',
+    }).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async approveSurgeryRequest(
+    id: string,
+    dto: ApproveSurgeryRequestRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+
+    const now = new Date();
+    const record = existing[0];
+
+    if (dto.approvalType === 'department') {
+      if (record.status !== 'pending_dept_approval') {
+        throw new BadRequestException('当前状态不可进行科室审批');
+      }
+      if (dto.approved) {
+        // 科室审批通过 → dept_approved，然后进入 pending_anesthesia
+        await this.db.update(hisSurgeryRequests).set({
+          status: 'pending_anesthesia',
+          deptApprover: dto.approverName,
+          deptApprovedAt: now,
+          deptApprovalOpinion: dto.opinion,
+        }).where(eq(hisSurgeryRequests.id, id));
+      } else {
+        await this.db.update(hisSurgeryRequests).set({
+          status: 'cancelled',
+          deptApprover: dto.approverName,
+          deptApprovedAt: now,
+          deptApprovalOpinion: dto.opinion ?? '科室审批拒绝',
+        }).where(eq(hisSurgeryRequests.id, id));
+      }
+    } else if (dto.approvalType === 'anesthesia') {
+      if (record.status !== 'pending_anesthesia') {
+        throw new BadRequestException('当前状态不可进行麻醉审批');
+      }
+      if (dto.approved) {
+        await this.db.update(hisSurgeryRequests).set({
+          status: 'approved',
+          anesthesiaApprover: dto.approverName,
+          anesthesiaApprovedAt: now,
+          anesthesiaOpinion: dto.opinion,
+        }).where(eq(hisSurgeryRequests.id, id));
+      } else {
+        await this.db.update(hisSurgeryRequests).set({
+          status: 'cancelled',
+          anesthesiaApprover: dto.approverName,
+          anesthesiaApprovedAt: now,
+          anesthesiaOpinion: dto.opinion ?? '麻醉审批拒绝',
+        }).where(eq(hisSurgeryRequests.id, id));
+      }
+    } else {
+      throw new BadRequestException('无效的审批类型');
+    }
+  }
+
+  async scheduleSurgery(
+    id: string,
+    dto: ScheduleSurgeryRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'approved') {
+      throw new BadRequestException('仅审批通过状态可排程');
+    }
+
+    const patch: Record<string, unknown> = {
+      status: 'scheduled',
+      scheduledDate: dto.scheduledDate,
+      scheduledTime: dto.scheduledTime,
+    };
+    if (dto.operatingRoom !== undefined) patch.operatingRoom = dto.operatingRoom;
+    if (dto.anesthesiologistName !== undefined) patch.anesthesiologistName = dto.anesthesiologistName;
+
+    await this.db.update(hisSurgeryRequests).set(patch).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async startSurgery(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'scheduled') {
+      throw new BadRequestException('仅已排程状态可开始手术');
+    }
+    await this.db.update(hisSurgeryRequests).set({
+      status: 'in_progress',
+      actualStartTime: new Date(),
+    }).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async completeSurgery(
+    id: string,
+    dto: CompleteSurgeryRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    if (existing[0].status !== 'in_progress') {
+      throw new BadRequestException('仅进行中状态可完成手术');
+    }
+
+    const endTime = dto.actualEndTime ? new Date(dto.actualEndTime) : new Date();
+    await this.db.update(hisSurgeryRequests).set({
+      status: 'completed',
+      actualEndTime: endTime,
+      surgerySummary: dto.surgerySummary,
+    }).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  async cancelSurgeryRequest(id: string, reason?: string): Promise<void> {
+    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('手术申请不存在');
+    const record = existing[0];
+    if (record.status === 'completed' || record.status === 'cancelled' || record.status === 'in_progress') {
+      throw new BadRequestException('当前状态不可取消');
+    }
+    const remark = reason ? `取消原因：${reason}` : '已取消';
+    await this.db.update(hisSurgeryRequests).set({
+      status: 'cancelled',
+      remark: record.remark ? `${record.remark}；${remark}` : remark,
+    }).where(eq(hisSurgeryRequests.id, id));
+  }
+
+  // ========== 输血申请 ==========
+
+  private async generateBloodRequestNo(): Promise<string> {
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
+    const prefix = `BT${datePart}`;
+
+    const rows = await this.db.select({ maxNo: hisBloodRequests.requestNo })
+      .from(hisBloodRequests)
+      .where(like(hisBloodRequests.requestNo, prefix + '%'))
+      .orderBy(desc(hisBloodRequests.requestNo))
+      .limit(1);
+
+    let seq = 1;
+    if (rows.length > 0 && rows[0].maxNo) {
+      const seqStr = rows[0].maxNo.slice(prefix.length);
+      seq = parseInt(seqStr, 10) + 1;
+    }
+    return `${prefix}${String(seq).padStart(6, '0')}`;
+  }
+
+  private toBloodRequest(row: any): HisBloodRequest {
+    return {
+      id: row.id,
+      requestNo: row.requestNo,
+      inpatientId: row.inpatientId ?? undefined,
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      department: row.department ?? undefined,
+      ward: row.ward ?? undefined,
+      bedNo: row.bedNo ?? undefined,
+      bloodType: row.bloodType ?? undefined,
+      rhType: row.rhType ?? undefined,
+      bloodComponent: row.bloodComponent as HisBloodRequest['bloodComponent'],
+      quantity: Number(row.quantity),
+      unit: row.unit ?? 'U',
+      indication: row.indication ?? undefined,
+      hemoglobin: row.hemoglobin ?? undefined,
+      requestingDoctor: row.requestingDoctor ?? undefined,
+      status: row.status as HisBloodRequest['status'],
+      auditDoctor: row.auditDoctor ?? undefined,
+      auditOpinion: row.auditOpinion ?? undefined,
+      auditedAt: toDateStr(row.auditedAt),
+      issuedAt: toDateStr(row.issuedAt),
+      issuedBy: row.issuedBy ?? undefined,
+      bloodBagNo: row.bloodBagNo ?? undefined,
+      transfusedAt: toDateStr(row.transfusedAt),
+      transfusedBy: row.transfusedBy ?? undefined,
+      transfusionReaction: row.transfusionReaction ?? undefined,
+      remark: row.remark ?? undefined,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    };
+  }
+
+  async createBloodRequest(dto: CreateHisBloodRequestRequest): Promise<{ id: string }> {
+    const requestNo = await this.generateBloodRequestNo();
+    const status = dto.autoSubmit ? 'pending_audit' : 'draft';
+
+    const [result] = await this.db.insert(hisBloodRequests).values({
+      requestNo,
+      inpatientId: dto.inpatientId,
+      clinicRecordId: dto.clinicRecordId,
+      patientName: dto.patientName,
+      patientGender: dto.patientGender,
+      patientAge: dto.patientAge,
+      department: dto.department,
+      ward: dto.ward,
+      bedNo: dto.bedNo,
+      bloodType: dto.bloodType,
+      rhType: dto.rhType,
+      bloodComponent: dto.bloodComponent,
+      quantity: dto.quantity,
+      unit: dto.unit ?? 'U',
+      indication: dto.indication,
+      hemoglobin: dto.hemoglobin,
+      requestingDoctor: dto.requestingDoctor,
+      status,
+      remark: dto.remark,
+    }).returning({ id: hisBloodRequests.id });
+
+    return { id: result.id };
+  }
+
+  async getBloodRequest(id: string): Promise<HisBloodRequest> {
+    const rows = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (rows.length === 0) throw new NotFoundException('输血申请不存在');
+    return this.toBloodRequest(rows[0]);
+  }
+
+  async listBloodRequests(params: HisBloodRequestListParams): Promise<HisBloodRequestListResponse> {
+    const page = params.page || 1;
+    const pageSize = params.pageSize || 20;
+
+    const conditions = [];
+    if (params.status) conditions.push(eq(hisBloodRequests.status, params.status));
+    if (params.patientName) conditions.push(ilike(hisBloodRequests.patientName, `%${params.patientName}%`));
+    if (params.department) conditions.push(eq(hisBloodRequests.department, params.department));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisBloodRequests.requestNo, kw),
+        ilike(hisBloodRequests.patientName, kw),
+        ilike(hisBloodRequests.bloodComponent, kw),
+      ));
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db.select().from(hisBloodRequests)
+      .where(where)
+      .orderBy(desc(hisBloodRequests.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const [{ total }] = await this.db.select({ total: count() })
+      .from(hisBloodRequests)
+      .where(where);
+
+    return {
+      items: rows.map((r) => this.toBloodRequest(r)),
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  async updateBloodRequest(id: string, dto: UpdateHisBloodRequestRequest): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可修改');
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (dto.bloodComponent !== undefined) patch.bloodComponent = dto.bloodComponent;
+    if (dto.quantity !== undefined) patch.quantity = dto.quantity;
+    if (dto.unit !== undefined) patch.unit = dto.unit;
+    if (dto.indication !== undefined) patch.indication = dto.indication;
+    if (dto.hemoglobin !== undefined) patch.hemoglobin = dto.hemoglobin;
+    if (dto.bloodType !== undefined) patch.bloodType = dto.bloodType;
+    if (dto.rhType !== undefined) patch.rhType = dto.rhType;
+    if (dto.remark !== undefined) patch.remark = dto.remark;
+
+    if (Object.keys(patch).length === 0) return;
+
+    await this.db.update(hisBloodRequests).set(patch).where(eq(hisBloodRequests.id, id));
+  }
+
+  async deleteBloodRequest(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可删除');
+    }
+    await this.db.delete(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+  }
+
+  async submitBloodRequest(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可提交');
+    }
+    await this.db.update(hisBloodRequests).set({
+      status: 'pending_audit',
+    }).where(eq(hisBloodRequests.id, id));
+  }
+
+  async auditBloodRequest(
+    id: string,
+    dto: AuditBloodRequestRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'pending_audit') {
+      throw new BadRequestException('仅待审核状态可审核');
+    }
+
+    const now = new Date();
+    await this.db.update(hisBloodRequests).set({
+      status: dto.approved ? 'approved' : 'rejected',
+      auditDoctor: dto.auditDoctor,
+      auditOpinion: dto.auditOpinion,
+      auditedAt: now,
+    }).where(eq(hisBloodRequests.id, id));
+  }
+
+  async issueBloodRequest(
+    id: string,
+    dto: IssueBloodRequestRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'approved') {
+      throw new BadRequestException('仅审批通过状态可发血');
+    }
+
+    const now = new Date();
+    await this.db.update(hisBloodRequests).set({
+      status: 'issued',
+      issuedAt: now,
+      issuedBy: dto.issuedBy,
+      bloodBagNo: dto.bloodBagNo,
+    }).where(eq(hisBloodRequests.id, id));
+  }
+
+  async transfuseBloodRequest(
+    id: string,
+    dto: TransfuseBloodRequestRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    if (existing[0].status !== 'issued') {
+      throw new BadRequestException('仅已发血状态可执行输血');
+    }
+
+    const now = new Date();
+    await this.db.update(hisBloodRequests).set({
+      status: 'transfused',
+      transfusedAt: now,
+      transfusedBy: dto.transfusedBy,
+      transfusionReaction: dto.transfusionReaction,
+    }).where(eq(hisBloodRequests.id, id));
+  }
+
+  async cancelBloodRequest(id: string, reason?: string): Promise<void> {
+    const existing = await this.db.select().from(hisBloodRequests).where(eq(hisBloodRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('输血申请不存在');
+    const record = existing[0];
+    if (record.status === 'transfused' || record.status === 'cancelled') {
+      throw new BadRequestException('当前状态不可取消');
+    }
+    const remark = reason ? `取消原因：${reason}` : '已取消';
+    await this.db.update(hisBloodRequests).set({
+      status: 'cancelled',
+      remark: record.remark ? `${record.remark}；${remark}` : remark,
+    }).where(eq(hisBloodRequests.id, id));
+  }
+
+  // ========== 会诊申请 ==========
+
+  private async generateConsultationNo(): Promise<string> {
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
+    const prefix = `CS${datePart}`;
+
+    const rows = await this.db.select({ maxNo: hisConsultations.requestNo })
+      .from(hisConsultations)
+      .where(like(hisConsultations.requestNo, prefix + '%'))
+      .orderBy(desc(hisConsultations.requestNo))
+      .limit(1);
+
+    let seq = 1;
+    if (rows.length > 0 && rows[0].maxNo) {
+      const seqStr = rows[0].maxNo.slice(prefix.length);
+      seq = parseInt(seqStr, 10) + 1;
+    }
+    return `${prefix}${String(seq).padStart(6, '0')}`;
+  }
+
+  private toConsultation(row: any): HisConsultation {
+    return {
+      id: row.id,
+      requestNo: row.requestNo,
+      consultationType: row.consultationType as HisConsultation['consultationType'],
+      inpatientId: row.inpatientId ?? undefined,
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      fromDepartment: row.fromDepartment ?? undefined,
+      toDepartment: row.toDepartment ?? undefined,
+      diagnosis: row.diagnosis ?? undefined,
+      consultationReason: row.consultationReason ?? undefined,
+      requestingDoctor: row.requestingDoctor ?? undefined,
+      status: row.status as HisConsultation['status'],
+      consultantDoctor: row.consultantDoctor ?? undefined,
+      replyContent: row.replyContent ?? undefined,
+      repliedAt: toDateStr(row.repliedAt),
+      consultationDate: row.consultationDate ?? undefined,
+      consultationTime: row.consultationTime ?? undefined,
+      consultationPlace: row.consultationPlace ?? undefined,
+      remark: row.remark ?? undefined,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    };
+  }
+
+  async createConsultation(dto: CreateHisConsultationRequest): Promise<{ id: string }> {
+    const requestNo = await this.generateConsultationNo();
+    const status = dto.autoSubmit ? 'pending_reply' : 'draft';
+
+    const [result] = await this.db.insert(hisConsultations).values({
+      requestNo,
+      consultationType: dto.consultationType ?? 'general',
+      inpatientId: dto.inpatientId,
+      clinicRecordId: dto.clinicRecordId,
+      patientName: dto.patientName,
+      patientGender: dto.patientGender,
+      patientAge: dto.patientAge,
+      fromDepartment: dto.fromDepartment,
+      toDepartment: dto.toDepartment,
+      diagnosis: dto.diagnosis,
+      consultationReason: dto.consultationReason,
+      requestingDoctor: dto.requestingDoctor,
+      consultationDate: dto.consultationDate,
+      consultationTime: dto.consultationTime,
+      consultationPlace: dto.consultationPlace,
+      status,
+      remark: dto.remark,
+    }).returning({ id: hisConsultations.id });
+
+    return { id: result.id };
+  }
+
+  async getConsultation(id: string): Promise<HisConsultation> {
+    const rows = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (rows.length === 0) throw new NotFoundException('会诊申请不存在');
+    return this.toConsultation(rows[0]);
+  }
+
+  async listConsultations(params: HisConsultationListParams): Promise<HisConsultationListResponse> {
+    const page = params.page || 1;
+    const pageSize = params.pageSize || 20;
+
+    const conditions = [];
+    if (params.status) conditions.push(eq(hisConsultations.status, params.status));
+    if (params.patientName) conditions.push(ilike(hisConsultations.patientName, `%${params.patientName}%`));
+    if (params.fromDepartment) conditions.push(eq(hisConsultations.fromDepartment, params.fromDepartment));
+    if (params.toDepartment) conditions.push(eq(hisConsultations.toDepartment, params.toDepartment));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisConsultations.requestNo, kw),
+        ilike(hisConsultations.patientName, kw),
+        ilike(hisConsultations.diagnosis, kw),
+        ilike(hisConsultations.consultationReason, kw),
+      ));
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db.select().from(hisConsultations)
+      .where(where)
+      .orderBy(desc(hisConsultations.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const [{ total }] = await this.db.select({ total: count() })
+      .from(hisConsultations)
+      .where(where);
+
+    return {
+      items: rows.map((r) => this.toConsultation(r)),
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  async updateConsultation(id: string, dto: UpdateHisConsultationRequest): Promise<void> {
+    const existing = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (existing.length === 0) throw new NotFoundException('会诊申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可修改');
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (dto.consultationType !== undefined) patch.consultationType = dto.consultationType;
+    if (dto.toDepartment !== undefined) patch.toDepartment = dto.toDepartment;
+    if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
+    if (dto.consultationReason !== undefined) patch.consultationReason = dto.consultationReason;
+    if (dto.consultationDate !== undefined) patch.consultationDate = dto.consultationDate;
+    if (dto.consultationTime !== undefined) patch.consultationTime = dto.consultationTime;
+    if (dto.consultationPlace !== undefined) patch.consultationPlace = dto.consultationPlace;
+    if (dto.remark !== undefined) patch.remark = dto.remark;
+
+    if (Object.keys(patch).length === 0) return;
+
+    await this.db.update(hisConsultations).set(patch).where(eq(hisConsultations.id, id));
+  }
+
+  async deleteConsultation(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (existing.length === 0) throw new NotFoundException('会诊申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可删除');
+    }
+    await this.db.delete(hisConsultations).where(eq(hisConsultations.id, id));
+  }
+
+  async submitConsultation(id: string): Promise<void> {
+    const existing = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (existing.length === 0) throw new NotFoundException('会诊申请不存在');
+    if (existing[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可提交');
+    }
+    await this.db.update(hisConsultations).set({
+      status: 'pending_reply',
+    }).where(eq(hisConsultations.id, id));
+  }
+
+  async replyConsultation(
+    id: string,
+    dto: ReplyConsultationRequest,
+  ): Promise<void> {
+    const existing = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (existing.length === 0) throw new NotFoundException('会诊申请不存在');
+    if (existing[0].status !== 'pending_reply') {
+      throw new BadRequestException('仅待回复状态可回复');
+    }
+
+    const now = new Date();
+    await this.db.update(hisConsultations).set({
+      status: 'replied',
+      consultantDoctor: dto.consultantDoctor,
+      replyContent: dto.replyContent,
+      repliedAt: now,
+    }).where(eq(hisConsultations.id, id));
+  }
+
+  async cancelConsultation(id: string, reason?: string): Promise<void> {
+    const existing = await this.db.select().from(hisConsultations).where(eq(hisConsultations.id, id));
+    if (existing.length === 0) throw new NotFoundException('会诊申请不存在');
+    const record = existing[0];
+    if (record.status === 'replied' || record.status === 'cancelled') {
+      throw new BadRequestException('当前状态不可取消');
+    }
+    const remark = reason ? `取消原因：${reason}` : '已取消';
+    await this.db.update(hisConsultations).set({
+      status: 'cancelled',
+      remark: record.remark ? `${record.remark}；${remark}` : remark,
+    }).where(eq(hisConsultations.id, id));
+  }
+
+  // 批量发送检查申请到收费处
+  async sendExamToPayment(examRequestIds: string[]): Promise<{ updatedCount: number }> {
+    if (examRequestIds.length === 0) {
+      throw new BadRequestException('申请单ID列表不能为空');
+    }
+    const result = await this.db
+      .update(hisExaminationRequests)
+      .set({
+        billingStatus: 'billed',
+      })
+      .where(and(
+        inArray(hisExaminationRequests.id, examRequestIds),
+        eq(hisExaminationRequests.billingStatus, 'unbilled'),
+        eq(hisExaminationRequests.status, 'pending'),
+      ))
+      .returning({ id: hisExaminationRequests.id });
+    return { updatedCount: result.length };
+  }
+
+  // 确认检查收费，同时写入收费记录
+  async confirmExamPayment(
+    examRequestIds: string[],
+    paymentMethod?: string,
+    cashierName?: string,
+  ): Promise<{ updatedCount: number }> {
+    if (examRequestIds.length === 0) {
+      throw new BadRequestException('申请单ID列表不能为空');
+    }
+
+    const updatedCount = await this.db.transaction(async (tx) => {
+      const updated = await tx
+        .update(hisExaminationRequests)
+        .set({
+          billingStatus: 'paid',
+          paidAt: new Date(),
+          cashierName: cashierName ?? undefined,
+          paymentMethod: paymentMethod ?? undefined,
+          status: 'paid',
+        })
+        .where(and(
+          inArray(hisExaminationRequests.id, examRequestIds),
+          eq(hisExaminationRequests.billingStatus, 'billed'),
+        ))
+        .returning({
+          id: hisExaminationRequests.id,
+          examItem: hisExaminationRequests.examItem,
+          amount: hisExaminationRequests.amount,
+          inpatientId: hisExaminationRequests.inpatientId,
+          clinicRecordId: hisExaminationRequests.clinicRecordId,
+          patientName: hisExaminationRequests.patientName,
+          department: hisExaminationRequests.department,
+        });
+
+      if (updated.length === 0) return 0;
+
+      const feeRecords = updated.map((row) => ({
+        feeType: 'examination',
+        sourceType: row.inpatientId ? 'inpatient' as const : 'outpatient' as const,
+        clinicRecordId: row.clinicRecordId ?? undefined,
+        inpatientId: row.inpatientId ?? undefined,
+        itemName: row.examItem,
+        amount: String(row.amount ?? 0),
+        paymentMethod: paymentMethod ?? undefined,
+        status: 'paid' as const,
+        cashierName: cashierName ?? undefined,
+        paidAt: new Date(),
+        examRequestId: row.id,
+      }));
+
+      await tx.insert(hisFeeRecords).values(feeRecords);
+
+      return updated.length;
+    });
+
+    return { updatedCount };
+  }
+
+  // 开始执行检查
+  async executeExam(id: string, resultDoctor?: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisExaminationRequests)
+      .where(eq(hisExaminationRequests.id, id));
+    if (existing.length === 0) throw new NotFoundException('检查申请单不存在');
+    const record = existing[0];
+    if (record.status !== 'paid') {
+      throw new BadRequestException('只有已付费的申请单才能执行');
+    }
+    await this.db
+      .update(hisExaminationRequests)
+      .set({
+        status: 'processing',
+        resultDoctor: resultDoctor ?? undefined,
+      })
+      .where(eq(hisExaminationRequests.id, id));
+  }
+
+  // ========== 住院医嘱流转扩展 ==========
+
+  // 护士核对医嘱（临时医嘱：pending → verified → 可执行；长期医嘱：active 保持，加核对标记）
+  async verifyOrder(id: string, nurseName: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisOrders)
+      .where(eq(hisOrders.id, id));
+    if (existing.length === 0) throw new NotFoundException('医嘱不存在');
+    const order = existing[0];
+    if (order.status !== 'pending' && order.status !== 'active') {
+      throw new BadRequestException('只有待核对或有效中的医嘱才能核对');
+    }
+    const newStatus = order.orderType === 'temporary' ? 'verified' : order.status;
+    await this.db
+      .update(hisOrders)
+      .set({
+        status: newStatus,
+        nurseName,
+        executedAt: new Date(),
+      })
+      .where(eq(hisOrders.id, id));
+  }
+
+  // 住院药品类医嘱发送至药房（生成发药单）
+  async sendOrderToPharmacy(id: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisOrders)
+      .leftJoin(hisInpatients, eq(hisOrders.inpatientId, hisInpatients.id))
+      .where(eq(hisOrders.id, id));
+    if (existing.length === 0) throw new NotFoundException('医嘱不存在');
+    const { order: orderRow, ...rest } = existing[0] as any;
+    const order = orderRow || existing[0];
+    if (order.orderCategory !== 'drug') {
+      throw new BadRequestException('只有药品类医嘱才能发送药房');
+    }
+    if (order.pharmacyStatus && order.pharmacyStatus !== 'none') {
+      throw new BadRequestException('该医嘱已在药房流程中');
+    }
+    const inpatient = (rest as any).his_inpatients || (rest as any);
+    const patientName = inpatient?.patientName ?? order.patientName ?? '';
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(hisOrders)
+        .set({ pharmacyStatus: 'pending_dispense' })
+        .where(eq(hisOrders.id, id));
+      await tx.insert(hisPharmacyDispenses).values({
+        orderId: id,
+        inpatientId: order.inpatientId,
+        drugName: order.content,
+        specLabel: order.dosage ?? '',
+        quantity: 1,
+        unit: '次',
+        status: 'pending',
+        dispenseType: 'inpatient',
+        pharmacistName: '',
+      });
+    });
+  }
+
+  // 住院药房发药确认
+  async dispenseOrder(id: string, pharmacistName: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisOrders)
+      .where(eq(hisOrders.id, id));
+    if (existing.length === 0) throw new NotFoundException('医嘱不存在');
+    const order = existing[0];
+    if (order.pharmacyStatus !== 'pending_dispense') {
+      throw new BadRequestException('只有待发药的医嘱才能发药');
+    }
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(hisOrders)
+        .set({ pharmacyStatus: 'dispensed' })
+        .where(eq(hisOrders.id, id));
+      await tx
+        .update(hisPharmacyDispenses)
+        .set({ status: 'dispensed', dispensedAt: new Date(), pharmacistName })
+        .where(eq(hisPharmacyDispenses.orderId, id));
+    });
   }
 }

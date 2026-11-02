@@ -932,12 +932,18 @@ export interface HisExamRequest {
   examCategory?: string;
   clinicalIndication?: string;
   orderingDoctor?: string;
-  status: 'pending' | 'sampling' | 'processing' | 'resulted' | 'cancelled';
+  status: 'pending' | 'sampling' | 'processing' | 'paid' | 'resulted' | 'cancelled';
   result?: string;
   resultDoctor?: string;
   resultTime?: string;
   departmentTo?: string;
+  billingStatus?: 'unbilled' | 'billed' | 'paid';
+  paidAt?: string;
+  cashierName?: string;
+  paymentMethod?: string;
+  amount?: number;
   patientName?: string;
+  department?: string;
 }
 
 export interface CreateExamRequestRequest {
@@ -1826,5 +1832,466 @@ export interface HospitalCertificateListParams {
   patientName?: string;
   department?: string;
   clinicRecordId?: string;
+}
+
+// ========== HIS 处方主表（数据流通核心）==========
+
+export type HisPrescriptionStatus =
+  | 'draft'
+  | 'pending_payment'
+  | 'paid'
+  | 'pending_dispense'
+  | 'dispensed'
+  | 'cancelled';
+
+export type HisPrescriptionType = 'outpatient' | 'inpatient' | 'emergency';
+
+export interface HisPrescriptionItem {
+  id: string;
+  prescriptionId: string;
+  drugKey?: string;
+  drugName: string;
+  specLabel?: string;
+  dosage?: string;
+  frequency?: string;
+  route?: string;
+  quantity: number;
+  unit?: string;
+  unitPrice?: number;
+  subtotal?: number;
+  durationDays?: number;
+  remark?: string;
+  sortOrder?: number;
+}
+
+export interface HisPrescription {
+  id: string;
+  prescriptionNo: string;
+  prescriptionType: HisPrescriptionType;
+  clinicRecordId?: string;
+  inpatientId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  diagnosis?: string;
+  prescribingDoctor?: string;
+  totalAmount: number;
+  status: HisPrescriptionStatus;
+  billingStatus: 'unbilled' | 'billed' | 'paid' | 'refunded';
+  paidAt?: string;
+  cashierName?: string;
+  paymentMethod?: string;
+  dispensedAt?: string;
+  pharmacistName?: string;
+  remark?: string;
+  items?: HisPrescriptionItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateHisPrescriptionRequest {
+  prescriptionType: HisPrescriptionType;
+  clinicRecordId?: string;
+  inpatientId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  diagnosis?: string;
+  prescribingDoctor?: string;
+  items: Omit<HisPrescriptionItem, 'id' | 'prescriptionId'>[];
+  remark?: string;
+  autoSendToPayment?: boolean;
+}
+
+export interface UpdateHisPrescriptionRequest {
+  diagnosis?: string;
+  prescribingDoctor?: string;
+  items?: Omit<HisPrescriptionItem, 'id' | 'prescriptionId'>[];
+  remark?: string;
+}
+
+export interface HisPrescriptionListParams {
+  page: number;
+  pageSize: number;
+  status?: HisPrescriptionStatus;
+  billingStatus?: string;
+  patientName?: string;
+  department?: string;
+  prescriptionType?: HisPrescriptionType;
+  keyword?: string;
+}
+
+export interface HisPrescriptionListResponse {
+  items: HisPrescription[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface SendPrescriptionToPaymentRequest {
+  prescriptionIds: string[];
+}
+
+export interface ConfirmPrescriptionPaymentRequest {
+  prescriptionIds: string[];
+  paymentMethod?: string;
+  cashierName?: string;
+  autoSendToPharmacy?: boolean;
+}
+
+export interface DispensePrescriptionRequest {
+  prescriptionId: string;
+  pharmacistName?: string;
+}
+
+// ========== HIS 检查/检验申请（扩展状态）==========
+
+export interface SendExamToPaymentRequest {
+  examRequestIds: string[];
+}
+
+export interface ConfirmExamPaymentRequest {
+  examRequestIds: string[];
+  paymentMethod?: string;
+  cashierName?: string;
+}
+
+// ========== HIS 手术申请 ==========
+
+export type HisSurgeryStatus =
+  | 'draft'
+  | 'pending_dept_approval'
+  | 'dept_approved'
+  | 'pending_anesthesia'
+  | 'approved'
+  | 'scheduled'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
+
+export type HisSurgeryLevel = 'level_1' | 'level_2' | 'level_3' | 'level_4';
+export type HisSurgeryType = 'elective' | 'emergency';
+
+export interface HisSurgeryRequest {
+  id: string;
+  requestNo: string;
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  surgeryName: string;
+  surgeryLevel: HisSurgeryLevel;
+  surgeryType: HisSurgeryType;
+  anesthesiaType?: string;
+  diagnosis?: string;
+  indication?: string;
+  surgeonName?: string;
+  assistantName?: string;
+  anesthesiologistName?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  operatingRoom?: string;
+  status: HisSurgeryStatus;
+  deptApprover?: string;
+  deptApprovedAt?: string;
+  deptApprovalOpinion?: string;
+  anesthesiaApprover?: string;
+  anesthesiaApprovedAt?: string;
+  anesthesiaOpinion?: string;
+  actualStartTime?: string;
+  actualEndTime?: string;
+  surgerySummary?: string;
+  remark?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateHisSurgeryRequestRequest {
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  surgeryName: string;
+  surgeryLevel?: HisSurgeryLevel;
+  surgeryType?: HisSurgeryType;
+  anesthesiaType?: string;
+  diagnosis?: string;
+  indication?: string;
+  surgeonName?: string;
+  assistantName?: string;
+  remark?: string;
+  autoSubmit?: boolean;
+}
+
+export interface UpdateHisSurgeryRequestRequest {
+  surgeryName?: string;
+  surgeryLevel?: HisSurgeryLevel;
+  surgeryType?: HisSurgeryType;
+  anesthesiaType?: string;
+  diagnosis?: string;
+  indication?: string;
+  surgeonName?: string;
+  assistantName?: string;
+  anesthesiologistName?: string;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  operatingRoom?: string;
+  remark?: string;
+}
+
+export interface HisSurgeryRequestListParams {
+  page: number;
+  pageSize: number;
+  status?: HisSurgeryStatus;
+  patientName?: string;
+  department?: string;
+  scheduledDate?: string;
+  keyword?: string;
+}
+
+export interface HisSurgeryRequestListResponse {
+  items: HisSurgeryRequest[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ApproveSurgeryRequestRequest {
+  approvalType: 'department' | 'anesthesia';
+  approverName: string;
+  opinion?: string;
+  approved: boolean;
+}
+
+export interface ScheduleSurgeryRequest {
+  scheduledDate: string;
+  scheduledTime: string;
+  operatingRoom?: string;
+  anesthesiologistName?: string;
+}
+
+export interface CompleteSurgeryRequest {
+  actualStartTime: string;
+  actualEndTime: string;
+  surgerySummary: string;
+}
+
+// ========== HIS 输血申请 ==========
+
+export type HisBloodRequestStatus =
+  | 'draft'
+  | 'pending_audit'
+  | 'approved'
+  | 'rejected'
+  | 'issued'
+  | 'transfused'
+  | 'cancelled';
+
+export type HisBloodComponentType =
+  | 'whole_blood'
+  | 'rbc'
+  | 'platelet'
+  | 'plasma'
+  | 'cryoprecipitate';
+
+export interface HisBloodRequest {
+  id: string;
+  requestNo: string;
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  bloodType?: string;
+  rhType?: string;
+  bloodComponent: HisBloodComponentType;
+  quantity: number;
+  unit: string;
+  indication?: string;
+  hemoglobin?: string;
+  requestingDoctor?: string;
+  status: HisBloodRequestStatus;
+  auditDoctor?: string;
+  auditOpinion?: string;
+  auditedAt?: string;
+  issuedAt?: string;
+  issuedBy?: string;
+  bloodBagNo?: string;
+  transfusedAt?: string;
+  transfusedBy?: string;
+  transfusionReaction?: string;
+  remark?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateHisBloodRequestRequest {
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  bloodType?: string;
+  rhType?: string;
+  bloodComponent: HisBloodComponentType;
+  quantity: number;
+  unit?: string;
+  indication?: string;
+  hemoglobin?: string;
+  requestingDoctor?: string;
+  remark?: string;
+  autoSubmit?: boolean;
+}
+
+export interface UpdateHisBloodRequestRequest {
+  bloodComponent?: HisBloodComponentType;
+  quantity?: number;
+  unit?: string;
+  indication?: string;
+  hemoglobin?: string;
+  bloodType?: string;
+  rhType?: string;
+  remark?: string;
+}
+
+export interface HisBloodRequestListParams {
+  page: number;
+  pageSize: number;
+  status?: HisBloodRequestStatus;
+  patientName?: string;
+  department?: string;
+  keyword?: string;
+}
+
+export interface HisBloodRequestListResponse {
+  items: HisBloodRequest[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AuditBloodRequestRequest {
+  auditDoctor: string;
+  auditOpinion?: string;
+  approved: boolean;
+}
+
+export interface IssueBloodRequestRequest {
+  issuedBy: string;
+  bloodBagNo?: string;
+}
+
+export interface TransfuseBloodRequestRequest {
+  transfusedBy: string;
+  transfusionReaction?: string;
+}
+
+// ========== HIS 会诊申请 ==========
+
+export type HisConsultationStatus =
+  | 'draft'
+  | 'pending_reply'
+  | 'replied'
+  | 'cancelled';
+
+export type HisConsultationType =
+  | 'general'
+  | 'specialty'
+  | 'emergency'
+  | 'mdt'
+  | 'remote';
+
+export interface HisConsultation {
+  id: string;
+  requestNo: string;
+  consultationType: HisConsultationType;
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  fromDepartment?: string;
+  toDepartment?: string;
+  diagnosis?: string;
+  consultationReason?: string;
+  requestingDoctor?: string;
+  status: HisConsultationStatus;
+  consultantDoctor?: string;
+  replyContent?: string;
+  repliedAt?: string;
+  consultationDate?: string;
+  consultationTime?: string;
+  consultationPlace?: string;
+  remark?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateHisConsultationRequest {
+  consultationType?: HisConsultationType;
+  inpatientId?: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  fromDepartment?: string;
+  toDepartment: string;
+  diagnosis?: string;
+  consultationReason: string;
+  requestingDoctor?: string;
+  consultationDate?: string;
+  consultationTime?: string;
+  consultationPlace?: string;
+  remark?: string;
+  autoSubmit?: boolean;
+}
+
+export interface UpdateHisConsultationRequest {
+  consultationType?: HisConsultationType;
+  toDepartment?: string;
+  diagnosis?: string;
+  consultationReason?: string;
+  consultationDate?: string;
+  consultationTime?: string;
+  consultationPlace?: string;
+  remark?: string;
+}
+
+export interface HisConsultationListParams {
+  page: number;
+  pageSize: number;
+  status?: HisConsultationStatus;
+  patientName?: string;
+  fromDepartment?: string;
+  toDepartment?: string;
+  keyword?: string;
+}
+
+export interface HisConsultationListResponse {
+  items: HisConsultation[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ReplyConsultationRequest {
+  consultantDoctor: string;
+  replyContent: string;
 }
 
