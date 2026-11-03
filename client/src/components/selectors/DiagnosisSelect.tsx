@@ -389,7 +389,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           ref={listRef}
           className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden flex flex-col"
         >
-          <div className="max-h-72 overflow-y-auto">
+          <div className="max-h-80 overflow-y-auto">
             {results.length === 0 ? (
               isSearching ? (
                 <div className="p-4 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
@@ -443,7 +443,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                             {item.name}
                             {item.code && (
                               <span className="text-xs text-slate-400 font-normal flex-shrink-0">
-                                ({item.icdCode})
+                                ({item.code})
                               </span>
                             )}
                           </div>

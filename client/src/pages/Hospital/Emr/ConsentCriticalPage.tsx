@@ -11,6 +11,8 @@ import {
   AlertTriangle,
   Image as ImageIcon,
   FileText,
+  Edit3,
+  Eye,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -121,6 +123,7 @@ export default function ConsentCriticalPage() {
     }
     return initialState;
   });
+  const [isEditing, setIsEditing] = useState(true);
 
   useEffect(() => {
     try {
@@ -357,6 +360,9 @@ export default function ConsentCriticalPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
+          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+            {isEditing ? (<><Eye className="w-4 h-4 mr-1" /> 预览</>) : (<><Edit3 className="w-4 h-4 mr-1" /> 编辑</>)}
+          </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存
@@ -380,6 +386,7 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
+       {isEditing && (
        <div className="max-w-4xl mx-auto" data-print-content>
          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center gap-3">
@@ -660,7 +667,8 @@ export default function ConsentCriticalPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+       </div>
+       )}
 
       <style>{`
         @media print {

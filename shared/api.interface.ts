@@ -757,6 +757,15 @@ export interface UpdateHisInpatientDiagnosisRequest {
   diagnosis: string;
 }
 
+export interface UpdateHisInpatientRequest {
+  gender?: string;
+  age?: string;
+  admittingDeptId?: string;
+  currentDeptId?: string;
+  bedId?: string;
+  diagnosis?: string;
+}
+
 export interface CreateHisInpatientRequest {
   patientName: string;
   gender?: string;
@@ -835,7 +844,7 @@ export interface CreateHisOrderRequest {
 export interface HisProgressNote {
   id: string;
   inpatientId: string;
-  noteType: 'first_progress' | 'daily' | 'senior_rounding' | 'pre_shift' | 'pre_discharge' | 'surgical' | 'anesthesia' | 'consultation';
+  noteType: 'first_progress' | 'daily' | 'senior_rounding' | 'pre_shift' | 'pre_discharge' | 'surgical' | 'anesthesia' | 'consultation' | 'admission' | 'consent_admission';
   title: string;
   content: string;
   doctorName?: string;

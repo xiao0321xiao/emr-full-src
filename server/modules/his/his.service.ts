@@ -899,6 +899,7 @@ export class HisService implements OnModuleInit {
     try {
       const deptSeeds: { code: string; name: string; deptType: 'clinical' | 'medical_tech' | 'functional'; description: string }[] = [
         // 精神心理相关临床科室
+        { code: 'PSY-MH', name: '精神心理科', deptType: 'clinical', description: '精神心理综合诊疗' },
         { code: 'PSY', name: '精神科', deptType: 'clinical', description: '重型精神障碍诊疗' },
         { code: 'PSY-CL', name: '临床心理科', deptType: 'clinical', description: '心理评估与心理治疗' },
         { code: 'PSY-AS', name: '情感障碍科', deptType: 'clinical', description: '抑郁/双相情感障碍专病' },
@@ -1714,6 +1715,39 @@ export class HisService implements OnModuleInit {
     const updated = await this.db
       .update(hisInpatients)
       .set({ diagnosis })
+      .where(eq(hisInpatients.id, id))
+      .returning({ id: hisInpatients.id });
+    if (updated.length === 0) throw new NotFoundException('住院患者不存在');
+    return this.getInpatient(id);
+  }
+
+  // 更新住院患者基本信息（性别、年龄、科室、床位、诊断等）
+  async updateInpatient(id: string, data: {
+    gender?: string;
+    age?: string;
+    admittingDeptId?: string;
+    currentDeptId?: string;
+    bedId?: string;
+    diagnosis?: string;
+  }): Promise<HisInpatient> {
+    const patch: Partial<typeof hisInpatients.$inferInsert> = {};
+    if (data.gender !== undefined) patch.gender = data.gender;
+    if (data.age !== undefined) patch.age = data.age;
+    if (data.admittingDeptId !== undefined) patch.admittingDeptId = data.admittingDeptId;
+    if (data.currentDeptId !== undefined) patch.currentDeptId = data.currentDeptId;
+    if (data.bedId !== undefined) patch.bedId = data.bedId;
+    if (data.diagnosis !== undefined) {
+      if (data.diagnosis.length > 500) {
+        throw new BadRequestException(`诊断内容过长（${data.diagnosis.length} 字符），请精简至 500 字符以内`);
+      }
+      patch.diagnosis = data.diagnosis;
+    }
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+    const updated = await this.db
+      .update(hisInpatients)
+      .set(patch)
       .where(eq(hisInpatients.id, id))
       .returning({ id: hisInpatients.id });
     if (updated.length === 0) throw new NotFoundException('住院患者不存在');

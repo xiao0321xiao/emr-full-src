@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef, useEffect, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import './a4-progress-record.css';
@@ -274,23 +274,6 @@ export function ProgressRecordA4({
   notes,
   mode = 'screen',
 }: ProgressRecordA4Props): ReactNode {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [cnWidth, setCnWidth] = useState(0);
-  const [enWidth, setEnWidth] = useState(0);
-
-  // 测量中英文宽度，用于等宽对齐
-  useEffect(() => {
-    if (mode !== 'screen' || !containerRef.current) return;
-    const cnEl = containerRef.current.querySelector<HTMLElement>('.progress-hospital-cn');
-    const enEl = containerRef.current.querySelector<HTMLElement>('.progress-hospital-en');
-    if (cnEl && enEl) {
-      setCnWidth(cnEl.offsetWidth);
-      setEnWidth(enEl.offsetWidth);
-    }
-  }, [mode, hospital.name, hospital.enName]);
-
-  const enScaleX = cnWidth > 0 && enWidth > 0 ? cnWidth / enWidth : 1;
-
   const containerClass =
     'progress-a4-print ' + (mode === 'export' ? 'export-mode ' : '');
 
@@ -299,11 +282,29 @@ export function ProgressRecordA4({
   const otherNotes = notes.filter((n) => n.noteType !== 'first_progress');
 
   return (
-    <div className={containerClass} ref={containerRef} data-a4-progress-record>
+    <div className={containerClass} data-a4-progress-record>
       {/* ===== 页眉 ===== */}
       <div className="progress-page-header">
-        {/* 左侧：患者信息 */}
-        <div className="progress-header-left">
+        {/* 顶部居中：院徽 + 医院中英文 */}
+        <div className="progress-header-center">
+          {hospital.emblem && (
+            <Image
+              src={hospital.emblem}
+              alt="院徽"
+              className="progress-emblem"
+            />
+          )}
+          <div className="progress-hospital-block">
+            <div className="progress-hospital-cn">{hospital.name}</div>
+            <div className="progress-hospital-en">
+              {hospital.enName}
+            </div>
+          </div>
+        </div>
+        {/* 病程记录标题 */}
+        <div className="progress-record-title">病程记录</div>
+        {/* 患者信息 */}
+        <div className="progress-header-patient">
           <div className="info-line">
             <span className="info-label">姓名：</span>
             <span className="info-value">{patient.name || '—'}</span>
@@ -319,29 +320,6 @@ export function ProgressRecordA4({
             <span className="info-value">{patient.bedNo || '—'}</span>
             <span className="info-label" style={{ marginLeft: '2em' }}>住院号：</span>
             <span className="info-value">{patient.inpatientNo || '—'}</span>
-          </div>
-        </div>
-
-        {/* 右侧：院徽 + 医院中英文 + 病程记录 */}
-        <div className="progress-header-right">
-          {hospital.emblem && (
-            <Image
-              src={hospital.emblem}
-              alt="院徽"
-              className="progress-emblem"
-            />
-          )}
-          <div className="progress-hospital-block">
-            <div className="progress-hospital-cn">{hospital.name}</div>
-            <div
-              className="progress-hospital-en"
-              style={{
-                transform: mode === 'screen' ? `scaleX(${enScaleX})` : undefined,
-              }}
-            >
-              {hospital.enName}
-            </div>
-            <div className="progress-record-title">病程记录</div>
           </div>
         </div>
       </div>

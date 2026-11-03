@@ -97,6 +97,7 @@ import type {
    BatchDeleteClinicRecordsRequest,
    BatchDeleteClinicRecordsResponse,
    UpdateHisInpatientDiagnosisRequest,
+   UpdateHisInpatientRequest,
   HisInpatient,
   CreateClinicRecordRequest,
    PatientSearchResponse,
@@ -735,6 +736,35 @@ class UpdateInpatientBedDto {
   @IsNotEmpty({ message: '科室名称不能为空' })
   @MaxLength(100)
   deptName!: string;
+}
+
+class UpdateInpatientDto implements UpdateHisInpatientRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  gender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  age?: string;
+
+  @IsString()
+  @IsOptional()
+  admittingDeptId?: string;
+
+  @IsString()
+  @IsOptional()
+  currentDeptId?: string;
+
+  @IsString()
+  @IsOptional()
+  bedId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  diagnosis?: string;
 }
 
 class BatchGenerateUsersDto {
@@ -1653,6 +1683,15 @@ export class HisController {
     @Body() dto: UpdateHisInpatientDiagnosisRequest,
   ): Promise<HisInpatient> {
     return this.hisService.updateInpatientDiagnosis(id, dto.diagnosis);
+  }
+
+  // 更新住院患者基本信息（性别、年龄、科室、床位、诊断等）
+  @Patch('inpatients/:id')
+  async updateInpatient(
+    @Param('id') id: string,
+    @Body() dto: UpdateInpatientDto,
+  ): Promise<HisInpatient> {
+    return this.hisService.updateInpatient(id, dto);
   }
 
   // 查询医嘱列表，可按患者、状态、类型过滤
