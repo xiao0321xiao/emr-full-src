@@ -9,6 +9,7 @@ import {
   Send,
   FileText,
   History,
+  Quote,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -23,6 +24,7 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -323,6 +325,32 @@ export default function DocFormPage() {
     toast.success(status === 'submitted' ? '文书已签发' : '已保存');
   };
 
+  const handleQuoteHistory = (h: DocRecord) => {
+    if (!record) return;
+    const dateStr = h.updatedAt ? new Date(h.updatedAt).toLocaleDateString('zh-CN') : '历史';
+    const prefix = `【引用自 ${dateStr} 文书】`;
+    const newFormData: Record<string, string> = { ...record.formData };
+    let quotedCount = 0;
+    for (const [key, value] of Object.entries(h.formData)) {
+      if (!value) continue;
+      const field = template.fields.find((f) => f.key === key);
+      if (!field) continue;
+      if (field.type !== 'textarea' && field.type !== 'text') continue;
+      const current = newFormData[key] || '';
+      const cleanVal = String(value).trim();
+      if (!cleanVal) continue;
+      newFormData[key] = current ? `${prefix}${cleanVal}\n${current}` : `${prefix}${cleanVal}`;
+      quotedCount += 1;
+    }
+    if (quotedCount === 0) {
+      toast.info('该历史文书无可引用的字段内容');
+      return;
+    }
+    setRecord((prev) => (prev ? { ...prev, formData: newFormData } : prev));
+    toast.success(`已引用 ${quotedCount} 个字段的历史内容`);
+    setShowHistory(false);
+  };
+
   const handlePrint = () => {
     if (!printRef.current || !record) return;
     const title = template.name;
@@ -378,9 +406,11 @@ export default function DocFormPage() {
         @page { size: A4 portrait; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; ${bodyBorder} }
         .print-header { text-align: center; margin-bottom: 16px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto 6px; display: block; }
-        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 2px; }
-        .print-hospital-en { font-size: 11px; letter-spacing: 1px; color: #555; margin-top: 2px; }
+        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
+        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .print-hospital-col { text-align: left; }
+        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 2px; line-height: 1.2; }
+        .print-hospital-en { font-size: 11px; letter-spacing: 1px; color: #555; margin-top: 4px; }
         .print-title { font-size: 20px; font-weight: bold; margin: 14px 0 4px; letter-spacing: 2px; text-align: center; color: ${titleColor}; }
         .print-subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 12px; }
         .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #999; }
@@ -404,9 +434,13 @@ export default function DocFormPage() {
       </style></head><body>
        ${cornerBadge}
        <div class="print-header">
-         <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-         <div class="print-hospital-name">${hospitalName}</div>
-         <div class="print-hospital-en">${hospitalEnName}</div>
+         <div class="print-emblem-row">
+           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
+           <div class="print-hospital-col">
+             <div class="print-hospital-name">${hospitalName}</div>
+             <div class="print-hospital-en">${hospitalEnName}</div>
+           </div>
+         </div>
          <div class="print-title">${title}</div>
          ${subtitleHtml}
        </div>
@@ -499,25 +533,41 @@ export default function DocFormPage() {
       {showHistory && history.length > 0 && (
         <Card className="print:hidden">
           <CardContent className="p-4">
-            <div className="text-sm font-medium text-slate-700 mb-2">历史记录（同患者）</div>
-            <div className="space-y-1 max-h-40 overflow-y-auto">
+            <div className="text-sm font-medium text-slate-700 mb-2 flex items-center justify-between">
+              <span>历史记录（同患者 · 点击引用可将内容带入当前文书）</span>
+              <span className="text-xs text-slate-400">共 {history.length} 条</span>
+            </div>
+            <div className="space-y-1 max-h-56 overflow-y-auto">
               {history.map((h) => (
-                <button
+                <div
                   key={h.id}
-                  onClick={() => {
-                    navigate(`${listPath}/${template.id}/${h.id}`);
-                    setShowHistory(false);
-                  }}
-                  className="w-full text-left px-3 py-2 text-sm rounded hover:bg-slate-50 flex items-center justify-between"
+                  className="flex items-center justify-between px-3 py-2 rounded hover:bg-slate-50 gap-2"
                 >
-                  <span>{h.patientName || '未关联患者'}</span>
-                  <span className="text-xs text-slate-400">
-                    {new Date(h.updatedAt).toLocaleString('zh-CN')}
-                    <span className={`ml-2 ${h.status === 'submitted' ? 'text-green-600' : 'text-slate-400'}`}>
-                      {h.status === 'submitted' ? '已签发' : '草稿'}
+                  <button
+                    onClick={() => {
+                      navigate(`${listPath}/${template.id}/${h.id}`);
+                      setShowHistory(false);
+                    }}
+                    className="flex-1 text-left min-w-0 flex items-center justify-between"
+                  >
+                    <span className="truncate">{h.patientName || '未关联患者'}</span>
+                    <span className="text-xs text-slate-400 flex items-center gap-2 flex-shrink-0 ml-2">
+                      {new Date(h.updatedAt).toLocaleString('zh-CN')}
+                      <span className={`${h.status === 'submitted' ? 'text-green-600' : 'text-slate-400'}`}>
+                        {h.status === 'submitted' ? '已签发' : '草稿'}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 flex-shrink-0 gap-1"
+                    onClick={() => handleQuoteHistory(h)}
+                  >
+                    <Quote size={13} />
+                    引用
+                  </Button>
+                </div>
               ))}
             </div>
           </CardContent>
@@ -547,20 +597,24 @@ export default function DocFormPage() {
                 {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
               </Badge>
             )}
-            <div className="text-center mb-5">
-              <Image
-                src={nailongEmblem}
-                alt="医院院徽"
-                className="mx-auto rounded-full object-cover mb-2"
-                style={{ height: '48px', width: '48px' }}
-              />
-              <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '2px' }}>
-                {hospitalName}
+            <div className="mb-5">
+              <div className="flex items-center justify-center gap-3 mb-1">
+                <Image
+                  src={nailongEmblem}
+                  alt="医院院徽"
+                  className="rounded-full object-cover flex-shrink-0"
+                  style={{ height: '48px', width: '48px' }}
+                />
+                <div className="text-left">
+                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '2px', lineHeight: 1.2 }}>
+                    {hospitalName}
+                  </div>
+                  <div className="text-slate-500 mt-1" style={{ fontSize: '11px', letterSpacing: '1px' }}>
+                    {hospitalEnName}
+                  </div>
+                </div>
               </div>
-              <div className="text-slate-500 mt-1" style={{ fontSize: '11px', letterSpacing: '1px' }}>
-                {hospitalEnName}
-              </div>
-              <div className={`font-bold ${template.id === 54 ? 'text-red-700' : template.id === 55 ? 'text-pink-700' : 'text-slate-800'}`} style={{ fontSize: '20px', margin: '14px 0 4px', letterSpacing: '2px' }}>
+              <div className={`font-bold text-center ${template.id === 54 ? 'text-red-700' : template.id === 55 ? 'text-pink-700' : 'text-slate-800'}`} style={{ fontSize: '20px', margin: '14px 0 4px', letterSpacing: '2px' }}>
                 {template.name}
               </div>
               {template.id === 54 && (
@@ -639,6 +693,12 @@ export default function DocFormPage() {
   );
 }
 
+// 判断字段是否为诊断类字段（用ICD搜索下拉替代普通文本输入）
+function isDiagnosisField(field: DocField): boolean {
+  if (field.type !== 'textarea' && field.type !== 'text') return false;
+  return /诊断|初步印象|鉴别诊断/.test(field.label);
+}
+
 function renderFormSections(
   fields: DocField[],
   formData: Record<string, string>,
@@ -688,7 +748,18 @@ function renderFormSections(
               <span className="whitespace-nowrap text-slate-700 flex-shrink-0">
                 {field.label}：
               </span>
-              {field.type === 'textarea' ? (
+              {isDiagnosisField(field) ? (
+                <div className="flex-1 ml-2 print:border-b print:border-slate-400">
+                  <IcdSearchInput
+                    value={formData[field.key] || ''}
+                    onChange={(v) => updateField(field.key, v)}
+                    placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
+                    rows={field.type === 'textarea' ? 3 : 1}
+                    enableNumbering
+                    className="text-sm"
+                  />
+                </div>
+              ) : field.type === 'textarea' ? (
                 <Textarea
                   value={formData[field.key] || ''}
                   onChange={(e) => updateField(field.key, e.target.value)}

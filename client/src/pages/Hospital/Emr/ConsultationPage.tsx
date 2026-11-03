@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -527,10 +528,11 @@ export default function ConsultationPage() {
               <div className="text-sm font-medium text-slate-700 mb-3">会诊信息</div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">诊断</Label>
-                <Input
+                <IcdSearchInput
                   value={form.diagnosis}
-                  onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
-                  className="h-9"
+                  onChange={(v) => setForm({ ...form, diagnosis: v })}
+                  rows={1}
+                  enableNumbering
                 />
               </div>
               <div className="mb-3">

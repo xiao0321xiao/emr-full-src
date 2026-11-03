@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   FilePlus,
@@ -96,6 +96,33 @@ export default function EmrOutpatientNewPage() {
   const [auxExamSearch, setAuxExamSearch] = useState('');
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
   const [showSeal, setShowSeal] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('emr_outpatient_template_quote');
+      if (!raw) return;
+      const quote = JSON.parse(raw);
+      if (!quote?.content) return;
+      const prefix = `【引用自 ${quote.templateName || '模板'}】`;
+      const c = quote.content;
+      setFormData((prev) => ({
+        ...prev,
+        chiefComplaint: c.chiefComplaint ? `${prefix}${c.chiefComplaint}` : prev.chiefComplaint,
+        presentIllness: c.presentIllness ? `${prefix}${c.presentIllness}` : prev.presentIllness,
+        pastHistory: c.pastHistory ? `${prefix}${c.pastHistory}` : prev.pastHistory,
+        personalHistory: c.personalHistory ? `${prefix}${c.personalHistory}` : prev.personalHistory,
+        familyHistory: c.familyHistory ? `${prefix}${c.familyHistory}` : prev.familyHistory,
+        physicalExam: c.physicalExam ? `${prefix}${c.physicalExam}` : prev.physicalExam,
+        auxiliaryExam: c.auxiliaryExam ? `${prefix}${c.auxiliaryExam}` : prev.auxiliaryExam,
+        diagnosis: c.diagnosis ? `${prefix}${c.diagnosis}` : prev.diagnosis,
+        treatmentPlan: c.treatmentPlan ? `${prefix}${c.treatmentPlan}` : prev.treatmentPlan,
+      }));
+      if (quote.templateName) {
+        toast.success(`已引用模板：${quote.templateName}`);
+      }
+      localStorage.removeItem('emr_outpatient_template_quote');
+    } catch {}
+  }, []);
 
   const toggleDraftAuxExamItem = (itemKey: string) => {
     setAuxExamDraft((prev) => {

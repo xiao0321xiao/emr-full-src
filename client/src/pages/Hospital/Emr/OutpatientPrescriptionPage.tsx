@@ -47,6 +47,7 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
 import {
   listPrescriptions,
@@ -593,15 +594,21 @@ export default function OutpatientPrescriptionPage() {
                 {/* 诊断 */}
                 <div>
                   <Label className="text-xs text-slate-500 mb-1 block">诊断</Label>
-                  <Textarea
-                    value={isCreating ? draft.diagnosis : detail?.diagnosis || ''}
-                    onChange={(e) =>
-                      isCreating && setDraft((d) => ({ ...d, diagnosis: e.target.value }))
-                    }
-                    readOnly={!isCreating && !isDetailDraft}
-                    placeholder="请输入临床诊断"
-                    className="resize-none h-20 text-sm"
-                  />
+                  {!isCreating && !isDetailDraft ? (
+                    <div className="min-h-[5rem] text-sm text-slate-700 whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      {detail?.diagnosis || '-'}
+                    </div>
+                  ) : (
+                    <IcdSearchInput
+                      value={isCreating ? draft.diagnosis : detail?.diagnosis || ''}
+                      onChange={(v) =>
+                        isCreating && setDraft((d) => ({ ...d, diagnosis: v }))
+                      }
+                      placeholder="搜索诊断名称或ICD编码"
+                      rows={2}
+                      enableNumbering
+                    />
+                  )}
                 </div>
 
                 {/* 药品明细 */}
