@@ -249,7 +249,6 @@ export default function ConsentInvoluntaryPage() {
       .then(() => toast.success('模板导出成功'))
       .catch(() => toast.error('导出失败'));
   };
-  };
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');

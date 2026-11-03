@@ -496,8 +496,6 @@ export default function ConsentSurgeryPage() {
     const stampUrl = new URL(hospitalStampImg, window.location.href).href;
     const surgeonSigUrl = d.doctorSigned ? getSignatureByName(d.surgeonName, 'doctor') : '';
     const seniorSigUrl = d.seniorDoctorSigned ? getSignatureByName(d.seniorDoctorName, 'doctor') : '';
-    const familyDateText = formatDateChinese(d.familySignDate);
-    const doctorDateText = formatDateChinese(d.consentDate);
     const diagnosisItemsHtml = mergedDiagnosis.length > 0
       ? mergedDiagnosis.map((di: DiagnosisOption, i: number) =>
           `<div style="flex:1 1 calc(50% - 12px);min-width:0;font-family:'SimSun','宋体',serif;line-height:1.9;">${i + 1}. ${formatDiagnosisDualCode(di.name, di.code, lookupIcd11ByName(di.name))}</div>`
