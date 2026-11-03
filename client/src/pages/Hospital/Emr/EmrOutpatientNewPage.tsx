@@ -209,22 +209,41 @@ export default function EmrOutpatientNewPage() {
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const stampUrl = new URL(hospitalSeal, window.location.href).href;
 
-    // 诊断条目（每行一个）
-    const diagnosisLines = formData.diagnosis
+    // 诊断条目（每行一个，去重）
+    const diagnosisRawLines = formData.diagnosis
       .split('\n')
       .map((l) => l.replace(/^\d+\.\s*/, '').trim())
       .filter((l) => l.length > 0);
+    const seenDiag = new Set<string>();
+    const diagnosisLines = diagnosisRawLines.filter((l: string) => {
+      if (seenDiag.has(l)) return false;
+      seenDiag.add(l);
+      return true;
+    });
 
-    // 诊疗意见
-    const treatmentLines = formData.treatmentPlan
+    // 诊疗意见（去重）
+    const treatmentRawLines = formData.treatmentPlan
       .split('\n')
       .map((l) => l.replace(/^\d+\.\s*/, '').trim())
       .filter((l) => l.length > 0);
+    const seenTreat = new Set<string>();
+    const treatmentLines = treatmentRawLines.filter((l: string) => {
+      if (seenTreat.has(l)) return false;
+      seenTreat.add(l);
+      return true;
+    });
 
-    // 辅助检查行
-    const auxLines = formData.auxiliaryExam
+    // 辅助检查行（去重）
+    const auxRawLines = formData.auxiliaryExam
       ? formData.auxiliaryExam.split('\n').filter((l) => l.trim())
       : [];
+    const seenAux = new Set<string>();
+    const auxLines = auxRawLines.filter((l: string) => {
+      const t = l.trim();
+      if (seenAux.has(t)) return false;
+      seenAux.add(t);
+      return true;
+    });
 
     const diagnosisHtml = diagnosisLines.length > 0
       ? `<ol style="margin:0;padding-left:2em;list-style:none;counter-reset:diag;">
@@ -400,14 +419,48 @@ export default function EmrOutpatientNewPage() {
       if (!quote?.content) return;
       const c: Record<string, string> = quote.content;
 
-      /** 清洗引用值：去掉【引用自...】前缀 + 去掉字段名前缀（主诉：/现病史：等） */
-      const cleanQuoteValue = (text: string): string => {
+      /** 清洗引用值：去掉【引用自...】前缀 + 去掉字段名前缀（主诉：/现病史：等），支持多行逐行清理 */
+      const stripQuoteContent = (text: string): string => {
         if (!text) return '';
         let cleaned = String(text).trim();
-        // 去掉【引用自...】前缀
+        // 去掉首行【引用自...】前缀
         cleaned = cleaned.replace(/^【引用自[^】]*】\s*/, '');
-        // 去掉常见字段名前缀
-        cleaned = cleaned.replace(/^(主诉|现病史|既往史|个人史|家族史|体格检查|初步诊断|初步印象|诊断|治疗方案|处置计划|诊疗意见|治疗计划)[：:]\s*/, '');
+        // 清除任何以"引用"开头的独立行
+        cleaned = cleaned
+          .split('\n')
+          .filter((l: string) => {
+            const t = l.trim();
+            return !/^引用[自：:从来源]?/.test(t) && !/^【引用[^】]*】/.test(t);
+          })
+          .join('\n')
+          .trim();
+
+        // 逐行去掉常见字段名前缀
+        const commonLabels = [
+          '主\\s*诉', '现\\s*病\\s*史', '既\\s*往\\s*史', '个\\s*人\\s*史',
+          '家\\s*族\\s*史', '体\\s*格\\s*检\\s*查', '初\\s*步\\s*诊\\s*断',
+          '初\\s*步\\s*印\\s*象', '诊\\s*断', '治\\s*疗\\s*方\\s*案',
+          '处\\s*置\\s*计\\s*划', '诊\\s*疗\\s*意\\s*见', '治\\s*疗\\s*计\\s*划',
+          '辅\\s*助\\s*检\\s*查', '专\\s*科\\s*情\\s*况', '专\\s*科\\s*检\\s*查',
+          '诊\\s*疗\\s*计\\s*划',
+        ];
+        const stripLineLabel = (line: string): string => {
+          let l = line;
+          for (const label of commonLabels) {
+            const re = new RegExp(`^${label}[：:]\\s*`);
+            if (re.test(l)) {
+              l = l.replace(re, '');
+              break;
+            }
+          }
+          return l;
+        };
+
+        cleaned = cleaned
+          .split('\n')
+          .map((line: string) => stripLineLabel(line))
+          .join('\n');
+
         return cleaned.trim();
       };
 
@@ -440,16 +493,32 @@ export default function EmrOutpatientNewPage() {
         if (!value) continue;
         const targetKey = fieldMap[srcKey];
         if (!targetKey) continue;
-        const cleanVal = cleanQuoteValue(value);
+        const cleanVal = stripQuoteContent(value);
         if (!cleanVal) continue;
         const current = formData[targetKey] || '';
-        // 去重：已有内容包含该值则跳过
-        if (current.includes(cleanVal)) continue;
-        // 已有内容时追加（原有在前，新内容在后，换行分隔）
-        (patch as Record<string, string>)[targetKey] = current
-          ? `${current}\n${cleanVal}`
-          : cleanVal;
-        appliedCount += 1;
+        // 按行去重：只追加当前内容中不存在的行
+        if (current) {
+          const existingLines = current
+            .split(/\n+/)
+            .map((l: string) => l.trim())
+            .filter(Boolean);
+          const newLines = cleanVal
+            .split(/\n+/)
+            .map((l: string) => l.trim())
+            .filter(Boolean);
+          const uniqueNew = newLines.filter((nl: string) =>
+            !existingLines.some((el: string) => el === nl),
+          );
+          if (uniqueNew.length === 0) continue;
+          (patch as Record<string, string>)[targetKey] = [
+            ...existingLines,
+            ...uniqueNew,
+          ].join('\n');
+          appliedCount += 1;
+        } else {
+          (patch as Record<string, string>)[targetKey] = cleanVal;
+          appliedCount += 1;
+        }
       }
 
       if (Object.keys(patch).length > 0) {

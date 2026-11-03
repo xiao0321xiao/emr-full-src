@@ -127,23 +127,43 @@ export default function EmrOutpatientListPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
 
-  // 加载所有门诊病历：优先后端，失败或为空时回退本地 localStorage
+  // 加载所有门诊病历：后端 + 本地 localStorage 合并展示（按 ID 去重）
   const loadRecords = async () => {
     setLoading(true);
     try {
-      const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
-      const backendItems: EmrRecord[] = (res.items || []).map((r: ClinicRecord) =>
-        clinicRecordToEmr(r),
-      );
-      if (backendItems.length > 0) {
-        setRecords(backendItems);
-        return;
+      const local = getAllEmrOutpatientRecords() as EmrRecord[];
+
+      let backendItems: EmrRecord[] = [];
+      try {
+        const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
+        backendItems = (res.items || []).map((r: ClinicRecord) =>
+          clinicRecordToEmr(r),
+        );
+      } catch (apiErr) {
+        logger.error('加载后端门诊病历失败', apiErr);
       }
-      // 后端返回为空，兜底本地数据
-      const local = getAllEmrOutpatientRecords();
-      setRecords(local as EmrRecord[]);
+
+      // 合并：后端数据 + 本地数据，按 ID 去重（后端优先）
+      const seen = new Set<string>();
+      const merged: EmrRecord[] = [];
+      for (const item of backendItems) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      for (const item of local) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+
+      // 按就诊日期降序排列
+      merged.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
+      setRecords(merged);
     } catch (err) {
-      logger.error('加载我的门诊病历失败，回退本地数据', err);
+      logger.error('加载门诊病历失败', err);
       const local = getAllEmrOutpatientRecords();
       setRecords(local as EmrRecord[]);
     } finally {
