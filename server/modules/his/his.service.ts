@@ -406,6 +406,8 @@ export class HisService implements OnModuleInit {
     void this.cleanupTestData();
     // 预置患者初始数据
     void this.seedPatients();
+    // 预置住院患者初始数据
+    void this.seedInpatients();
     // 预置门诊病历初始数据（MDT 多学科会诊示例）
     void this.seedClinicRecords();
     // 预置系统日志一条启动记录
@@ -6306,6 +6308,98 @@ export class HisService implements OnModuleInit {
       this.logger.log(`HIS 患者数据已同步：${seedList.length} 人`);
     } catch (err) {
       this.logger.warn('HIS 患者数据同步失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+    }
+  }
+
+  // 预置住院患者初始数据
+  private async seedInpatients(): Promise<void> {
+    try {
+      const SEED_MARKER_KEY = 'seed_inpatients_v1';
+      const [marker] = await this.db
+        .select({ settingValue: appSettings.settingValue })
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+        .limit(1);
+      if (marker) {
+        return;
+      }
+
+      const seedInpatientNos = ['ZY0978545449'];
+      const [existingSample] = await this.db
+        .select({ id: hisInpatients.id })
+        .from(hisInpatients)
+        .where(inArray(hisInpatients.inpatientNo, seedInpatientNos))
+        .limit(1);
+      if (existingSample) {
+        await this.db.insert(appSettings).values({
+          settingKey: SEED_MARKER_KEY,
+          settingValue: 'done',
+        }).catch(() => undefined);
+        this.logger.log('HIS 住院患者种子数据已存在，写入标记后跳过');
+        return;
+      }
+
+      // 查找精神心理科
+      const [psyDept] = await this.db
+        .select({ id: hisDepartments.id, name: hisDepartments.name })
+        .from(hisDepartments)
+        .where(eq(hisDepartments.name, '精神心理科'))
+        .limit(1);
+      if (!psyDept) {
+        this.logger.warn('HIS 住院患者初始化失败：未找到精神心理科');
+        return;
+      }
+
+      // 确保该科室有床位
+      await this.ensureBedsForDepartment(psyDept.id);
+
+      // 查找一病区 005 号床（一病区 = 001-100）
+      const [targetBed] = await this.db
+        .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
+        .from(hisBeds)
+        .where(and(
+          eq(hisBeds.deptId, psyDept.id),
+          eq(hisBeds.bedNo, '005'),
+        ))
+        .limit(1);
+
+      const diagnosis = '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐；反社会型人格障碍；恋童症；性受虐症；先天性阴茎发育不全；包皮龟头炎；痔疮；肛裂；近视；散光；性早熟';
+
+      await this.db.transaction(async (tx) => {
+        const [inserted] = await tx.insert(hisInpatients).values({
+          inpatientNo: 'ZY0978545449',
+          patientName: '李仁杰',
+          gender: '男',
+          age: '15岁',
+          phone: '13900139003',
+          address: '湖南省郴州市嘉禾县天平苑小区',
+          idCard: '110101196803120012',
+          admittingDeptId: psyDept.id,
+          currentDeptId: psyDept.id,
+          bedId: targetBed?.id,
+          admissionDate: new Date('2026-11-03T08:30:00+08:00'),
+          status: 'admitted',
+          diagnosis,
+          nursingGrade: '二级护理',
+          dietType: '普通饮食',
+          depositPaid: '5000',
+        }).returning({ id: hisInpatients.id });
+
+        // 占用床位
+        if (targetBed?.id && inserted?.id) {
+          await tx.update(hisBeds)
+            .set({ status: 'occupied' })
+            .where(eq(hisBeds.id, targetBed.id));
+        }
+      });
+
+      await this.db.insert(appSettings).values({
+        settingKey: SEED_MARKER_KEY,
+        settingValue: 'done',
+      }).catch(() => undefined);
+      this.logger.log('HIS 住院患者种子数据已初始化：李仁杰 (ZY0978545449)');
+    } catch (err) {
+      this.logger.warn('HIS 住院患者初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
   }
 

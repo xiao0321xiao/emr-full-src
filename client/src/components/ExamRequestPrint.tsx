@@ -1,5 +1,7 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface ExamRequestData {
   id: string;
@@ -232,13 +234,54 @@ export const ExamRequestPrint = forwardRef<
       <div
         style={{
           textAlign: 'center',
-          fontSize: '24px',
-          fontWeight: 'bold',
-          letterSpacing: '4px',
           marginBottom: '4px',
         }}
       >
-        {hospitalName}
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <Image
+            src={nailongEmblem}
+            alt="院徽"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              objectFit: 'cover',
+            }}
+          />
+          <div style={{ textAlign: 'left' }}>
+            <div
+              style={{
+                fontSize: '24px',
+                fontWeight: 'bold',
+                letterSpacing: '4px',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {hospitalName}
+            </div>
+            <div
+              style={{
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                fontSize: '11px',
+                fontWeight: 'normal',
+                color: '#555',
+                letterSpacing: '0.2em',
+                lineHeight: 1.4,
+                marginTop: 4,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              NAILONG FIRST PEOPLE&apos;S HOSPITAL
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* 申请单类型 */}

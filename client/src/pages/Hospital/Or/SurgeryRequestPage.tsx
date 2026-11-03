@@ -32,6 +32,7 @@ import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import type { DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -1768,23 +1769,17 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术室</Label>
-                    <Select
+                    <SearchableSelect
+                      items={OPERATING_ROOMS.map((r) => ({ id: r, name: r }))}
                       value={actionForm.operatingRoom || ''}
-                      onValueChange={(v) =>
-                        setActionForm({ ...actionForm, operatingRoom: v })
+                      onChange={(item: { id: string; name: string }) =>
+                        setActionForm({ ...actionForm, operatingRoom: item.id })
                       }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue placeholder="请选择手术室" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {OPERATING_ROOMS.map((r) => (
-                          <SelectItem key={r} value={r}>
-                            {r}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      searchKeys={['name']}
+                      labelKey="name"
+                      valueKey="id"
+                      placeholder="请选择手术室"
+                    />
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">麻醉师</Label>

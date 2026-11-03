@@ -16,7 +16,7 @@ import {
   docTemplates,
   type DocTemplate,
 } from '@client/src/data/doc-templates';
-import { getDocHistoryCount } from '@client/src/utils/doc-storage';
+import { getDocHistory, getDocHistoryCount } from '@client/src/utils/doc-storage';
 
 interface CategoryDocListProps {
   categories?: string[];
@@ -178,6 +178,14 @@ export default function CategoryDocList({
                   <Card
                     key={doc.id}
                     className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
+                    onClick={() => {
+                      const history = getDocHistory(doc.id);
+                      if (history.length > 0) {
+                        navigate(`${basePath}/${doc.id}/${history[0].id}`);
+                      } else {
+                        navigate(`${basePath}/${doc.id}/new`);
+                      }
+                    }}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-start gap-3 mb-2">
@@ -205,9 +213,10 @@ export default function CategoryDocList({
                         </div>
                         <Button
                           size="sm"
-                          onClick={() =>
-                            navigate(`${basePath}/${doc.id}/new`)
-                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`${basePath}/${doc.id}/new`);
+                          }}
                           className="gap-1"
                         >
                           <Plus size={14} />
