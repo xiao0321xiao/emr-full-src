@@ -117,6 +117,33 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const docRecords = pgTable("doc_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  docId: integer("doc_id").notNull(),
+  docName: varchar("doc_name", { length: 255 }).notNull(),
+  patientId: varchar("patient_id", { length: 100 }),
+  patientName: varchar("patient_name", { length: 100 }),
+  formData: jsonb("form_data").notNull().default('{}'),
+  doctorName: varchar("doctor_name", { length: 100 }),
+  doctorSigned: boolean("doctor_signed").notNull().default(false),
+  status: varchar("status", { length: 50 }).notNull().default('draft'),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_doc_records_doc_id").on(table.docId),
+  index("idx_doc_records_patient_name").on(table.patientName),
+  index("idx_doc_records_status").on(table.status),
+  // Complex index: CREATE INDEX idx_doc_records_created_by ON doc_records USING btree (((_created_by).user_id)),
+]);
+
 export const hisConsultations = pgTable("his_consultations", {
   id: uuid("id").primaryKey().defaultRandom(),
   requestNo: varchar("request_no", { length: 30 }).notNull().unique(),
@@ -1428,6 +1455,7 @@ export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
+export const docRecordsTable = docRecords;
 export const hisAdmissionRequestsTable = hisAdmissionRequests;
 export const hisBedsTable = hisBeds;
 export const hisBloodRequestsTable = hisBloodRequests;

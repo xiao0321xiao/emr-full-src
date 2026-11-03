@@ -39,6 +39,14 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  xiangyaWrapHtml,
+  xiangyaHeaderHtml,
+  xiangyaPatientInfoHtml,
+  xiangyaSignatureLineHtml,
+  formatDateChinese,
+  exportXiangyaImage,
+} from '@client/src/utils/xiangya-print';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -288,52 +296,9 @@ export default function ConsentSpecialPage() {
   );
 
   const handleExportImage = () => {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '特殊检查知情同意书',
-          });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(), '特殊检查治疗知情同意书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const buildPrintHtml = (data?: SpecialData): string => {
@@ -342,105 +307,93 @@ export default function ConsentSpecialPage() {
       .map((id: string) => SPECIAL_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean) as string[];
     const mergedDiagnosis = mergeDiagnosisSubcategories(d.diagnosisItems);
-    const diagnosisHtml = mergedDiagnosis.length > 0
-      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
-      : '';
+    const diagnosisItemsHtml = mergedDiagnosis.length > 0
+      ? mergedDiagnosis.map((di: DiagnosisOption, i: number) =>
+          `<div style="flex:1 1 calc(50% - 12px);min-width:0;font-family:'SimSun','宋体',serif;line-height:1.9;">${i + 1}. ${formatDiagnosisDualCode(di.name, di.code, lookupIcd11ByName(di.name))}</div>`
+        ).join('')
+      : '<div style="font-family:\'SimSun\',\'宋体\',serif;">—</div>';
     const typeText = d.itemType === '检查' ? '特殊检查' : d.itemType === '治疗' ? '特殊治疗' : '特殊操作';
-    const familyDateParts = d.familySignDate ? d.familySignDate.split('-') : [];
-    const familyDateText = d.familySignDate
-      ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
-      : '____年__月__日';
-    const dateParts = d.signatureDate ? d.signatureDate.split('-') : [];
-    const doctorDateText = d.signatureDate
-      ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
-      : '____年__月__日';
-    return `
-      <!DOCTYPE html>
-      <html><head><meta charset="utf-8">
-      <title>${typeText}知情同意书</title>
-      <style>
-        @page { size: A4; margin: 15mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; }
-        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
-        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
-        .info-row { margin: 6px 0; }
-        .info-label { font-weight: bold; }
-        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
-        .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; }
-        .risk-list li { margin: 4px 0; break-inside: avoid; }
-         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
-         .signature-col { flex: 1; }
-         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
-         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
-         .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
-      </style></head><body>
-       <div class="print-header">
-         <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;min-width:340px;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
-              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">特殊检查/治疗知情同意书</div>
-         <div class="print-divider"></div>
-       </div>
-      <div class="patient-info">
-        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
-        <div class="patient-info-grid">
-          <div>姓名：${d.patientName}</div>
-          <div>性别：${d.patientGender}</div>
-          <div>年龄：${d.patientAge}岁</div>
-          <div>科室：${d.department}</div>
-          <div>床号：${d.bedNo}</div>
-          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
-        </div>
+    const familyDateText = formatDateChinese(d.familySignDate);
+    const doctorDateText = formatDateChinese(d.signatureDate);
+    const doctorSigUrl = d.doctorSigned ? getSignatureByName(d.doctorName, 'doctor') : '';
+    const title = `${typeText}知情同意书`;
+    const titleEn = typeText === '特殊检查'
+      ? 'SPECIAL EXAMINATION CONSENT FORM'
+      : typeText === '特殊治疗'
+      ? 'SPECIAL TREATMENT CONSENT FORM'
+      : 'SPECIAL PROCEDURE CONSENT FORM';
+
+    const riskItemsHtml = selectedRiskNames.length > 0
+      ? selectedRiskNames.map((r: string) => `<li style="margin:4px 0;break-inside:avoid;">${r}</li>`).join('')
+      : '<li>暂无</li>';
+    const otherRiskHtml = d.otherRisks
+      ? `<li style="margin:4px 0;break-inside:avoid;">${d.otherRisks}</li>`
+      : '';
+    const opinionText = d.consentOpinion === 'agree'
+      ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。`
+      : d.consentOpinion === 'disagree'
+      ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
+      : '拒绝治疗。';
+
+    const showFamily = d.familyRelation && d.familyRelation !== '本人';
+
+    const body = `
+      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
+      ${xiangyaPatientInfoHtml({
+        name: d.patientName,
+        gender: d.patientGender,
+        age: d.patientAge,
+        patientNo: d.patientNo,
+        patientNoLabel: getPatientNoLabel(d.patientNo),
+        department: d.department,
+        bedNo: d.bedNo,
+      })}
+
+      <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">临床诊断：</span>
       </div>
-      <div class="info-row"><span class="info-label">临床诊断：</span></div>
-      <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
-      <div class="info-row"><span class="info-label">${typeText}项目：</span>${d.itemName || d.itemType || '—'}</div>
-      <div class="section-title">风险及可能发生的并发症</div>
-      <ul class="risk-list">
-        ${selectedRiskNames.length > 0 ? selectedRiskNames.map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
-        ${d.otherRisks ? `<li>${d.otherRisks}</li>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px;">${diagnosisItemsHtml}</div>
+
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">${typeText}项目：</span>${d.itemName || typeText || '—'}
+      </div>
+
+      <div class="xy-section-title">风险及可能发生的并发症</div>
+      <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
+        ${riskItemsHtml}
+        ${otherRiskHtml}
       </ul>
-      <div class="section-title">患者/家属意见</div>
-      <div>${d.consentOpinion === 'agree' ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。` : d.consentOpinion === 'disagree' ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。` : '拒绝治疗。'}</div>
-       <div class="signature-block" style="${d.familyRelation === '本人' ? 'justify-content:space-between;' : ''}">
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">患者签名：</span>
-              <span class="signature-line"></span>
-           </div>
-         </div>
-         ${d.familyRelation !== '本人' ? `
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">家属签名：</span>
-              <span class="signature-line"></span>
-           </div>
-           <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${d.familyRelation || '______'}</div>
-           <div style="font-size:12px;margin-top:4px;line-height:1.4;margin-left:72px;">签字日期：${familyDateText}</div>
-         </div>
-         ` : ''}
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">经治医师签名：</span>
-              <span class="signature-line">
-                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
-              </span>
-           </div>
-         </div>
-       </div>
-      <div style="text-align:right;margin-top:20px;">日期：${doctorDateText}</div>
-      </body></html>
+
+      <div class="xy-section-title">患者/家属意见</div>
+      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
+
+      <div class="xy-signature-block">
+        <div class="xy-signature-row">
+          ${xiangyaSignatureLineHtml('患者签名')}
+          ${showFamily ? xiangyaSignatureLineHtml('家属签名') : ''}
+          ${xiangyaSignatureLineHtml('经治医师签名', doctorSigUrl || undefined)}
+        </div>
+        ${showFamily ? `
+        <div class="xy-signature-row">
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">&nbsp;</span>
+            <span class="xy-signature-line"></span>
+          </div>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">与患者关系：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${d.familyRelation || ''}</span></span>
+          </div>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">签字日期：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${familyDateText}</span></span>
+          </div>
+        </div>
+        ` : ''}
+        <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;">日期：${doctorDateText}</div>
+      </div>
     `;
+
+    return xiangyaWrapHtml(title, '', body);
   };
 
   const handleExportTemplate = () => {
@@ -472,48 +425,9 @@ export default function ConsentSpecialPage() {
       doctorSigned: false,
       signatureDate: '',
     };
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml(emptyData));
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '特殊检查治疗知情同意书-模板' });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(emptyData), '特殊检查治疗知情同意书-模板')
+      .then(() => toast.success('模板导出成功'))
+      .catch(() => toast.error('导出失败'));
   };
 
   const handlePrint = () => {
@@ -1287,6 +1201,47 @@ export default function ConsentSpecialPage() {
           日期：{form.signatureDate || new Date().toLocaleDateString('zh-CN')}
         </div>
       </div>
+
+      {/* 正式文书预览 iframe */}
+      <Card className="print:hidden">
+        <CardContent className="p-4">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
+          </h3>
+          <div style={{
+            width: '100%',
+            maxHeight: '800px',
+            overflow: 'auto',
+            border: '1px solid #e2e8f0',
+            borderRadius: '6px',
+            background: '#f1f5f9',
+            padding: '12px',
+          }}>
+            <iframe
+              key={JSON.stringify(form)}
+              srcDoc={buildPrintHtml()}
+              title="特殊检查治疗知情同意书预览"
+              style={{
+                width: '100%',
+                minHeight: '600px',
+                border: 'none',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              }}
+              onLoad={(e) => {
+                const iframe = e.currentTarget;
+                try {
+                  const doc = iframe.contentDocument;
+                  if (doc && doc.body) {
+                    const height = doc.body.scrollHeight + 40;
+                    iframe.style.height = `${height}px`;
+                  }
+                } catch { /* ignore */ }
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -288,7 +288,12 @@ export function SurgerySelect({
               {selected ? '✓' : ''}
             </span>
           )}
-          {item.name}
+          <span className="truncate">{item.name}</span>
+          {item.icd9Code && (
+            <span className="text-xs text-slate-400 font-normal flex-shrink-0">
+              ({item.icd9Code})
+            </span>
+          )}
         </div>
         <div className="text-xs text-slate-500 ml-6">
           {item.system}

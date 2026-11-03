@@ -29,6 +29,14 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  xiangyaWrapHtml,
+  xiangyaHeaderHtml,
+  xiangyaPatientInfoHtml,
+  xiangyaSignatureLineHtml,
+  formatDateChinese,
+  exportXiangyaImage,
+} from '@client/src/utils/xiangya-print';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import {
@@ -188,92 +196,66 @@ export default function ConsentCriticalPage() {
   const buildPrintHtml = (data?: CriticalData): string => {
     const d = data ?? form;
     const title = d.level === 'critical' ? '病危通知书' : '病重通知书';
-    return `
-      <!DOCTYPE html>
-      <html><head><meta charset="utf-8">
-      <title>${title}</title>
-      <style>
-        @page { size: A4; margin: 15mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; color: #c53030; }
-        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
-        .info-row { margin: 6px 0; }
-        .info-label { font-weight: bold; }
-        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
-        .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .warning-box { border: 2px solid #c53030; padding: 16px; background: #fff5f5; margin: 16px 0; }
-         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
-         .signature-col { flex: 1; }
-         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
-         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
-         .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
-         .date-text { position: absolute; bottom: 2px; left: 4px; font-size: 13px; }
-      </style></head><body>
-       <div class="print-header">
-         <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;min-width:340px;">
-               <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
-               <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">病危(重)通知书</div>
-         <div class="print-divider"></div>
-       </div>
-      <div class="patient-info">
-        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
-        <div class="patient-info-grid">
-          <div>姓名：${d.patientName}</div>
-          <div>性别：${d.patientGender}</div>
-          <div>年龄：${d.patientAge}岁</div>
-          <div>科室：${d.department}</div>
-          <div>床号：${d.bedNo}</div>
-          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
+    const titleEn = d.level === 'critical' ? 'CRITICAL NOTICE' : 'SERIOUS CONDITION NOTICE';
+    const familyDateText = formatDateChinese(d.familySignDate);
+    const doctorSigUrl = d.doctorSigned ? getSignatureByName(d.doctorName, 'doctor') : '';
+    const knownText = d.known === 'yes'
+      ? '我已了解患者病情，同意医院采取的救治措施，愿意配合治疗。'
+      : d.known === 'refuse'
+      ? '拒绝治疗，后果自负。'
+      : '';
+
+    const body = `
+      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
+      ${xiangyaPatientInfoHtml({
+        name: d.patientName,
+        gender: d.patientGender,
+        age: d.patientAge,
+        patientNo: d.patientNo,
+        patientNoLabel: getPatientNoLabel(d.patientNo),
+        department: d.department,
+        bedNo: d.bedNo,
+      })}
+
+      <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">诊断：</span>${d.diagnosis || '—'}
+      </div>
+
+      <div class="xy-section-title" style="color:#b91c1c;border-color:#b91c1c;">病情告知</div>
+      <div class="xy-warning-box" style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;">
+        ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
+      </div>
+
+      <div class="xy-section-title">拟采取的救治措施</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
+        ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
+      </div>
+
+      <div class="xy-section-title">家属知情意见</div>
+      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
+        ${knownText || '家属未明确表态。'}
+      </div>
+
+      <div class="xy-signature-block">
+        <div class="xy-signature-row">
+          ${xiangyaSignatureLineHtml('家属签名')}
+          ${xiangyaSignatureLineHtml(
+            '经治医师签名',
+            doctorSigUrl || undefined
+          )}
+        </div>
+        <div class="xy-signature-row">
+          ${xiangyaSignatureLineHtml('与患者关系', undefined, d.familyRelation || undefined)}
+          ${xiangyaSignatureLineHtml('家属签字日期', undefined, familyDateText)}
         </div>
       </div>
-      <div class="info-row"><span class="info-label">诊断：</span>${d.diagnosis || '—'}</div>
-      <div class="warning-box">
-        <div class="info-label" style="color:#c53030;">⚠ 病情告知</div>
-        <div style="margin-top:8px;white-space:pre-wrap;">${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}</div>
+
+      <div style="margin-top:20px;text-align:right;font-family:'SimSun','宋体',serif;font-size:13px;">
+        通知时间：${d.noticeTime || ''}
       </div>
-      <div class="section-title">拟采取的救治措施</div>
-      <div style="white-space:pre-wrap;">${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}</div>
-      <div class="section-title">家属知情</div>
-      <div>家属${d.known === 'yes' ? '已' : '未'}了解患者病情，${d.known === 'yes' ? '同意' : '不同意'}医院采取的救治措施。</div>
-       <div class="signature-block">
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">家属签名：</span>
-              <span class="signature-line"></span>
-           </div>
-            <div style="font-size:12px;margin-top:6px;line-height:1.4;">与患者关系：${d.familyRelation || '_______________'}</div>
-         </div>
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-             <span class="signature-label">医师签名：</span>
-             <span class="signature-line">
-                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
-             </span>
-           </div>
-         </div>
-       </div>
-       <div class="signature-block" style="margin-top:16px;">
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-             <span class="signature-label">家属签字日期：</span>
-             <span class="signature-line">
-               <span class="date-text">${d.familySignDate ? (() => { const p = splitDate(d.familySignDate); return `${p.year} 年 ${p.month} 月 ${p.day} 日`; })() : '____年__月__日'}</span>
-             </span>
-           </div>
-         </div>
-       </div>
-      <div style="text-align:right;margin-top:20px;">通知时间：${d.noticeTime || ''}</div>
-      </body></html>
     `;
+
+    return xiangyaWrapHtml(title, '', body);
   };
 
   const handleExportTemplate = () => {
@@ -299,97 +281,15 @@ export default function ConsentCriticalPage() {
       doctorSigned: false,
       noticeTime: '',
     };
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml(emptyData));
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '病危病重通知书-模板' });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(emptyData), '病危病重通知书-模板')
+      .then(() => toast.success('模板导出成功'))
+      .catch(() => toast.error('导出失败'));
   };
 
   const handleExportImage = () => {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '病危病重通知书',
-          });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(), '病危病重通知书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const handlePrint = () => {
@@ -831,6 +731,47 @@ export default function ConsentCriticalPage() {
            }
         }
       `}</style>
+
+      {/* 正式文书预览 iframe */}
+      <Card className="print:hidden">
+        <CardContent className="p-4">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
+          </h3>
+          <div style={{
+            width: '100%',
+            maxHeight: '800px',
+            overflow: 'auto',
+            border: '1px solid #e2e8f0',
+            borderRadius: '6px',
+            background: '#f1f5f9',
+            padding: '12px',
+          }}>
+            <iframe
+              key={JSON.stringify(form)}
+              srcDoc={buildPrintHtml()}
+              title="病危病重通知书预览"
+              style={{
+                width: '100%',
+                minHeight: '600px',
+                border: 'none',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              }}
+              onLoad={(e) => {
+                const iframe = e.currentTarget;
+                try {
+                  const doc = iframe.contentDocument;
+                  if (doc && doc.body) {
+                    const height = doc.body.scrollHeight + 40;
+                    iframe.style.height = `${height}px`;
+                  }
+                } catch { /* ignore */ }
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

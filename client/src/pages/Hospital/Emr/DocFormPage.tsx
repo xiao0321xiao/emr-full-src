@@ -598,115 +598,27 @@ export default function DocFormPage() {
       return;
     }
 
-    const dateField = template.fields.find((f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime');
-    const dateVal = dateField ? record.formData[dateField.key] : '';
-    const signParts = splitDate(dateVal || formatDate(new Date()));
-
-    const sections = buildPrintSections(template, record.formData);
-
-    const isNarcotic = template.id === 54;
-    const isPsychotropic = template.id === 55;
-    const isSurgeryChecklist = template.id === 79;
-
-    const bodyBorder = isNarcotic
-      ? 'border: 3px solid #dc2626; padding: 20px; position: relative;'
-      : isPsychotropic
-      ? 'border: 3px solid #ec4899; padding: 20px; position: relative;'
-      : '';
-
-    const titleColor = isNarcotic
-      ? '#b91c1c'
-      : isPsychotropic
-      ? '#be185d'
-      : '#000';
-
-    const subtitleHtml = isNarcotic
-      ? `<div style="text-align:center;color:#dc2626;font-size:13px;font-weight:bold;margin-top:4px;">麻醉药品专用处方 处方编号：${record.formData.prescriptionNo || '____________'}</div>`
-      : isPsychotropic
-      ? `<div style="text-align:center;color:#db2777;font-size:13px;font-weight:bold;margin-top:4px;">${record.formData.psychotropicCategory || '精神药品'}专用处方 处方编号：${record.formData.prescriptionNo || '____________'}</div>`
-      : `<div class="print-subtitle">${template.desc}</div>`;
-
-    const cornerBadge = isNarcotic
-      ? '<div style="position:absolute;top:20px;right:20px;width:48px;height:48px;border:3px solid #dc2626;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;font-family:SimSun,serif;">麻</div>'
-      : isPsychotropic
-      ? `<div style="position:absolute;top:20px;right:20px;min-width:48px;height:48px;border:3px solid ${record.formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#f472b6'};color:${record.formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#ec4899'};display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;padding:0 8px;font-family:SimSun,serif;">${record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}</div>`
-      : '';
-
-    const extraPrintStyles = isSurgeryChecklist
-      ? `.sign-table { width: 100%; border-collapse: collapse; } .sign-table th, .sign-table td { border: 1px solid #cbd5e1; }`
-      : '';
+    const docHtml = buildViewDocumentHtml(
+      template,
+      record.formData,
+      record.doctorName || '',
+      record.doctorSigned || false,
+      hospitalName,
+      hospitalEnName,
+    );
 
     win.document.write(`
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>${title}</title>
       <style>
-        @page { size: A4 portrait; margin: 15mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; ${bodyBorder} }
-        .print-header { text-align: center; margin-bottom: 16px; }
-        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; width: 380px; display: flex; flex-direction: column; align-items: center; }
-        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; width: 100%; }
-        .print-hospital-en { font-size: 10.5px; letter-spacing: 1.8px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; width: 100%; text-align: center; }
-        .print-title { font-size: 20px; font-weight: bold; margin: 14px 0 4px; letter-spacing: 2px; text-align: center; color: ${titleColor}; }
-        .print-subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 12px; }
-        .section-title { font-weight: 600; font-size: 14px; margin: 14px 0 0; padding: 6px 12px; border-left: 3px solid #2563eb; background: #f8fafc; border-radius: 4px 4px 0 0; page-break-after: avoid; break-after: avoid; }
-        .print-section-narcotic { background-color: #fef2f2; }
-        .print-section-psychotropic { background-color: #fdf2f8; }
-        .section-body { padding: 10px 12px; border: 1px solid #e2e8f0; border-top: 1px solid #e2e8f0; border-radius: 0 0 4px 4px; page-break-inside: avoid; break-inside: avoid; }
-        .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
-        .form-row.full { margin: 8px 0; }
-        .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; line-height: 24px; font-size: 13px; }
-        .form-value { flex: 1; border-bottom: 1px solid #334155; margin: 0 6px; min-height: 24px; line-height: 1.6; padding: 0 2px 2px; word-break: break-all; font-size: 14px; }
-        .form-value:empty::after { content: ''; }
-        .form-row.full .form-value { border-bottom: none; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; background: #fff; min-height: 70px; line-height: 1.8; white-space: pre-wrap; }
-        .grid-row { display: grid; gap: 10px; }
-        .grid-2 { grid-template-columns: 1fr 1fr; }
-        .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
-        .signature-block { margin-top: 30px; page-break-inside: avoid; break-inside: avoid; }
-        .signature-row { display: flex; justify-content: space-between; margin-bottom: 12px; gap: 20px; }
-        .signature-col { flex: 1; display: flex; align-items: baseline; }
-        .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #1e293b; font-weight: 500; }
-        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 40px; position: relative; margin-left: 6px; }
-        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
-        .date-parts { white-space: nowrap; display: inline-flex; align-items: center; }
-        ${extraPrintStyles}
+        @page { size: A4 portrait; margin: 0; }
+        html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; }
+        * { box-sizing: border-box; }
       </style></head><body>
-       ${cornerBadge}
-       <div class="print-header">
-         <div class="print-emblem-row">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-           <div class="print-hospital-col">
-             <div class="print-hospital-name">${hospitalName}</div>
-             <div class="print-hospital-en">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">${title}</div>
-         ${subtitleHtml}
-       </div>
-       ${sections}
-       <div class="signature-block">
-         <div class="signature-row">
-           <div class="signature-col">
-             <span class="signature-label">医师签名：</span>
-             <span class="signature-line">
-               ${record.doctorSigned
-                 ? `<img src="${getSignatureByName(record.doctorName || '', 'doctor')}" class="signature-img" alt="医师签名" />`
-                 : ''}
-             </span>
-           </div>
-           <div class="signature-col">
-             <span class="signature-label">日期：</span>
-             <span class="signature-line">
-                <span style="position:absolute;bottom:-18px;left:4px;font-size:13px;">
-                 ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
-               </span>
-             </span>
-           </div>
-         </div>
-       </div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
+      ${docHtml}
+      <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); }</script>
       </body></html>
     `);
     win.document.close();

@@ -171,21 +171,14 @@ function SignatureItem({
       <div className="progress-signature-label">{label}：</div>
       <div className="progress-signature-line-box">
         {sigUrl ? (
-          <div className="sig-with-name">
-            <div className="sig-image-wrap">
-              <Image
-                src={sigUrl}
-                alt={`${doctorName}签名`}
-                className="progress-signature-image"
-              />
-            </div>
-            <span className="sig-printed-name">
-              {doctorName}
-            </span>
+          <div className="sig-image-wrap">
+            <Image
+              src={sigUrl}
+              alt={`${doctorName}签名`}
+              className="progress-signature-image"
+            />
           </div>
-        ) : (
-          <span className="progress-signature-name">{doctorName || ''}</span>
-        )}
+        ) : null}
       </div>
     </div>
   );

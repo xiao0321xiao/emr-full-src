@@ -17,6 +17,7 @@ function formatBedNo(bedNo: string): string {
 
 interface BedSelectBaseProps {
   department?: string;
+  ward?: string;
   onlyEmpty?: boolean;
   placeholder?: string;
   width?: string;
@@ -43,6 +44,7 @@ type BedSelectProps = BedSelectSingleProps | BedSelectMultiProps;
 export function BedSelect(props: BedSelectProps) {
   const {
     department,
+    ward,
     onlyEmpty = false,
     placeholder = '请选择床位',
     width,
@@ -67,16 +69,32 @@ export function BedSelect(props: BedSelectProps) {
   );
 
   const displayItems = useMemo(() => {
-    let items = department
-      ? allItems.filter((bed) => bed.department === department)
-      : allItems;
-    // 完全匹配为空时尝试模糊匹配
-    if (department && items.length === 0) {
-      items = allItems.filter(
-        (bed) =>
-          bed.department.includes(department) ||
-          department.includes(bed.department)
-      );
+    let items = allItems;
+    // 按科室过滤
+    if (department) {
+      const exact = items.filter((bed) => bed.department === department);
+      if (exact.length > 0) {
+        items = exact;
+      } else {
+        // 模糊匹配
+        items = items.filter(
+          (bed) =>
+            bed.department.includes(department) ||
+            department.includes(bed.department)
+        );
+      }
+    }
+    // 按病区过滤
+    if (ward) {
+      const wardFiltered = items.filter((bed) => bed.ward === ward);
+      if (wardFiltered.length > 0) {
+        items = wardFiltered;
+      } else {
+        // 模糊匹配病区
+        items = items.filter(
+          (bed) => bed.ward && (bed.ward.includes(ward) || ward.includes(bed.ward))
+        );
+      }
     }
     // 只显示空床
     if (onlyEmpty) {
@@ -96,7 +114,7 @@ export function BedSelect(props: BedSelectProps) {
       }
     }
     return items;
-  }, [allItems, department, onlyEmpty, valueArr, multiple]);
+  }, [allItems, department, ward, onlyEmpty, valueArr, multiple]);
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -106,7 +124,7 @@ export function BedSelect(props: BedSelectProps) {
         id: `custom_bed_${Date.now()}`,
         bedNo: keyword,
         department: department || '自定义',
-        ward: '自定义',
+        ward: ward || '自定义',
         roomNo: '',
         bedType: 'general',
         status: 'empty',
