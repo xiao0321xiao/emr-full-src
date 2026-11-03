@@ -2178,31 +2178,53 @@ export default function ClinicWorkstationPage() {
     if (peNervous) peParts.push(`神经系统：${peNervous}`);
     const physicalExamText = peParts.join('\n') || '';
 
-    // 辅助检查
+    // 辅助检查（去重）
     const auxItems = auxChecks.filter((c) => c.checked);
-    const auxLines = auxItems.length > 0
-      ? auxItems
-          .map((c) =>
-            c.result
-              ? `${c.name}：${c.result}${c.unit || ''}`
-              : `【待查】${c.name}`
-          )
-          .join('\n')
-      : '';
+    const seenAux = new Set<string>();
+    const auxLineArr: string[] = [];
+    for (const c of auxItems) {
+      const line = c.result
+        ? `${c.name}：${c.result}${c.unit || ''}`
+        : `【待查】${c.name}`;
+      if (!seenAux.has(line)) {
+        seenAux.add(line);
+        auxLineArr.push(line);
+      }
+    }
+    const auxLines = auxLineArr.length > 0 ? auxLineArr.join('\n') : '';
 
-    // 诊断
-    const diagnosisLines = consultDiagnosis
+    // 诊断（去重）
+    const diagnosisRawLines = consultDiagnosis
       .split('\n')
       .filter((l) => l.trim());
+    const seenDiag = new Set<string>();
+    const diagnosisLines = diagnosisRawLines.filter((l: string) => {
+      const t = l.replace(/^\d+\.\s*/, '').trim();
+      if (seenDiag.has(t)) return false;
+      seenDiag.add(t);
+      return true;
+    });
 
-    // 诊疗意见
+    // 诊疗意见（按行去重）
+    const treatRaw: string[] = [];
+    if (treatmentOpinion) treatRaw.push(treatmentOpinion);
+    if (treatDrug) treatRaw.push(`药物治疗：${treatDrug}`);
+    if (treatSurgery) treatRaw.push(`手术治疗：${treatSurgery}`);
+    if (treatPsychology) treatRaw.push(`心理治疗：${treatPsychology}`);
+    if (treatRehab) treatRaw.push(`康复治疗：${treatRehab}`);
+    if (treatOther) treatRaw.push(`其他治疗：${treatOther}`);
+    const seenTreat = new Set<string>();
     const treatItems: string[] = [];
-    if (treatmentOpinion) treatItems.push(treatmentOpinion);
-    if (treatDrug) treatItems.push(`药物治疗：${treatDrug}`);
-    if (treatSurgery) treatItems.push(`手术治疗：${treatSurgery}`);
-    if (treatPsychology) treatItems.push(`心理治疗：${treatPsychology}`);
-    if (treatRehab) treatItems.push(`康复治疗：${treatRehab}`);
-    if (treatOther) treatItems.push(`其他治疗：${treatOther}`);
+    for (const item of treatRaw) {
+      const lines = item.split('\n').filter((l: string) => l.trim());
+      for (const line of lines) {
+        const t = line.trim();
+        if (!seenTreat.has(t)) {
+          seenTreat.add(t);
+          treatItems.push(t);
+        }
+      }
+    }
 
     // 签名医生
     const signedDocs = signDoctors.filter((d) => d.signed);
@@ -2694,11 +2716,23 @@ export default function ClinicWorkstationPage() {
   // 直接填入对应字段（不带前缀、不带字段名），映射关系：
   //   主诉→主诉、现病史→现病史、既往史→既往史、体格检查→体格检查、
   //   初步诊断→门诊诊断、诊断→门诊诊断、处置/治疗方案→诊疗意见
-  const stripQuoteLabel = (text: string): string => {
+  // 去掉引用前缀和字段名，支持多行逐行清理
+  const stripQuoteContent = (text: string): string => {
     if (!text) return '';
-    // 去掉可能的"【引用自 ...】"前缀
-    let cleaned = text.replace(/^【引用自[^】]*】\s*/, '');
-    // 去掉常见字段名前缀（全角/半角冒号、空格变体）
+    let cleaned = String(text).trim();
+    // 去掉首行【引用自 ...】前缀
+    cleaned = cleaned.replace(/^【引用自[^】]*】\s*/, '');
+    // 清除任何以"引用"开头的独立行
+    cleaned = cleaned
+      .split('\n')
+      .filter((l: string) => {
+        const t = l.trim();
+        return !/^引用[自：:从来源]?/.test(t) && !/^【引用[^】]*】/.test(t);
+      })
+      .join('\n')
+      .trim();
+
+    // 逐行去掉常见字段名前缀（全角/半角冒号、空格变体）
     const labelPatterns = [
       /^主\s*诉\s*[：:]\s*/,
       /^现\s*病\s*史\s*[：:]\s*/,
@@ -2713,59 +2747,93 @@ export default function ClinicWorkstationPage() {
       /^处\s*置\s*计\s*划\s*[：:]\s*/,
       /^诊\s*疗\s*意\s*见\s*[：:]\s*/,
       /^治\s*疗\s*计\s*划\s*[：:]\s*/,
+      /^辅\s*助\s*检\s*查\s*[：:]\s*/,
+      /^专\s*科\s*情\s*况\s*[：:]\s*/,
+      /^专\s*科\s*检\s*查\s*[：:]\s*/,
     ];
-    for (const pat of labelPatterns) {
-      if (pat.test(cleaned)) {
-        cleaned = cleaned.replace(pat, '');
-        break;
+    const stripLineLabel = (line: string): string => {
+      let l = line;
+      for (const pat of labelPatterns) {
+        if (pat.test(l)) {
+          l = l.replace(pat, '');
+          break;
+        }
       }
-    }
+      return l;
+    };
+    cleaned = cleaned
+      .split('\n')
+      .map((line: string) => stripLineLabel(line))
+      .join('\n');
     return cleaned.trim();
+  };
+
+  // 按行去重合并：将 newText 中不重复的行追加到 currentText
+  const mergeDedupLines = (currentText: string, newText: string): string => {
+    if (!newText) return currentText;
+    if (!currentText) return newText;
+    const existingLines = currentText
+      .split(/\n+/)
+      .map((l: string) => l.trim())
+      .filter(Boolean);
+    const newLines = newText
+      .split(/\n+/)
+      .map((l: string) => l.trim())
+      .filter(Boolean);
+    const uniqueNew = newLines.filter((nl: string) =>
+      !existingLines.some((el: string) => el === nl),
+    );
+    if (uniqueNew.length === 0) return currentText;
+    return [...existingLines, ...uniqueNew].join('\n');
   };
 
   const handleQuoteHistory = (record: HistoryRecord) => {
     let appliedCount = 0;
     // 主诉 → 主诉
     if (record.chiefComplaint) {
-      const cleanVal = stripQuoteLabel(record.chiefComplaint);
+      const cleanVal = stripQuoteContent(record.chiefComplaint);
       if (cleanVal) {
         setChiefComplaint((prev) => {
-          if (prev.includes(cleanVal)) return prev;
+          const merged = mergeDedupLines(prev, cleanVal);
+          if (merged === prev) return prev;
           appliedCount += 1;
-          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+          return merged;
         });
       }
     }
     // 现病史 → 现病史
     if (record.presentIllness) {
-      const cleanVal = stripQuoteLabel(record.presentIllness);
+      const cleanVal = stripQuoteContent(record.presentIllness);
       if (cleanVal) {
         setPresentIllness((prev) => {
-          if (prev.includes(cleanVal)) return prev;
+          const merged = mergeDedupLines(prev, cleanVal);
+          if (merged === prev) return prev;
           appliedCount += 1;
-          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+          return merged;
         });
       }
     }
     // 诊断 / 初步诊断 → 门诊诊断（语义映射：历史诊断填入当前门诊诊断字段）
     if (record.diagnosis) {
-      const cleanVal = stripQuoteLabel(record.diagnosis);
+      const cleanVal = stripQuoteContent(record.diagnosis);
       if (cleanVal) {
         setConsultDiagnosis((prev) => {
-          if (prev.includes(cleanVal)) return prev;
+          const merged = mergeDedupLines(prev, cleanVal);
+          if (merged === prev) return prev;
           appliedCount += 1;
-          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+          return merged;
         });
       }
     }
     // 治疗方案 → 诊疗意见（处置计划）
     if (record.treatmentPlan) {
-      const cleanVal = stripQuoteLabel(record.treatmentPlan);
+      const cleanVal = stripQuoteContent(record.treatmentPlan);
       if (cleanVal) {
         setTreatmentOpinion((prev) => {
-          if (prev.includes(cleanVal)) return prev;
+          const merged = mergeDedupLines(prev, cleanVal);
+          if (merged === prev) return prev;
           appliedCount += 1;
-          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+          return merged;
         });
       }
     }

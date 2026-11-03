@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import PageLoader from '@client/src/components/PageLoader';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   ArrowLeft,
   Save,
@@ -482,52 +483,50 @@ export default function DocFormPage() {
     toast.success('已撤回，可重新编辑');
   };
 
-  // 去掉引用前缀和字段名（"主诉：xxx" → "xxx"），支持多行逐行清理
   const stripQuoteContent = (text: string, fieldLabel?: string): string => {
     if (!text) return '';
     let cleaned = String(text).trim();
-    // 去掉"【引用自 ...】"前缀
-    cleaned = cleaned.replace(/^【引用自[^】]*】\s*/, '');
-    // 清除任何以"引用"开头的独立行（如"引用自xxx的yyy"、"引用来源：..."）
+
     cleaned = cleaned
       .split('\n')
       .filter((l: string) => {
         const t = l.trim();
-        return !/^引用[自：:从来源]?/.test(t) && !/^【引用[^】]*】/.test(t);
+        if (!t) return true;
+        if (/^【引\s*用[^】]*】/.test(t)) return false;
+        if (/^引\s*用[自：:从来源]?/.test(t)) return false;
+        if (/^\s*--+\s*引\s*用/.test(t)) return false;
+        if (/^引\s*用\s*来\s*源/.test(t)) return false;
+        return true;
       })
       .join('\n')
       .trim();
 
-    // 逐行清理字段名前缀
     const stripLineLabel = (line: string): string => {
       let l = line;
-      // 如果有字段标签，去掉字段名前缀（支持全角/半角冒号、空格变体）
-      if (fieldLabel) {
-        const escaped = fieldLabel
-          .split('')
-          .map((c) => `${c}\\s*`)
-          .join('');
-        const re = new RegExp(`^${escaped}[：:]\s*`);
-        if (re.test(l)) {
-          l = l.replace(re, '');
+      const colonRe = /^\s*([^：:\n]{1,12})[：:]\s*/;
+      const m = l.match(colonRe);
+      if (m && m[1]) {
+        const labelText = m[1].replace(/\s+/g, '');
+        if (fieldLabel && labelText === fieldLabel.replace(/\s+/g, '')) {
+          l = l.replace(colonRe, '');
           return l;
         }
-      }
-      // 常见字段名兜底匹配（逐行检测）
-      const commonLabels = [
-        '主\\s*诉', '现\\s*病\\s*史', '既\\s*往\\s*史', '个\\s*人\\s*史',
-        '家\\s*族\\s*史', '体\\s*格\\s*检\\s*查', '初\\s*步\\s*诊\\s*断',
-        '初\\s*步\\s*印\\s*象', '诊\\s*断', '治\\s*疗\\s*方\\s*案',
-        '处\\s*置\\s*计\\s*划', '诊\\s*疗\\s*意\\s*见', '治\\s*疗\\s*计\\s*划',
-        '辅\\s*助\\s*检\\s*查', '专\\s*科\\s*情\\s*况', '专\\s*科\\s*检\\s*查',
-        '诊\\s*疗\\s*计\\s*划', '病\\s*程\\s*记\\s*录', '出\\s*院\\s*诊\\s*断',
-        '出\\s*院\\s*情\\s*况', '出\\s*院\\s*医\\s*嘱', '手\\s*术\\s*经\\s*过',
-      ];
-      for (const label of commonLabels) {
-        const re = new RegExp(`^${label}[：:]\s*`);
-        if (re.test(l)) {
-          l = l.replace(re, '');
-          break;
+        const commonSet = new Set([
+          '主诉', '现病史', '既往史', '个人史', '家族史', '体格检查',
+          '初步诊断', '初步印象', '诊断', '治疗方案', '处置计划',
+          '诊疗意见', '诊疗计划', '辅助检查', '专科情况', '专科检查',
+          '病程记录', '出院诊断', '出院情况', '出院医嘱', '手术经过',
+          '婚育史', '月经史', '过敏史', '用药史', '家族史', '个人史',
+          '病例特点', '拟诊讨论', '病情告知', '病历摘要', '治疗经过',
+          '诊疗经过', '术前准备', '术后诊断', '死亡原因', '死亡诊断',
+          '讨论意见', '交班小结', '转入诊疗计划', '阶段小结',
+          '评估', '随访', '康复', '营养', '疼痛', '医嘱', '处方',
+          '申请', '报告', '麻醉', '出院', '死亡', '入院', '讨论',
+          '会诊', '转科', '交接班', '质控', '监测', '知情告知',
+        ]);
+        if (commonSet.has(labelText)) {
+          l = l.replace(colonRe, '');
+          return l;
         }
       }
       return l;
@@ -554,20 +553,26 @@ export default function DocFormPage() {
       const cleanVal = stripQuoteContent(String(value), field.label);
       if (!cleanVal) continue;
       const trimmed = cleanVal.trim();
-      // 去重：按行/段落级精确对比，相同内容不重复追加
       if (current) {
         const existingLines = current
           .split(/\n+/)
           .map((l: string) => l.trim())
           .filter(Boolean);
+        const existingSet = new Set(existingLines);
+        const existingNormSet = new Set(
+          existingLines.map((l: string) => l.replace(/[\s,，。.；;、]/g, ''))
+        );
         const newLines = trimmed
           .split(/\n+/)
           .map((l: string) => l.trim())
           .filter(Boolean);
-        // 严格去重：只追加当前内容中完全不存在的行（精确匹配）
-        const uniqueNew = newLines.filter((nl: string) =>
-          !existingLines.some((el: string) => el === nl)
-        );
+        const uniqueNew = newLines.filter((nl: string) => {
+          if (existingSet.has(nl)) return false;
+          const norm = nl.replace(/[\s,，。.；;、]/g, '');
+          if (!norm) return false;
+          if (existingNormSet.has(norm)) return false;
+          return true;
+        });
         if (uniqueNew.length === 0) continue;
         newFormData[key] = `${current}\n${uniqueNew.join('\n')}`;
       } else {
@@ -971,7 +976,7 @@ export default function DocFormPage() {
                   className="rounded-full object-cover flex-shrink-0"
                   style={{ height: '48px', width: '48px' }}
                 />
-                <div style={{ textAlign: 'center', width: '380px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <div style={{ textAlign: 'center', width: '380px' }}>
                   <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '3px', lineHeight: 1.2, textAlign: 'center', width: '100%' }}>
                     {hospitalName}
                   </div>
@@ -1751,10 +1756,10 @@ function buildViewDocumentHtml(
   hospitalEnName: string,
 ): string {
   const dateField = template.fields.find(
-    (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime'
+    (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? formData[dateField.key] : '';
-  const signParts = splitDate(dateVal || formatDate(new Date()));
+  const signDateStr = formatChineseDate(dateVal || formatDate(new Date()));
   const sections = buildPrintSections(template, formData);
 
   const isNarcotic = template.id === 54;
@@ -1785,53 +1790,128 @@ function buildViewDocumentHtml(
     : '';
 
   const viewStyles = `
-    .section-title { font-weight: 600; font-size: 14px; margin: 14px 0 0; padding: 6px 12px; border-left: 3px solid #2563eb; background: #f8fafc; border-radius: 4px 4px 0 0; page-break-after: avoid; break-after: avoid; }
-    .print-section-narcotic { background-color: #fef2f2; }
-    .print-section-psychotropic { background-color: #fdf2f8; }
-    .section-body { padding: 10px 12px; border: 1px solid #e2e8f0; border-top: 1px solid #e2e8f0; border-radius: 0 0 4px 4px; page-break-inside: avoid; break-inside: avoid; }
-    .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
+    .section-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin: 16px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1.5px solid #1a1a1a;
+      page-break-after: avoid;
+      break-after: avoid;
+      color: #111;
+      letter-spacing: 1px;
+    }
+    .print-section-narcotic .section-title { color: #b91c1c; border-bottom-color: #dc2626; }
+    .print-section-psychotropic .section-title { color: #be185d; border-bottom-color: #db2777; }
+    .section-body {
+      padding: 4px 0 12px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .form-row {
+      display: flex;
+      align-items: flex-end;
+      margin: 6px 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
     .form-row.full { margin: 8px 0; }
-    .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; line-height: 24px; font-size: 13px; }
-    .form-value { flex: 1; border-bottom: 1px solid #334155; margin: 0 6px; min-height: 24px; line-height: 1.6; padding: 0 2px 2px; word-break: break-all; font-size: 14px; }
+    .form-label {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-weight: 500;
+      color: #1a1a1a;
+      line-height: 26px;
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+    }
+    .form-value {
+      flex: 1;
+      border-bottom: 1px solid #333;
+      margin: 0 4px 0 6px;
+      min-height: 26px;
+      line-height: 26px;
+      padding: 0 2px;
+      word-break: break-all;
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+      color: #1a1a1a;
+      display: inline-block;
+      vertical-align: bottom;
+    }
     .form-value:empty::after { content: ''; }
-    .form-row.full .form-value { border-bottom: none; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; background: #fff; min-height: 70px; line-height: 1.8; white-space: pre-wrap; }
-    .grid-row { display: grid; gap: 10px; }
+    .form-row.full .form-value {
+      border-bottom: none;
+      border: 1px solid #666;
+      border-radius: 0;
+      padding: 8px 12px;
+      background: #fff;
+      min-height: 80px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      display: block;
+    }
+    .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
     .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .sign-line {
+      position: relative;
+      border-bottom: 1px solid #1a1a1a;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sign-line img {
+      max-height: 34px;
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .date-inline {
+      line-height: 26px;
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+    }
   `;
+
+  const enNameWidth = hospitalName.length * 22;
 
   return `
     <style>${viewStyles}</style>
-    <div style="position:relative;padding:48px 56px;${bodyBorder}box-sizing:border-box;min-height:100%;background:#fff;">
+    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
       ${cornerBadge}
-      <div style="text-align:center;margin-bottom:16px;">
-        <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:4px;">
-          <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;width:380px;display:flex;flex-direction:column;align-items:center;">
-            <div style="font-size:22px;font-weight:bold;letter-spacing:3px;line-height:1.2;text-align:center;width:100%;">${hospitalName}</div>
-            <div style="font-size:10.5px;letter-spacing:1.8px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;width:100%;text-align:center;">${hospitalEnName}</div>
+      <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
+        <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
+          <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+          <div style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;">${hospitalName}</div>
+            <div style="font-size:11px;letter-spacing:2px;color:#333;margin-top:6px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:500;width:${enNameWidth}px;text-align:justify;text-align-last:justify;">${hospitalEnName}</div>
           </div>
         </div>
-        <div style="font-size:20px;font-weight:bold;margin:14px 0 4px;letter-spacing:2px;text-align:center;color:${titleColor};">${template.name}</div>
-        ${subtitleHtml}
       </div>
+      <div style="font-size:22px;font-weight:700;margin:18px 0 14px;letter-spacing:4px;text-align:center;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;">${template.name}</div>
+      ${subtitleHtml}
       ${sections}
-      <div style="margin-top:30px;page-break-inside:avoid;">
-        <div style="display:flex;justify-content:space-between;margin-bottom:12px;gap:20px;">
-          <div style="flex:1;display:flex;align-items:baseline;">
-            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
+      <div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
+        <div style="display:flex;justify-content:space-between;gap:32px;align-items:flex-end;">
+          <div style="flex:1;display:flex;align-items:flex-end;">
+            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
+            <span class="sign-line" style="flex:1;margin-left:6px;">
               ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:100%;max-height:32px;width:auto;height:auto;object-fit:contain;" alt="医师签名" />`
+                ? `<img src="${signatureImgUrl}" alt="医师签名" />`
                 : ''}
             </span>
           </div>
-          <div style="flex:1;display:flex;align-items:baseline;">
-            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">日期：</span>
-            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
-              <span style="position:absolute;bottom:-18px;left:4px;font-size:13px;">
-                ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
-               </span>
+          <div style="flex:1;display:flex;align-items:flex-end;">
+            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
+            <span style="flex:1;margin-left:6px;border-bottom:1px solid #1a1a1a;line-height:28px;padding:0 4px;font-size:14px;font-family:SimSun,'Songti SC',serif;">
+              ${signDateStr}
             </span>
           </div>
         </div>
@@ -1861,16 +1941,6 @@ function buildPrintSections(
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
-  const sectionTitleStyle = isNarcotic
-    ? 'color:#b91c1c;border-left-color:#dc2626;border-top-color:#fecaca;border-right-color:#fecaca;background-color:#fee2e2;border-left-width:3px;'
-    : isPsychotropic
-    ? 'color:#be185d;border-left-color:#db2777;border-top-color:#fbcfe8;border-right-color:#fbcfe8;background-color:#fce7f3;border-left-width:3px;'
-    : '';
-  const sectionBodyStyle = isNarcotic
-    ? 'border-color:#fecaca;background-color:#fef2f2;'
-    : isPsychotropic
-    ? 'border-color:#fbcfe8;background-color:#fdf2f8;'
-    : '';
   const sectionBodyClass = isNarcotic
     ? 'print-section-narcotic'
     : isPsychotropic
@@ -1928,8 +1998,8 @@ function buildPrintSections(
       }
 
       return `
-        <div class="section-title ${sectionBodyClass}" style="${sectionTitleStyle}">${section.name}</div>
-        <div class="section-body ${sectionBodyClass}" style="${sectionBodyStyle}">
+        <div class="section-title ${sectionBodyClass}">${section.name}</div>
+        <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}
         </div>
