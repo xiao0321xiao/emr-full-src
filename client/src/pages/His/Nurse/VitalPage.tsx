@@ -147,16 +147,16 @@ export default function VitalPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-[#1e3a8a]">三测单</h1>
-          <p className="text-slate-500 mt-1">护士工作站 · 生命体征记录</p>
+          <h1 className="text-xl md:text-2xl font-bold text-[#1e3a8a]">三测单</h1>
+          <p className="text-slate-500 mt-1 text-sm">护士工作站 · 生命体征记录</p>
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex flex-col md:flex-row gap-4">
           {/* 左侧患者列表 */}
-          <div className="w-60 flex-shrink-0">
+          <div className="w-full md:w-60 md:flex-shrink-0">
             <div className="bg-white rounded-lg shadow-sm p-3">
               <h3 className="text-sm font-bold text-slate-700 mb-3 px-2">在院患者</h3>
               <div className="space-y-1 max-h-[calc(100vh-200px)] overflow-y-auto">
@@ -290,7 +290,7 @@ export default function VitalPage() {
             {/* 录入表单 */}
             <div className="bg-white rounded-lg shadow-sm p-4">
               <h3 className="font-bold text-slate-700 mb-4">三测录入</h3>
-              <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
+              <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">测量时间</label>
                   <input
@@ -416,7 +416,7 @@ export default function VitalPage() {
                     className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
                   />
                 </div>
-                <div className="col-span-2 flex justify-end pt-2">
+                <div className="col-span-1 sm:col-span-2 lg:col-span-3 flex justify-end pt-2">
                   <button
                     type="submit"
                     disabled={submitting || !selectedId}

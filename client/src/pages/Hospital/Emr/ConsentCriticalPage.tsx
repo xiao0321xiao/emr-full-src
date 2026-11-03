@@ -184,7 +184,10 @@ export default function ConsentCriticalPage() {
   const handlePrint = () => {
     const title = form.level === 'critical' ? '病危通知书' : '病重通知书';
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">

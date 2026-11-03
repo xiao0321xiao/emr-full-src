@@ -68,6 +68,20 @@ body {
   }
 }
 
+/* 全局多行输入框：默认支持垂直拉伸 + 内容自动撑高 */
+textarea {
+  resize: vertical;
+  field-sizing: content;
+  min-height: 4rem;
+}
+
+/* 打印时 textarea 不允许拉伸（保持编辑后的高度打印即可） */
+@media print {
+  textarea {
+    resize: none !important;
+  }
+}
+
 /* 全局滚动条美化 */
 ::-webkit-scrollbar {
   width: 8px;

@@ -222,9 +222,9 @@ export default function InventoryPage() {
   return (
     <div className="space-y-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">药品库存</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">药品库存</h1>
           <p className="text-sm text-slate-500 mt-1">
             实时监控药品库存状态与近效期情况
           </p>
@@ -232,7 +232,7 @@ export default function InventoryPage() {
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" data-ai-section-type="card-stat">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" data-ai-section-type="card-stat">
         <div className="bg-white rounded-lg shadow-sm p-5 flex items-center gap-4">
           <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
             <Pill size={24} />

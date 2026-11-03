@@ -518,8 +518,8 @@ export default function HisLayout() {
     <div className="flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-          <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 mr-2 rounded-full object-cover" />
-          <span className="font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
+          <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+          <span className="ml-3 font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {visibleMenuItems.map((item) => (
@@ -614,8 +614,8 @@ export default function HisLayout() {
           }`}
         >
           <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-            <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 mr-2 rounded-full object-cover" />
-            <span className="font-bold text-base leading-tight flex-1">{hospitalName}<br />HIS 系统</span>
+            <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+            <span className="ml-3 font-bold text-base leading-tight flex-1">{hospitalName}<br />HIS 系统</span>
             <Button
               variant="ghost"
               size="icon"

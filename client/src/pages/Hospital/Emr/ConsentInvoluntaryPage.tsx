@@ -227,7 +227,10 @@ export default function ConsentInvoluntaryPage() {
       .map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}${it.code ? `（${it.code}）` : ''}`)
       .join('\n');
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">

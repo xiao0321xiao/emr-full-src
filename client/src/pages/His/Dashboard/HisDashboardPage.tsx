@@ -131,7 +131,7 @@ export default function HisDashboardPage() {
   return (
     <div className="p-4 md:p-6 space-y-5">
       {/* 页面标题 */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
         <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
           <BarChart3 className="w-5 h-5 text-white" />
         </div>

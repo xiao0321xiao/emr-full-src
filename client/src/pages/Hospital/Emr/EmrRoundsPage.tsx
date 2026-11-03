@@ -354,7 +354,7 @@ export default function EmrRoundsPage() {
                   <div className="print-note-sign">
                     <span style={{ fontSize: '13px', color: '#64748b', marginRight: '12px' }}>{record.signatureTime || record.date}</span>
                     <span style={{ fontSize: '13px', color: '#334155', marginRight: '8px' }}>{record.doctor}</span>
-                    <img src={getSignatureByName(record.doctor, 'doctor')} alt="签名" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
+                    <Image src={getSignatureByName(record.doctor, 'doctor')} alt="签名" style={{ height: '28px', width: 'auto', objectFit: 'contain' }} />
                   </div>
                 </div>
               ))

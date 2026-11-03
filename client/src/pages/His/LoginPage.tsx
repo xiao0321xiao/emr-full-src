@@ -230,14 +230,19 @@ export default function LoginPage() {
       <div className="relative z-10 h-full w-full flex items-center justify-center px-4 md:justify-end md:pr-16 lg:pr-24">
         <div className="w-full max-w-[400px]">
           <div className="bg-white/95 backdrop-blur-sm rounded-xl shadow-2xl p-8 border border-white/50">
-            <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center w-20 h-20 mb-3">
-                <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
+            <div className="mb-6">
+              <div className="flex items-center justify-center gap-3">
+                <div className="w-12 h-12 flex-shrink-0">
+                  <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
+                </div>
+                <div className="text-left">
+                  <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
+                    奶龙国第一人民医院
+                  </h1>
+                  <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
+                </div>
               </div>
-              <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
-                奶龙国第一人民医院HIS系统
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">欢迎登录</p>
+              <p className="text-sm text-slate-500 mt-3 text-center">欢迎登录</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">

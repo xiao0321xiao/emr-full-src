@@ -22,7 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@client/src/components/ui/tabs';
 import {
   Table,
   TableHeader,
@@ -33,14 +33,15 @@ import {
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@client/src/components/ui/select';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
 
 interface OrderItem {
   id: string;
@@ -55,6 +56,24 @@ interface OrderItem {
   status: string;
   doctor: string;
   stopTime?: string;
+}
+
+interface OrderTemplateItem {
+  type: string;
+  name: string;
+  specification: string;
+  dosage: string;
+  frequency: string;
+  route: string;
+}
+
+interface OrderTemplate {
+  id: string;
+  name: string;
+  category: 'drug' | 'exam' | 'lab' | 'nursing';
+  orderType: 'long-term' | 'temp';
+  description: string;
+  items: OrderTemplateItem[];
 }
 
 const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
@@ -123,6 +142,107 @@ const INITIAL_TEMP_ORDERS: OrderItem[] = [
   },
 ];
 
+const ORDER_TEMPLATES: OrderTemplate[] = [
+  {
+    id: 'tpl-rehydration',
+    name: '常规补液组套',
+    category: 'drug',
+    orderType: 'long-term',
+    description: '生理盐水 + 葡萄糖 + 维生素C + 氯化钾基础补液',
+    items: [
+      { type: '药品', name: '0.9%氯化钠注射液', specification: '500ml', dosage: '500ml', frequency: '每日一次', route: '静脉滴注' },
+      { type: '药品', name: '5%葡萄糖注射液', specification: '500ml', dosage: '500ml', frequency: '每日一次', route: '静脉滴注' },
+      { type: '药品', name: '维生素C注射液', specification: '2g', dosage: '2g', frequency: '每日一次', route: '静脉滴注' },
+      { type: '药品', name: '氯化钾注射液', specification: '10ml', dosage: '10ml', frequency: '每日一次', route: '静脉滴注' },
+    ],
+  },
+  {
+    id: 'tpl-antiinfect',
+    name: '抗感染组套',
+    category: 'drug',
+    orderType: 'long-term',
+    description: '常见细菌感染经验性抗感染方案',
+    items: [
+      { type: '药品', name: '注射用头孢曲松钠', specification: '2g', dosage: '2g', frequency: '每日一次', route: '静脉滴注' },
+      { type: '药品', name: '0.9%氯化钠注射液', specification: '100ml', dosage: '100ml', frequency: '每日一次', route: '静脉滴注' },
+      { type: '检验', name: '血常规+CRP', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检验', name: '降钙素原', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+    ],
+  },
+  {
+    id: 'tpl-antihypertensive',
+    name: '降压基础组套',
+    category: 'drug',
+    orderType: 'long-term',
+    description: '高血压常规降压用药组合',
+    items: [
+      { type: '药品', name: '硝苯地平控释片', specification: '30mg', dosage: '30mg', frequency: '每日一次', route: '口服' },
+      { type: '药品', name: '缬沙坦胶囊', specification: '80mg', dosage: '80mg', frequency: '每日一次', route: '口服' },
+    ],
+  },
+  {
+    id: 'tpl-antidiabetic',
+    name: '降糖基础组套',
+    category: 'drug',
+    orderType: 'long-term',
+    description: '2型糖尿病常规降糖方案',
+    items: [
+      { type: '药品', name: '二甲双胍片', specification: '0.5g', dosage: '0.5g', frequency: '每日三次', route: '口服' },
+      { type: '药品', name: '格列美脲片', specification: '2mg', dosage: '2mg', frequency: '每日一次', route: '口服' },
+      { type: '检验', name: '空腹血糖', specification: '-', dosage: '-', frequency: '每日一次', route: '-' },
+    ],
+  },
+  {
+    id: 'tpl-analgesia',
+    name: '止痛组套',
+    category: 'drug',
+    orderType: 'long-term',
+    description: '中度疼痛止痛与对症治疗',
+    items: [
+      { type: '药品', name: '布洛芬缓释胶囊', specification: '0.3g', dosage: '0.3g', frequency: '每12小时一次', route: '口服' },
+      { type: '药品', name: '奥美拉唑肠溶胶囊', specification: '20mg', dosage: '20mg', frequency: '每日一次', route: '口服' },
+    ],
+  },
+  {
+    id: 'tpl-sedation',
+    name: '镇静安眠组套',
+    category: 'drug',
+    orderType: 'temp',
+    description: '失眠/焦虑镇静助眠方案',
+    items: [
+      { type: '药品', name: '艾司唑仑片', specification: '1mg', dosage: '1mg', frequency: '每晚一次', route: '口服' },
+    ],
+  },
+  {
+    id: 'tpl-preop-exam',
+    name: '术前常规检查组套',
+    category: 'exam',
+    orderType: 'temp',
+    description: '术前常规检查与化验项目',
+    items: [
+      { type: '检查', name: '心电图', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检查', name: '胸部正位片', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检查', name: '腹部B超', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检验', name: '血常规', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检验', name: '尿常规', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检验', name: '生化全项', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+      { type: '检验', name: '凝血功能', specification: '-', dosage: '-', frequency: '一次', route: '-' },
+    ],
+  },
+  {
+    id: 'tpl-nursing-basic',
+    name: '基础护理组套',
+    category: 'nursing',
+    orderType: 'long-term',
+    description: '住院基础护理常规',
+    items: [
+      { type: '护理', name: '二级护理', specification: '-', dosage: '-', frequency: '每日一次', route: '-' },
+      { type: '护理', name: '测血压', specification: '-', dosage: '-', frequency: '每日两次', route: '-' },
+      { type: '护理', name: '测体温', specification: '-', dosage: '-', frequency: '每日四次', route: '-' },
+    ],
+  },
+];
+
 const ORDER_CATEGORIES = [
   { key: 'drug', label: '药品', icon: <Pill className="w-4 h-4" /> },
   { key: 'exam', label: '检查', icon: <Microscope className="w-4 h-4" /> },
@@ -132,14 +252,30 @@ const ORDER_CATEGORIES = [
   { key: 'diet', label: '饮食', icon: <Stethoscope className="w-4 h-4" /> },
 ];
 
+const TEMPLATE_CATEGORIES = [
+  { key: 'all', label: '全部' },
+  { key: 'drug', label: '药物组套' },
+  { key: 'exam', label: '检查组套' },
+  { key: 'lab', label: '检验组套' },
+  { key: 'nursing', label: '护理组套' },
+] as const;
+
+type TemplateCategoryKey = (typeof TEMPLATE_CATEGORIES)[number]['key'];
+
 export default function EmrOrdersPage() {
-  const [activeTab, setActiveTab] = useState('long-term');
-  const [orderCategory, setOrderCategory] = useState('drug');
+  const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
+  const [orderCategory, setOrderCategory] = useState<string>('drug');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
-  const [searchDrug, setSearchDrug] = useState('');
+  const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);
   const [tempOrders, setTempOrders] = useState<OrderItem[]>(INITIAL_TEMP_ORDERS);
+
+  // 模板弹窗状态
+  const [templateDialogOpen, setTemplateDialogOpen] = useState<boolean>(false);
+  const [templateSearch, setTemplateSearch] = useState<string>('');
+  const [templateCategory, setTemplateCategory] = useState<TemplateCategoryKey>('all');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
 
   const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
   const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
@@ -166,13 +302,14 @@ export default function EmrOrdersPage() {
 
     const isLongTerm = activeTab === 'long-term';
     const newStatus = isLongTerm ? 'stopped' : 'cancelled';
+    const count = selectedOrders.length;
     setCurrentOrders((prev) =>
       prev.map((o) =>
         selectedOrders.includes(o.id) ? { ...o, status: newStatus } : o
       )
     );
     setSelectedOrders([]);
-    toast(`已批量作废 ${selectedOrders.length} 条医嘱`);
+    toast(`已批量作废 ${count} 条医嘱`);
   };
 
   const toggleOrder = (id: string) => {
@@ -181,17 +318,25 @@ export default function EmrOrdersPage() {
     );
   };
 
+  const toggleSelectAll = () => {
+    if (selectedOrders.length === currentOrders.length && currentOrders.length > 0) {
+      setSelectedOrders([]);
+    } else {
+      setSelectedOrders(currentOrders.map((o: OrderItem) => o.id));
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'ongoing':
         return <Badge variant="default" className="text-xs bg-emerald-500">执行中</Badge>;
       case 'completed':
         return <Badge variant="outline" className="text-xs text-slate-600">已完成</Badge>;
-       case 'stopped':
-         return <Badge variant="secondary" className="text-xs">已停止</Badge>;
-       case 'cancelled':
-         return <Badge variant="secondary" className="text-xs">已作废</Badge>;
-       case 'pending':
+      case 'stopped':
+        return <Badge variant="secondary" className="text-xs">已停止</Badge>;
+      case 'cancelled':
+        return <Badge variant="secondary" className="text-xs">已作废</Badge>;
+      case 'pending':
         return <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">待执行</Badge>;
       default:
         return null;
@@ -212,6 +357,72 @@ export default function EmrOrdersPage() {
         {type}
       </Badge>
     );
+  };
+
+  // 把模板医嘱插入当前激活的 tab
+  const applyOrderTemplate = (tpl: OrderTemplate) => {
+    const isLongTerm = activeTab === 'long-term';
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const baseTs = Date.now();
+    const newItems: OrderItem[] = tpl.items.map((item: OrderTemplateItem, idx: number) => ({
+      id: `tpl-${tpl.id}-${baseTs}-${idx}`,
+      type: item.type,
+      name: item.name,
+      specification: item.specification,
+      dosage: item.dosage,
+      frequency: item.frequency,
+      route: item.route,
+      startTime: isLongTerm ? dateStr : undefined,
+      execTime: isLongTerm ? undefined : dateStr,
+      status: 'pending',
+      doctor: '乐可',
+    }));
+    const setter = isLongTerm ? setLongTermOrders : setTempOrders;
+    setter((prev) => [...prev, ...newItems]);
+    toast.success(`已引用模板「${tpl.name}」，新增 ${newItems.length} 条医嘱`);
+  };
+
+  // 从弹窗插入
+  const handleInsertFromDialog = () => {
+    const tpl = ORDER_TEMPLATES.find((t) => t.id === selectedTemplateId);
+    if (!tpl) return;
+    applyOrderTemplate(tpl);
+    setTemplateDialogOpen(false);
+    setSelectedTemplateId(null);
+  };
+
+  // 弹窗过滤后的模板列表
+  const filteredTemplates = ORDER_TEMPLATES.filter((t) => {
+    const matchCat = templateCategory === 'all' || t.category === templateCategory;
+    const matchKw = !templateSearch ||
+      t.name.includes(templateSearch) ||
+      t.description.includes(templateSearch);
+    return matchCat && matchKw;
+  });
+
+  const openTemplateDialog = () => {
+    setTemplateSearch('');
+    setTemplateCategory('all');
+    setSelectedTemplateId(null);
+    setTemplateDialogOpen(true);
+  };
+
+  const handleSaveDraft = () => {
+    toast('草稿已保存');
+  };
+
+  const handleSubmitReview = () => {
+    toast('已提交审核');
+  };
+
+  const handleAddOrder = () => {
+    toast('添加医嘱功能待实现');
+  };
+
+  const handleModifyOrder = () => {
+    toast('修改医嘱功能待实现');
   };
 
   return (
@@ -274,15 +485,25 @@ export default function EmrOrdersPage() {
           <div className="mt-6">
             <h4 className="text-sm font-medium text-slate-700 mb-2">医嘱模板</h4>
             <div className="space-y-1">
-              {['冠心病常规', '高血压3级', 'PCI术后', '糖尿病基础', '抗生素'].map((tpl) => (
+              {ORDER_TEMPLATES.slice(0, 5).map((tpl) => (
                 <button
-                  key={tpl}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                  key={tpl.id}
+                  onClick={() => applyOrderTemplate(tpl)}
+                  title={tpl.description}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors text-left"
                 >
-                  <FileText className="w-4 h-4 text-slate-400" />
-                  {tpl}
+                  <FileText className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                  <span className="truncate">{tpl.name}</span>
+                  <Badge variant="secondary" className="ml-auto text-xs flex-shrink-0">{tpl.items.length}</Badge>
                 </button>
               ))}
+              <button
+                onClick={openTemplateDialog}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-blue-600 hover:bg-blue-50 transition-colors"
+              >
+                <FileText className="w-4 h-4" />
+                更多模板...
+              </button>
             </div>
           </div>
         </CardContent>
@@ -298,18 +519,19 @@ export default function EmrOrdersPage() {
               医嘱录入
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="outline" onClick={openTemplateDialog}>
+                <FileText className="w-4 h-4 mr-1" />
                 模板引用
               </Button>
-               <Button size="sm" variant="outline" onClick={handleBatchDelete}>
-                 <Trash2 className="w-4 h-4 mr-1" />
-                 批量删除
-               </Button>
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="outline" onClick={handleBatchDelete}>
+                <Trash2 className="w-4 h-4 mr-1" />
+                批量删除
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                 <Save className="w-4 h-4 mr-1" />
                 保存草稿
               </Button>
-              <Button size="sm" variant="default">
+              <Button size="sm" variant="default" onClick={handleSubmitReview}>
                 <CheckCircle className="w-4 h-4 mr-1" />
                 提交审核
               </Button>
@@ -320,7 +542,7 @@ export default function EmrOrdersPage() {
         {/* 医嘱列表 */}
         <Card className="flex-1 flex flex-col overflow-hidden">
           <div className="border-b border-slate-200 bg-white px-4">
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <Tabs value={activeTab} onValueChange={(val: string) => setActiveTab(val as 'long-term' | 'temp')}>
               <TabsList className="gap-1 bg-transparent h-auto py-0">
                 <TabsTrigger
                   value="long-term"
@@ -328,7 +550,7 @@ export default function EmrOrdersPage() {
                 >
                   <Clock className="w-4 h-4 mr-1" />
                   长期医嘱
-                   <Badge variant="secondary" className="ml-1 text-xs">{longTermOrders.length}</Badge>
+                  <Badge variant="secondary" className="ml-1 text-xs">{longTermOrders.length}</Badge>
                 </TabsTrigger>
                 <TabsTrigger
                   value="temp"
@@ -336,7 +558,7 @@ export default function EmrOrdersPage() {
                 >
                   <AlertTriangle className="w-4 h-4 mr-1" />
                   临时医嘱
-                   <Badge variant="secondary" className="ml-1 text-xs">{tempOrders.length}</Badge>
+                  <Badge variant="secondary" className="ml-1 text-xs">{tempOrders.length}</Badge>
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -353,7 +575,7 @@ export default function EmrOrdersPage() {
                 onChange={(e) => setSearchDrug(e.target.value)}
               />
             </div>
-            <Button size="sm" variant="default" className="w-full sm:w-auto">
+            <Button size="sm" variant="default" className="w-full sm:w-auto" onClick={handleAddOrder}>
               <Plus className="w-4 h-4 mr-1" />
               添加医嘱
             </Button>
@@ -369,16 +591,10 @@ export default function EmrOrdersPage() {
                   <TableHeader>
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-10">
-                         <Checkbox
-                           checked={selectedOrders.length === longTermOrders.length && longTermOrders.length > 0}
-                           onCheckedChange={() => {
-                             if (selectedOrders.length === longTermOrders.length) {
-                               setSelectedOrders([]);
-                             } else {
-                               setSelectedOrders(longTermOrders.map((o) => o.id));
-                             }
-                           }}
-                         />
+                        <Checkbox
+                          checked={selectedOrders.length === longTermOrders.length && longTermOrders.length > 0}
+                          onCheckedChange={toggleSelectAll}
+                        />
                       </TableHead>
                       <TableHead>类型</TableHead>
                       <TableHead>医嘱名称</TableHead>
@@ -393,7 +609,7 @@ export default function EmrOrdersPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                     {longTermOrders.map((order) => (
+                    {longTermOrders.map((order: OrderItem) => (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
                           <Checkbox
@@ -412,14 +628,16 @@ export default function EmrOrdersPage() {
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                             <Button size="sm" variant="ghost" className="text-xs h-7 px-2">修改</Button>
-                             <Button
-                               size="sm"
-                               variant="ghost"
-                               className="text-xs h-7 px-2 text-red-500"
-                               onClick={() => handleVoidOrder(order)}
-                               disabled={order.status === 'stopped'}
-                             >停嘱</Button>
+                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={handleModifyOrder}>修改</Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-7 px-2 text-red-500"
+                              onClick={() => handleVoidOrder(order)}
+                              disabled={order.status === 'stopped'}
+                            >
+                              停嘱
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -435,16 +653,10 @@ export default function EmrOrdersPage() {
                   <TableHeader>
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-10">
-                         <Checkbox
-                           checked={selectedOrders.length === tempOrders.length && tempOrders.length > 0}
-                           onCheckedChange={() => {
-                             if (selectedOrders.length === tempOrders.length) {
-                               setSelectedOrders([]);
-                             } else {
-                               setSelectedOrders(tempOrders.map((o) => o.id));
-                             }
-                           }}
-                         />
+                        <Checkbox
+                          checked={selectedOrders.length === tempOrders.length && tempOrders.length > 0}
+                          onCheckedChange={toggleSelectAll}
+                        />
                       </TableHead>
                       <TableHead>类型</TableHead>
                       <TableHead>医嘱名称</TableHead>
@@ -459,7 +671,7 @@ export default function EmrOrdersPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                     {tempOrders.map((order) => (
+                    {tempOrders.map((order: OrderItem) => (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
                           <Checkbox
@@ -478,14 +690,16 @@ export default function EmrOrdersPage() {
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                             <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
-                             <Button
-                               size="sm"
-                               variant="ghost"
-                               className="text-xs h-7 px-2 text-red-500"
-                               onClick={() => handleVoidOrder(order)}
-                               disabled={order.status === 'cancelled' || order.status === 'stopped'}
-                             >作废</Button>
+                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-7 px-2 text-red-500"
+                              onClick={() => handleVoidOrder(order)}
+                              disabled={order.status === 'cancelled' || order.status === 'stopped'}
+                            >
+                              作废
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -497,6 +711,104 @@ export default function EmrOrdersPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 模板引用弹窗 */}
+      <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-blue-600" />
+              模板引用
+            </DialogTitle>
+            <DialogDescription>
+              选择医嘱模板，快速批量插入到当前医嘱列表
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* 分类过滤 + 搜索 */}
+          <div className="flex flex-col sm:flex-row gap-2 mb-3">
+            <div className="flex gap-1 flex-wrap">
+              {TEMPLATE_CATEGORIES.map((cat) => (
+                <Button
+                  key={cat.key}
+                  size="sm"
+                  variant={templateCategory === cat.key ? 'default' : 'outline'}
+                  className="text-xs h-7"
+                  onClick={() => setTemplateCategory(cat.key)}
+                >
+                  {cat.label}
+                </Button>
+              ))}
+            </div>
+            <div className="relative flex-1 ml-auto">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder="搜索模板名称或描述..."
+                className="pl-8 text-sm h-8"
+                value={templateSearch}
+                onChange={(e) => setTemplateSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* 模板列表 */}
+          <div className="max-h-[400px] overflow-y-auto space-y-2 pr-1">
+            {filteredTemplates.length === 0 ? (
+              <div className="py-12 text-center text-sm text-slate-400">
+                没有找到匹配的模板
+              </div>
+            ) : (
+              filteredTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  onClick={() => setSelectedTemplateId(tpl.id)}
+                  className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                    selectedTemplateId === tpl.id
+                      ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-slate-800 flex items-center gap-2">
+                        {tpl.name}
+                        <Badge variant="secondary" className="text-xs">
+                          {tpl.items.length} 条医嘱
+                        </Badge>
+                        <Badge variant="outline" className="text-xs text-slate-500">
+                          {tpl.orderType === 'long-term' ? '长期' : '临时'}
+                        </Badge>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-1">{tpl.description}</div>
+                    </div>
+                    {selectedTemplateId === tpl.id && (
+                      <CheckCircle className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setTemplateDialogOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="default"
+              onClick={handleInsertFromDialog}
+              disabled={!selectedTemplateId}
+            >
+              应用
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

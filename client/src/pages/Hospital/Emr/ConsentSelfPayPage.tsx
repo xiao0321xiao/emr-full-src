@@ -174,7 +174,10 @@ export default function ConsentSelfPayPage() {
       `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
     ).join('');
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">

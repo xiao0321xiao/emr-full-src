@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Bookmark,
@@ -46,6 +47,7 @@ const typeVariant: Record<ClinicRecordTemplate['type'], 'default' | 'secondary' 
 const CATEGORIES = ['全部', '内科', '儿科', '妇产科', '外科', '骨科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科', '急诊科', '中医科'];
 
 export default function EmrOutpatientTemplatesPage() {
+  const navigate = useNavigate();
   const [templates, setTemplates] = useState<ClinicRecordTemplate[]>(CLINIC_RECORD_TEMPLATES);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('全部');
@@ -67,7 +69,17 @@ export default function EmrOutpatientTemplatesPage() {
   };
 
   const handleUse = (tpl: ClinicRecordTemplate) => {
-    toast.success(`已引用模板：${tpl.name}`);
+    try {
+      localStorage.setItem('emr_outpatient_template_quote', JSON.stringify({
+        templateId: tpl.id,
+        templateName: tpl.name,
+        content: tpl.content,
+      }));
+    } catch {}
+    toast.success(`已引用模板：${tpl.name}，正在前往新建病历...`);
+    setTimeout(() => {
+      navigate('/hospital/emr/outpatient/new');
+    }, 300);
   };
 
   const toggleStar = (id: string) => {

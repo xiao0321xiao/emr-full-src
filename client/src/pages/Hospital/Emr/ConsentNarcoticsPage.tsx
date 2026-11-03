@@ -136,7 +136,10 @@ export default function ConsentNarcoticsPage() {
   const handlePrint = () => {
     const title = '麻醉药品和精神药品院外使用知情同意书';
     const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
     const signParts = splitDate(form.signDate);
     printWindow.document.write(`
       <!DOCTYPE html>
@@ -146,9 +149,11 @@ export default function ConsentNarcoticsPage() {
         @page { size: A4 portrait; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; margin: 0 auto 6px; display: block; }
-        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
-        .print-hospital-en { font-size: 12px; letter-spacing: 1px; color: #555; margin-top: 2px; }
+        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
+        .print-emblem { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .print-hospital-col { text-align: left; }
+        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; line-height: 1.2; }
+        .print-hospital-en { font-size: 12px; letter-spacing: 1px; color: #555; margin-top: 4px; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 2px; text-align: center; }
         .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
         .info-item { display: flex; align-items: baseline; flex: 1; }
@@ -168,9 +173,13 @@ export default function ConsentNarcoticsPage() {
         .date-parts .date-line { display: inline-block; border-bottom: 1px solid #000; text-align: center; }
       </style></head><body>
        <div class="print-header">
-         <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-         <div class="print-hospital-name">${hospitalName}</div>
-         <div class="print-hospital-en">${hospitalEnName}</div>
+         <div class="print-emblem-row">
+           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
+           <div class="print-hospital-col">
+             <div class="print-hospital-name">${hospitalName}</div>
+             <div class="print-hospital-en">${hospitalEnName}</div>
+           </div>
+         </div>
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
@@ -346,27 +355,31 @@ export default function ConsentNarcoticsPage() {
         <Card className="border-slate-200 overflow-hidden">
           <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
-            <div className="text-center mb-5">
-              <Image
-                src={nailongEmblem}
-                alt="医院院徽"
-                className="mx-auto rounded-full object-cover mb-2"
-                style={{ height: '52px', width: '52px' }}
-              />
-              <div
-                className="font-bold text-slate-800 tracking-wide"
-                style={{ fontSize: '26px' }}
-              >
-                {hospitalName}
+            <div className="mb-5">
+              <div className="flex items-center justify-center gap-3">
+                <Image
+                  src={nailongEmblem}
+                  alt="医院院徽"
+                  className="rounded-full object-cover flex-shrink-0"
+                  style={{ height: '52px', width: '52px' }}
+                />
+                <div className="text-left">
+                  <div
+                    className="font-bold text-slate-800 tracking-wide"
+                    style={{ fontSize: '26px', lineHeight: 1.2 }}
+                  >
+                    {hospitalName}
+                  </div>
+                  <div
+                    className="text-slate-500 mt-1"
+                    style={{ fontSize: '12px', letterSpacing: '1px' }}
+                  >
+                    {hospitalEnName}
+                  </div>
+                </div>
               </div>
               <div
-                className="text-slate-500 mt-1"
-                style={{ fontSize: '12px', letterSpacing: '1px' }}
-              >
-                {hospitalEnName}
-              </div>
-              <div
-                className="font-bold text-slate-800"
+                className="font-bold text-slate-800 text-center"
                 style={{ fontSize: '22px', margin: '20px 0' }}
               >
                 麻醉药品和精神药品院外使用知情同意书

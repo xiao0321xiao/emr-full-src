@@ -642,9 +642,9 @@ export default function OutpatientPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">门诊收费</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">门诊收费</h1>
           <p className="text-sm text-slate-500 mt-1">录入门诊收费项目，查看今日收费流水</p>
         </div>
       </div>
@@ -743,6 +743,7 @@ export default function OutpatientPage() {
             {/* 收费明细表格 */}
             {feeItems.length > 0 && (
               <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/50">
@@ -804,6 +805,7 @@ export default function OutpatientPage() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
                 <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
                   <span className="text-sm text-slate-600">合计金额：</span>
                   <span className="text-xl font-bold text-[#e53e3e] ml-2 tabular-nums whitespace-nowrap amount-nums">¥{formatCurrency(totalAmount)}</span>
@@ -872,9 +874,9 @@ export default function OutpatientPage() {
       {/* 今日收费流水 */}
       <Card className="rounded-lg shadow-sm">
         <CardHeader className="pb-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
             <CardTitle className="text-lg font-semibold text-[#1e3a8a]">今日收费流水</CardTitle>
-            <div className="flex items-center gap-6 text-sm">
+            <div className="flex items-center gap-4 md:gap-6 text-sm flex-wrap">
               <div className="flex items-center gap-2">
                 <span className="text-slate-500">今日总笔数：</span>
                 <span className="text-xl font-bold text-[#3182ce]">{totalCount}</span>
@@ -897,6 +899,7 @@ export default function OutpatientPage() {
               <p className="text-sm">今日暂无收费记录</p>
             </div>
           ) : (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-[#f0f7ff]">
@@ -953,6 +956,7 @@ export default function OutpatientPage() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>
