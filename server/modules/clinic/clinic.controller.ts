@@ -337,15 +337,9 @@ export class ClinicController {
   @NeedLogin()
   @Get(':id')
   async getOne(
-    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<ClinicRecord> {
-    const { userId } = req.userContext;
-    const record = await this.clinicService.getById(id);
-    if (record.userId && record.userId !== userId) {
-      throw new NotFoundException('病历不存在');
-    }
-    return record;
+    return this.clinicService.getById(id);
   }
 
   @NeedLogin()

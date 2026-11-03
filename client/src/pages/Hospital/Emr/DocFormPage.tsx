@@ -12,6 +12,7 @@ import {
   Quote,
   Calendar as CalendarIcon,
   RotateCcw,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -36,11 +37,14 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import SurgerySelect from '@client/src/components/SurgerySelect';
-import ExamItemSelect from '@client/src/components/ExamItemSelect';
+import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-library';
 import type { ExamItem } from '@client/src/data/exam-items';
 import type { DrugSpecItem } from '@client/src/data/drugs';
+import type { Doctor } from '@client/src/data/doctors';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
@@ -58,6 +62,30 @@ import {
   getDocHistory,
   type DocRecord,
 } from '@client/src/utils/doc-storage';
+
+const STATUS_LABELS: Record<DocRecord['status'], string> = {
+  draft: '草稿',
+  saved: '已保存',
+  pending_review: '待审核',
+  qc_pending: '待质控',
+  qc_done: '已质控',
+};
+
+const STATUS_COLORS: Record<DocRecord['status'], string> = {
+  draft: 'text-slate-400',
+  saved: 'text-blue-600',
+  pending_review: 'text-orange-600',
+  qc_pending: 'text-amber-600',
+  qc_done: 'text-green-600',
+};
+
+function getStatusLabel(status: DocRecord['status']): string {
+  return STATUS_LABELS[status] || status;
+}
+
+function getStatusBadgeClass(status: DocRecord['status']): string {
+  return STATUS_COLORS[status] || 'text-slate-400';
+}
 
 const formatDate = (d: Date): string => {
   const y = d.getFullYear();
@@ -419,26 +447,63 @@ export default function DocFormPage() {
     });
   };
 
-  const handleSave = (status: 'draft' | 'submitted' = 'draft') => {
+  const handleSave = (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
     const toSave = { ...record, status };
     saveDocRecord(toSave);
     setRecord(toSave);
-    toast.success(status === 'submitted' ? '文书已签发' : '已保存');
+    const msgMap: Record<DocRecord['status'], string> = {
+      draft: '已保存为草稿',
+      saved: '已保存',
+      pending_review: '已提交审核',
+      qc_pending: '已提交质控',
+      qc_done: '已质控',
+    };
+    toast.success(msgMap[status] || '已保存');
   };
 
   const handleRevokeSubmit = () => {
     if (!record) return;
-    const toSave = { ...record, status: 'draft' as const };
+    const toSave = { ...record, status: 'saved' as const };
     saveDocRecord(toSave);
     setRecord(toSave);
-    toast.success('已取消签发，可重新编辑');
+    toast.success('已撤回，可重新编辑');
+  };
+
+  // 去掉引用前缀和字段名（"主诉：xxx" → "xxx"）
+  const stripQuoteContent = (text: string, fieldLabel?: string): string => {
+    if (!text) return '';
+    let cleaned = String(text).trim();
+    // 去掉"【引用自 ...】"前缀
+    cleaned = cleaned.replace(/^【引用自[^】]*】\s*/, '');
+    // 如果有字段标签，去掉字段名前缀（支持全角/半角冒号、空格变体）
+    if (fieldLabel) {
+      const escaped = fieldLabel
+        .split('')
+        .map((c) => `${c}\\s*`)
+        .join('');
+      const re = new RegExp(`^${escaped}[：:]\s*`);
+      cleaned = cleaned.replace(re, '');
+    }
+    // 常见字段名兜底匹配
+    const commonLabels = [
+      '主\s*诉', '现\s*病\s*史', '既\s*往\s*史', '个\s*人\s*史',
+      '家\s*族\s*史', '体\s*格\s*检\s*查', '初\s*步\s*诊\s*断',
+      '初\s*步\s*印\s*象', '诊\s*断', '治\s*疗\s*方\s*案',
+      '处\s*置\s*计\s*划', '诊\s*疗\s*意\s*见', '治\s*疗\s*计\s*划',
+    ];
+    for (const label of commonLabels) {
+      const re = new RegExp(`^${label}[：:]\s*`);
+      if (re.test(cleaned)) {
+        cleaned = cleaned.replace(re, '');
+        break;
+      }
+    }
+    return cleaned.trim();
   };
 
   const handleQuoteHistory = (h: DocRecord) => {
     if (!record) return;
-    const dateStr = h.updatedAt ? new Date(h.updatedAt).toLocaleDateString('zh-CN') : '历史';
-    const prefix = `【引用自 ${dateStr} 文书】`;
     const newFormData: Record<string, string> = { ...record.formData };
     let quotedCount = 0;
     for (const [key, value] of Object.entries(h.formData)) {
@@ -447,9 +512,12 @@ export default function DocFormPage() {
       if (!field) continue;
       if (field.type !== 'textarea' && field.type !== 'text') continue;
       const current = newFormData[key] || '';
-      const cleanVal = String(value).trim();
+      const cleanVal = stripQuoteContent(String(value), field.label);
       if (!cleanVal) continue;
-      newFormData[key] = current ? `${prefix}${cleanVal}\n${current}` : `${prefix}${cleanVal}`;
+      // 去重：已有内容包含相同内容则跳过
+      const trimmed = cleanVal.trim();
+      if (current && current.includes(trimmed)) continue;
+      newFormData[key] = current ? `${current}\n${trimmed}` : trimmed;
       quotedCount += 1;
     }
     if (quotedCount === 0) {
@@ -518,27 +586,28 @@ export default function DocFormPage() {
         .print-header { text-align: center; margin-bottom: 16px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: left; }
-        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 2px; line-height: 1.2; }
-        .print-hospital-en { font-size: 11px; letter-spacing: 1px; color: #555; margin-top: 4px; }
+        .print-hospital-col { text-align: center; min-width: 320px; }
+        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
+        .print-hospital-en { font-size: 10.5px; letter-spacing: 1.8px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 20px; font-weight: bold; margin: 14px 0 4px; letter-spacing: 2px; text-align: center; color: ${titleColor}; }
         .print-subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 12px; }
-        .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #999; }
+        .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 10px; padding: 8px 12px; border-left: 3px solid #2563eb; background: #f1f5f9; border-radius: 0 4px 4px 0; page-break-after: avoid; break-after: avoid; border-bottom: none; }
         .print-section-narcotic { background-color: #fef2f2; }
         .print-section-psychotropic { background-color: #fdf2f8; }
-        .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; }
-        .form-label { white-space: nowrap; flex-shrink: 0; }
-        .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 24px; padding: 0 4px; word-break: break-all; }
-        .form-row.full .form-value { min-height: 60px; }
+        .section-body { padding: 8px 12px; page-break-inside: avoid; break-inside: avoid; }
+        .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
+        .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; }
+        .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 1.5; padding: 0 4px 2px; word-break: break-all; }
+        .form-row.full .form-value { min-height: 60px; line-height: 1.8; white-space: pre-wrap; padding: 2px 4px; }
         .grid-row { display: grid; gap: 10px; }
         .grid-2 { grid-template-columns: 1fr 1fr; }
         .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
-        .signature-block { margin-top: 30px; page-break-inside: avoid; }
+        .signature-block { margin-top: 30px; page-break-inside: avoid; break-inside: avoid; }
         .signature-row { display: flex; justify-content: space-between; margin-bottom: 12px; gap: 20px; }
         .signature-col { flex: 1; display: flex; align-items: baseline; }
-        .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; margin-left: 6px; }
-        .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
+        .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #1e293b; font-weight: 500; }
+        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 40px; position: relative; margin-left: 6px; }
+        .signature-img { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
         .date-parts { white-space: nowrap; display: inline-flex; align-items: center; }
         ${extraPrintStyles}
       </style></head><body>
@@ -622,6 +691,50 @@ export default function DocFormPage() {
       });
   };
 
+  const handleExportTemplate = () => {
+    // 构造空 formData（所有字段值为空字符串），导出空白 A4 模板
+    const emptyFormData: Record<string, string> = {};
+    for (const field of template.fields) {
+      emptyFormData[field.key] = '';
+    }
+
+    const exportContainer = document.createElement('div');
+    exportContainer.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 680px;
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #000;
+      background: #fff;
+    `;
+    exportContainer.innerHTML = buildViewDocumentHtml(
+      template,
+      emptyFormData,
+      '',
+      false,
+      hospitalName,
+      hospitalEnName,
+    );
+    document.body.appendChild(exportContainer);
+
+    import('@client/src/utils/export-a4-image')
+      .then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(exportContainer, {
+          fileName: `${template.name}-模板`,
+        })
+          .catch(() => {})
+          .finally(() => {
+            document.body.removeChild(exportContainer);
+          });
+      })
+      .catch(() => {
+        document.body.removeChild(exportContainer);
+      });
+  };
+
   const history = getDocHistory(template.id, record.patientId);
 
   return (
@@ -668,15 +781,19 @@ export default function DocFormPage() {
             <ImageIcon size={14} />
             导出图片
           </Button>
-          <Button size="sm" onClick={() => handleSave('draft')} className="gap-1">
+          <Button variant="outline" size="sm" onClick={handleExportTemplate} className="gap-1">
+            <FileText size={14} />
+            导出模板
+          </Button>
+          <Button size="sm" onClick={() => handleSave('saved')} className="gap-1">
             <Save size={14} />
             保存
           </Button>
-          {record.status === 'submitted' ? (
+          {record.status === 'pending_review' || record.status === 'qc_pending' || record.status === 'qc_done' ? (
             <>
               <Button size="sm" disabled className="gap-1">
                 <Send size={14} />
-                已签发
+                {record.status === 'qc_done' ? '已质控' : record.status === 'qc_pending' ? '待质控' : '待审核'}
               </Button>
               <Button
                 size="sm"
@@ -685,13 +802,13 @@ export default function DocFormPage() {
                 className="gap-1 text-red-600 border-red-400 hover:bg-red-50 hover:text-red-700 hover:border-red-500"
               >
                 <RotateCcw size={14} />
-                取消签发
+                撤回
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={() => handleSave('submitted')} className="gap-1">
+            <Button size="sm" onClick={() => handleSave('pending_review')} className="gap-1">
               <Send size={14} />
-              签发
+              提交审核
             </Button>
           )}
         </div>
@@ -720,8 +837,8 @@ export default function DocFormPage() {
                     <span className="truncate">{h.patientName || '未关联患者'}</span>
                     <span className="text-xs text-slate-400 flex items-center gap-2 flex-shrink-0 ml-2">
                       {new Date(h.updatedAt).toLocaleString('zh-CN')}
-                      <span className={`${h.status === 'submitted' ? 'text-green-600' : 'text-slate-400'}`}>
-                        {h.status === 'submitted' ? '已签发' : '草稿'}
+                      <span className={getStatusBadgeClass(h.status)}>
+                        {getStatusLabel(h.status)}
                       </span>
                     </span>
                   </button>
@@ -797,11 +914,11 @@ export default function DocFormPage() {
                   className="rounded-full object-cover flex-shrink-0"
                   style={{ height: '48px', width: '48px' }}
                 />
-                <div className="text-left">
-                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '2px', lineHeight: 1.2 }}>
+                <div style={{ textAlign: 'center', minWidth: '320px' }}>
+                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '3px', lineHeight: 1.2, textAlign: 'center' }}>
                     {hospitalName}
                   </div>
-                  <div className="text-slate-500 mt-1" style={{ fontSize: '11px', letterSpacing: '1px' }}>
+                  <div className="text-slate-500" style={{ fontSize: '10.5px', letterSpacing: '1.8px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                     {hospitalEnName}
                   </div>
                 </div>
@@ -875,8 +992,8 @@ export default function DocFormPage() {
             >
               <div className="text-sm text-slate-500">
                 状态：
-                <span className={record.status === 'submitted' ? 'text-green-600' : 'text-slate-500'}>
-                  {record.status === 'submitted' ? '已签发' : '草稿'}
+                <span className={getStatusBadgeClass(record.status)}>
+                  {getStatusLabel(record.status)}
                 </span>
                 <span className="ml-4">
                   更新时间：{new Date(record.updatedAt).toLocaleString('zh-CN')}
@@ -921,6 +1038,33 @@ function isRelationField(field: DocField): boolean {
   return false;
 }
 
+// 判断字段是否为科室类字段（自动渲染为科室下拉选择）
+function isDepartmentField(field: DocField): boolean {
+  if (field.type === 'department') return true;
+  if (field.type !== 'text') return false;
+  // label 关键词匹配
+  const deptLabelKws = ['科室', '科别', '部门'];
+  if (deptLabelKws.some((kw) => field.label.includes(kw))) return true;
+  // key 匹配
+  if (/(^department|^dept|department$|dept$)/i.test(field.key)) return true;
+  return false;
+}
+
+// 判断字段是否为医师类字段（自动渲染为医生下拉选择）
+function isDoctorField(field: DocField): boolean {
+  if (field.type === 'doctor') return true;
+  if (field.type !== 'text') return false;
+  // label 关键词匹配（含职称类前缀的医师字段）
+  const doctorLabelKws = [
+    '医师', '医生', '主任', '经治', '主治', '上级', '值班', '术者',
+    '麻醉医师', '医师签名', '主刀', '助手',
+  ];
+  if (doctorLabelKws.some((kw) => field.label.includes(kw))) return true;
+  // key 匹配
+  if (/(^doctor|^physician|^surgeon|doctor$|physician$|surgeon$)/i.test(field.key)) return true;
+  return false;
+}
+
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
 function isStackedField(field: DocField): boolean {
   if (field.fullWidth) return true;
@@ -930,6 +1074,207 @@ function isStackedField(field: DocField): boolean {
   const labelLen = field.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
   if (labelLen > 6) return true;
   return false;
+}
+
+// 内联科室下拉选择器（无边框、底部横线样式，与文本输入风格一致）
+function InlineDepartmentSelect({
+  value,
+  onChange,
+  placeholder = '请选择科室',
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  placeholder?: string;
+}) {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const deptNames = useMemo(
+    () => EXTRA_DEPARTMENTS.map((d) => d.name),
+    [],
+  );
+
+  const filtered = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+    if (!kw) return deptNames.slice(0, 30);
+    return deptNames
+      .filter((n) => n.toLowerCase().includes(kw))
+      .slice(0, 50);
+  }, [deptNames, search]);
+
+  useEffect(() => {
+    if (open && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [open]);
+
+  const handleSelect = (name: string) => {
+    onChange(name);
+    setOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+        >
+          {value ? (
+            <span className="text-slate-800">{value}</span>
+          ) : (
+            <span className="text-slate-400">{placeholder}</span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[280px] p-2" align="start" side="bottom" sideOffset={2}>
+        <div className="relative mb-2">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Input
+            ref={inputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索科室"
+            className="pl-7 h-8 text-sm"
+          />
+        </div>
+        <div className="max-h-[280px] overflow-y-auto">
+          {filtered.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">未找到匹配科室</div>
+          ) : (
+            filtered.map((name) => (
+              <div
+                key={name}
+                className={`px-2 py-1.5 text-sm rounded cursor-pointer hover:bg-slate-100 transition-colors ${
+                  value === name ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                }`}
+                onClick={() => handleSelect(name)}
+              >
+                {name}
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// 内联医生下拉选择器（无边框、底部横线样式，支持按科室过滤、选后填职称）
+function InlineDoctorSelect({
+  value,
+  onChange,
+  department,
+  onSelectDoctor,
+  placeholder = '请选择医师',
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  department?: string;
+  onSelectDoctor?: (doctor: Doctor) => void;
+  placeholder?: string;
+}) {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { doctors, loading } = useDoctors();
+
+  const sourceDoctors = useMemo(() => {
+    if (!department) return doctors;
+    return doctors.filter(
+      (d: Doctor) =>
+        d.isAllDepartments ||
+        d.department === department ||
+        d.departments?.includes(department),
+    );
+  }, [doctors, department]);
+
+  const filtered = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+    const list = sourceDoctors;
+    if (!kw) return list.slice(0, 20);
+    return list.filter(
+      (d: Doctor) =>
+        d.name.toLowerCase().includes(kw) ||
+        d.department.toLowerCase().includes(kw) ||
+        d.title.toLowerCase().includes(kw) ||
+        d.departments?.some((dep) => dep.toLowerCase().includes(kw)),
+    ).slice(0, 30);
+  }, [sourceDoctors, search]);
+
+  useEffect(() => {
+    if (open && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [open]);
+
+  const handleSelect = (doctor: Doctor) => {
+    onChange(doctor.name);
+    onSelectDoctor?.(doctor);
+    setOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+        >
+          {value ? (
+            <span className="text-slate-800">{value}</span>
+          ) : (
+            <span className="text-slate-400">{placeholder}</span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[300px] p-2" align="start" side="bottom" sideOffset={2}>
+        <div className="relative mb-2">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Input
+            ref={inputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索医生姓名/科室/职称"
+            className="pl-7 h-8 text-sm"
+          />
+        </div>
+        <div className="max-h-[300px] overflow-y-auto">
+          {loading ? (
+            <div className="py-6 text-center text-sm text-slate-400">加载中...</div>
+          ) : filtered.length === 0 ? (
+            <div className="py-6 text-center text-sm text-slate-400">未找到匹配的医生</div>
+          ) : (
+            filtered.map((doctor: Doctor) => (
+              <div
+                key={doctor.id}
+                className={`px-2 py-1.5 text-sm rounded cursor-pointer hover:bg-slate-100 transition-colors ${
+                  value === doctor.name ? 'bg-blue-50' : ''
+                }`}
+                onClick={() => handleSelect(doctor)}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-800">
+                    {doctor.name}
+                    {doctor.isDirector && (
+                      <span className="ml-1 text-xs text-amber-600 font-normal">（科主任）</span>
+                    )}
+                  </span>
+                  <span className="text-xs text-blue-600">{doctor.title}</span>
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">{doctor.department}</div>
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function renderFormSections(
@@ -962,7 +1307,44 @@ function renderFormSections(
     ? 'bg-pink-50/50 border border-pink-200 rounded-md p-3'
     : '';
 
-  const renderFieldInput = (field: DocField) => {
+  const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
+    // 智能识别：科室字段优先匹配
+    if (isDepartmentField(field)) {
+      return (
+        <InlineDepartmentSelect
+          value={formData[field.key] || ''}
+          onChange={(name) => updateField(field.key, name)}
+          placeholder={field.placeholder || '请选择科室'}
+        />
+      );
+    }
+    // 智能识别：医师字段匹配
+    if (isDoctorField(field)) {
+      // 找到同 section 的科室字段值，用于医生列表过滤
+      const deptField = sectionFields.find(
+        (f) => isDepartmentField(f) && f.key !== field.key,
+      );
+      const deptValue = deptField ? formData[deptField.key] : '';
+      // 找到同 section 的职称字段，选医生后自动填充
+      const titleField = sectionFields.find(
+        (f) => /职称/.test(f.label) && f.key !== field.key,
+      );
+      const handleDoctorSelect = (doctor: Doctor) => {
+        updateField(field.key, doctor.name);
+        if (titleField && doctor.title) {
+          updateField(titleField.key, doctor.title);
+        }
+      };
+      return (
+        <InlineDoctorSelect
+          value={formData[field.key] || ''}
+          onChange={(name) => updateField(field.key, name)}
+          department={deptValue || undefined}
+          onSelectDoctor={handleDoctorSelect}
+          placeholder={field.placeholder || '请选择医师'}
+        />
+      );
+    }
     if (isDiagnosisField(field)) {
       return (
         <div className="flex-1 w-full">
@@ -1083,7 +1465,7 @@ function renderFormSections(
                 {field.label}：
               </span>
               <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0'}>
-                {renderFieldInput(field)}
+                {renderFieldInput(field, section.fields)}
               </div>
             </div>
           );
@@ -1350,9 +1732,9 @@ function buildViewDocumentHtml(
       <div style="text-align:center;margin-bottom:16px;">
         <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:4px;">
           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:left;">
-            <div style="font-size:22px;font-weight:bold;letter-spacing:2px;line-height:1.2;">${hospitalName}</div>
-            <div style="font-size:11px;letter-spacing:1px;color:#555;margin-top:4px;">${hospitalEnName}</div>
+          <div style="text-align:center;min-width:320px;">
+            <div style="font-size:22px;font-weight:bold;letter-spacing:3px;line-height:1.2;text-align:center;">${hospitalName}</div>
+            <div style="font-size:10.5px;letter-spacing:1.8px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
           </div>
         </div>
         <div style="font-size:20px;font-weight:bold;margin:14px 0 4px;letter-spacing:2px;text-align:center;color:${titleColor};">${template.name}</div>
@@ -1363,16 +1745,16 @@ function buildViewDocumentHtml(
         <div style="display:flex;justify-content:space-between;margin-bottom:12px;gap:20px;">
           <div style="flex:1;display:flex;align-items:baseline;">
             <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:36px;position:relative;margin-left:6px;">
+            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
               ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" style="position:absolute;bottom:2px;left:0;max-width:100%;max-height:32px;width:auto;height:auto;object-fit:contain;" alt="医师签名" />`
+                ? `<img src="${signatureImgUrl}" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);max-width:100%;max-height:32px;width:auto;height:auto;object-fit:contain;" alt="医师签名" />`
                 : ''}
             </span>
           </div>
           <div style="flex:1;display:flex;align-items:baseline;">
             <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">日期：</span>
-            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:36px;position:relative;margin-left:6px;">
-              <span style="position:absolute;bottom:2px;left:4px;">
+            <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
+              <span style="position:absolute;bottom:4px;left:4px;">
                 ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
               </span>
             </span>
@@ -1467,7 +1849,7 @@ function buildPrintSections(
 
       return `
         <div class="section-title ${sectionBodyClass}" style="${sectionTitleStyle}">${section.name}</div>
-        <div class="${sectionBodyClass}" style="padding: 8px 12px;">
+        <div class="section-body ${sectionBodyClass}" style="padding: 8px 12px;">
           ${shortRows.join('')}
           ${rows.join('')}
         </div>

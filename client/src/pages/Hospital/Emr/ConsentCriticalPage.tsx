@@ -10,6 +10,7 @@ import {
   Heart,
   AlertTriangle,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -184,8 +185,9 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
-  const buildPrintHtml = (): string => {
-    const title = form.level === 'critical' ? '病危通知书' : '病重通知书';
+  const buildPrintHtml = (data?: CriticalData): string => {
+    const d = data ?? form;
+    const title = d.level === 'critical' ? '病危通知书' : '病重通知书';
     return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
@@ -208,14 +210,15 @@ export default function ConsentCriticalPage() {
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
-         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
          .date-text { position: absolute; bottom: 2px; left: 4px; font-size: 13px; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
+           <div style="text-align:center;min-width:340px;">
+               <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
+               <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
            </div>
          </div>
          <div class="print-title">病危(重)通知书</div>
@@ -224,36 +227,36 @@ export default function ConsentCriticalPage() {
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
-          <div>姓名：${form.patientName}</div>
-          <div>性别：${form.patientGender}</div>
-          <div>年龄：${form.patientAge}岁</div>
-          <div>科室：${form.department}</div>
-          <div>床号：${form.bedNo}</div>
-          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
+          <div>姓名：${d.patientName}</div>
+          <div>性别：${d.patientGender}</div>
+          <div>年龄：${d.patientAge}岁</div>
+          <div>科室：${d.department}</div>
+          <div>床号：${d.bedNo}</div>
+          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
         </div>
       </div>
-      <div class="info-row"><span class="info-label">诊断：</span>${form.diagnosis || '—'}</div>
+      <div class="info-row"><span class="info-label">诊断：</span>${d.diagnosis || '—'}</div>
       <div class="warning-box">
         <div class="info-label" style="color:#c53030;">⚠ 病情告知</div>
-        <div style="margin-top:8px;white-space:pre-wrap;">${form.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}</div>
+        <div style="margin-top:8px;white-space:pre-wrap;">${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}</div>
       </div>
       <div class="section-title">拟采取的救治措施</div>
-      <div style="white-space:pre-wrap;">${form.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}</div>
+      <div style="white-space:pre-wrap;">${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}</div>
       <div class="section-title">家属知情</div>
-      <div>家属${form.known === 'yes' ? '已' : '未'}了解患者病情，${form.known === 'yes' ? '同意' : '不同意'}医院采取的救治措施。</div>
+      <div>家属${d.known === 'yes' ? '已' : '未'}了解患者病情，${d.known === 'yes' ? '同意' : '不同意'}医院采取的救治措施。</div>
        <div class="signature-block">
          <div class="signature-col">
            <div class="signature-line-wrap">
               <span class="signature-label">家属签名：</span>
               <span class="signature-line"></span>
            </div>
-           <div style="font-size:12px;margin-top:6px;line-height:1.4;">与患者关系：${form.familyRelation || '_______________'}</div>
+            <div style="font-size:12px;margin-top:6px;line-height:1.4;">与患者关系：${d.familyRelation || '_______________'}</div>
          </div>
          <div class="signature-col">
            <div class="signature-line-wrap">
              <span class="signature-label">医师签名：</span>
              <span class="signature-line">
-                ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
              </span>
            </div>
          </div>
@@ -263,14 +266,81 @@ export default function ConsentCriticalPage() {
            <div class="signature-line-wrap">
              <span class="signature-label">家属签字日期：</span>
              <span class="signature-line">
-               <span class="date-text">${form.familySignDate ? (() => { const p = splitDate(form.familySignDate); return `${p.year} 年 ${p.month} 月 ${p.day} 日`; })() : '____年__月__日'}</span>
+               <span class="date-text">${d.familySignDate ? (() => { const p = splitDate(d.familySignDate); return `${p.year} 年 ${p.month} 月 ${p.day} 日`; })() : '____年__月__日'}</span>
              </span>
            </div>
          </div>
        </div>
-      <div style="text-align:right;margin-top:20px;">通知时间：${form.noticeTime || new Date().toLocaleString('zh-CN')}</div>
+      <div style="text-align:right;margin-top:20px;">通知时间：${d.noticeTime || ''}</div>
       </body></html>
     `;
+  };
+
+  const handleExportTemplate = () => {
+    const emptyData: CriticalData = {
+      selectedPatientId: '',
+      patientName: '',
+      patientGender: '',
+      patientAge: '',
+      department: '',
+      bedNo: '',
+      patientNo: '',
+      level: 'critical',
+      diagnosis: '',
+      condition: '',
+      measures: '',
+      familySignature: '',
+      familySigUrl: '',
+      familyRelation: '',
+      familySignDate: '',
+      contactPhone: '',
+      known: '',
+      doctorName: '',
+      doctorSigned: false,
+      noticeTime: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '病危病重通知书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExportImage = () => {
@@ -383,6 +453,10 @@ export default function ConsentCriticalPage() {
              <ImageIcon className="w-4 h-4 mr-1" />
              导出图片
            </Button>
+           <Button variant="outline" onClick={handleExportTemplate}>
+             <FileText className="w-4 h-4 mr-1" />
+             导出模板
+           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存
@@ -415,9 +489,12 @@ export default function ConsentCriticalPage() {
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
              />
-             <div>
-                <div className="text-3xl font-bold text-slate-800 tracking-wide">
+             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                   {hospitalName}
+                </div>
+                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                  {hospitalEnName}
                 </div>
               </div>
             </div>

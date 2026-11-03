@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -7,10 +7,15 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { DoctorSelect } from '@client/src/components/selectors';
+import {
+  ProgressRecordA4,
+  type ProgressNoteItem,
+} from '@client/src/components/a4-progress/ProgressRecordA4';
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import {
   FileText,
@@ -31,8 +36,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_NAME = '中南大学湘雅二医院';
+const HOSPITAL_EN = 'The Second Xiangya Hospital of Central South University';
 
 const NOTE_TYPES = [
   { value: 'admission', label: '入院记录' },
@@ -114,7 +119,6 @@ export default function ProgressPage() {
   // 当前视图：list=查看记录列表，write=书写病历
   const [viewMode, setViewMode] = useState<'list' | 'write'>('write');
   const [printViewMode, setPrintViewMode] = useState(false);
-  const printIframeRef = useRef<HTMLIFrameElement>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   // 加载患者列表
@@ -169,9 +173,14 @@ export default function ProgressPage() {
       try {
         const data = await api.his.listProgressNotes(selectedPatient.id);
         if (!cancelled) {
-          const sorted = [...data].sort(
-            (a, b) => new Date(b.noteTime).getTime() - new Date(a.noteTime).getTime()
-          );
+          // 排序：首次病程记录固定在最前，其余按时间正序（旧→新）
+          const sorted = [...data].sort((a, b) => {
+            const aIsFirst = a.noteType === 'first_progress';
+            const bIsFirst = b.noteType === 'first_progress';
+            if (aIsFirst && !bIsFirst) return -1;
+            if (!aIsFirst && bIsFirst) return 1;
+            return new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime();
+          });
           setNotes(sorted);
         }
       } catch (err) {
@@ -269,9 +278,13 @@ export default function ProgressPage() {
       });
       // 刷新
       const data = await api.his.listProgressNotes(selectedPatient.id);
-      const sorted = [...data].sort(
-        (a, b) => new Date(b.noteTime).getTime() - new Date(a.noteTime).getTime()
-      );
+      const sorted = [...data].sort((a, b) => {
+        const aIsFirst = a.noteType === 'first_progress';
+        const bIsFirst = b.noteType === 'first_progress';
+        if (aIsFirst && !bIsFirst) return -1;
+        if (!aIsFirst && bIsFirst) return 1;
+        return new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime();
+      });
       setNotes(sorted);
       toast('病历保存成功');
       setShowSignature(true);
@@ -289,6 +302,26 @@ export default function ProgressPage() {
     setViewMode('list');
   };
 
+  // 排序后的病程记录（首次病程在前，其余按时间升序）
+  const sortedNotes: ProgressNoteItem[] = useMemo(() => {
+    return [...notes]
+      .sort((a, b) => {
+        const aIsFirst = a.noteType === 'first_progress';
+        const bIsFirst = b.noteType === 'first_progress';
+        if (aIsFirst && !bIsFirst) return -1;
+        if (!aIsFirst && bIsFirst) return 1;
+        return new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime();
+      })
+      .map((n) => ({
+        id: n.id,
+        noteType: n.noteType as ProgressNoteItem['noteType'],
+        title: n.title,
+        content: n.content,
+        doctorName: n.doctorName,
+        noteTime: n.noteTime,
+      }));
+  }, [notes]);
+
   const buildPrintHtml = (): string => {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
@@ -300,83 +333,516 @@ export default function ProgressPage() {
       ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
       : '-';
 
-    // 病程记录列表（按时间升序显示，符合病历阅读习惯）
-    const sortedNotes = [...notes].sort(
+    // 生成每条病程记录的 HTML
+    const renderNoteItem = (note: HisProgressNote): string => {
+      const sigName = note.doctorName || '';
+      const sigUrl = sigName ? getSignatureByName(sigName, 'doctor') : '';
+      const noteTime = note.noteTime
+        ? note.noteTime.slice(0, 16).replace('T', ' ')
+        : '';
+      const typeLabel = getNoteTypeLabel(note.noteType);
+      const titleEscaped = (note.title || typeLabel)
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const contentEscaped = (note.content || '')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      // 签名区
+      const sigHtml = sigUrl
+        ? `<div class="sig-with-name">
+             <div class="sig-image-wrap">
+               <img src="${sigUrl}" alt="${sigName}签名" class="progress-signature-image" />
+             </div>
+             <span class="sig-printed-name">${sigName}</span>
+           </div>`
+        : `<span class="progress-signature-name">${sigName || ''}</span>`;
+
+      return `
+        <div class="progress-note-item">
+          <div class="progress-note-head">
+            <span class="progress-note-time">${noteTime}</span>
+            <span class="progress-note-type">${titleEscaped}</span>
+          </div>
+          <div class="progress-note-body">${contentEscaped}</div>
+          <div class="progress-signature-block">
+            <div class="progress-signature-row">
+              <div class="progress-signature-item">
+                <div class="progress-signature-label">医师签名：</div>
+                <div class="progress-signature-line-box">${sigHtml}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    // 生成首次病程记录 6 小节 HTML
+    const renderFirstProgress = (note: HisProgressNote): string => {
+      const sigName = note.doctorName || '';
+      const sigUrl = sigName ? getSignatureByName(sigName, 'doctor') : '';
+      const noteTime = note.noteTime
+        ? note.noteTime.slice(0, 16).replace('T', ' ')
+        : '';
+      const content = note.content || '';
+
+      // 解析 6 个小节
+      const sectionLabels: { key: string; label: string; patterns: string[]; block: boolean }[] = [
+        { key: 'caseFeatures', label: '病例特点：', patterns: ['病例特点', '病例特点：', '一、病例特点', '1、病例特点'], block: true },
+        { key: 'preliminaryDiagnosis', label: '初步诊断：', patterns: ['初步诊断', '初步诊断：', '二、初步诊断', '2、初步诊断', '入院诊断'], block: true },
+        { key: 'diagnosticBasis', label: '诊断依据：', patterns: ['诊断依据', '诊断依据：', '三、诊断依据', '3、诊断依据'], block: true },
+        { key: 'differentialDiagnosis', label: '鉴别诊断：', patterns: ['鉴别诊断', '鉴别诊断：', '四、鉴别诊断', '4、鉴别诊断'], block: true },
+        { key: 'caseType', label: '病例分型：', patterns: ['病例分型', '病例分型：', '五、病例分型', '5、病例分型'], block: false },
+        { key: 'treatmentPlan', label: '诊疗计划：', patterns: ['诊疗计划', '诊疗计划：', '六、诊疗计划', '6、诊疗计划'], block: true },
+      ];
+
+      const sections: Record<string, string[]> = {};
+      for (const s of sectionLabels) sections[s.key] = [];
+
+      const lines = content.split('\n');
+      let currentKey: string | null = null;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          if (currentKey) sections[currentKey].push('');
+          continue;
+        }
+        let matched = false;
+        for (const sec of sectionLabels) {
+          for (const pat of sec.patterns) {
+            if (trimmed.startsWith(pat) || trimmed === pat.replace('：', '')) {
+              currentKey = sec.key;
+              const rest = trimmed.slice(pat.length).replace(/^[:：\s]+/, '').trim();
+              if (rest) sections[sec.key].push(rest);
+              matched = true;
+              break;
+            }
+          }
+          if (matched) break;
+        }
+        if (!matched && currentKey) {
+          sections[currentKey].push(trimmed);
+        } else if (!matched && !currentKey) {
+          sections.caseFeatures.push(trimmed);
+          currentKey = 'caseFeatures';
+        }
+      }
+
+      let sectionsHtml = '';
+      let hasAnySection = false;
+      for (const sec of sectionLabels) {
+        const text = sections[sec.key].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        if (!text) continue;
+        hasAnySection = true;
+        const textEscaped = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const cls = sec.block ? 'first-progress-section first-progress-section-block' : 'first-progress-section';
+        sectionsHtml += `
+          <div class="${cls}">
+            <span class="first-progress-section-title">${sec.label}</span>
+            <span class="first-progress-section-content whitespace-pre-wrap">${textEscaped}</span>
+          </div>
+        `;
+      }
+
+      // 未解析出小节时回退全文
+      if (!hasAnySection) {
+        const contentEscaped = content.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        sectionsHtml = `<div class="progress-note-body">${contentEscaped}</div>`;
+      }
+
+      const sigHtml = sigUrl
+        ? `<div class="sig-with-name">
+             <div class="sig-image-wrap">
+               <img src="${sigUrl}" alt="${sigName}签名" class="progress-signature-image" />
+             </div>
+             <span class="sig-printed-name">${sigName}</span>
+           </div>`
+        : `<span class="progress-signature-name">${sigName || ''}</span>`;
+
+      return `
+        <div class="first-progress-block">
+          <div class="first-progress-title">首次病程记录</div>
+          <div class="first-progress-time">${noteTime}</div>
+          ${sectionsHtml}
+          <div class="first-progress-sign">
+            <div class="progress-signature-block">
+              <div class="progress-signature-row">
+                <div class="progress-signature-item">
+                  <div class="progress-signature-label">医师签名：</div>
+                  <div class="progress-signature-line-box">${sigHtml}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    // 组合所有记录
+    const firstNote = notes.find((n) => n.noteType === 'first_progress');
+    const otherNotes = notes.filter((n) => n.noteType !== 'first_progress');
+    const otherSorted = [...otherNotes].sort(
       (a, b) => new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime()
     );
 
-    const notesHtml = sortedNotes.length === 0
-      ? '<p class="print-empty">暂无病程记录</p>'
-      : sortedNotes.map((note: HisProgressNote, idx: number) => {
-          const sigName = note.doctorName || '';
-          const sigUrl = sigName ? getSignatureByName(sigName, 'doctor') : '';
-          const noteTime = note.noteTime
-            ? note.noteTime.slice(0, 16).replace('T', ' ')
-            : '';
-          const typeLabel = getNoteTypeLabel(note.noteType);
-          const contentEscaped = (note.content || '')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-          return `
-            <div class="print-note-item">
-              <div class="print-note-meta">
-                <span>第 ${idx + 1} 次</span>
-                <span>${typeLabel}</span>
-                <span>${noteTime}</span>
-                <span>医师：${sigName || '-'}</span>
-              </div>
-              <div class="print-note-title">${(note.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-              <pre class="print-pre">${contentEscaped}</pre>
-              <div class="print-note-sign">
-                <span style="font-size:13px;color:#64748b;margin-right:12px;">${noteTime}</span>
-                <span style="font-size:13px;color:#334155;margin-right:8px;">${sigName || ''}</span>
-                ${sigUrl ? `<img src="${sigUrl}" alt="签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}
-              </div>
-            </div>
-          `;
-        }).join('');
+    let notesHtml = '';
+    if (notes.length === 0) {
+      notesHtml = '<div class="progress-empty">暂无病程记录</div>';
+    } else {
+      if (firstNote) notesHtml += renderFirstProgress(firstNote);
+      for (const n of otherSorted) {
+        notesHtml += renderNoteItem(n);
+      }
+    }
 
+    const stampUrl = typeof window !== 'undefined'
+      ? new URL(hospitalStampImg, window.location.href).href
+      : hospitalStampImg;
+
+    // CSS: 使用 @page bottom-left counter 实现页码
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
-  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
-  .print-note-item { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #cbd5e1; page-break-inside: avoid; }
-  .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
-  .print-note-title { font-weight: bold; font-size: 15px; color: #1e293b; margin: 4px 0; }
-  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
-  .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  img { max-width: 100%; }
+  @page {
+    size: A4 portrait;
+    margin: 20mm 18mm 18mm 18mm;
+    @bottom-left {
+      content: "第 " counter(page) " 页";
+      font-family: "SimSun", "宋体", serif;
+      font-size: 9pt;
+      color: #4a5568;
+    }
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
+    font-size: 10.5pt;
+    line-height: 1.7;
+    color: #1a202c;
+    counter-reset: page;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  img { max-width: 100%; background: transparent; }
+
+  /* ---------- 页眉 ---------- */
+  .progress-page-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 18mm;
+    padding: 4mm 18mm 0 18mm;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1.5px solid #2d3748;
+    z-index: 100;
+  }
+  .progress-header-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.8mm;
+    font-size: 9.5pt;
+    color: #2d3748;
+    line-height: 1.3;
+    flex: 1;
+  }
+  .progress-header-left .info-line { white-space: nowrap; }
+  .progress-header-left .info-label { color: #4a5568; }
+  .progress-header-left .info-value { color: #1a202c; font-weight: 500; }
+  .progress-header-right {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    flex-shrink: 0;
+  }
+  .progress-emblem {
+    width: 14mm;
+    height: 14mm;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .progress-hospital-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .progress-hospital-cn {
+    font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+    font-size: 14pt;
+    font-weight: bold;
+    color: #1a365d;
+    line-height: 1.2;
+    white-space: nowrap;
+    letter-spacing: 1px;
+  }
+  .progress-hospital-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 7.5pt;
+    color: #4a5568;
+    line-height: 1.2;
+    margin-top: 1px;
+    white-space: nowrap;
+    transform-origin: right center;
+    /* 等宽对齐：通过 JS 测量后 inline style 设置 scaleX */
+  }
+  .progress-record-title {
+    font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+    font-size: 13pt;
+    font-weight: bold;
+    color: #1a365d;
+    letter-spacing: 0.3em;
+    text-indent: 0.3em;
+    line-height: 1.2;
+    margin-top: 1.5mm;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .progress-header-spacer { height: 4mm; }
+
+  /* ---------- 首次病程 ---------- */
+  .first-progress-block {
+    page-break-inside: auto;
+    break-inside: auto;
+    margin-bottom: 6mm;
+  }
+  .first-progress-title {
+    font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+    font-size: 14pt;
+    font-weight: bold;
+    text-align: center;
+    color: #1a202c;
+    margin-bottom: 3mm;
+    letter-spacing: 0.2em;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  .first-progress-time {
+    text-align: right;
+    font-size: 10pt;
+    color: #4a5568;
+    margin-bottom: 2mm;
+  }
+  .first-progress-section {
+    margin-bottom: 2mm;
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+  .first-progress-section-title {
+    font-weight: bold;
+    font-size: 10.5pt;
+    color: #1a202c;
+    display: inline;
+  }
+  .first-progress-section-content { display: inline; }
+  .first-progress-section-block .first-progress-section-title { display: block; margin-bottom: 0.5mm; }
+  .first-progress-section-block .first-progress-section-content {
+    display: block;
+    text-indent: 2em;
+    white-space: pre-wrap;
+  }
+  .first-progress-sign {
+    margin-top: 4mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* ---------- 日常病程 ---------- */
+  .progress-note-item {
+    margin-bottom: 5mm;
+    page-break-inside: auto;
+    break-inside: auto;
+    padding-bottom: 3mm;
+    border-bottom: 0.5px dashed #cbd5e1;
+  }
+  .progress-note-item:last-child { border-bottom: none; }
+  .progress-note-head {
+    display: flex;
+    align-items: baseline;
+    gap: 3mm;
+    margin-bottom: 1.5mm;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  .progress-note-time {
+    font-size: 10pt;
+    color: #2d3748;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .progress-note-type {
+    font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+    font-weight: bold;
+    font-size: 11pt;
+    color: #1a202c;
+    white-space: nowrap;
+  }
+  .progress-note-body {
+    text-indent: 2em;
+    white-space: pre-wrap;
+    line-height: 1.7;
+    color: #1a202c;
+    font-size: 10.5pt;
+  }
+
+  /* ---------- 签名区 ---------- */
+  .progress-signature-block {
+    margin-top: 3mm;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .progress-signature-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6mm;
+  }
+  .progress-signature-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 40mm;
+  }
+  .progress-signature-row.two-doctors .progress-signature-item { flex: 1; min-width: 0; width: 50%; }
+  .progress-signature-label {
+    font-size: 9.5pt;
+    color: #4a5568;
+    margin-bottom: 0.5mm;
+    white-space: nowrap;
+  }
+  .progress-signature-line-box {
+    width: 100%;
+    position: relative;
+    border-bottom: 1px solid #2d3748;
+    height: 9mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .progress-signature-image {
+    max-width: 100%;
+    max-height: 8mm;
+    width: auto;
+    height: 8mm;
+    object-fit: contain;
+    background: transparent;
+    opacity: 0.9;
+  }
+  .progress-signature-name {
+    font-size: 10pt;
+    color: #2d3748;
+    white-space: nowrap;
+    font-family: "KaiTi", "楷体", cursive;
+  }
+  .sig-with-name {
+    display: flex;
+    align-items: flex-end;
+    gap: 2mm;
+    width: 100%;
+    justify-content: center;
+  }
+  .sig-image-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    height: 8mm;
+  }
+  .sig-printed-name {
+    font-size: 9.5pt;
+    color: #2d3748;
+    white-space: nowrap;
+    line-height: 1;
+    padding-bottom: 0.5mm;
+  }
+
+  /* ---------- 公章 ---------- */
+  .progress-stamp-container {
+    position: relative;
+    width: 100%;
+    height: 55mm;
+    margin-top: 5mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .progress-hospital-stamp {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 50mm;
+    height: 50mm;
+    opacity: 0.7;
+    object-fit: contain;
+    background: transparent;
+  }
+
+  /* ---------- 工具类 ---------- */
+  .whitespace-pre-wrap { white-space: pre-wrap; }
+  .progress-empty {
+    text-align: center;
+    color: #94a3b8;
+    padding: 20mm 0;
+    font-size: 10.5pt;
+  }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
+  <!-- 页眉（fixed 定位，每页显示） -->
+  <div class="progress-page-header">
+    <div class="progress-header-left">
+      <div class="info-line">
+        <span class="info-label">姓名：</span><span class="info-value">${selectedPatient?.patientName || '—'}</span>
+        <span class="info-label" style="margin-left:2em;">性别：</span><span class="info-value">${selectedPatient?.gender || '—'}</span>
+        <span class="info-label" style="margin-left:2em;">年龄：</span><span class="info-value">${selectedPatient?.age || '—'}</span>
+      </div>
+      <div class="info-line">
+        <span class="info-label">病区：</span><span class="info-value">${selectedPatient?.currentDeptName || '—'}</span>
+        <span class="info-label" style="margin-left:2em;">床号：</span><span class="info-value">${selectedPatient?.bedNo || '—'}</span>
+        <span class="info-label" style="margin-left:2em;">住院号：</span><span class="info-value">${selectedPatient?.inpatientNo || '—'}</span>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${selectedPatient?.patientName || ''} &nbsp; 性别：${selectedPatient?.gender || ''} &nbsp; 年龄：${selectedPatient?.age || ''}岁</div>
-      <div>科室：${selectedPatient?.currentDeptName || '-'} &nbsp; 床号：${selectedPatient?.bedNo || '-'} &nbsp; 住院号：${selectedPatient?.inpatientNo || '-'}</div>
-      <div>入院日期：${admissionDate}</div>
+    <div class="progress-header-right">
+      <img src="${emblemUrl}" alt="院徽" class="progress-emblem" />
+      <div class="progress-hospital-block">
+        <div class="progress-hospital-cn">${hName}</div>
+        <div class="progress-hospital-en" id="hospital-en">${hEn}</div>
+        <div class="progress-record-title">病程记录</div>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">病程记录</h1>
-  <div class="print-body">${notesHtml}</div>
+  <div class="progress-header-spacer"></div>
+
+  <!-- 正文 -->
+  ${notesHtml}
+
+  <!-- 公章 -->
+  <div class="progress-stamp-container">
+    <img src="${stampUrl}" alt="医院公章" class="progress-hospital-stamp" />
+  </div>
+
+  <script>
+    // 等宽对齐：将英文名拉伸到与中文名同宽
+    (function() {
+      var cn = document.querySelector('.progress-hospital-cn');
+      var en = document.getElementById('hospital-en');
+      if (cn && en && cn.offsetWidth > 0 && en.offsetWidth > 0) {
+        var scale = cn.offsetWidth / en.offsetWidth;
+        en.style.transform = 'scaleX(' + scale + ')';
+      }
+    })();
+  </script>
 </body></html>
     `;
   };
@@ -1045,7 +1511,7 @@ export default function ProgressPage() {
           </div>
         )}
 
-      {/* A4 查看模式全屏 iframe */}
+      {/* A4 查看模式全屏预览 */}
       {printViewMode && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
           <div className="w-full max-w-4xl flex justify-end mb-2">
@@ -1059,21 +1525,32 @@ export default function ProgressPage() {
               关闭
             </button>
           </div>
-          <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
-            <iframe
-              ref={printIframeRef}
-              title="病程记录预览"
-              className="w-full h-full border-0"
-              style={{ minHeight: 'calc(100vh - 120px)' }}
-              onLoad={(e) => {
-                const doc = e.currentTarget.contentDocument;
-                if (doc) {
-                  doc.open();
-                  doc.write(buildPrintHtml());
-                  doc.close();
-                }
-              }}
-            />
+          <div className="flex-1 w-full max-w-4xl overflow-auto rounded-lg shadow-2xl">
+            <div className="py-6 flex justify-center">
+              <ProgressRecordA4
+                hospital={{
+                  name: hospitalName || HOSPITAL_NAME,
+                  enName: hospitalEnName || HOSPITAL_EN,
+                  emblem: nailongEmblem,
+                  stamp: hospitalStampImg,
+                }}
+                patient={{
+                  name: selectedPatient?.patientName || '',
+                  gender: selectedPatient?.gender || '',
+                  age: String(selectedPatient?.age || ''),
+                  department: selectedPatient?.currentDeptName || '',
+                  ward: selectedPatient?.currentDeptName || '',
+                  bedNo: selectedPatient?.bedNo || '',
+                  inpatientNo: selectedPatient?.inpatientNo || '',
+                  admissionDate: selectedPatient?.admissionDate
+                    ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
+                    : '',
+                  diagnosis: selectedPatient?.diagnosis || '',
+                }}
+                notes={sortedNotes}
+                mode="screen"
+              />
+            </div>
           </div>
         </div>
       )}

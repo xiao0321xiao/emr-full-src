@@ -990,7 +990,7 @@ export default function OutpatientEmrPage() {
               <div className="relative" ref={patientInputRef}>
                 <label className="text-xs text-slate-600 mb-1 block">姓名 <span className="text-red-500">*</span></label>
                 <Input
-                  placeholder="搜索患者姓名（如：李仁杰）"
+                  placeholder="请输入患者姓名"
                   className="h-9 text-sm"
                   value={patientSearchKw}
                   onChange={(e) => handlePatientInputChange(e.target.value)}

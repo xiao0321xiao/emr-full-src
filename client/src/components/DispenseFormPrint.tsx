@@ -126,20 +126,21 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 院章（右上角） */}
+        {/* 院章（右上角）—— 5cm 直径，不被裁切 */}
         {stamped && (
           <Image
             src={stampImg}
             alt="医院业务专用章"
             style={{
               position: 'absolute',
-              right: '22mm',
-              top: '18mm',
-              width: '36mm',
-              height: '36mm',
+              right: '20mm',
+              top: '16mm',
+              width: '50mm',
+              height: '50mm',
               zIndex: 0,
               opacity: 0.9,
               pointerEvents: 'none',
+              objectFit: 'contain',
             }}
           />
         )}

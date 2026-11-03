@@ -42,7 +42,7 @@ export default function DoctorsPage() {
   const deptList = Array.from(deptGroups.keys()).sort();
 
   const filteredDoctors = doctors.filter((d) => {
-    if (activeDept !== '全部' && d.department !== activeDept) return false;
+    if (activeDept !== '全部' && !d.isAllDepartments && d.department !== activeDept) return false;
     if (keyword && !d.name.includes(keyword) && !(d.specialty || '').includes(keyword)) {
       return false;
     }

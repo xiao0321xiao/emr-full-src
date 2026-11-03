@@ -26,48 +26,6 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
-const MOCK_ANESTHESIA_NOTE = `患者李仁杰，男，58岁，诊断"冠心病 不稳定型心绞痛"，拟行"冠脉造影+PCI术"，于2024年01月16日行局部麻醉。
-
-【患者一般情况】
-患者神志清楚，精神可。术前访视：ASA II级。体重68kg，身高170cm。
-
-【术前评估】
-1. 心血管系统：冠心病 不稳定型心绞痛，高血压病3级，目前血压控制在140/90mmHg左右；
-2. 呼吸系统：无明显呼吸系统疾病，肺功能正常；
-3. 内分泌系统：2型糖尿病，目前口服二甲双胍治疗，空腹血糖8.2mmol/L；
-4. 其他：肝肾功能基本正常，凝血功能正常；
-5. 气道评估：Mallampati I级，张口度正常，颈部活动正常。
-
-【麻醉方式】
-局部麻醉（1%利多卡因局部浸润）
-
-【麻醉经过】
-13:45 患者入室，常规监测ECG、SpO2、无创血压。入室BP 145/90mmHg，HR 78次/分，SpO2 98%。
-13:50 建立右侧上肢静脉通路，输注乳酸林格液。
-13:55 右侧桡动脉穿刺区常规消毒，予1%利多卡因5ml局部浸润麻醉。
-14:00 手术开始，行右侧桡动脉穿刺置管，置入6F动脉鞘管。患者无明显不适，BP 138/85mmHg，HR 72次/分。
-14:10 冠脉造影开始，造影过程顺利，患者生命体征平稳。
-14:40 前降支球囊扩张时患者诉轻度胸闷，予硝酸甘油200μg冠脉内注射后缓解。BP 130/80mmHg，HR 70次/分。
-15:10 前降支支架植入成功，患者无不适主诉。
-15:30 复查造影示支架贴壁良好，无残余狭窄。
-16:00 手术结束，术中患者生命体征平稳，无明显不适。
-16:15 患者安返病房，BP 135/85mmHg，HR 75次/分，SpO2 98%。
-
-【术中用药】
-1. 1%利多卡因 5ml（局部浸润麻醉）
-2. 硝酸甘油 200μg（冠脉内注射）
-3. 肝素 3000U（全身肝素化）
-
-【麻醉效果评价】
-麻醉效果满意，患者术中无明显疼痛，生命体征平稳，手术顺利完成。
-
-【术后注意事项】
-1. 常规监测生命体征；
-2. 观察穿刺部位有无出血、血肿；
-3. 继续抗血小板治疗；
-4. 如有不适及时处理。
-`;
-
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -282,7 +240,7 @@ img { max-width: 100%; }
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500">
-                  手术：{surgeryDisplayText || '未填写'} · 麻醉方式：局部麻醉 · 2024-01-16
+                  手术：{surgeryDisplayText || '未填写'} · 麻醉方式：- · -
                 </div>
               </div>
             </div>
@@ -450,7 +408,7 @@ img { max-width: 100%; }
                     toast.info('已撤销签名');
                   }}
                 />
-                <div className="text-sm text-slate-600 mt-2">2024-01-16 16:15</div>
+                <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
               </div>
             </div>
           </div>

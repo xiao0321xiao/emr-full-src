@@ -6,6 +6,7 @@ import type {
   UpdateClinicRecordRequest,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  QcStatus,
 } from '@shared/api.interface';
 
 function getHisToken(): string {
@@ -72,6 +73,44 @@ export async function batchDeleteClinicRecords(
     data: { ids } satisfies BatchDeleteClinicRecordsRequest,
     headers: getAuthHeaders(),
   });
+  return res.data;
+}
+
+// ========== 质控相关 API ==========
+
+export async function listQcClinicRecords(params: {
+  page: number;
+  pageSize: number;
+  status?: QcStatus;
+  keyword?: string;
+  department?: string;
+}): Promise<ClinicRecordListResponse> {
+  const res = await axiosForBackend.get('/api/his/qc/clinic-records', {
+    params,
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+export async function approveClinicRecordQc(
+  id: string,
+  comment?: string,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.post(`/api/his/qc/clinic-records/${id}/approve`,
+    { comment },
+    { headers: getAuthHeaders() },
+  );
+  return res.data;
+}
+
+export async function rejectClinicRecordQc(
+  id: string,
+  comment: string,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.post(`/api/his/qc/clinic-records/${id}/reject`,
+    { comment },
+    { headers: getAuthHeaders() },
+  );
   return res.data;
 }
 

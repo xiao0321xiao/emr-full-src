@@ -56,7 +56,12 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
-import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
+import {
+  getDiagnosisWithIcdDisplay,
+  getAllRecords as getLocalClinicRecords,
+  deleteRecord as deleteLocalClinicRecord,
+  batchDeleteRecords as batchDeleteLocalClinicRecords,
+} from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
@@ -365,14 +370,157 @@ export default function ClinicRecordsPage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await listClinicRecords({
-        page,
-        pageSize: PAGE_SIZE,
-        keyword: keyword.trim() || undefined,
-        department: department || undefined,
+      // 1. 读取本地 clinic_records（与 LEKE 前台数据同源）
+      const localRaw = getLocalClinicRecords();
+      const localItems: ClinicRecord[] = localRaw.map((r) => ({
+        id: r.id,
+        recordNo: r.recordNo || '',
+        patientName: r.patientName || '',
+        gender: r.gender || '',
+        age: r.age ? String(r.age) : '',
+        phone: r.phone || '',
+        department: r.department || '',
+        departments: r.departments || [],
+        visitDate: r.visitDate || '',
+        chiefComplaint: r.chiefComplaint || '',
+        presentIllness: r.presentIllness || '',
+        pastHistory: r.pastHistory || '',
+        personalHistory: r.personalHistory || '',
+        familyHistory: r.familyHistory || '',
+        physicalExam: r.physicalExam as ClinicRecord['physicalExam'],
+        auxiliaryExam: r.auxiliaryExam || '',
+        diagnoses: (r.diagnoses || []).map((d) => ({
+          diseaseKey: d.diseaseKey || '',
+          displayName: d.customName || d.diseaseKey || '',
+          severity: d.severity,
+          subtype: d.subtype,
+          course: d.course,
+          isSuspected: d.isSuspected,
+        })) as ClinicRecord['diagnoses'],
+        prescriptions: (r.prescriptions || []).map((p) => ({
+          drugKey: p.drugKey || '',
+          drugName: p.customName || p.drugKey || '',
+          form: p.form || '',
+          specLabel: p.specLabel || '',
+          manufacturer: p.manufacturer || '',
+          dosage: p.dosageAmount || p.dosage || '',
+          frequency: p.frequency || '',
+          timeOfDay: p.timing || '',
+          route: p.route || '',
+          usage: p.usage || '',
+          durationDays: p.durationDays ? Number(p.durationDays) : undefined,
+          quantity: p.quantity ? Number(p.quantity) : undefined,
+          dosageMode: p.dosageMode,
+          morningDosage: p.morningDosage,
+          noonDosage: p.noonDosage,
+          eveningDosage: p.eveningDosage,
+          bedtimeDosage: p.bedtimeDosage,
+          frequencyPreset: p.frequencyPreset,
+        })) as ClinicRecord['prescriptions'],
+        treatmentPlan: (r.treatmentPlan || []) as ClinicRecord['treatmentPlan'],
+        nonDrugTreatment: r.nonDrugTreatment || '',
+        healthEducation: r.healthEducation || '',
+        doctorName: r.doctorName || '',
+        signatureHidden: r.signatureHidden || [],
+        userId: (r as { userId?: string }).userId || '',
+        createdAt: typeof r.createdAt === 'number'
+          ? new Date(r.createdAt).toISOString()
+          : r.createdAt || new Date().toISOString(),
+        updatedAt: typeof (r as { updatedAt?: number | string }).updatedAt === 'number'
+          ? new Date((r as { updatedAt?: number | string }).updatedAt as number).toISOString()
+          : (r as { updatedAt?: number | string }).updatedAt || new Date().toISOString(),
+      } as ClinicRecord));
+
+      // 2. 尝试从后端拉取全量数据（用于补充本地没有的服务端记录）
+      let serverItems: ClinicRecord[] = [];
+      let serverTotal = 0;
+      try {
+        // 先拉第一页拿总数
+        const firstResult = await listClinicRecords({
+          page: 1,
+          pageSize: 50,
+          keyword: undefined,
+          department: undefined,
+        });
+        serverItems = firstResult.items || [];
+        serverTotal = firstResult.total ?? serverItems.length;
+        // 如果总数超过第一页，继续拉取剩余页
+        if (serverTotal > serverItems.length) {
+          const remainingPages = Math.ceil(serverTotal / 50);
+          for (let p = 2; p <= remainingPages; p++) {
+            try {
+              const more = await listClinicRecords({
+                page: p,
+                pageSize: 50,
+                keyword: undefined,
+                department: undefined,
+              });
+              serverItems.push(...(more.items || []));
+            } catch {
+              break;
+            }
+          }
+        }
+      } catch (apiErr: unknown) {
+        const status =
+          (apiErr as { response?: { status?: number } })?.response?.status ?? 0;
+        if (status === 401) {
+          toast.error('登录已过期，请重新登录');
+          navigate('/his/login', { replace: true });
+          return;
+        }
+        logger.warn('后端门诊病历加载失败，仅展示本地数据', apiErr);
+        toast.info('云端数据加载失败，当前展示本地缓存数据');
+      }
+
+      // 3. 合并服务端 + 本地记录（按 ID 去重，服务端优先）
+      //    服务端记录是权威数据源，本地仅作离线兜底；同 ID 时以服务端为准
+      const seen = new Set<string>();
+      const allMerged: ClinicRecord[] = [];
+      for (const r of serverItems) {
+        if (!seen.has(r.id)) {
+          seen.add(r.id);
+          allMerged.push(r);
+        }
+      }
+      for (const r of localItems) {
+        if (!seen.has(r.id)) {
+          seen.add(r.id);
+          allMerged.push(r);
+        }
+      }
+
+      // 4. 前端过滤：关键词 + 科室
+      const kw = keyword.trim().toLowerCase();
+      let filtered = allMerged.filter((r) => {
+        if (kw) {
+          const nameMatch = r.patientName?.toLowerCase().includes(kw);
+          const noMatch = r.recordNo?.toLowerCase().includes(kw);
+          const diagMatch = (r.diagnoses || [])
+            .some((d) => getDiagnosisWithIcdDisplay(d).toLowerCase().includes(kw));
+          if (!nameMatch && !noMatch && !diagMatch) return false;
+        }
+        if (department && department !== '全部科室') {
+          const deptMatch = r.department === department ||
+            (r.departments || []).includes(department);
+          if (!deptMatch) return false;
+        }
+        return true;
       });
-      setRecords(result.items);
-      setTotal(result.total);
+
+      // 5. 按创建时间倒序排序
+      filtered.sort((a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
+      // 6. 客户端分页
+      const totalCount = filtered.length;
+      const startIdx = (page - 1) * PAGE_SIZE;
+      const endIdx = startIdx + PAGE_SIZE;
+      const pagedRecords = filtered.slice(startIdx, endIdx);
+
+      setRecords(pagedRecords);
+      setTotal(totalCount);
     } catch (err: unknown) {
       logger.error('加载门诊病历列表失败', err);
       const status =
@@ -386,7 +534,7 @@ export default function ClinicRecordsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, keyword, department]);
+  }, [page, keyword, department, navigate]);
 
   // 未登录时跳转到登录页
   useEffect(() => {
@@ -400,6 +548,17 @@ export default function ClinicRecordsPage() {
     if (authLoading || !isAuthenticated) return;
     fetchRecords();
   }, [fetchRecords, authLoading, isAuthenticated]);
+
+  // 页面可见时刷新列表：从其他页面（如接诊台）新建病历后切回来能立即看到
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && isAuthenticated && !authLoading) {
+        fetchRecords();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [fetchRecords, isAuthenticated, authLoading]);
 
   // 加载列表病历的测评结果
   useEffect(() => {
@@ -782,6 +941,13 @@ export default function ClinicRecordsPage() {
       }
       if (localIds.length > 0) {
         removeLocalRecordsByIds(localIds);
+        // 同步删除 clinic_records 中的 HIS 源记录
+        const hisPrefixedIds = localIds.map((id) => `his_${id}`);
+        batchDeleteLocalClinicRecords([...localIds, ...hisPrefixedIds]);
+      }
+      if (serverIds.length > 0) {
+        // 同步删除 clinic_records 中的服务端记录
+        batchDeleteLocalClinicRecords(serverIds);
       }
       const totalDeleted = serverDeleted + localIds.length;
       toast.success(`已成功删除 ${totalDeleted} 条病历`);
@@ -813,9 +979,14 @@ export default function ClinicRecordsPage() {
     try {
       if (isLocal) {
         removeLocalRecordsByIds([targetId]);
+        // 同步删除 clinic_records 中的 HIS 源记录（id 以 his_ 前缀）
+        deleteLocalClinicRecord(`his_${targetId}`);
+        deleteLocalClinicRecord(targetId);
       } else {
         await deleteClinicRecord(targetId);
         removeLocalRecordsByIds([targetId]);
+        // 同步删除 clinic_records 中的对应记录
+        deleteLocalClinicRecord(targetId);
       }
       toast.success('删除成功');
     } catch (error: unknown) {

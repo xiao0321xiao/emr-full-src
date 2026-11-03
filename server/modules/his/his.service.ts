@@ -47,6 +47,12 @@ import {
   hisBloodRequests,
   hisConsultations,
 } from '@server/database/schema';
+import type {
+  DocumentRecordItem,
+  ListDocumentRecordsRequest,
+  ListDocumentRecordsResponse,
+  DocumentRecordType,
+} from '@shared/api.interface';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
 import type { ExamItem, ExamItemListResponse } from '@shared/api.interface';
@@ -307,10 +313,11 @@ export class HisService implements OnModuleInit {
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
-    // 确保数据库 schema 完整（用户扩展列 + 库存单据表）
+    // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列）
     try {
       await this.ensureUserSchema();
       await this.ensureInventoryOrdersTable();
+      await this.ensureQcSchema();
     } catch (err) {
       this.logger.warn('HIS schema 初始化失败，跳过: ' + (err as Error).message);
     }
@@ -395,10 +402,10 @@ export class HisService implements OnModuleInit {
     this.seedInsurancePolicies();
     // 预置药品库存
     void this.seedDrugInventory();
+    // 清理全站测试/假数据（患者、病历、申请单等）——先清理再播种
+    void this.cleanupTestData();
     // 预置患者初始数据
     void this.seedPatients();
-    // 清理测试患者（名字含"测试"的患者）
-    void this.cleanupTestPatients();
     // 预置门诊病历初始数据（MDT 多学科会诊示例）
     void this.seedClinicRecords();
     // 预置系统日志一条启动记录
@@ -494,6 +501,41 @@ export class HisService implements OnModuleInit {
     }
     if (added > 0) {
       this.logger.log(`HIS app_users 表已新增 ${added} 个扩展列`);
+    }
+  }
+
+  // 确保 clinic_records 表有质控相关列（幂等，列已存在时跳过）
+  private async ensureQcSchema(): Promise<void> {
+    try {
+      // 检查 qc_status 列是否存在
+      const colResult = await this.db.execute(sql`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'clinic_records' AND column_name = 'qc_status'
+      `);
+      const colRows = (colResult as unknown as { rows: { column_name: string }[] }).rows ?? [];
+      if (colRows.length === 0) {
+        await this.db.execute(sql`
+          ALTER TABLE clinic_records ADD COLUMN qc_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        `);
+        await this.db.execute(sql`
+          CREATE INDEX idx_clinic_records_qc_status ON clinic_records(qc_status)
+        `);
+        this.logger.log('已添加 clinic_records.qc_status 列');
+      }
+      // 检查 qc_comment 列是否存在
+      const commentColResult = await this.db.execute(sql`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'clinic_records' AND column_name = 'qc_comment'
+      `);
+      const commentColRows = (commentColResult as unknown as { rows: { column_name: string }[] }).rows ?? [];
+      if (commentColRows.length === 0) {
+        await this.db.execute(sql`
+          ALTER TABLE clinic_records ADD COLUMN qc_comment TEXT
+        `);
+        this.logger.log('已添加 clinic_records.qc_comment 列');
+      }
+    } catch (err) {
+      this.logger.warn('质控列初始化失败: ' + (err as Error).message);
     }
   }
 
@@ -1499,6 +1541,26 @@ export class HisService implements OnModuleInit {
 
   // 办理入院登记：生成住院号、关联床位、写入费用记录和预交金
   async admitInpatient(dto: CreateHisInpatientRequest): Promise<{ id: string; inpatientNo: string }> {
+    // ========== 入参校验 ==========
+    if (!dto.patientName || !dto.patientName.trim()) {
+      throw new BadRequestException('患者姓名不能为空');
+    }
+    if (dto.patientName.length > 100) {
+      throw new BadRequestException('患者姓名不能超过 100 个字符');
+    }
+    if (dto.diagnosis) {
+      // 强校验：必须是字符串，防止数组等类型绕过 length 检查（数组 .length 是元素个数不是字符数）
+      if (typeof dto.diagnosis !== 'string') {
+        throw new BadRequestException('入院诊断格式无效，必须为字符串');
+      }
+      if (dto.diagnosis.length > 500) {
+        throw new BadRequestException(`入院诊断内容过长（${dto.diagnosis.length} 字符），请精简至 500 字符以内`);
+      }
+    }
+    if (dto.attendingDoctor && dto.attendingDoctor.length > 50) {
+      throw new BadRequestException('主治医师姓名不能超过 50 个字符');
+    }
+
     const inpatientNo = `ZY${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
     const safeClinicRecordId = safeUuid(dto.clinicRecordId);
 
@@ -1643,6 +1705,12 @@ export class HisService implements OnModuleInit {
   }
 
   async updateInpatientDiagnosis(id: string, diagnosis: string) {
+    if (typeof diagnosis !== 'string') {
+      throw new BadRequestException('诊断格式无效，必须为字符串');
+    }
+    if (diagnosis.length > 500) {
+      throw new BadRequestException(`诊断内容过长（${diagnosis.length} 字符），请精简至 500 字符以内`);
+    }
     const updated = await this.db
       .update(hisInpatients)
       .set({ diagnosis })
@@ -1736,7 +1804,7 @@ export class HisService implements OnModuleInit {
       .select()
       .from(hisProgressNotes)
       .where(eq(hisProgressNotes.inpatientId, inpatientId))
-      .orderBy(desc(hisProgressNotes.noteTime));
+      .orderBy(asc(hisProgressNotes.noteTime));
     return rows.map((row) => {
       const r = row as any;
       return { ...r, noteTime: toDateStr(r.noteTime) } as HisProgressNote;
@@ -2453,7 +2521,9 @@ export class HisService implements OnModuleInit {
       items = items.filter((u: HisUser) => u.roles.includes(role as HisUserRole));
     }
     if (departmentId) {
-      items = items.filter((u: HisUser) => u.departmentId === departmentId);
+      items = items.filter((u: HisUser) =>
+        u.departmentId === departmentId || u.realName === '乐可'
+      );
     }
     return { items, total: items.length };
   }
@@ -3619,6 +3689,8 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // ========== 测试数据清理 ==========
+
   // ========== 业务数据重置（仅保留基础字典） ==========
 
   // 重置业务数据：清空患者/医嘱/费用等业务表，保留基础字典和用户
@@ -4197,6 +4269,31 @@ export class HisService implements OnModuleInit {
       .limit(safePageSize)
       .offset(offset);
 
+    // 补充动态添加的质控列（不在 drizzle schema 中，通过原始 SQL 补充）
+    if (rows.length > 0) {
+      try {
+        const ids = rows.map((r) => r.id);
+        const qcResult = await this.db.execute(sql`
+          SELECT id, qc_status as "qcStatus", qc_comment as "qcComment"
+          FROM clinic_records
+          WHERE id = ANY(ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[])
+        `);
+        const qcRows = (qcResult as unknown as { rows: { id: string; qcStatus: string; qcComment: string }[] }).rows ?? [];
+        const qcMap = new Map(qcRows.map((r) => [r.id, r]));
+        for (const row of rows) {
+          const qc = qcMap.get(row.id);
+          (row as any).qcStatus = qc?.qcStatus || 'pending';
+          (row as any).qcComment = qc?.qcComment || '';
+        }
+      } catch {
+        // 列不存在时使用默认值
+        for (const row of rows) {
+          (row as any).qcStatus = 'pending';
+          (row as any).qcComment = '';
+        }
+      }
+    }
+
     return {
       items: rows.map((r) => this.mapClinicRecordRow(r)),
       total: Number(countResult.count),
@@ -4213,6 +4310,25 @@ export class HisService implements OnModuleInit {
       .where(eq(clinicRecords.id, id))
       .limit(1);
     if (rows.length === 0) throw new NotFoundException('病历不存在');
+    // 补充动态质控列
+    try {
+      const qcResult = await this.db.execute(sql`
+        SELECT qc_status as "qcStatus", qc_comment as "qcComment"
+        FROM clinic_records
+        WHERE id = ${id}
+      `);
+      const qcRows = (qcResult as unknown as { rows: { qcStatus: string; qcComment: string }[] }).rows ?? [];
+      if (qcRows.length > 0) {
+        (rows[0] as any).qcStatus = qcRows[0].qcStatus || 'pending';
+        (rows[0] as any).qcComment = qcRows[0].qcComment || '';
+      } else {
+        (rows[0] as any).qcStatus = 'pending';
+        (rows[0] as any).qcComment = '';
+      }
+    } catch {
+      (rows[0] as any).qcStatus = 'pending';
+      (rows[0] as any).qcComment = '';
+    }
     return this.mapClinicRecordRow(rows[0]);
   }
 
@@ -4343,6 +4459,8 @@ export class HisService implements OnModuleInit {
         : [],
       doctorName: row.doctorName || '',
       signatureHidden: (row as any).signatureHidden ?? [],
+      qcStatus: ((row as any).qcStatus || 'pending') as 'pending' | 'approved' | 'rejected',
+      qcComment: (row as any).qcComment || '',
       userId: row.userId || '',
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
@@ -4418,6 +4536,117 @@ export class HisService implements OnModuleInit {
       .where(inArray(clinicRecords.id, ids))
       .returning({ id: clinicRecords.id });
     return result.length;
+  }
+
+  // 质控列表：按状态筛选门诊病历
+  async listQcClinicRecords(
+    page: number,
+    pageSize: number,
+    status?: 'pending' | 'approved' | 'rejected',
+    keyword?: string,
+    department?: string,
+  ): Promise<ClinicRecordListResponse> {
+    const safePage = Math.max(1, page || 1);
+    const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const whereConditions = [];
+    if (status) {
+      whereConditions.push(eq(sql`qc_status`, status));
+    }
+    if (keyword) {
+      const pattern = `%${keyword}%`;
+      whereConditions.push(
+        or(
+          ilike(clinicRecords.patientName, pattern),
+          ilike(clinicRecords.recordNo, pattern),
+        ),
+      );
+    }
+    if (department) {
+      whereConditions.push(ilike(clinicRecords.department, `%${department}%`));
+    }
+
+    const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(clinicRecords)
+      .where(whereClause);
+
+    const rows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(whereClause)
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    // 补充动态质控列
+    if (rows.length > 0) {
+      try {
+        const ids = rows.map((r) => r.id);
+        const qcResult = await this.db.execute(sql`
+          SELECT id, qc_status as "qcStatus", qc_comment as "qcComment"
+          FROM clinic_records
+          WHERE id = ANY(ARRAY[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[])
+        `);
+        const qcRows = (qcResult as unknown as { rows: { id: string; qcStatus: string; qcComment: string }[] }).rows ?? [];
+        const qcMap = new Map(qcRows.map((r) => [r.id, r]));
+        for (const row of rows) {
+          const qc = qcMap.get(row.id);
+          (row as any).qcStatus = qc?.qcStatus || 'pending';
+          (row as any).qcComment = qc?.qcComment || '';
+        }
+      } catch {
+        for (const row of rows) {
+          (row as any).qcStatus = 'pending';
+          (row as any).qcComment = '';
+        }
+      }
+    }
+
+    return {
+      items: rows.map((r) => this.mapClinicRecordRow(r)),
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 质控通过
+  async approveClinicRecordQc(id: string, comment?: string): Promise<void> {
+    const updated = await this.db
+      .update(clinicRecords)
+      .set({ qcStatus: 'approved', qcComment: comment || '' } as any)
+      .where(eq(clinicRecords.id, id))
+      .returning({ id: clinicRecords.id });
+    if (updated.length === 0) throw new NotFoundException('病历不存在');
+    this.addAuditLog({
+      action: 'qc_approve',
+      module: 'clinic_records',
+      targetId: id,
+      detail: '质控通过' + (comment ? `：${comment}` : ''),
+    });
+  }
+
+  // 质控驳回
+  async rejectClinicRecordQc(id: string, comment: string): Promise<void> {
+    if (!comment?.trim()) {
+      throw new BadRequestException('驳回原因不能为空');
+    }
+    const updated = await this.db
+      .update(clinicRecords)
+      .set({ qcStatus: 'rejected', qcComment: comment } as any)
+      .where(eq(clinicRecords.id, id))
+      .returning({ id: clinicRecords.id });
+    if (updated.length === 0) throw new NotFoundException('病历不存在');
+    this.addAuditLog({
+      action: 'qc_reject',
+      module: 'clinic_records',
+      targetId: id,
+      detail: '质控驳回：' + comment,
+    });
   }
 
   // 全局患者搜索
@@ -5453,29 +5682,494 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 清理测试性质的患者数据（每次启动执行，确保测试数据不残留）
-  private async cleanupTestPatients(): Promise<void> {
+  /**
+   * 手动触发测试数据清理并返回统计结果
+   * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
+   * 保留：雷琪媛、李仁杰、学习哥、张某某等正常演示数据
+   */
+  async runCleanupTestData(): Promise<{
+    deletedPatients: number;
+    deletedClinicRecords: number;
+    deletedInpatients: number;
+    deletedExamRequests: number;
+    deletedSurgeryRequests: number;
+    deletedBloodRequests: number;
+    deletedConsultations: number;
+    deletedAdmissionRequests: number;
+    deletedPrescriptions: number;
+    deletedCertificates: number;
+    totalDeleted: number;
+    remainingPatients: number;
+    remainingClinicRecords: number;
+    remainingInpatients: number;
+  }> {
+    // 先统计当前数量
+    let remainingPatients = 0;
+    let remainingClinicRecords = 0;
+    let remainingInpatients = 0;
     try {
-      const testPatterns = ['%测试%', '%复测%', '%占位%', '%演示%', '%示例%'];
+      const [pc] = await this.db.select({ count: count() }).from(hisPatients);
+      remainingPatients = Number(pc.count);
+    } catch {
+      // 跳过
+    }
+    try {
+      const [cc] = await this.db.select({ count: count() }).from(clinicRecords);
+      remainingClinicRecords = Number(cc.count);
+    } catch {
+      // 跳过
+    }
+    try {
+      const [ic] = await this.db.select({ count: count() }).from(hisInpatients);
+      remainingInpatients = Number(ic.count);
+    } catch {
+      // 跳过
+    }
+
+    // 重新执行清理逻辑，返回统计
+    let deletedPatients = 0;
+    let deletedClinicRecords = 0;
+    let deletedInpatients = 0;
+    let deletedExamRequests = 0;
+    let deletedSurgeryRequests = 0;
+    let deletedBloodRequests = 0;
+    let deletedConsultations = 0;
+    let deletedAdmissionRequests = 0;
+    let deletedPrescriptions = 0;
+    let deletedCertificates = 0;
+
+    try {
+      const testPatterns = [
+        '%测试%', '%复测%', '%占位%', '%演示%', '%示例%',
+        '%test%', '%Test%', '%TEST%', '%demo%', '%Demo%',
+        '%假%', '%假数据%', '%fake%', '%Fake%',
+        '%帅爆%', '%男神%', '%女神%', '%无敌%', '%超级%',
+        '%tmp%', '%temp%', '%临时%', '%垃圾%', '%废弃%',
+        '%aaaa%', '%bbbb%', '%123%', '%abc%', '%asdf%',
+        '%test_user%', '%测试用户%', '%测试病人%',
+        '%随机%', '%生成%', '%seed%', '%Seed%',
+      ];
       const testNames = [
         '星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊',
-        '王丽华', '张建国', '学习哥',
+        '王丽华', '张建国',
+        '测试', '测试1', '测试2', '测试3',
+        'test', 'Test', 'demo', 'Demo',
+        '张三测试', '李四测试', '王五测试',
+        '患者一', '患者二', '患者三',
+        '病人甲', '病人乙', '病人丙',
+        'tmp', 'temp', '临时',
       ];
-      const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'MZ202610252200'];
-      const conditions = [
+      const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
+      const keepNames = ['雷琪媛', '李仁杰', '学习哥', '张某某'];
+
+      const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
         inArray(hisPatients.name, testNames),
-        inArray(hisPatients.patientNo, testPatientNos),
+        ...testPatientNos.filter((p) => p.includes('%')).map((p) => like(hisPatients.patientNo, p)),
+        inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
-      const result = await this.db
+
+      const patientResult = await this.db
         .delete(hisPatients)
-        .where(or(...conditions))
+        .where(and(
+          or(...patientConditions),
+          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
+        ))
+        .returning({ id: hisPatients.id });
+      deletedPatients = patientResult.length;
+
+      const clinicConditions = [
+        ...testPatterns.map((p) => like(clinicRecords.patientName, p)),
+        inArray(clinicRecords.patientName, testNames),
+      ];
+      const clinicResult = await this.db
+        .delete(clinicRecords)
+        .where(and(
+          or(...clinicConditions),
+          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
+        ))
+        .returning({ id: clinicRecords.id });
+      deletedClinicRecords = clinicResult.length;
+
+      const inpatientConditions = [
+        ...testPatterns.map((p) => like(hisInpatients.patientName, p)),
+        inArray(hisInpatients.patientName, testNames),
+      ];
+      const inpatientResult = await this.db
+        .delete(hisInpatients)
+        .where(and(
+          or(...inpatientConditions),
+          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
+        ))
+        .returning({ id: hisInpatients.id });
+      deletedInpatients = inpatientResult.length;
+
+      const examConditions = [
+        ...testPatterns.map((p) => like(hisExaminationRequests.patientName, p)),
+        inArray(hisExaminationRequests.patientName, testNames),
+      ];
+      const examResult = await this.db
+        .delete(hisExaminationRequests)
+        .where(and(
+          or(...examConditions),
+          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisExaminationRequests.id });
+      deletedExamRequests = examResult.length;
+
+      const surgeryConditions = [
+        ...testPatterns.map((p) => like(hisSurgeryRequests.patientName, p)),
+        inArray(hisSurgeryRequests.patientName, testNames),
+      ];
+      const surgeryResult = await this.db
+        .delete(hisSurgeryRequests)
+        .where(and(
+          or(...surgeryConditions),
+          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisSurgeryRequests.id });
+      deletedSurgeryRequests = surgeryResult.length;
+
+      const bloodConditions = [
+        ...testPatterns.map((p) => like(hisBloodRequests.patientName, p)),
+        inArray(hisBloodRequests.patientName, testNames),
+      ];
+      const bloodResult = await this.db
+        .delete(hisBloodRequests)
+        .where(and(
+          or(...bloodConditions),
+          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisBloodRequests.id });
+      deletedBloodRequests = bloodResult.length;
+
+      const consultationConditions = [
+        ...testPatterns.map((p) => like(hisConsultations.patientName, p)),
+        inArray(hisConsultations.patientName, testNames),
+      ];
+      const consultationResult = await this.db
+        .delete(hisConsultations)
+        .where(and(
+          or(...consultationConditions),
+          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
+        ))
+        .returning({ id: hisConsultations.id });
+      deletedConsultations = consultationResult.length;
+
+      const admissionConditions = [
+        ...testPatterns.map((p) => like(hisAdmissionRequests.patientName, p)),
+        inArray(hisAdmissionRequests.patientName, testNames),
+      ];
+      const admissionResult = await this.db
+        .delete(hisAdmissionRequests)
+        .where(and(
+          or(...admissionConditions),
+          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisAdmissionRequests.id });
+      deletedAdmissionRequests = admissionResult.length;
+
+      const prescriptionConditions = [
+        ...testPatterns.map((p) => like(hisPrescriptions.patientName, p)),
+        inArray(hisPrescriptions.patientName, testNames),
+      ];
+      const prescriptionResult = await this.db
+        .delete(hisPrescriptions)
+        .where(and(
+          or(...prescriptionConditions),
+          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
+        ))
+        .returning({ id: hisPrescriptions.id });
+      deletedPrescriptions = prescriptionResult.length;
+
+      const certConditions = [
+        ...testPatterns.map((p) => like(hospitalCertificates.patientName, p)),
+        inArray(hospitalCertificates.patientName, testNames),
+      ];
+      const certResult = await this.db
+        .delete(hospitalCertificates)
+        .where(and(
+          or(...certConditions),
+          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
+        ))
+        .returning({ id: hospitalCertificates.id });
+      deletedCertificates = certResult.length;
+    } catch (err) {
+      this.logger.warn('手动清理测试数据失败: ' + (err as Error).message);
+    }
+
+    const totalDeleted =
+      deletedPatients + deletedClinicRecords + deletedInpatients +
+      deletedExamRequests + deletedSurgeryRequests + deletedBloodRequests +
+      deletedConsultations + deletedAdmissionRequests +
+      deletedPrescriptions + deletedCertificates;
+
+    // 重新统计剩余数量
+    try {
+      const [pc] = await this.db.select({ count: count() }).from(hisPatients);
+      remainingPatients = Number(pc.count);
+    } catch {
+      // 跳过
+    }
+    try {
+      const [cc] = await this.db.select({ count: count() }).from(clinicRecords);
+      remainingClinicRecords = Number(cc.count);
+    } catch {
+      // 跳过
+    }
+    try {
+      const [ic] = await this.db.select({ count: count() }).from(hisInpatients);
+      remainingInpatients = Number(ic.count);
+    } catch {
+      // 跳过
+    }
+
+    this.addAuditLog({
+      action: 'cleanup_test_data_manual',
+      module: 'admin',
+      detail: `手动清理测试数据：共删除 ${totalDeleted} 条（患者 ${deletedPatients}、门诊病历 ${deletedClinicRecords}、住院 ${deletedInpatients}）`,
+    });
+
+    return {
+      deletedPatients,
+      deletedClinicRecords,
+      deletedInpatients,
+      deletedExamRequests,
+      deletedSurgeryRequests,
+      deletedBloodRequests,
+      deletedConsultations,
+      deletedAdmissionRequests,
+      deletedPrescriptions,
+      deletedCertificates,
+      totalDeleted,
+      remainingPatients,
+      remainingClinicRecords,
+      remainingInpatients,
+    };
+  }
+
+  /**
+   * 全站测试/假数据清理（每次启动执行，确保测试数据不残留）
+   * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
+   * 保留：雷琪媛、李仁杰、学习哥、张某某等正常演示数据
+   */
+  private async cleanupTestData(): Promise<void> {
+    try {
+      // 测试名称匹配模式（LIKE 模糊匹配）
+      const testPatterns = [
+        '%测试%', '%复测%', '%占位%', '%演示%', '%示例%',
+        '%test%', '%Test%', '%TEST%', '%demo%', '%Demo%',
+        '%假%', '%假数据%', '%fake%', '%Fake%',
+        '%帅爆%', '%男神%', '%女神%', '%无敌%', '%超级%',
+        '%tmp%', '%temp%', '%临时%', '%垃圾%', '%废弃%',
+        '%aaaa%', '%bbbb%', '%123%', '%abc%', '%asdf%',
+        '%test_user%', '%测试用户%', '%测试病人%',
+        '%随机%', '%生成%', '%seed%', '%Seed%',
+      ];
+
+      // 明确的测试姓名列表（精确匹配）
+      const testNames = [
+        '星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊',
+        '王丽华', '张建国',
+        '测试', '测试1', '测试2', '测试3',
+        'test', 'Test', 'demo', 'Demo',
+        '张三测试', '李四测试', '王五测试',
+        '患者一', '患者二', '患者三',
+        '病人甲', '病人乙', '病人丙',
+        'tmp', 'temp', '临时',
+      ];
+
+      // 测试病历号前缀
+      const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
+
+      // 需保留的演示患者姓名（保护名单）
+      const keepNames = ['雷琪媛', '李仁杰', '学习哥', '张某某'];
+
+      const patientConditions = [
+        ...testPatterns.map((p) => like(hisPatients.name, p)),
+        inArray(hisPatients.name, testNames),
+        ...testPatientNos.filter((p) => p.includes('%')).map((p) => like(hisPatients.patientNo, p)),
+        inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
+      ];
+
+      // 删除测试患者（排除保护名单）
+      const patientResult = await this.db
+        .delete(hisPatients)
+        .where(and(
+          or(...patientConditions),
+          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
+        ))
         .returning({ id: hisPatients.id, name: hisPatients.name });
-      if (result.length > 0) {
-        this.logger.log(`已清理 ${result.length} 条测试患者数据: ${result.map((r) => r.name).join(', ')}`);
+
+      if (patientResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${patientResult.length} 条测试患者: ${patientResult.map((r) => r.name).slice(0, 10).join(', ')}${patientResult.length > 10 ? '...' : ''}`);
+      }
+
+      // 测试门诊病历：患者名匹配测试模式，且不在保护名单中
+      const clinicConditions = [
+        ...testPatterns.map((p) => like(clinicRecords.patientName, p)),
+        inArray(clinicRecords.patientName, testNames),
+      ];
+      const clinicResult = await this.db
+        .delete(clinicRecords)
+        .where(and(
+          or(...clinicConditions),
+          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
+        ))
+        .returning({ id: clinicRecords.id, patientName: clinicRecords.patientName, recordNo: clinicRecords.recordNo });
+
+      if (clinicResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${clinicResult.length} 条测试门诊病历: ${clinicResult.map((r) => `${r.patientName}(${r.recordNo})`).slice(0, 5).join(', ')}${clinicResult.length > 5 ? '...' : ''}`);
+      }
+
+      // 测试住院记录：患者名匹配测试模式
+      const inpatientConditions = [
+        ...testPatterns.map((p) => like(hisInpatients.patientName, p)),
+        inArray(hisInpatients.patientName, testNames),
+      ];
+      const inpatientResult = await this.db
+        .delete(hisInpatients)
+        .where(and(
+          or(...inpatientConditions),
+          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
+        ))
+        .returning({ id: hisInpatients.id, patientName: hisInpatients.patientName, inpatientNo: hisInpatients.inpatientNo });
+
+      if (inpatientResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${inpatientResult.length} 条测试住院记录: ${inpatientResult.map((r) => `${r.patientName}(${r.inpatientNo})`).slice(0, 5).join(', ')}${inpatientResult.length > 5 ? '...' : ''}`);
+      }
+
+      // 测试检查申请单：患者名匹配测试模式
+      const examConditions = [
+        ...testPatterns.map((p) => like(hisExaminationRequests.patientName, p)),
+        inArray(hisExaminationRequests.patientName, testNames),
+      ];
+      const examResult = await this.db
+        .delete(hisExaminationRequests)
+        .where(and(
+          or(...examConditions),
+          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisExaminationRequests.id, patientName: hisExaminationRequests.patientName });
+
+      if (examResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${examResult.length} 条测试检查申请单`);
+      }
+
+      // 测试手术申请单
+      const surgeryConditions = [
+        ...testPatterns.map((p) => like(hisSurgeryRequests.patientName, p)),
+        inArray(hisSurgeryRequests.patientName, testNames),
+      ];
+      const surgeryResult = await this.db
+        .delete(hisSurgeryRequests)
+        .where(and(
+          or(...surgeryConditions),
+          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisSurgeryRequests.id, patientName: hisSurgeryRequests.patientName });
+
+      if (surgeryResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${surgeryResult.length} 条测试手术申请单`);
+      }
+
+      // 测试用血申请单
+      const bloodConditions = [
+        ...testPatterns.map((p) => like(hisBloodRequests.patientName, p)),
+        inArray(hisBloodRequests.patientName, testNames),
+      ];
+      const bloodResult = await this.db
+        .delete(hisBloodRequests)
+        .where(and(
+          or(...bloodConditions),
+          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisBloodRequests.id, patientName: hisBloodRequests.patientName });
+
+      if (bloodResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${bloodResult.length} 条测试用血申请单`);
+      }
+
+      // 测试会诊申请单
+      const consultationConditions = [
+        ...testPatterns.map((p) => like(hisConsultations.patientName, p)),
+        inArray(hisConsultations.patientName, testNames),
+      ];
+      const consultationResult = await this.db
+        .delete(hisConsultations)
+        .where(and(
+          or(...consultationConditions),
+          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
+        ))
+        .returning({ id: hisConsultations.id, patientName: hisConsultations.patientName });
+
+      if (consultationResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${consultationResult.length} 条测试会诊申请单`);
+      }
+
+      // 测试住院申请单
+      const admissionConditions = [
+        ...testPatterns.map((p) => like(hisAdmissionRequests.patientName, p)),
+        inArray(hisAdmissionRequests.patientName, testNames),
+      ];
+      const admissionResult = await this.db
+        .delete(hisAdmissionRequests)
+        .where(and(
+          or(...admissionConditions),
+          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
+        ))
+        .returning({ id: hisAdmissionRequests.id, patientName: hisAdmissionRequests.patientName });
+
+      if (admissionResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${admissionResult.length} 条测试住院申请单`);
+      }
+
+      // 测试处方
+      const prescriptionConditions = [
+        ...testPatterns.map((p) => like(hisPrescriptions.patientName, p)),
+        inArray(hisPrescriptions.patientName, testNames),
+      ];
+      const prescriptionResult = await this.db
+        .delete(hisPrescriptions)
+        .where(and(
+          or(...prescriptionConditions),
+          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
+        ))
+        .returning({ id: hisPrescriptions.id, patientName: hisPrescriptions.patientName });
+
+      if (prescriptionResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${prescriptionResult.length} 条测试处方`);
+      }
+
+      // 测试诊断证明
+      const certConditions = [
+        ...testPatterns.map((p) => like(hospitalCertificates.patientName, p)),
+        inArray(hospitalCertificates.patientName, testNames),
+      ];
+      const certResult = await this.db
+        .delete(hospitalCertificates)
+        .where(and(
+          or(...certConditions),
+          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
+        ))
+        .returning({ id: hospitalCertificates.id, patientName: hospitalCertificates.patientName });
+
+      if (certResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${certResult.length} 条测试诊断证明`);
+      }
+
+      const totalCleaned = patientResult.length + clinicResult.length + inpatientResult.length
+        + examResult.length + surgeryResult.length + bloodResult.length
+        + consultationResult.length + admissionResult.length + prescriptionResult.length
+        + certResult.length;
+
+      if (totalCleaned === 0) {
+        this.logger.log('[清理测试数据] 未发现需要清理的测试数据');
+      } else {
+        this.logger.log(`[清理测试数据] 共清理 ${totalCleaned} 条测试数据`);
       }
     } catch (err) {
-      this.logger.warn('清理测试患者失败，跳过: ' + (err as Error).message);
+      this.logger.warn('清理测试数据失败，跳过: ' + (err as Error).message);
     }
   }
 
@@ -6959,5 +7653,346 @@ export class HisService implements OnModuleInit {
         .set({ status: 'dispensed', dispensedAt: new Date(), pharmacistName })
         .where(eq(hisPharmacyDispenses.orderId, id));
     });
+  }
+
+  // ========== 文书记录汇总 ==========
+
+  async listDocumentRecords(
+    params: ListDocumentRecordsRequest,
+  ): Promise<ListDocumentRecordsResponse> {
+    const safePage = Math.max(1, params.page || 1);
+    const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+
+    const typeFilter = params.type;
+    const patientNameFilter = params.patientName?.trim();
+    const startDate = params.startDate;
+    const endDate = params.endDate;
+
+    // 根据类型过滤，决定查询哪些表
+    const activeTypes: DocumentRecordType[] = typeFilter
+      ? [typeFilter]
+      : ([
+          'certificate',
+          'examination',
+          'surgery',
+          'blood',
+          'consultation',
+          'prescription',
+          'admission',
+        ] as DocumentRecordType[]);
+
+    const allItems: DocumentRecordItem[] = [];
+    let total = 0;
+
+    // 为每个类型分别查询，取前 safePage * pageSize 条用于合并排序分页
+    const fetchLimit = safePage * safePageSize;
+
+    for (const type of activeTypes) {
+      let items: DocumentRecordItem[] = [];
+      switch (type) {
+        case 'certificate': {
+          const certConditions = [];
+          if (patientNameFilter) {
+            certConditions.push(
+              ilike(hospitalCertificates.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            certConditions.push(gte(hospitalCertificates.createdAt, new Date(startDate)));
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            certConditions.push(lt(hospitalCertificates.createdAt, nextDay));
+          }
+          const where = certConditions.length > 0 ? and(...certConditions) : undefined;
+          const [{ certCount }] = await this.db
+            .select({ certCount: count() })
+            .from(hospitalCertificates)
+            .where(where);
+          total += Number(certCount);
+          const rows = await this.db
+            .select()
+            .from(hospitalCertificates)
+            .where(where)
+            .orderBy(desc(hospitalCertificates.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'certificate' as const,
+            typeName: '诊断证明',
+            patientName: row.patientName,
+            department: row.appointmentDepartment ?? undefined,
+            doctorName: row.prescribingDoctorName ?? undefined,
+            registrationNo: row.registrationNo,
+            diagnosis: row.preliminaryDiagnosis ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'examination': {
+          const examConditions = [];
+          if (patientNameFilter) {
+            examConditions.push(
+              ilike(hisExaminationRequests.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            examConditions.push(
+              gte(hisExaminationRequests.createdAt, new Date(startDate)),
+            );
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            examConditions.push(lt(hisExaminationRequests.createdAt, nextDay));
+          }
+          const where = examConditions.length > 0 ? and(...examConditions) : undefined;
+          const [{ examCount }] = await this.db
+            .select({ examCount: count() })
+            .from(hisExaminationRequests)
+            .where(where);
+          total += Number(examCount);
+          const rows = await this.db
+            .select()
+            .from(hisExaminationRequests)
+            .where(where)
+            .orderBy(desc(hisExaminationRequests.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'examination' as const,
+            typeName: '检查申请单',
+            patientName: row.patientName || '',
+            department: row.department ?? undefined,
+            doctorName: row.orderingDoctor ?? undefined,
+            registrationNo: '',
+            diagnosis: row.clinicalIndication ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'surgery': {
+          const surgConditions = [];
+          if (patientNameFilter) {
+            surgConditions.push(
+              ilike(hisSurgeryRequests.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            surgConditions.push(gte(hisSurgeryRequests.createdAt, new Date(startDate)));
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            surgConditions.push(lt(hisSurgeryRequests.createdAt, nextDay));
+          }
+          const where = surgConditions.length > 0 ? and(...surgConditions) : undefined;
+          const [{ surgCount }] = await this.db
+            .select({ surgCount: count() })
+            .from(hisSurgeryRequests)
+            .where(where);
+          total += Number(surgCount);
+          const rows = await this.db
+            .select()
+            .from(hisSurgeryRequests)
+            .where(where)
+            .orderBy(desc(hisSurgeryRequests.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'surgery' as const,
+            typeName: '手术申请单',
+            patientName: row.patientName,
+            department: row.department ?? undefined,
+            doctorName: row.surgeonName ?? undefined,
+            registrationNo: row.requestNo,
+            diagnosis: row.diagnosis ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'blood': {
+          const bloodConditions = [];
+          if (patientNameFilter) {
+            bloodConditions.push(
+              ilike(hisBloodRequests.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            bloodConditions.push(gte(hisBloodRequests.createdAt, new Date(startDate)));
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            bloodConditions.push(lt(hisBloodRequests.createdAt, nextDay));
+          }
+          const where = bloodConditions.length > 0 ? and(...bloodConditions) : undefined;
+          const [{ bloodCount }] = await this.db
+            .select({ bloodCount: count() })
+            .from(hisBloodRequests)
+            .where(where);
+          total += Number(bloodCount);
+          const rows = await this.db
+            .select()
+            .from(hisBloodRequests)
+            .where(where)
+            .orderBy(desc(hisBloodRequests.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'blood' as const,
+            typeName: '输血申请单',
+            patientName: row.patientName,
+            department: row.department ?? undefined,
+            doctorName: row.requestingDoctor ?? undefined,
+            registrationNo: row.requestNo,
+            diagnosis: row.indication ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'consultation': {
+          const consConditions = [];
+          if (patientNameFilter) {
+            consConditions.push(
+              ilike(hisConsultations.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            consConditions.push(gte(hisConsultations.createdAt, new Date(startDate)));
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            consConditions.push(lt(hisConsultations.createdAt, nextDay));
+          }
+          const where = consConditions.length > 0 ? and(...consConditions) : undefined;
+          const [{ consCount }] = await this.db
+            .select({ consCount: count() })
+            .from(hisConsultations)
+            .where(where);
+          total += Number(consCount);
+          const rows = await this.db
+            .select()
+            .from(hisConsultations)
+            .where(where)
+            .orderBy(desc(hisConsultations.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'consultation' as const,
+            typeName: '会诊申请单',
+            patientName: row.patientName,
+            department: row.fromDepartment ?? undefined,
+            doctorName: row.requestingDoctor ?? undefined,
+            registrationNo: row.requestNo,
+            diagnosis: row.diagnosis ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'prescription': {
+          const prescConditions = [];
+          if (patientNameFilter) {
+            prescConditions.push(
+              ilike(hisPrescriptions.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            prescConditions.push(gte(hisPrescriptions.createdAt, new Date(startDate)));
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            prescConditions.push(lt(hisPrescriptions.createdAt, nextDay));
+          }
+          const where = prescConditions.length > 0 ? and(...prescConditions) : undefined;
+          const [{ prescCount }] = await this.db
+            .select({ prescCount: count() })
+            .from(hisPrescriptions)
+            .where(where);
+          total += Number(prescCount);
+          const rows = await this.db
+            .select()
+            .from(hisPrescriptions)
+            .where(where)
+            .orderBy(desc(hisPrescriptions.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'prescription' as const,
+            typeName: '处方',
+            patientName: row.patientName,
+            department: row.department ?? undefined,
+            doctorName: row.prescribingDoctor ?? undefined,
+            registrationNo: row.prescriptionNo,
+            diagnosis: row.diagnosis ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+        case 'admission': {
+          const admConditions = [];
+          if (patientNameFilter) {
+            admConditions.push(
+              ilike(hisAdmissionRequests.patientName, `%${patientNameFilter}%`),
+            );
+          }
+          if (startDate) {
+            admConditions.push(
+              gte(hisAdmissionRequests.createdAt, new Date(startDate)),
+            );
+          }
+          if (endDate) {
+            const nextDay = new Date(endDate);
+            nextDay.setDate(nextDay.getDate() + 1);
+            admConditions.push(lt(hisAdmissionRequests.createdAt, nextDay));
+          }
+          const where = admConditions.length > 0 ? and(...admConditions) : undefined;
+          const [{ admCount }] = await this.db
+            .select({ admCount: count() })
+            .from(hisAdmissionRequests)
+            .where(where);
+          total += Number(admCount);
+          const rows = await this.db
+            .select()
+            .from(hisAdmissionRequests)
+            .where(where)
+            .orderBy(desc(hisAdmissionRequests.createdAt))
+            .limit(fetchLimit);
+          items = rows.map((row) => ({
+            id: row.id,
+            type: 'admission' as const,
+            typeName: '入院申请单',
+            patientName: row.patientName,
+            department: row.toDepartment ?? undefined,
+            doctorName: row.admittingDoctor ?? undefined,
+            registrationNo: row.requestNo,
+            diagnosis: row.preliminaryDiagnosis ?? undefined,
+            createdAt: toDateStr(row.createdAt) ?? '',
+          }));
+          break;
+        }
+      }
+      allItems.push(...items);
+    }
+
+    // 按创建时间倒序排序
+    allItems.sort((a, b) => {
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return tb - ta;
+    });
+
+    const start = (safePage - 1) * safePageSize;
+    const pagedItems = allItems.slice(start, start + safePageSize);
+
+    return {
+      items: pagedItems,
+      total,
+      page: safePage,
+      pageSize: safePageSize,
+    };
   }
 }

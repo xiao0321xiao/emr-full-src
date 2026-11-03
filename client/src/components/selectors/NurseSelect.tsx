@@ -1,23 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { UserCircle2 } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { listUsers } from '@client/src/api/his';
-import type { HisUser } from '@shared/api.interface';
+import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 
 export interface NurseItem {
   id: string;
   name: string;
   department: string;
   title: string;
-}
-
-function hisUserToNurse(user: HisUser): NurseItem {
-  return {
-    id: user.id,
-    name: user.realName,
-    department: user.department || '未分配',
-    title: user.title || '护士',
-  };
 }
 
 interface NurseSelectBaseProps {
@@ -51,29 +41,8 @@ export function NurseSelect(props: NurseSelectProps) {
 
   const multiple = props.multiple ?? false;
   const value = multiple ? props.value : props.value;
-  const [serverNurses, setServerNurses] = useState<NurseItem[]>([]);
+  const { users: serverNurses, loading } = useRoleUsers({ role: 'nurse' });
   const [customNurses, setCustomNurses] = useState<NurseItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      try {
-        const res = await listUsers({ role: 'nurse' });
-        const users: HisUser[] = res.items || [];
-        const active = users.filter((u: HisUser) => u.isActive);
-        if (mounted) {
-          setServerNurses(active.map(hisUserToNurse));
-        }
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   const allNurses = useMemo(
     () => [...serverNurses, ...customNurses],
@@ -99,7 +68,7 @@ export function NurseSelect(props: NurseSelectProps) {
       return { id: v, name: v, department: '自定义', title: '护士' };
     });
     return [...missingItems, ...allNurses];
-  }, [allNurses, valueArr, multiple]);
+  }, [allNurses, valueArr]);
 
   const handleCreate = (keyword: string) => {
     const newNurse: NurseItem = {

@@ -1,8 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { ImageOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 type ImageFormat = 'jpg' | 'png' | 'webp' | 'bmp' | 'gif' | 'tiff';
+
+type ImagePlaceholder = 'blur' | 'skeleton' | 'empty';
 
 type NativeImgProps = React.ComponentPropsWithoutRef<'img'>;
 
@@ -10,6 +14,7 @@ export interface ImageProps extends NativeImgProps {
   quality?: number;
   format?: ImageFormat;
   breakpoints?: Array<number>;
+  placeholder?: ImagePlaceholder;
 }
 
 const DEFAULT_QUALITY = 80;
@@ -107,46 +112,109 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
       className,
       loading = 'lazy',
       decoding = 'async',
+      placeholder = 'skeleton',
       ...rest
     },
     ref,
   ) => {
+    const [loaded, setLoaded] = React.useState(false);
+    const [errored, setErrored] = React.useState(false);
+
     const defaultFormat = React.useMemo(
       () => (supportWebp() ? 'webp' : undefined),
       [],
     );
 
+    const handleLoad = React.useCallback(
+      (e: React.SyntheticEvent<HTMLImageElement>) => {
+        setLoaded(true);
+        setErrored(false);
+        rest.onLoad?.(e);
+      },
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [rest.onLoad],
+    );
+
+    const handleError = React.useCallback(
+      (e: React.SyntheticEvent<HTMLImageElement>) => {
+        setErrored(true);
+        setLoaded(false);
+        rest.onError?.(e);
+      },
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [rest.onError],
+    );
+
+    const showPlaceholder = !loaded && !errored && placeholder !== 'empty';
+
+    const wrapperStyle =
+      typeof width === 'number' && typeof height === 'number'
+        ? { width, height }
+        : undefined;
+
+    const imgBaseClassName = cn(
+      'bg-linear-to-b from-gray-50/20 to-gray-200/20 transition-opacity duration-300 ease-out w-full h-full object-cover',
+      loaded ? 'opacity-100' : 'opacity-0',
+    );
+
+    const placeholderElement = showPlaceholder ? (
+      <Skeleton
+        className={cn(
+          'absolute inset-0 w-full h-full m-0 rounded-none',
+          placeholder === 'blur' && 'bg-gradient-to-b from-[#ebf4ff] to-[#d6e8ff]',
+        )}
+        aria-hidden="true"
+      />
+    ) : null;
+
+    const errorElement = errored ? (
+      <div
+        className={cn(
+          'absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#ebf4ff] to-[#d6e8ff] text-muted-foreground',
+        )}
+        aria-hidden="true"
+      >
+        <ImageOff className="w-8 h-8 opacity-60" />
+      </div>
+    ) : null;
+
     if (typeof src !== 'string' || src === '') {
       return (
         <div
           ref={ref as React.Ref<HTMLDivElement>}
-          className={cn(
-            'bg-gradient-to-b from-[#ebf4ff] to-[#d6e8ff] flex items-center justify-center',
-            className,
-          )}
-          style={typeof width === 'number' && typeof height === 'number' ? { width, height } : undefined}
-        />
+          className={cn('relative overflow-hidden', className)}
+          style={wrapperStyle}
+        >
+          {placeholderElement}
+          {errorElement}
+        </div>
       );
     }
 
     // 当 src 不在白名单时，直接渲染原生 img，保留所有原生属性
     if (!isTargetSrc(src)) {
       return (
-        <img
-          {...rest}
-          ref={ref}
-          src={src}
-          width={width}
-          height={height}
-          sizes={sizes}
-          srcSet={userSrcSet}
-          className={cn(
-            'bg-linear-to-b from-gray-50/20 to-gray-200/20',
-            className,
-          )}
-          loading={loading}
-          decoding={decoding}
-        />
+        <div
+          className={cn('relative overflow-hidden', className)}
+          style={wrapperStyle}
+        >
+          {placeholderElement}
+          {errorElement}
+          <img
+            ref={ref}
+            {...rest}
+            src={src}
+            width={width}
+            height={height}
+            sizes={sizes}
+            srcSet={userSrcSet}
+            className={cn(imgBaseClassName, 'relative z-10')}
+            loading={loading}
+            decoding={decoding}
+            onLoad={handleLoad}
+            onError={handleError}
+          />
+        </div>
       );
     }
 
@@ -172,21 +240,27 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
     });
 
     return (
-      <img
-        {...rest}
-        ref={ref}
-        src={baseSrc}
-        width={width}
-        height={height}
-        sizes={sizes}
-        srcSet={srcSet}
-        className={cn(
-          'bg-linear-to-b from-gray-50/20 to-gray-200/20',
-          className,
-        )}
-        loading={loading}
-        decoding={decoding}
-      />
+      <div
+        className={cn('relative overflow-hidden', className)}
+        style={wrapperStyle}
+      >
+        {placeholderElement}
+        {errorElement}
+        <img
+          ref={ref}
+          {...rest}
+          src={baseSrc}
+          width={width}
+          height={height}
+          sizes={sizes}
+          srcSet={srcSet}
+          className={cn(imgBaseClassName, 'relative z-10')}
+          loading={loading}
+          decoding={decoding}
+          onLoad={handleLoad}
+          onError={handleError}
+        />
+      </div>
     );
   },
 );

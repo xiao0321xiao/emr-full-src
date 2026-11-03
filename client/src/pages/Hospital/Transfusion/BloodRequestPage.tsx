@@ -23,6 +23,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { PatientSelect, DepartmentSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
+import type { Doctor } from '@client/src/data/doctors';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -115,6 +119,7 @@ export default function BloodRequestPage() {
     department: '',
     ward: '',
     bedNo: '',
+    inpatientNo: '',
     bloodType: 'A',
     rhType: 'RhD阳性',
     bloodComponent: 'rbc' as HisBloodComponentType,
@@ -123,7 +128,14 @@ export default function BloodRequestPage() {
     indication: '',
     hemoglobin: '',
     requestingDoctor: '',
+    requestingDoctorTitle: '',
   });
+
+  // 下拉选择器选中 ID（用于回显）
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedDeptId, setSelectedDeptId] = useState('');
+  const [selectedBedId, setSelectedBedId] = useState('');
+  const [requestingDoctorId, setRequestingDoctorId] = useState('');
 
   const tabStatusFilter = useMemo(() => {
     switch (activeTab) {
@@ -262,6 +274,60 @@ export default function BloodRequestPage() {
     },
   });
 
+  // 患者选择联动：自动回填性别/年龄/科室/病区/床号/住院号
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
+    // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
+    const matchedDept = patient.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === patient.department ||
+            d.name.includes(patient.department!) ||
+            patient.department!.includes(d.name),
+        )
+      : null;
+    setForm((prev) => ({
+      ...prev,
+      patientName: patient.name,
+      patientGender: genderCode as 'male' | 'female' | 'other',
+      patientAge: String(patient.age || ''),
+      department: patient.department || '',
+      ward: patient.department ? `${patient.department}一病区` : '',
+      bedNo: patient.bedNo || '',
+      inpatientNo: patient.inpatientNo || '',
+    }));
+    setSelectedDeptId(matchedDept?.id || '');
+    setSelectedBedId('');
+  };
+
+  // 科室选择联动
+  const handleDepartmentChange = (dept: { id: string; name: string }) => {
+    setSelectedDeptId(dept.id);
+    setForm((prev) => ({
+      ...prev,
+      department: dept.name,
+      ward: dept.name ? `${dept.name}一病区` : '',
+    }));
+    setSelectedBedId('');
+  };
+
+  // 床位选择
+  const handleBedChange = (bed: { id: string; bedNo: string }) => {
+    setSelectedBedId(bed.id);
+    setForm((prev) => ({ ...prev, bedNo: bed.bedNo }));
+  };
+
+  // 申请医生选择：自动回填姓名+职称
+  const handleRequestingDoctorChange = (doctor: Doctor) => {
+    setRequestingDoctorId(doctor.id);
+    setForm((prev) => ({
+      ...prev,
+      requestingDoctor: doctor.name,
+      requestingDoctorTitle: doctor.title || '',
+    }));
+  };
+
   const resetForm = () => {
     setForm({
       patientName: '',
@@ -270,6 +336,7 @@ export default function BloodRequestPage() {
       department: '',
       ward: '',
       bedNo: '',
+      inpatientNo: '',
       bloodType: 'A',
       rhType: 'RhD阳性',
       bloodComponent: 'rbc',
@@ -278,7 +345,12 @@ export default function BloodRequestPage() {
       indication: '',
       hemoglobin: '',
       requestingDoctor: '',
+      requestingDoctorTitle: '',
     });
+    setSelectedPatientId('');
+    setSelectedDeptId('');
+    setSelectedBedId('');
+    setRequestingDoctorId('');
   };
 
   const openDetail = (record: HisBloodRequest) => {
@@ -758,50 +830,58 @@ export default function BloodRequestPage() {
             <DialogTitle>新建输血申请</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+              <PatientSelect
+                value={selectedPatientId}
+                onChange={handlePatientChange}
+                placeholder="搜索患者姓名/住院号/门诊号"
+                patientType="all"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
+                <Select
+                  value={form.patientGender}
+                  onValueChange={(v) => setForm({ ...form, patientGender: v })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">男</SelectItem>
+                    <SelectItem value="female">女</SelectItem>
+                    <SelectItem value="other">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
                 <Input
-                  value={form.patientName}
-                  onChange={(e) => setForm({ ...form, patientName: e.target.value })}
-                  placeholder="请输入患者姓名"
+                  value={form.patientAge}
+                  onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
+                  placeholder="岁"
                   className="h-9"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
-                  <Select
-                    value={form.patientGender}
-                    onValueChange={(v) => setForm({ ...form, patientGender: v })}
-                  >
-                    <SelectTrigger className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="male">男</SelectItem>
-                      <SelectItem value="female">女</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
-                  <Input
-                    value={form.patientAge}
-                    onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
-                    placeholder="岁"
-                    className="h-9"
-                  />
-                </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">住院号</Label>
+                <Input
+                  value={form.inpatientNo}
+                  onChange={(e) => setForm({ ...form, inpatientNo: e.target.value })}
+                  className="h-9"
+                  placeholder="自动带出"
+                />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">科室</Label>
-                <Input
-                  value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  className="h-9"
+                <DepartmentSelect
+                  value={selectedDeptId}
+                  onChange={handleDepartmentChange}
+                  placeholder="请选择科室"
                 />
               </div>
               <div>
@@ -810,14 +890,16 @@ export default function BloodRequestPage() {
                   value={form.ward}
                   onChange={(e) => setForm({ ...form, ward: e.target.value })}
                   className="h-9"
+                  placeholder="选择科室后自动带出"
                 />
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">床号</Label>
-                <Input
-                  value={form.bedNo}
-                  onChange={(e) => setForm({ ...form, bedNo: e.target.value })}
-                  className="h-9"
+                <BedSelect
+                  value={selectedBedId}
+                  onChange={handleBedChange}
+                  department={form.department || undefined}
+                  placeholder="请选择床位"
                 />
               </div>
             </div>
@@ -912,11 +994,15 @@ export default function BloodRequestPage() {
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">申请医生</Label>
-                  <Input
-                    value={form.requestingDoctor}
-                    onChange={(e) => setForm({ ...form, requestingDoctor: e.target.value })}
-                    className="h-9"
+                  <DoctorSelect
+                    value={requestingDoctorId}
+                    onChange={handleRequestingDoctorChange}
+                    placeholder="请选择申请医生"
+                    deptFilter={form.department || undefined}
                   />
+                  {form.requestingDoctorTitle && (
+                    <div className="text-xs text-slate-400 mt-1">职称：{form.requestingDoctorTitle}</div>
+                  )}
                 </div>
               </div>
               <div>

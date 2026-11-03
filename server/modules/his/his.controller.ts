@@ -150,6 +150,8 @@ import type {
    CreateHospitalCertificateRequest,
    UpdateHospitalCertificateRequest,
    MedicalRecordsStatisticsResponse,
+   ListDocumentRecordsResponse,
+   DocumentRecordType,
  } from '@shared/api.interface';
 
 // ========== DTO ==========
@@ -2288,6 +2290,17 @@ export class HisController {
     return this.hisService.getSystemMetrics();
   }
 
+  // ========== 管理员：测试数据清理 ==========
+
+  // 清理全站测试数据（患者、病历、申请单等），保留指定演示数据
+  @NeedLogin()
+  @Post('admin/cleanup-test-data')
+  async cleanupTestData(@Req() req: Request) {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.runCleanupTestData();
+  }
+
   // ========== 管理员：业务数据重置 ==========
 
   // 管理员重置业务数据（清空患者/医嘱/费用等，保留基础字典和用户）
@@ -2355,6 +2368,59 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     const deletedCount = await this.hisService.batchDeleteClinicRecords(dto.ids);
     return { deletedCount };
+  }
+
+  // 质控列表（按状态筛选门诊病历）
+  @NeedLogin()
+  @Get('qc/clinic-records')
+  async listQcClinicRecords(
+    @Req() req: Request,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('status') status?: string,
+    @Query('keyword') keyword?: string,
+    @Query('department') department?: string,
+  ): Promise<ClinicRecordListResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const validStatus = status === 'pending' || status === 'approved' || status === 'rejected'
+      ? status
+      : undefined;
+    return this.hisService.listQcClinicRecords(
+      parseInt(page, 10) || 1,
+      parseInt(pageSize, 10) || 20,
+      validStatus,
+      keyword,
+      department,
+    );
+  }
+
+  // 质控通过
+  @NeedLogin()
+  @Post('qc/clinic-records/:id/approve')
+  async approveClinicRecordQc(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: { comment?: string },
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.approveClinicRecordQc(id, dto.comment);
+    return { success: true };
+  }
+
+  // 质控驳回
+  @NeedLogin()
+  @Post('qc/clinic-records/:id/reject')
+  async rejectClinicRecordQc(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: { comment: string },
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.rejectClinicRecordQc(id, dto.comment);
+    return { success: true };
   }
 
   // 删除门诊病历
@@ -3050,5 +3116,26 @@ export class HisController {
   ): Promise<{ success: boolean }> {
     await this.hisService.reportExam(id, dto.resultText, dto.resultDoctor);
     return { success: true };
+  }
+
+  // ========== 文书记录汇总 ==========
+
+  @Get('document-records')
+  async listDocumentRecords(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('type') type?: DocumentRecordType,
+    @Query('patientName') patientName?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ): Promise<ListDocumentRecordsResponse> {
+    return this.hisService.listDocumentRecords({
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 20,
+      type,
+      patientName,
+      startDate,
+      endDate,
+    });
   }
 }

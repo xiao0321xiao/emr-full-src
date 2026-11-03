@@ -93,6 +93,8 @@ import type {
      CreateHisConsultationRequest,
      UpdateHisConsultationRequest,
      ReplyConsultationRequest,
+     ListDocumentRecordsResponse,
+     ListDocumentRecordsRequest,
    } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
@@ -492,6 +494,32 @@ export async function deleteUser(id: string): Promise<{ success: boolean }> {
 
 export async function resetBusinessData(): Promise<HisResetBusinessDataResponse> {
   const res = await axiosForBackend.post('/api/his/admin/reset-business-data');
+  return res.data;
+}
+
+// ========== 测试数据清理 ==========
+
+export interface CleanupTestDataResult {
+  deletedPatients: number;
+  deletedClinicRecords: number;
+  deletedInpatients: number;
+  deletedExamRequests: number;
+  deletedSurgeryRequests: number;
+  deletedBloodRequests: number;
+  deletedConsultations: number;
+  deletedAdmissionRequests: number;
+  deletedPrescriptions: number;
+  deletedCertificates: number;
+  totalDeleted: number;
+  remainingPatients: number;
+  remainingClinicRecords: number;
+  remainingInpatients: number;
+}
+
+export async function cleanupTestData(): Promise<CleanupTestDataResult> {
+  const res = await axiosForBackend.post('/api/his/admin/cleanup-test-data', {}, {
+    headers: { 'x-his-token': localStorage.getItem('his_token') || '' },
+  });
   return res.data;
 }
 
@@ -1089,6 +1117,13 @@ export async function reportExam(
     resultText,
     resultDoctor,
   });
+  return res.data;
+}
+
+export async function listDocumentRecords(
+  params: ListDocumentRecordsRequest,
+): Promise<ListDocumentRecordsResponse> {
+  const res = await axiosForBackend.get('/api/his/document-records', { params });
   return res.data;
 }
 

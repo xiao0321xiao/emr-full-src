@@ -144,52 +144,9 @@ export default function ExamModulePage({
     loadData();
   }, [requestType]);
 
-  // 生成示例申请单数据（基于空种子，真实数据应从后端获取）
-  const demoItems: HisExamRequest[] = useMemo(() => {
-    const seed: Patient[] = [];
-    const deptItems = EXAM_ITEMS.filter((e) =>
-      e.name.includes(departmentName.replace('科', '')) || e.category === departmentName
-    ).slice(0, 4);
-    const fallbackItems = EXAM_ITEMS.slice(0, 5);
-    const itemsForDept = deptItems.length > 0 ? deptItems : fallbackItems;
-    const statuses: HisExamRequest['status'][] = ['pending', 'processing', 'resulted', 'pending', 'resulted'];
-    const results: HisExamRequest[] = [];
-    seed.forEach((p, pi) => {
-      itemsForDept.slice(0, 3).forEach((ei, ii) => {
-        const status = statuses[(pi * 3 + ii) % statuses.length];
-        results.push({
-          id: `demo_${requestType}_${pi}_${ii}`,
-          requestType,
-          patientName: p.name,
-          inpatientId: pi === 0 ? p.id : undefined,
-          examItem: ei.name,
-          examCategory: ei.category,
-          departmentTo: p.department || departmentName,
-          status,
-          clinicalIndication: p.diagnosis || '',
-          orderingDoctor: '测试医生',
-          result: status === 'resulted'
-            ? JSON.stringify({
-                findings: '检查所见：未见明显异常。',
-                conclusion: '未见明显异常',
-                doctor: '报告医师',
-              })
-            : undefined,
-          resultTime: status === 'resulted'
-            ? new Date(Date.now() - (pi * 86400000 + ii * 3600000 + 7200000)).toISOString().slice(0, 16).replace('T', ' ')
-            : undefined,
-          resultDoctor: status === 'resulted' ? '报告医师' : undefined,
-        });
-      });
-    });
-    return results;
-  }, [requestType, departmentName]);
-
-  // 合并后端数据 + 示例数据（后端优先，示例兜底）
   const allItems = useMemo<HisExamRequest[]>(() => {
-    if (items.length > 0) return items;
-    return demoItems;
-  }, [items, demoItems]);
+    return items;
+  }, [items]);
 
   const displayedItems = useMemo(() => {
     let list = allItems;
@@ -562,7 +519,7 @@ export default function ExamModulePage({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 className="pl-9"
-                placeholder="搜索患者姓名（如：李仁杰）"
+                placeholder="请输入患者姓名"
                 value={patientSearch}
                 onChange={(e) => setPatientSearch(e.target.value)}
               />

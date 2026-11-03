@@ -79,6 +79,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     if (role === 'anesthesia') {
       return doctors
         .filter((d: Doctor) => {
+          if (d.isAllDepartments) return true;
           const depts = d.departments?.length ? d.departments : [d.department];
           return depts.some((dept: string) =>
             dept === '麻醉科' || dept.includes('麻醉') && dept.includes('科'),

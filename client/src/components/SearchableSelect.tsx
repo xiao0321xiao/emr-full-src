@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -68,12 +68,25 @@ export function SearchableSelect<T extends object>({
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
    const [search, setSearch] = useState('');
+   const [debouncedSearch, setDebouncedSearch] = useState('');
    const searchInputRef = useRef<HTMLInputElement>(null);
    const listRef = useRef<HTMLDivElement>(null);
   // 多选确认模式下的临时选中项
   const [tempValues, setTempValues] = useState<string[]>([]);
   // 是否刚打开过（用于同步初始 tempValues）
   const openedOnceRef = useRef(false);
+
+  // 搜索防抖：200ms 后才真正过滤，避免快速输入时每击键都重算
+  useEffect(() => {
+    if (disableClientFilter) {
+      setDebouncedSearch(search);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [search, disableClientFilter]);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -97,7 +110,7 @@ export function SearchableSelect<T extends object>({
   );
 
   const filteredItems = useMemo(() => {
-    const kw = search.trim().toLowerCase();
+    const kw = debouncedSearch.trim().toLowerCase();
     if (!kw || disableClientFilter) return items;
     return items.filter((item) =>
       searchKeys.some((key) => {
@@ -105,7 +118,7 @@ export function SearchableSelect<T extends object>({
         return val != null && String(val).toLowerCase().includes(kw);
       })
     );
-  }, [items, search, searchKeys]);
+  }, [items, debouncedSearch, searchKeys, disableClientFilter]);
 
   // 通知外部搜索关键词变化（用于异步搜索）
   useEffect(() => {
@@ -264,7 +277,15 @@ export function SearchableSelect<T extends object>({
     };
   }, [open]);
 
+  // 最多渲染 100 条，大列表时配合搜索过滤缩小范围，避免 DOM 过多
+  const MAX_VISIBLE = 100;
+  const visibleItems = useMemo(() => {
+    if (filteredItems.length <= MAX_VISIBLE) return filteredItems;
+    return filteredItems.slice(0, MAX_VISIBLE);
+  }, [filteredItems]);
+
   const showCreateOption = allowCreate && search.trim().length > 0;
+  const hasMoreItems = filteredItems.length > MAX_VISIBLE;
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -390,7 +411,7 @@ export function SearchableSelect<T extends object>({
             )
           ) : (
             <>
-              {filteredItems.map((item) => {
+              {visibleItems.map((item) => {
                 const selected = isSelected(item);
                 return (
                   <div
@@ -427,6 +448,11 @@ export function SearchableSelect<T extends object>({
                 >
                   <Plus className="w-4 h-4" />
                   {createText(search.trim())}
+                </div>
+              )}
+              {hasMoreItems && !showCreateOption && (
+                <div className="px-3 py-2 text-center text-xs text-slate-400">
+                  共 {filteredItems.length} 条，仅显示前 {MAX_VISIBLE} 条，继续输入关键词缩小范围
                 </div>
               )}
             </>

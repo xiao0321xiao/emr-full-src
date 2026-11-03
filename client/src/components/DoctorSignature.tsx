@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   Popover,
@@ -24,9 +24,18 @@ interface DoctorSignatureProps {
   currentUserName?: string;
   /** 撤销签名回调 */
   onRevoke?: () => void;
+  /** 签名尺寸：xs 约60px宽，sm 约80px宽，md 约120px宽（默认），lg 约160px宽 */
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+
+const SIGNATURE_SIZE_MAP = {
+  xs: { minWidth: '60px', minHeight: '22px' },
+  sm: { minWidth: '80px', minHeight: '28px' },
+  md: { minWidth: '120px', minHeight: '36px' },
+  lg: { minWidth: '160px', minHeight: '44px' },
+} as const;
 
 export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   doctorName,
@@ -38,11 +47,22 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   className = '',
   currentUserName,
   onRevoke,
+  size = 'md',
 }) => {
+  const sigStyle = SIGNATURE_SIZE_MAP[size];
+  const sigMinWidth = sigStyle.minWidth;
+  const sigMinHeight = sigStyle.minHeight;
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
   const [isSigned, setIsSigned] = useState(showImage || Boolean(doctorName));
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+
+  // 搜索防抖 200ms
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedKeyword(searchKeyword), 200);
+    return () => clearTimeout(timer);
+  }, [searchKeyword]);
 
   // 绑定登录账号模式：只能签当前用户自己的名
   const isLoginBound = Boolean(currentUserName && editable);
@@ -80,15 +100,21 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   const signatureUrl = getDoctorSignature(displayName, selectedDoctor?.id);
 
   // 过滤医生列表
-  const filteredDoctors = doctors.filter((doc: Doctor) => {
-    if (!searchKeyword.trim()) return true;
-    const kw = searchKeyword.toLowerCase();
-    return (
-      doc.name.toLowerCase().includes(kw) ||
-      doc.department.toLowerCase().includes(kw) ||
-      doc.title.toLowerCase().includes(kw)
-    );
-  });
+  const filteredDoctors = useMemo(() => {
+    const kw = debouncedKeyword.toLowerCase();
+    let results = doctors;
+    if (kw.trim()) {
+      results = doctors.filter((doc: Doctor) => {
+        return (
+          doc.name.toLowerCase().includes(kw) ||
+          doc.department.toLowerCase().includes(kw) ||
+          doc.title.toLowerCase().includes(kw)
+        );
+      });
+    }
+    // 最多渲染 100 条
+    return results.slice(0, 100);
+  }, [doctors, debouncedKeyword]);
 
   const handleSelectDoctor = (doc: Doctor) => {
     setIsSigned(true);
@@ -137,7 +163,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       } ${className}`}
     >
        {label}：
-        <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
+        <span
+          className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+          style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+        >
          {showSignature ? (
            <SignatureContent name={displayName} withImage={hasSignatureImg} />
          ) : (
@@ -158,7 +187,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <div className={`inline-flex items-center gap-2 ${className}`}>
         {showSignature ? (
           <>
-             <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
+             <span
+               className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+               style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+             >
                <SignatureContent name={displayName} withImage={hasSignatureImg} />
              </span>
              <button
@@ -197,7 +229,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
               aria-label={`更换签名医生，当前为${displayName}`}
             >
-                <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
+                <span
+                  className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+                  style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+                >
                  <SignatureContent name={displayName} withImage={hasSignatureImg} />
                </span>
              </button>
@@ -283,7 +318,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
       >
          {label}：
-          <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
+          <span
+            className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+            style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+          >
            {showSignature ? (
              <SignatureContent name={displayName} withImage={hasSignatureImg} />
            ) : (

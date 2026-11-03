@@ -37,18 +37,7 @@ interface SalaryItem {
   status: string;
 }
 
-const MOCK_SALARY: SalaryItem[] = [
-  { id: 'S001', empNo: 'E10001', name: '乐康主任', dept: '心血管内科', position: '主任医师', baseSalary: 15000, performance: 8000, bonus: 3000, allowance: 1200, deduction: 2500, total: 24700, month: '2024-01', status: 'paid' },
-  { id: 'S002', empNo: 'E10002', name: '乐山', dept: '外科', position: '主治医师', baseSalary: 10000, performance: 5000, bonus: 2000, allowance: 800, deduction: 1800, total: 16000, month: '2024-01', status: 'paid' },
-  { id: 'S003', empNo: 'E10003', name: '乐悦', dept: '儿科', position: '副主任医师', baseSalary: 12000, performance: 6000, bonus: 2500, allowance: 1000, deduction: 2100, total: 19400, month: '2024-01', status: 'paid' },
-  { id: 'S004', empNo: 'E10004', name: '赵护士', dept: '内科护理', position: '主管护师', baseSalary: 7000, performance: 3500, bonus: 1500, allowance: 600, deduction: 1200, total: 11400, month: '2024-01', status: 'paid' },
-  { id: 'S005', empNo: 'E10005', name: '孙护士', dept: 'ICU护理', position: '护师', baseSalary: 6500, performance: 4000, bonus: 1800, allowance: 800, deduction: 1100, total: 12000, month: '2024-01', status: 'paid' },
-  { id: 'S006', empNo: 'E10006', name: '周药师', dept: '药剂科', position: '主管药师', baseSalary: 8500, performance: 3500, bonus: 1500, allowance: 700, deduction: 1400, total: 12800, month: '2024-01', status: 'paid' },
-  { id: 'S007', empNo: 'E10007', name: '吴技师', dept: '检验科', position: '主管技师', baseSalary: 8000, performance: 3000, bonus: 1500, allowance: 600, deduction: 1300, total: 11800, month: '2024-01', status: 'paid' },
-  { id: 'S008', empNo: 'E10008', name: '乐怡', dept: '妇产科', position: '主治医师', baseSalary: 10500, performance: 5500, bonus: 2000, allowance: 900, deduction: 1900, total: 17000, month: '2024-01', status: 'processing' },
-  { id: 'S009', empNo: 'E10009', name: '乐清', dept: '急诊科', position: '副主任医师', baseSalary: 13000, performance: 7000, bonus: 2500, allowance: 1000, deduction: 2300, total: 21200, month: '2024-01', status: 'processing' },
-  { id: 'S010', empNo: 'E10010', name: '钱护士', dept: '手术室', position: '护士', baseSalary: 6000, performance: 3500, bonus: 1500, allowance: 700, deduction: 1000, total: 10700, month: '2024-01', status: 'pending' },
-];
+const MOCK_SALARY: SalaryItem[] = [];
 
 export default function HrpSalaryPage() {
   const [search, setSearch] = useState('');

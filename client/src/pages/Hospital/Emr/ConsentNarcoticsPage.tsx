@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Pill, Save, Printer, Send, Image as ImageIcon } from 'lucide-react';
+import { Pill, Save, Printer, Send, Image as ImageIcon, FileText } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -127,15 +127,16 @@ export default function ConsentNarcoticsPage() {
     }));
   };
 
-  const buildPrintHtml = (): string => {
-    const signParts = splitDate(form.signDate);
-    const guardianSignParts = form.guardianSignDate
-      ? splitDate(form.guardianSignDate)
+  const buildPrintHtml = (data?: NarcoticsData): string => {
+    const d = data ?? form;
+    const signParts = splitDate(d.signDate);
+    const guardianSignParts = d.guardianSignDate
+      ? splitDate(d.guardianSignDate)
       : { year: '____', month: '__', day: '__' };
-    const guardianDateText = form.guardianSignDate
+    const guardianDateText = d.guardianSignDate
       ? `${guardianSignParts.year} 年 ${guardianSignParts.month} 月 ${guardianSignParts.day} 日`
       : '____年__月__日';
-    const doctorDateText = form.doctorSigned
+    const doctorDateText = d.doctorSigned
       ? `${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日`
       : '____年__月__日';
 
@@ -149,9 +150,9 @@ export default function ConsentNarcoticsPage() {
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
         .print-emblem { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: left; }
-        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; line-height: 1.2; }
-        .print-hospital-en { font-size: 12px; letter-spacing: 1px; color: #555; margin-top: 4px; }
+        .print-hospital-col { text-align: center; min-width: 340px; }
+        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
+        .print-hospital-en { font-size: 11px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 2px; text-align: center; color: #b91c1c; }
         .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
         .info-item { display: flex; align-items: baseline; flex: 1; }
@@ -164,7 +165,7 @@ export default function ConsentNarcoticsPage() {
         .signature-col { flex: 1; display: flex; align-items: baseline; }
         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; margin-left: 6px; }
-        .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
+        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
       </style></head><body>
        <div class="print-header">
          <div class="print-emblem-row">
@@ -180,17 +181,17 @@ export default function ConsentNarcoticsPage() {
        <div class="info-row">
          <div class="info-item">
            <span class="info-label">患者姓名：</span>
-           <span class="info-value">${form.patientName || ''}</span>
+           <span class="info-value">${d.patientName || ''}</span>
          </div>
          <div class="info-item">
            <span class="info-label">身份证号：</span>
-           <span class="info-value">${form.idCardNo || ''}</span>
+           <span class="info-value">${d.idCardNo || ''}</span>
          </div>
        </div>
        <div class="info-row">
          <div class="info-item">
            <span class="info-label">专用病历编号：</span>
-           <span class="info-value">${form.patientNo || ''}</span>
+           <span class="info-value">${d.patientNo || ''}</span>
          </div>
        </div>
 
@@ -219,13 +220,13 @@ export default function ConsentNarcoticsPage() {
          <div class="signature-row">
            <div class="signature-col">
              <span class="signature-label">监护人/代办人（如适用）：</span>
-             <span class="signature-line">${form.guardianName || ''}</span>
+             <span class="signature-line">${d.guardianName || ''}</span>
            </div>
          </div>
          <div class="signature-row">
            <div class="signature-col">
              <span class="signature-label">与患者关系：</span>
-             <span class="signature-line">${form.guardianRelation || ''}</span>
+             <span class="signature-line">${d.guardianRelation || ''}</span>
            </div>
            <div class="signature-col">
              <span class="signature-label">日期：</span>
@@ -240,8 +241,8 @@ export default function ConsentNarcoticsPage() {
            <div class="signature-col">
              <span class="signature-label">经治医师签名：</span>
              <span class="signature-line">
-               ${form.doctorSigned
-                  ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />`
+               ${d.doctorSigned
+                  ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />`
                   : ''}
              </span>
            </div>
@@ -257,6 +258,64 @@ export default function ConsentNarcoticsPage() {
        </div>
       </body></html>
     `;
+  };
+
+  const handleExportTemplate = () => {
+    const emptyData: NarcoticsData = {
+      selectedPatientId: '',
+      patientName: '',
+      idCardNo: '',
+      patientNo: '',
+      patientSignature: '',
+      guardianName: '',
+      guardianRelation: '',
+      guardianSignDate: '',
+      doctorName: '',
+      doctorSigned: false,
+      signDate: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '麻精药品院外使用知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExportImage = () => {
@@ -377,7 +436,11 @@ export default function ConsentNarcoticsPage() {
           </Button>
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
-            导出图片
+             导出图片
+          </Button>
+          <Button variant="outline" onClick={handleExportTemplate}>
+            <FileText className="w-4 h-4 mr-1" />
+            导出模板
           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
@@ -415,16 +478,16 @@ export default function ConsentNarcoticsPage() {
                   className="rounded-full object-cover flex-shrink-0"
                   style={{ height: '52px', width: '52px' }}
                 />
-                <div className="text-left">
+                <div style={{ textAlign: 'center', minWidth: '340px' }}>
                   <div
-                    className="font-bold text-slate-800 tracking-wide"
-                    style={{ fontSize: '26px', lineHeight: 1.2 }}
+                    className="font-bold text-slate-800"
+                    style={{ fontSize: '26px', lineHeight: 1.2, letterSpacing: '3px', textAlign: 'center' }}
                   >
                     {hospitalName}
                   </div>
                   <div
-                    className="text-slate-500 mt-1"
-                    style={{ fontSize: '12px', letterSpacing: '1px' }}
+                    className="text-slate-500"
+                    style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}
                   >
                     {hospitalEnName}
                   </div>

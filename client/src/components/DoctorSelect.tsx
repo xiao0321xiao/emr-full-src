@@ -29,13 +29,21 @@ export default function DoctorSelect({
 }: DoctorSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const { doctors, loading } = useDoctors();
+
+  // 搜索防抖 200ms
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 200);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const sourceDoctors = useMemo(() => {
     if (!department) return doctors;
     return doctors.filter(
       (d) =>
+        d.isAllDepartments ||
         d.department === department ||
         d.departments?.includes(department),
     );
@@ -47,18 +55,24 @@ export default function DoctorSelect({
   );
 
   const filteredDoctors = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return sourceDoctors.slice(0, 12);
-    return sourceDoctors.filter(
-      (d) =>
-        d.name.toLowerCase().includes(kw) ||
-        d.department.toLowerCase().includes(kw) ||
-        d.title.toLowerCase().includes(kw) ||
-        d.departments?.some((dep) =>
-          dep.toLowerCase().includes(kw),
-        ),
-    ).slice(0, 20);
-  }, [sourceDoctors, search]);
+    const kw = debouncedSearch.trim().toLowerCase();
+    let results: Doctor[];
+    if (!kw) {
+      results = sourceDoctors;
+    } else {
+      results = sourceDoctors.filter(
+        (d) =>
+          d.name.toLowerCase().includes(kw) ||
+          d.department.toLowerCase().includes(kw) ||
+          d.title.toLowerCase().includes(kw) ||
+          d.departments?.some((dep) =>
+            dep.toLowerCase().includes(kw),
+          ),
+      );
+    }
+    // 最多渲染 100 条，减少 DOM 数量
+    return results.slice(0, 100);
+  }, [sourceDoctors, debouncedSearch]);
 
   const handleSelect = (doctor: Doctor) => {
     onChange(doctor);
@@ -150,6 +164,9 @@ export default function DoctorSelect({
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-slate-800">
                     {doctor.name}
+                    {doctor.isDirector && (
+                      <span className="ml-1 text-xs text-amber-600 font-normal">（科主任）</span>
+                    )}
                   </span>
                   <span className="text-xs text-blue-600">
                     {doctor.title}

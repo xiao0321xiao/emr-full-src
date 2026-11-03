@@ -276,16 +276,17 @@ export default function TriagePage() {
     );
   };
 
-  // 按科室过滤医生（弹窗内使用）
+  // 按科室过滤医生（弹窗内使用）；isAllDepartments 医生（如乐可）始终显示
   const filteredDoctors = useMemo(() => {
     if (!selectedDept) return doctors;
     return doctors.filter((d) => {
+      if (d.isAllDepartments) return true;
       const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
       return depts.includes(selectedDept.name);
     });
   }, [doctors, selectedDept]);
 
-  // 顶部筛选区：按科室过滤的医生姓名列表
+  // 顶部筛选区：按科室过滤的医生姓名列表；isAllDepartments 医生（如乐可）始终显示
   const filteredDoctorNames = useMemo(() => {
     const nameSet = new Set(registrations.map((r) => r.doctorName));
     let docList = nameSet.size > 0
@@ -293,6 +294,7 @@ export default function TriagePage() {
       : doctors;
     if (department) {
       docList = docList.filter((d) => {
+        if (d.isAllDepartments) return true;
         const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
         return depts.includes(department);
       });
@@ -301,10 +303,12 @@ export default function TriagePage() {
   }, [doctors, registrations, department]);
 
   // 科室变化时，如果当前选中的医生不在新科室里，清空医生选择
+  // isAllDepartments 医生（如乐可）始终算在科室里，不清空
   useEffect(() => {
     if (!department || !doctor) return;
     const doctorInDept = doctors.some((d) => {
       if (d.name !== doctor) return false;
+      if (d.isAllDepartments) return true;
       const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
       return depts.includes(department);
     });

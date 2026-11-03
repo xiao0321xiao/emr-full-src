@@ -25,6 +25,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { Image } from '@client/src/components/ui/image';
 
 interface DiscussionRecord {
   id: string;
@@ -520,7 +521,7 @@ export default function EmrDiscussionPage() {
             <div className="flex justify-end items-center gap-3 mt-4 pt-3 border-t border-slate-100">
               <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
               <span className="text-sm font-medium text-slate-700">主持人：{record.chairman}</span>
-              <img
+              <Image
                 src={getSignatureByName(record.chairman, 'doctor')}
                 alt="签名"
                 style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}

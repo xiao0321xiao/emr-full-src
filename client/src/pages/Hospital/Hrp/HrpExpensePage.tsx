@@ -21,18 +21,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_EXPENSES = [
-  { id: 'E001', category: '药品采购', dept: '药剂科', amount: 195000, date: '2024-01-22', note: '本月药品集中采购', type: 'drug', ratio: '28.2%' },
-  { id: 'E002', category: '人员薪酬', dept: '人事科', amount: 165000, date: '2024-01-22', note: '本月员工工资', type: 'personnel', ratio: '23.8%' },
-  { id: 'E003', category: '医用耗材', dept: '设备科', amount: 98000, date: '2024-01-22', note: '手术耗材补充', type: 'material', ratio: '14.1%' },
-  { id: 'E004', category: '设备维修', dept: '设备科', amount: 45000, date: '2024-01-22', note: 'CT设备定期维护', type: 'maintain', ratio: '6.5%' },
-  { id: 'E005', category: '水电能耗', dept: '后勤保障', amount: 52000, date: '2024-01-22', note: '本月水电煤气', type: 'utility', ratio: '7.5%' },
-  { id: 'E006', category: '办公费用', dept: '行政办公室', amount: 28000, date: '2024-01-22', note: '办公用品采购', type: 'office', ratio: '4.0%' },
-  { id: 'E007', category: '消毒供应', dept: '消毒供应中心', amount: 35000, date: '2024-01-22', note: '消毒耗材及敷料', type: 'material', ratio: '5.1%' },
-  { id: 'E008', category: '药品采购', dept: '药剂科', amount: 78000, date: '2024-01-21', note: '急救药品补充采购', type: 'drug', ratio: '11.3%' },
-  { id: 'E009', category: '培训费用', dept: '医教科', amount: 18000, date: '2024-01-20', note: '医护人员继续教育', type: 'other', ratio: '2.6%' },
-  { id: 'E010', category: '保洁服务', dept: '后勤保障', amount: 42000, date: '2024-01-22', note: '本月外包保洁服务', type: 'utility', ratio: '6.1%' },
-];
+const MOCK_EXPENSES = [];
 
 export default function HrpExpensePage() {
   const [search, setSearch] = useState('');

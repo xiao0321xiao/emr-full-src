@@ -28,15 +28,24 @@ interface DiagnosisItem {
 function parseDiagnosisText(text: string): DiagnosisItem[] {
   if (!text.trim()) return [];
   const lines = text.split('\n').filter((line) => line.trim().length > 0);
-  return lines.map((line) => {
+  const seen = new Set<string>();
+  const items: DiagnosisItem[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     const rawText = line.replace(/^\d+\.\s*/, '').trim();
     const isSuspected = rawText.startsWith('疑似：');
-    return {
-      text: isSuspected ? rawText.slice(4).trim() : rawText,
-      isPrimary: /^1\.\s*/.test(line),
+    const diagText = isSuspected ? rawText.slice(4).trim() : rawText;
+    const key = diagText.toLowerCase().trim();
+    // 跳过重复诊断（忽略大小写和疑似前缀）
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({
+      text: diagText,
+      isPrimary: i === 0,
       isSuspected,
-    };
-  });
+    });
+  }
+  return items;
 }
 
 // 将诊断条目列表格式化为带编号的文本
@@ -64,13 +73,27 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   enableNumbering = true,
 }) => {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editQuery, setEditQuery] = useState('');
+  const [debouncedEditQuery, setDebouncedEditQuery] = useState('');
   const [editSuspected, setEditSuspected] = useState(false);
   const [editFocused, setEditFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+
+  // 搜索防抖 200ms，避免快速输入时每次都全量过滤 ICD 数据
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // 编辑模式搜索也防抖
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedEditQuery(editQuery), 200);
+    return () => clearTimeout(timer);
+  }, [editQuery]);
 
   // 解析当前 value 为诊断条目数组（用于编号管理）
   const items = useMemo(() => parseDiagnosisText(value), [value]);
@@ -78,9 +101,9 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   // ICD 搜索：最多返回 20 条结果，支持按 ICD 版本过滤（ICD-10 / ICD-11 / 全部）
   // 设计：使用 useMemo 缓存搜索结果，只在关键词或版本变化时重新计算，避免每次渲染都全量过滤
   const results = useMemo(() => {
-    if (!query.trim()) return [];
-    return searchIcd(query.trim(), { limit: 20, version: icdVersion });
-  }, [query, icdVersion]);
+    if (!debouncedQuery.trim()) return [];
+    return searchIcd(debouncedQuery.trim(), { limit: 20, version: icdVersion });
+  }, [debouncedQuery, icdVersion]);
 
   // 将搜索结果按诊断名分组，合并 ICD-10 和 ICD-11 双码显示
   interface GroupedDiagnosis {
@@ -141,7 +164,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return result;
   };
 
-  const showDropdown = focused && query.trim() && groupedResults.length > 0;
+  const showDropdown = focused && debouncedQuery.trim() && groupedResults.length > 0;
 
   useEffect(() => {
     void loadIcd10();
@@ -165,8 +188,19 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   // 选中诊断条目：拼接到列表末尾，自动续号（仅疾病名，不带 ICD 编码后缀）
   // 输出格式："N. 疾病名"
   // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
+  // 去重：按诊断名称大小写不敏感比较，已存在则不重复添加并提示用户
   const handleSelect = (group: GroupedDiagnosis) => {
     const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);
+    const lineLower = line.toLowerCase().trim();
+    // 去重检查：忽略编号、疑似前缀和大小写
+    const exists = items.some(
+      (item) => item.text.toLowerCase().trim() === lineLower
+    );
+    if (exists) {
+      setQuery('');
+      setFocused(false);
+      return;
+    }
     const newItems: DiagnosisItem[] = [
       ...items,
       { text: line, isPrimary: items.length === 0, isSuspected: false },
@@ -285,9 +319,9 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
   // 编辑模式下的 ICD 搜索结果（也做分组双码显示）
   const editResults = useMemo(() => {
-    if (!editQuery.trim()) return [];
-    return searchIcd(editQuery.trim(), { limit: 15, version: icdVersion });
-  }, [editQuery, icdVersion]);
+    if (!debouncedEditQuery.trim()) return [];
+    return searchIcd(debouncedEditQuery.trim(), { limit: 15, version: icdVersion });
+  }, [debouncedEditQuery, icdVersion]);
 
   const editGroupedResults = useMemo<GroupedDiagnosis[]>(() => {
     if (editResults.length === 0) return [];
@@ -317,7 +351,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return Array.from(map.values()).slice(0, 15);
   }, [editResults, icdVersion]);
 
-  const showEditDropdown = editFocused && editQuery.trim() && editGroupedResults.length > 0 && editingIndex !== null;
+  const showEditDropdown = editFocused && debouncedEditQuery.trim() && editGroupedResults.length > 0 && editingIndex !== null;
 
   return (
     <div className={`relative ${className}`} ref={wrapperRef}>
@@ -556,7 +590,30 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
       <textarea
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          // 手动编辑文本域时也做去重处理，避免重复诊断被保留
+          const raw = e.target.value;
+          const lines = raw.split('\n');
+          const seen = new Set<string>();
+          const deduped: string[] = [];
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) {
+              deduped.push(line);
+              continue;
+            }
+            // 去掉编号和疑似前缀后比较
+            const normalized = trimmed
+              .replace(/^\d+\.\s*/, '')
+              .replace(/^疑似：/, '')
+              .trim()
+              .toLowerCase();
+            if (seen.has(normalized)) continue;
+            seen.add(normalized);
+            deduped.push(line);
+          }
+          onChange(deduped.join('\n'));
+        }}
         rows={rows}
         className="w-full mt-2 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
         placeholder="已选诊断（可手动编辑）"

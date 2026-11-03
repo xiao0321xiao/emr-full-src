@@ -33,18 +33,7 @@ interface MonitorRecord {
   method: string;
 }
 
-const MOCK_RECORDS: MonitorRecord[] = [
-  { id: 'EM001', date: '2024-01-22', location: '综合ICU-1号病房', item: '空气菌落总数', result: '156 cfu/m³', standard: '≤200 cfu/m³', status: 'pass', operator: '李感控', method: '沉降法' },
-  { id: 'EM002', date: '2024-01-22', location: '手术室-1号手术间', item: '空气菌落总数', result: '28 cfu/m³', standard: '≤35 cfu/m³', status: 'pass', operator: '李感控', method: '沉降法' },
-  { id: 'EM003', date: '2024-01-22', location: '新生儿科-暖箱3号', item: '物体表面菌落', result: '8 cfu/cm²', standard: '≤5 cfu/cm²', status: 'fail', operator: '王感控', method: '棉拭子法' },
-  { id: 'EM004', date: '2024-01-22', location: '供应中心-无菌间', item: '无菌物品抽检', result: '无菌生长', standard: '无菌生长', status: 'pass', operator: '王感控', method: '无菌检验' },
-  { id: 'EM005', date: '2024-01-21', location: '口腔科-综合治疗台', item: '牙科手机消毒', result: '合格', standard: '无菌生长', status: 'pass', operator: '李感控', method: '生物监测' },
-  { id: 'EM006', date: '2024-01-21', location: '透析中心-透析机5号', item: '透析用水内毒素', result: '0.12 EU/ml', standard: '≤0.25 EU/ml', status: 'pass', operator: '赵感控', method: '鲎试剂法' },
-  { id: 'EM007', date: '2024-01-21', location: '内镜中心-胃镜3号', item: '内镜消毒效果', result: '8 cfu/件', standard: '≤10 cfu/件', status: 'pass', operator: '赵感控', method: '棉拭子法' },
-  { id: 'EM008', date: '2024-01-20', location: '血液科-移植病房', item: '空气菌落总数', result: '85 cfu/m³', standard: '≤100 cfu/m³', status: 'pass', operator: '李感控', method: '沉降法' },
-  { id: 'EM009', date: '2024-01-20', location: '检验科-生物安全柜', item: '生物安全柜效果', result: '合格', standard: '符合标准', status: 'pass', operator: '王感控', method: 'KI法' },
-  { id: 'EM010', date: '2024-01-20', location: '产房-分娩室2号', item: '物体表面菌落', result: '12 cfu/cm²', standard: '≤5 cfu/cm²', status: 'fail', operator: '李感控', method: '棉拭子法' },
-];
+const MOCK_RECORDS: MonitorRecord[] = [];
 
 export default function EnvironmentMonitorPage() {
   const [search, setSearch] = useState('');

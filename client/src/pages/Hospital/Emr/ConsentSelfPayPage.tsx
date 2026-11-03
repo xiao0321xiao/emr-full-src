@@ -11,6 +11,7 @@ import {
   Plus,
   Trash2,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -212,12 +213,18 @@ export default function ConsentSelfPayPage() {
     }, 1000);
   };
 
-  const buildPrintHtml = (): string => {
-    const itemsHtml = form.items.map((it: SelfPayItem) =>
+  const buildPrintHtml = (data?: SelfPayData): string => {
+    const d = data ?? form;
+    const total = d.items.reduce((sum, it) => {
+      const qty = Number(it.quantity) || 0;
+      const price = Number(it.unitPrice) || 0;
+      return sum + qty * price;
+    }, 0);
+    const itemsHtml = d.items.map((it: SelfPayItem) =>
       `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
     ).join('');
-    const dateParts = form.signatureDate ? form.signatureDate.split('-') : [];
-    const dateText = form.signatureDate
+    const dateParts = d.signatureDate ? d.signatureDate.split('-') : [];
+    const dateText = d.signatureDate
       ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
       : '____年__月__日';
     return `
@@ -244,15 +251,16 @@ export default function ConsentSelfPayPage() {
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
-         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
         .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
+           <div style="text-align:center;min-width:340px;">
+              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
+              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
            </div>
          </div>
          <div class="print-title">自费项目知情同意书</div>
@@ -261,12 +269,12 @@ export default function ConsentSelfPayPage() {
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
-          <div>姓名：${form.patientName}</div>
-          <div>性别：${form.patientGender}</div>
-          <div>年龄：${form.patientAge}岁</div>
-          <div>科室：${form.department}</div>
-          <div>床号：${form.bedNo}</div>
-          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
+          <div>姓名：${d.patientName}</div>
+          <div>性别：${d.patientGender}</div>
+          <div>年龄：${d.patientAge}岁</div>
+          <div>科室：${d.department}</div>
+          <div>床号：${d.bedNo}</div>
+          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
         </div>
       </div>
       <div class="section-title">自费项目明细</div>
@@ -274,24 +282,24 @@ export default function ConsentSelfPayPage() {
         <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
         <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;border:1px solid #ccc;">暂无</td></tr>'}</tbody>
       </table>
-      <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${totalAmount.toFixed(2)} 元</div>
+      <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
       <div class="section-title">告知内容</div>
-      <div class="notice-box">${form.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
+      <div class="notice-box">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
       <div class="section-title">患者/家属意见</div>
-      <div>${form.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
+      <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
        <div class="signature-block">
           <div class="signature-col">
            <div class="signature-line-wrap">
               <span class="signature-label">患者/家属签名：</span>
               <span class="signature-line"></span>
            </div>
-           <div class="signature-sub">与患者关系：${form.patientRelation || '_______________'}</div>
+           <div class="signature-sub">与患者关系：${d.patientRelation || '_______________'}</div>
          </div>
          <div class="signature-col">
            <div class="signature-line-wrap">
              <span class="signature-label">经治医师签名：</span>
               <span class="signature-line">
-                ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
               </span>
            </div>
          </div>
@@ -299,6 +307,69 @@ export default function ConsentSelfPayPage() {
       <div style="text-align:right;margin-top:20px;">日期：${dateText}</div>
       </body></html>
     `;
+  };
+
+  const handleExportTemplate = () => {
+    const emptyData: SelfPayData = {
+      selectedPatientId: '',
+      patientName: '',
+      patientGender: '',
+      patientAge: '',
+      department: '',
+      bedNo: '',
+      patientNo: '',
+      items: [{ id: '1', name: '', spec: '', unitPrice: '', quantity: '', amount: '' }],
+      consentOpinion: 'agree',
+      patientSignature: '',
+      patientSigUrl: '',
+      patientRelation: '',
+      doctorName: '',
+      doctorSigned: false,
+      signatureDate: '',
+      noticeContent: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '自费项目知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handlePrint = () => {
@@ -356,6 +427,9 @@ export default function ConsentSelfPayPage() {
            <Button variant="outline" onClick={handleExportImage}>
              <ImageIcon className="w-4 h-4 mr-1" />导出图片
            </Button>
+           <Button variant="outline" onClick={handleExportTemplate}>
+             <FileText className="w-4 h-4 mr-1" />导出模板
+           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />保存
           </Button>
@@ -385,9 +459,12 @@ export default function ConsentSelfPayPage() {
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
              />
-             <div>
-                <div className="text-3xl font-bold text-slate-800 tracking-wide">
+             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                   {hospitalName}
+                </div>
+                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                  {hospitalEnName}
                 </div>
               </div>
             </div>

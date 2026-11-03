@@ -509,14 +509,14 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           </div>
         </div>
 
-        {/* 医院收费专用章（右下角盖章效果） */}
+        {/* 医院收费专用章（右下角盖章效果）—— 5cm 直径 */}
         <div
           style={{
             position: 'absolute',
-            right: '30mm',
-            bottom: '45mm',
-            width: 100,
-            height: 100,
+            right: '25mm',
+            bottom: '40mm',
+            width: '50mm',
+            height: '50mm',
             borderRadius: '50%',
             border: '3px solid #c53030',
             display: 'flex',
@@ -525,6 +525,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             opacity: 0.75,
             transform: 'rotate(-15deg)',
             pointerEvents: 'none',
+            zIndex: 0,
           }}
           className="stamp"
         >
@@ -532,7 +533,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             <div
               style={{
                 color: '#c53030',
-                fontSize: 11,
+                fontSize: '5mm',
                 fontWeight: 'bold',
                 lineHeight: 1.3,
                 letterSpacing: '0.05em',
@@ -543,7 +544,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             <div
               style={{
                 color: '#c53030',
-                fontSize: 11,
+                fontSize: '5mm',
                 fontWeight: 'bold',
                 lineHeight: 1.3,
                 letterSpacing: '0.05em',
@@ -554,9 +555,9 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             <div
               style={{
                 color: '#c53030',
-                fontSize: 10,
+                fontSize: '4.5mm',
                 fontWeight: 'bold',
-                marginTop: 2,
+                marginTop: '1mm',
                 letterSpacing: '0.1em',
               }}
             >

@@ -46,53 +46,7 @@ interface ExecutionRecord {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
-const INITIAL_RECORDS: ExecutionRecord[] = [
-  {
-    id: 'EXE-001',
-    patientName: '李仁杰',
-    patientNo: 'ZY20261001',
-    orderContent: '阿司匹林肠溶片 100mg',
-    orderType: '长期',
-    doctor: '乐可',
-    orderedAt: '2026-10-20 08:00',
-    executedBy: '张小护',
-    executedAt: '2026-10-20 08:30',
-    status: '已执行',
-    ward: '心内科',
-    dosage: '100mg',
-    usage: '口服',
-  },
-  {
-    id: 'EXE-002',
-    patientName: '李仁杰',
-    patientNo: 'ZY20261001',
-    orderContent: '阿托伐他汀钙片 20mg',
-    orderType: '长期',
-    doctor: '乐可',
-    orderedAt: '2026-10-20 08:00',
-    executedBy: '张小护',
-    executedAt: '2026-10-20 21:00',
-    status: '已执行',
-    ward: '心内科',
-    dosage: '20mg',
-    usage: '口服',
-  },
-  {
-    id: 'EXE-003',
-    patientName: '李仁杰',
-    patientNo: 'ZY20261001',
-    orderContent: '硝苯地平控释片 30mg',
-    orderType: '长期',
-    doctor: '乐可',
-    orderedAt: '2026-10-21 08:00',
-    executedBy: '',
-    executedAt: '',
-    status: '待执行',
-    ward: '心内科',
-    dosage: '30mg',
-    usage: '口服',
-  },
-];
+const INITIAL_RECORDS: ExecutionRecord[] = [];
 
 export default function EmrOrderExecutionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

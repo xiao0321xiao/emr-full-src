@@ -58,6 +58,7 @@ export function DoctorSelect({
   const displayItems = useMemo(() => {
     if (!deptFilter) return doctors;
     const filtered = doctors.filter((d: Doctor) => {
+      if (d.isAllDepartments) return true;
       const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
       return depts.includes(deptFilter);
     });
@@ -153,7 +154,11 @@ export function DoctorSelect({
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium whitespace-normal break-words">
-              {item.title} {item.name}（{item.department}）
+              {item.title} {item.name}
+              {item.isDirector && (
+                <span className="ml-1 text-xs text-amber-600 font-normal">（科主任）</span>
+              )}
+              <span className="text-slate-400 font-normal">（{item.department}）</span>
             </div>
           </div>
         </div>

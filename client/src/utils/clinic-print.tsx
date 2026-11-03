@@ -654,7 +654,7 @@ export function buildPrintHtml(
     .filter((n: string) => n && n !== '未设置' && n.trim());
   const displayDoctors = doctorNames.length > 0 ? doctorNames : [];
   const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
-  const signaturesHtml = `<div class="signatures-wrap" style="position: relative;">
+  const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
     <div class="signatures-grid">
       ${displayDoctors.length > 0
         ? displayDoctors
@@ -938,6 +938,7 @@ export function buildPrintHtml(
            width: 180px;
            position: relative;
            z-index: 2;
+           overflow: visible;
          }
         .sig-label {
           font-size: 10.5pt;
@@ -984,14 +985,19 @@ export function buildPrintHtml(
         }
        .record-stamp {
          position: absolute;
-         right: 20px;
-         bottom: -10px;
+         right: 0;
+         bottom: -15mm;
          width: 50mm;
          height: 50mm;
          z-index: 0;
          opacity: 0.85;
          pointer-events: none;
          object-fit: contain;
+       }
+       .signatures-wrap {
+         overflow: visible !important;
+         min-height: 30mm;
+         padding-bottom: 20mm;
        }
        .psych-results {
          padding-left: 2em;
