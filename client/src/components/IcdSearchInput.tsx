@@ -558,7 +558,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={rows}
-        className="w-full mt-2 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+        className="w-full mt-2 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
         placeholder="已选诊断（可手动编辑）"
       />
     </div>

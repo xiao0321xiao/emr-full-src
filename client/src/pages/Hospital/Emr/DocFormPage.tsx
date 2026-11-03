@@ -649,6 +649,21 @@ export default function DocFormPage() {
                   role="doctor"
                   value={record.doctorSigned ? record.doctorName || '' : ''}
                   onSelect={handleDoctorSelect}
+                  onRevoke={() => {
+                    setRecord((prev) => {
+                      if (!prev) return prev;
+                      return {
+                        ...prev,
+                        doctorName: '',
+                        doctorSigned: false,
+                        formData: {
+                          ...prev.formData,
+                          doctorName: '',
+                          department: '',
+                        },
+                      };
+                    });
+                  }}
                   label="选择医师"
                   editable
                   width={160}
