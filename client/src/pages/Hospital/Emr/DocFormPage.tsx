@@ -79,6 +79,14 @@ const STATUS_COLORS: Record<DocRecord['status'], string> = {
   qc_done: 'text-green-600',
 };
 
+const STATUS_LEVELS: Record<DocRecord['status'], number> = {
+  draft: 0,
+  saved: 1,
+  pending_review: 2,
+  qc_pending: 3,
+  qc_done: 4,
+};
+
 function getStatusLabel(status: DocRecord['status']): string {
   return STATUS_LABELS[status] || status;
 }
@@ -449,7 +457,11 @@ export default function DocFormPage() {
 
   const handleSave = (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
-    const toSave = { ...record, status };
+    // 只升级状态，不降级（draft < saved < pending_review < qc_pending < qc_done）
+    const currentLevel = STATUS_LEVELS[record.status];
+    const targetLevel = STATUS_LEVELS[status];
+    const finalStatus = targetLevel > currentLevel ? status : record.status;
+    const toSave = { ...record, status: finalStatus };
     saveDocRecord(toSave);
     setRecord(toSave);
     const msgMap: Record<DocRecord['status'], string> = {
@@ -459,7 +471,7 @@ export default function DocFormPage() {
       qc_pending: '已提交质控',
       qc_done: '已质控',
     };
-    toast.success(msgMap[status] || '已保存');
+    toast.success(msgMap[finalStatus] || '已保存');
   };
 
   const handleRevokeSubmit = () => {
@@ -470,35 +482,62 @@ export default function DocFormPage() {
     toast.success('已撤回，可重新编辑');
   };
 
-  // 去掉引用前缀和字段名（"主诉：xxx" → "xxx"）
+  // 去掉引用前缀和字段名（"主诉：xxx" → "xxx"），支持多行逐行清理
   const stripQuoteContent = (text: string, fieldLabel?: string): string => {
     if (!text) return '';
     let cleaned = String(text).trim();
     // 去掉"【引用自 ...】"前缀
     cleaned = cleaned.replace(/^【引用自[^】]*】\s*/, '');
-    // 如果有字段标签，去掉字段名前缀（支持全角/半角冒号、空格变体）
-    if (fieldLabel) {
-      const escaped = fieldLabel
-        .split('')
-        .map((c) => `${c}\\s*`)
-        .join('');
-      const re = new RegExp(`^${escaped}[：:]\s*`);
-      cleaned = cleaned.replace(re, '');
-    }
-    // 常见字段名兜底匹配
-    const commonLabels = [
-      '主\s*诉', '现\s*病\s*史', '既\s*往\s*史', '个\s*人\s*史',
-      '家\s*族\s*史', '体\s*格\s*检\s*查', '初\s*步\s*诊\s*断',
-      '初\s*步\s*印\s*象', '诊\s*断', '治\s*疗\s*方\s*案',
-      '处\s*置\s*计\s*划', '诊\s*疗\s*意\s*见', '治\s*疗\s*计\s*划',
-    ];
-    for (const label of commonLabels) {
-      const re = new RegExp(`^${label}[：:]\s*`);
-      if (re.test(cleaned)) {
-        cleaned = cleaned.replace(re, '');
-        break;
+    // 清除任何以"引用"开头的独立行（如"引用自xxx的yyy"、"引用来源：..."）
+    cleaned = cleaned
+      .split('\n')
+      .filter((l: string) => {
+        const t = l.trim();
+        return !/^引用[自：:从来源]?/.test(t) && !/^【引用[^】]*】/.test(t);
+      })
+      .join('\n')
+      .trim();
+
+    // 逐行清理字段名前缀
+    const stripLineLabel = (line: string): string => {
+      let l = line;
+      // 如果有字段标签，去掉字段名前缀（支持全角/半角冒号、空格变体）
+      if (fieldLabel) {
+        const escaped = fieldLabel
+          .split('')
+          .map((c) => `${c}\\s*`)
+          .join('');
+        const re = new RegExp(`^${escaped}[：:]\s*`);
+        if (re.test(l)) {
+          l = l.replace(re, '');
+          return l;
+        }
       }
-    }
+      // 常见字段名兜底匹配（逐行检测）
+      const commonLabels = [
+        '主\\s*诉', '现\\s*病\\s*史', '既\\s*往\\s*史', '个\\s*人\\s*史',
+        '家\\s*族\\s*史', '体\\s*格\\s*检\\s*查', '初\\s*步\\s*诊\\s*断',
+        '初\\s*步\\s*印\\s*象', '诊\\s*断', '治\\s*疗\\s*方\\s*案',
+        '处\\s*置\\s*计\\s*划', '诊\\s*疗\\s*意\\s*见', '治\\s*疗\\s*计\\s*划',
+        '辅\\s*助\\s*检\\s*查', '专\\s*科\\s*情\\s*况', '专\\s*科\\s*检\\s*查',
+        '诊\\s*疗\\s*计\\s*划', '病\\s*程\\s*记\\s*录', '出\\s*院\\s*诊\\s*断',
+        '出\\s*院\\s*情\\s*况', '出\\s*院\\s*医\\s*嘱', '手\\s*术\\s*经\\s*过',
+      ];
+      for (const label of commonLabels) {
+        const re = new RegExp(`^${label}[：:]\s*`);
+        if (re.test(l)) {
+          l = l.replace(re, '');
+          break;
+        }
+      }
+      return l;
+    };
+
+    cleaned = cleaned
+      .split('\n')
+      .map((line: string) => stripLineLabel(line))
+      .join('\n');
+
     return cleaned.trim();
   };
 
@@ -514,10 +553,26 @@ export default function DocFormPage() {
       const current = newFormData[key] || '';
       const cleanVal = stripQuoteContent(String(value), field.label);
       if (!cleanVal) continue;
-      // 去重：已有内容包含相同内容则跳过
       const trimmed = cleanVal.trim();
-      if (current && current.includes(trimmed)) continue;
-      newFormData[key] = current ? `${current}\n${trimmed}` : trimmed;
+      // 去重：按行/段落级精确对比，相同内容不重复追加
+      if (current) {
+        const existingLines = current
+          .split(/\n+/)
+          .map((l: string) => l.trim())
+          .filter(Boolean);
+        const newLines = trimmed
+          .split(/\n+/)
+          .map((l: string) => l.trim())
+          .filter(Boolean);
+        // 严格去重：只追加当前内容中完全不存在的行（精确匹配）
+        const uniqueNew = newLines.filter((nl: string) =>
+          !existingLines.some((el: string) => el === nl)
+        );
+        if (uniqueNew.length === 0) continue;
+        newFormData[key] = `${current}\n${uniqueNew.join('\n')}`;
+      } else {
+        newFormData[key] = trimmed;
+      }
       quotedCount += 1;
     }
     if (quotedCount === 0) {
@@ -586,19 +641,20 @@ export default function DocFormPage() {
         .print-header { text-align: center; margin-bottom: 16px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; min-width: 320px; }
-        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
-        .print-hospital-en { font-size: 10.5px; letter-spacing: 1.8px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
+        .print-hospital-col { text-align: center; width: 380px; display: flex; flex-direction: column; align-items: center; }
+        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; width: 100%; }
+        .print-hospital-en { font-size: 10.5px; letter-spacing: 1.8px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; width: 100%; text-align: center; }
         .print-title { font-size: 20px; font-weight: bold; margin: 14px 0 4px; letter-spacing: 2px; text-align: center; color: ${titleColor}; }
         .print-subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 12px; }
-        .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 10px; padding: 8px 12px; border-left: 3px solid #2563eb; background: #f1f5f9; border-radius: 0 4px 4px 0; page-break-after: avoid; break-after: avoid; border-bottom: none; }
+        .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 0; padding: 8px 12px; border-left: 3px solid #2563eb; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; background: #f1f5f9; border-radius: 6px 6px 0 0; page-break-after: avoid; break-after: avoid; }
         .print-section-narcotic { background-color: #fef2f2; }
         .print-section-psychotropic { background-color: #fdf2f8; }
-        .section-body { padding: 8px 12px; page-break-inside: avoid; break-inside: avoid; }
+        .section-body { padding: 12px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 6px 6px; page-break-inside: avoid; break-inside: avoid; }
         .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
+        .form-row.full { margin: 8px 0; }
         .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; }
         .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 1.5; padding: 0 4px 2px; word-break: break-all; }
-        .form-row.full .form-value { min-height: 60px; line-height: 1.8; white-space: pre-wrap; padding: 2px 4px; }
+        .form-row.full .form-value { border-bottom: none; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 12px; background: #fafafa; min-height: 80px; line-height: 1.8; white-space: pre-wrap; }
         .grid-row { display: grid; gap: 10px; }
         .grid-2 { grid-template-columns: 1fr 1fr; }
         .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -607,7 +663,7 @@ export default function DocFormPage() {
         .signature-col { flex: 1; display: flex; align-items: baseline; }
         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #1e293b; font-weight: 500; }
         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 40px; position: relative; margin-left: 6px; }
-        .signature-img { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
+        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
         .date-parts { white-space: nowrap; display: inline-flex; align-items: center; }
         ${extraPrintStyles}
       </style></head><body>
@@ -637,7 +693,7 @@ export default function DocFormPage() {
            <div class="signature-col">
              <span class="signature-label">日期：</span>
              <span class="signature-line">
-               <span style="position:absolute;bottom:2px;left:4px;">
+                <span style="position:absolute;bottom:-18px;left:4px;font-size:13px;">
                  ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
                </span>
              </span>
@@ -914,11 +970,11 @@ export default function DocFormPage() {
                   className="rounded-full object-cover flex-shrink-0"
                   style={{ height: '48px', width: '48px' }}
                 />
-                <div style={{ textAlign: 'center', minWidth: '320px' }}>
-                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '3px', lineHeight: 1.2, textAlign: 'center' }}>
+                <div style={{ textAlign: 'center', width: '380px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '3px', lineHeight: 1.2, textAlign: 'center', width: '100%' }}>
                     {hospitalName}
                   </div>
-                  <div className="text-slate-500" style={{ fontSize: '10.5px', letterSpacing: '1.8px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                  <div className="text-slate-500" style={{ fontSize: '10.5px', letterSpacing: '1.8px', marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif', width: '100%', textAlign: 'center' }}>
                     {hospitalEnName}
                   </div>
                 </div>
@@ -1373,12 +1429,13 @@ function renderFormSections(
       );
     }
     if (field.type === 'exam') {
+      const val = formData[field.key] ? formData[field.key].split('\n').filter(Boolean) : [];
       return (
         <div className="flex-1 w-full">
           <ExamItemSelect
-            value={formData[field.key] || ''}
-            onChange={(item: ExamItem | null) =>
-              updateField(field.key, item ? item.name : '')
+            value={val}
+            onChange={(items: ExamItem[]) =>
+              updateField(field.key, items.map((i) => i.name).join('\n'))
             }
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           />
@@ -1574,9 +1631,9 @@ function renderSurgerySafetyForm(
                   ) : field.type === 'exam' ? (
                     <div className="flex-1 ml-2">
                       <ExamItemSelect
-                        value={formData[field.key] || ''}
-                        onChange={(item: ExamItem | null) =>
-                          updateField(field.key, item ? item.name : '')
+                        value={formData[field.key] ? formData[field.key].split('\n').filter(Boolean) : []}
+                        onChange={(items: ExamItem[]) =>
+                          updateField(field.key, items.map((i) => i.name).join('\n'))
                         }
                         placeholder={field.placeholder || '请选择检查项目'}
                       />
@@ -1726,15 +1783,31 @@ function buildViewDocumentHtml(
     ? getSignatureByName(doctorName, 'doctor')
     : '';
 
+  const viewStyles = `
+    .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 0; padding: 8px 12px; border-left: 3px solid #2563eb; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; background: #f1f5f9; border-radius: 6px 6px 0 0; page-break-after: avoid; break-after: avoid; }
+    .print-section-narcotic { background-color: #fef2f2; }
+    .print-section-psychotropic { background-color: #fdf2f8; }
+    .section-body { padding: 12px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 6px 6px; page-break-inside: avoid; break-inside: avoid; }
+    .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
+    .form-row.full { margin: 8px 0; }
+    .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; }
+    .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 1.5; padding: 0 4px 2px; word-break: break-all; }
+    .form-row.full .form-value { border-bottom: none; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 12px; background: #fafafa; min-height: 80px; line-height: 1.8; white-space: pre-wrap; }
+    .grid-row { display: grid; gap: 10px; }
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+    .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  `;
+
   return `
+    <style>${viewStyles}</style>
     <div style="position:relative;padding:48px 56px;${bodyBorder}box-sizing:border-box;min-height:100%;background:#fff;">
       ${cornerBadge}
       <div style="text-align:center;margin-bottom:16px;">
         <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:4px;">
           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;min-width:320px;">
-            <div style="font-size:22px;font-weight:bold;letter-spacing:3px;line-height:1.2;text-align:center;">${hospitalName}</div>
-            <div style="font-size:10.5px;letter-spacing:1.8px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
+          <div style="text-align:center;width:380px;display:flex;flex-direction:column;align-items:center;">
+            <div style="font-size:22px;font-weight:bold;letter-spacing:3px;line-height:1.2;text-align:center;width:100%;">${hospitalName}</div>
+            <div style="font-size:10.5px;letter-spacing:1.8px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;width:100%;text-align:center;">${hospitalEnName}</div>
           </div>
         </div>
         <div style="font-size:20px;font-weight:bold;margin:14px 0 4px;letter-spacing:2px;text-align:center;color:${titleColor};">${template.name}</div>
@@ -1747,16 +1820,16 @@ function buildViewDocumentHtml(
             <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">医师签名：</span>
             <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
               ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);max-width:100%;max-height:32px;width:auto;height:auto;object-fit:contain;" alt="医师签名" />`
+                ? `<img src="${signatureImgUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:100%;max-height:32px;width:auto;height:auto;object-fit:contain;" alt="医师签名" />`
                 : ''}
             </span>
           </div>
           <div style="flex:1;display:flex;align-items:baseline;">
             <span style="font-size:14px;white-space:nowrap;flex-shrink:0;">日期：</span>
             <span style="flex:1;border-bottom:1px solid #000;display:inline-block;min-height:40px;position:relative;margin-left:6px;">
-              <span style="position:absolute;bottom:4px;left:4px;">
+              <span style="position:absolute;bottom:-18px;left:4px;font-size:13px;">
                 ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
-              </span>
+               </span>
             </span>
           </div>
         </div>
@@ -1787,9 +1860,14 @@ function buildPrintSections(
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
   const sectionTitleStyle = isNarcotic
-    ? 'color:#b91c1c;border-bottom-color:#f87171;background-color:#fee2e2;padding:4px 8px;'
+    ? 'color:#b91c1c;border-left-color:#dc2626;border-top-color:#fecaca;border-right-color:#fecaca;background-color:#fee2e2;border-left-width:3px;'
     : isPsychotropic
-    ? 'color:#be185d;border-bottom-color:#f9a8d4;background-color:#fce7f3;padding:4px 8px;'
+    ? 'color:#be185d;border-left-color:#db2777;border-top-color:#fbcfe8;border-right-color:#fbcfe8;background-color:#fce7f3;border-left-width:3px;'
+    : '';
+  const sectionBodyStyle = isNarcotic
+    ? 'border-color:#fecaca;background-color:#fef2f2;'
+    : isPsychotropic
+    ? 'border-color:#fbcfe8;background-color:#fdf2f8;'
     : '';
   const sectionBodyClass = isNarcotic
     ? 'print-section-narcotic'
@@ -1849,7 +1927,7 @@ function buildPrintSections(
 
       return `
         <div class="section-title ${sectionBodyClass}" style="${sectionTitleStyle}">${section.name}</div>
-        <div class="section-body ${sectionBodyClass}" style="padding: 8px 12px;">
+        <div class="section-body ${sectionBodyClass}" style="${sectionBodyStyle}">
           ${shortRows.join('')}
           ${rows.join('')}
         </div>
