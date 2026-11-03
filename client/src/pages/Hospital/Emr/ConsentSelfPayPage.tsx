@@ -21,6 +21,7 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -53,6 +54,7 @@ interface SelfPayData {
   consentOpinion: 'agree' | 'disagree';
   patientSignature: string;
   patientSigUrl: string;
+  patientRelation: string;
   doctorName: string;
   doctorSigned: boolean;
   signatureDate: string;
@@ -79,6 +81,7 @@ export default function ConsentSelfPayPage() {
     consentOpinion: 'agree',
      patientSignature: '',
      patientSigUrl: '',
+    patientRelation: '本人',
     doctorName: '乐可',
     doctorSigned: false,
     signatureDate: new Date().toLocaleDateString('zh-CN'),
@@ -161,24 +164,63 @@ export default function ConsentSelfPayPage() {
   }, 0);
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '自费知情同意书' }).catch(() => {});
-      }).catch(() => {});
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
     }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '自费知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
-  const handlePrint = () => {
+  const buildPrintHtml = (): string => {
     const itemsHtml = form.items.map((it: SelfPayItem) =>
       `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
     ).join('');
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    const dateParts = form.signatureDate ? form.signatureDate.split('-') : [];
+    const dateText = form.signatureDate
+      ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
+      : '____年__月__日';
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>自费项目知情同意书</title>
@@ -203,6 +245,7 @@ export default function ConsentSelfPayPage() {
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
          .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
         .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
       </style></head><body>
        <div class="print-header">
@@ -237,11 +280,12 @@ export default function ConsentSelfPayPage() {
       <div class="section-title">患者/家属意见</div>
       <div>${form.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
        <div class="signature-block">
-         <div class="signature-col">
+          <div class="signature-col">
            <div class="signature-line-wrap">
               <span class="signature-label">患者/家属签名：</span>
               <span class="signature-line"></span>
            </div>
+           <div class="signature-sub">与患者关系：${form.patientRelation || '_______________'}</div>
          </div>
          <div class="signature-col">
            <div class="signature-line-wrap">
@@ -252,11 +296,22 @@ export default function ConsentSelfPayPage() {
            </div>
          </div>
        </div>
-      <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
+      <div style="text-align:right;margin-top:20px;">日期：${dateText}</div>
       </body></html>
-    `);
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleSave = () => {
@@ -542,6 +597,25 @@ export default function ConsentSelfPayPage() {
                       <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
                       <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
                     </span>
+                    <div className="flex items-center gap-2 flex-wrap mt-2">
+                      <div className="w-28">
+                        <Select value={form.patientRelation} onValueChange={(v) => updateField('patientRelation', v)}>
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder="关系" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[
+                              '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                              '祖父母', '外祖父母', '孙辈', '其他亲属',
+                              '法定代理人', '监护人', '代办人', '其他',
+                            ].map((opt) => (
+                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <span className="text-xs text-slate-600">与患者关系</span>
+                    </div>
                   </div>
                  <div>
                    <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
@@ -558,7 +632,12 @@ export default function ConsentSelfPayPage() {
                  </div>
                </div>
                <div className="text-right text-xs text-slate-500 mt-3">
-                 日期：{form.signatureDate}
+                 <Input
+                   type="date"
+                   value={form.signatureDate}
+                   onChange={(e) => updateField('signatureDate', e.target.value)}
+                   className="inline-block w-40 text-sm"
+                 />
                </div>
              </div>
           </CardContent>

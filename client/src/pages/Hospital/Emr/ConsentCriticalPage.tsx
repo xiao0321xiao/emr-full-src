@@ -56,12 +56,23 @@ interface CriticalData {
   familySignature: string;
   familySigUrl: string;
   familyRelation: string;
+  familySignDate: string;
   contactPhone: string;
   known: string;
   doctorName: string;
   doctorSigned: boolean;
   noticeTime: string;
 }
+
+const splitDate = (dateStr: string) => {
+  if (!dateStr) return { year: '____', month: '__', day: '__' };
+  const parts = dateStr.split('-');
+  return {
+    year: parts[0] || '____',
+    month: parts[1] || '__',
+    day: parts[2] || '__',
+  };
+};
 
 export default function ConsentCriticalPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -81,6 +92,7 @@ export default function ConsentCriticalPage() {
      familySignature: '',
      familySigUrl: '',
     familyRelation: '',
+    familySignDate: '',
     contactPhone: '',
     known: 'yes',
     doctorName: '乐可',
@@ -172,23 +184,9 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
-  const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '病危知情同意书' }).catch(() => {});
-      }).catch(() => {});
-    }
-  };
-
-  const handlePrint = () => {
+  const buildPrintHtml = (): string => {
     const title = form.level === 'critical' ? '病危通知书' : '病重通知书';
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>${title}</title>
@@ -211,6 +209,7 @@ export default function ConsentCriticalPage() {
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
          .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .date-text { position: absolute; bottom: 2px; left: 4px; font-size: 13px; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
@@ -248,6 +247,7 @@ export default function ConsentCriticalPage() {
               <span class="signature-label">家属签名：</span>
               <span class="signature-line"></span>
            </div>
+           <div style="font-size:12px;margin-top:6px;line-height:1.4;">与患者关系：${form.familyRelation || '_______________'}</div>
          </div>
          <div class="signature-col">
            <div class="signature-line-wrap">
@@ -258,11 +258,81 @@ export default function ConsentCriticalPage() {
            </div>
          </div>
        </div>
+       <div class="signature-block" style="margin-top:16px;">
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+             <span class="signature-label">家属签字日期：</span>
+             <span class="signature-line">
+               <span class="date-text">${form.familySignDate ? (() => { const p = splitDate(form.familySignDate); return `${p.year} 年 ${p.month} 月 ${p.day} 日`; })() : '____年__月__日'}</span>
+             </span>
+           </div>
+         </div>
+       </div>
       <div style="text-align:right;margin-top:20px;">通知时间：${form.noticeTime || new Date().toLocaleString('zh-CN')}</div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
-    `);
+    `;
+  };
+
+  const handleExportImage = () => {
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '病危病重通知书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleSave = () => {
@@ -558,17 +628,23 @@ export default function ConsentCriticalPage() {
                        <SelectValue placeholder="请选择关系" />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="本人">本人</SelectItem>
-                       <SelectItem value="配偶">配偶</SelectItem>
-                       <SelectItem value="父亲">父亲</SelectItem>
-                       <SelectItem value="母亲">母亲</SelectItem>
-                       <SelectItem value="儿子">儿子</SelectItem>
-                       <SelectItem value="女儿">女儿</SelectItem>
-                       <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
-                       <SelectItem value="法定监护人">法定监护人</SelectItem>
-                       <SelectItem value="其他">其他</SelectItem>
+                       {[
+                         '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                         '祖父母', '外祖父母', '孙辈', '其他亲属',
+                         '法定代理人', '监护人', '代办人', '其他',
+                       ].map((opt) => (
+                         <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                       ))}
                      </SelectContent>
                    </Select>
+                 </div>
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">签字日期</label>
+                   <Input
+                     type="date"
+                     value={form.familySignDate}
+                     onChange={(e) => updateField('familySignDate', e.target.value)}
+                   />
                  </div>
                  <div>
                    <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
