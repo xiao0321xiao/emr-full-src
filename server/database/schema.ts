@@ -1180,6 +1180,8 @@ export const clinicRecords = pgTable("clinic_records", {
    * @type { name: string, category: string, details?: string }[]
    */
   auxiliaryExamSpecialtyExams: jsonb("auxiliary_exam_specialty_exams").default('[]'),
+  qcStatus: varchar("qc_status", { length: 20 }).notNull().default('pending'),
+  qcComment: text("qc_comment"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1194,6 +1196,7 @@ export const clinicRecords = pgTable("clinic_records", {
   // Complex index: CREATE INDEX idx_clinic_records_user_id ON clinic_records USING btree (((user_id).user_id)),
   index("idx_clinic_records_record_no").on(table.recordNo),
   index("idx_clinic_records_created_at").on(table.createdAt),
+  index("idx_clinic_records_qc_status").on(table.qcStatus),
 ]);
 
 export const passwordResetCodes = pgTable("password_reset_codes", {

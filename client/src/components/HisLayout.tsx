@@ -226,6 +226,8 @@ const menuItems: MenuItem[] = [
       { key: 'emr-prescription', label: '处方管理', path: '/hospital/emr/orders/prescription' },
       { key: 'emr-consent-surgery', label: '手术知情同意书', path: '/hospital/emr/consent/surgery' },
       { key: 'emr-consent-anesthesia', label: '麻醉知情同意书', path: '/hospital/emr/consent/anesthesia' },
+      { key: 'emr-qc', label: '病历质控管理', path: '/his/qc/clinic-records' },
+      { key: 'emr-documents', label: '文书记录', path: '/his/documents' },
     ],
   },
   // 七、住院

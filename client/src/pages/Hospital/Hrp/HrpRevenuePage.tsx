@@ -21,18 +21,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_REVENUE = [
-  { id: 'R001', category: '门诊收入', dept: '心血管内科', amount: 256000, count: 1280, date: '2024-01-22', type: 'medical', ratio: '18.5%' },
-  { id: 'R002', category: '住院收入', dept: '外科', amount: 485000, count: 156, date: '2024-01-22', type: 'medical', ratio: '35.0%' },
-  { id: 'R003', category: '检查检验', dept: '检验科', amount: 128000, count: 980, date: '2024-01-22', type: 'exam', ratio: '9.2%' },
-  { id: 'R004', category: '药品收入', dept: '药剂科', amount: 195000, count: 2350, date: '2024-01-22', type: 'drug', ratio: '14.1%' },
-  { id: 'R005', category: '手术收入', dept: '手术室', amount: 180000, count: 65, date: '2024-01-22', type: 'medical', ratio: '13.0%' },
-  { id: 'R006', category: '门诊收入', dept: '儿科', amount: 98000, count: 520, date: '2024-01-22', type: 'medical', ratio: '7.1%' },
-  { id: 'R007', category: '住院收入', dept: 'ICU', amount: 156000, count: 8, date: '2024-01-22', type: 'medical', ratio: '11.3%' },
-  { id: 'R008', category: '检查检验', dept: '影像科', amount: 142000, count: 450, date: '2024-01-22', type: 'exam', ratio: '10.2%' },
-  { id: 'R009', category: '其他收入', dept: '行政后勤', amount: 35000, count: 120, date: '2024-01-22', type: 'other', ratio: '2.5%' },
-  { id: 'R010', category: '门诊收入', dept: '精神科', amount: 89000, count: 380, date: '2024-01-22', type: 'medical', ratio: '6.4%' },
-];
+const MOCK_REVENUE = [];
 
 export default function HrpRevenuePage() {
   const [search, setSearch] = useState('');

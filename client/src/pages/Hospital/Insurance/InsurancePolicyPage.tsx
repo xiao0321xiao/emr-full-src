@@ -31,18 +31,16 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_POLICIES = [
-  { id: 'POL001', name: '2024年职工医保门诊统筹政策', type: '门诊政策', insuranceType: '职工医保', effectDate: '2024-01-01', status: 'active', issuer: '市医保局', version: 'V2.0' },
-  { id: 'POL002', name: '城乡居民医保住院报销政策', type: '住院政策', insuranceType: '居民医保', effectDate: '2024-01-01', status: 'active', issuer: '市医保局', version: 'V1.5' },
-  { id: 'POL003', name: '大病保险报销比例调整', type: '大病保险', insuranceType: '职工医保', effectDate: '2024-01-01', status: 'active', issuer: '省医保局', version: 'V1.0' },
-  { id: 'POL004', name: '门诊慢特病病种目录更新', type: '门诊政策', insuranceType: '职工医保', effectDate: '2023-10-01', status: 'active', issuer: '市医保局', version: 'V3.0' },
-  { id: 'POL005', name: '异地就医直接结算政策', type: '异地就医', insuranceType: '通用', effectDate: '2023-07-01', status: 'active', issuer: '国家医保局', version: 'V2.1' },
-  { id: 'POL006', name: 'DRG付费方式改革政策', type: '支付方式', insuranceType: '职工医保', effectDate: '2024-01-01', status: 'active', issuer: '市医保局', version: 'V1.2' },
-  { id: 'POL007', name: '医保药品目录2023版', type: '药品目录', insuranceType: '通用', effectDate: '2023-03-01', status: 'active', issuer: '国家医保局', version: '2023版' },
-  { id: 'POL008', name: '生育医疗费用报销政策', type: '生育保险', insuranceType: '职工医保', effectDate: '2023-05-01', status: 'active', issuer: '市医保局', version: 'V1.0' },
-  { id: 'POL009', name: '2022版医疗服务价格政策', type: '价格政策', insuranceType: '通用', effectDate: '2022-06-01', status: 'expired', issuer: '市医保局', version: '2022版' },
-  { id: 'POL010', name: '医保电子凭证使用规范', type: '便民服务', insuranceType: '通用', effectDate: '2023-01-01', status: 'active', issuer: '国家医保局', version: 'V1.1' },
-];
+const MOCK_POLICIES: Array<{
+  id: string;
+  name: string;
+  type: string;
+  insuranceType: string;
+  effectDate: string;
+  status: string;
+  issuer: string;
+  version: string;
+}> = [];
 
 export default function InsurancePolicyPage() {
   const [search, setSearch] = useState('');

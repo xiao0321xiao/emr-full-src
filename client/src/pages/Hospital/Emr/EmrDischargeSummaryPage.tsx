@@ -26,62 +26,6 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
-const MOCK_DISCHARGE_SUMMARY = `患者李仁杰，男，58岁，因"反复胸痛3年，加重3天"于2024年01月10日入院，于2024年01月20日出院，住院10天。
-
-【入院诊断】
-1. 冠心病 不稳定型心绞痛
-2. 高血压病3级（很高危组）
-3. 2型糖尿病
-4. 高脂血症
-
-【出院诊断】
-1. 冠心病 三支病变 PCI术后
-   - 前降支近段狭窄90%（已植入支架1枚）
-   - 回旋支中段狭窄75%（药物治疗）
-   - 右冠状动脉中远段狭窄80%（药物治疗）
-2. 高血压病3级（很高危组）
-3. 2型糖尿病
-4. 高脂血症
-
-【入院情况】
-患者3年前劳累后出现心前区压榨样疼痛，休息后可缓解，诊断为"冠心病 心绞痛"。3天前劳累后胸痛加重，持续时间延长，含服硝酸甘油可缓解。入院查体：BP 155/95mmHg，心率78次/分，律齐，心尖部可闻及2/6级收缩期吹风样杂音。心电图示V4-V6导联ST段压低0.1mV，T波倒置。心肌酶轻度升高。
-
-【诊疗经过】
-入院后完善相关检查，予抗血小板、调脂、扩冠、降压、降糖等治疗。2024年01月16日行冠脉造影+PCI术，于前降支近段植入药物洗脱支架1枚，手术顺利，术后恢复良好。术后继续双抗治疗，监测生命体征平稳，无胸痛发作。住院期间调整降压、降糖方案，血压、血糖控制达标。
-
-患者目前一般情况良好，无胸痛、胸闷，无呼吸困难。查体：BP 130/80mmHg，心率68次/分，律齐，各瓣膜听诊区未闻及病理性杂音。双肺呼吸音清。腹软，无压痛。双下肢无水肿。
-
-【出院情况】
-患者一般情况良好，症状缓解，病情稳定。
-BP 130/80mmHg，HR 68次/分。
-心电图：窦性心律，ST-T改变较前减轻。
-心肌酶谱正常。
-
-【出院医嘱】
-1. 出院用药：
-   - 阿司匹林肠溶片 100mg qd 长期服用
-   - 替格瑞洛片 90mg bid 服用12个月
-   - 阿托伐他汀钙片 40mg qn 长期服用
-   - 单硝酸异山梨酯缓释片 60mg qd
-   - 硝苯地平控释片 30mg qd
-   - 贝那普利片 10mg qd
-   - 二甲双胍缓释片 0.5g bid
-   - 格列美脲片 2mg qd
-
-2. 饮食：低盐低脂糖尿病饮食，戒烟限酒。
-
-3. 运动：适当运动，避免剧烈活动及情绪激动。
-
-4. 注意事项：
-   - 定期监测血压、血糖；
-   - 观察有无胸痛发作，如有不适及时就诊；
-   - 注意有无出血倾向（牙龈出血、黑便等）；
-   - 术后1个月、3个月、6个月、12个月门诊复查；
-   - 1年后复查冠脉造影。
-
-5. 复诊时间：2024年02月20日 心内科门诊。
-`;
-
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "Nailong First People's Hospital";
 
@@ -282,9 +226,9 @@ export default function EmrDischargeSummaryPage() {
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：2024-01-10</span>
-                  <span><LogOut className="w-3 h-3 inline mr-1" />出院：2024-01-20</span>
-                  <span>住院天数：10天</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
+                  <span><LogOut className="w-3 h-3 inline mr-1" />出院：-</span>
+                  <span>住院天数：-天</span>
                 </div>
               </div>
             </div>
@@ -392,7 +336,7 @@ export default function EmrDischargeSummaryPage() {
                     toast.info('已撤销签名');
                   }}
                 />
-                <div className="text-sm text-slate-600 mt-2">2024-01-20 10:00</div>
+                <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
               </div>
             </div>
           </div>

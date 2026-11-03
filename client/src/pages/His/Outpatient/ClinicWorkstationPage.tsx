@@ -106,7 +106,16 @@ import {
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { createClinicRecord, updateClinicRecord } from '@client/src/api/his/clinic-records';
+import {
+  saveRegistrationAsClinicDraft,
+  saveHisOutpatientAsClinicRecord,
+  deleteRecord as deleteClinicRecord,
+  updateRecordId,
+  getRecordById,
+} from '@client/src/data/clinic';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 // 蓝色圆形奶龙院徽
@@ -123,12 +132,24 @@ interface Patient {
   name: string;
   gender: '男' | '女';
   age: number;
+  birthDate?: string;
   department: string;
   status: '待诊' | '接诊中' | '已完成';
   regNo: string;
   visitNo: string;
   phone?: string;
   diagnosis?: string;
+  address?: string;
+  idCard?: string;
+  occupation?: string;
+  maritalStatus?: string;
+  contactPerson?: string;
+  ward?: string;
+  bedNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
+  /** 对应 LEKE clinic_records 中的草稿病历ID，接诊完成后可直接更新 */
+  clinicRecordId?: string;
 }
 
 const defaultPatients: Patient[] = [
@@ -673,6 +694,7 @@ export default function ClinicWorkstationPage() {
   const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
   const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
+  const [addPatientSubmitting, setAddPatientSubmitting] = useState(false);
 
   // 患者搜索（HIS 患者库异步搜索）
   const [patientSearchResults, setPatientSearchResults] = useState<import('@client/src/data/patients').Patient[]>([]);
@@ -968,6 +990,27 @@ export default function ClinicWorkstationPage() {
   const [scaleSearchText, setScaleSearchText] = useState('');
   const [scaleCategoryFilter, setScaleCategoryFilter] = useState<string>('all');
 
+  // 心理测评结果 + 报告查看
+  const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [assessmentReportOpen, setAssessmentReportOpen] = useState(false);
+  const [assessmentReportLoading, setAssessmentReportLoading] = useState(false);
+  const [hisAssessmentSyncStatus, setHisAssessmentSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'failed'>('idle');
+
+  // 患者信息编辑
+  const [editingPatientInfo, setEditingPatientInfo] = useState(false);
+  const [patientEditForm, setPatientEditForm] = useState({
+    name: '',
+    gender: '男' as '男' | '女' | '未知',
+    age: 0,
+    birthDate: '',
+    phone: '',
+    address: '',
+    occupation: '',
+    idCard: '',
+    contactPerson: '',
+    maritalStatus: '',
+  });
+
   // 检查结果录入弹窗
   const [examResultListOpen, setExamResultListOpen] = useState(false);
   const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
@@ -1256,6 +1299,17 @@ export default function ClinicWorkstationPage() {
       // ignore
     }
 
+    // 同步写入 LEKE clinic_records，确保 HIS 本地保存的病历在 LEKE 门诊列表可见
+    // 仅对非后端 UUID 记录做同步：后端记录已通过 API 在 LEKE 列表显示，避免重复
+    if (!UUID_REGEX.test(record.id)) {
+      try {
+        const clinicId = selectedPatient.clinicRecordId;
+        saveHisOutpatientAsClinicRecord(record, clinicId);
+      } catch (e) {
+        logger.error('同步病历到 LEKE 存储失败', e);
+      }
+    }
+
     // 保存成功后：更新快照、清除脏状态、记录编辑ID
     formSnapshotRef.current = {
       chiefComplaint,
@@ -1389,6 +1443,96 @@ export default function ClinicWorkstationPage() {
     }
     setGeneratedScaleTasks(tasks);
     toast.success(`已生成 ${tasks.length} 个量表任务`);
+  };
+
+  // ========== 心理测评：获取测评结果 ==========
+  const fetchAssessmentResults = useCallback(async (clinicRecordId: string) => {
+    if (!clinicRecordId) return;
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_REGEX.test(clinicRecordId)) return;
+    setAssessmentReportLoading(true);
+    try {
+      const results = await getAssessmentsByClinicRecordId(clinicRecordId);
+      setAssessmentResults(results || []);
+      if (results && results.length > 0) {
+        setHisAssessmentSyncStatus('synced');
+      }
+    } catch (err: unknown) {
+      logger.warn('获取心理测评结果失败', err);
+      setAssessmentResults([]);
+    } finally {
+      setAssessmentReportLoading(false);
+    }
+  }, []);
+
+  // 打开测评报告查看
+  const handleViewAssessmentReport = () => {
+    if (!editingRecordId || editingRecordId.startsWith('record_')) {
+      // 本地草稿，暂无后端测评结果
+      setAssessmentResults([]);
+      setAssessmentReportOpen(true);
+      return;
+    }
+    fetchAssessmentResults(editingRecordId);
+    setAssessmentReportOpen(true);
+  };
+
+  // ========== 患者信息编辑 ==========
+  const startEditPatientInfo = () => {
+    if (!selectedPatient) return;
+    setPatientEditForm({
+      name: selectedPatient.name,
+      gender: (selectedPatient.gender as '男' | '女' | '未知') || '未知',
+      age: selectedPatient.age || 0,
+      birthDate: '',
+      phone: selectedPatient.phone || '',
+      address: (selectedPatient as unknown as { address?: string }).address || '',
+      occupation: (selectedPatient as unknown as { occupation?: string }).occupation || '',
+      idCard: (selectedPatient as unknown as { idCard?: string }).idCard || '',
+      contactPerson: (selectedPatient as unknown as { contactPerson?: string }).contactPerson || '',
+      maritalStatus: (selectedPatient as unknown as { maritalStatus?: string }).maritalStatus || '',
+    });
+    setEditingPatientInfo(true);
+  };
+
+  const handleSavePatientInfo = () => {
+    if (!selectedPatient) return;
+    // 更新当前 selectedPatient（patients 队列中的对象）
+    const updated = {
+      ...selectedPatient,
+      name: patientEditForm.name,
+      gender: patientEditForm.gender as '男' | '女',
+      age: patientEditForm.age,
+      phone: patientEditForm.phone,
+    };
+    // 将扩展字段挂到对象上（TypeScript 宽松处理）
+    (updated as unknown as Record<string, unknown>).address = patientEditForm.address;
+    (updated as unknown as Record<string, unknown>).occupation = patientEditForm.occupation;
+    (updated as unknown as Record<string, unknown>).idCard = patientEditForm.idCard;
+    (updated as unknown as Record<string, unknown>).contactPerson = patientEditForm.contactPerson;
+    (updated as unknown as Record<string, unknown>).maritalStatus = patientEditForm.maritalStatus;
+    // 更新 patients 列表
+    setPatients((prev) => prev.map((p) => (p.id === selectedPatient.id ? updated : p)));
+    setSelectedPatient(updated);
+    setEditingPatientInfo(false);
+    toast.success('患者信息已更新');
+  };
+
+  // 年龄与出生日期联动：出生日期变化时自动计算年龄
+  const handleBirthDateChange = (birthDateStr: string) => {
+    setPatientEditForm((prev) => ({ ...prev, birthDate: birthDateStr }));
+    if (birthDateStr) {
+      const birth = new Date(birthDateStr);
+      const today = new Date();
+      let age = today.getFullYear() - birth.getFullYear();
+      const m = today.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+        age -= 1;
+      }
+      if (age >= 0) {
+        setPatientEditForm((prev) => ({ ...prev, age }));
+      }
+    }
   };
 
   const openAdmissionDialog = (patient: Patient) => {
@@ -1532,13 +1676,24 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 加号：手动添加患者到候诊队列 ==========
-  const handleAddPatient = () => {
+  const handleAddPatient = async () => {
+    if (addPatientSubmitting) return;
     if (!addPatient) {
       toast.error('请选择患者');
       return;
     }
+    setAddPatientSubmitting(true);
+    try {
     const dept = addPatientDept || currentDept;
-    // 计算该科室今日序号
+    if (!dept) {
+      toast.error('请选择就诊科室');
+      return;
+    }
+    // 性别校验
+    const gender = (addPatient.gender as '男' | '女') || '男';
+    // 年龄校验
+    const age = Number(addPatient.age) || 0;
+    // 计算该科室今日序号（基于当前候诊队列，避免与已有患者重复）
     const deptPatients = patients.filter((p) => p.department === dept);
     const visitNo = String(deptPatients.length + 1).padStart(3, '0');
     const newId = `pt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1546,8 +1701,8 @@ export default function ClinicWorkstationPage() {
     const newPt: Patient = {
       id: newId,
       name: addPatient.name,
-      gender: (addPatient.gender as '男' | '女') || '男',
-      age: Number(addPatient.age) || 0,
+      gender,
+      age,
       department: dept,
       status: '待诊',
       regNo: `MZ${dateStr}${visitNo}`,
@@ -1560,19 +1715,165 @@ export default function ClinicWorkstationPage() {
     }
     (newPt as any).regType = addRegType;
     (newPt as any).doctor = addPatientDoctor || currentDoctorName;
-    setPatients((prev) => [...prev, newPt]);
-    // 同步更新患者基础库中的性别、年龄、电话、诊断信息
+
+    // ===== 第一步：同步患者信息到后端 his_patients 表 =====
+    // 判断患者是否已在后端存在：UUID 格式认为是后端已有 ID，其余视为本地临时 ID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const isBackendPatient = uuidRegex.test(addPatient.id);
+    let patientSynced = false;
+
     try {
-      updatePatientInStore(addPatient.id, {
-        gender: (addPatient.gender as '男' | '女' | '其他') || '男',
-        age: addPatient.age ?? 0,
-        phone: addPatientPhone,
-        diagnosis: addPatientDiagnosis.trim(),
-        department: dept,
-      });
-    } catch {
-      // ignore
+      if (isBackendPatient) {
+        // 已有后端患者：更新信息
+        await hisApi.updatePatient(addPatient.id, {
+          gender: (addPatient.gender as '男' | '女' | '其他') || '男',
+          age: String(age),
+          phone: addPatientPhone || '',
+          diagnosis: addPatientDiagnosis.trim(),
+          department: dept,
+        });
+        patientSynced = true;
+      } else {
+        // 新患者：创建到后端 his_patients
+        await hisApi.createPatient({
+          name: addPatient.name,
+          gender: (addPatient.gender as '男' | '女' | '其他') || '男',
+          age: String(age),
+          phone: addPatientPhone || '',
+          diagnosis: addPatientDiagnosis.trim(),
+          department: dept,
+          patientType: 'outpatient',
+        });
+        patientSynced = true;
+      }
+    } catch (patientErr: unknown) {
+      logger.warn('加号时患者信息同步到后端失败', patientErr);
+      // 患者同步失败不阻塞加号流程，继续使用本地 ID + localStorage 降级
     }
+
+    // ===== 第二步：创建草稿病历（本地 localStorage 立即可见）=====
+    let draftCreated = false;
+    let serverCreated = false;
+    try {
+      const draft = saveRegistrationAsClinicDraft({
+        patientName: addPatient.name,
+        gender,
+        age,
+        phone: addPatientPhone,
+        department: dept,
+        chiefComplaint: addPatientDiagnosis.trim() || '',
+        diagnosis: addPatientDiagnosis.trim(),
+        doctorName: addPatientDoctor || currentDoctorName,
+      });
+      newPt.clinicRecordId = draft.id;
+      draftCreated = true;
+
+      // ===== 第三步：同步门诊病历到后端（LEKE 门诊列表真实数据源）=====
+      try {
+        // 从诊断字符串构造 diagnoses 数组（与 saveRegistrationAsClinicDraft 内部逻辑一致）
+        const diagnosisStr = addPatientDiagnosis.trim();
+        const diagnoses: Array<{ diseaseKey: string; displayName: string }> = diagnosisStr
+          ? diagnosisStr.split(/[、,，\n]+/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .map((name) => ({ diseaseKey: name, displayName: name }))
+          : [];
+
+        const serverResult = await createClinicRecord({
+          recordNo: draft.recordNo,
+          patientName: addPatient.name,
+          gender,
+          age: String(age),
+          phone: addPatientPhone || '',
+          department: dept,
+          departments: [dept],
+          visitDate: new Date().toISOString().slice(0, 10),
+          chiefComplaint: addPatientDiagnosis.trim() || '',
+          presentIllness: '',
+          pastHistory: '',
+          personalHistory: '',
+          familyHistory: '',
+          physicalExam: {
+            consciousness: [],
+            orientation: [],
+            perception: [],
+            thinking: [],
+            emotion: [],
+            cognition: [],
+            behavior: [],
+            general: '',
+            notes: '',
+          },
+          auxiliaryExam: '',
+          diagnoses,
+          treatmentPlan: [],
+          nonDrugTreatment: '',
+          healthEducation: '',
+          prescriptions: [],
+          doctorName: addPatientDoctor || currentDoctorName,
+        });
+        // 用后端返回的真实 UUID 替换本地草稿 ID
+        newPt.clinicRecordId = serverResult.id;
+        serverCreated = true;
+
+        // 更新 localStorage 中的草稿 ID，保持与后端一致（避免重复）
+        const existing = getRecordById(draft.id);
+        if (existing) {
+          updateRecordId(draft.id, serverResult.id);
+        }
+      } catch (apiErr: unknown) {
+        logger.error('加号病历同步到后端失败', apiErr);
+        // 后端失败不阻塞流程，localStorage 已保存的草稿仍可用
+        // 仅当患者同步成功但病历同步失败时提示，避免双重报错
+        if (patientSynced) {
+          toast.error('病历同步到服务器失败，已保存为本地草稿');
+        }
+      }
+    } catch (e: unknown) {
+      logger.error('加号时创建草稿病历失败', e);
+      toast.error('草稿病历创建失败，请检查控制台日志');
+      // 继续添加到候诊队列，不阻塞加号流程
+    }
+
+    // 1. 更新内存中的候诊队列（会触发 useEffect 同步到 localStorage）
+    setPatients((prev) => [...prev, newPt]);
+
+    // 2. 显式写入 localStorage 作为双保险（避免 useEffect 异步延迟或异常）
+    try {
+      const currentQueue = JSON.parse(localStorage.getItem(QUEUE_STORAGE_KEY) || '[]');
+      if (Array.isArray(currentQueue)) {
+        currentQueue.push(newPt);
+        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(currentQueue));
+      }
+    } catch (e: unknown) {
+      logger.error('加号时写入 localStorage 失败', e);
+    }
+
+    // 3. 同步更新患者基础库中的性别、年龄、电话、诊断信息
+    //    - 已有后端患者（UUID）：第一步已调用 hisApi.updatePatient 同步到后端
+    //    - 新患者：第一步已调用 hisApi.createPatient 写入后端（patientSynced 标志）
+    //    本地 store 会通过 patientStore 的 fetchPatients 自动刷新，无需手动插入
+    try {
+      if (!isBackendPatient) {
+        // 本地临时 ID 的新患者：乐观更新本地 store 中的患者信息
+        // （后端同步已在第一步完成，此处仅保持本地数据与表单填写一致）
+        updatePatientInStore(addPatient.id, {
+          gender: (addPatient.gender as '男' | '女' | '其他') || '男',
+          age,
+          phone: addPatientPhone,
+          diagnosis: addPatientDiagnosis.trim(),
+          department: dept,
+        });
+      }
+    } catch (e: unknown) {
+      logger.warn('更新患者基础库信息失败', e);
+    }
+
+    // 4. 加号科室与当前科室不同时自动切换，确保新加患者立即可见于候诊队列
+    if (dept !== currentDept) {
+      handleDeptChange(dept);
+    }
+
     setAddPatientOpen(false);
     setAddPatient(null);
     setAddPatientDiagnosis('');
@@ -1580,7 +1881,19 @@ export default function ClinicWorkstationPage() {
     setAddRegType('普通');
     setAddPatientDept('');
     setAddPatientDoctor('');
-    toast(`已添加患者：${addPatient.name} 到候诊队列`);
+    const syncStatus = serverCreated
+      ? '（病历已同步到服务器）'
+      : patientSynced
+        ? '（患者已同步到服务器）'
+        : draftCreated
+          ? '（已创建本地草稿病历）'
+          : '';
+    toast.success(
+      `已添加患者：${addPatient.name} 到${dept}候诊队列${syncStatus}`
+    );
+    } finally {
+      setAddPatientSubmitting(false);
+    }
   };
 
   // ========== 打开接诊弹窗 ==========
@@ -1637,6 +1950,13 @@ export default function ClinicWorkstationPage() {
     // 重置编辑状态
     setEditingRecordId(null);
     setIsFormDirty(false);
+    // 重置心理测评状态
+    setGeneratedScaleTasks([]);
+    setSelectedScaleKeys([]);
+    setAssessmentResults([]);
+    setHisAssessmentSyncStatus('idle');
+    // 重置患者信息编辑状态
+    setEditingPatientInfo(false);
     // 设置初始快照（空白表单）
     formSnapshotRef.current = {
       chiefComplaint: '',
@@ -1650,25 +1970,482 @@ export default function ClinicWorkstationPage() {
     setConsultOpen(true);
   };
 
-  // ========== 导出图片 ==========
+  // ========== 导出图片：使用干净的打印HTML ==========
   const handleExportImage = async () => {
-    const node = document.getElementById('print-content');
-    if (!node) {
-      toast.error('未找到病历内容，无法导出');
+    if (!selectedPatient) {
+      toast.error('未选择患者，无法导出');
       return;
     }
     setExporting(true);
 
     try {
-      await exportA4PagedImages(node, { fileName: '门诊病历' });
-      toast.success('图片已导出');
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-9999px';
+      iframe.style.top = '0';
+      iframe.style.width = '794px';
+      iframe.style.height = '1123px';
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-1';
+      document.body.appendChild(iframe);
+      try {
+        const doc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (!doc) throw new Error('无法创建打印文档');
+        doc.open();
+        doc.write(buildPrintHtml());
+        doc.close();
+        await new Promise<void>((resolve) => {
+          iframe.onload = () => resolve();
+          setTimeout(() => resolve(), 1500);
+        });
+        const body = doc.body;
+        await exportA4PagedImages(body, { fileName: '门诊病历' });
+        toast.success('图片已导出');
+      } finally {
+        document.body.removeChild(iframe);
+      }
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       toast.error('导出图片失败，请稍后重试或使用打印功能保存');
     } finally {
       setExporting(false);
     }
-  };;
+  };
+
+  // ========== 打印病历：打开独立打印窗口，使用干净的A4版式 ==========
+  const handlePrintRecord = () => {
+    if (!selectedPatient) return;
+
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      logger.warn('打印窗口被浏览器拦截');
+      toast.error('打印窗口被浏览器拦截，请允许弹出窗口');
+      return;
+    }
+
+    const printHtml = buildPrintHtml();
+    printWin.document.open();
+    printWin.document.write(printHtml);
+    printWin.document.close();
+
+    printWin.onload = () => {
+      setTimeout(() => {
+        try {
+          printWin.focus();
+          printWin.print();
+        } catch (e) {
+          logger.warn('打印窗口打印失败', e);
+        }
+      }, 500);
+    };
+  };
+
+  // ========== 导出空白模板 ==========
+  const handleExportTemplate = () => {
+    const exportContainer = document.createElement('div');
+    exportContainer.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 794px;
+      font-family: "SimSun", "宋体", "STSong", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #000;
+      background: #fff;
+      padding: 40px;
+      box-sizing: border-box;
+    `;
+
+    // 空白模板 HTML：表头 + 标题 + 各字段横线 + 签名区
+    const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
+    const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
+    exportContainer.innerHTML = `
+      <div style="text-align: center; margin-bottom: 20px;">
+        <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国第一人民医院</div>
+        <div style="font-size: 11px; color: #333; margin-top: 2px;">The First People's Hospital of Nailongguo</div>
+        <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
+        <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
+      </div>
+      <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
+        <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
+        <div>性别：<span style="${lineStyle} width: 50px;">&nbsp;</span></div>
+        <div>年龄：<span style="${lineStyle} width: 50px;">&nbsp;</span> 岁</div>
+        <div>就诊号：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
+        <div>手机号：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+        <div>就诊科室：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+        <div colspan="2" style="grid-column: span 2;">就诊日期：<span style="${lineStyle} width: 120px;">&nbsp;</span></div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">主&nbsp;&nbsp;&nbsp;&nbsp;诉：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">现 病 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">既 往 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">个 人 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">家 族 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">体格检查：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">辅助检查：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">门诊诊断：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">诊疗意见：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top: 60px; display: flex; justify-content: flex-end; gap: 60px; font-size: 14px;">
+        <div>医师签名：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+      </div>
+      <div style="margin-top: 8px; display: flex; justify-content: flex-end; font-size: 12px; color: #333;">
+        日期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
+      </div>
+    `;
+
+    document.body.appendChild(exportContainer);
+    setExporting(true);
+    import('@client/src/utils/export-a4-image')
+      .then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(exportContainer, {
+          fileName: '门诊病历-空白模板',
+        })
+          .catch(() => {})
+          .finally(() => {
+            document.body.removeChild(exportContainer);
+            setExporting(false);
+          });
+      })
+      .catch(() => {
+        document.body.removeChild(exportContainer);
+        setExporting(false);
+      });
+  };
+
+  // 构建A4门诊病历打印HTML
+  const buildPrintHtml = (): string => {
+    if (!selectedPatient) return '';
+
+    const patientName = selectedPatient.name;
+    const patientGender = selectedPatient.gender || '-';
+    const patientAge = displayAge(selectedPatient.age);
+    const patientDept = currentDept || '-';
+    const patientVisitNo = selectedPatient.visitNo || '-';
+    const visitDate = new Date().toLocaleDateString('zh-CN', {
+      year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+
+    // 既往史文本
+    const pastHistoryParts: string[] = [];
+    if (pastDisease) pastHistoryParts.push(`既往病史：${pastDisease}`);
+    if (pastSurgery) pastHistoryParts.push(`手术史：${pastSurgery}`);
+    if (pastTransfusion) pastHistoryParts.push(`输血史：${pastTransfusion}`);
+    if (pastAllergy) pastHistoryParts.push(`过敏史：${pastAllergy}`);
+    const pastHistoryText = pastHistoryParts.join('；') || '';
+
+    // 体格检查文本
+    const peParts: string[] = [];
+    if (peGeneral) peParts.push(`一般状况：${peGeneral}`);
+    if (peHead) peParts.push(`头颈部：${peHead}`);
+    if (peNeck && !peHead) peParts.push(`颈部：${peNeck}`);
+    if (peChest) peParts.push(`胸部：${peChest}`);
+    if (peAbdomen) peParts.push(`腹部：${peAbdomen}`);
+    if (peExtremities) peParts.push(`四肢脊柱：${peExtremities}`);
+    if (peNervous) peParts.push(`神经系统：${peNervous}`);
+    const physicalExamText = peParts.join('\n') || '';
+
+    // 辅助检查
+    const auxItems = auxChecks.filter((c) => c.checked);
+    const auxLines = auxItems.length > 0
+      ? auxItems
+          .map((c) =>
+            c.result
+              ? `${c.name}：${c.result}${c.unit || ''}`
+              : `【待查】${c.name}`
+          )
+          .join('\n')
+      : '';
+
+    // 诊断
+    const diagnosisLines = consultDiagnosis
+      .split('\n')
+      .filter((l) => l.trim());
+
+    // 诊疗意见
+    const treatItems: string[] = [];
+    if (treatmentOpinion) treatItems.push(treatmentOpinion);
+    if (treatDrug) treatItems.push(`药物治疗：${treatDrug}`);
+    if (treatSurgery) treatItems.push(`手术治疗：${treatSurgery}`);
+    if (treatPsychology) treatItems.push(`心理治疗：${treatPsychology}`);
+    if (treatRehab) treatItems.push(`康复治疗：${treatRehab}`);
+    if (treatOther) treatItems.push(`其他治疗：${treatOther}`);
+
+    // 签名医生
+    const signedDocs = signDoctors.filter((d) => d.signed);
+    const today = new Date().toLocaleDateString('zh-CN');
+
+    const escapeHtml = (text: string): string => {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    };
+
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const stampUrl = new URL(hospitalStampImg, window.location.href).href;
+
+    const diagnosisHtml = diagnosisLines.length > 0
+      ? `<ol style="margin:0;padding-left:2em;list-style:none;counter-reset:diag;">
+          ${diagnosisLines.map((line) => {
+            const clean = line.replace(/^\d+\.\s*/, '').trim();
+            return `<li style="display:flex;align-items:flex-start;gap:0.3em;padding:0.5px 0;page-break-inside:avoid;counter-increment:diag;">
+              <span style="flex-shrink:0;min-width:1.5em;"></span>
+              <span style="flex:1;word-break:break-all;">${escapeHtml(clean)}</span>
+            </li>`;
+          }).join('')}
+         </ol>`
+      : '<div style="text-indent:2em;">—</div>';
+
+    const prescriptionHtml = prescriptions.length > 0
+      ? `<div style="margin-top:2mm;page-break-inside:auto;">
+          <div style="font-family:Georgia,serif;font-weight:bold;font-size:12pt;margin-bottom:1mm;">Rx</div>
+          <table style="width:100%;border-collapse:collapse;border:1px solid #2d3748;font-size:10pt;">
+            <thead>
+              <tr style="display:table-header-group;">
+                <th style="border:1px solid #2d3748;padding:1mm 2mm;text-align:left;background:#f7fafc;font-weight:bold;">药品名称</th>
+                <th style="border:1px solid #2d3748;padding:1mm 2mm;text-align:left;background:#f7fafc;font-weight:bold;">规格</th>
+                <th style="border:1px solid #2d3748;padding:1mm 2mm;text-align:left;background:#f7fafc;font-weight:bold;">数量</th>
+                <th style="border:1px solid #2d3748;padding:1mm 2mm;text-align:left;background:#f7fafc;font-weight:bold;">用法用量</th>
+                <th style="border:1px solid #2d3748;padding:1mm 2mm;text-align:left;background:#f7fafc;font-weight:bold;">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${prescriptions.map((p) => `
+                <tr style="page-break-inside:avoid;">
+                  <td style="border:1px solid #2d3748;padding:1mm 2mm;font-weight:bold;">${escapeHtml(p.genericName || p.brandName || p.drugId)}</td>
+                  <td style="border:1px solid #2d3748;padding:1mm 2mm;">${escapeHtml(p.spec || p.dosageForm || '-')}</td>
+                  <td style="border:1px solid #2d3748;padding:1mm 2mm;">${escapeHtml(String(p.quantity || ''))}${escapeHtml(p.unit || '')}</td>
+                  <td style="border:1px solid #2d3748;padding:1mm 2mm;font-size:9.5pt;">${escapeHtml(p.usage || '')} ${escapeHtml(p.frequency || '')}${p.days ? ` × ${p.days}天` : ''}</td>
+                  <td style="border:1px solid #2d3748;padding:1mm 2mm;font-size:9pt;color:#4a5568;">${escapeHtml(p.note || '-')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`
+      : '';
+
+    const signaturesHtml = `
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-bottom:50mm;' : ''}">
+        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;bottom:-42mm;width:50mm;height:50mm;z-index:1;opacity:0.85;pointer-events:none;object-fit:contain;" />` : ''}
+        <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
+          ${signedDocs.length > 0
+            ? signedDocs.map((doc) => `
+                <div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
+                  <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
+                  <div style="flex:1;min-width:30mm;position:relative;border-bottom:1px solid #2d3748;height:8mm;">
+                    <span style="font-size:10.5pt;font-weight:600;white-space:nowrap;position:absolute;bottom:1px;left:0;line-height:1;">${escapeHtml(doc.name)}</span>
+                  </div>
+                </div>
+              `).join('')
+            : `<div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
+                <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
+                <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+               </div>`
+          }
+        </div>
+        <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
+      </div>
+    `;
+
+    const section = (label: string, content: string, isBlock: boolean): string => {
+      if (isBlock) {
+        return `
+          <div style="margin-bottom:1.5mm;page-break-inside:auto;">
+            <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">${label}</div>
+            <div style="text-indent:2em;white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${content || '—'}</div>
+          </div>
+        `;
+      }
+      return `
+        <div style="margin-bottom:1.5mm;page-break-inside:avoid;line-height:1.6;">
+          <span style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;margin-right:4px;">${label}</span>
+          <span>${content || '—'}</span>
+        </div>
+      `;
+    };
+
+    // 二维码
+    let qrCanvasDataUrl = '';
+    if (generatedScaleTasks.length > 0) {
+      const canvas = document.querySelector('.psych-qr-block canvas') as HTMLCanvasElement | null;
+      if (canvas) {
+        try { qrCanvasDataUrl = canvas.toDataURL('image/png'); } catch { /* empty */ }
+      }
+    }
+
+    const auxSectionHtml = `
+      <div class="aux-section" style="margin-bottom:1.5mm;page-break-inside:auto;">
+        <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">辅 助 检 查：</div>
+        <div class="aux-block" style="margin-top:0.5mm;overflow:hidden;width:100%;padding-left:2em;text-indent:0;border-bottom:1px solid #2d3748;padding-bottom:1px;min-height:1.5em;">
+          ${qrCanvasDataUrl
+            ? `<div style="float:right;width:26mm;margin-left:4mm;margin-bottom:2mm;text-align:center;page-break-inside:avoid;">
+                <img src="${qrCanvasDataUrl}" alt="二维码" style="width:24mm;height:24mm;object-fit:contain;display:block;" />
+                <div style="font-size:8pt;color:#4a5568;text-align:center;line-height:1.2;margin-top:2px;">扫码完成测评</div>
+              </div>`
+            : ''
+          }
+          <div style="column-count:2;column-gap:4mm;">
+            ${auxLines
+              ? auxLines.split('\n').map((l) => `<div style="padding:0.5px 0;line-height:1.45;font-size:10pt;word-break:break-all;page-break-inside:avoid;break-inside:avoid;-webkit-column-break-inside:avoid;">${escapeHtml(l)}</div>`).join('')
+              : '<div style="color:#a0aec0;">—</div>'
+            }
+          </div>
+        </div>
+      </div>
+    `;
+
+    const treatmentHtml = treatItems.length > 0
+      ? `
+        <div style="margin-bottom:1.5mm;page-break-inside:auto;">
+          <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">诊疗意见：</div>
+          <ol style="margin:0;padding-left:2em;list-style:none;counter-reset:treat;">
+            ${treatItems.map((item) => `
+              <li style="display:flex;align-items:flex-start;gap:0.3em;padding:0.5px 0;page-break-inside:avoid;counter-increment:treat;line-height:1.6;">
+                <span style="flex-shrink:0;min-width:1.5em;"></span>
+                <span style="flex:1;word-break:break-all;white-space:pre-wrap;">${escapeHtml(item)}</span>
+              </li>
+            `).join('')}
+          </ol>
+        </div>
+      `
+      : '';
+
+    return `
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>门诊病历 - ${escapeHtml(patientName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm 15mm 15mm 15mm; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: auto; min-height: auto;
+      font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
+      font-size: 10.5pt; line-height: 1.6; color: #1a202c;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      background: #fff; word-break: break-word; overflow-wrap: break-word;
+    }
+    p { margin: 0; padding: 0; }
+    p { orphans: 3; widows: 2; }
+    /* 页眉 */
+    .record-header { page-break-after: avoid; margin-bottom: 3mm; }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+    .emblem-block { display: flex; align-items: center; gap: 3mm; }
+    .hospital-emblem { width: 22mm; height: 22mm; border-radius: 50%; object-fit: cover; }
+    .hospital-names { display: flex; flex-direction: column; justify-content: center; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; white-space: nowrap; }
+    .hospital-name-en { font-family: Georgia, serif; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 1px; white-space: nowrap; }
+    .record-title-block { text-align: right; flex-shrink: 0; }
+    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
+    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
+    .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
+    /* 患者信息表 */
+    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
+    .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
+    .patient-info-table .label { color: #4a5568; white-space: nowrap; }
+    .patient-info-table .value { color: #1a202c; font-weight: 500; }
+    /* 两列布局 */
+    .two-col { display: flex; gap: 6mm; page-break-inside: avoid; margin-bottom: 1.5mm; }
+    .two-col > div { flex: 1; min-width: 0; }
+    .keep-together { page-break-inside: avoid; break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <div class="record-header">
+    <div class="header-top">
+      <div class="emblem-block">
+        <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
+        <div class="hospital-names">
+          <div class="hospital-name-cn">奶龙国第一人民医院</div>
+          <div class="hospital-name-en">The First People's Hospital of Nailongguo</div>
+        </div>
+      </div>
+      <div class="record-title-block">
+        <div class="record-title-cn">门 诊 病 历</div>
+        <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
+      </div>
+    </div>
+    <div class="header-divider"></div>
+    <table class="patient-info-table">
+      <tbody>
+        <tr>
+          <td style="width:25%;"><span class="label">姓名：</span><span class="value">${escapeHtml(patientName)}</span></td>
+          <td style="width:25%;"><span class="label">性别：</span><span class="value">${escapeHtml(patientGender)}</span></td>
+          <td style="width:25%;"><span class="label">年龄：</span><span class="value">${escapeHtml(patientAge)}</span></td>
+          <td style="width:25%;"><span class="label">门诊号：</span><span class="value">${escapeHtml(patientVisitNo)}</span></td>
+        </tr>
+        <tr>
+          <td colSpan="2"><span class="label">就诊科室：</span><span class="value">${escapeHtml(patientDept)}</span></td>
+          <td colSpan="2"><span class="label">就诊日期：</span><span class="value">${visitDate}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  ${section('主  诉：', escapeHtml(chiefComplaint), false)}
+  ${section('现 病 史：', escapeHtml(presentIllness), true)}
+  ${section('既 往 史：', escapeHtml(pastHistoryText), true)}
+
+  <div class="two-col">
+    <div>
+      <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;">个 人 史：</div>
+      <div style="white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${escapeHtml(personalHistory) || '—'}</div>
+    </div>
+    <div>
+      <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;">家 族 史：</div>
+      <div style="white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${escapeHtml(familyHistory) || '—'}</div>
+    </div>
+  </div>
+
+  ${section('体 格 检 查：', escapeHtml(physicalExamText), true)}
+  ${auxSectionHtml}
+
+  <div style="margin-bottom:1.5mm;page-break-inside:auto;">
+    <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">诊  断：</div>
+    ${diagnosisHtml}
+  </div>
+
+  ${treatmentHtml}
+  ${prescriptionHtml}
+  ${signaturesHtml}
+</body>
+</html>
+    `;
+  };
 
   // ========== 暂存 ==========
   const handleConsultSaveDraft = () => {
@@ -1814,6 +2591,17 @@ export default function ClinicWorkstationPage() {
     const localRecord = saveRecordToStorage(true);
     try {
       const result = await saveToBackend();
+      // 后端保存成功后，标记HIS同步状态并获取测评结果
+      if (result && generatedScaleTasks.length > 0) {
+        setHisAssessmentSyncStatus('syncing');
+        // 模拟同步延迟（真实环境由后端完成）
+        setTimeout(() => {
+          setHisAssessmentSyncStatus('synced');
+          if (result) {
+            fetchAssessmentResults(result.id);
+          }
+        }, 800);
+      }
       setPatients((prev) =>
         prev.map((p) =>
           p.id === selectedPatient.id ? { ...p, status: '已完成' as const } : p
@@ -1836,6 +2624,22 @@ export default function ClinicWorkstationPage() {
         } catch {
           // ignore
         }
+        // 清理 LEKE clinic_records 中的加号草稿（后端记录将通过 API 出现在 LEKE 列表中，避免重复）
+        try {
+          if (selectedPatient.clinicRecordId) {
+            deleteClinicRecord(selectedPatient.clinicRecordId);
+          }
+        } catch (e) {
+          logger.error('清理 LEKE 草稿病历失败', e);
+        }
+        // 更新 patient 上的 clinicRecordId 为后端 UUID
+        setPatients((prev) =>
+          prev.map((p) =>
+            p.id === selectedPatient.id
+              ? { ...p, clinicRecordId: result!.id }
+              : p
+          )
+        );
       }
       toast.success(
         result
@@ -1887,30 +2691,89 @@ export default function ClinicWorkstationPage() {
 
   // ========== 历史病历引用 ==========
   // 点击引用按钮后，将该历史病历的主诉/现病史/诊断/治疗方案内容
-  // 以【引用自 YYYY-MM-DD 病历】为前缀追加到当前病历对应字段的最前面
+  // 直接填入对应字段（不带前缀、不带字段名），映射关系：
+  //   主诉→主诉、现病史→现病史、既往史→既往史、体格检查→体格检查、
+  //   初步诊断→门诊诊断、诊断→门诊诊断、处置/治疗方案→诊疗意见
+  const stripQuoteLabel = (text: string): string => {
+    if (!text) return '';
+    // 去掉可能的"【引用自 ...】"前缀
+    let cleaned = text.replace(/^【引用自[^】]*】\s*/, '');
+    // 去掉常见字段名前缀（全角/半角冒号、空格变体）
+    const labelPatterns = [
+      /^主\s*诉\s*[：:]\s*/,
+      /^现\s*病\s*史\s*[：:]\s*/,
+      /^既\s*往\s*史\s*[：:]\s*/,
+      /^个\s*人\s*史\s*[：:]\s*/,
+      /^家\s*族\s*史\s*[：:]\s*/,
+      /^体\s*格\s*检\s*查\s*[：:]\s*/,
+      /^初\s*步\s*诊\s*断\s*[：:]\s*/,
+      /^初\s*步\s*印\s*象\s*[：:]\s*/,
+      /^诊\s*断\s*[：:]\s*/,
+      /^治\s*疗\s*方\s*案\s*[：:]\s*/,
+      /^处\s*置\s*计\s*划\s*[：:]\s*/,
+      /^诊\s*疗\s*意\s*见\s*[：:]\s*/,
+      /^治\s*疗\s*计\s*划\s*[：:]\s*/,
+    ];
+    for (const pat of labelPatterns) {
+      if (pat.test(cleaned)) {
+        cleaned = cleaned.replace(pat, '');
+        break;
+      }
+    }
+    return cleaned.trim();
+  };
+
   const handleQuoteHistory = (record: HistoryRecord) => {
-    const prefix = `【引用自 ${record.visitDate} 病历】`;
+    let appliedCount = 0;
+    // 主诉 → 主诉
     if (record.chiefComplaint) {
-      setChiefComplaint((prev) =>
-        prev ? `${prefix}${record.chiefComplaint}\n${prev}` : `${prefix}${record.chiefComplaint}`,
-      );
+      const cleanVal = stripQuoteLabel(record.chiefComplaint);
+      if (cleanVal) {
+        setChiefComplaint((prev) => {
+          if (prev.includes(cleanVal)) return prev;
+          appliedCount += 1;
+          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+        });
+      }
     }
+    // 现病史 → 现病史
     if (record.presentIllness) {
-      setPresentIllness((prev) =>
-        prev ? `${prefix}${record.presentIllness}\n${prev}` : `${prefix}${record.presentIllness}`,
-      );
+      const cleanVal = stripQuoteLabel(record.presentIllness);
+      if (cleanVal) {
+        setPresentIllness((prev) => {
+          if (prev.includes(cleanVal)) return prev;
+          appliedCount += 1;
+          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+        });
+      }
     }
+    // 诊断 / 初步诊断 → 门诊诊断（语义映射：历史诊断填入当前门诊诊断字段）
     if (record.diagnosis) {
-      setConsultDiagnosis((prev) =>
-        prev ? `${prefix}${record.diagnosis}\n${prev}` : `${prefix}${record.diagnosis}`,
-      );
+      const cleanVal = stripQuoteLabel(record.diagnosis);
+      if (cleanVal) {
+        setConsultDiagnosis((prev) => {
+          if (prev.includes(cleanVal)) return prev;
+          appliedCount += 1;
+          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+        });
+      }
     }
+    // 治疗方案 → 诊疗意见（处置计划）
     if (record.treatmentPlan) {
-      setTreatmentOpinion((prev) =>
-        prev ? `${prefix}${record.treatmentPlan}\n${prev}` : `${prefix}${record.treatmentPlan}`,
-      );
+      const cleanVal = stripQuoteLabel(record.treatmentPlan);
+      if (cleanVal) {
+        setTreatmentOpinion((prev) => {
+          if (prev.includes(cleanVal)) return prev;
+          appliedCount += 1;
+          return prev ? `${prev}\n${cleanVal}` : cleanVal;
+        });
+      }
     }
-    toast('已引用历史病历内容');
+    if (appliedCount > 0) {
+      toast.success(`已引用历史病历内容（${appliedCount} 个字段）`);
+    } else {
+      toast.info('引用内容与现有内容重复，无新增');
+    }
   };
 
   // ========== Bug 2: 重新编辑历史病历 ==========
@@ -1974,6 +2837,14 @@ export default function ClinicWorkstationPage() {
     setSignDoctors(parseSignDoctors(record.doctorName));
     // 记录当前编辑的病历ID，保存时更新而非新增
     setEditingRecordId(record.id);
+    // 加载心理测评结果（仅后端 UUID 记录）
+    const UUID_REGEX_HERE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (UUID_REGEX_HERE.test(record.id)) {
+      fetchAssessmentResults(record.id);
+    } else {
+      setAssessmentResults([]);
+      setHisAssessmentSyncStatus('idle');
+    }
     // 刚加载完，设为未修改，更新快照
     setIsFormDirty(false);
     formSnapshotRef.current = {
@@ -2768,43 +3639,59 @@ export default function ClinicWorkstationPage() {
             <DialogTitle className="text-lg text-center">新建就诊 / 加号</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-slate-700">选择患者</Label>
-              <PatientSelect
-                value={addPatient?.id || ''}
-                onChange={(patient) => {
-                  // 如果是搜索结果中的患者（不在本地列表），先加入本地 store
-                  const exists = patientList.some((p) => p.id === patient.id);
-                  if (!exists && patient.id && !patient.id.startsWith('custom_patient_')) {
-                    addPatientToList({
-                      id: patient.id,
-                      patientNo: patient.patientNo,
-                      name: patient.name,
-                      gender: patient.gender,
-                      age: patient.age,
-                      phone: patient.phone,
-                      idCard: patient.idCard,
-                      address: patient.address,
-                      patientType: patient.patientType,
-                      diagnosis: patient.diagnosis,
-                    });
-                  }
-                  setAddPatient(patient);
-                }}
-                allowCreate
-                items={combinedPatientItems}
-                onSearch={handlePatientSearch}
-                onCreate={(kw) => {
-                  const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });
-                  setAddPatient(newPt);
-                }}
-                placeholder="输入姓名/病案号搜索患者库，支持新建"
-              />
-              {patientSearching && (
-                <div className="text-xs text-slate-400 mt-1">
-                  正在搜索患者库...
-                </div>
-              )}
+            {/* 选择患者 + 就诊科室：同一行水平对齐 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">选择患者</Label>
+                <PatientSelect
+                  value={addPatient?.id || ''}
+                  onChange={(patient) => {
+                    // 如果是搜索结果中的患者（不在本地列表），先加入本地 store
+                    const exists = patientList.some((p) => p.id === patient.id);
+                    if (!exists && patient.id && !patient.id.startsWith('custom_patient_')) {
+                      addPatientToList({
+                        id: patient.id,
+                        patientNo: patient.patientNo,
+                        name: patient.name,
+                        gender: patient.gender,
+                        age: patient.age,
+                        phone: patient.phone,
+                        idCard: patient.idCard,
+                        address: patient.address,
+                        patientType: patient.patientType,
+                        diagnosis: patient.diagnosis,
+                      });
+                    }
+                    setAddPatient(patient);
+                  }}
+                  allowCreate
+                  items={combinedPatientItems}
+                  onSearch={handlePatientSearch}
+                  onCreate={(kw) => {
+                    const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });
+                    setAddPatient(newPt);
+                  }}
+                  placeholder="输入姓名/病案号搜索患者库，支持新建"
+                />
+                {patientSearching && (
+                  <div className="text-xs text-slate-400 mt-1">
+                    正在搜索患者库...
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
+                <DepartmentSelect
+                  value={DEPT_ID_BY_NAME[addPatientDept || currentDept] || ''}
+                  onChange={(dept) => {
+                    setAddPatientDept(dept.name);
+                    // 科室变化时清空已选医生
+                    setAddPatientDoctor('');
+                  }}
+                  departments={CLINIC_DEPARTMENTS}
+                  placeholder="请选择就诊科室"
+                />
+              </div>
             </div>
              <div className="grid grid-cols-3 gap-3">
                <div className="space-y-1.5">
@@ -2850,19 +3737,6 @@ export default function ClinicWorkstationPage() {
              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
-                  <DepartmentSelect
-                    value={DEPT_ID_BY_NAME[addPatientDept || currentDept] || ''}
-                    onChange={(dept) => {
-                      setAddPatientDept(dept.name);
-                      // 科室变化时清空已选医生
-                      setAddPatientDoctor('');
-                    }}
-                    departments={CLINIC_DEPARTMENTS}
-                    placeholder="请选择就诊科室"
-                  />
-                </div>
-                <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
                   <Select value={addRegType} onValueChange={(v) => setAddRegType(v as '普通' | '专家' | '急诊')}>
                     <SelectTrigger>
@@ -2900,9 +3774,9 @@ export default function ClinicWorkstationPage() {
             <Button variant="outline" onClick={() => setAddPatientOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={() => void handleAddPatient()} disabled={addPatientSubmitting} className="bg-blue-600 hover:bg-blue-700">
               <Plus size={14} className="mr-1.5" />
-              添加到候诊
+              {addPatientSubmitting ? '提交中...' : '添加到候诊'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3414,7 +4288,7 @@ export default function ClinicWorkstationPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => window.print()}
+                onClick={handlePrintRecord}
                 className="print:hidden"
                 aria-label="打印门诊病历"
               >
@@ -3431,6 +4305,17 @@ export default function ClinicWorkstationPage() {
               >
                 <Download size={14} className="mr-1.5" />
                 {exporting ? '导出中...' : '导出图片'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportTemplate}
+                disabled={exporting}
+                className="print:hidden"
+                aria-label="导出空白模板"
+              >
+                <FileText size={14} className="mr-1.5" />
+                导出模板
               </Button>
             </div>
            </DialogHeader>
@@ -3464,8 +4349,126 @@ export default function ClinicWorkstationPage() {
                 </div>
               </div>
 
-             {/* ===== 患者信息栏（紧凑2列网格） ===== */}
-               <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1">
+             {/* ===== 患者信息栏 ===== */}
+             {editingPatientInfo ? (
+               <div className="patient-info-bar border-b border-slate-300 pb-3 print:hidden">
+                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-2">
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">姓名</Label>
+                     <Input
+                       value={patientEditForm.name}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, name: e.target.value })}
+                       className="h-8 text-sm"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">性别</Label>
+                     <Select
+                       value={patientEditForm.gender}
+                       onValueChange={(v) => setPatientEditForm({ ...patientEditForm, gender: v as '男' | '女' | '未知' })}
+                     >
+                       <SelectTrigger className="h-8 text-sm">
+                         <SelectValue />
+                       </SelectTrigger>
+                       <SelectContent>
+                         <SelectItem value="男">男</SelectItem>
+                         <SelectItem value="女">女</SelectItem>
+                         <SelectItem value="未知">未知</SelectItem>
+                       </SelectContent>
+                     </Select>
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">年龄</Label>
+                     <Input
+                       type="number"
+                       value={patientEditForm.age || ''}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, age: Number(e.target.value) || 0 })}
+                       className="h-8 text-sm"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">出生日期</Label>
+                     <Input
+                       type="date"
+                       value={patientEditForm.birthDate}
+                       onChange={(e) => handleBirthDateChange(e.target.value)}
+                       className="h-8 text-sm"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">手机号</Label>
+                     <Input
+                       value={patientEditForm.phone}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, phone: e.target.value })}
+                       className="h-8 text-sm"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">职业</Label>
+                     <Input
+                       value={patientEditForm.occupation}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, occupation: e.target.value })}
+                       className="h-8 text-sm"
+                       placeholder="请输入职业"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">婚姻状况</Label>
+                     <Select
+                       value={patientEditForm.maritalStatus}
+                       onValueChange={(v) => setPatientEditForm({ ...patientEditForm, maritalStatus: v })}
+                     >
+                       <SelectTrigger className="h-8 text-sm">
+                         <SelectValue placeholder="请选择" />
+                       </SelectTrigger>
+                       <SelectContent>
+                         <SelectItem value="未婚">未婚</SelectItem>
+                         <SelectItem value="已婚">已婚</SelectItem>
+                         <SelectItem value="离异">离异</SelectItem>
+                         <SelectItem value="丧偶">丧偶</SelectItem>
+                         <SelectItem value="其他">其他</SelectItem>
+                       </SelectContent>
+                     </Select>
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">身份证号</Label>
+                     <Input
+                       value={patientEditForm.idCard}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, idCard: e.target.value })}
+                       className="h-8 text-sm"
+                       placeholder="请输入身份证号"
+                     />
+                   </div>
+                   <div className="space-y-1 col-span-2">
+                     <Label className="text-xs text-slate-500">住址</Label>
+                     <Input
+                       value={patientEditForm.address}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, address: e.target.value })}
+                       className="h-8 text-sm"
+                       placeholder="请输入住址"
+                     />
+                   </div>
+                   <div className="space-y-1 col-span-2">
+                     <Label className="text-xs text-slate-500">联系人</Label>
+                     <Input
+                       value={patientEditForm.contactPerson}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, contactPerson: e.target.value })}
+                       className="h-8 text-sm"
+                       placeholder="请输入联系人姓名及关系"
+                     />
+                   </div>
+                 </div>
+                 <div className="flex justify-end gap-2">
+                   <Button size="sm" variant="outline" onClick={() => setEditingPatientInfo(false)} className="h-7">
+                     取消
+                   </Button>
+                   <Button size="sm" onClick={handleSavePatientInfo} className="h-7 bg-blue-600 hover:bg-blue-700">
+                     保存
+                   </Button>
+                 </div>
+               </div>
+             ) : (
+               <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1 relative">
                 <div>
                   <span className="text-slate-500">姓名：</span>
                   <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
@@ -3496,7 +4499,26 @@ export default function ClinicWorkstationPage() {
                     {new Date().toLocaleDateString('zh-CN')}
                   </span>
                 </div>
+                {(selectedPatient?.address || selectedPatient?.idCard || (selectedPatient as unknown as { occupation?: string })?.occupation) && (
+                  <div className="col-span-2 text-xs text-slate-500 pt-0.5">
+                    住址：{ (selectedPatient as unknown as { address?: string })?.address || '-'}
+                    &nbsp;|&nbsp;
+                    职业：{ (selectedPatient as unknown as { occupation?: string })?.occupation || '-'}
+                    &nbsp;|&nbsp;
+                    身份证：{ (selectedPatient as unknown as { idCard?: string })?.idCard ? `${(selectedPatient as unknown as { idCard: string }).idCard.slice(0, 6)}********${(selectedPatient as unknown as { idCard: string }).idCard.slice(-4)}` : '-'}
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={startEditPatientInfo}
+                  className="print:hidden absolute top-0 right-0 h-6 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2"
+                >
+                  编辑
+                </Button>
               </div>
+             )}
 
             {/* ===== 2. 主诉 ===== */}
             <div>
@@ -3910,6 +4932,32 @@ export default function ClinicWorkstationPage() {
                         共 {generatedScaleTasks.length} 项
                       </div>
                     )}
+                    {/* HIS 同步状态 */}
+                    {hisAssessmentSyncStatus === 'synced' && (
+                      <div className="flex items-center gap-1 text-[9px] text-emerald-600 mt-1.5 bg-emerald-50 px-1.5 py-0.5 rounded">
+                        <CheckCircle2 size={10} />
+                        已同步到HIS
+                      </div>
+                    )}
+                    {hisAssessmentSyncStatus === 'syncing' && (
+                      <div className="flex items-center gap-1 text-[9px] text-blue-600 mt-1.5 bg-blue-50 px-1.5 py-0.5 rounded">
+                        <Clock size={10} />
+                        同步中...
+                      </div>
+                    )}
+                    {/* 查看报告按钮（仅屏幕显示，打印不显示） */}
+                    <div className="mt-2 w-full print:hidden">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="w-full h-7 text-[11px]"
+                        onClick={handleViewAssessmentReport}
+                      >
+                        <FileText size={11} className="mr-1" />
+                        查看报告
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -5116,7 +6164,8 @@ export default function ClinicWorkstationPage() {
                            .map((doc) => (
                              <span
                                key={doc.name}
-                               className="relative inline-block min-w-[100px] border-b border-slate-400 pb-0.5"
+                               className="relative inline-block min-w-[80px] border-b border-slate-400 pb-0.5"
+                               style={{ height: '28px' }}
                              >
                                {/* 印章：衬于文字下方，居中覆盖签名区 */}
                                {recordStamped && (
@@ -5138,7 +6187,7 @@ export default function ClinicWorkstationPage() {
                                  />
                                )}
                                <span
-                                 className="font-bold text-slate-800 text-base absolute bottom-1 left-0 relative"
+                                 className="font-bold text-slate-800 text-sm absolute bottom-0 left-0 relative"
                                  style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive', zIndex: 1 }}
                                >
                                  {doc.name}
@@ -5146,9 +6195,9 @@ export default function ClinicWorkstationPage() {
                                <Image
                                  src={getDoctorSignature(doc.name)}
                                  alt={`${doc.name}签名`}
-                                 className="opacity-85 absolute right-0 -bottom-1"
-                                 style={{ maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
-                               />
+                                 className="opacity-85 absolute right-0 bottom-0"
+                                 style={{ maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
+                                />
                              </span>
                            ))}
                          <Button
@@ -5342,6 +6391,102 @@ export default function ClinicWorkstationPage() {
             </Button>
             <Button onClick={confirmDiscardAndProceed} className="bg-amber-500 hover:bg-amber-600">
               放弃修改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 心理测评报告查看弹窗 */}
+      <Dialog open={assessmentReportOpen} onOpenChange={setAssessmentReportOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">心理测评报告</DialogTitle>
+          </DialogHeader>
+
+          {assessmentReportLoading ? (
+            <div className="py-12 text-center text-slate-500">
+              <div className="animate-spin w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-3"></div>
+              正在加载测评结果...
+            </div>
+          ) : assessmentResults.length === 0 ? (
+            <div className="py-12 text-center text-slate-500">
+              <AlertCircle size={48} className="mx-auto mb-3 text-slate-300" />
+              <div className="font-medium text-slate-600">暂无测评结果</div>
+              <div className="text-xs mt-1 text-slate-400">
+                {editingRecordId && !editingRecordId.startsWith('record_')
+                  ? '请让患者扫码完成测评后再查看'
+                  : '病历保存后才能查看测评结果'}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 py-2">
+              <div className="text-sm text-slate-500 text-center">
+                共 {assessmentResults.length} 项测评结果
+              </div>
+              {assessmentResults.map((result) => (
+                <Card key={result.id} className="border-slate-200">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center justify-between">
+                      <span>{result.scaleName}</span>
+                      <Badge
+                        variant="secondary"
+                        className={
+                          result.resultLevel.includes('重度') || result.resultLevel.includes('严重')
+                            ? 'bg-red-100 text-red-700'
+                            : result.resultLevel.includes('中度')
+                            ? 'bg-amber-100 text-amber-700'
+                            : result.resultLevel.includes('轻度')
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }
+                      >
+                        {result.resultLevel}
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-sm">
+                    <div className="flex items-center gap-4">
+                      <div>
+                        <span className="text-slate-500">总分：</span>
+                        <span className="font-bold text-slate-800 text-lg">{result.totalScore}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">测评时间：</span>
+                        <span className="text-slate-700">
+                          {new Date(result.createdAt).toLocaleString('zh-CN')}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500 mb-1">诊断意见：</div>
+                      <div className="text-slate-800 whitespace-pre-wrap">{result.resultDiagnosis || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500 mb-1">建议：</div>
+                      <div className="text-slate-700 whitespace-pre-wrap">{result.resultSuggestion || '—'}</div>
+                    </div>
+                    {Object.keys(result.factorScores).length > 0 && (
+                      <div>
+                        <div className="text-slate-500 mb-1">因子分：</div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                          {Object.entries(result.factorScores).map(([factor, score]) => (
+                            <div key={factor} className="flex justify-between">
+                              <span className="text-slate-600">{factor}</span>
+                              <span className="font-medium text-slate-800">{score}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssessmentReportOpen(false)}>
+              关闭
             </Button>
           </DialogFooter>
         </DialogContent>

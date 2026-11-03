@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   CheckCircle,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
@@ -335,21 +336,22 @@ export default function ConsentSpecialPage() {
     }, 1000);
   };
 
-  const buildPrintHtml = (): string => {
-    const selectedRiskNames = form.selectedRisks
+  const buildPrintHtml = (data?: SpecialData): string => {
+    const d = data ?? form;
+    const selectedRiskNames = d.selectedRisks
       .map((id: string) => SPECIAL_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean) as string[];
-    const mergedDiagnosis = mergeDiagnosisSubcategories(form.diagnosisItems);
+    const mergedDiagnosis = mergeDiagnosisSubcategories(d.diagnosisItems);
     const diagnosisHtml = mergedDiagnosis.length > 0
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
-    const typeText = form.itemType === '检查' ? '特殊检查' : form.itemType === '治疗' ? '特殊治疗' : '特殊操作';
-    const familyDateParts = form.familySignDate ? form.familySignDate.split('-') : [];
-    const familyDateText = form.familySignDate
+    const typeText = d.itemType === '检查' ? '特殊检查' : d.itemType === '治疗' ? '特殊治疗' : '特殊操作';
+    const familyDateParts = d.familySignDate ? d.familySignDate.split('-') : [];
+    const familyDateText = d.familySignDate
       ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
       : '____年__月__日';
-    const dateParts = form.signatureDate ? form.signatureDate.split('-') : [];
-    const doctorDateText = form.signatureDate
+    const dateParts = d.signatureDate ? d.signatureDate.split('-') : [];
+    const doctorDateText = d.signatureDate
       ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
       : '____年__月__日';
     return `
@@ -376,13 +378,14 @@ export default function ConsentSpecialPage() {
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
-         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
+           <div style="text-align:center;min-width:340px;">
+              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
+              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
            </div>
          </div>
          <div class="print-title">特殊检查/治疗知情同意书</div>
@@ -391,38 +394,38 @@ export default function ConsentSpecialPage() {
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
-          <div>姓名：${form.patientName}</div>
-          <div>性别：${form.patientGender}</div>
-          <div>年龄：${form.patientAge}岁</div>
-          <div>科室：${form.department}</div>
-          <div>床号：${form.bedNo}</div>
-          <div>${getPatientNoLabel(form.patientNo)}：${form.patientNo}</div>
+          <div>姓名：${d.patientName}</div>
+          <div>性别：${d.patientGender}</div>
+          <div>年龄：${d.patientAge}岁</div>
+          <div>科室：${d.department}</div>
+          <div>床号：${d.bedNo}</div>
+          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
         </div>
       </div>
       <div class="info-row"><span class="info-label">临床诊断：</span></div>
       <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
-      <div class="info-row"><span class="info-label">${typeText}项目：</span>${form.itemName || form.itemType || '—'}</div>
+      <div class="info-row"><span class="info-label">${typeText}项目：</span>${d.itemName || d.itemType || '—'}</div>
       <div class="section-title">风险及可能发生的并发症</div>
       <ul class="risk-list">
         ${selectedRiskNames.length > 0 ? selectedRiskNames.map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
-        ${form.otherRisks ? `<li>${form.otherRisks}</li>` : ''}
+        ${d.otherRisks ? `<li>${d.otherRisks}</li>` : ''}
       </ul>
       <div class="section-title">患者/家属意见</div>
-      <div>${form.consentOpinion === 'agree' ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。` : form.consentOpinion === 'disagree' ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。` : '拒绝治疗。'}</div>
-       <div class="signature-block" style="${form.familyRelation === '本人' ? 'justify-content:space-between;' : ''}">
+      <div>${d.consentOpinion === 'agree' ? `我已详细阅读并理解以上内容，自愿同意进行本${typeText}。` : d.consentOpinion === 'disagree' ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。` : '拒绝治疗。'}</div>
+       <div class="signature-block" style="${d.familyRelation === '本人' ? 'justify-content:space-between;' : ''}">
          <div class="signature-col">
            <div class="signature-line-wrap">
               <span class="signature-label">患者签名：</span>
               <span class="signature-line"></span>
            </div>
          </div>
-         ${form.familyRelation !== '本人' ? `
+         ${d.familyRelation !== '本人' ? `
          <div class="signature-col">
            <div class="signature-line-wrap">
               <span class="signature-label">家属签名：</span>
               <span class="signature-line"></span>
            </div>
-           <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${form.familyRelation || '______'}</div>
+           <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${d.familyRelation || '______'}</div>
            <div style="font-size:12px;margin-top:4px;line-height:1.4;margin-left:72px;">签字日期：${familyDateText}</div>
          </div>
          ` : ''}
@@ -430,7 +433,7 @@ export default function ConsentSpecialPage() {
            <div class="signature-line-wrap">
               <span class="signature-label">经治医师签名：</span>
               <span class="signature-line">
-                ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
               </span>
            </div>
          </div>
@@ -438,6 +441,79 @@ export default function ConsentSpecialPage() {
       <div style="text-align:right;margin-top:20px;">日期：${doctorDateText}</div>
       </body></html>
     `;
+  };
+
+  const handleExportTemplate = () => {
+    const emptyData: SpecialData = {
+      selectedPatientId: '',
+      patientName: '',
+      patientGender: '',
+      patientAge: '',
+      department: '',
+      bedNo: '',
+      patientNo: '',
+      diagnosis: '',
+      diagnosisItems: [],
+      patientSignature: '',
+      patientSigUrl: '',
+      familySignature: '',
+      familySigUrl: '',
+      familyRelation: '家属',
+      familySignDate: '',
+      itemName: '',
+      itemType: '检查',
+      selectedRisks: [],
+      otherRisks: '',
+      consentOpinion: 'agree',
+      refuseReason: '',
+      patientRefusesTreatment: false,
+      refusedTreatmentDetail: '',
+      doctorName: '',
+      doctorSigned: false,
+      signatureDate: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '特殊检查治疗知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handlePrint = () => {
@@ -497,6 +573,9 @@ export default function ConsentSpecialPage() {
            <Button variant="outline" onClick={handleExportImage}>
              <ImageIcon className="w-4 h-4 mr-1" />导出图片
            </Button>
+           <Button variant="outline" onClick={handleExportTemplate}>
+             <FileText className="w-4 h-4 mr-1" />导出模板
+           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />保存
           </Button>
@@ -526,9 +605,12 @@ export default function ConsentSpecialPage() {
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
              />
-             <div>
-                  <div className="text-3xl font-bold text-slate-800 tracking-wide">
+             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                  <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                     {hospitalName}
+                  </div>
+                  <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                    {hospitalEnName}
                   </div>
               </div>
             </div>
@@ -1011,9 +1093,12 @@ export default function ConsentSpecialPage() {
               alt="院徽"
               style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
             />
-            <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '2px' }}>
+            <div style={{ textAlign: 'center', minWidth: '340px' }}>
+              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '3px', textAlign: 'center', lineHeight: 1.2 }}>
                 {hospitalName}
+              </div>
+              <div style={{ fontSize: '11px', letterSpacing: '2px', color: '#555', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                {hospitalEnName}
               </div>
             </div>
           </div>
@@ -1183,7 +1268,8 @@ export default function ConsentSpecialPage() {
                     style={{
                       position: 'absolute',
                       bottom: '2px',
-                      left: 0,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
                       maxWidth: '100%',
                       maxHeight: '36px',
                       width: 'auto',

@@ -213,10 +213,12 @@ export default function EmrInpatientRecordPage() {
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; position: relative; }
   .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 100px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
+  .print-signature-img { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
   .print-signature-img img { height: 36px; width: auto; object-fit: contain; background: transparent; }
   .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; position: relative; z-index: 1; }
-  .print-seal-stamp { position: absolute; right: -30px; bottom: -40px; width: 90px; height: 90px; z-index: 0; pointer-events: none; opacity: 0.85; }
+  .print-seal-row { position: relative; overflow: visible; padding-right: 10mm; padding-bottom: 30mm; }
+  .print-seal-date-value { position: relative; z-index: 1; min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-seal-stamp { position: absolute; right: 0; bottom: 0; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }

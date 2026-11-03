@@ -179,7 +179,7 @@ const isContainerOnly = (el: HTMLElement): boolean => {
   // 检查 class 是否属于「需要整体保留」的组件
   const cls = el.className;
   if (typeof cls === 'string') {
-    const keepWhole = /signature|sign-block|print-header|info-grid|emblem|stamp/i;
+    const keepWhole = /signature|sign-block|print-header|record-header|patient-info|info-grid|emblem|stamp|seal|record-stamp|aux-block/i;
     if (keepWhole.test(cls)) return false;
   }
 

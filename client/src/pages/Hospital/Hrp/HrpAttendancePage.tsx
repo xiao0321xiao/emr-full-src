@@ -21,18 +21,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_ATTENDANCE = [
-  { id: 'A001', name: '乐康', dept: '心血管内科', date: '2024-01-22', checkIn: '07:55', checkOut: '17:30', status: 'normal', workHours: 9.5, lateMinutes: 0 },
-  { id: 'A002', name: '李护士', dept: '内科护理', date: '2024-01-22', checkIn: '07:30', checkOut: '16:00', status: 'normal', workHours: 8.5, lateMinutes: 0 },
-  { id: 'A003', name: '乐清', dept: '外科', date: '2024-01-22', checkIn: '08:15', checkOut: '18:00', status: 'late', workHours: 9.75, lateMinutes: 15 },
-  { id: 'A004', name: '赵药师', dept: '药剂科', date: '2024-01-22', checkIn: '08:00', checkOut: '17:00', status: 'normal', workHours: 9, lateMinutes: 0 },
-  { id: 'A005', name: '孙护士', dept: 'ICU护理', date: '2024-01-22', checkIn: '08:00', checkOut: '20:00', status: 'overtime', workHours: 12, lateMinutes: 0 },
-  { id: 'A006', name: '乐悦', dept: '儿科', date: '2024-01-22', checkIn: '-', checkOut: '-', status: 'absent', workHours: 0, lateMinutes: 0 },
-  { id: 'A007', name: '吴护士', dept: '手术室', date: '2024-01-22', checkIn: '07:45', checkOut: '15:30', status: 'leave', workHours: 7.75, lateMinutes: 0 },
-  { id: 'A008', name: '乐怡', dept: '妇产科', date: '2024-01-22', checkIn: '07:50', checkOut: '17:45', status: 'normal', workHours: 9.9, lateMinutes: 0 },
-  { id: 'A009', name: '钱技师', dept: '检验科', date: '2024-01-22', checkIn: '08:05', checkOut: '17:10', status: 'late', workHours: 9.1, lateMinutes: 5 },
-  { id: 'A010', name: '乐意', dept: '急诊科', date: '2024-01-22', checkIn: '08:00', checkOut: '-', status: 'on-duty', workHours: 24, lateMinutes: 0 },
-];
+const MOCK_ATTENDANCE = [];
 
 export default function HrpAttendancePage() {
   const [search, setSearch] = useState('');

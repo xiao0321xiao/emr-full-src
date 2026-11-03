@@ -1674,6 +1674,26 @@ export function getRecordById(id: string): ClinicRecord | undefined {
 }
 
 /**
+ * 更新记录 ID（用于本地草稿 ID → 后端真实 UUID 的迁移）
+ * 加号草稿先写入 localStorage 时使用本地 ID，后端创建成功后用真实 UUID 替换，
+ * 避免 LEKE 门诊列表中同时出现本地草稿和后端记录两条重复数据。
+ */
+export function updateRecordId(oldId: string, newId: string): void {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const records = JSON.parse(raw) as ClinicRecord[];
+    if (!Array.isArray(records)) return;
+    const idx = records.findIndex((r) => r.id === oldId);
+    if (idx < 0) return;
+    records[idx] = { ...records[idx], id: newId };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) {
+    logger.error('更新记录ID失败', String(e));
+  }
+}
+
+/**
  * 从手动上传记录（clinic_uploaded_records）中删除指定 id 的记录
  */
 export function deleteUploadedRecord(id: string): void {
@@ -1849,4 +1869,518 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     signatureHidden: [],
     createdAt: Date.now(),
   };
+}
+
+// ==================== EMR ↔ LEKE 双向同步 ====================
+
+/** EMR 门诊病历列表项类型（与 EmrOutpatientListPage 对齐） */
+export interface EmrOutpatientRecord {
+  id: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  department: string;
+  diagnosis: string;
+  visitDate: string;
+  status: '已完成' | '草稿' | '书写中' | '待质控';
+  doctor: string;
+  /** 病历号（对应 recordNo） */
+  recordNo?: string;
+  /** 来源标识：leke=LEKE门诊 / emr=EMR系统 */
+  source?: 'leke' | 'emr';
+}
+
+/**
+ * 将 LEKE ClinicRecord 转换为 EMR 列表展示格式
+ */
+export function convertClinicToEmrRecord(record: ClinicRecord): EmrOutpatientRecord {
+  const diagnosisText = (record.diagnoses ?? [])
+    .map((d: DiagnosisItem) => getDiagnosisDisplay(d))
+    .filter(Boolean)
+    .join('、');
+
+  const ageNum = record.age ? Number.parseInt(String(record.age), 10) : 0;
+
+  // 状态推断：有诊断+有主诉 → 已完成；有主诉无诊断 → 书写中；空 → 草稿
+  let status: EmrOutpatientRecord['status'] = '草稿';
+  if (record.diagnoses && record.diagnoses.length > 0) {
+    status = '已完成';
+  } else if (record.chiefComplaint || record.presentIllness) {
+    status = '书写中';
+  }
+
+  return {
+    id: record.id,
+    recordNo: record.recordNo,
+    patientName: record.patientName || '未命名患者',
+    gender: record.gender || '未填',
+    age: Number.isFinite(ageNum) ? ageNum : 0,
+    department: record.department || '未填科室',
+    diagnosis: diagnosisText || '未诊断',
+    visitDate: record.visitDate || new Date().toISOString().slice(0, 10),
+    status,
+    doctor: record.doctorName || '',
+    source: 'leke',
+  };
+}
+
+/**
+ * 将 EMR 表单数据转换为 LEKE ClinicRecord 并保存
+ * @param emrData EMR 新建页表单数据
+ * @param patientInfo 患者信息
+ * @param department 就诊科室
+ * @param status 状态
+ * @param existingId 编辑时传已有 id
+ */
+export function saveEmrAsClinicRecord(params: {
+  emrData: {
+    chiefComplaint: string;
+    presentIllness: string;
+    pastHistory: string;
+    personalHistory: string;
+    familyHistory: string;
+    physicalExam: string;
+    auxiliaryExam: string;
+    preliminaryDiagnosis: string;
+    diagnosis: string;
+    treatmentPlan: string;
+  };
+  patientInfo: { id: string; name: string; gender: string; age: number; idCard?: string; phone?: string };
+  department: string;
+  status: '草稿' | '待质控';
+  existingId?: string;
+}): ClinicRecord {
+  const { emrData, patientInfo, department, status, existingId } = params;
+
+  const now = Date.now();
+  const today = new Date().toISOString().slice(0, 10);
+
+  // 诊断文本 → DiagnosisItem 数组（简单按顿号/逗号拆分）
+  const diagnosisNames = emrData.diagnosis
+    ? emrData.diagnosis.split(/[、,，\n]+/).map((s) => s.trim()).filter(Boolean)
+    : [];
+  const diagnoses: DiagnosisItem[] = diagnosisNames.map((name: string): DiagnosisItem => ({
+    diseaseKey: name,
+    customName: name,
+  }));
+
+  // 治疗计划文本 → TreatmentPlanItem 数组（按行拆分）
+  const treatmentPlanLines = emrData.treatmentPlan
+    ? emrData.treatmentPlan.split('\n').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const treatmentPlan = treatmentPlanLines.map((line: string, idx: number) => ({
+    key: `emr-plan-${idx}`,
+    name: line,
+    type: 'general' as const,
+  }));
+
+  const record: ClinicRecord = {
+    id: existingId || generateId(),
+    recordNo: existingId
+      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
+      : generateRecordNo(),
+    visitDate: today,
+    department,
+    departments: [department],
+    patientName: patientInfo.name,
+    gender: patientInfo.gender,
+    age: String(patientInfo.age),
+    phone: patientInfo.phone || '',
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    education: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
+    chiefComplaint: emrData.chiefComplaint,
+    presentIllness: emrData.presentIllness,
+    pastHistory: emrData.pastHistory,
+    personalHistory: emrData.personalHistory,
+    familyHistory: emrData.familyHistory,
+    physicalExam: {
+      general: emrData.physicalExam,
+      consciousness: [],
+      consciousnessNotes: '',
+      orientation: [],
+      orientationNotes: '',
+      perception: [],
+      perceptionNotes: '',
+      thinking: [],
+      thinkingNotes: '',
+      emotion: [],
+      emotionNotes: '',
+      cognition: [],
+      cognitionNotes: '',
+      behavior: [],
+      behaviorNotes: '',
+      notes: '',
+      customSpecialtyExams: [],
+    },
+    auxiliaryExam: emrData.auxiliaryExam,
+    auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
+    diagnoses,
+    preliminaryDiagnoses: emrData.preliminaryDiagnosis
+      ? [{ diseaseKey: emrData.preliminaryDiagnosis, customName: emrData.preliminaryDiagnosis }]
+      : [],
+    preliminaryImpressions: [],
+    prescriptions: [],
+    treatmentPlan,
+    nonDrugTreatment: '',
+    healthEducation: '',
+    doctorName: '乐可',
+    signatureHidden: [],
+    createdAt: now,
+    _emrSource: true,
+    _emrStatus: status,
+  } as ClinicRecord & { _emrSource?: boolean; _emrStatus?: string };
+
+  saveRecord(record);
+  return record;
+}
+
+/**
+ * 获取所有 EMR 门诊病历（LEKE + EMR 来源合并，统一从 clinic_records 读取）
+ */
+export function getAllEmrOutpatientRecords(): EmrOutpatientRecord[] {
+  const allRecords = getAllRecords();
+  return allRecords.map(convertClinicToEmrRecord);
+}
+
+/**
+ * 删除 EMR 门诊病历（同步删除 LEKE 存储中的记录）
+ */
+export function deleteEmrOutpatientRecord(id: string): void {
+  deleteRecord(id);
+}
+
+// ==================== HIS 门诊 → LEKE 双向同步 ====================
+
+/**
+ * HIS 加号/挂号信息 → LEKE ClinicRecord 草稿
+ * 加号时立即在 clinic_records 创建一条草稿病历，确保 LEKE 门诊列表可见。
+ */
+export function saveRegistrationAsClinicDraft(params: {
+  patientName: string;
+  gender: string;
+  age: number | string;
+  phone?: string;
+  department: string;
+  chiefComplaint?: string;
+  diagnosis?: string;
+  doctorName?: string;
+  existingId?: string;
+}): ClinicRecord {
+  const { patientName, gender, age, phone, department, chiefComplaint, diagnosis, doctorName, existingId } = params;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const diagnoses: DiagnosisItem[] = diagnosis
+    ? diagnosis.split(/[、,，\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name: string): DiagnosisItem => ({
+          diseaseKey: name,
+          customName: name,
+        }))
+    : [];
+
+  const record: ClinicRecord = {
+    id: existingId || generateId(),
+    recordNo: existingId
+      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
+      : generateRecordNo(),
+    visitDate: today,
+    department,
+    departments: [department],
+    patientName,
+    gender: gender || '',
+    age: String(age),
+    phone: phone || '',
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    education: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
+    chiefComplaint: chiefComplaint || '',
+    presentIllness: '',
+    pastHistory: '',
+    personalHistory: '',
+    familyHistory: '',
+    physicalExam: {
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
+      general: '',
+      notes: '',
+      consciousnessNotes: '',
+      orientationNotes: '',
+      perceptionNotes: '',
+      thinkingNotes: '',
+      emotionNotes: '',
+      cognitionNotes: '',
+      behaviorNotes: '',
+      customSpecialtyExams: [],
+    },
+    auxiliaryExam: '',
+    auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
+    diagnoses,
+    preliminaryDiagnoses: diagnoses.map((d) => ({ ...d })),
+    preliminaryImpressions: [],
+    prescriptions: [],
+    treatmentPlan: [],
+    nonDrugTreatment: '',
+    healthEducation: '',
+    doctorName: doctorName || '',
+    signatureHidden: [],
+    createdAt: Date.now(),
+    _hisSource: true,
+    _hisStatus: '候诊',
+  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string };
+
+  saveRecord(record);
+  return record;
+}
+
+/**
+ * HIS 门诊接诊记录（OutpatientRecord 格式）→ 更新到 LEKE clinic_records
+ * 接诊保存/完成时调用，确保 HIS 写的病历在 LEKE 门诊列表可见。
+ * @param hisRecord HIS 本地保存的 OutpatientRecord 对象
+ * @param existingClinicId 对应已存在的 clinic_records 记录ID（加号草稿），有则更新，无则新建
+ */
+export function saveHisOutpatientAsClinicRecord(
+  hisRecord: {
+    id: string;
+    patientId: string;
+    patientName: string;
+    gender: string;
+    age: number;
+    department: string;
+    visitNo: string;
+    regNo: string;
+    visitTime: string;
+    chiefComplaint: string;
+    presentIllness: string;
+    pastHistory: {
+      diseaseHistory: string;
+      surgeryHistory: string;
+      transfusionHistory: string;
+      allergyHistory: string;
+    };
+    personalHistory: string;
+    familyHistory: string;
+    physicalExam: {
+      general: string;
+      head: string;
+      neck: string;
+      chest: string;
+      abdomen: string;
+      extremities: string;
+      nervous: string;
+    };
+    diagnosis: string;
+    treatmentOpinion: string;
+    doctorName: string;
+  },
+  existingClinicId?: string,
+): ClinicRecord {
+  const visitDate = hisRecord.visitTime
+    ? hisRecord.visitTime.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+
+  // 诊断文本 → DiagnosisItem
+  const diagnosisLines = hisRecord.diagnosis
+    ? hisRecord.diagnosis.split('\n').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const diagnoses: DiagnosisItem[] = diagnosisLines.map((line: string, idx: number): DiagnosisItem => {
+    const clean = line.replace(/^\d+\.\s*/, '').trim();
+    return { diseaseKey: `his-diag-${idx}`, customName: clean };
+  });
+
+  // 既往史拼接
+  const pastHistoryText = [
+    hisRecord.pastHistory.diseaseHistory && `既往史：${hisRecord.pastHistory.diseaseHistory}`,
+    hisRecord.pastHistory.surgeryHistory && `手术史：${hisRecord.pastHistory.surgeryHistory}`,
+    hisRecord.pastHistory.transfusionHistory && `输血史：${hisRecord.pastHistory.transfusionHistory}`,
+    hisRecord.pastHistory.allergyHistory && `过敏史：${hisRecord.pastHistory.allergyHistory}`,
+  ].filter(Boolean).join('；');
+
+  // 体格检查拼接
+  const peNotes = [
+    hisRecord.physicalExam.head && `头颈部：${hisRecord.physicalExam.head}`,
+    hisRecord.physicalExam.neck && `颈部：${hisRecord.physicalExam.neck}`,
+    hisRecord.physicalExam.chest && `胸肺：${hisRecord.physicalExam.chest}`,
+    hisRecord.physicalExam.abdomen && `腹部：${hisRecord.physicalExam.abdomen}`,
+    hisRecord.physicalExam.extremities && `四肢脊柱：${hisRecord.physicalExam.extremities}`,
+    hisRecord.physicalExam.nervous && `神经系统：${hisRecord.physicalExam.nervous}`,
+  ].filter(Boolean).join('\n');
+
+  const id = existingClinicId || `his_${hisRecord.id}`;
+  const existing = existingClinicId ? getRecordById(existingClinicId) : undefined;
+
+  const record: ClinicRecord = {
+    id,
+    recordNo: existing?.recordNo || hisRecord.regNo || generateRecordNo(),
+    visitDate,
+    department: hisRecord.department,
+    departments: [hisRecord.department],
+    patientName: hisRecord.patientName,
+    gender: hisRecord.gender || '',
+    age: String(hisRecord.age),
+    phone: '',
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    education: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
+    chiefComplaint: hisRecord.chiefComplaint,
+    presentIllness: hisRecord.presentIllness,
+    pastHistory: pastHistoryText,
+    personalHistory: hisRecord.personalHistory,
+    familyHistory: hisRecord.familyHistory,
+    physicalExam: {
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
+      general: hisRecord.physicalExam.general || '',
+      notes: peNotes,
+      consciousnessNotes: '',
+      orientationNotes: '',
+      perceptionNotes: '',
+      thinkingNotes: '',
+      emotionNotes: '',
+      cognitionNotes: '',
+      behaviorNotes: '',
+      customSpecialtyExams: [],
+    },
+    auxiliaryExam: '',
+    auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
+    diagnoses,
+    preliminaryDiagnoses: diagnoses.map((d) => ({ ...d })),
+    preliminaryImpressions: [],
+    prescriptions: [],
+    treatmentPlan: [],
+    nonDrugTreatment: hisRecord.treatmentOpinion,
+    healthEducation: '',
+    doctorName: hisRecord.doctorName || '',
+    signatureHidden: [],
+    createdAt: existing?.createdAt || Date.now(),
+    _hisSource: true,
+    _hisStatus: '已完成',
+    _hisRecordId: hisRecord.id,
+  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string; _hisRecordId?: string };
+
+  saveRecord(record);
+  return record;
+}
+
+const HIS_STORAGE_KEY = 'his_outpatient_records';
+const HIS_SYNCED_IDS_KEY = 'his_outpatient_synced_ids_to_clinic';
+
+/**
+ * 将 HIS 本地门诊病历（his_outpatient_records）增量同步到 LEKE clinic_records
+ * 每次加载列表时调用，仅同步尚未同步过的新增记录，确保 HIS 的全部病历在 LEKE 门诊列表可见。
+ * 用已同步 ID 集合做去重，而非一次性标记位，支持持续增量。
+ * @returns 本次同步的记录数量
+ */
+export function syncHisOutpatientToClinicRecords(): number {
+  try {
+    // 读取已同步的 HIS 记录 ID 集合
+    const syncedRaw = localStorage.getItem(HIS_SYNCED_IDS_KEY);
+    const syncedIds = new Set<string>(syncedRaw ? JSON.parse(syncedRaw) : []);
+
+    const raw = localStorage.getItem(HIS_STORAGE_KEY);
+    if (!raw) {
+      return 0;
+    }
+
+    const hisRecords = JSON.parse(raw) as Array<{
+      id: string;
+      patientId: string;
+      patientName: string;
+      gender: string;
+      age: number;
+      department: string;
+      visitNo: string;
+      regNo: string;
+      visitTime: string;
+      chiefComplaint: string;
+      presentIllness: string;
+      pastHistory: {
+        diseaseHistory: string;
+        surgeryHistory: string;
+        transfusionHistory: string;
+        allergyHistory: string;
+      };
+      personalHistory: string;
+      familyHistory: string;
+      physicalExam: {
+        general: string;
+        head: string;
+        neck: string;
+        chest: string;
+        abdomen: string;
+        extremities: string;
+        nervous: string;
+      };
+      diagnosis: string;
+      treatmentOpinion: string;
+      doctorName: string;
+    }>;
+
+    if (!Array.isArray(hisRecords) || hisRecords.length === 0) {
+      return 0;
+    }
+
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let syncedCount = 0;
+    const newlySynced: string[] = [];
+
+    for (const hr of hisRecords) {
+      // 后端 UUID 记录：已通过 API 出现在 LEKE 列表，跳过避免重复
+      if (UUID_REGEX.test(hr.id)) {
+        syncedIds.add(hr.id);
+        continue;
+      }
+      // 已同步过的跳过
+      if (syncedIds.has(hr.id)) continue;
+      // 已存在则跳过（兼容旧数据）
+      const existingId = `his_${hr.id}`;
+      if (getRecordById(existingId)) {
+        syncedIds.add(hr.id);
+        continue;
+      }
+      try {
+        saveHisOutpatientAsClinicRecord(hr);
+        syncedCount += 1;
+        newlySynced.push(hr.id);
+      } catch (e) {
+        logger.warn('同步 HIS 病历失败', hr.id, e);
+      }
+    }
+
+    // 更新已同步 ID 集合
+    for (const id of newlySynced) {
+      syncedIds.add(id);
+    }
+    localStorage.setItem(HIS_SYNCED_IDS_KEY, JSON.stringify(Array.from(syncedIds)));
+    return syncedCount;
+  } catch (e) {
+    logger.error('同步 HIS 病历到 LEKE 失败', e);
+    return 0;
+  }
 }

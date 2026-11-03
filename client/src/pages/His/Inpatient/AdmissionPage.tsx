@@ -150,6 +150,8 @@ export default function AdmissionPage() {
   /**
    * 将原始诊断字符串（可能用分隔符连在一起）规范化为带编号的逐行列表
    * 支持分隔符：； ; 、 , ， \n 以及 1. / 2. 等已有编号
+   * 同时做去重、去除空白、长度截断（数据库 diagnosis 字段为 varchar(500)）
+   * @returns 规范化后的诊断字符串（带编号，每行一条），类型始终为 string
    */
   const normalizeDiagnosisToList = (raw: string): string => {
     if (!raw?.trim()) return '';
@@ -161,17 +163,62 @@ export default function AdmissionPage() {
     );
     // 去掉已有的行首编号
     parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
-    // 去重（保持顺序）
+    // 去重（保持顺序，忽略大小写、首尾空白和疑似前缀）
     const seen = new Set<string>();
     const unique = parts.filter((p) => {
-      const key = p.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
+      const normalized = p.replace(/^疑似：/, '').trim().toLowerCase();
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
       return true;
     });
     if (unique.length === 0) return '';
-    if (unique.length === 1) return `1. ${unique[0]}`;
-    return unique.map((p, i) => `${i + 1}. ${p}`).join('\n');
+
+    // 单条或多条都格式化为编号列表
+    const formatted = unique.length === 1
+      ? `1. ${unique[0]}`
+      : unique.map((p, i) => `${i + 1}. ${p}`).join('\n');
+
+    // 数据库 diagnosis 字段为 varchar(500)，超长会导致数据库错误
+    // 超长时截断到 497 字符加 "..." 后缀，确保提交成功
+    if (formatted.length > 500) {
+      logger.warn('诊断内容超过 500 字符，已截断', { length: formatted.length });
+      return formatted.slice(0, 497) + '...';
+    }
+    return formatted;
+  };
+
+  /**
+   * 最终诊断去重与类型收敛：确保传给后端的 diagnosis 为纯字符串
+   * 后端 varchar(500)，此处做最终校验和去重，防止任何来源的重复诊断进入后端
+   */
+  const finalizeDiagnosisForSubmit = (raw: unknown): { value: string; error?: string } => {
+    // 强制收敛为字符串：兼容 array、null、undefined 等异常输入
+    let str = '';
+    if (Array.isArray(raw)) {
+      str = raw
+        .map((item) => {
+          if (typeof item === 'string') return item;
+          if (item && typeof item === 'object') {
+            const obj = item as Record<string, unknown>;
+            return String(obj.displayName || obj.customName || obj.diseaseKey || obj.name || '');
+          }
+          return String(item ?? '');
+        })
+        .filter(Boolean)
+        .join('\n');
+    } else if (typeof raw === 'string') {
+      str = raw;
+    } else if (raw != null) {
+      str = String(raw);
+    }
+    if (!str.trim()) return { value: '', error: '请填写入院诊断' };
+    // 最终再做一次规范化（去重 + 格式化 + 长度检查）
+    const normalized = normalizeDiagnosisToList(str);
+    if (!normalized) return { value: '', error: '请填写入院诊断' };
+    if (normalized.length > 500) {
+      return { value: normalized, error: `入院诊断内容过长（${normalized.length} 字符），请精简至 500 字符以内` };
+    }
+    return { value: normalized };
   };
 
   /**
@@ -623,7 +670,7 @@ export default function AdmissionPage() {
       patientType: '门诊' as const,
       diagnosis: r.diagnosis,
     }));
-    // 种子患者（保证能搜到李仁杰等）
+    // 种子患者（保证去重后有默认结果）
     const seen = new Set<string>();
     const result: Patient[] = [];
     const addUnique = (p: Patient) => {
@@ -676,7 +723,7 @@ export default function AdmissionPage() {
       id: `patient_${patient.id}`,
       recordNo: patient.id.startsWith('custom_') ? '自定义' : patient.id,
       patientName: patient.name,
-      gender: '男',
+      gender: patient.gender || '男',
         age: String(patient.age || ''),
       phone: '',
       department: patient.department || '',
@@ -729,6 +776,9 @@ export default function AdmissionPage() {
       );
       if (matchedDept) {
         setSelectedDeptId(matchedDept.id);
+        // 自动回填病区（默认一病区）
+        const defaultWard = generateWardName(matchedDept.name, 1);
+        setSelectedWard(defaultWard);
         if (patient.bedNo) {
           const matchedBed = beds.find(
             (b) => b.bedNo === patient.bedNo || b.bedNo.includes(patient.bedNo) || patient.bedNo.includes(b.bedNo)
@@ -1214,28 +1264,101 @@ export default function AdmissionPage() {
       setError('请选择患者');
       return;
     }
+    if (!selectedRecord.patientName?.trim()) {
+      setError('患者姓名不能为空');
+      return;
+    }
     if (!selectedDeptId) {
       setError('请选择入院科室');
       return;
     }
+    // 性别校验
+    const genderFinal = isGenderOther
+      ? (genderCustom.trim() || '其他')
+      : genderValue;
+    if (!genderFinal || genderFinal.trim() === '') {
+      setError('请选择性别');
+      return;
+    }
+    // 年龄校验
+    const ageNum = Number(patientAge);
+    if (!patientAge || isNaN(ageNum) || ageNum < 0) {
+      setError('请填写有效的年龄');
+      return;
+    }
+    // 诊断最终去重、类型收敛 + 长度校验（三重保险：IcdSearchInput → normalize → finalize）
+    const diagResult = finalizeDiagnosisForSubmit(diagnosis);
+    if (diagResult.error) {
+      setError(diagResult.error);
+      return;
+    }
+    // 最后一道防线：强制收敛为 string 并截断到 500 字符（后端 diagnosis 为 varchar(500)）
+    // 先用 unknown 接收，防止任何边界情况下 diagnosis 为数组/对象等非字符串类型导致后端写入失败
+    const rawDiagnosis: unknown = diagResult.value;
+    let finalDiagnosis = '';
+    if (typeof rawDiagnosis === 'string') {
+      finalDiagnosis = rawDiagnosis;
+    } else if (Array.isArray(rawDiagnosis)) {
+      logger.warn('入院诊断类型为数组，已转为字符串', { type: typeof rawDiagnosis, value: rawDiagnosis });
+      finalDiagnosis = rawDiagnosis
+        .map((item: unknown) => {
+          if (typeof item === 'string') return item;
+          if (item && typeof item === 'object') {
+            const obj = item as Record<string, unknown>;
+            return String(obj.displayName || obj.name || obj.diseaseKey || '');
+          }
+          return String(item ?? '');
+        })
+        .filter(Boolean)
+        .join('；');
+    } else if (rawDiagnosis != null) {
+      logger.warn('入院诊断类型异常，已强制转为字符串', { type: typeof rawDiagnosis, value: rawDiagnosis });
+      finalDiagnosis = String(rawDiagnosis);
+    }
+    if (finalDiagnosis.length > 500) {
+      logger.warn('入院诊断超长，截断到 500 字符', { length: finalDiagnosis.length });
+      finalDiagnosis = finalDiagnosis.slice(0, 497) + '...';
+    }
+    if (!finalDiagnosis.trim()) {
+      setError('请填写入院诊断');
+      return;
+    }
+    // 科室 ID 必须是合法 UUID（避免后端 22P02 错误）
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(selectedDeptId)) {
+      setError('入院科室无效，请重新选择');
+      return;
+    }
+    // 床位 ID（如有）必须是合法 UUID
+    if (selectedBedId && !uuidRegex.test(selectedBedId)) {
+      setError('床位信息无效，请重新选择');
+      return;
+    }
+    // 主治医师姓名过长截断（数据库字段通常为 varchar(50)）
+    const attendingDoctorName = selectedDoctor?.name?.trim() || undefined;
+    if (attendingDoctorName && attendingDoctorName.length > 50) {
+      logger.warn('主治医师姓名过长，已截断', { name: attendingDoctorName });
+    }
+
+    // 门诊记录 ID：仅当格式为 UUID 时才传递，否则传 undefined（避免后端 safeUuid 转 undefined 时语义不一致）
+    const clinicRecordId = selectedRecord.id && uuidRegex.test(selectedRecord.id)
+      ? selectedRecord.id
+      : undefined;
+
     try {
       setSubmitting(true);
       setError('');
       const result = await api.his.admitInpatient({
-        patientName: selectedRecord.patientName,
-        gender: isGenderOther
-          ? (genderCustom.trim() || '其他')
-          : genderValue,
-        age: Number(patientAge) || 0,
-        phone: selectedRecord.phone,
-        clinicRecordId: selectedRecord.id.startsWith('cert_')
-          ? undefined
-          : selectedRecord.id,
+        patientName: selectedRecord.patientName.trim(),
+        gender: genderFinal.trim(),
+        age: ageNum,
+        phone: selectedRecord.phone || undefined,
+        clinicRecordId,
         deptId: selectedDeptId,
         bedId: selectedBedId || undefined,
-        diagnosis: diagnosis || undefined,
+        diagnosis: finalDiagnosis,
         nursingGrade: nursingGrade || undefined,
-        attendingDoctor: selectedDoctor?.name || undefined,
+        attendingDoctor: attendingDoctorName,
       });
 
       // Create deposit if provided
@@ -1293,7 +1416,63 @@ export default function AdmissionPage() {
       navigate('/his/inpatient/beds');
     } catch (e: unknown) {
       logger.error('入院登记失败', e);
-      setError('入院登记失败，请重试');
+      // 尝试从错误响应中提取具体错误信息，支持多种后端错误结构
+      let errorMsg = '入院登记失败，请重试';
+      try {
+        const err = e as {
+          response?: {
+            data?: {
+              error?: {
+                message?: string;
+                fieldErrors?: Record<string, string[]>;
+                details?: string;
+                code?: string;
+                cause?: string;
+              };
+            };
+          };
+          message?: string;
+          code?: string;
+        };
+        const errData = err.response?.data?.error;
+        if (errData?.message && errData.message !== '服务器内部错误') {
+          // 有明确业务错误消息，直接展示
+          errorMsg = errData.message;
+        } else if (errData?.fieldErrors) {
+          const fieldMsgs = Object.entries(errData.fieldErrors)
+            .map(([field, msgs]) => `${field}: ${msgs.join('、')}`)
+            .join('；');
+          if (fieldMsgs) errorMsg = `字段校验失败：${fieldMsgs}`;
+        } else if (errData?.details) {
+          // details 可能包含更具体的错误原因（如 class-validator 校验详情）
+          try {
+            const parsed = JSON.parse(errData.details);
+            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.constraints) {
+              const firstConstraints = parsed[0].constraints as Record<string, string>;
+              const firstMsg = Object.values(firstConstraints)[0];
+              if (firstMsg) errorMsg = `参数校验失败：${firstMsg}`;
+            } else if (typeof parsed === 'string') {
+              errorMsg = parsed;
+            }
+          } catch {
+            errorMsg = errData.details;
+          }
+        } else if (errData?.code === 'INTERNAL_ERROR') {
+          // 服务器内部错误，给出更友好的提示
+          errorMsg = '入院登记失败：服务器内部错误，请联系管理员或稍后重试';
+        } else if (errData?.code === 'NOT_FOUND') {
+          errorMsg = '入院登记失败：关联的科室/床位信息不存在，请重新选择';
+        } else if (errData?.message) {
+          errorMsg = errData.message;
+        } else if (!err.response) {
+          // 网络错误 / 请求未发出
+          errorMsg = '网络异常，请检查网络连接后重试';
+        }
+      } catch {
+        // ignore parse error, keep default message
+      }
+      setError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setSubmitting(false);
     }

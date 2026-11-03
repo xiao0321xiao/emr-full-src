@@ -6,6 +6,7 @@ import {
   FileText,
   Eye,
   Calendar,
+  AlertCircle,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,99 +21,111 @@ import {
 } from '@client/src/components/ui/select';
 import type { Patient } from '@client/src/data/patients';
 import * as api from '@client/src/api/his';
-import type { PatientSearchItem } from '@shared/api.interface';
-import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
-import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
+import { listClinicRecords } from '@client/src/api/his/clinic-records';
+import { getAllRecords, getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
+import type { PatientSearchItem, ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  isDiagnosisGenderMismatch,
+  findGenderMismatchDiagnoses,
+} from '@client/src/utils/diagnosis-gender-check';
 
 interface PatientRecord {
   id: string;
   name: string;
   gender: string;
-  age: number;
+  age: string | number;
   mrn: string;
   department: string;
   diagnosis: string;
   emrType: string;
   visitDate: string;
   status: string;
+  /** 性别不符的诊断列表，用于展示提醒标记 */
+  genderMismatchDiagnoses: string[];
 }
 
-const EMR_TYPES: string[] = ['门诊病历', '入院记录', '病程记录', '出院小结', '急诊病历', '会诊记录', '手术记录', '转诊记录'];
-const DIAGNOSES_POOL: GeneralDiagnosis[] = GENERAL_DIAGNOSES.slice(0, 80);
-
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) {
-    h = ((h << 5) - h) + s.charCodeAt(i);
-    h |= 0;
-  }
-  return Math.abs(h);
+/**
+ * 将病历记录（后端 ClinicRecord 或本地 localStorage 记录）转换为列表展示格式
+ * 兼容 shared/api.interface.ts 的 ClinicRecord 和 clinic.ts 中的本地 ClinicRecord
+ */
+function clinicRecordToPatientRecord(
+  record: ClinicRecord | { id: string; recordNo?: string; patientName: string; gender?: string; age?: string; department?: string; visitDate?: string; diagnoses?: unknown[]; diagnosis?: string; createdAt?: number | string },
+  patientGender: string = '',
+): PatientRecord {
+  const diagnosesArr = record.diagnoses && Array.isArray(record.diagnoses)
+    ? record.diagnoses
+    : [];
+  const diagnosisText = diagnosesArr.length > 0
+    ? diagnosesArr
+        .map((d) => getDiagnosisWithIcdDisplay(d as { diseaseKey: string; customName?: string; customIcd10?: string; isSuspected?: boolean }))
+        .join('、')
+    : ((record as { diagnosis?: string }).diagnosis || '');
+  const gender = record.gender || patientGender || '';
+  const mismatch = findGenderMismatchDiagnoses(diagnosisText, gender);
+  const createdAt = typeof record.createdAt === 'number'
+    ? new Date(record.createdAt).toISOString().slice(0, 10)
+    : (record.createdAt || '').slice(0, 10);
+  return {
+    id: record.id,
+    name: record.patientName,
+    gender: record.gender || patientGender || '',
+    age: record.age ?? '',
+    mrn: record.recordNo || record.id,
+    department: record.department || '',
+    diagnosis: diagnosisText,
+    emrType: '门诊病历',
+    visitDate: record.visitDate ? record.visitDate.slice(0, 10) : createdAt,
+    status: '已完成',
+    genderMismatchDiagnoses: mismatch,
+  };
 }
 
-// 为某患者生成 3-10 条历史病历记录
-function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
-  const seed: number = hashStr(patient.id + patient.name);
-  const count: number = 3 + (seed % 8); // 3-10条
-  const records: PatientRecord[] = [];
-  const ageNum: number = typeof patient.age === 'number' ? patient.age : Number(patient.age) || 0;
+/**
+ * 搜索某患者的真实门诊病历（优先后端，本地 localStorage 兜底）
+ * 注意：已移除假数据生成逻辑，不再自动生成演示病历。
+ */
+async function searchPatientEmrRecords(patient: Patient): Promise<PatientRecord[]> {
+  const results: PatientRecord[] = [];
+  const seen = new Set<string>();
 
-  // 第一条用患者已有诊断（最新记录）
-  records.push({
-    id: `${patient.id}-emr-0`,
-    name: patient.name,
-    gender: patient.gender,
-    age: ageNum,
-    mrn: patient.patientNo,
-    department: patient.department,
-    diagnosis: patient.diagnosis,
-    emrType: patient.patientType === '住院' ? '入院记录' : '门诊病历',
-    visitDate: patient.admissionDate || '2024-10-15',
-    status: patient.patientType === '住院' ? '在院' : '已完成',
-  });
-
-  // 第二条：近期复诊/随访记录
-  if (count >= 2) {
-    records.push({
-      id: `${patient.id}-emr-followup`,
-      name: patient.name,
-      gender: patient.gender,
-      age: ageNum,
-      mrn: patient.patientNo,
-      department: patient.department,
-      diagnosis: patient.diagnosis + '（复诊）',
-      emrType: '门诊病历',
-      visitDate: '2024-10-05',
-      status: '已完成',
+  // 1. 从后端接口搜索该患者姓名相关的病历
+  try {
+    const res = await listClinicRecords({
+      page: 1,
+      pageSize: 50,
+      keyword: patient.name,
     });
+    const items = (res as { items?: ClinicRecord[] }).items || [];
+    for (const item of items) {
+      if (item.patientName === patient.name && !seen.has(item.id)) {
+        seen.add(item.id);
+        results.push(clinicRecordToPatientRecord(item, patient.gender));
+      }
+    }
+  } catch (err) {
+    logger.debug('后端查询患者病历失败，使用本地数据', err);
   }
 
-  // 剩余的生成历史记录
-  const startIdx: number = records.length;
-  for (let i = startIdx; i < count; i++) {
-    const rSeed: number = seed + i * 29;
-    const diagIdx: number = rSeed % DIAGNOSES_POOL.length;
-    const month: number = 1 + ((i * 2 + rSeed % 5) % 9); // 1-9月（往更早的时间推）
-    const day: number = ((i * 7 + rSeed % 10) % 27) + 1;
-    const isInpatient: boolean = rSeed % 3 === 0;
-    records.push({
-      id: `${patient.id}-emr-${i}`,
-      name: patient.name,
-      gender: patient.gender,
-      age: Math.max(1, ageNum - Math.floor(i / 2)), // 每两条减1岁
-      mrn: patient.patientNo,
-      department: patient.department,
-      diagnosis: DIAGNOSES_POOL[diagIdx].name,
-      emrType: EMR_TYPES[i % EMR_TYPES.length],
-      visitDate: `2024-0${month}-${String(day).padStart(2, '0')}`,
-      status: isInpatient ? '已出院' : '已完成',
-    });
+  // 2. 从本地 localStorage 中补充（用户在前端 EMR/门诊书写的病历）
+  try {
+    const allLocal = getAllRecords();
+    for (const rec of allLocal) {
+      if (rec.patientName === patient.name && !seen.has(rec.id)) {
+        seen.add(rec.id);
+        results.push(clinicRecordToPatientRecord(
+          rec as unknown as { id: string; recordNo?: string; patientName: string; gender?: string; age?: string; department?: string; visitDate?: string; diagnoses?: unknown[]; createdAt?: number },
+          patient.gender,
+        ));
+      }
+    }
+  } catch (err) {
+    logger.debug('读取本地病历失败', err);
   }
 
-  // 按日期倒序排列
-  records.sort((a, b) => b.visitDate.localeCompare(a.visitDate));
-
-  return records;
+  // 按日期倒序
+  results.sort((a, b) => b.visitDate.localeCompare(a.visitDate));
+  return results;
 }
 
 // 将后端搜索结果适配为 Patient 类型
@@ -174,6 +187,7 @@ export default function EmrSearchPatientPage() {
   const [searchType, setSearchType] = useState('name');
   const [results, setResults] = useState<PatientRecord[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
+  const [recordsLoading, setRecordsLoading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
@@ -212,8 +226,18 @@ export default function EmrSearchPatientPage() {
         // 取第一个匹配的患者，显示其所有病历
         const patient: Patient = patients[0];
         setSelectedPatient(patient);
-        setResults(generatePatientEmrRecords(patient));
         setHasSearched(true);
+        setRecordsLoading(true);
+        try {
+          const recs = await searchPatientEmrRecords(patient);
+          setResults(recs);
+        } catch (e) {
+          logger.error('加载患者病历失败', e);
+          setResults([]);
+          toast.error('加载病历记录失败');
+        } finally {
+          setRecordsLoading(false);
+        }
       } else {
         setSelectedPatient(null);
         setResults([]);
@@ -228,12 +252,22 @@ export default function EmrSearchPatientPage() {
     toast.info(`正在打开 ${record.name} 的病历`);
   };
 
-  const handleSelectPatient = (patient: Patient) => {
+  const handleSelectPatient = async (patient: Patient) => {
     setKeyword(patient.name);
     setDropdownOpen(false);
     setSelectedPatient(patient);
-    setResults(generatePatientEmrRecords(patient));
     setHasSearched(true);
+    setRecordsLoading(true);
+    try {
+      const recs = await searchPatientEmrRecords(patient);
+      setResults(recs);
+    } catch (e) {
+      logger.error('加载患者病历失败', e);
+      setResults([]);
+      toast.error('加载病历记录失败');
+    } finally {
+      setRecordsLoading(false);
+    }
   };
 
   // 点击外部关闭下拉
@@ -422,7 +456,12 @@ export default function EmrSearchPatientPage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {results.length > 0 ? (
+            {recordsLoading ? (
+              <div className="py-16 text-center">
+                <div className="animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full mx-auto mb-3"></div>
+                <p className="text-slate-400 text-sm">正在加载病历记录...</p>
+              </div>
+            ) : results.length > 0 ? (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600">
@@ -452,7 +491,21 @@ export default function EmrSearchPatientPage() {
                       <td className="py-2.5 px-4 text-slate-600">{record.age}岁</td>
                       <td className="py-2.5 px-4 text-slate-600 font-mono text-xs">{record.mrn}</td>
                       <td className="py-2.5 px-4 text-slate-600">{record.department}</td>
-                      <td className="py-2.5 px-4 text-slate-600">{record.diagnosis}</td>
+                      <td className="py-2.5 px-4 text-slate-600">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-sm">{record.diagnosis || <span className="text-slate-300">—</span>}</span>
+                          {record.genderMismatchDiagnoses.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="w-fit text-xs text-amber-700 border-amber-300 bg-amber-50"
+                              title={`诊断性别不符：${record.genderMismatchDiagnoses.join('、')}`}
+                            >
+                              <AlertCircle className="w-3 h-3 mr-1" />
+                              诊断性别不符
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
                       <td className="py-2.5 px-4">
                         <Badge variant="outline" className="bg-blue-50 text-blue-600 border-0 text-xs">
                           {record.emrType}

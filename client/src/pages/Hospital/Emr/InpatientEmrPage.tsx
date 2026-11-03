@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -67,13 +68,14 @@ const MOCK_DISCHARGE_SUMMARY = '';
 const MOCK_PROGRESS_NOTES: ProgressNote[] = [];
 
 export default function InpatientEmrPage() {
-  const [selectedId, setSelectedId] = useState('IP001');
+  const [selectedId, setSelectedId] = useState('');
   const [activeTab, setActiveTab] = useState('admission');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [inpatients, setInpatients] = useState<InpatientRecord[]>(INITIAL_INPATIENTS);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [operationSigned, setOperationSigned] = useState(false);
   const [dischargeSigned, setDischargeSigned] = useState(false);
+  const navigate = useNavigate();
 
   const handleSign = async (key: 'admission' | 'operation' | 'discharge', label: string) => {
     if (await showConfirm(`确认签署${label}吗？`)) {
@@ -302,7 +304,7 @@ export default function InpatientEmrPage() {
                             点击签名
                           </button>
                         )}
-                        <div className="text-sm text-slate-600 mt-2">2024-01-10 11:30</div>
+                        <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
                   </div>
@@ -332,10 +334,32 @@ export default function InpatientEmrPage() {
                 <div className="max-w-4xl mx-auto">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
                     <h3 className="font-medium text-slate-700">病程记录（{MOCK_PROGRESS_NOTES.length}条）</h3>
-                    <Button size="sm">
-                      <Plus className="w-4 h-4 mr-1" />
-                      新增病程
-                    </Button>
+                    <div className="flex gap-2 flex-wrap">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (selectedPatient) {
+                            try {
+                              sessionStorage.setItem(
+                                'course_record_patient',
+                                JSON.stringify(selectedPatient),
+                              );
+                            } catch {
+                              // ignore
+                            }
+                          }
+                          navigate('/hospital/emr/inpatient/course-record');
+                        }}
+                      >
+                        <FileText className="w-4 h-4 mr-1" />
+                        查看完整病程记录
+                      </Button>
+                      <Button size="sm">
+                        <Plus className="w-4 h-4 mr-1" />
+                        新增病程
+                      </Button>
+                    </div>
                   </div>
                   <div className="relative">
                     <div className="absolute left-4 top-2 bottom-2 w-0.5 bg-slate-200" />
@@ -397,7 +421,7 @@ export default function InpatientEmrPage() {
                             点击签名
                           </button>
                         )}
-                        <div className="text-sm text-slate-600 mt-2">2024-01-16 16:00</div>
+                        <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
                   </div>
@@ -415,7 +439,7 @@ export default function InpatientEmrPage() {
                 <div className="max-w-4xl mx-auto">
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-2">
                     <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
-                    <span className="text-sm text-amber-700">患者预计2024-01-20出院，请及时完成出院小结</span>
+                    <span className="text-sm text-amber-700">患者出院日期未定，请及时完成出院小结</span>
                   </div>
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
                     <h2 className="text-lg font-bold text-center text-slate-800 mb-4">出 院 小 结</h2>
@@ -445,7 +469,7 @@ export default function InpatientEmrPage() {
                             点击签名
                           </button>
                         )}
-                        <div className="text-sm text-slate-600 mt-2">2024-01-20 10:00</div>
+                        <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
                   </div>

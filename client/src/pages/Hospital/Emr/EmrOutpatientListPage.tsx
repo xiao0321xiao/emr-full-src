@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -8,6 +8,7 @@ import {
   Pencil,
   Trash2,
   Plus,
+  AlertCircle,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -38,19 +39,16 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 
-interface EmrRecord {
-  id: string;
-  patientName: string;
-  gender: string;
-  age: number;
-  department: string;
-  diagnosis: string;
-  visitDate: string;
-  status: '已完成' | '草稿' | '书写中' | '待质控';
-  doctor: string;
-}
+import {
+  getAllEmrOutpatientRecords,
+  deleteEmrOutpatientRecord,
+  type EmrOutpatientRecord,
+} from '@client/src/data/clinic';
+import {
+  findGenderMismatchDiagnoses,
+} from '@client/src/utils/diagnosis-gender-check';
 
-const INITIAL_DATA: EmrRecord[] = [];
+type EmrRecord = EmrOutpatientRecord;
 
 const statusVariant: Record<EmrRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',
@@ -68,12 +66,22 @@ const statusColor: Record<EmrRecord['status'], string> = {
 
 export default function EmrOutpatientListPage() {
   const navigate = useNavigate();
-  const [records, setRecords] = useState<EmrRecord[]>(INITIAL_DATA);
+  const [records, setRecords] = useState<EmrRecord[]>([]);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
+
+  // 加载所有门诊病历（LEKE + EMR 统一数据源）
+  const loadRecords = () => {
+    const all = getAllEmrOutpatientRecords();
+    setRecords(all);
+  };
+
+  useEffect(() => {
+    loadRecords();
+  }, []);
 
   const filtered = records.filter((r) => {
     const matchKeyword =
@@ -86,11 +94,11 @@ export default function EmrOutpatientListPage() {
   });
 
   const handleView = (row: EmrRecord) => {
-    toast.info(`查看病历 ${row.id}`);
+    navigate(`/clinic/record/${row.id}`);
   };
 
   const handleEdit = (row: EmrRecord) => {
-    toast.info(`编辑病历 ${row.id}`);
+    navigate(`/clinic/consult/${row.id}`);
   };
 
   const openDeleteDialog = (id: string) => {
@@ -100,6 +108,7 @@ export default function EmrOutpatientListPage() {
 
   const handleDelete = () => {
     if (!currentDeleteId) return;
+    deleteEmrOutpatientRecord(currentDeleteId);
     setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
     toast.success('病历记录已删除');
     setDeleteOpen(false);
@@ -187,12 +196,26 @@ export default function EmrOutpatientListPage() {
             <TableBody>
               {filtered.map((row) => (
                 <TableRow key={row.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-sm text-slate-600">{row.id}</TableCell>
+                  <TableCell className="font-mono text-sm text-slate-600">{row.recordNo || row.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{row.patientName}</TableCell>
                   <TableCell>{row.gender}</TableCell>
                   <TableCell>{row.age}岁</TableCell>
                   <TableCell>{row.department}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{row.diagnosis}</TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    <div className="flex flex-col gap-1">
+                      <span>{row.diagnosis || <span className="text-slate-300">—</span>}</span>
+                      {findGenderMismatchDiagnoses(row.diagnosis, row.gender).length > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="w-fit text-xs text-amber-700 border-amber-300 bg-amber-50"
+                          title="诊断与患者性别不符，请核实"
+                        >
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          诊断性别不符
+                        </Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-sm text-slate-500">{row.visitDate}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[row.status]} className={statusColor[row.status]}>

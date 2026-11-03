@@ -359,26 +359,34 @@ export default function EmrOrdersPage() {
     );
   };
 
-  // 把模板医嘱插入当前激活的 tab
+  // 把模板医嘱插入当前激活的 tab（按名称去重，已存在的同名医嘱不再重复添加）
   const applyOrderTemplate = (tpl: OrderTemplate) => {
     const isLongTerm = activeTab === 'long-term';
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     const baseTs = Date.now();
-    const newItems: OrderItem[] = tpl.items.map((item: OrderTemplateItem, idx: number) => ({
-      id: `tpl-${tpl.id}-${baseTs}-${idx}`,
-      type: item.type,
-      name: item.name,
-      specification: item.specification,
-      dosage: item.dosage,
-      frequency: item.frequency,
-      route: item.route,
-      startTime: isLongTerm ? dateStr : undefined,
-      execTime: isLongTerm ? undefined : dateStr,
-      status: 'pending',
-      doctor: '乐可',
-    }));
+    const currentList = isLongTerm ? longTermOrders : tempOrders;
+    const existingNames = new Set(currentList.map((o: OrderItem) => o.name));
+    const newItems: OrderItem[] = tpl.items
+      .filter((item: OrderTemplateItem) => !existingNames.has(item.name))
+      .map((item: OrderTemplateItem, idx: number) => ({
+        id: `tpl-${tpl.id}-${baseTs}-${idx}`,
+        type: item.type,
+        name: item.name,
+        specification: item.specification,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        route: item.route,
+        startTime: isLongTerm ? dateStr : undefined,
+        execTime: isLongTerm ? undefined : dateStr,
+        status: 'pending',
+        doctor: '乐可',
+      }));
+    if (newItems.length === 0) {
+      toast.info(`模板「${tpl.name}」中的医嘱均已存在，无新增`);
+      return;
+    }
     const setter = isLongTerm ? setLongTermOrders : setTempOrders;
     setter((prev) => [...prev, ...newItems]);
     toast.success(`已引用模板「${tpl.name}」，新增 ${newItems.length} 条医嘱`);

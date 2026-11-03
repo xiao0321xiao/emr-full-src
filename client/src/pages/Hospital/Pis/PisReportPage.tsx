@@ -32,27 +32,9 @@ interface DrugStat {
   amount: number;
 }
 
-const MOCK_STATS: DrugStat[] = [
-  { id: 'D001', name: '阿莫西林胶囊', spec: '0.25g×24粒', category: '抗生素', inQty: 500, outQty: 320, stockQty: 180, amount: 9600 },
-  { id: 'D002', name: '头孢呋辛酯片', spec: '0.25g×12片', category: '抗生素', inQty: 300, outQty: 215, stockQty: 85, amount: 8600 },
-  { id: 'D003', name: '奥美拉唑肠溶胶囊', spec: '20mg×14粒', category: '消化系统', inQty: 400, outQty: 280, stockQty: 120, amount: 11200 },
-  { id: 'D004', name: '二甲双胍缓释片', spec: '0.5g×60片', category: '内分泌', inQty: 200, outQty: 150, stockQty: 50, amount: 7500 },
-  { id: 'D005', name: '氨氯地平片', spec: '5mg×7片', category: '心血管', inQty: 600, outQty: 420, stockQty: 180, amount: 12600 },
-  { id: 'D006', name: '阿托伐他汀钙片', spec: '20mg×7片', category: '心血管', inQty: 350, outQty: 245, stockQty: 105, amount: 17150 },
-  { id: 'D007', name: '布地奈德福莫特罗吸入剂', spec: '160/4.5μg×60吸', category: '呼吸系统', inQty: 120, outQty: 85, stockQty: 35, amount: 21930 },
-  { id: 'D008', name: '胰岛素注射液', spec: '300U/3ml', category: '内分泌', inQty: 200, outQty: 145, stockQty: 55, amount: 14500 },
-  { id: 'D009', name: '利培酮片', spec: '2mg×30片', category: '精神类', inQty: 180, outQty: 130, stockQty: 50, amount: 5200 },
-  { id: 'D010', name: '艾司西酞普兰片', spec: '10mg×14片', category: '精神类', inQty: 150, outQty: 95, stockQty: 55, amount: 8455 },
-];
+const MOCK_STATS: DrugStat[] = [];
 
-const MONTHLY_TREND = [
-  { month: '2024-01', prescriptions: 1280, amount: 256000 },
-  { month: '2023-12', prescriptions: 1350, amount: 270000 },
-  { month: '2023-11', prescriptions: 1180, amount: 236000 },
-  { month: '2023-10', prescriptions: 1420, amount: 284000 },
-  { month: '2023-09', prescriptions: 1290, amount: 258000 },
-  { month: '2023-08', prescriptions: 1150, amount: 230000 },
-];
+const MONTHLY_TREND: { month: string; prescriptions: number; amount: number }[] = [];
 
 export default function PisReportPage() {
   const [search, setSearch] = useState('');

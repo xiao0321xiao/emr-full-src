@@ -66,8 +66,10 @@ import EcgPage from './pages/His/Exam/EcgPage';
 import EndoscopyPage from './pages/His/Exam/EndoscopyPage';
 import PathologyPage from './pages/His/Exam/PathologyPage';
 import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
+import DocumentRecordsPage from './pages/His/RecordHome/DocumentRecordsPage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import ClinicRecordsPage from './pages/His/Outpatient/ClinicRecordsPage';
+import ClinicQcPage from './pages/His/QualityControl/ClinicQcPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
 import NurseManagementPage from './pages/His/NurseManagementPage';
 import TechnicianManagementPage from './pages/His/TechnicianManagementPage';
@@ -114,6 +116,7 @@ import EmrPostopCoursePage from './pages/Hospital/Emr/EmrPostopCoursePage';
 import EmrDailyCoursePage from './pages/Hospital/Emr/EmrDailyCoursePage';
 import EmrRoundsPage from './pages/Hospital/Emr/EmrRoundsPage';
 import EmrDiscussionPage from './pages/Hospital/Emr/EmrDiscussionPage';
+import CourseRecordPage from './pages/Hospital/Emr/CourseRecordPage';
 import EmrShiftPage from './pages/Hospital/Emr/EmrShiftPage';
 import EmrTransferPage from './pages/Hospital/Emr/EmrTransferPage';
 import EmrSurgeryNotePage from './pages/Hospital/Emr/EmrSurgeryNotePage';
@@ -379,6 +382,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/inpatient\/transfer$/, title: '转科管理' },
   { pattern: /^\/his\/doctor\/orders$/, title: '医生医嘱' },
   { pattern: /^\/his\/doctor\/progress$/, title: '病程记录' },
+  { pattern: /^\/his\/qc\/clinic-records$/, title: '病历质控管理' },
   { pattern: /^\/his\/nurse\/execute$/, title: '护士工作站 - 医嘱执行' },
   { pattern: /^\/his\/nurse\/vital$/, title: '护士工作站 - 生命体征' },
   { pattern: /^\/his\/nurse\/nursing$/, title: '护士工作站 - 护理记录' },
@@ -598,7 +602,9 @@ const RoutesComponent = () => {
           <Route path="exam/ecg" element={<EcgPage />} />
           <Route path="exam/endoscopy" element={<EndoscopyPage />} />
           <Route path="exam/pathology" element={<PathologyPage />} />
+          <Route path="qc/clinic-records" element={<ClinicQcPage />} />
           <Route path="record-home" element={<RecordHomePage />} />
+          <Route path="documents" element={<DocumentRecordsPage />} />
           <Route path="doctors" element={<DoctorManagementPage />} />
           <Route path="nurses" element={<NurseManagementPage />} />
           <Route path="technicians" element={<TechnicianManagementPage />} />
@@ -655,6 +661,7 @@ const RoutesComponent = () => {
             <Route path="inpatient/daily-course" element={<EmrDailyCoursePage />} />
             <Route path="inpatient/rounds" element={<EmrRoundsPage />} />
             <Route path="inpatient/discussion" element={<EmrDiscussionPage />} />
+            <Route path="inpatient/course-record" element={<CourseRecordPage />} />
             <Route path="inpatient/shift" element={<EmrShiftPage />} />
             <Route path="inpatient/transfer" element={<EmrTransferPage />} />
             <Route path="inpatient/surgery" element={<EmrSurgeryNotePage />} />

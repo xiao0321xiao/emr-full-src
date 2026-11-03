@@ -505,6 +505,8 @@ export interface ClinicRecord {
   prescriptions: ClinicPrescriptionItem[];
   doctorName: string;
   signatureHidden: string[];
+  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcComment?: string;
   userId: string;
   createdAt: string;
   updatedAt: string;
@@ -597,6 +599,34 @@ export interface BatchDeleteClinicRecordsRequest {
 
 export interface BatchDeleteClinicRecordsResponse {
   deletedCount: number;
+}
+
+// ========== 质控相关 ==========
+
+export const QC_STATUS_VALUES = ['pending', 'approved', 'rejected'] as const;
+export type QcStatus = (typeof QC_STATUS_VALUES)[number];
+export const isQcStatus = (v: string): v is QcStatus =>
+  (QC_STATUS_VALUES as readonly string[]).includes(v);
+export const QC_STATUS_LABELS: Record<QcStatus, string> = {
+  pending: '待质控',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+export interface ClinicQcListParams {
+  page: number;
+  pageSize: number;
+  status?: QcStatus;
+  keyword?: string;
+  department?: string;
+}
+
+export interface ClinicQcApproveRequest {
+  comment?: string;
+}
+
+export interface ClinicQcRejectRequest {
+  comment: string;
 }
 
 // ========== HIS 住院系统类型 ==========
@@ -1834,6 +1864,58 @@ export interface HospitalCertificateListParams {
   patientName?: string;
   department?: string;
   clinicRecordId?: string;
+}
+
+// ========== HIS 文书记录汇总 ==========
+
+export const DOCUMENT_RECORD_TYPES = [
+  'certificate',
+  'examination',
+  'surgery',
+  'blood',
+  'consultation',
+  'prescription',
+  'admission',
+] as const;
+export type DocumentRecordType = (typeof DOCUMENT_RECORD_TYPES)[number];
+export const isDocumentRecordType = (v: string): v is DocumentRecordType =>
+  (DOCUMENT_RECORD_TYPES as readonly string[]).includes(v);
+export const DOCUMENT_RECORD_TYPE_LABELS: Record<DocumentRecordType, string> = {
+  certificate: '诊断证明',
+  examination: '检查申请单',
+  surgery: '手术申请单',
+  blood: '输血申请单',
+  consultation: '会诊申请单',
+  prescription: '处方',
+  admission: '入院申请单',
+};
+
+export interface DocumentRecordItem {
+  id: string;
+  type: DocumentRecordType;
+  typeName: string;
+  patientName: string;
+  department?: string;
+  doctorName?: string;
+  registrationNo?: string;
+  diagnosis?: string;
+  createdAt: string;
+}
+
+export interface ListDocumentRecordsRequest {
+  page: number;
+  pageSize: number;
+  type?: DocumentRecordType;
+  patientName?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface ListDocumentRecordsResponse {
+  items: DocumentRecordItem[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 // ========== HIS 处方主表（数据流通核心）==========

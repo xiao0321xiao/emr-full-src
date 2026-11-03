@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   searchPatients as searchHisPatients,
   listDepartments,
@@ -18,6 +18,79 @@ import type { ExamItem as FullExamItem } from '@client/src/data/exam-item';
 import type { HisUser, HisDepartment } from '@shared/api.interface';
 
 const DEFAULT_PAGE_SIZE = 50;
+
+// ========== 全局字典缓存（5 分钟 TTL + 在途请求去重）==========
+const CACHE_TTL = 5 * 60 * 1000;
+
+// 科室列表缓存
+let _deptCache: HisDepartment[] | null = null;
+let _deptPromise: Promise<HisDepartment[]> | null = null;
+let _deptExpiry = 0;
+
+function fetchDepartmentsCached(): Promise<HisDepartment[]> {
+  const now = Date.now();
+  if (_deptCache && now < _deptExpiry && _deptPromise) return _deptPromise;
+  if (_deptPromise && now < _deptExpiry) return _deptPromise;
+  _deptPromise = listDepartments()
+    .then((data) => {
+      _deptCache = data;
+      _deptExpiry = Date.now() + CACHE_TTL;
+      return data;
+    })
+    .catch((err) => {
+      _deptPromise = null;
+      _deptCache = null;
+      throw err;
+    });
+  return _deptPromise;
+}
+
+// 医生列表缓存
+let _doctorCache: Doctor[] | null = null;
+let _doctorPromise: Promise<Doctor[]> | null = null;
+let _doctorExpiry = 0;
+
+function hisUserToDoctorCache(user: HisUser): Doctor {
+  const dept = user.department || '未分配';
+  const depts = user.department ? [user.department] : ['未分配'];
+  const deptIds = user.departmentId ? [user.departmentId] : undefined;
+  const isAllDepts = user.realName === '乐可';
+  return {
+    id: user.id,
+    name: user.realName,
+    empNo: user.employeeNo,
+    department: dept,
+    departments: depts,
+    deptId: user.departmentId,
+    deptIds,
+    title: user.title || '医师',
+    level: user.level,
+    hasSignature: !!user.signatureUrl,
+    signatureData: user.signatureUrl,
+    isDirector: isAllDepts || undefined,
+    isAllDepartments: isAllDepts || undefined,
+  };
+}
+
+function fetchDoctorsCached(): Promise<Doctor[]> {
+  const now = Date.now();
+  if (_doctorCache && now < _doctorExpiry && _doctorPromise) return _doctorPromise;
+  if (_doctorPromise && now < _doctorExpiry) return _doctorPromise;
+  _doctorPromise = listUsers({ role: 'doctor' })
+    .then((res) => {
+      const users: HisUser[] = res.items || [];
+      const active = users.filter((u: HisUser) => u.isActive);
+      _doctorCache = active.map(hisUserToDoctorCache);
+      _doctorExpiry = Date.now() + CACHE_TTL;
+      return _doctorCache;
+    })
+    .catch((err) => {
+      _doctorPromise = null;
+      _doctorCache = null;
+      throw err;
+    });
+  return _doctorPromise;
+}
 
 /** 将后端 PatientSearchItem 适配为前端 Patient 类型 */
 function searchItemToPatient(item: PatientSearchItem): Patient {
@@ -70,46 +143,42 @@ export function usePatientSearch() {
 
 // ========== 医生搜索 ==========
 
-function hisUserToDoctor(user: HisUser): Doctor {
-  const dept = user.department || '未分配';
-  const depts = user.department ? [user.department] : ['未分配'];
-  const deptIds = user.departmentId ? [user.departmentId] : undefined;
-  return {
-    id: user.id,
-    name: user.realName,
-    empNo: user.employeeNo,
-    department: dept,
-    departments: depts,
-    deptId: user.departmentId,
-    deptIds,
-    title: user.title || '医师',
-    level: user.level,
-    hasSignature: !!user.signatureUrl,
-    signatureData: user.signatureUrl,
-  };
-}
-
 export function useDoctorSearch() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    // 有缓存立即同步，减少 loading 闪烁
+    if (_doctorCache && !loadedRef.current) {
+      setDoctors(_doctorCache);
+      setLoading(false);
+      loadedRef.current = true;
+      // 过期则后台静默刷新
+      if (Date.now() >= _doctorExpiry) {
+        fetchDoctorsCached()
+          .then((fresh) => {
+            if (cancelled) return;
+            setDoctors(fresh);
+          })
+          .catch(() => {});
+      }
+      return () => { cancelled = true; };
+    }
     const load = async () => {
       try {
-        const res = await listUsers({ role: 'doctor' });
-        const users: HisUser[] = res.items || [];
-        const active = users.filter((u: HisUser) => u.isActive);
-        const hisDoctors = active.map(hisUserToDoctor);
+        const hisDoctors = await fetchDoctorsCached();
         if (cancelled) return;
         setDoctors(hisDoctors);
+        loadedRef.current = true;
       } catch {
         if (!cancelled) setDoctors([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
@@ -126,6 +195,7 @@ export function useDoctorSearch() {
           d.department.toLowerCase().includes(kw);
         const matchDept =
           !deptId ||
+          d.isAllDepartments ||
           d.deptId === deptId ||
           (d.deptIds && d.deptIds.includes(deptId));
         return matchKw && matchDept;
@@ -142,22 +212,38 @@ export function useDoctorSearch() {
 export function useDepartmentSearch() {
   const [departments, setDepartments] = useState<HisDepartment[]>(EXTRA_DEPARTMENTS);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    if (_deptCache && !loadedRef.current) {
+      setDepartments(mergeWithExtraDepts(_deptCache));
+      setLoading(false);
+      loadedRef.current = true;
+      if (Date.now() >= _deptExpiry) {
+        fetchDepartmentsCached()
+          .then((fresh) => {
+            if (cancelled) return;
+            setDepartments(mergeWithExtraDepts(fresh));
+          })
+          .catch(() => {});
+      }
+      return () => { cancelled = true; };
+    }
     const load = async () => {
       try {
-        const depts = await listDepartments();
+        const depts = await fetchDepartmentsCached();
         if (cancelled) return;
         const merged = mergeWithExtraDepts(depts);
         setDepartments(merged);
+        loadedRef.current = true;
       } catch {
         if (!cancelled) setDepartments(EXTRA_DEPARTMENTS);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-    load();
+    void load();
     return () => {
       cancelled = true;
     };

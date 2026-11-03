@@ -1,9 +1,40 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { listUsers } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
+
+// ========== 医生列表全局缓存 ==========
+// 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
+let _cachedDoctors: Doctor[] | null = null;
+let _cachePromise: Promise<Doctor[]> | null = null;
+let _cacheExpiry = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 分钟
+
+function fetchDoctorsCached(): Promise<Doctor[]> {
+  const now = Date.now();
+  if (_cachedDoctors && now < _cacheExpiry && _cachePromise) {
+    return _cachePromise;
+  }
+  if (_cachePromise && now < _cacheExpiry) {
+    return _cachePromise;
+  }
+  _cachePromise = listUsers({ role: 'doctor' })
+    .then((res) => {
+      const users: HisUser[] = res.items || [];
+      const active = users.filter((u: HisUser) => u.isActive);
+      _cachedDoctors = active.map(hisUserToDoctor);
+      _cacheExpiry = Date.now() + CACHE_TTL;
+      return _cachedDoctors;
+    })
+    .catch((err) => {
+      _cachePromise = null;
+      _cachedDoctors = null;
+      throw err;
+    });
+  return _cachePromise;
+}
 
 // ========== 近义科室分组（互通）==========
 // 同一组内的科室视为等价：传入任意别名，返回该组全部医生
@@ -185,6 +216,8 @@ function hisUserToDoctor(user: HisUser): Doctor {
   const title = user.title || '医师';
   const { specialty, clinicHours } = generateDoctorInfo(dept, title, user.realName);
   const bio = user.introduction || generateDoctorBio(dept, title, user.realName, specialty);
+  // 乐可：全科室医生，所有科室科主任
+  const isAllDepts = user.realName === '乐可';
   return {
     id: user.id,
     name: user.realName,
@@ -200,29 +233,50 @@ function hisUserToDoctor(user: HisUser): Doctor {
     clinicHours,
     hasSignature: true,
     signatureData: user.signatureUrl || getDoctorSignature(user.realName),
+    isDirector: isAllDepts || undefined,
+    isAllDepartments: isAllDepts || undefined,
   };
 }
 
 export function useDoctors(department?: string) {
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [baseDoctors, setBaseDoctors] = useState<Doctor[]>([]);
+  const [customDoctors, setCustomDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedRef = useRef(false);
+
+  const doctors = useMemo(
+    () => [...baseDoctors, ...customDoctors],
+    [baseDoctors, customDoctors],
+  );
 
   const loadDoctors = async () => {
     try {
       setLoading(true);
-      const res = await listUsers({ role: 'doctor' });
-      const users: HisUser[] = res.items || [];
-      const active = users.filter((u: HisUser) => u.isActive);
-      setDoctors(active.map(hisUserToDoctor));
+      const result = await fetchDoctorsCached();
+      setBaseDoctors(result);
+      loadedRef.current = true;
     } catch {
-      setDoctors([]);
+      setBaseDoctors([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadDoctors();
+    // 如果已有缓存数据，立即同步，避免 loading 闪烁
+    if (_cachedDoctors && loadedRef.current === false) {
+      setBaseDoctors(_cachedDoctors);
+      setLoading(false);
+      loadedRef.current = true;
+      // 后台静默刷新（如果过期）
+      if (Date.now() >= _cacheExpiry) {
+        void fetchDoctorsCached().then((fresh) => {
+          setBaseDoctors(fresh);
+        }).catch(() => {});
+      }
+      return;
+    }
+    void loadDoctors();
   }, []);
 
   const addDoctor = (doctor: Omit<Doctor, 'id'>) => {
@@ -230,30 +284,63 @@ export function useDoctors(department?: string) {
       ...doctor,
       id: `custom_${Date.now()}`,
     };
-    setDoctors((prev) => [...prev, newDoctor]);
+    setCustomDoctors((prev) => [...prev, newDoctor]);
     return newDoctor;
   };
 
   const removeDoctor = (id: string) => {
-    setDoctors((prev) => prev.filter((d) => d.id !== id));
+    // 先从自定义列表删
+    if (id.startsWith('custom_')) {
+      setCustomDoctors((prev) => prev.filter((d) => d.id !== id));
+      return;
+    }
+    // 基础数据的删除通过本地过滤标记（保留 baseDoctors 不变，不影响其他组件）
+    setCustomDoctors((prev) => prev.filter((d) => d.id !== id));
+    setBaseDoctors((prev) => prev.filter((d) => d.id !== id));
   };
 
   const updateDoctor = (id: string, updates: Partial<Doctor>) => {
-    setDoctors((prev) =>
+    if (id.startsWith('custom_')) {
+      setCustomDoctors((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, ...updates } : d))
+      );
+      return;
+    }
+    setBaseDoctors((prev) =>
       prev.map((d) => (d.id === id ? { ...d, ...updates } : d))
     );
   };
 
-  // 按科室筛选（近义科室互通）
+  // 按科室筛选（近义科室互通），科主任置顶
   const filteredDoctors = useMemo(() => {
-    if (!department) return doctors;
-    const synonyms = getDeptSynonyms(department);
-    const synSet = new Set(synonyms);
-    return doctors.filter((d: Doctor) => {
-      const deptList = d.departments && d.departments.length > 0
-        ? d.departments
-        : [d.department];
-      return deptList.some((deptName: string) => synSet.has(deptName));
+    let list: Doctor[];
+    if (!department) {
+      list = doctors;
+    } else {
+      const synonyms = getDeptSynonyms(department);
+      const synSet = new Set(synonyms);
+      list = doctors.filter((d: Doctor) => {
+        if (d.isAllDepartments) return true;
+        const deptList = d.departments && d.departments.length > 0
+          ? d.departments
+          : [d.department];
+        return deptList.some((deptName: string) => synSet.has(deptName));
+      });
+    }
+    // 排序：科主任置顶，其次按职称级别降序
+    return [...list].sort((a: Doctor, b: Doctor) => {
+      if (Boolean(a.isDirector) !== Boolean(b.isDirector)) {
+        return a.isDirector ? -1 : 1;
+      }
+      const rankA = getTitleRank(a.title);
+      const rankB = getTitleRank(b.title);
+      const rankOrder: Record<string, number> = {
+        chief: 4,
+        associate: 3,
+        attending: 2,
+        resident: 1,
+      };
+      return (rankOrder[rankB] ?? 0) - (rankOrder[rankA] ?? 0);
     });
   }, [doctors, department]);
 

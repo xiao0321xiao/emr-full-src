@@ -1,12 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import {
   EXTRA_DEPARTMENTS,
   mergeWithExtraDepts,
   DEPT_ALIAS_GROUPS,
 } from '@client/src/data/departments-extra';
-import { listDepartments } from '@client/src/api/his';
-import { logger } from '@lark-apaas/client-toolkit/logger';
+import { useDepartmentSearch } from '@client/src/hooks/useHospitalData';
 import type { HisDepartment } from '@shared/api.interface';
 
 interface DepartmentSelectBaseProps {
@@ -43,29 +42,8 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     multiple = false,
   } = props;
 
-  const [serverDepts, setServerDepts] = useState<HisDepartment[] | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      try {
-        const res = await listDepartments();
-        if (mounted) {
-          setServerDepts(Array.isArray(res) ? res : []);
-        }
-      } catch (err) {
-        logger.error('加载科室列表失败，使用本地字典', err);
-        if (mounted) setServerDepts(null);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // 外部传入 departments 时用外部数据，否则走 hook 缓存
+  const { departments: hookDepts, loading } = useDepartmentSearch();
 
   const value = multiple
     ? (props as DepartmentSelectMultiProps).value
@@ -75,11 +53,11 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     if (departments && departments.length > 0) {
       return mergeWithExtraDepts(departments);
     }
-    if (serverDepts && serverDepts.length > 0) {
-      return mergeWithExtraDepts(serverDepts);
+    if (hookDepts && hookDepts.length > 0) {
+      return hookDepts;
     }
     return EXTRA_DEPARTMENTS;
-  }, [departments, serverDepts]);
+  }, [departments, hookDepts]);
 
   const [customItems, setCustomItems] = useState<HisDepartment[]>([]);
   const itemsWithCustom = useMemo(
@@ -99,14 +77,14 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     // 从全量 base 池中找（包括 EXTRA_DEPARTMENTS）
     const fullPool = departments && departments.length > 0
       ? mergeWithExtraDepts(departments)
-      : serverDepts && serverDepts.length > 0
-        ? mergeWithExtraDepts(serverDepts)
+      : hookDepts && hookDepts.length > 0
+        ? hookDepts
         : EXTRA_DEPARTMENTS;
     const missingItems = missing
       .map((v) => fullPool.find((d) => d.id === v))
       .filter(Boolean) as HisDepartment[];
     return [...itemsWithCustom, ...missingItems];
-  }, [itemsWithCustom, value, multiple, departments, serverDepts]);
+  }, [itemsWithCustom, value, multiple, departments, hookDepts]);
 
   // 别名搜索扩展：关键词命中别名组中任一成员，则整组科室都加入结果
   const [searchKeyword, setSearchKeyword] = useState('');

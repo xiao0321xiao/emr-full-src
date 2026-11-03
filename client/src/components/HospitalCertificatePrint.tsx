@@ -260,101 +260,116 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </span>
           </div>
 
-          {/* 医生签字：横线居右，签名居中在横线内 */}
-          <div style={{ marginTop: 30, display: 'flex', justifyContent: 'flex-end' }} className="no-break-inside">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                width: 380,
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                  lineHeight: LINE_HEIGHT,
-                  marginRight: 8,
-                }}
-              >
-                医生签字：
-              </span>
+          {/* 医生签字 + 印章区：印章右下角绝对定位，5cm 直径完整显示不裁切 */}
+          <div
+            style={{
+              marginTop: 30,
+              position: 'relative',
+              minHeight: '55mm',
+              overflow: 'visible',
+            }}
+            className="no-break-inside"
+          >
+            {/* 医生签字：横线居右，签名居中在横线内 */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <div
                 style={{
-                  flex: 1,
-                  borderBottom: '1px solid #000',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  width: 380,
                   position: 'relative',
-                  height: 44,
+                  zIndex: 1,
                 }}
               >
-                {stamped && (
-                  <Image
-                    src={stampImg}
-                    alt="业务专用章"
-                    style={{
-                      position: 'absolute',
-                      left: '45%',
-                      top: '50%',
-                      transform: 'translate(-50%, -50%)',
-                      width: '50mm',
-                      height: '50mm',
-                      zIndex: 0,
-                      opacity: 1,
-                      pointerEvents: 'none',
-                    }}
-                  />
-                )}
-                {data.doctorSignature ? (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 0,
-                      bottom: 2,
-                      height: 40,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      overflow: 'hidden',
-                      zIndex: 1,
-                    }}
-                  >
-                    <Image
-                      src={data.doctorSignature}
-                      alt="医生签名"
+                <span
+                  style={{
+                    fontFamily: FONT,
+                    fontSize: FONT_SIZE,
+                    color: '#000',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    lineHeight: LINE_HEIGHT,
+                    marginRight: 8,
+                  }}
+                >
+                  医生签字：
+                </span>
+                <div
+                  style={{
+                    flex: 1,
+                    borderBottom: '1px solid #000',
+                    position: 'relative',
+                    height: 44,
+                  }}
+                >
+                  {data.doctorSignature ? (
+                    <div
                       style={{
-                        maxWidth: '100%',
-                        maxHeight: '30px',
-                        height: '30px',
-                        width: 'auto',
-                        objectFit: 'contain',
-                        backgroundColor: 'transparent',
-                        display: 'block',
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: 2,
+                        height: 40,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'visible',
+                        zIndex: 1,
                       }}
-                    />
-                  </div>
-                ) : (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 2,
-                      transform: 'translateX(-50%)',
-                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                      fontSize: 26,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                      zIndex: 1,
-                    }}
-                  >
-                    {data.prescribingDoctorName || ''}
-                  </span>
-                )}
+                    >
+                      <Image
+                        src={data.doctorSignature}
+                        alt="医生签名"
+                        style={{
+                          maxWidth: '100%',
+                          maxHeight: '30px',
+                          height: '30px',
+                          width: 'auto',
+                          objectFit: 'contain',
+                          backgroundColor: 'transparent',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        bottom: 2,
+                        transform: 'translateX(-50%)',
+                        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                        fontSize: 26,
+                        color: '#000',
+                        whiteSpace: 'nowrap',
+                        zIndex: 1,
+                      }}
+                    >
+                      {data.prescribingDoctorName || ''}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
+
+            {/* 医院业务专用章：5cm 直径，右下角，不被任何容器裁切 */}
+            {stamped && (
+              <Image
+                src={stampImg}
+                alt="医院业务专用章"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  bottom: '-8mm',
+                  width: '50mm',
+                  height: '50mm',
+                  zIndex: 0,
+                  opacity: 0.9,
+                  pointerEvents: 'none',
+                  objectFit: 'contain',
+                }}
+              />
+            )}
           </div>
         </div>
 

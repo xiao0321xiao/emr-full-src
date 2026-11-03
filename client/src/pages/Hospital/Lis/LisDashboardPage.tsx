@@ -65,9 +65,7 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
 
 const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: string }[] = [];
 
-const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [
-  { id: 'U001', patientName: '李仁杰', patientId: 'ZY20261001', item: '心肌酶谱+肌钙蛋白', dept: '心内科', priority: '急诊', receivedAt: '2026-10-23 09:15', status: '检验中' },
-];
+const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [];
 
 const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];
 

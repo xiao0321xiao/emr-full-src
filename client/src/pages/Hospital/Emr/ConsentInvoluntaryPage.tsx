@@ -13,6 +13,7 @@ import {
   CheckCircle,
   Stethoscope,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -36,6 +37,7 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -260,6 +262,69 @@ export default function ConsentInvoluntaryPage() {
     }, 1000);
   };
 
+  const handleExportTemplate = () => {
+    const emptyData: InvoluntaryPrintData = {
+      patientName: '',
+      patientGender: '男',
+      patientAge: '',
+      department: '',
+      bedNo: '',
+      patientNo: '',
+      diagnosisItems: [],
+      diagnosisText: '',
+      selectedBases: [],
+      customBasisDetail: '',
+      medicalOpinion: '',
+      guardianRelation: '',
+      guardianSignDate: '',
+      doctorName: '',
+      doctorSigned: false,
+      noticeDate: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '非自愿住院知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
@@ -273,12 +338,49 @@ export default function ConsentInvoluntaryPage() {
     };
   };
 
-  const buildPrintHtml = (): string => {
-    const baseLabels = selectedBases
+  interface InvoluntaryPrintData {
+    patientName: string;
+    patientGender: string;
+    patientAge: string;
+    department: string;
+    bedNo: string;
+    patientNo: string;
+    diagnosisItems: DiagnosisOption[];
+    diagnosisText: string;
+    selectedBases: string[];
+    customBasisDetail: string;
+    medicalOpinion: string;
+    guardianRelation: string;
+    guardianSignDate: string;
+    doctorName: string;
+    doctorSigned: boolean;
+    noticeDate: string;
+  }
+
+  const buildPrintHtml = (data?: InvoluntaryPrintData): string => {
+    const d: InvoluntaryPrintData = data ?? {
+      patientName,
+      patientGender,
+      patientAge,
+      department,
+      bedNo,
+      patientNo,
+      diagnosisItems,
+      diagnosisText,
+      selectedBases,
+      customBasisDetail,
+      medicalOpinion,
+      guardianRelation,
+      guardianSignDate,
+      doctorName,
+      doctorSigned,
+      noticeDate,
+    };
+    const baseLabels = d.selectedBases
       .map((id: string) => INVOLUNTARY_BASE_OPTIONS.find((o) => o.id === id)?.label)
       .filter(Boolean)
       .join('、');
-    const diagnosisStr = diagnosisItems
+    const diagnosisStr = d.diagnosisItems
       .map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}${it.code ? `（${it.code}）` : ''}`)
       .join('\n');
     return `
@@ -306,17 +408,18 @@ export default function ConsentInvoluntaryPage() {
         .signature-col { flex: 1; }
         .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
         .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 44px; position: relative; display: block; overflow: visible; }
-        .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
-         .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 10px 0; break-inside: avoid; page-break-inside: avoid; }
-        .seal-date-text { position: relative; z-index: 1; }
+         .seal-date-wrap { position: relative; display: inline-block; min-width: 60mm; text-align: center; padding: 8mm 4mm 6mm; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
+         .seal-date-text { position: relative; z-index: 1; font-size: 14px; line-height: 1.4; }
+         .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50mm; height: 50mm; z-index: 0; opacity: 0.9; pointer-events: none; object-fit: contain; }
       </style></head><body>
          <div class="print-header">
            <div style="display:inline-flex;align-items:center;gap:12px;">
              <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
-             <div style="text-align:left;">
-                <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">${hospitalName}</div>
-
+             <div style="text-align:center;min-width:340px;">
+                <div style="font-size:26px;font-weight:bold;letter-spacing:3px;color:#000;text-align:center;line-height:1.2;">${hospitalName}</div>
+                <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
              </div>
            </div>
            <div class="print-title">非自愿住院治疗通知书</div>
@@ -325,20 +428,20 @@ export default function ConsentInvoluntaryPage() {
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
-          <div>姓名：${patientName}</div>
-          <div>性别：${patientGender}</div>
-          <div>年龄：${patientAge}岁</div>
-          <div>科室：${department}</div>
-          <div>床号：${bedNo}</div>
-          <div>${getPatientNoLabel(patientNo)}：${patientNo}</div>
+          <div>姓名：${d.patientName}</div>
+          <div>性别：${d.patientGender}</div>
+          <div>年龄：${d.patientAge}岁</div>
+          <div>科室：${d.department}</div>
+          <div>床号：${d.bedNo}</div>
+          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
         </div>
       </div>
       <div class="section-title">诊断</div>
-      <div style="white-space:pre-wrap;">${diagnosisStr || diagnosisText || '—'}</div>
+      <div style="white-space:pre-wrap;">${diagnosisStr || d.diagnosisText || '—'}</div>
       <div class="section-title">非自愿住院依据</div>
-      <div style="white-space:pre-wrap;">${baseLabels || '—'}${customBasisDetail ? `\n${customBasisDetail}` : ''}</div>
+      <div style="white-space:pre-wrap;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
       <div class="section-title">医学诊断意见</div>
-      <div style="white-space:pre-wrap;">${medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
+      <div style="white-space:pre-wrap;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
       <div class="section-title">法律告知</div>
       <div class="legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
@@ -347,21 +450,22 @@ export default function ConsentInvoluntaryPage() {
            <div class="signature-col">
              <div class="signature-label-row">监护人/家属签名：</div>
              <div class="signature-line"></div>
-             <div class="signature-sub">与患者关系：${guardianRelation || '_______________'}</div>
+              <div class="signature-sub">与患者关系：${d.guardianRelation || '_______________'}</div>
            </div>
            <div class="signature-col">
              <div class="signature-label-row">医师签名：</div>
              <div class="signature-line">
-                ${doctorSigned ? `<img src="${getSignatureByName(doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
              </div>
            </div>
          </div>
          <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;break-inside:avoid;page-break-inside:avoid;">
              <div style="font-size:12px;color:#333;">
-               监护人签字日期：${guardianSignDate ? (() => { const p = guardianSignDate.split('-'); return `${p[0] || '____'} 年 ${p[1] || '__'} 月 ${p[2] || '__'} 日`; })() : '____年__月__日'}
+               监护人签字日期：${d.guardianSignDate ? (() => { const p = d.guardianSignDate.split('-'); return `${p[0] || '____'} 年 ${p[1] || '__'} 月 ${p[2] || '__'} 日`; })() : '____年__月__日'}
              </div>
              <div class="seal-date-wrap">
-              <div class="seal-date-text">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
+              <img src="${new URL(hospitalStampImg, window.location.href).href}" class="seal-stamp" alt="医院业务专用章"/>
+              <div class="seal-date-text">日期：${d.noticeDate || ''}</div>
             </div>
          </div>
       </body></html>
@@ -425,6 +529,7 @@ export default function ConsentInvoluntaryPage() {
              </div>
              <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />打印</Button>
              <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" />导出图片</Button>
+             <Button variant="outline" onClick={handleExportTemplate}><FileText className="w-4 h-4 mr-1" />导出模板</Button>
              <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
              <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />提交</Button>
            </div>
@@ -450,9 +555,12 @@ export default function ConsentInvoluntaryPage() {
               className="print-header-logo rounded-full object-cover"
               style={{ height: '44px', width: '44px' }}
             />
-            <div>
-              <div className="text-3xl font-bold text-slate-800 tracking-wide">
+            <div style={{ textAlign: 'center', minWidth: '340px' }}>
+              <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                  {hospitalName}
+               </div>
+               <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                 {hospitalEnName}
                </div>
              </div>
            </div>
@@ -471,11 +579,13 @@ export default function ConsentInvoluntaryPage() {
                    alt="院徽"
                    className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                  />
-                 <div className="text-left">
-                    <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                 <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                    <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                       {hospitalName}
                      </div>
-
+                    <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                      {hospitalEnName}
+                    </div>
                  </div>
                </div>
              </div>
@@ -734,9 +844,34 @@ export default function ConsentInvoluntaryPage() {
                  </div>
                     <div 
                       className="text-right mt-2 flex items-end justify-end"
-                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                     >
-                          <div className="relative inline-block text-center px-4 py-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                          <div 
+                            className="relative inline-block text-center"
+                            style={{ 
+                              minWidth: '60mm',
+                              padding: '8mm 4mm 6mm',
+                              breakInside: 'avoid',
+                              pageBreakInside: 'avoid',
+                              overflow: 'visible',
+                            }}
+                          >
+                            <Image
+                              src={hospitalStampImg}
+                              alt="医院业务专用章"
+                              style={{
+                                position: 'absolute',
+                                left: '50%',
+                                top: '50%',
+                                transform: 'translate(-50%, -50%)',
+                                width: '50mm',
+                                height: '50mm',
+                                zIndex: 0,
+                                opacity: 0.9,
+                                pointerEvents: 'none',
+                                objectFit: 'contain',
+                              }}
+                            />
                           <div className="relative z-10">
                             <Input
                               type="date"
@@ -817,6 +952,7 @@ export default function ConsentInvoluntaryPage() {
            [data-seal-area] {
              break-inside: avoid;
              page-break-inside: avoid;
+             overflow: visible !important;
            }
          }
       `}</style>

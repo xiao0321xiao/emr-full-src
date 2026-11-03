@@ -9,7 +9,7 @@ export interface DocRecord {
   formData: Record<string, string>;
   doctorName?: string;
   doctorSigned: boolean;
-  status: 'draft' | 'submitted';
+  status: 'draft' | 'saved' | 'pending_review' | 'qc_pending' | 'qc_done';
   createdAt: string;
   updatedAt: string;
 }

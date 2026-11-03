@@ -567,25 +567,21 @@ export class ClinicService {
   }
 
   async listByUser(
-    userId: string,
+    _userId: string,
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
-    const whereConditions = [or(
-      sql`(${clinicRecords.userId}).user_id = ${userId}`,
-      sql`(${clinicRecords.userId}).user_id IS NULL`,
-      sql`(${clinicRecords.userId}).user_id = ''`,
-    )];
+    const whereConditions = [];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
     }
     if (params.department) {
       whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
-    const whereClause = and(...whereConditions);
+    const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
 
     const [[countResult], rows] = await Promise.all([
       this.db.select({ count: count() }).from(clinicRecords).where(whereClause),

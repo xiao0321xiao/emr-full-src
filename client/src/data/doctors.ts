@@ -1,3 +1,8 @@
+import { DEPARTMENT_NAMES } from './departments-extra';
+
+/** 全部科室名称，用于全科室医生的 departments 字段 */
+const ALL_DEPARTMENT_NAMES: string[] = DEPARTMENT_NAMES;
+
 export interface Doctor {
   id: string;
   name: string;
@@ -19,6 +24,10 @@ export interface Doctor {
   clinicHours?: string;
   hasSignature?: boolean;
   signatureData?: string; // base64 data URL
+  /** 是否为科主任：在科室过滤结果中置顶显示 */
+  isDirector?: boolean;
+  /** 是否为全科室医生：在任何科室过滤下都显示该医生 */
+  isAllDepartments?: boolean;
 }
 
 export const DEFAULT_DOCTORS: Doctor[] = [
@@ -28,9 +37,11 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     gender: '男',
     empNo: '0001',
     department: '全科医学科',
-    departments: ['全科医学科', '精神科'],
+    departments: ALL_DEPARTMENT_NAMES,
     title: '主治医师',
     hasSignature: true,
+    isDirector: true,
+    isAllDepartments: true,
     specialty: '全科医学、常见病诊疗、心理咨询',
     clinicHours: '周一至周五 上午',
   },

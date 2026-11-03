@@ -23,8 +23,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { PatientSelect, DepartmentSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Badge } from '@client/src/components/ui/badge';
+import DoctorSelect from '@client/src/components/DoctorSelect';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import type { Doctor } from '@client/src/data/doctors';
 import {
   Table,
   TableHeader,
@@ -86,6 +92,7 @@ const CONSULTATION_TYPES: { value: HisConsultationType; label: string }[] = [
 ];
 
 export default function ConsultationPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
   const [search, setSearch] = useState('');
@@ -107,10 +114,21 @@ export default function ConsultationPage() {
     diagnosis: '',
     consultationReason: '',
     requestingDoctor: '',
+    requestingDoctorTitle: '',
     consultationDate: '',
     consultationTime: '',
     consultationPlace: '',
   });
+
+  // 申请科室 & 被邀科室对应的科室 ID（用于 DepartmentSelect value）
+  const [fromDeptId, setFromDeptId] = useState('');
+  const [toDeptId, setToDeptId] = useState('');
+  // 患者选中 ID（用于 PatientSelect 回显）
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  // 申请医生 ID（用于 DoctorSelect value）
+  const [requestingDoctorId, setRequestingDoctorId] = useState('');
+  // 回复医师 ID（用于 DoctorSelect value）
+  const [consultantDoctorId, setConsultantDoctorId] = useState('');
 
   const tabStatusFilter = useMemo(() => {
     switch (activeTab) {
@@ -219,9 +237,71 @@ export default function ConsultationPage() {
       diagnosis: '',
       consultationReason: '',
       requestingDoctor: '',
+      requestingDoctorTitle: '',
       consultationDate: '',
       consultationTime: '',
       consultationPlace: '',
+    });
+    setFromDeptId('');
+    setToDeptId('');
+    setRequestingDoctorId('');
+    setSelectedPatientId('');
+  };
+
+  // 患者选择联动：自动回填性别/年龄/科室
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
+    // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
+    const matchedDept = patient.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === patient.department ||
+            d.name.includes(patient.department!) ||
+            patient.department!.includes(d.name),
+        )
+      : null;
+    setForm((prev) => ({
+      ...prev,
+      patientName: patient.name,
+      patientGender: genderCode as 'male' | 'female' | 'other',
+      patientAge: String(patient.age || ''),
+      fromDepartment: patient.department || prev.fromDepartment,
+    }));
+    if (matchedDept) {
+      setFromDeptId(matchedDept.id);
+    }
+  };
+
+  // 申请科室选择回调
+  const handleFromDeptChange = (dept: { id: string; name: string }) => {
+    setFromDeptId(dept.id);
+    setForm((prev) => ({ ...prev, fromDepartment: dept.name }));
+  };
+
+  // 被邀科室选择回调
+  const handleToDeptChange = (dept: { id: string; name: string }) => {
+    setToDeptId(dept.id);
+    setForm((prev) => ({ ...prev, toDepartment: dept.name }));
+  };
+
+  // 申请医生选择回调：自动填充姓名和职称
+  const handleRequestingDoctorChange = (doctor: Doctor | null) => {
+    setRequestingDoctorId(doctor?.id || '');
+    setForm({
+      ...form,
+      requestingDoctor: doctor?.name || '',
+      requestingDoctorTitle: doctor?.title || '',
+    });
+  };
+
+  // 回复医师选择回调
+  const handleConsultantDoctorChange = (doctor: Doctor | null) => {
+    setConsultantDoctorId(doctor?.id || '');
+    setActionForm({
+      ...actionForm,
+      consultantDoctor: doctor?.name || '',
+      consultantDoctorTitle: doctor?.title || '',
     });
   };
 
@@ -233,6 +313,7 @@ export default function ConsultationPage() {
   const handleAction = (type: string, record: HisConsultation) => {
     setSelectedRecord(record);
     setActionForm({});
+    setConsultantDoctorId('');
     setActionDialog({ type, open: true });
   };
 
@@ -275,7 +356,8 @@ export default function ConsultationPage() {
   .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
   .header-left { display: flex; align-items: center; gap: 10px; }
   .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
+  .hospital-name { font-size: 18px; font-weight: bold; letter-spacing: 3px; text-align: center; line-height: 1.2; }
+  .hospital-en { font-size: 10px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
   .header-right { font-size: 12px; color: #333; text-align: right; }
   .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 10px; padding-left: 10px; margin: 12px 0 4px; }
   .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 3px; margin-bottom: 18px; font-family: Georgia, serif; }
@@ -295,7 +377,10 @@ export default function ConsultationPage() {
     <div class="print-header">
       <div class="header-left">
         <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div style="text-align:center;min-width:280px;">
+          <div class="hospital-name">${hospitalName}</div>
+          <div class="hospital-en">${hospitalEnName}</div>
+        </div>
       </div>
       <div class="header-right">
         <div>会诊单号：${r.requestNo || ''}</div>
@@ -436,6 +521,56 @@ export default function ConsultationPage() {
     } catch (e) {
       logger.error('会诊单导出图片失败', e);
       toast.error('导出图片失败，请稍后重试');
+    }
+  };
+
+  const handleExportTemplate = async () => {
+    toast.info('正在生成模板图片...');
+    try {
+      const emptyRecord: HisConsultation = {
+        id: '',
+        requestNo: '',
+        consultationType: 'general',
+        patientName: '',
+        patientGender: '',
+        patientAge: '',
+        fromDepartment: '',
+        toDepartment: '',
+        diagnosis: '',
+        consultationReason: '',
+        requestingDoctor: '',
+        status: 'draft',
+        consultantDoctor: '',
+        replyContent: '',
+        createdAt: '',
+        updatedAt: '',
+      };
+      const html = buildPrintHtml(emptyRecord);
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      if (!printNode) {
+        toast.error('导出模板失败：内容构建失败');
+        return;
+      }
+      document.body.appendChild(container);
+      container.style.position = 'fixed';
+      container.style.left = '-99999px';
+      container.style.top = '0';
+      container.style.visibility = 'hidden';
+      container.style.pointerEvents = 'none';
+      container.style.zIndex = '-1';
+
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      try {
+        await exportA4PagedImages(printNode, { fileName: '会诊单-模板' });
+        toast.success('导出模板成功');
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container);
+      }
+    } catch (e) {
+      logger.error('会诊单导出模板失败', e);
+      toast.error('导出模板失败，请稍后重试');
     }
   };
 
@@ -636,60 +771,58 @@ export default function ConsultationPage() {
             <DialogTitle>新建会诊申请</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+              <PatientSelect
+                value={selectedPatientId}
+                onChange={handlePatientChange}
+                placeholder="搜索患者姓名/住院号/门诊号"
+                patientType="all"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
+                <Select
+                  value={form.patientGender}
+                  onValueChange={(v) => setForm({ ...form, patientGender: v })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">男</SelectItem>
+                    <SelectItem value="female">女</SelectItem>
+                    <SelectItem value="other">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
                 <Input
-                  value={form.patientName}
-                  onChange={(e) => setForm({ ...form, patientName: e.target.value })}
-                  placeholder="请输入患者姓名"
+                  value={form.patientAge}
+                  onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
+                  placeholder="岁"
                   className="h-9"
                 />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
-                  <Select
-                    value={form.patientGender}
-                    onValueChange={(v) => setForm({ ...form, patientGender: v })}
-                  >
-                    <SelectTrigger className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="male">男</SelectItem>
-                      <SelectItem value="female">女</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
-                  <Input
-                    value={form.patientAge}
-                    onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
-                    placeholder="岁"
-                    className="h-9"
-                  />
-                </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
-                <Input
-                  value={form.fromDepartment}
-                  onChange={(e) => setForm({ ...form, fromDepartment: e.target.value })}
-                  className="h-9"
+                <DepartmentSelect
+                  value={fromDeptId}
+                  onChange={handleFromDeptChange}
+                  placeholder="请选择申请科室"
                 />
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">被邀科室 *</Label>
-                <Input
-                  value={form.toDepartment}
-                  onChange={(e) => setForm({ ...form, toDepartment: e.target.value })}
-                  placeholder="请输入被邀科室"
-                  className="h-9"
+                <DepartmentSelect
+                  value={toDeptId}
+                  onChange={handleToDeptChange}
+                  placeholder="请选择被邀科室"
                 />
               </div>
             </div>
@@ -715,13 +848,25 @@ export default function ConsultationPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">申请医生</Label>
-                <Input
-                  value={form.requestingDoctor}
-                  onChange={(e) => setForm({ ...form, requestingDoctor: e.target.value })}
-                  className="h-9"
-                />
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">申请医生</Label>
+                  <DoctorSelect
+                    value={requestingDoctorId || undefined}
+                    onChange={handleRequestingDoctorChange}
+                    placeholder="选择申请医生"
+                    department={form.fromDepartment || undefined}
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">职称</Label>
+                  <Input
+                    value={form.requestingDoctorTitle}
+                    readOnly
+                    className="h-9 bg-slate-50 text-slate-600"
+                    placeholder="选择医生后自动填充"
+                  />
+                </div>
               </div>
             </div>
 
@@ -938,6 +1083,9 @@ export default function ConsultationPage() {
                 <Button variant="outline" onClick={handleExportImage}>
                   <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
                 </Button>
+                <Button variant="outline" onClick={handleExportTemplate}>
+                  <FileText className="w-4 h-4 mr-1" /> 导出模板
+                </Button>
                 <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
                   <Printer className="w-4 h-4 mr-1" /> 打印
                 </Button>
@@ -962,15 +1110,23 @@ export default function ConsultationPage() {
               <>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">回复医师</Label>
-                  <Input
-                    value={actionForm.consultantDoctor || ''}
-                    onChange={(e) =>
-                      setActionForm({ ...actionForm, consultantDoctor: e.target.value })
-                    }
-                    placeholder="请输入回复医师姓名"
-                    className="h-9"
+                  <DoctorSelect
+                    value={consultantDoctorId || undefined}
+                    onChange={handleConsultantDoctorChange}
+                    placeholder="选择回复医师"
+                    department={selectedRecord?.toDepartment || undefined}
                   />
                 </div>
+                {actionForm.consultantDoctorTitle && (
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">职称</Label>
+                    <Input
+                      value={actionForm.consultantDoctorTitle}
+                      readOnly
+                      className="h-9 bg-slate-50 text-slate-600"
+                    />
+                  </div>
+                )}
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">回复内容</Label>
                   <Textarea

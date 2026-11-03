@@ -78,9 +78,7 @@ const MOCK_MODALITY_STATS: { name: string; count: number; color: string }[] = []
 
 const MOCK_DEVICE_STATUS: { name: string; status: string; patientCount: number; avgTime: string }[] = [];
 
-const INITIAL_PENDING: PendingExam[] = [
-  { id: 'PE001', patientName: '李仁杰', modality: 'CT', bodyPart: '胸部', studyType: '胸部CT平扫', examTime: '2026-10-23 09:30', urgency: '普通' },
-];
+const INITIAL_PENDING: PendingExam[] = [];
 
 export default function PacsDashboardPage() {
   const [patientSearch, setPatientSearch] = useState('');
@@ -89,8 +87,8 @@ export default function PacsDashboardPage() {
     patientSearch.trim() === '' || r.patientName.includes(patientSearch.trim())
   );
   const pendingReports = filteredPending.length;
-  const totalExams = MOCK_PENDING_REPORTS.length + 5; // 模拟今日已完成+待报告总数
-  const reportRate = totalExams > 0 ? Math.round((5 / totalExams) * 100) : 0;
+  const totalExams = MOCK_PENDING_REPORTS.length;
+  const reportRate = totalExams > 0 ? 0 : 0;
 
   return (
     <div className="space-y-4">
