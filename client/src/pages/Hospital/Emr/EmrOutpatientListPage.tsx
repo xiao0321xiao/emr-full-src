@@ -47,14 +47,64 @@ import {
 import {
   findGenderMismatchDiagnoses,
 } from '@client/src/utils/diagnosis-gender-check';
+import {
+  listMyClinicRecords,
+  deleteClinicRecord,
+} from '@client/src/api/clinic';
+import type { ClinicRecord } from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
-type EmrRecord = EmrOutpatientRecord;
+interface EmrRecord {
+  id: string;
+  recordNo?: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  department: string;
+  diagnosis: string;
+  visitDate: string;
+  status: '已完成' | '草稿' | '书写中' | '待质控' | '已驳回';
+  doctor: string;
+  source?: 'leke' | 'emr';
+}
+
+const QC_STATUS_MAP: Record<string, EmrRecord['status']> = {
+  pending: '待质控',
+  approved: '已完成',
+  rejected: '已驳回',
+};
+
+function mapQcStatus(qcStatus: string | undefined): EmrRecord['status'] {
+  if (!qcStatus) return '已完成';
+  return QC_STATUS_MAP[qcStatus] ?? '已完成';
+}
+
+function clinicRecordToEmr(record: ClinicRecord): EmrRecord {
+  const diagnosisText = record.diagnoses?.[0]?.displayName
+    || record.diagnoses?.[0]?.diseaseKey
+    || '';
+  const ageNum = record.age ? Number.parseInt(String(record.age), 10) : 0;
+  return {
+    id: record.id,
+    recordNo: record.recordNo,
+    patientName: record.patientName || '未命名患者',
+    gender: record.gender || '未填',
+    age: Number.isFinite(ageNum) ? ageNum : 0,
+    department: record.departments?.[0] || record.department || '未填科室',
+    diagnosis: diagnosisText || '未诊断',
+    visitDate: record.visitDate || new Date().toISOString().slice(0, 10),
+    status: mapQcStatus(record.qcStatus),
+    doctor: record.doctorName || '',
+    source: 'leke',
+  };
+}
 
 const statusVariant: Record<EmrRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',
   '草稿': 'secondary',
   '书写中': 'outline',
   '待质控': 'default',
+  '已驳回': 'destructive',
 };
 
 const statusColor: Record<EmrRecord['status'], string> = {
@@ -62,25 +112,47 @@ const statusColor: Record<EmrRecord['status'], string> = {
   '草稿': '',
   '书写中': 'text-blue-600 border-blue-300',
   '待质控': 'bg-amber-500',
+  '已驳回': 'bg-red-500',
 };
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function EmrOutpatientListPage() {
   const navigate = useNavigate();
   const [records, setRecords] = useState<EmrRecord[]>([]);
+  const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
 
-  // 加载所有门诊病历（LEKE + EMR 统一数据源）
-  const loadRecords = () => {
-    const all = getAllEmrOutpatientRecords();
-    setRecords(all);
+  // 加载所有门诊病历：优先后端，失败或为空时回退本地 localStorage
+  const loadRecords = async () => {
+    setLoading(true);
+    try {
+      const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
+      const backendItems: EmrRecord[] = (res.items || []).map((r: ClinicRecord) =>
+        clinicRecordToEmr(r),
+      );
+      if (backendItems.length > 0) {
+        setRecords(backendItems);
+        return;
+      }
+      // 后端返回为空，兜底本地数据
+      const local = getAllEmrOutpatientRecords();
+      setRecords(local as EmrRecord[]);
+    } catch (err) {
+      logger.error('加载我的门诊病历失败，回退本地数据', err);
+      const local = getAllEmrOutpatientRecords();
+      setRecords(local as EmrRecord[]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadRecords();
+    void loadRecords();
   }, []);
 
   const filtered = records.filter((r) => {
@@ -106,13 +178,23 @@ export default function EmrOutpatientListPage() {
     setDeleteOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!currentDeleteId) return;
-    deleteEmrOutpatientRecord(currentDeleteId);
-    setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
-    toast.success('病历记录已删除');
-    setDeleteOpen(false);
-    setCurrentDeleteId(null);
+    try {
+      // 后端数据（uuid）调用后端删除接口，本地数据直接删本地
+      if (UUID_REGEX.test(currentDeleteId)) {
+        await deleteClinicRecord(currentDeleteId);
+      }
+      deleteEmrOutpatientRecord(currentDeleteId);
+      setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
+      toast.success('病历记录已删除');
+    } catch (err) {
+      logger.error('删除病历失败', err);
+      toast.error('删除失败，请稍后重试');
+    } finally {
+      setDeleteOpen(false);
+      setCurrentDeleteId(null);
+    }
   };
 
   const departments = Array.from(new Set(records.map((r) => r.department)));
@@ -158,6 +240,7 @@ export default function EmrOutpatientListPage() {
                 <SelectItem value="草稿">草稿</SelectItem>
                 <SelectItem value="书写中">书写中</SelectItem>
                 <SelectItem value="待质控">待质控</SelectItem>
+                <SelectItem value="已驳回">已驳回</SelectItem>
               </SelectContent>
             </Select>
             <Select value={deptFilter} onValueChange={setDeptFilter}>
