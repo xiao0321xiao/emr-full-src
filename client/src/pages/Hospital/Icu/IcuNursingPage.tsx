@@ -13,8 +13,14 @@ import {
   Eye,
   Inbox,
   Plus,
+  Printer,
+  Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -106,6 +112,7 @@ const DOC_TYPES = [
 ];
 
 export default function IcuNursingPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [selectedDoc, setSelectedDoc] = useState('nursing-record');
   const [isEditing, setIsEditing] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -242,6 +249,360 @@ export default function IcuNursingPage() {
 
   const getNurseName = (n: { name: string } | null | undefined) => n?.name || '未填写';
 
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const currentDocLabel = DOC_TYPES.find((d) => d.key === selectedDoc)?.label || '护理文书';
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || '奶龙国第一人民医院';
+    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
+    const dateStr = printDate.split(' ')[0];
+
+    let signName = '';
+    let sigUrl = '';
+    if (selectedDoc === 'nursing-record') {
+      const first = nursingRecords[0];
+      signName = first?.nurseName || '';
+    } else if (selectedDoc === 'icu-assess') {
+      signName = icuAssessNurse.name || '';
+    } else if (selectedDoc === 'pain-assess') {
+      signName = painAssessNurse.name || '';
+    } else if (selectedDoc === 'pressure-assess') {
+      signName = pressureAssessNurse.name || '';
+    } else if (selectedDoc === 'rass-assess') {
+      signName = rassAssessNurse.name || '';
+    } else if (selectedDoc === 'nutrition-assess') {
+      signName = nutritionAssessNurse.name || '';
+    }
+    if (signName) sigUrl = getSignatureByName(signName, 'nurse');
+
+    let bodyHtml = '';
+
+    if (selectedDoc === 'nursing-record') {
+      const rowsHtml = nursingRecords.length === 0
+        ? '<tr><td colspan="5" class="print-empty">暂无护理记录</td></tr>'
+        : nursingRecords.map((r) => `
+          <tr>
+            <td class="text-center" style="width:140px;">${escapeHtml(r.time)}</td>
+            <td style="width:100px;">${escapeHtml(r.problem)}</td>
+            <td>${escapeHtml(r.measure)}</td>
+            <td>${escapeHtml(r.effect || '—')}</td>
+            <td class="text-center" style="width:70px;">${escapeHtml(r.nurseName)}</td>
+          </tr>
+        `).join('');
+      bodyHtml = `
+        <div class="print-patient">
+          <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">重症医学科 (ICU)</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">记录数：</span><span class="print-patient-value">${nursingRecords.length} 条</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">日期：</span><span class="print-patient-value">${dateStr}</span></div>
+        </div>
+        <div class="print-section-title">护理记录</div>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>日期时间</th><th>护理问题</th><th>护理措施</th><th>效果评价</th><th>签名</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    } else if (selectedDoc === 'icu-assess') {
+      const fields = [
+        { label: '入科诊断', value: icuAssess.diagnosis },
+        { label: '过敏史', value: icuAssess.allergy },
+        { label: '既往史', value: icuAssess.pastHistory },
+        { label: '意识状态', value: icuAssess.consciousness },
+        { label: '气道情况', value: icuAssess.airway },
+        { label: '呼吸方式', value: icuAssess.breathing },
+        { label: '循环状态', value: icuAssess.circulation },
+        { label: '皮肤情况', value: icuAssess.skin },
+        { label: '引流管', value: icuAssess.drains },
+        { label: '留置尿管', value: icuAssess.catheter },
+        { label: '营养方式', value: icuAssess.nutrition },
+        { label: '压疮风险(Braden)', value: icuAssess.bradenScore },
+      ];
+      const rowsHtml = fields.map((f, i) => {
+        if (i % 2 === 0) {
+          const next = fields[i + 1];
+          return `
+            <tr>
+              <th style="width:15%;">${f.label}</th>
+              <td style="width:35%;">${escapeHtml(f.value || '—')}</td>
+              <th style="width:15%;">${next ? next.label : ''}</th>
+              <td style="width:35%;">${next ? escapeHtml(next.value || '—') : ''}</td>
+            </tr>
+          `;
+        }
+        return '';
+      }).filter(Boolean).join('');
+      bodyHtml = `
+        <div class="print-section-title">ICU 入科评估</div>
+        <table class="print-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    } else if (selectedDoc === 'pain-assess') {
+      const painLevel = painAssess.score < 4 ? '轻度疼痛' : painAssess.score < 7 ? '中度疼痛' : '重度疼痛';
+      const painColor = painAssess.score < 4 ? '#10b981' : painAssess.score < 7 ? '#f59e0b' : '#ef4444';
+      const fields = [
+        { label: '疼痛部位', value: painAssess.location },
+        { label: '疼痛性质', value: painAssess.nature },
+        { label: '持续时间', value: painAssess.duration },
+        { label: '诱发因素', value: painAssess.trigger },
+      ];
+      const rowsHtml = fields.map((f, i) => {
+        if (i % 2 === 0) {
+          const next = fields[i + 1];
+          return `
+            <tr>
+              <th style="width:20%;">${f.label}</th>
+              <td style="width:30%;">${escapeHtml(f.value || '—')}</td>
+              <th style="width:20%;">${next ? next.label : ''}</th>
+              <td style="width:30%;">${next ? escapeHtml(next.value || '—') : ''}</td>
+            </tr>
+          `;
+        }
+        return '';
+      }).filter(Boolean).join('');
+      bodyHtml = `
+        <div class="print-result">
+          <div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:4px;">NRS 疼痛评分</div>
+            <div class="print-result-score">${painAssess.score} 分</div>
+          </div>
+          <div class="print-result-label" style="background:${painColor};">${painLevel}</div>
+        </div>
+        <div class="print-section-title">疼痛评估详情</div>
+        <table class="print-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="print-section-title">镇痛方案</div>
+        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:50px;font-size:12px;">
+          ${escapeHtml(painAssess.plan || '—')}
+        </div>
+      `;
+    } else if (selectedDoc === 'pressure-assess') {
+      const level = getBradenLevel(bradenTotal);
+      const levelColor = bradenTotal >= 19 ? '#10b981' : bradenTotal >= 15 ? '#f59e0b' : bradenTotal >= 13 ? '#f97316' : '#ef4444';
+      const items = [
+        { label: '感知能力', score: pressureAssess.sensory, max: 4 },
+        { label: '潮湿程度', score: pressureAssess.moisture, max: 4 },
+        { label: '活动能力', score: pressureAssess.activity, max: 4 },
+        { label: '移动能力', score: pressureAssess.mobility, max: 4 },
+        { label: '营养摄取', score: pressureAssess.nutrition, max: 4 },
+        { label: '摩擦力剪切力', score: pressureAssess.friction, max: 3 },
+      ];
+      const rowsHtml = items.map((item, i) => {
+        if (i % 2 === 0) {
+          const next = items[i + 1];
+          return `
+            <tr>
+              <th style="width:20%;">${item.label}</th>
+              <td style="width:30%;text-align:center;">${item.score} / ${item.max} 分</td>
+              ${next ? `<th style="width:20%;">${next.label}</th><td style="width:30%;text-align:center;">${next.score} / ${next.max} 分</td>` : '<th></th><td></td>'}
+            </tr>
+          `;
+        }
+        return '';
+      }).filter(Boolean).join('');
+      bodyHtml = `
+        <div class="print-result">
+          <div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:4px;">Braden 压疮风险评分</div>
+            <div class="print-result-score">${bradenTotal} 分</div>
+          </div>
+          <div class="print-result-label" style="background:${levelColor};">${escapeHtml(level.label)}</div>
+        </div>
+        <div class="print-section-title">各维度评分</div>
+        <table class="print-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    } else if (selectedDoc === 'rass-assess') {
+      const level = rassLevels.find((r) => r.score === rassAssess.score);
+      const rowsHtml = rassLevels.map((item) => `
+        <tr class="${rassAssess.score === item.score ? 'rass-active' : ''}">
+          <td class="text-center" style="width:60px;">${item.score > 0 ? '+' : ''}${item.score}</td>
+          <td style="width:100px;">${escapeHtml(item.label)}</td>
+          <td>${escapeHtml(item.desc)}</td>
+        </tr>
+      `).join('');
+      bodyHtml = `
+        <div class="print-result">
+          <div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:4px;">RASS 镇静评分</div>
+            <div class="print-result-score">${rassAssess.score > 0 ? '+' : ''}${rassAssess.score} 分</div>
+          </div>
+          <div class="print-result-label" style="background:#2563eb;">${escapeHtml(level?.label || '')}</div>
+        </div>
+        <div class="print-section-title">RASS 评分标准</div>
+        <table class="print-table">
+          <thead><tr><th>分值</th><th>术语</th><th>描述</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="print-section-title">镇静目标与药物</div>
+        <table class="print-table">
+          <tbody>
+            <tr><th style="width:25%;">镇静目标</th><td>${escapeHtml(rassAssess.target || '—')}</td></tr>
+            <tr><th>镇静药物</th><td>${escapeHtml(rassAssess.medication || '—')}</td></tr>
+          </tbody>
+        </table>
+      `;
+    } else if (selectedDoc === 'nutrition-assess') {
+      const riskLabel = nrsTotal >= 3 ? '存在营养风险，需营养支持' : '暂无明显营养风险';
+      const riskColor = nrsTotal >= 3 ? '#ef4444' : '#10b981';
+      const nutriItems = [
+        { label: 'BMI', score: nutritionAssess.bmiScore, max: 3 },
+        { label: '近期体重变化', score: nutritionAssess.weightScore, max: 3 },
+        { label: '进食量变化', score: nutritionAssess.intakeScore, max: 3 },
+        { label: '疾病状态', score: nutritionAssess.diseaseScore, max: 3 },
+        { label: '年龄评分', score: nutritionAssess.ageScore, max: 1 },
+      ];
+      const rowsHtml = nutriItems.map((item, i) => {
+        if (i % 2 === 0) {
+          const next = nutriItems[i + 1];
+          return `
+            <tr>
+              <th style="width:25%;">${item.label}</th>
+              <td style="width:25%;text-align:center;">${item.score} / ${item.max} 分</td>
+              ${next ? `<th style="width:25%;">${next.label}</th><td style="width:25%;text-align:center;">${next.score} / ${next.max} 分</td>` : '<th></th><td></td>'}
+            </tr>
+          `;
+        }
+        return '';
+      }).filter(Boolean).join('');
+      bodyHtml = `
+        <div class="print-result">
+          <div>
+            <div style="font-size:12px;color:#64748b;margin-bottom:4px;">NRS2002 营养风险评分</div>
+            <div class="print-result-score">${nrsTotal} 分</div>
+          </div>
+          <div class="print-result-label" style="background:${riskColor};">${escapeHtml(riskLabel)}</div>
+        </div>
+        <div class="print-section-title">各维度评分</div>
+        <table class="print-table">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="print-section-title">营养支持方案</div>
+        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:60px;font-size:12px;white-space:pre-wrap;">
+          ${escapeHtml(nutritionAssess.supportPlan || '—')}
+        </div>
+      `;
+    }
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${escapeHtml(currentDocLabel)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.1em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
+  .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
+  .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
+  .print-patient-label { color: #475569; flex-shrink: 0; }
+  .print-patient-value { flex: 1; text-align: left; color: #1e293b; }
+  .print-section-title { font-size: 14px; font-weight: bold; color: #1e293b; margin: 16px 0 8px 0; padding-left: 8px; border-left: 4px solid #dc2626; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table .text-center { text-align: center; }
+  .print-result { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 16px 0; padding: 16px; background: #f1f5f9; border-radius: 4px; }
+  .print-result-score { font-size: 32px; font-weight: bold; color: #2563eb; }
+  .print-result-label { font-size: 14px; padding: 4px 12px; border-radius: 3px; color: #fff; font-weight: bold; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 24px 0; }
+  .print-sign-area { margin-top: 30px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 40px; }
+  .print-sign-block { text-align: right; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
+  .print-sign-img { height: 26px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .rass-active { background: #dbeafe; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${escapeHtml(currentDocLabel)}</h1>
+  ${bodyHtml}
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">护士签名</div>
+      <div class="print-sign-name">${signName ? escapeHtml(signName) : '&nbsp;'}</div>
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
+      <div class="print-sign-date">${dateStr}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: currentDocLabel });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -289,9 +650,15 @@ export default function IcuNursingPage() {
               <Edit3 className="w-4 h-4 text-blue-600" />
               {DOC_TYPES.find((d) => d.key === selectedDoc)?.label}
             </CardTitle>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={handleExportImage}>
+                <ImageIcon className="w-3.5 h-3.5 mr-1" /> 导出图片
+              </Button>
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer className="w-3.5 h-3.5 mr-1" /> 打印
+              </Button>
               <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
-                <Eye className="w-3.5 h-3.5 mr-1" />预览
+                <Eye className="w-3.5 h-3.5 mr-1" />查看
               </Button>
               {!isEditing ? (
                 <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
@@ -855,69 +1222,32 @@ export default function IcuNursingPage() {
         </Card>
       </div>
 
-      {/* 预览对话框 */}
-      <Dialog open={showPreview} onOpenChange={setShowPreview}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{DOC_TYPES.find((d) => d.key === selectedDoc)?.label} - 预览</DialogTitle>
-          </DialogHeader>
-          <div className="text-sm text-slate-600 space-y-3">
-            {selectedDoc === 'nursing-record' && (
-              <div>
-                {nursingRecords.length === 0 ? (
-                  <p className="text-slate-400">暂无护理记录</p>
-                ) : (
-                  <div className="space-y-2">
-                    {nursingRecords.slice(0, 3).map((r) => (
-                      <div key={r.id} className="p-2 bg-slate-50 rounded">
-                        <div className="font-medium">{r.problem}</div>
-                        <div className="text-xs text-slate-500">措施：{r.measure}</div>
-                        <div className="text-xs text-slate-500">效果：{r.effect || '—'}</div>
-                        <div className="text-xs text-slate-400 text-right">{r.time} · {r.nurseName}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {selectedDoc === 'icu-assess' && (
-              <div className="space-y-1">
-                <p><span className="text-slate-400">诊断：</span>{icuAssess.diagnosis || '—'}</p>
-                <p><span className="text-slate-400">意识：</span>{icuAssess.consciousness || '—'}</p>
-                <p><span className="text-slate-400">评估护士：</span>{getNurseName(icuAssessNurse as { name: string })}</p>
-              </div>
-            )}
-            {selectedDoc === 'pain-assess' && (
-              <div className="space-y-1">
-                <p><span className="text-slate-400">NRS评分：</span>{painAssess.score} 分</p>
-                <p><span className="text-slate-400">部位：</span>{painAssess.location || '—'}</p>
-                <p><span className="text-slate-400">评估护士：</span>{getNurseName(painAssessNurse as { name: string })}</p>
-              </div>
-            )}
-            {selectedDoc === 'pressure-assess' && (
-              <div className="space-y-1">
-                <p><span className="text-slate-400">Braden总分：</span>{bradenTotal} 分（{getBradenLevel(bradenTotal).label}）</p>
-                <p><span className="text-slate-400">评估护士：</span>{getNurseName(pressureAssessNurse as { name: string })}</p>
-              </div>
-            )}
-            {selectedDoc === 'rass-assess' && (
-              <div className="space-y-1">
-                <p><span className="text-slate-400">RASS评分：</span>{rassAssess.score > 0 ? '+' : ''}{rassAssess.score} 分</p>
-                <p><span className="text-slate-400">评估护士：</span>{getNurseName(rassAssessNurse as { name: string })}</p>
-              </div>
-            )}
-            {selectedDoc === 'nutrition-assess' && (
-              <div className="space-y-1">
-                <p><span className="text-slate-400">NRS2002总分：</span>{nrsTotal} 分</p>
-                <p><span className="text-slate-400">评估护士：</span>{getNurseName(nutritionAssessNurse as { name: string })}</p>
-              </div>
-            )}
+      {/* 全屏预览 */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-[820px] h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-white text-sm">A4 文档预览 - {currentDocLabel}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview(false)}
+                className="bg-white/10 text-white border-white/20 hover:bg-white/20"
+              >
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 overflow-auto bg-white rounded-lg shadow-2xl">
+              <iframe
+                title={`${currentDocLabel}预览`}
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 140px)' }}
+              />
+            </div>
           </div>
-          <DialogFooter>
-            <Button onClick={() => setShowPreview(false)}>关闭</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
     </div>
   );
 }
