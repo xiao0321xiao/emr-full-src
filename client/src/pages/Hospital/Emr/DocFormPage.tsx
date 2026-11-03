@@ -11,6 +11,7 @@ import {
   History,
   Quote,
   Calendar as CalendarIcon,
+  RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -176,19 +177,20 @@ const PLACEHOLDER_MAP: Record<string, string> = {
   '培训记录': '培训时间：\n培训主题：\n参加人员：\n培训内容：\n考核结果：',
   '会议记录': '时间：\n地点：\n主持人：\n议题：\n内容：\n决议：',
   '工作总结': '一、工作概况\n二、主要完成工作\n三、存在问题\n四、下一步计划',
-  '手术具体名称': '如：阑尾切除术、胆囊切除术（可搜索选择）',
-  '手术名称': '如：阑尾切除术、胆囊切除术（可搜索选择）',
-  '拟行手术': '如：腹腔镜胆囊切除术、甲状腺次全切除术（可搜索选择）',
-  '特殊检查具体名称': '如：胃镜检查、冠脉造影（可搜索选择）',
-  '特殊检查名称': '如：胃镜、胸部CT、心电图（可搜索选择）',
-  '检查项目': '如：血常规、肝功能、腹部B超（可搜索选择）',
-  '特殊治疗具体名称': '如：化疗、血液透析（可搜索选择）',
-  '特殊治疗名称': '如：血液透析、肿瘤化疗、放射治疗（可搜索选择）',
-  '患者目前病情': '描述当前主要疾病诊断及严重程度',
-  '目前病情': '描述当前主要疾病诊断及严重程度',
-  '主要症状': '如：腹痛伴发热3天，咳嗽咳痰1周',
-  '体征': '如：T38.5℃，右下腹压痛、反跳痛',
-  '辅助检查结果': '如：血常规WBC 15×10⁹/L，腹部CT提示阑尾炎',
+  '手术具体名称': '搜索并选择手术名称，可多选',
+  '手术名称': '搜索并选择手术名称，可多选',
+  '拟行手术': '搜索并选择手术名称，可多选',
+  '特殊检查具体名称': '搜索并选择检查项目名称，可多选',
+  '特殊检查名称': '搜索并选择检查项目名称，可多选',
+  '检查项目': '搜索并选择检查项目名称，可多选',
+  '特殊治疗具体名称': '搜索并选择治疗项目名称，可多选',
+  '特殊治疗名称': '搜索并选择治疗项目名称，可多选',
+  '患者目前病情': '请输入患者目前病情概述',
+  '目前病情': '请输入患者目前病情概述',
+  '目前诊断和病情严重程度': '请输入患者目前病情概述，包括主要诊断、严重程度及进展情况',
+  '主要症状': '请输入主要症状及持续时间',
+  '体征': '请输入生命体征及阳性体征',
+  '辅助检查结果': '请输入近期检查结果摘要',
   '拒绝原因详细说明': '请详细说明拒绝/放弃治疗的具体原因',
   '拒绝原因': '请详细说明拒绝/放弃治疗的具体原因',
   '患者声明': '患者及家属对病情、治疗方案及风险后果已充分了解，自愿拒绝/放弃上述治疗，后果自行承担',
@@ -212,19 +214,19 @@ const PLACEHOLDER_MAP: Record<string, string> = {
 };
 
 const KEYWORD_PLACEHOLDERS: [string, string][] = [
-  ['手术具体名称', '如：阑尾切除术、胆囊切除术（可搜索选择）'],
-  ['手术名称', '如：阑尾切除术、胆囊切除术（可搜索选择）'],
-  ['拟行手术', '如：腹腔镜胆囊切除术、甲状腺次全切除术（可搜索选择）'],
-  ['特殊检查具体名称', '如：胃镜检查、冠脉造影（可搜索选择）'],
-  ['特殊检查名称', '如：胃镜、胸部CT、心电图（可搜索选择）'],
-  ['检查项目', '如：血常规、肝功能、腹部B超（可搜索选择）'],
-  ['特殊治疗具体名称', '如：化疗、血液透析（可搜索选择）'],
-  ['特殊治疗名称', '如：血液透析、肿瘤化疗、放射治疗（可搜索选择）'],
-  ['患者目前病情', '描述当前主要疾病诊断及严重程度'],
-  ['目前病情', '描述当前主要疾病诊断及严重程度'],
-  ['主要症状', '如：腹痛伴发热3天，咳嗽咳痰1周'],
-  ['体征', '如：T38.5℃，右下腹压痛、反跳痛'],
-  ['辅助检查结果', '如：血常规WBC 15×10⁹/L，腹部CT提示阑尾炎'],
+  ['手术具体名称', '搜索并选择手术名称，可多选'],
+  ['手术名称', '搜索并选择手术名称，可多选'],
+  ['拟行手术', '搜索并选择手术名称，可多选'],
+  ['特殊检查具体名称', '搜索并选择检查项目名称，可多选'],
+  ['特殊检查名称', '搜索并选择检查项目名称，可多选'],
+  ['检查项目', '搜索并选择检查项目名称，可多选'],
+  ['特殊治疗具体名称', '搜索并选择治疗项目名称，可多选'],
+  ['特殊治疗名称', '搜索并选择治疗项目名称，可多选'],
+  ['患者目前病情', '请输入患者目前病情概述'],
+  ['目前病情', '请输入患者目前病情概述'],
+  ['主要症状', '请输入主要症状及持续时间'],
+  ['体征', '请输入生命体征及阳性体征'],
+  ['辅助检查结果', '请输入近期检查结果摘要'],
   ['拒绝原因详细说明', '请详细说明拒绝/放弃治疗的具体原因'],
   ['拒绝原因', '请详细说明拒绝/放弃治疗的具体原因'],
   ['患者声明', '患者及家属对病情、治疗方案及风险后果已充分了解，自愿拒绝/放弃上述治疗，后果自行承担'],
@@ -423,6 +425,14 @@ export default function DocFormPage() {
     saveDocRecord(toSave);
     setRecord(toSave);
     toast.success(status === 'submitted' ? '文书已签发' : '已保存');
+  };
+
+  const handleRevokeSubmit = () => {
+    if (!record) return;
+    const toSave = { ...record, status: 'draft' as const };
+    saveDocRecord(toSave);
+    setRecord(toSave);
+    toast.success('已取消签发，可重新编辑');
   };
 
   const handleQuoteHistory = (h: DocRecord) => {
@@ -662,10 +672,28 @@ export default function DocFormPage() {
             <Save size={14} />
             保存
           </Button>
-          <Button size="sm" onClick={() => handleSave('submitted')} className="gap-1">
-            <Send size={14} />
-            签发
-          </Button>
+          {record.status === 'submitted' ? (
+            <>
+              <Button size="sm" disabled className="gap-1">
+                <Send size={14} />
+                已签发
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleRevokeSubmit}
+                className="gap-1 text-red-600 border-red-400 hover:bg-red-50 hover:text-red-700 hover:border-red-500"
+              >
+                <RotateCcw size={14} />
+                取消签发
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" onClick={() => handleSave('submitted')} className="gap-1">
+              <Send size={14} />
+              签发
+            </Button>
+          )}
         </div>
       </div>
 
@@ -895,6 +923,7 @@ function isRelationField(field: DocField): boolean {
 
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
 function isStackedField(field: DocField): boolean {
+  if (field.fullWidth) return true;
   if (field.type === 'textarea') return true;
   if ((field.span || 1) === 2) return true;
   // 标签超过6个汉字（含标点）则换行
@@ -1048,9 +1077,9 @@ function renderFormSections(
           return (
             <div
               key={field.key}
-              className={`${span === 2 ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
+              className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
             >
-              <span className={`text-slate-700 ${stacked ? 'text-sm font-medium' : 'whitespace-nowrap flex-shrink-0'}`}>
+              <span className={`text-slate-700 ${stacked || field.fullWidth ? 'text-sm font-bold' : 'whitespace-nowrap flex-shrink-0'} ${field.fullWidth ? 'w-full block' : ''}`}>
                 {field.label}：
               </span>
               <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0'}>
@@ -1400,7 +1429,7 @@ function buildPrintSections(
       const rows = section.fields.map((field) => {
         const span = field.span || 1;
         const value = getPrintValue(field);
-        const isLong = field.type === 'textarea' || span === 2;
+        const isLong = field.type === 'textarea' || span === 2 || field.fullWidth;
         if (isLong) {
           return `<div class="form-row full">
             <span class="form-label">${field.label}：</span>
@@ -1411,7 +1440,7 @@ function buildPrintSections(
       }).filter(Boolean);
 
       const shortFields = section.fields.filter(
-        (f) => f.type !== 'textarea' && (f.span || 1) === 1
+        (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth
       );
       const shortRows: string[] = [];
       for (let i = 0; i < shortFields.length; i += 2) {

@@ -18595,6 +18595,7 @@ export interface ScaleForExam {
   name: string;
   category: string;
   price: number;
+  popularity?: number;
   coverImage?: string;
   aliases?: string[];
 }
@@ -22889,58 +22890,59 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
  * 用于首页量表列表排序，未在表中的量表默认权重 30
  */
 const SCALE_POPULARITY: Record<string, number> = {
-  // ===== 第一梯队：高频经典（95-100） =====
-  sds: 100,      // 抑郁自评量表（最常用）
-  sas: 99,       // 焦虑自评量表（极常用）
-  scl90: 98,     // 90项症状清单（经典筛查）
-  phq9: 97,      // 患者健康问卷抑郁量表（PHQ-9，全科常用）
-  gad7: 96,      // 广泛性焦虑量表（GAD-7，全科常用）
-  epq: 95,       // 艾森克人格问卷（常用人格测验）
-  psqi: 94,      // 匹兹堡睡眠质量指数
-  bdi2: 93,      // 贝克抑郁问卷（BDI-II）
-  bai: 92,       // 贝克焦虑量表
-  hrsd: 91,      // 汉密尔顿抑郁量表（HAMD/HRSD）
-  hamd_24: 90,   // 汉密尔顿抑郁量表24项
-  hama: 89,      // 汉密尔顿焦虑量表
-  stai: 88,      // 状态-特质焦虑问卷
-  mmpi: 87,      // 明尼苏达多相人格测验
-  pf16: 86,      // 卡特尔16种人格因素测验（16PF）
-  bigfive: 85,   // 大五人格（NEO-PI/Big Five）
-  'neo-ffi': 84, // 大五人格量表简版（NEO-FFI）
+  // ===== 第一梯队：世界最常用（置顶，79-100） =====
+  sds: 100,           // 1. 抑郁自评量表（SDS）
+  sas: 99,            // 2. 焦虑自评量表（SAS）
+  scl90: 98,          // 3. 90项症状清单（SCL-90）
+  epq: 97,            // 4. 艾森克人格问卷（EPQ）
+  mmpi: 96,           // 5. 明尼苏达多相人格测验（MMPI）
+  phq9: 95,           // 6. 患者健康问卷-9（PHQ-9）
+  gad7: 94,           // 7. 广泛性焦虑障碍-7（GAD-7）
+  psqi: 93,           // 8. 匹兹堡睡眠质量指数（PSQI）
+  bdi2: 92,           // 9. 贝克抑郁问卷（BDI）
+  bai: 91,            // 10. 贝克焦虑问卷（BAI）
+  hrsd: 90,           // 11. 汉密尔顿抑郁量表（HAMD/HRSD）
+  hamd_24: 89,        // 汉密尔顿抑郁量表24项（HAMD 24项版，紧随其后）
+  hama: 88,           // 12. 汉密尔顿焦虑量表（HAMA）
+  stai: 87,           // 13. 状态-特质焦虑问卷（STAI）
+  pf16: 86,           // 14. 卡特尔16种人格因素测验（16PF）
+  bigfive: 85,        // 15. 大五人格
+  'neo-ffi': 84,      // 大五人格简版（NEO-FFI）
+  bfi: 84,            // 大五人格量表（BFI）
+  les: 83,            // 16. 生活事件量表（LES）
+  ssrs: 82,           // 17. 社会支持评定量表（SSRS）
+  csq: 81,            // 18. 应对方式问卷（CSQ）
+  typea: 80,          // 19. A型行为量表
+  holland: 79,        // 20. 霍兰德职业兴趣
+  mbti: 78,           // 21. MBTI
 
-  // ===== 第二梯队：中频常用（60-80） =====
-  pcl5: 80,              // PTSD筛查（PCL-5）
-  'caps-5': 79,          // 临床用PTSD量表（CAPS-5）
-  epds: 78,              // 爱丁堡产后抑郁量表
-  ssi: 77,               // 自杀意念量表
-  mdq: 76,               // 心境障碍问卷（双相筛查）
-  hcl32: 75,             // 轻躁狂自评量表（HCL-32）
-  brms: 74,              // 倍克-拉范森躁狂量表
-  ymrs: 73,              // 杨氏躁狂量表
-  'saps-cn': 72,         // 阳性症状量表（SAPS）
-  'sans-cn': 71,         // 阴性症状量表（SANS）
-  'bprs-18': 70,         // 简明精神病评定量表
-  'panss-cn': 69,        // 阳性与阴性症状量表（PANSS）
-  tess: 68,              // 副反应量表（TESS）
-  'barthel-index': 67,   // 日常生活能力量表（ADL/Barthel）
-  mht: 66,               // 中学生心理健康量表（MHT/MSSMHS）
-  mssmhs: 66,            // 中国中学生心理健康量表
-  les: 65,               // 生活事件量表
-  ssrs: 64,              // 社会支持评定量表
-  csq: 63,               // 应对方式问卷
-  typea: 62,             // A型行为问卷
-  ybocs: 61,             // 耶鲁布朗强迫量表
-  pdq_4c: 60,            // 人格障碍诊断问卷（PDQ-4+）
-  'pdq-4c': 60,
+  // ===== 第二梯队：常用（居中，60-70） =====
+  brms: 70,           // 倍克-拉范森躁狂量表（BRMS）
+  'saps-cn': 69,      // 阳性症状量表（SAPS）
+  'barthel-index': 68,// 日常生活能力量表（ADL/Barthel）
+  tess: 67,           // 治疗副反应量表（TESS）
+  mdq: 66,            // 心境障碍问卷（MDQ）
+  ssi: 65,            // 自杀意念量表（SSI）
+  pcl5: 64,           // PTSD检查表（PCL-5）
+  mht: 63,            // 中学生心理健康量表（MHT/MSSMHS）
+  mssmhs: 63,         // 中国中学生心理健康量表
+  epds: 62,           // 爱丁堡产后抑郁量表（EPDS）
+  hcl32: 61,          // 轻躁狂自评量表（HCL-32）
+  iq: 60,             // IQ 智力测验
 
-  // ===== 第三梯队：低频/专科/小众（30-50） =====
-  iq: 50,                // 智力测验
-  raven: 49,             // 瑞文推理测验
-  'raven-spm': 48,       // 瑞文标准推理测验
-  mbti: 45,              // MBTI
-  holland: 40,           // 霍兰德职业兴趣
-  kinsey: 35,            // 金赛性学调查
-  rorschach: 30,         // 罗夏墨迹测验（专科）
+  // ===== 第三梯队：小众（后排，30-50） =====
+  ymrs: 50,           // 杨氏躁狂量表
+  'caps-5': 49,       // 临床用PTSD量表（CAPS-5）
+  'sans-cn': 48,      // 阴性症状量表（SANS）
+  'bprs-18': 47,      // 简明精神病评定量表
+  'panss-cn': 46,     // 阳性与阴性症状量表（PANSS）
+  ybocs: 45,          // 耶鲁布朗强迫量表
+  pdq_4c: 44,         // 人格障碍诊断问卷（PDQ-4+）
+  'pdq-4c': 44,
+  raven: 43,          // 瑞文推理测验
+  'raven-spm': 42,    // 瑞文标准推理测验
+  kinsey: 35,         // 金赛性学调查
+  rorschach: 30,      // 罗夏墨迹测验（专科）
 };
 
 // 未在权重表中的量表默认常用度
@@ -22950,22 +22952,26 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales).map((scale): ScaleForExam => {
     const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
     const aliases = SCALE_ALIASES[scale.key];
+    const popularity = SCALE_POPULARITY[scale.key] ?? DEFAULT_POPULARITY;
     return {
       key: scale.key,
       name: scale.name,
       category: scale.category,
       price,
+      popularity,
       ...(scale.coverImage ? { coverImage: scale.coverImage } : {}),
       ...(aliases ? { aliases } : {}),
     };
   }),
   ...EXTRA_EXAM_SCALES.filter((s) => !scales[s.key]).map((s): ScaleForExam => {
     const price = SCALE_PRICE_BY_CATEGORY[s.category] ?? s.price;
+    const popularity = SCALE_POPULARITY[s.key] ?? DEFAULT_POPULARITY;
     return {
       key: s.key,
       name: s.name,
       category: s.category,
       price,
+      popularity,
       ...(s.coverImage ? { coverImage: s.coverImage } : {}),
       ...(s.aliases ? { aliases: s.aliases } : {}),
     };

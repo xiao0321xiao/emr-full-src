@@ -35,6 +35,8 @@ const AdminReportPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState<'image' | null>(null);
   const [viewMode, setViewMode] = useState(false);
+  const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
+  const [signDate, setSignDate] = useState<string>('');
 
   useEffect(() => {
     if (!isAdmin) {
@@ -581,6 +583,17 @@ const AdminReportPage: React.FC = () => {
                   scale={scale}
                   record={record}
                   showReliability={true}
+                  editable
+                  signDoctorName={signDoctorName || undefined}
+                  signDate={signDate}
+                  onSignChange={(doctorName) => {
+                    setSignDoctorName(doctorName);
+                    if (doctorName) {
+                      setSignDate(new Date().toISOString());
+                    } else {
+                      setSignDate('');
+                    }
+                  }}
                 />
               </ErrorBoundary>
               {/* 底部操作栏 */}

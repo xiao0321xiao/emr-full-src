@@ -1,5 +1,4 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   useParams,
   useNavigate,
@@ -20,7 +19,8 @@ import type {
   AssessmentTask,
   GetAssessmentResponse,
 } from '@shared/api.interface';
-import { Image } from '@client/src/components/ui/image';
+import DoctorSignature from '@client/src/components/DoctorSignature';
+import type { Doctor } from '@client/src/data/doctors';
 import { Eye, X } from 'lucide-react';
 
 const formatDate = (dateStr: string): string => {
@@ -81,6 +81,7 @@ const AdminTaskReportPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [viewMode, setViewMode] = useState(false);
+  const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
 
   const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || '' : '';
   const { profile } = useDoctorProfile();
@@ -1061,10 +1062,21 @@ const AdminTaskReportPage: React.FC = () => {
               height: '56px',
             }}>
               <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
-              <span style={{ flex: 1, minHeight: '40px' }} />
-               <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
-               </div>
+              <span style={{ flex: 1, minHeight: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <DoctorSignature
+                  doctorName={signDoctorName || '乐可'}
+                  showImage={!!signDoctorName}
+                  editable
+                  buttonMode
+                  label="选择主试人"
+                  onSelect={(doc: Doctor) => {
+                    setSignDoctorName(doc.name);
+                  }}
+                  onRevoke={() => {
+                    setSignDoctorName(null);
+                  }}
+                />
+              </span>
             </div>
             <div style={{ marginTop: '12px' }}>报告日期：{testDate || '-'}</div>
           </div>
