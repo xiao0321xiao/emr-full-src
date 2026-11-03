@@ -38,11 +38,18 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  xiangyaWrapHtml,
+  xiangyaHeaderHtml,
+  xiangyaPatientInfoHtml,
+  xiangyaSignatureLineHtml,
+  formatDateChinese,
+  exportXiangyaImage,
+} from '@client/src/utils/xiangya-print';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -214,52 +221,9 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handleExportImage = () => {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '非自愿住院知情同意书',
-          });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(), '非自愿住院知情同意书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const handleExportTemplate = () => {
@@ -281,48 +245,10 @@ export default function ConsentInvoluntaryPage() {
       doctorSigned: false,
       noticeDate: '',
     };
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 50px 55px;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml(emptyData));
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '非自愿住院知情同意书-模板' });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(emptyData), '非自愿住院知情同意书-模板')
+      .then(() => toast.success('模板导出成功'))
+      .catch(() => toast.error('导出失败'));
+  };
   };
 
   const handlePrint = () => {
@@ -383,93 +309,102 @@ export default function ConsentInvoluntaryPage() {
     const diagnosisStr = d.diagnosisItems
       .map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}${it.code ? `（${it.code}）` : ''}`)
       .join('\n');
-    return `
-      <!DOCTYPE html>
-      <html><head><meta charset="utf-8">
-      <title>非自愿住院治疗通知书</title>
-      <style>
-        @page { size: A4; margin: 15mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-letterhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; color: #000; }
-        .print-hospital-sub { font-size: 11px; color: #666; margin-top: 2px; letter-spacing: 1px; }
-        .print-title { font-size: 22px; font-weight: bold; text-align: center; margin: 16px 0 8px; letter-spacing: 2px; }
-        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
-        .info-row { margin: 6px 0; }
-        .info-label { font-weight: bold; }
-        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
-        .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        .legal-notice { border: 1px solid #999; padding: 12px; background: #f5f5f5; margin: 12px 0; font-size: 13px; }
-        .legal-notice p { margin: 4px 0; }
-        .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
-        .signature-col { flex: 1; }
-        .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
-        .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 44px; position: relative; display: block; overflow: visible; }
-        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
-         .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
-         .seal-date-wrap { position: relative; display: inline-block; min-width: 60mm; text-align: center; padding: 8mm 4mm 6mm; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
-         .seal-date-text { position: relative; z-index: 1; font-size: 14px; line-height: 1.4; }
-         .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50mm; height: 50mm; z-index: 0; opacity: 0.9; pointer-events: none; object-fit: contain; }
-      </style></head><body>
-         <div class="print-header">
-           <div style="display:inline-flex;align-items:center;gap:12px;">
-             <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
-             <div style="text-align:center;min-width:340px;">
-                <div style="font-size:26px;font-weight:bold;letter-spacing:3px;color:#000;text-align:center;line-height:1.2;">${hospitalName}</div>
-                <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-             </div>
-           </div>
-           <div class="print-title">非自愿住院治疗通知书</div>
-           <div class="print-divider"></div>
-         </div>
-      <div class="patient-info">
-        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
-        <div class="patient-info-grid">
-          <div>姓名：${d.patientName}</div>
-          <div>性别：${d.patientGender}</div>
-          <div>年龄：${d.patientAge}岁</div>
-          <div>科室：${d.department}</div>
-          <div>床号：${d.bedNo}</div>
-          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
-        </div>
-      </div>
-      <div class="section-title">诊断</div>
-      <div style="white-space:pre-wrap;">${diagnosisStr || d.diagnosisText || '—'}</div>
-      <div class="section-title">非自愿住院依据</div>
-      <div style="white-space:pre-wrap;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
-      <div class="section-title">医学诊断意见</div>
-      <div style="white-space:pre-wrap;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
-      <div class="section-title">法律告知</div>
-      <div class="legal-notice">
+    const doctorSigUrl = d.doctorSigned ? getSignatureByName(d.doctorName, 'doctor') : '';
+    const guardianDateText = formatDateChinese(d.guardianSignDate);
+    const noticeDateText = formatDateChinese(d.noticeDate);
+    const stampUrl = new URL(hospitalStampImg, window.location.href).href;
+
+    const extraStyles = `
+      .xy-legal-notice {
+        border: 1px solid #999;
+        padding: 12px 14px;
+        background: #f5f5f5;
+        margin: 12px 0;
+        font-family: 'SimSun', '宋体', serif;
+        line-height: 1.8;
+      }
+      .xy-legal-notice p { margin: 4px 0; }
+      .xy-seal-wrap {
+        position: relative;
+        display: inline-block;
+        min-width: 60mm;
+        text-align: center;
+        padding: 8mm 4mm 6mm;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        overflow: visible;
+      }
+      .xy-seal-img {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 50mm;
+        height: 50mm;
+        z-index: 0;
+        opacity: 0.9;
+        pointer-events: none;
+        object-fit: contain;
+      }
+      .xy-seal-text {
+        position: relative;
+        z-index: 1;
+        font-size: 14px;
+        line-height: 1.4;
+      }
+    `;
+
+    const body = `
+      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
+      ${xiangyaPatientInfoHtml({
+        name: d.patientName,
+        gender: d.patientGender,
+        age: d.patientAge,
+        patientNo: d.patientNo,
+        patientNoLabel: getPatientNoLabel(d.patientNo),
+        department: d.department,
+        bedNo: d.bedNo,
+      })}
+
+      <div class="xy-section-title">诊断</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${diagnosisStr || d.diagnosisText || '—'}</div>
+
+      <div class="xy-section-title">非自愿住院依据</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
+
+      <div class="xy-section-title">医学诊断意见</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
+
+      <div class="xy-section-title">法律告知</div>
+      <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
-       <div class="signature-block">
-           <div class="signature-col">
-             <div class="signature-label-row">监护人/家属签名：</div>
-             <div class="signature-line"></div>
-              <div class="signature-sub">与患者关系：${d.guardianRelation || '_______________'}</div>
-           </div>
-           <div class="signature-col">
-             <div class="signature-label-row">医师签名：</div>
-             <div class="signature-line">
-                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
-             </div>
-           </div>
-         </div>
-         <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;break-inside:avoid;page-break-inside:avoid;">
-             <div style="font-size:12px;color:#333;">
-               监护人签字日期：${d.guardianSignDate ? (() => { const p = d.guardianSignDate.split('-'); return `${p[0] || '____'} 年 ${p[1] || '__'} 月 ${p[2] || '__'} 日`; })() : '____年__月__日'}
-             </div>
-             <div class="seal-date-wrap">
-              <img src="${new URL(hospitalStampImg, window.location.href).href}" class="seal-stamp" alt="医院业务专用章"/>
-              <div class="seal-date-text">日期：${d.noticeDate || ''}</div>
-            </div>
-         </div>
-      </body></html>
+
+      <div class="xy-signature-block">
+        <div class="xy-signature-row">
+          ${xiangyaSignatureLineHtml('监护人/家属签名')}
+          ${xiangyaSignatureLineHtml('医师签名', doctorSigUrl || undefined)}
+        </div>
+        <div class="xy-signature-row">
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">与患者关系：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${d.guardianRelation || ''}</span></span>
+          </div>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">签字日期：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${guardianDateText}</span></span>
+          </div>
+        </div>
+        <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+          <div class="xy-seal-wrap">
+            <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
+            <div class="xy-seal-text">日期：${noticeDateText}</div>
+          </div>
+        </div>
+      </div>
     `;
+
+    return xiangyaWrapHtml('非自愿住院治疗通知书', extraStyles, body);
   };
 
   const handleSave = () => {
@@ -956,6 +891,64 @@ export default function ConsentInvoluntaryPage() {
            }
          }
       `}</style>
+
+      {/* 正式文书预览 iframe */}
+      <Card className="print:hidden">
+        <CardContent className="p-4">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
+          </h3>
+          <div style={{
+            width: '100%',
+            maxHeight: '800px',
+            overflow: 'auto',
+            border: '1px solid #e2e8f0',
+            borderRadius: '6px',
+            background: '#f1f5f9',
+            padding: '12px',
+          }}>
+            <iframe
+              key={JSON.stringify({
+                name: patientName,
+                gender: patientGender,
+                age: patientAge,
+                dept: department,
+                bed: bedNo,
+                no: patientNo,
+                diagLen: diagnosisItems.length,
+                diagText: diagnosisText,
+                bases: selectedBases.join(','),
+                custom: customBasisDetail,
+                opinion: medicalOpinion,
+                gRelation: guardianRelation,
+                gDate: guardianSignDate,
+                doc: doctorName,
+                docSigned: doctorSigned,
+                notice: noticeDate,
+              })}
+              srcDoc={buildPrintHtml()}
+              title="非自愿住院治疗通知书预览"
+              style={{
+                width: '100%',
+                minHeight: '600px',
+                border: 'none',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              }}
+              onLoad={(e) => {
+                const iframe = e.currentTarget;
+                try {
+                  const doc = iframe.contentDocument;
+                  if (doc && doc.body) {
+                    const height = doc.body.scrollHeight + 40;
+                    iframe.style.height = `${height}px`;
+                  }
+                } catch { /* ignore */ }
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

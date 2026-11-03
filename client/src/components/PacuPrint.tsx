@@ -1,6 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 interface PacuPrintProps {
   data: {
@@ -235,21 +236,6 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
               }}
             />
           </div>
-        ) : name ? (
-          <span
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 4,
-              transform: 'translateX(-50%)',
-              fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-              fontSize: 24,
-              color: '#000',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {name}
-          </span>
         ) : null}
       </div>
     </div>
@@ -262,30 +248,50 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
           <div
             style={{
-              fontFamily: FONT,
-              fontSize: 26,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.12em',
-              lineHeight: 1.3,
-              textAlign: 'center',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
             }}
           >
-            奶龙国第一人民医院
-          </div>
-          <div
-            style={{
-              fontFamily: 'Georgia, serif',
-              fontSize: 11,
-              fontWeight: 'normal',
-              color: '#333',
-              letterSpacing: '0.2em',
-              lineHeight: 1.4,
-              textAlign: 'center',
-              marginTop: 4,
-            }}
-          >
-            NAILONG FIRST PEOPLE&apos;S HOSPITAL
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                objectFit: 'cover',
+              }}
+            />
+            <div style={{ textAlign: 'left' }}>
+              <div
+                style={{
+                  fontFamily: FONT,
+                  fontSize: 26,
+                  fontWeight: 'bold',
+                  color: '#000',
+                  letterSpacing: '0.12em',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                奶龙国第一人民医院
+              </div>
+              <div
+                style={{
+                  fontFamily: 'Georgia, serif',
+                  fontSize: 11,
+                  fontWeight: 'normal',
+                  color: '#333',
+                  letterSpacing: '0.2em',
+                  lineHeight: 1.4,
+                  marginTop: 4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                NAILONG FIRST PEOPLE&apos;S HOSPITAL
+              </div>
+            </div>
           </div>
         </div>
 

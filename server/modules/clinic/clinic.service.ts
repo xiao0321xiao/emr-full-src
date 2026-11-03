@@ -567,21 +567,30 @@ export class ClinicService {
   }
 
   async listByUser(
-    _userId: string,
+    userId: string,
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
-    const whereConditions = [];
+    const whereConditions = [
+      or(
+        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id IS NULL`,
+        sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
+      ),
+    ];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
     }
     if (params.department) {
       whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
-    const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+    const whereClause = and(...whereConditions);
 
     const [[countResult], rows] = await Promise.all([
       this.db.select({ count: count() }).from(clinicRecords).where(whereClause),
@@ -1123,6 +1132,8 @@ export class ClinicService {
         : [],
       doctorName: row.doctorName ?? '',
       signatureHidden: row.signatureHidden ?? [],
+      qcStatus: (row.qcStatus === 'approved' || row.qcStatus === 'rejected') ? row.qcStatus : 'pending',
+      qcComment: row.qcComment ?? '',
       userId: row.userId ?? '',
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -192,7 +193,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     name?: string;
     sigSrc?: string;
     showNameText?: boolean;
-  }> = ({ label, name, sigSrc, showNameText = true }) => (
+  }> = ({ label, name, sigSrc, showNameText = false }) => (
     <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
         {label}：
@@ -261,30 +262,50 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <div style={{ textAlign: 'center', marginBottom: 6 }} className="no-break-inside">
           <div
             style={{
-              fontFamily: FONT,
-              fontSize: 30,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.12em',
-              lineHeight: 1.3,
-              textAlign: 'center',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
             }}
           >
-            奶龙国第一人民医院中心院区
-          </div>
-          <div
-            style={{
-              fontFamily: 'Georgia, serif',
-              fontSize: 12,
-              fontWeight: 'normal',
-              color: '#333',
-              letterSpacing: '0.2em',
-              lineHeight: 1.4,
-              textAlign: 'center',
-              marginTop: 4,
-            }}
-          >
-            NAILONG CENTRAL FIRST PEOPLE&apos;S HOSPITAL
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: '50%',
+                objectFit: 'cover',
+              }}
+            />
+            <div style={{ textAlign: 'left' }}>
+              <div
+                style={{
+                  fontFamily: FONT,
+                  fontSize: 30,
+                  fontWeight: 'bold',
+                  color: '#000',
+                  letterSpacing: '0.12em',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                奶龙国第一人民医院中心院区
+              </div>
+              <div
+                style={{
+                  fontFamily: 'Georgia, serif',
+                  fontSize: 12,
+                  fontWeight: 'normal',
+                  color: '#333',
+                  letterSpacing: '0.2em',
+                  lineHeight: 1.4,
+                  marginTop: 4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                NAILONG CENTRAL FIRST PEOPLE&apos;S HOSPITAL
+              </div>
+            </div>
           </div>
         </div>
 

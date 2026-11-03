@@ -157,7 +157,7 @@
 .progress-hospital-block {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
 }
 
@@ -183,7 +183,7 @@
   letter-spacing: 0.3px;
   /* 等宽对齐：用 transform: scaleX 拉伸到与中文名同宽
      在模板中通过 inline style 动态设置 scaleX 值 */
-  transform-origin: right center;
+  transform-origin: center center;
 }
 
 /* 病程记录标题 */
@@ -196,7 +196,7 @@
   text-indent: 0.3em;
   line-height: 1.2;
   margin-top: 1.5mm;
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
 }
 

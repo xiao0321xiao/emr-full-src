@@ -18,6 +18,7 @@ import {
   Printer,
   Image as ImageIcon,
   FileText,
+  Edit3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -59,6 +60,7 @@ import { Label } from '@client/src/components/ui/label';
 import {
   listSurgeryRequests,
   createSurgeryRequest,
+  updateSurgeryRequest,
   submitSurgeryRequest,
   approveSurgeryRequest,
   scheduleSurgery,
@@ -66,6 +68,7 @@ import {
   completeSurgery,
   cancelSurgeryRequest,
 } from '@client/src/api/his';
+import { getWardsByDepartment } from '@client/src/data/beds';
 import type {
   HisSurgeryRequest,
   HisSurgeryStatus,
@@ -121,11 +124,18 @@ const ANESTHESIA_TYPES = [
   '复合麻醉',
 ];
 
+const OPERATING_ROOMS = [
+  '第一手术室', '第二手术室', '第三手术室', '第四手术室', '第五手术室',
+  '第六手术室', '第七手术室', '第八手术室', '第九手术室', '第十手术室',
+  '腔镜手术室', '介入手术室', '急诊手术室', '门诊手术室',
+];
+
 export default function SurgeryRequestPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SurgeryTab>('mine');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisSurgeryRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
@@ -333,7 +343,7 @@ export default function SurgeryRequestPage() {
     '四级': 'level_4',
   };
 
-  // 患者选择联动：自动回填性别/年龄/科室/病区/床号/住院号/门诊号
+  // 患者选择联动：自动回填性别/年龄/科室/床号/住院号/门诊号（不自动选病区）
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
@@ -352,7 +362,7 @@ export default function SurgeryRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
-      ward: patient.department ? `${patient.department}一病区` : '',
+      ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
       outpatientNo: patient.outpatientNo || '',
@@ -361,16 +371,29 @@ export default function SurgeryRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动
+  // 科室选择联动：清空病区和床号，不自动选中病区
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
-      ward: dept.name ? `${dept.name}一病区` : '',
+      ward: '',
+      bedNo: '',
     }));
     setSelectedBedId('');
   };
+
+  // 病区选择
+  const handleWardChange = (wardName: string) => {
+    setForm((prev) => ({ ...prev, ward: wardName, bedNo: '' }));
+    setSelectedBedId('');
+  };
+
+  // 当前科室下的病区列表
+  const wardOptions = useMemo(() => {
+    if (!form.department) return [];
+    return getWardsByDepartment(form.department);
+  }, [form.department]);
 
   // 床位选择
   const handleBedChange = (bed: { id: string; bedNo: string }) => {
@@ -421,6 +444,74 @@ export default function SurgeryRequestPage() {
     setSelectedBedId('');
     setSelectedDeptId('');
   };
+
+  // ===== 编辑相关 =====
+  const openEdit = (record: HisSurgeryRequest) => {
+    setSelectedRecord(record);
+    // 预填充表单数据
+    setForm({
+      patientName: record.patientName,
+      patientGender: record.patientGender || 'male',
+      patientAge: record.patientAge || '',
+      department: record.department || '',
+      ward: record.ward || '',
+      bedNo: record.bedNo || '',
+      inpatientNo: '',
+      outpatientNo: '',
+      surgeryName: record.surgeryName,
+      surgeryLevel: record.surgeryLevel,
+      surgeryType: record.surgeryType,
+      anesthesiaType: record.anesthesiaType || '全身麻醉',
+      diagnosis: record.diagnosis || '',
+      indication: record.indication || '',
+      surgeonName: record.surgeonName || '',
+      surgeonTitle: '',
+      assistantName: record.assistantName || '',
+      assistantTitle: '',
+    });
+    setSelectedPatientId('');
+    setSelectedSurgeryId('');
+    setSelectedDiagnosisId('');
+    setSelectedBedId('');
+    // 尝试匹配科室 ID
+    const matchedDept = record.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === record.department ||
+            d.name.includes(record.department) ||
+            record.department.includes(d.name),
+        )
+      : null;
+    setSelectedDeptId(matchedDept?.id || '');
+    setEditOpen(true);
+  };
+
+  const editMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      return updateSurgeryRequest(selectedRecord.id, {
+        surgeryName: form.surgeryName,
+        surgeryLevel: form.surgeryLevel,
+        surgeryType: form.surgeryType,
+        anesthesiaType: form.anesthesiaType,
+        diagnosis: form.diagnosis,
+        indication: form.indication,
+        surgeonName: form.surgeonName,
+        assistantName: form.assistantName,
+      });
+    },
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
+      toast.success('手术申请更新成功');
+      setEditOpen(false);
+      resetForm();
+    },
+    onError: (err) => {
+      logger.error('更新手术申请失败', err);
+      toast.error('更新失败');
+    },
+  });
 
   const openDetail = (record: HisSurgeryRequest) => {
     setSelectedRecord(record);
@@ -501,11 +592,11 @@ export default function SurgeryRequestPage() {
   @page { size: A4; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
-  .header-left { display: flex; align-items: center; gap: 10px; }
+  .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; position: relative; }
+  .header-left { display: inline-flex; align-items: center; gap: 10px; }
   .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
-  .header-right { font-size: 12px; color: #333; text-align: right; }
+  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
+  .header-right { font-size: 12px; color: #333; text-align: right; position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
   .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 8px; margin: 16px 0 20px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
@@ -518,7 +609,7 @@ export default function SurgeryRequestPage() {
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
   .signature-img { max-width: 90%; max-height: 34px; width: auto; height: auto; object-fit: contain; opacity: 0.85; margin-bottom: 2px; }
-  .signature-name { text-align: center; font-size: 12px; margin-top: 4px; color: #333; }
+  .signature-name { display: none; }
   .footer-date { margin-top: 24px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
@@ -898,6 +989,16 @@ export default function SurgeryRequestPage() {
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" /> 查看
                       </Button>
+                      {item.status !== 'completed' && item.status !== 'cancelled' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-[#2b6cb0]"
+                          onClick={() => openEdit(item)}
+                        >
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                        </Button>
+                      )}
                       {item.status === 'draft' && (
                         <Button
                           size="sm"
@@ -1040,12 +1141,22 @@ export default function SurgeryRequestPage() {
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">病房</Label>
-                <Input
+                <Select
                   value={form.ward}
-                  onChange={(e) => setForm({ ...form, ward: e.target.value })}
-                  className="h-9"
-                  placeholder="选择科室后自动带出"
-                />
+                  onValueChange={handleWardChange}
+                  disabled={!form.department}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择科室'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {wardOptions.map((w) => (
+                      <SelectItem key={w} value={w}>
+                        {w}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">床号</Label>
@@ -1053,6 +1164,7 @@ export default function SurgeryRequestPage() {
                   value={selectedBedId}
                   onChange={handleBedChange}
                   department={form.department || undefined}
+                  ward={form.ward || undefined}
                   placeholder="请选择床位"
                 />
               </div>
@@ -1185,6 +1297,224 @@ export default function SurgeryRequestPage() {
               disabled={createMutation.isPending || !form.patientName || !form.surgeryName}
             >
               {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑申请对话框 */}
+      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>编辑手术申请</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+              <Input
+                value={form.patientName}
+                onChange={(e) => setForm({ ...form, patientName: e.target.value })}
+                className="h-9"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
+                <Select
+                  value={form.patientGender}
+                  onValueChange={(v) => setForm({ ...form, patientGender: v })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">男</SelectItem>
+                    <SelectItem value="female">女</SelectItem>
+                    <SelectItem value="other">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
+                <Input
+                  value={form.patientAge}
+                  onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
+                  placeholder="岁"
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">住院号</Label>
+                <Input
+                  value={form.inpatientNo}
+                  onChange={(e) => setForm({ ...form, inpatientNo: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">科室</Label>
+                <DepartmentSelect
+                  value={selectedDeptId}
+                  onChange={handleDepartmentChange}
+                  placeholder="请选择科室"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">病房</Label>
+                <Select
+                  value={form.ward}
+                  onValueChange={handleWardChange}
+                  disabled={!form.department}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择科室'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {wardOptions.map((w) => (
+                      <SelectItem key={w} value={w}>
+                        {w}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">床号</Label>
+                <BedSelect
+                  value={selectedBedId}
+                  onChange={handleBedChange}
+                  department={form.department || undefined}
+                  ward={form.ward || undefined}
+                  placeholder="请选择床位"
+                />
+              </div>
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+              <div className="text-sm font-medium text-slate-700 mb-3">手术信息</div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术名称 *</Label>
+                  <SurgerySelect
+                    value={selectedSurgeryId}
+                    onChange={handleSurgeryChange}
+                    placeholder="搜索手术名称/编码"
+                    enableModal={false}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">级别</Label>
+                    <Select
+                      value={form.surgeryLevel}
+                      onValueChange={(v) =>
+                        setForm({ ...form, surgeryLevel: v as HisSurgeryLevel })
+                      }
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SURGERY_LEVELS.map((l) => (
+                          <SelectItem key={l.value} value={l.value}>
+                            {l.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">类型</Label>
+                    <Select
+                      value={form.surgeryType}
+                      onValueChange={(v) =>
+                        setForm({ ...form, surgeryType: v as HisSurgeryType })
+                      }
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SURGERY_TYPES.map((t) => (
+                          <SelectItem key={t.value} value={t.value}>
+                            {t.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
+                <Select
+                  value={form.anesthesiaType}
+                  onValueChange={(v) => setForm({ ...form, anesthesiaType: v })}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ANESTHESIA_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">术者</Label>
+                  <DoctorSelect
+                    value={form.surgeonName || ''}
+                    onChange={(d) =>
+                      setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
+                    }
+                    placeholder="请选择术者"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">助手</Label>
+                  <DoctorSelect
+                    value={form.assistantName || ''}
+                    onChange={(d) =>
+                      setForm({ ...form, assistantName: d.name, assistantTitle: d.title })
+                    }
+                    placeholder="请选择助手"
+                  />
+                </div>
+              </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术前诊断</Label>
+                <DiagnosisSelect
+                  value={selectedDiagnosisId}
+                  onChange={handleDiagnosisChange}
+                  placeholder="搜索诊断/ICD编码"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">手术指征</Label>
+                <Textarea
+                  value={form.indication}
+                  onChange={(e) => setForm({ ...form, indication: e.target.value })}
+                  rows={3}
+                  placeholder="请描述手术指征"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName || !form.surgeryName}
+            >
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1438,14 +1768,23 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术室</Label>
-                    <Input
+                    <Select
                       value={actionForm.operatingRoom || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, operatingRoom: e.target.value })
+                      onValueChange={(v) =>
+                        setActionForm({ ...actionForm, operatingRoom: v })
                       }
-                      placeholder="如：第一手术室"
-                      className="h-9"
-                    />
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="请选择手术室" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {OPERATING_ROOMS.map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {r}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">麻醉师</Label>

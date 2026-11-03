@@ -1,22 +1,19 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatPatientLine, getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
-  FileText,
   Printer,
   Image as ImageIcon,
   ArrowLeft,
   BookOpen,
 } from 'lucide-react';
-import { Card } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { Image } from '@client/src/components/ui/image';
 
 // ============== 类型定义 ==============
 
@@ -188,7 +185,7 @@ function useUnifiedCourseNotes(patientId: string | undefined): UnifiedCourseNote
   return notes;
 }
 
-// ============== 打印 HTML 生成 ==============
+// ============== HTML 构建工具 ==============
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -231,10 +228,10 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
     .map(
       (s) => `
         <div class="cr-signer-col">
-          <div class="cr-signer-line"></div>
           <div class="cr-signer-sig">
             <img src="${getSignatureByName(s.name, 'doctor')}" alt="${escapeHtml(s.name)}签名" />
           </div>
+          <div class="cr-signer-line"></div>
           <div class="cr-signer-name">${escapeHtml(s.name)}${s.title ? `（${escapeHtml(s.title)}）` : ''}</div>
         </div>
       `,
@@ -242,7 +239,7 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
     .join('');
   return `
     <div class="cr-signers-row">
-      <div class="cr-signers-inner" style="width: ${Math.min(signers.length * 160, 600)}px;">
+      <div class="cr-signers-inner">
         ${items}
       </div>
     </div>
@@ -257,29 +254,256 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
 
   return `
     <div class="cr-note-item" data-note-index="${index}">
-      <div class="cr-note-header">
+      <div class="cr-note-heading">
         <span class="cr-note-datetime">${escapeHtml(note.datetime)}</span>
         <span class="cr-note-type">${escapeHtml(note.typeLabel)}</span>
       </div>
       <div class="cr-note-body">
         ${bodyHtml}
       </div>
-      <div class="cr-note-sign-label">医生签名：</div>
       ${buildSignersHtml(note.signers)}
     </div>
   `;
 }
 
-interface BuildPrintHtmlParams {
+// ============== 统一 HTML 构建函数（三态共用）==============
+
+interface BuildCourseRecordHtmlParams {
   notes: UnifiedCourseNote[];
   patient: Patient | null;
   hospitalName: string;
   hospitalEnName: string;
   emblemUrl: string;
+  pageNumber?: number;
+  totalPages?: number;
 }
 
-function buildCourseRecordPrintHtml(params: BuildPrintHtmlParams): string {
-  const { notes, patient, hospitalName, hospitalEnName, emblemUrl } = params;
+const COURSE_RECORD_STYLES = `
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "SimSun", "宋体", "Songti SC", serif;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #1a202c;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cr-page {
+    position: relative;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 15mm 20mm 18mm 20mm;
+    box-sizing: border-box;
+    background: #fff;
+    page-break-after: always;
+    break-after: page;
+  }
+  .cr-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* ===== 页眉 ===== */
+  .cr-header {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .cr-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 4px;
+  }
+  .cr-emblem {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .cr-hospital-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .cr-hospital-name {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #1a365d;
+    line-height: 1.2;
+    letter-spacing: 4px;
+    text-align: center;
+  }
+  .cr-hospital-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10.5px;
+    color: #334155;
+    letter-spacing: 1.5px;
+    margin-top: 5px;
+    text-align: justify;
+    text-align-last: justify;
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .cr-doc-title {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 26px;
+    font-weight: bold;
+    color: #1a202c;
+    text-align: center;
+    letter-spacing: 8px;
+    margin-top: 10px;
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+  .cr-patient-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 13px;
+    color: #1e293b;
+    padding: 6px 8px;
+    border-top: 1px solid #94a3b8;
+    border-bottom: 1px solid #94a3b8;
+    margin-top: 10px;
+    line-height: 1.6;
+  }
+  .cr-patient-bar span { white-space: nowrap; }
+
+  /* ===== 正文 ===== */
+  .cr-body {
+    font-family: "SimSun", "宋体", "Songti SC", serif;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #1a202c;
+  }
+  .cr-note-item {
+    margin-bottom: 22px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .cr-note-heading {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    margin-bottom: 4px;
+    line-height: 1.6;
+  }
+  .cr-note-datetime {
+    font-weight: bold;
+    color: #1e293b;
+  }
+  .cr-note-type {
+    font-weight: bold;
+    color: #1e293b;
+    margin-left: 14px;
+  }
+  .cr-note-body {
+    margin: 2px 0 10px 0;
+    text-align: justify;
+  }
+  .cr-paragraph {
+    margin: 0 0 6px 0;
+    text-indent: 2em;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: "SimSun", "宋体", "Songti SC", serif;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .cr-section-title {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-weight: bold;
+    margin: 10px 0 4px 0;
+    text-indent: 0;
+    color: #1a202c;
+    font-size: 14px;
+  }
+
+  /* ===== 签名区 ===== */
+  .cr-signers-row {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .cr-signers-inner {
+    display: flex;
+    gap: 20px;
+  }
+  .cr-signer-col {
+    flex: 1;
+    min-width: 110px;
+    max-width: 150px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cr-signer-sig {
+    height: 30px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    margin-bottom: 2px;
+  }
+  .cr-signer-sig img {
+    max-width: 100%;
+    max-height: 30px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: transparent;
+  }
+  .cr-signer-line {
+    height: 1px;
+    background: #1a202c;
+    width: 100%;
+  }
+  .cr-signer-name {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 12px;
+    color: #1a202c;
+    margin-top: 3px;
+    text-align: center;
+  }
+
+  /* ===== 页脚页码 ===== */
+  .cr-footer {
+    position: absolute;
+    bottom: 10mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .cr-empty {
+    text-align: center;
+    color: #94a3b8;
+    padding: 80px 0;
+    font-size: 14px;
+  }
+
+  img { max-width: 100%; }
+`;
+
+/**
+ * 构建病程记录 A4 文档 HTML 字符串
+ * 查看 / 打印 / 导出图片 三态共用
+ */
+export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
+  const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
 
   const patientName = patient?.name || '';
   const patientGender = patient?.gender || '';
@@ -289,200 +513,65 @@ function buildCourseRecordPrintHtml(params: BuildPrintHtmlParams): string {
   const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
-  const patientLine1 = `姓名：${patientName} &nbsp; 性别：${patientGender} &nbsp; 年龄：${patientAge}岁`;
-  const patientLine2 = formatPatientLine({
-    department: patient?.department,
-    ward,
-    bedNo,
-    patientNo,
-  });
+  const patientLineLeft = `姓名：${patientName || '＿＿＿'}　性别：${patientGender || '＿＿＿'}　年龄：${patientAge ? `${patientAge}岁` : '＿＿＿'}`;
+  const patientLineRight = `病区：${ward || '＿＿＿'}　床号：${bedNo || '＿＿＿'}　${patientNoLabel}：${patientNo || '＿＿＿'}`;
+
+  // 英文名宽度对齐到中文名：中文每个字约 24px（24px 字号 + letter-spacing 4px）
+  const enNameWidth = hospitalName.length * 28;
 
   const notesHtml =
     notes.length === 0
-      ? '<p class="cr-empty">暂无病程记录</p>'
+      ? '<div class="cr-empty">暂无病程记录</div>'
       : notes.map((n, i) => buildNoteItemHtml(n, i)).join('');
 
   return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>
-  @page { size: A4 portrait; margin: 0; }
-  body {
-    font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
-    font-size: 14px;
-    line-height: 1.8;
-    color: #1a202c;
-    margin: 0;
-    padding: 0;
-    background: #fff;
-  }
-  .cr-page {
-    position: relative;
-    width: 210mm;
-    min-height: 297mm;
-    padding: 17mm 18mm 15mm 18mm;
-    box-sizing: border-box;
-    page-break-after: always;
-    break-after: page;
-  }
-  .cr-page:last-child {
-    page-break-after: auto;
-    break-after: auto;
-  }
-  /* 页眉 */
-  .cr-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 10px;
-    margin-bottom: 16px;
-    border-bottom: 2px solid #334155;
-  }
-  .cr-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .cr-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .cr-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 3px; text-align: center; }
-  .cr-hospital-en {
-    font-size: 10px; color: #64748b; letter-spacing: 1.6px; margin-top: 5px;
-    font-family: Georgia, serif; text-align: center;
-  }
-  .cr-doc-name {
-    font-size: 18px; font-weight: bold; color: #1e293b;
-    text-align: right; line-height: 1.3;
-  }
-  .cr-patient-info {
-    text-align: right; font-size: 12px; color: #475569; line-height: 1.8;
-    margin-top: 4px;
-  }
-  /* 正文 */
-  .cr-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .cr-note-item {
-    margin-bottom: 20px;
-    padding-bottom: 14px;
-    border-bottom: 1px dashed #cbd5e1;
-  }
-  .cr-note-item:last-child { border-bottom: none; }
-  .cr-note-header {
-    font-size: 14px;
-    margin-bottom: 6px;
-  }
-  .cr-note-datetime { color: #475569; }
-  .cr-note-type {
-    font-weight: bold;
-    color: #1e293b;
-    margin-left: 12px;
-  }
-  .cr-note-body { margin: 4px 0 8px 0; }
-  .cr-paragraph {
-    margin: 0 0 6px 0;
-    text-indent: 2em;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
-    font-size: 14px;
-    line-height: 1.8;
-  }
-  .cr-section-title {
-    font-weight: bold;
-    margin: 8px 0 4px 0;
-    text-indent: 0;
-    color: #1a202c;
-  }
-  /* 签名区 */
-  .cr-note-sign-label {
-    font-size: 13px;
-    color: #475569;
-    margin-top: 8px;
-    margin-bottom: 4px;
-  }
-  .cr-signers-row {
-    display: flex;
-    justify-content: flex-end;
-    width: 100%;
-  }
-  .cr-signers-inner {
-    display: flex;
-    gap: 24px;
-  }
-  .cr-signer-col {
-    flex: 1;
-    min-width: 100px;
-    text-align: center;
-    position: relative;
-    padding-top: 26px;
-  }
-  .cr-signer-line {
-    position: absolute;
-    top: 22px;
-    left: 0;
-    right: 0;
-    height: 1px;
-    background: #334155;
-  }
-  .cr-signer-sig {
-    position: absolute;
-    top: -6px;
-    left: 50%;
-    transform: translateX(-50%);
-    height: 28px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-  .cr-signer-sig img {
-    max-width: 100%;
-    max-height: 28px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    background: transparent;
-  }
-  .cr-signer-name {
-    font-size: 12px;
-    color: #1a202c;
-    margin-top: 4px;
-  }
-  /* 页脚页码 */
-  .cr-footer {
-    position: absolute;
-    bottom: 12mm;
-    right: 20mm;
-    font-size: 12px;
-    color: #475569;
-  }
-  .cr-empty {
-    text-align: center;
-    color: #94a3b8;
-    padding: 60px 0;
-  }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  img { max-width: 100%; }
-</style></head><body>
+<style>${COURSE_RECORD_STYLES}</style>
+</head><body>
   <div class="cr-page">
+    <!-- 页眉 -->
     <div class="cr-header">
-      <div class="cr-logo-wrap">
-        <img src="${emblemUrl}" class="cr-logo" alt="院徽" />
-        <div>
+      <div class="cr-header-top">
+        <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
+        <div class="cr-hospital-block">
           <div class="cr-hospital-name">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hospital-en">${escapeHtml(hospitalEnName)}</div>
+          <div class="cr-hospital-en" style="width:${enNameWidth}px;">${escapeHtml(hospitalEnName)}</div>
         </div>
       </div>
-      <div>
-        <div class="cr-doc-name">病程记录</div>
-        <div class="cr-patient-info">
-          <div>${patientLine1}</div>
-          <div>${patientLine2}</div>
-        </div>
+      <div class="cr-doc-title">病程记录</div>
+      <div class="cr-patient-bar">
+        <span>${patientLineLeft}</span>
+        <span>${patientLineRight}</span>
       </div>
     </div>
+
+    <!-- 正文 -->
     <div class="cr-body">
       ${notesHtml}
     </div>
-    <div class="cr-footer">第 1 页</div>
+
+    <!-- 页脚 -->
+    <div class="cr-footer">第 ${pageNumber} 页</div>
   </div>
 </body></html>
   `;
+}
+
+/**
+ * 提取只含页面内容（不含 html/body 包装）的 HTML，用于 dangerouslySetInnerHTML
+ */
+function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string {
+  const fullHtml = buildCourseRecordHtml(params);
+  // 提取 <body> 内部内容
+  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  const bodyContent = bodyMatch ? bodyMatch[1] : fullHtml;
+  // 提取 <style> 内容
+  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const styleContent = styleMatch ? styleMatch[1] : '';
+
+  return `<style>${styleContent}</style>${bodyContent}`;
 }
 
 // ============== 页面组件 ==============
@@ -494,6 +583,7 @@ export default function CourseRecordPage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [patient, setPatient] = useState<Patient | null>(null);
+  const viewContainerRef = useRef<HTMLDivElement>(null);
 
   // 从 sessionStorage 恢复跳转过来的患者信息
   useEffect(() => {
@@ -520,11 +610,21 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
-  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+  // 构建查看模式 HTML（同一套渲染函数）
+  const viewHtml = useMemo(() => {
+    return buildCourseRecordInnerHtml({
+      notes,
+      patient,
+      hospitalName: hName,
+      hospitalEnName: hEn,
+      emblemUrl,
+      pageNumber: 1,
+    });
+  }, [notes, patient, hName, hEn, emblemUrl]);
 
-  // 构建打印 HTML
+  // 打印
   const handlePrint = () => {
-    const html = buildCourseRecordPrintHtml({
+    const html = buildCourseRecordHtml({
       notes,
       patient,
       hospitalName: hName,
@@ -547,7 +647,7 @@ export default function CourseRecordPage() {
 
   // 导出图片
   const handleExportImage = () => {
-    const html = buildCourseRecordPrintHtml({
+    const html = buildCourseRecordHtml({
       notes,
       patient,
       hospitalName: hName,
@@ -636,305 +736,20 @@ export default function CourseRecordPage() {
         </div>
       </div>
 
-      {/* A4 预览区 */}
+      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
       <div className="flex justify-center">
         <div
+          ref={viewContainerRef}
+          className="cr-view-container"
           style={{
             width: '210mm',
-            minHeight: '297mm',
-            background: '#fff',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-            padding: '17mm 18mm 15mm 18mm',
-            boxSizing: 'border-box',
-            fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
-            fontSize: '14px',
-            lineHeight: 1.8,
-            color: '#1a202c',
             maxWidth: '100%',
+            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+            background: '#fff',
+            overflow: 'hidden',
           }}
-        >
-          {/* 页眉 */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingBottom: '10px',
-              marginBottom: '16px',
-              borderBottom: '2px solid #334155',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Image
-                src={nailongEmblem}
-                alt="院徽"
-                style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                }}
-              />
-              <div>
-                <div
-                  style={{
-                    fontSize: '22px',
-                    fontWeight: 'bold',
-                    color: '#1a365d',
-                    lineHeight: 1.2,
-                    letterSpacing: '3px',
-                    textAlign: 'center',
-                  }}
-                >
-                  {hName}
-                </div>
-                <div
-                  style={{
-                    fontSize: '10px',
-                    color: '#64748b',
-                    letterSpacing: '1.6px',
-                    marginTop: '5px',
-                    fontFamily: 'Georgia, serif',
-                    textAlign: 'center',
-                  }}
-                >
-                  {hEn}
-                </div>
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div
-                style={{
-                  fontSize: '18px',
-                  fontWeight: 'bold',
-                  color: '#1e293b',
-                  lineHeight: 1.3,
-                }}
-              >
-                病程记录
-              </div>
-              <div
-                style={{
-                  fontSize: '12px',
-                  color: '#475569',
-                  lineHeight: 1.8,
-                  marginTop: '4px',
-                }}
-              >
-                <div>
-                  姓名：{patient?.name || '-'} &nbsp; 性别：{patient?.gender || '-'} &nbsp;{' '}
-                  年龄：{patient?.age || '-'}岁
-                </div>
-                <div>
-                  {patient
-                    ? formatPatientLine({
-                        department: patient.department,
-                        ward,
-                        bedNo: patient.bedNo,
-                        patientNo: patient.patientNo,
-                      })
-                    : '请选择患者'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 正文 */}
-          <div>
-            {notes.length === 0 ? (
-              <div
-                style={{
-                  textAlign: 'center',
-                  color: '#94a3b8',
-                  padding: '60px 0',
-                }}
-              >
-                <FileText
-                  className="mx-auto mb-2"
-                  style={{ width: 48, height: 48, opacity: 0.3 }}
-                />
-                <p>暂无病程记录</p>
-                <p style={{ fontSize: '12px', marginTop: '4px' }}>
-                  请先在首次病程记录、日常病程记录或查房记录中添加内容
-                </p>
-              </div>
-            ) : (
-              notes.map((note, index) => (
-                <div
-                  key={note.id}
-                  style={{
-                    marginBottom: '20px',
-                    paddingBottom: '14px',
-                    borderBottom:
-                      index < notes.length - 1 ? '1px dashed #cbd5e1' : 'none',
-                  }}
-                >
-                  {/* 记录头 */}
-                  <div style={{ fontSize: '14px', marginBottom: '6px' }}>
-                    <span style={{ color: '#475569' }}>{note.datetime}</span>
-                    <span
-                      style={{
-                        fontWeight: 'bold',
-                        color: '#1e293b',
-                        marginLeft: '12px',
-                      }}
-                    >
-                      {note.typeLabel}
-                    </span>
-                  </div>
-
-                  {/* 正文 */}
-                  <div style={{ margin: '4px 0 8px 0' }}>
-                    {note.type === 'first-course' && note.firstCourseStructure ? (
-                      <>
-                        {[
-                          { t: '一、病例特点', c: note.firstCourseStructure.caseFeatures },
-                          { t: '二、初步诊断', c: note.firstCourseStructure.preliminaryDiagnosis },
-                          { t: '三、诊断依据', c: note.firstCourseStructure.diagnosticBasis },
-                          { t: '四、鉴别诊断', c: note.firstCourseStructure.differentialDiagnosis },
-                          { t: '五、病例分型', c: note.firstCourseStructure.caseType },
-                          { t: '六、诊疗计划', c: note.firstCourseStructure.treatmentPlan },
-                        ].map((sec, si) => (
-                          <div key={si}>
-                            <p
-                              style={{
-                                fontWeight: 'bold',
-                                margin: '8px 0 4px 0',
-                                textIndent: 0,
-                              }}
-                            >
-                              {sec.t}
-                            </p>
-                            {sec.c.split('\n').map((line, li) => (
-                              <p
-                                key={li}
-                                style={{
-                                  margin: '0 0 6px 0',
-                                  textIndent: '2em',
-                                  whiteSpace: 'pre-wrap',
-                                  wordWrap: 'break-word',
-                                }}
-                              >
-                                {line || '\u00A0'}
-                              </p>
-                            ))}
-                          </div>
-                        ))}
-                      </>
-                    ) : (
-                      note.content.split('\n').map((line, li) => (
-                        <p
-                          key={li}
-                          style={{
-                            margin: '0 0 6px 0',
-                            textIndent: '2em',
-                            whiteSpace: 'pre-wrap',
-                            wordWrap: 'break-word',
-                          }}
-                        >
-                          {line || '\u00A0'}
-                        </p>
-                      ))
-                    )}
-                  </div>
-
-                  {/* 签名区 */}
-                  <div style={{ fontSize: '13px', color: '#475569', marginTop: '8px' }}>
-                    医生签名：
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'flex-end',
-                      width: '100%',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '24px',
-                        width: `${Math.min(note.signers.length * 160, 600)}px`,
-                      }}
-                    >
-                      {note.signers.map((s, si) => (
-                        <div
-                          key={si}
-                          style={{
-                            flex: 1,
-                            minWidth: '100px',
-                            textAlign: 'center',
-                            position: 'relative',
-                            paddingTop: '26px',
-                          }}
-                        >
-                          <div
-                            style={{
-                              position: 'absolute',
-                              top: '22px',
-                              left: 0,
-                              right: 0,
-                              height: '1px',
-                              background: '#334155',
-                            }}
-                          />
-                          <div
-                            style={{
-                              position: 'absolute',
-                              top: '-6px',
-                              left: '50%',
-                              transform: 'translateX(-50%)',
-                              height: '28px',
-                              display: 'flex',
-                              alignItems: 'flex-end',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Image
-                              src={getSignatureByName(s.name, 'doctor')}
-                              alt={`${s.name}签名`}
-                              style={{
-                                maxWidth: '100%',
-                                maxHeight: '28px',
-                                width: 'auto',
-                                height: 'auto',
-                                objectFit: 'contain',
-                                background: 'transparent',
-                              }}
-                            />
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '12px',
-                              color: '#1a202c',
-                              marginTop: '4px',
-                            }}
-                          >
-                            {s.name}
-                            {s.title ? `（${s.title}）` : ''}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* 页码 */}
-          <div
-            style={{
-              textAlign: 'right',
-              fontSize: '12px',
-              color: '#475569',
-              marginTop: '20px',
-              paddingTop: '8px',
-              borderTop: '1px solid #e2e8f0',
-            }}
-          >
-            第 1 页
-          </div>
-        </div>
+          dangerouslySetInnerHTML={{ __html: viewHtml }}
+        />
       </div>
     </div>
   );

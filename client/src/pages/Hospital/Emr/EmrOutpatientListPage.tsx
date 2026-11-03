@@ -40,9 +40,7 @@ import {
 } from '@client/src/components/ui/table';
 
 import {
-  getAllEmrOutpatientRecords,
   deleteEmrOutpatientRecord,
-  type EmrOutpatientRecord,
 } from '@client/src/data/clinic';
 import {
   findGenderMismatchDiagnoses,
@@ -127,45 +125,21 @@ export default function EmrOutpatientListPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
 
-  // 加载所有门诊病历：后端 + 本地 localStorage 合并展示（按 ID 去重）
+  // 加载所有门诊病历：仅从后端 API 获取
   const loadRecords = async () => {
     setLoading(true);
     try {
-      const local = getAllEmrOutpatientRecords() as EmrRecord[];
-
-      let backendItems: EmrRecord[] = [];
-      try {
-        const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
-        backendItems = (res.items || []).map((r: ClinicRecord) =>
-          clinicRecordToEmr(r),
-        );
-      } catch (apiErr) {
-        logger.error('加载后端门诊病历失败', apiErr);
-      }
-
-      // 合并：后端数据 + 本地数据，按 ID 去重（后端优先）
-      const seen = new Set<string>();
-      const merged: EmrRecord[] = [];
-      for (const item of backendItems) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-      for (const item of local) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          merged.push(item);
-        }
-      }
-
+      const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
+      const items: EmrRecord[] = (res.items || []).map((r: ClinicRecord) =>
+        clinicRecordToEmr(r),
+      );
       // 按就诊日期降序排列
-      merged.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
-      setRecords(merged);
+      items.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
+      setRecords(items);
     } catch (err) {
       logger.error('加载门诊病历失败', err);
-      const local = getAllEmrOutpatientRecords();
-      setRecords(local as EmrRecord[]);
+      toast.error('加载病历列表失败，请稍后重试');
+      setRecords([]);
     } finally {
       setLoading(false);
     }
@@ -297,7 +271,20 @@ export default function EmrOutpatientListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((row) => (
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-12 text-slate-400">
+                    加载中...
+                  </TableCell>
+                </TableRow>
+              ) : filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-12 text-slate-400">
+                    暂无门诊病历记录
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filtered.map((row) => (
                 <TableRow key={row.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-sm text-slate-600">{row.recordNo || row.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{row.patientName}</TableCell>
@@ -358,7 +345,7 @@ export default function EmrOutpatientListPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+              )))}
             </TableBody>
           </Table>
         </div>

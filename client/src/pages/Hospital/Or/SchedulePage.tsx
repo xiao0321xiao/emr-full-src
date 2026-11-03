@@ -8,6 +8,7 @@ import {
   Filter,
   Scissors,
   AlertTriangle,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -37,7 +38,14 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { Calendar } from '@client/src/components/ui/calendar';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -47,6 +55,22 @@ const TIME_SLOTS = [
   '08:00', '09:00', '10:00', '11:00', '12:00',
   '13:00', '14:00', '15:00', '16:00', '17:00',
 ];
+
+const formatDate = (date: Date | undefined): string => {
+  if (!date) return '';
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const parseDate = (str: string): Date | undefined => {
+  if (!str) return undefined;
+  const parts = str.split('-');
+  if (parts.length !== 3) return undefined;
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return isNaN(d.getTime()) ? undefined : d;
+};
 
 interface Surgery {
   id: string;
@@ -58,6 +82,7 @@ interface Surgery {
   surgeon: string;
   type: string;
   anesthesiaType: string;
+  anesthesiologistName: string;
   surgeryDate: string;
   status: string;
   requestId?: string;
