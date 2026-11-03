@@ -877,8 +877,14 @@ export default function OrdersPage() {
 <html><head><meta charset="utf-8">
 <title>住院医嘱单</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page:last-child { page-break-after: auto; }
+  table { page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: avoid; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
@@ -896,11 +902,12 @@ export default function OrdersPage() {
   .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
   .print-sign-line { border-bottom: 1px solid #64748b; min-height: 32px; display: flex; align-items: flex-end; justify-content: center; margin: 0 8px; overflow: hidden; }
   .print-footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
-  .page-break { page-break-after: always; }
+
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
+  <div class="a4-page">
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
@@ -980,6 +987,7 @@ export default function OrdersPage() {
   <div class="print-footer">
     <span>共 ${longTermOrders.length} 条长期医嘱 / ${temporaryOrders.length} 条临时医嘱</span>
     <span>第 1 页</span>
+  </div>
   </div>
 </body></html>
     `;

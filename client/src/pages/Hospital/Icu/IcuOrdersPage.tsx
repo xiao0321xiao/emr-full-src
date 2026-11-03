@@ -297,8 +297,14 @@ export default function IcuOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>ICU 医嘱单</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page:last-child { page-break-after: auto; }
+  table { page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .print-patient, .print-sign-area { page-break-inside: avoid; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
   .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
@@ -326,6 +332,7 @@ export default function IcuOrdersPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
+  <div class="a4-page">
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
@@ -366,6 +373,7 @@ export default function IcuOrdersPage() {
       ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
       <div class="print-sign-date">${dateStr}</div>
     </div>
+  </div>
   </div>
 </body></html>
     `;

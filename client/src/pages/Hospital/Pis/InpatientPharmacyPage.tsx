@@ -557,6 +557,11 @@ export default function InpatientPharmacyPage() {
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 100px; }
   .print-sign-line { width: 100px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
   .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .a4-page:last-child { page-break-after: auto; }
+  table { page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .print-section, .print-sign-area { page-break-inside: avoid; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
