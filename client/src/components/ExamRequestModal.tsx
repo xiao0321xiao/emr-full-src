@@ -910,7 +910,7 @@ export function ExamRequestModal({
                                     updateResultField(si.item.id, 'referenceRange', e.target.value)
                                   }
                                   placeholder="参考范围"
-                                  className="min-h-[32px] text-sm resize-none"
+                                  className="min-h-[32px] text-sm"
                                   rows={1}
                                 />
                               )}
@@ -967,7 +967,7 @@ export function ExamRequestModal({
                                   }
                                   placeholder="请输入影像所见描述"
                                   rows={3}
-                                  className="text-sm resize-none"
+                                  className="text-sm"
                                 />
                               )}
                             </div>
@@ -985,7 +985,7 @@ export function ExamRequestModal({
                                   }
                                   placeholder="请输入诊断结论"
                                   rows={2}
-                                  className="text-sm resize-none"
+                                  className="text-sm"
                                 />
                               )}
                             </div>
@@ -1045,7 +1045,7 @@ export function ExamRequestModal({
                                   }
                                   placeholder="请输入诊断结论与专业建议"
                                   rows={3}
-                                  className="text-sm resize-none"
+                                  className="text-sm"
                                 />
                               )}
                             </div>

@@ -1577,7 +1577,7 @@ export default function OrdersPage() {
                       onChange={(e) => setRemark(e.target.value)}
                       placeholder="其他需要说明的内容"
                       rows={2}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] resize-none"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
                     />
                   </div>
                   <div>
@@ -1593,6 +1593,10 @@ export default function OrdersPage() {
                         onSelect={(doctor) => {
                           setDoctorName(doctor.name);
                           setShowSignature(true);
+                        }}
+                        onRevoke={() => {
+                          setDoctorName('');
+                          setShowSignature(false);
                         }}
                       />
                     </div>

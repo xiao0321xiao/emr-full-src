@@ -541,7 +541,7 @@ export default function NisQualityPage() {
               <div>
                 <Label className="text-xs text-slate-400">整改说明</Label>
                 <Textarea
-                  className="h-24 text-sm resize-none mt-1"
+                  className="text-sm mt-1 min-h-[6rem]"
                   placeholder="请填写整改说明..."
                   value={rectifyNote}
                   onChange={(e) => setRectifyNote(e.target.value)}

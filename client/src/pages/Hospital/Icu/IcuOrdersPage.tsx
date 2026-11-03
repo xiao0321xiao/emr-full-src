@@ -553,7 +553,7 @@ export default function IcuOrdersPage() {
             <div className="space-y-1">
               <Label className="text-xs">医嘱内容</Label>
               <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 placeholder="请输入医嘱内容..."
                 value={form.content}
                 onChange={(e) => setForm({ ...form, content: e.target.value })}
@@ -650,7 +650,7 @@ export default function IcuOrdersPage() {
             <div className="space-y-1">
               <Label className="text-xs">停止原因</Label>
               <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 placeholder="请填写停止原因..."
                 value={stopReason}
                 onChange={(e) => setStopReason(e.target.value)}

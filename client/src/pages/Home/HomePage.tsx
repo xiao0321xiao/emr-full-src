@@ -1,11 +1,13 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, useTransition, useDeferredValue } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, BookOpen, Building2, Pill, QrCode, Search, ChevronDown } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import CategoryTabs from '@client/src/components/CategoryTabs';
+import CategoryTabsSkeleton from '@client/src/components/CategoryTabsSkeleton';
 import ScaleCard from '@client/src/components/ScaleCard';
+import ScaleCardSkeleton from '@client/src/components/ScaleCardSkeleton';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -32,12 +34,32 @@ const HomePage = () => {
   const [qrCategory, setQrCategory] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
   const [expandedQrCategories, setExpandedQrCategories] = useState<Set<string>>(new Set());
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [isPending, startTransition] = useTransition();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // 首帧优化：让浏览器先绘制骨架屏，再执行数据计算与卡片渲染
+  useEffect(() => {
+    // 用 requestIdleCallback 或 setTimeout 推迟到下一帧后再显示真实内容
+    // 确保骨架屏能被先绘制出来，避免白屏
+    const handle = window.requestIdleCallback
+      ? window.requestIdleCallback(() => setIsInitializing(false))
+      : window.setTimeout(() => setIsInitializing(false), 0);
+    return () => {
+      if (window.requestIdleCallback) {
+        window.cancelIdleCallback(handle as number);
+      } else {
+        window.clearTimeout(handle as number);
+      }
+    };
+  }, []);
 
   // 搜索防抖：300ms
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearchKeyword(searchKeyword);
+      startTransition(() => {
+        setDebouncedSearchKeyword(searchKeyword);
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, [searchKeyword]);
@@ -89,9 +111,12 @@ const HomePage = () => {
     return 'all';
   }, [activeCategory, validCategories]);
 
+  // 将搜索关键词延迟处理，避免输入时阻塞 UI
+  const deferredKeyword = useDeferredValue(debouncedSearchKeyword);
+
   // 按搜索关键词过滤（搜索时忽略分类，直接在所有量表中搜索；匹配名称或别名）
   const filteredScales = useMemo(() => {
-    const keyword = debouncedSearchKeyword.trim().toLowerCase();
+    const keyword = deferredKeyword.trim().toLowerCase();
     if (!keyword) {
       return effectiveCategory === 'all'
         ? displayScales
@@ -154,12 +179,12 @@ const HomePage = () => {
       .map((item) => item.scale);
 
     return scored;
-  }, [displayScales, effectiveCategory, debouncedSearchKeyword]);
+  }, [displayScales, effectiveCategory, deferredKeyword]);
 
   // 切换分类或搜索结果变化时，重置可见数量
   useEffect(() => {
     setVisibleCount(BATCH_SIZE);
-  }, [effectiveCategory, debouncedSearchKeyword]);
+  }, [effectiveCategory, deferredKeyword]);
 
   // 当前可见的量表列表
   const visibleScales = useMemo(() => {
@@ -168,6 +193,7 @@ const HomePage = () => {
 
   const hasMore = visibleCount < filteredScales.length;
   const isSearchDebouncing = searchKeyword !== debouncedSearchKeyword;
+  const isListLoading = isInitializing || isPending || (searchKeyword.length > 0 && deferredKeyword !== debouncedSearchKeyword);
 
   // 无限滚动：监听底部 sentinel 元素
   useEffect(() => {
@@ -201,12 +227,15 @@ const HomePage = () => {
     });
   }, []);
 
-  const qrFilteredScales = qrCategory === 'all' || qrCategory === ''
-    ? displayScales
-    : displayScales.filter((s) => s.category === qrCategory);
+  const qrFilteredScales = useMemo(() => {
+    return qrCategory === 'all' || qrCategory === ''
+      ? displayScales
+      : displayScales.filter((s) => s.category === qrCategory);
+  }, [qrCategory, displayScales]);
 
-  const activeCategoryName =
-    validCategories.find((c) => c.key === effectiveCategory)?.name ?? '全部';
+  const activeCategoryName = useMemo(() =>
+    validCategories.find((c) => c.key === effectiveCategory)?.name ?? '全部'
+  , [validCategories, effectiveCategory]);
   const isSearching = searchKeyword.trim().length > 0;
 
   // 二维码弹窗用的纯分类列表（不含"全部"，弹窗里单独有全部按钮）
@@ -277,20 +306,26 @@ const HomePage = () => {
           </div>
           <div className="max-w-xl mx-auto md:mx-0 mt-2 flex items-center justify-between">
             <span className="text-sm text-[#718096]">
-              共 {filteredScales.length} 个量表
+              {isInitializing ? '加载中...' : `共 ${filteredScales.length} 个量表`}
             </span>
-            {isSearchDebouncing && (
+            {(isSearchDebouncing || isPending) && (
               <span className="text-sm text-[#3182ce]">搜索中...</span>
             )}
           </div>
         </div>
       </div>
 
-      <CategoryTabs
-        activeKey={effectiveCategory}
-        onChange={setActiveCategory}
-        categories={validCategories}
-      />
+      {isInitializing ? (
+        <CategoryTabsSkeleton count={Math.min(validCategories.length, 8)} />
+      ) : (
+        <CategoryTabs
+          activeKey={effectiveCategory}
+          onChange={(key) => {
+            startTransition(() => setActiveCategory(key));
+          }}
+          categories={validCategories}
+        />
+      )}
 
       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6">
           {/* 功能入口区 */}
@@ -370,7 +405,13 @@ const HomePage = () => {
           </div>
         </div>
 
-        {filteredScales.length > 0 ? (
+        {isListLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Array.from({ length: Math.min(6, visibleCount) }).map((_, i) => (
+              <ScaleCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : filteredScales.length > 0 ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {visibleScales.map((scale) => (

@@ -381,7 +381,7 @@ const AdminAnnouncementsPage: React.FC = () => {
                   onChange={(e) => setFormContent(e.target.value)}
                   placeholder="请输入公告内容（支持多行）"
                   rows={6}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-[14px] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none leading-relaxed"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-[14px] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent leading-relaxed"
                 />
               </div>
               <div className="flex items-center justify-between py-2">

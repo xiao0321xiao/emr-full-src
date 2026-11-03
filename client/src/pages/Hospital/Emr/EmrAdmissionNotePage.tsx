@@ -26,6 +26,7 @@ import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
@@ -50,7 +51,11 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function EmrAdmissionNotePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
@@ -110,32 +115,131 @@ export default function EmrAdmissionNotePage() {
     toast.success('入院记录已提交审核，状态：待质控');
   };
 
+  const buildPrintHtml = (): string => {
+    const today = new Date().toLocaleDateString('zh-CN');
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const sealUrl = typeof window !== 'undefined'
+      ? new URL(hospitalSeal, window.location.href).href
+      : hospitalSeal;
+    const signImgUrl = signingDoctor
+      ? getSignatureByName(signingDoctor, 'doctor')
+      : '';
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>入院记录</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+  .print-signature-img { min-width: 100px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
+  .print-signature-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; }
+  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-seal-row { position: relative; overflow: visible; }
+  .print-seal-date-value { position: relative; z-index: 1; }
+  .print-seal-stamp { position: absolute; right: -30px; bottom: -40px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">入 院 记 录</h1>
+  <div class="print-body">
+    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+  </div>
+  <div class="print-signature-block">
+    <div>
+      <div class="print-signature-row">
+        <div class="print-signature-label">医师签名：</div>
+        <div class="print-signature-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+      </div>
+      <div class="print-signature-row print-seal-row">
+        <div class="print-signature-label">日期：</div>
+        <div class="print-signature-value print-seal-date-value">${today}</div>
+        ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    // 确保打印DOM已渲染
-    setTimeout(() => {
-      window.print();
-    }, 100);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '入院记录' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    // fallback：找主要内容容器
-    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '入院记录' }).catch(() => {});
-      }).catch(() => {});
-    }
-  };
+    doc.open();
+    doc.write(html);
+    doc.close();
 
-  const printDate = new Date().toLocaleDateString('zh-CN');
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '入院记录',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
 
 
 
@@ -295,214 +399,7 @@ export default function EmrAdmissionNotePage() {
         </CardContent>
       </Card>
 
-      {/* 打印专用DOM */}
-      <div id="print-content" className="hidden">
-        <div className="print-page">
-          {/* 医院抬头 */}
-          <div className="print-header">
-            <div className="flex items-center gap-3">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
-              <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">Nailong First People's Hospital</div>
-              </div>
-            </div>
-            <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
-            </div>
-          </div>
 
-          {/* 文书标题 */}
-          <h1 className="print-title">入 院 记 录</h1>
-
-          {/* 正文内容 */}
-          <div className="print-body">
-            <pre className="print-pre">{content}</pre>
-          </div>
-
-          {/* 签名区 */}
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">医师签名：</div>
-              <div className="print-signature-img">
-                {signingDoctor && (
-                  <Image
-                    src={getSignatureByName(signingDoctor, 'doctor')}
-                    alt="医师签名"
-                    style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                  />
-                )}
-              </div>
-            </div>
-            <div className="print-signature-row print-seal-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value print-seal-date-value">{printDate}</div>
-              {showSeal && (
-                <Image
-                  src={hospitalSeal}
-                  alt="医院公章"
-                  className="print-seal-stamp"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #print-content,
-          #print-content * {
-            visibility: visible !important;
-          }
-          #print-content {
-            display: block !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          .print-page {
-            width: 100%;
-            min-height: 100vh;
-            background: #fff !important;
-            padding: 20mm 18mm;
-            box-sizing: border-box;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
-            color: #1a202c;
-          }
-          .print-header {
-            display: flex !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            padding-bottom: 12px !important;
-            margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          .print-logo {
-            width: 48px !important;
-            height: 48px !important;
-            border-radius: 50% !important;
-            object-fit: cover !important;
-          }
-           .print-hospital-name {
-             font-size: 26px !important;
-             font-weight: bold !important;
-             color: #1a365d !important;
-             line-height: 1.2 !important;
-           }
-           .print-hospital-en {
-             font-size: 10px !important;
-             color: #64748b !important;
-             letter-spacing: 0.22em !important;
-             margin-top: 2px !important;
-             font-family: Georgia, serif !important;
-             text-align: justify !important;
-             text-align-last: justify !important;
-           }
-          .print-patient-info {
-            text-align: right !important;
-            font-size: 12px !important;
-            color: #475569 !important;
-            line-height: 1.8 !important;
-          }
-           .print-title {
-             text-align: center !important;
-             font-size: 22px !important;
-            font-weight: bold !important;
-            color: #1e293b !important;
-            margin: 10px 0 24px 0 !important;
-            letter-spacing: 0.2em !important;
-          }
-          .print-body {
-            font-size: 14px !important;
-            line-height: 1.8 !important;
-            color: #1a202c !important;
-          }
-          .print-pre {
-            white-space: pre-wrap !important;
-            word-wrap: break-word !important;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
-            font-size: 14px !important;
-            line-height: 1.8 !important;
-            color: #1a202c !important;
-            margin: 0 !important;
-          }
-          .print-signature-block {
-            margin-top: 40px !important;
-            padding-top: 16px !important;
-            display: flex !important;
-            justify-content: flex-end !important;
-            gap: 40px !important;
-          }
-          .print-signature-row {
-            display: flex !important;
-            align-items: flex-end !important;
-            gap: 8px !important;
-            margin-bottom: 8px !important;
-          }
-          .print-signature-label {
-            font-size: 14px !important;
-            color: #475569 !important;
-            white-space: nowrap !important;
-          }
-          .print-signature-img {
-            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
-            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
-          }
-          .print-signature-value {
-            min-width: 120px !important;
-            border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important;
-            font-size: 14px !important;
-            text-align: right !important;
-          }
-          .print-seal-row {
-            position: relative !important;
-            overflow: visible !important;
-          }
-          .print-seal-date-value {
-            position: relative !important;
-            z-index: 1 !important;
-          }
-          .print-seal-stamp {
-            position: absolute !important;
-            right: -30px !important;
-            bottom: -40px !important;
-            width: 50mm !important;
-            height: 50mm !important;
-            z-index: 0 !important;
-            pointer-events: none !important;
-            opacity: 1 !important;
-          }
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-            size: A4 portrait !important;
-            margin: 0 !important;
-          }
-          img {
-            max-width: 100% !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

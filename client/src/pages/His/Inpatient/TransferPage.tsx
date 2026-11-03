@@ -478,7 +478,7 @@ export default function TransferPage() {
               <div>
                 <label className="block text-sm text-slate-600 mb-1">转科原因</label>
                 <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   rows={2}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
@@ -489,7 +489,7 @@ export default function TransferPage() {
               <div>
                 <label className="block text-sm text-slate-600 mb-1">交接记录</label>
                 <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   rows={3}
                   value={handoverRecord}
                   onChange={(e) => setHandoverRecord(e.target.value)}

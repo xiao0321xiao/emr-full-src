@@ -22884,6 +22884,68 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 ];
 
+/**
+ * 量表临床常用度权重表（数字越大越常用，100=最常用，10=很少用）
+ * 用于首页量表列表排序，未在表中的量表默认权重 30
+ */
+const SCALE_POPULARITY: Record<string, number> = {
+  // ===== 第一梯队：高频经典（95-100） =====
+  sds: 100,      // 抑郁自评量表（最常用）
+  sas: 99,       // 焦虑自评量表（极常用）
+  scl90: 98,     // 90项症状清单（经典筛查）
+  phq9: 97,      // 患者健康问卷抑郁量表（PHQ-9，全科常用）
+  gad7: 96,      // 广泛性焦虑量表（GAD-7，全科常用）
+  epq: 95,       // 艾森克人格问卷（常用人格测验）
+  psqi: 94,      // 匹兹堡睡眠质量指数
+  bdi2: 93,      // 贝克抑郁问卷（BDI-II）
+  bai: 92,       // 贝克焦虑量表
+  hrsd: 91,      // 汉密尔顿抑郁量表（HAMD/HRSD）
+  hamd_24: 90,   // 汉密尔顿抑郁量表24项
+  hama: 89,      // 汉密尔顿焦虑量表
+  stai: 88,      // 状态-特质焦虑问卷
+  mmpi: 87,      // 明尼苏达多相人格测验
+  pf16: 86,      // 卡特尔16种人格因素测验（16PF）
+  bigfive: 85,   // 大五人格（NEO-PI/Big Five）
+  'neo-ffi': 84, // 大五人格量表简版（NEO-FFI）
+
+  // ===== 第二梯队：中频常用（60-80） =====
+  pcl5: 80,              // PTSD筛查（PCL-5）
+  'caps-5': 79,          // 临床用PTSD量表（CAPS-5）
+  epds: 78,              // 爱丁堡产后抑郁量表
+  ssi: 77,               // 自杀意念量表
+  mdq: 76,               // 心境障碍问卷（双相筛查）
+  hcl32: 75,             // 轻躁狂自评量表（HCL-32）
+  brms: 74,              // 倍克-拉范森躁狂量表
+  ymrs: 73,              // 杨氏躁狂量表
+  'saps-cn': 72,         // 阳性症状量表（SAPS）
+  'sans-cn': 71,         // 阴性症状量表（SANS）
+  'bprs-18': 70,         // 简明精神病评定量表
+  'panss-cn': 69,        // 阳性与阴性症状量表（PANSS）
+  tess: 68,              // 副反应量表（TESS）
+  'barthel-index': 67,   // 日常生活能力量表（ADL/Barthel）
+  mht: 66,               // 中学生心理健康量表（MHT/MSSMHS）
+  mssmhs: 66,            // 中国中学生心理健康量表
+  les: 65,               // 生活事件量表
+  ssrs: 64,              // 社会支持评定量表
+  csq: 63,               // 应对方式问卷
+  typea: 62,             // A型行为问卷
+  ybocs: 61,             // 耶鲁布朗强迫量表
+  pdq_4c: 60,            // 人格障碍诊断问卷（PDQ-4+）
+  'pdq-4c': 60,
+
+  // ===== 第三梯队：低频/专科/小众（30-50） =====
+  iq: 50,                // 智力测验
+  raven: 49,             // 瑞文推理测验
+  'raven-spm': 48,       // 瑞文标准推理测验
+  mbti: 45,              // MBTI
+  holland: 40,           // 霍兰德职业兴趣
+  kinsey: 35,            // 金赛性学调查
+  rorschach: 30,         // 罗夏墨迹测验（专科）
+};
+
+// 未在权重表中的量表默认常用度
+const DEFAULT_POPULARITY = 30;
+
 export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales).map((scale): ScaleForExam => {
     const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
@@ -22908,4 +22970,9 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       ...(s.aliases ? { aliases: s.aliases } : {}),
     };
   }),
-].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+].sort((a, b) => {
+  const popA = SCALE_POPULARITY[a.key] ?? DEFAULT_POPULARITY;
+  const popB = SCALE_POPULARITY[b.key] ?? DEFAULT_POPULARITY;
+  if (popB !== popA) return popB - popA; // 常用度高的在前
+  return a.name.localeCompare(b.name, 'zh-CN'); // 同常用度按名称拼音升序
+});
