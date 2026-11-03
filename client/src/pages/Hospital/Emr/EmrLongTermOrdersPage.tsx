@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { formatPatientLine } from '@client/src/utils/patient-info';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -15,6 +17,8 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  Eye,
+  X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -56,6 +60,9 @@ const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射',
 const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每日四次', '每6小时一次', '每8小时一次', '每12小时一次', '隔日一次', '每周一次', '必要时'];
 const CATEGORY_OPTIONS = ['护理常规', '饮食', '药物治疗', '检查化验', '手术相关', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
+
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 // 中文类别 → orderCategory 映射
 const CATEGORY_TO_ORDER_CATEGORY: Record<string, CreateHisOrderRequest['orderCategory']> = {
@@ -103,10 +110,12 @@ function getDisplayStatus(order: HisOrder): string {
 }
 
 export default function EmrLongTermOrdersPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [orders, setOrders] = useState<HisOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'stopped'>('all');
+  const [viewMode, setViewMode] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [editingOrder, setEditingOrder] = useState<HisOrder | null>(null);
   const [stopReason, setStopReason] = useState('');
@@ -315,25 +324,194 @@ export default function EmrLongTermOrdersPage() {
     }
   };
 
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const rowsHtml = orders.length === 0
+      ? '<tr><td colspan="9" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
+      : orders.map((order: HisOrder, idx: number) => {
+          const startDateStr = order.startTime
+            ? new Date(order.startTime).toLocaleDateString('zh-CN')
+            : '-';
+          const stopDateStr = order.stopTime
+            ? new Date(order.stopTime).toLocaleDateString('zh-CN')
+            : '-';
+          const statusLabel = (STATUS_INFO[order.status] || STATUS_INFO.active).label;
+          const categoryCn = ORDER_CATEGORY_TO_CN[order.orderCategory] || '其他';
+          const isStopped = order.status === 'stopped' || order.status === 'cancelled';
+          const rowStyle = isStopped ? 'color:#94a3b8;' : '';
+          const contentLines: string[] = [];
+          contentLines.push(`<div style="font-weight:bold;margin-bottom:2px;">${escapeHtml(order.content)}</div>`);
+          if (order.dosage) contentLines.push(`<div style="font-size:12px;color:#64748b;">剂量：${escapeHtml(order.dosage)}</div>`);
+          contentLines.push(`<div style="font-size:12px;color:#64748b;">类别：${categoryCn}</div>`);
+          if (order.remark) contentLines.push(`<div style="font-size:12px;color:#64748b;">${escapeHtml(order.remark)}</div>`);
+          const docSigUrl = order.doctorName ? getDoctorSignature(order.doctorName) : '';
+          return `
+            <tr style="${rowStyle}">
+              <td style="text-align:center;">${idx + 1}</td>
+              <td>${contentLines.join('')}</td>
+              <td>${escapeHtml(order.route || '-')}</td>
+              <td>${escapeHtml(order.frequency || '-')}</td>
+              <td>${escapeHtml(startDateStr)}</td>
+              <td>${order.nurseName ? escapeHtml(order.nurseName) : '-'}</td>
+              <td>${escapeHtml(stopDateStr)}</td>
+              <td>
+                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
+                  ${docSigUrl ? `<img src="${docSigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                </div>
+                <div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px;">${escapeHtml(order.doctorName || '-')}</div>
+              </td>
+              <td style="text-align:center;">${escapeHtml(statusLabel)}</td>
+            </tr>
+          `;
+        }).join('');
+
+    const docSigUrl = getDoctorSignature('乐可');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>长期医嘱单</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm 10mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.2em; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .print-table th, .print-table td { border: 1px solid #64748b; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
+  .print-sign-row { display: flex; justify-content: space-between; margin-top: 30px; padding-top: 10px; }
+  .print-sign-item { text-align: center; flex: 1; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-line { border-bottom: 1px solid #64748b; min-height: 32px; display: flex; align-items: flex-end; justify-content: center; margin: 0 8px; overflow: hidden; }
+  .print-footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">长 期 医 嘱 单</h1>
+  <div class="print-patient-bar">
+    <span>姓名：${patient?.name || '-'}</span>
+    <span>性别：${patient?.gender || '-'}</span>
+    <span>年龄：${patient?.age || '-'}岁</span>
+    <span>科室：${patient?.department || '-'}</span>
+    <span>床号：${patient?.bedNo || '-'}</span>
+    <span>诊断：${patient?.diagnosis || '-'}</span>
+    <span>共 ${orders.length} 条</span>
+  </div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th style="width:5%;">序号</th>
+        <th style="width:28%;">医嘱内容</th>
+        <th style="width:10%;">用法</th>
+        <th style="width:10%;">频次</th>
+        <th style="width:12%;">开始日期</th>
+        <th style="width:9%;">执行护士</th>
+        <th style="width:12%;">停止日期</th>
+        <th style="width:8%;">医师签名</th>
+        <th style="width:6%;">状态</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+  <div class="print-sign-row">
+    <div class="print-sign-item">
+      <div class="print-sign-label">医师签名</div>
+      <div class="print-sign-line"><img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">护士长签名</div>
+      <div class="print-sign-line"></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">核对护士</div>
+      <div class="print-sign-line"></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">打印日期</div>
+      <div class="print-sign-line" style="font-size:12px;">${new Date().toLocaleDateString('zh-CN')}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => window.print(), 300);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '长期医嘱单' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
-    if (fallback instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(fallback, { fileName: '长期医嘱单' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '长期医嘱单',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   return (
@@ -356,6 +534,9 @@ export default function EmrLongTermOrdersPage() {
               <Loader2 className="w-4 h-4 animate-spin" />加载中
             </div>
           )}
+          <Button variant="outline" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" />查看
+          </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
           </Button>
@@ -801,64 +982,44 @@ export default function EmrLongTermOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      <style>{`
-        @media print {
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-          }
-          .emr-longterm-page > *:not([data-print-content]) {
-            display: none !important;
-          }
-          [data-print-content] {
-            display: block !important;
-            max-width: none !important;
-            margin: 0 !important;
-            width: 100% !important;
-            padding: 0 !important;
-          }
-          [data-print-content] .card,
-          [data-print-content] .overflow-hidden {
-            overflow: visible !important;
-            box-shadow: none !important;
-            border: 1px solid #e2e8f0 !important;
-          }
-          [data-print-content] .rounded-lg,
-          [data-print-content] .rounded-md {
-            border-radius: 0 !important;
-          }
-          [data-print-content] table {
-            border-collapse: collapse !important;
-            width: 100% !important;
-          }
-          [data-print-content] table th,
-          [data-print-content] table td {
-            border: 1px solid #cbd5e1 !important;
-          }
-          [data-print-content] input,
-          [data-print-content] textarea {
-            border: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            color: #1a202c !important;
-          }
-          .print-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
-          }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-            size: A4 portrait;
-            margin: 12mm 10mm;
-          }
-        }
-      `}</style>
+      {/* 查看模式 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">长期医嘱单 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <XIcon className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="长期医嘱单预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  background: '#fff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -47,6 +47,9 @@ import type { HisDepartment } from '@shared/api.interface';
 import type { ExamItem } from '@client/src/data/exam-items';
 import type { Doctor } from '@client/src/data/doctors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -86,7 +89,11 @@ interface Report {
 
 const INITIAL_REPORTS: Report[] = [];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function ReportPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [reports, setReports] = useState<Report[]>(INITIAL_REPORTS);
   const [selectedId, setSelectedId] = useState('R20240115001');
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -99,6 +106,7 @@ export default function ReportPage() {
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
   const [newPatient, setNewPatient] = useState<Patient | null>(null);
   const [newPatientName, setNewPatientName] = useState('');
   const [newDeptObj, setNewDeptObj] = useState<HisDepartment | null>(null);
@@ -219,23 +227,186 @@ export default function ReportPage() {
     toast.success('报告已退回');
   };
 
+  const buildPrintHtml = (): string => {
+    if (!selectedReport) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const inspectorSig = getSignatureByName(selectedReport.inspector, 'technician');
+    const reviewerSig = getSignatureByName(selectedReport.reviewer, 'doctor');
+
+    const itemsHtml = selectedReport.items.length === 0
+      ? '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">暂无检验项目</td></tr>'
+      : selectedReport.items.map((item: ReportItem) => {
+          const flag = item.status === 'high' ? '↑' : item.status === 'low' ? '↓' : '';
+          const flagColor = item.status === 'high' ? '#dc2626' : item.status === 'low' ? '#2563eb' : '#94a3b8';
+          const resultColor = item.status === 'high' ? '#dc2626' : item.status === 'low' ? '#2563eb' : '#1e293b';
+          return `
+            <tr>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;color:#334155;">${item.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || '—'}</td>
+            </tr>
+          `;
+        }).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>检验报告单</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-section { margin-bottom: 20px; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #2b6cb0; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
+  .print-info-grid .label { color: #64748b; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .print-comment { background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 10px 12px; font-size: 13px; color: #78350f; line-height: 1.8; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${selectedReport.age}岁</div>
+      <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || '—'} &nbsp; 住院号：${selectedReport.patientId}</div>
+    </div>
+  </div>
+  <h1 class="print-title">检验报告单</h1>
+  <div class="print-body">
+    <div class="print-section">
+      <div class="print-section-title">标本信息</div>
+      <div class="print-info-grid">
+        <div><span class="label">标本编号：</span>${selectedReport.sampleNo}</div>
+        <div><span class="label">标本类型：</span>${selectedReport.sampleType}</div>
+        <div><span class="label">采集时间：</span>${selectedReport.collectTime}</div>
+        <div><span class="label">报告时间：</span>${selectedReport.reportTime}</div>
+        <div><span class="label">检验项目：</span>${selectedReport.item}</div>
+        <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || '—'}</div>
+        <div><span class="label">送检医生：</span>${selectedReport.doctor || '—'}</div>
+        <div><span class="label">报告状态：</span>${selectedReport.status === 'approved' ? '已审核' : selectedReport.status === 'pending' ? '待审核' : selectedReport.status === 'rejected' ? '已退回' : '草稿'}</div>
+      </div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">检验结果</div>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th style="width:36%;">项目名称</th>
+            <th style="width:18%;">结果</th>
+            <th style="width:14%;">单位</th>
+            <th style="width:20%;">参考值</th>
+            <th style="width:12%;">异常</th>
+          </tr>
+        </thead>
+        <tbody>${itemsHtml}</tbody>
+      </table>
+    </div>
+    ${selectedReport.comment ? `
+    <div class="print-section">
+      <div class="print-section-title">备注</div>
+      <div class="print-comment">${selectedReport.comment.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+    </div>
+    ` : ''}
+    <div class="print-sign-area">
+      <div class="print-sign-item">
+        <div>检验技师</div>
+        <img src="${inspectorSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.inspector || '—'}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>审核医师</div>
+        <img src="${reviewerSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reviewer || '—'}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>报告时间</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reportTime}</div>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在打印检验报告...');
-    setTimeout(() => {
-      window.print();
-    }, 300);
+    if (!selectedReport) {
+      toast.error('请先选择报告');
+      return;
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    let node = document.querySelector('[data-print-content]');
-    if (!(node instanceof HTMLElement)) {
-      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    if (!selectedReport) {
+      toast.error('请先选择报告');
+      return;
     }
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '检验报告' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
     }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '检验报告' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleDownload = () => {
@@ -548,6 +719,10 @@ export default function ReportPage() {
                   <ImageIcon className="w-4 h-4 mr-1" />
                   导出图片
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => setViewMode(true)}>
+                  <Eye className="w-4 h-4 mr-1" />
+                  查看
+                </Button>
                 <Button size="sm" variant="outline" onClick={handleDownload}>
                   <Download className="w-4 h-4 mr-1" />
                   下载
@@ -756,7 +931,7 @@ export default function ReportPage() {
                       role="technician"
                       label="检验技师"
                       value={selectedReport.inspector}
-                      editable={true}
+                      editable
                       variant="text"
                       onSelect={handleInspectorSelect}
                       onRevoke={handleInspectorRevoke}
@@ -767,8 +942,8 @@ export default function ReportPage() {
                     <SignatureSelect
                       role="doctor"
                       label="审核医师"
-                      value={selectedReport.status === 'approved' ? selectedReport.reviewer : ''}
-                      editable={true}
+                      value={selectedReport.reviewer}
+                      editable
                       variant="text"
                       onSelect={handleReviewerSelect}
                       onRevoke={handleReviewerRevoke}
@@ -942,6 +1117,27 @@ export default function ReportPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* 查看模式全屏覆盖 */}
+      {viewMode && selectedReport && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-4xl h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3 text-white">
+              <span className="text-sm">A4 文档预览</span>
+              <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
+              <iframe
+                title="A4 预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: '70vh' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

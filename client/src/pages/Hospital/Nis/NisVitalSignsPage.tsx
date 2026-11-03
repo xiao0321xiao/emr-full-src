@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon } from 'lucide-react';
+import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -22,6 +22,9 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { PatientSelect } from '@client/src/components/selectors';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface VitalRecord {
   id: number;
@@ -38,7 +41,11 @@ interface VitalRecord {
 
 const INITIAL_RECORDS: VitalRecord[] = [];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function NisVitalSignsPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [search, setSearch] = useState('');
   const [patientFilter, setPatientFilter] = useState('all');
   const [records, setRecords] = useState<VitalRecord[]>(INITIAL_RECORDS);
@@ -61,6 +68,7 @@ export default function NisVitalSignsPage() {
     bp: '',
     spo2: '',
   });
+  const [viewMode, setViewMode] = useState(false);
 
   const patientOptions = Array.from(new Set(records.map((r) => r.patient))).map((p) => ({
     value: p,
@@ -111,20 +119,174 @@ export default function NisVitalSignsPage() {
     setNewRecord({ patient: '', bed: '', time: '', temp: '', pulse: '', breath: '', bp: '', spo2: '' });
   };
 
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const today = new Date().toLocaleDateString('zh-CN');
+
+    const rowsHtml = filtered.length === 0
+      ? '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">暂无体征记录</td></tr>'
+      : filtered.map((r: VitalRecord) => {
+          const tempColor = r.temp >= 37.3 ? '#dc2626' : r.temp <= 36.0 ? '#2563eb' : '#1e293b';
+          const spo2Color = r.spo2 < 95 ? '#dc2626' : r.spo2 < 97 ? '#d97706' : '#1e293b';
+          return `
+            <tr>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;color:#334155;font-weight:500;">${r.patient.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${r.bed.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${r.time.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;font-weight:600;color:${tempColor};">${r.temp.toFixed(1)}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#334155;">${r.pulse}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#334155;">${r.breath}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#334155;">${r.bp.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;font-weight:600;color:${spo2Color};">${r.spo2}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${r.nurse.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+            </tr>
+          `;
+        }).join('');
+
+    const nurseNames = Array.from(new Set(filtered.map((r) => r.nurse)));
+    const firstNurse = nurseNames[0] || '';
+    const nurseSig = getSignatureByName(firstNurse, 'nurse');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>体温单</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-section { margin-bottom: 20px; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #dc2626; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
+  .print-info-grid .label { color: #64748b; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table td { border: 1px solid #e2e8f0; }
+  .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .print-stats { display: flex; gap: 24px; margin-bottom: 16px; font-size: 13px; color: #475569; }
+  .print-stats .num { font-size: 18px; font-weight: bold; color: #1e293b; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>记录日期：${today}</div>
+      <div>监测患者：${patientCount} 人</div>
+    </div>
+  </div>
+  <h1 class="print-title">体温单</h1>
+  <div class="print-body">
+    <div class="print-stats">
+      <div>总记录数：<span class="num">${records.length}</span></div>
+      <div>监测患者：<span class="num">${patientCount}</span></div>
+      <div>异常体征：<span class="num" style="color:#dc2626;">${abnormalCount}</span></div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">生命体征记录</div>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>患者</th>
+            <th>床号</th>
+            <th>测量时间</th>
+            <th>体温(℃)</th>
+            <th>脉搏(次/分)</th>
+            <th>呼吸(次/分)</th>
+            <th>血压(mmHg)</th>
+            <th>SpO₂(%)</th>
+            <th>护士</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="print-sign-area">
+      <div class="print-sign-item">
+        <div>测量护士</div>
+        <img src="${nurseSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${firstNurse || '—'}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>记录日期</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${today}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>录入及时率</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${timeliness}</div>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    window.print();
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    let node = document.querySelector('[data-print-content]');
-    if (!(node instanceof HTMLElement)) {
-      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
     }
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '体温单' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '体温单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExport = () => {
@@ -209,6 +371,9 @@ export default function NisVitalSignsPage() {
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 查看
           </Button>
         </div>
       </div>
@@ -411,6 +576,27 @@ export default function NisVitalSignsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* 查看模式全屏覆盖 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-4xl h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3 text-white">
+              <span className="text-sm">A4 文档预览</span>
+              <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
+              <iframe
+                title="A4 预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: '70vh' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

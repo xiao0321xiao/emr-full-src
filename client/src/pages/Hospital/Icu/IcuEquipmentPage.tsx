@@ -5,14 +5,20 @@ import {
   Plus,
   Edit,
   Trash2,
-  Download,
   Wrench,
   CheckCircle,
   AlertTriangle,
   XCircle,
   Package,
+  Printer,
+  Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -66,6 +72,15 @@ interface Equipment {
 }
 
 const EQUIPMENT_CATEGORIES = ['呼吸机', '监护仪', '输液泵', '注射泵', 'CRRT机', '除颤仪', '血气分析仪', '其他'];
+
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+const STATUS_LABELS: Record<string, string> = {
+  in_use: '使用中',
+  standby: '备用',
+  maintenance: '维护中',
+  fault: '故障',
+};
 
 const SEED_EQUIPMENT: Equipment[] = [
   {
@@ -215,6 +230,7 @@ const SEED_EQUIPMENT: Equipment[] = [
 ];
 
 export default function IcuEquipmentPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [equipment, setEquipment] = useIcuStorage<Equipment[]>('icu_equipment', SEED_EQUIPMENT);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -222,6 +238,7 @@ export default function IcuEquipmentPage() {
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<Equipment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Equipment | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
 
   const [form, setForm] = useState({
     code: '',
@@ -334,6 +351,182 @@ export default function IcuEquipmentPage() {
 
   const handleExport = () => toast.success('设备清单已导出');
 
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
+    const maintenanceCount = equipment.filter((e) => e.status === 'maintenance').length;
+
+    const statsHtml = `
+      <div class="print-stats">
+        <div class="print-stat-item"><span class="print-stat-label">设备总数</span><span class="print-stat-value">${stats.total}</span><span class="print-stat-unit">台/套</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">使用中</span><span class="print-stat-value print-green">${stats.inUse}</span><span class="print-stat-unit">台</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">备用/维护</span><span class="print-stat-value print-amber">${stats.standby + maintenanceCount}</span><span class="print-stat-unit">台</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">故障</span><span class="print-stat-value print-red">${stats.fault}</span><span class="print-stat-unit">台</span></div>
+      </div>
+    `;
+
+    const statusClassMap: Record<string, string> = {
+      in_use: 'status-inuse',
+      standby: 'status-standby',
+      maintenance: 'status-maint',
+      fault: 'status-fault',
+    };
+
+    const tableRows = filtered.length === 0
+      ? '<tr><td colspan="8" class="print-empty">暂无设备数据</td></tr>'
+      : filtered.map((eq) => {
+          const sClass = statusClassMap[eq.status] || 'status-standby';
+          return `
+            <tr>
+              <td>${escapeHtml(eq.code)}</td>
+              <td>${escapeHtml(eq.name)}</td>
+              <td>${escapeHtml(eq.model)}</td>
+              <td>${escapeHtml(eq.category)}</td>
+              <td class="text-center"><span class="status-badge ${sClass}">${escapeHtml(STATUS_LABELS[eq.status] || eq.status)}</span></td>
+              <td>${escapeHtml(eq.bed)}</td>
+              <td>${escapeHtml(eq.purchaseDate)}</td>
+              <td>${escapeHtml(eq.lastMaintenance)}</td>
+            </tr>
+          `;
+        }).join('');
+
+    // 设备管理员签名（使用默认管理员名）
+    const adminName = '设备科管理员';
+    const sigUrl = getSignatureByName(adminName, 'doctor');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>ICU 设备清单</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 14px 0; letter-spacing: 0.15em; }
+  .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .print-stat-item { background: #f1f5f9; border-radius: 4px; padding: 8px 10px; text-align: center; }
+  .print-stat-label { display: block; font-size: 11px; color: #64748b; margin-bottom: 2px; }
+  .print-stat-value { display: block; font-size: 20px; font-weight: bold; color: #2563eb; }
+  .print-stat-value.print-green { color: #059669; }
+  .print-stat-value.print-amber { color: #d97706; }
+  .print-stat-value.print-red { color: #dc2626; }
+  .print-stat-unit { font-size: 10px; color: #94a3b8; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table .text-center { text-align: center; }
+  .status-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 500; min-width: 42px; text-align: center; }
+  .status-inuse { background: #d1fae5; color: #065f46; }
+  .status-standby { background: #dbeafe; color: #1e40af; }
+  .status-maint { background: #fef3c7; color: #92400e; }
+  .status-fault { background: #fee2e2; color: #991b1b; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 30px 0; }
+  .print-sign-area { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 50px; }
+  .print-sign-block { text-align: right; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
+  .print-sign-img { height: 26px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">ICU 设备清单</h1>
+  ${statsHtml}
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th>设备编号</th><th>设备名称</th><th>型号</th><th>类别</th>
+        <th>状态</th><th>所在床位</th><th>购置日期</th><th>上次维护</th>
+      </tr>
+    </thead>
+    <tbody>${tableRows}</tbody>
+  </table>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">设备管理员签名</div>
+      <div class="print-sign-name">${escapeHtml(adminName)}</div>
+      <img src="${sigUrl}" class="print-sign-img" alt="签名" />
+      <div class="print-sign-date">${printDate.split(' ')[0]}</div>
+    </div>
+    <div class="print-sign-block">
+      <div class="print-sign-label">科主任签名</div>
+      <div class="print-sign-name">&nbsp;</div>
+      <div class="print-sign-date">${printDate.split(' ')[0]}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:1123px;min-height:794px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: 'ICU设备清单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -347,8 +540,14 @@ export default function IcuEquipmentPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="w-4 h-4 mr-1" /> 导出
+          <Button variant="outline" size="sm" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" /> 打印
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 查看
           </Button>
           <Button size="sm" onClick={openAdd}>
             <Plus className="w-4 h-4 mr-1" /> 新增设备
@@ -619,6 +818,33 @@ export default function IcuEquipmentPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 全屏预览 */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-[1160px] h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-white text-sm">A4 文档预览（横向）</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview(false)}
+                className="bg-white/10 text-white border-white/20 hover:bg-white/20"
+              >
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 overflow-auto bg-white rounded-lg shadow-2xl">
+              <iframe
+                title="ICU设备清单预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 140px)' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Receipt, Plus, Search, Download, Trash2, Calculator, FileText, Eye, Printer,
-  Upload, StickyNote, QrCode, ImageIcon,
+  Upload, StickyNote, ImageIcon, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -27,7 +27,11 @@ import {
 } from '@client/src/components/ui/select';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { exportToCsv } from '@client/src/utils/csv-export';
-import SurgeryBillPrint, { type SurgeryBillData, type BillDetailItem } from '@client/src/components/SurgeryBillPrint';
+import { type SurgeryBillData, type BillDetailItem } from '@client/src/components/SurgeryBillPrint';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { formatPatientLine } from '@client/src/utils/patient-info';
 
 interface BillingItem {
   id: string;
@@ -173,9 +177,9 @@ export default function BillingPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [patient, setPatient] = useState('');
 
-  // 查看/打印弹窗
-  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
   const [viewBill, setViewBill] = useState<SurgeryBillData | null>(null);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   // 导入手术申请弹窗
   const [showImportDialog, setShowImportDialog] = useState(false);
@@ -360,7 +364,7 @@ export default function BillingPage() {
   // 查看费用单
   const handleViewBill = (bill: SurgeryBillData) => {
     setViewBill(bill);
-    setShowViewDialog(true);
+    setViewMode(true);
   };
 
   // 删除费用单
@@ -369,93 +373,292 @@ export default function BillingPage() {
     toast.success(`已删除费用单：${bill.billNo}`);
   };
 
-  // 打印费用单
-  const handlePrintBill = async (): Promise<void> => {
-    if (!viewBill) return;
-    try {
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(
-        <html>
-          <head>
-            <meta charSet="UTF-8" />
-            <title>手术费用单 - {viewBill.patient}</title>
-            <style>{`
-              @page { size: A4; margin: 0; }
-              body { margin: 0; padding: 0; }
-              * { box-sizing: border-box; }
-              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-            `}</style>
-          </head>
-          <body>
-            <SurgeryBillPrint data={viewBill} />
-          </body>
-        </html>
-      );
-      const printWin = window.open('', '_blank', 'width=900,height=1200');
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          const imgs = printWin.document.querySelectorAll('img');
-          let loaded = 0;
-          const total = imgs.length;
-          const tryPrint = () => {
-            if (loaded >= total) {
-              printWin.print();
-            }
-          };
-          if (total === 0) {
-            printWin.print();
-          } else {
-            imgs.forEach((img) => {
-              if (img.complete) {
-                loaded += 1;
-                tryPrint();
-              } else {
-                img.onload = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-                img.onerror = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-              }
-            });
-            setTimeout(() => {
-              if (loaded < total) {
-                printWin.print();
-              }
-            }, 3000);
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+
+  const escapeHtml = (str: string): string => {
+    return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  };
+
+  const buildPrintHtml = (bill: SurgeryBillData): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const sigUrl = bill.cashier
+      ? getSignatureByName(bill.cashier, 'doctor')
+      : '';
+    const statusText = bill.status === 'paid' ? '已缴费' : '待缴费';
+
+    const itemsHtml = bill.items && bill.items.length > 0
+      ? bill.items.map((it, idx) => `
+        <tr>
+          <td style="border:1px solid #333;padding:5px 8px;text-align:center;font-size:12px;width:40px;">${idx + 1}</td>
+          <td style="border:1px solid #333;padding:5px 8px;font-size:12px;">${escapeHtml(it.category || '')}</td>
+          <td style="border:1px solid #333;padding:5px 8px;font-size:12px;">${escapeHtml(it.name || '')}</td>
+          <td style="border:1px solid #333;padding:5px 8px;font-size:12px;">${escapeHtml(it.spec || '-')}</td>
+          <td style="border:1px solid #333;padding:5px 8px;text-align:center;font-size:12px;width:60px;">${it.qty ?? 0}</td>
+          <td style="border:1px solid #333;padding:5px 8px;text-align:center;font-size:12px;width:50px;">${escapeHtml(it.unit || '')}</td>
+          <td style="border:1px solid #333;padding:5px 8px;text-align:right;font-size:12px;width:80px;">${(it.price ?? 0).toFixed(2)}</td>
+          <td style="border:1px solid #333;padding:5px 8px;text-align:right;font-size:12px;width:90px;font-weight:bold;">${(it.amount ?? 0).toFixed(2)}</td>
+        </tr>
+      `).join('')
+      : `<tr><td colspan="8" style="border:1px solid #333;padding:20px;text-align:center;color:#94a3b8;">暂无费用明细</td></tr>`;
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>手术费用清单 - ${escapeHtml(bill.patient)}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.7; color: #000; margin: 0; padding: 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 18px 0; letter-spacing: 0.3em; }
+  .bill-no { text-align: right; font-size: 12px; color: #475569; margin-top: -12px; margin-bottom: 10px; }
+  .info-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  .info-table td { border: 1px solid #333; padding: 5px 10px; font-size: 12.5px; }
+  .info-table .label-col { background: #e2e8f0; font-weight: bold; width: 16%; text-align: center; }
+  .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+  .detail-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .detail-table th { border: 1px solid #333; padding: 6px 8px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
+  .total-row td { font-weight: bold; background: #f1f5f9; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
+  .signature-col { flex: 1; min-width: 0; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
+  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(bill.patient)} &nbsp; 性别：${escapeHtml(bill.gender)} &nbsp; 年龄：${bill.age || ''}岁</div>
+      <div>${formatPatientLine({ department: bill.dept, bedNo: bill.bedNo, patientNo: bill.patientNo })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">手 术 费 用 清 单</h1>
+  <div class="bill-no">单据号：${escapeHtml(bill.billNo || '')} &nbsp;&nbsp; 状态：${statusText}</div>
+
+  <table class="info-table">
+    <tbody>
+      <tr>
+        <td class="label-col">手术名称</td>
+        <td colspan="3">${escapeHtml(bill.surgeryName || '—')}</td>
+      </tr>
+      <tr>
+        <td class="label-col">手术日期</td>
+        <td>${escapeHtml(bill.surgeryDate || '—')}</td>
+        <td class="label-col">手术级别</td>
+        <td>${escapeHtml(bill.surgeryLevel || '—')}</td>
+      </tr>
+      <tr>
+        <td class="label-col">麻醉方式</td>
+        <td colspan="3">${escapeHtml(bill.anesthesiaType || '—')}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">费用明细</div>
+  <table class="detail-table">
+    <thead>
+      <tr>
+        <th style="width:40px;">序号</th>
+        <th style="width:90px;">类别</th>
+        <th>项目名称</th>
+        <th style="width:100px;">规格</th>
+        <th style="width:50px;">数量</th>
+        <th style="width:45px;">单位</th>
+        <th style="width:80px;">单价(元)</th>
+        <th style="width:90px;">金额(元)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${itemsHtml}
+      <tr class="total-row">
+        <td style="border:1px solid #333;padding:6px 8px;text-align:right;font-size:13px;" colspan="7">合 计</td>
+        <td style="border:1px solid #333;padding:6px 8px;text-align:right;font-size:14px;font-weight:bold;color:#000;">¥ ${(bill.total ?? 0).toFixed(2)}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin-top:10px;font-size:12px;color:#64748b;">
+    金额大写：${escapeHtml(numberToChinese(bill.total ?? 0))}
+  </div>
+
+  <div class="signature-block">
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">患者/家属签字：</span>
+        <span class="signature-line"></span>
+      </div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">收费员签名：</span>
+        <span class="signature-line">
+          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="收费员签名" />` : ''}
+        </span>
+      </div>
+      <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
+        日期：${bill.createdAt ? bill.createdAt.slice(0, 10) : new Date().toLocaleDateString('zh-CN')}
+      </div>
+    </div>
+  </div>
+</body></html>
+`;
+  };
+
+  // 数字转中文大写金额
+  const numberToChinese = (n: number): string => {
+    const digits = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
+    const units = ['', '拾', '佰', '仟'];
+    const bigUnits = ['', '万', '亿'];
+    const fixed = Math.round(n * 100);
+    const yuan = Math.floor(fixed / 100);
+    const jiao = Math.floor((fixed % 100) / 10);
+    const fen = fixed % 10;
+
+    const intPart = (num: number): string => {
+      if (num === 0) return '零';
+      let result = '';
+      let unitIdx = 0;
+      let bigIdx = 0;
+      let section = '';
+      while (num > 0 || bigIdx < 3) {
+        const d = num % 10;
+        if (d === 0) {
+          if (section && !section.startsWith('零')) section = '零' + section;
+        } else {
+          section = digits[d] + units[unitIdx] + section;
+        }
+        num = Math.floor(num / 10);
+        unitIdx += 1;
+        if (unitIdx === 4) {
+          if (section && section !== '零') {
+            result = section + bigUnits[bigIdx] + result;
+          } else if (result && !result.startsWith('零')) {
+            result = '零' + result;
           }
-        };
-      } else {
-        toast.error('请允许弹出窗口以打印费用单');
+          section = '';
+          unitIdx = 0;
+          bigIdx += 1;
+        }
       }
-    } catch (err: unknown) {
-      logger.error('打印手术费用单失败', err);
-      toast.error('打印失败');
+      return result || '零';
+    };
+
+    let result = intPart(yuan) + '元';
+    if (jiao === 0 && fen === 0) {
+      result += '整';
+    } else {
+      if (jiao > 0) result += digits[jiao] + '角';
+      if (fen > 0) result += digits[fen] + '分';
     }
+    return result;
+  };
+
+  // 打印费用单
+  const handlePrintBill = (): void => {
+    if (!viewBill) return;
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWin.document.write(buildPrintHtml(viewBill));
+    printWin.document.close();
+    printWin.onload = () => {
+      setTimeout(() => {
+        try {
+          printWin.focus();
+          printWin.print();
+        } catch (e) {
+          logger.warn('手术费用单打印失败', e);
+        }
+      }, 200);
+    };
   };
 
   // 导出费用单为图片
   const handleExportImage = () => {
-    const node = document.getElementById('surgery-bill-print-area');
-    if (!(node instanceof HTMLElement)) {
-      toast.error('未找到打印区域');
+    if (!viewBill) {
+      toast.warning('没有可导出的费用单');
       return;
     }
-    import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-      const fileName = `手术费用单_${viewBill?.patient || '患者'}`;
-      exportA4PagedImages(node, { fileName }).catch(() => {
-        toast.error('导出图片失败');
-      });
-    }).catch(() => {
+    toast.info('正在生成图片...');
+    const html = buildPrintHtml(viewBill);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       toast.error('导出图片失败');
-    });
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) {
+        document.body.removeChild(iframe);
+        return;
+      }
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: `手术费用清单_${viewBill?.patient || ''}`,
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); toast.success('导出图片成功'); })
+        .catch((e) => {
+          document.body.removeChild(iframe);
+          logger.error('手术费用单导出图片失败', e);
+          toast.error('导出图片失败');
+        });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
+
+  // 打开查看模式
+  const handleOpenViewMode = (bill: SurgeryBillData) => {
+    setViewBill(bill);
+    setViewMode(true);
+  };
+
+  useEffect(() => {
+    if (!viewMode) return;
+    const iframe = viewIframeRef.current;
+    if (!iframe || !viewBill) return;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml(viewBill));
+    doc.close();
+  }, [viewMode, viewBill]);
 
   const billOptions = useMemo(() => {
     return surgeryRequests.map((r) => ({
@@ -563,8 +766,8 @@ export default function BillingPage() {
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7"
-                          onClick={() => handleViewBill(bill)}
-                          aria-label="查看打印"
+                          onClick={() => handleOpenViewMode(bill)}
+                          aria-label="查看"
                         >
                           <Eye size={14} className="text-blue-500" />
                         </Button>
@@ -854,51 +1057,58 @@ export default function BillingPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看/打印费用单弹窗 */}
-      <Dialog open={showViewDialog} onOpenChange={(o) => { setShowViewDialog(o); if (!o) setViewBill(null); }}>
-        <DialogContent className="max-w-[250mm]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-blue-600" />
-              手术费用单 - {viewBill?.patient || ''}
-            </DialogTitle>
-          </DialogHeader>
-          <div
-            className="max-h-[75vh] overflow-auto"
-            style={{
-              background: '#e8eaed',
-              padding: '20px 0',
-              borderRadius: '8px',
-            }}
-          >
-            <div
-              id="surgery-bill-print-area"
-              style={{
-                width: '210mm',
-                margin: '0 auto',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-              }}
-            >
-              {viewBill && <SurgeryBillPrint data={viewBill} />}
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center p-6"
+          onClick={() => { setViewMode(false); }}
+        >
+          <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
+            <div className="text-base font-medium">手术费用清单 - {viewBill?.patient || ''}</div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handleExportImage(); }}
+              >
+                <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+              </Button>
+              <Button
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handlePrintBill(); }}
+              >
+                <Printer className="w-4 h-4 mr-1" /> 打印
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="w-9 h-9 rounded-full bg-white/10 text-white border-white/30 hover:bg-white/20"
+                onClick={(e) => { e.stopPropagation(); setViewMode(false); }}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4" />
+              </Button>
             </div>
           </div>
-          <DialogFooter className="flex justify-between sm:justify-between">
-            <Button variant="outline" onClick={() => setShowViewDialog(false)}>
-              关闭
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4 mr-1" />
-                导出图片
-              </Button>
-              <Button onClick={handlePrintBill}>
-                <Printer className="w-4 h-4 mr-1" />
-                打印
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div
+            className="flex-1 w-full max-w-4xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <iframe
+              ref={viewIframeRef}
+              title="手术费用清单查看"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                borderRadius: '8px',
+                background: '#fff',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

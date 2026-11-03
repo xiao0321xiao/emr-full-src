@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Activity,
@@ -12,14 +12,18 @@ import {
   AlertTriangle,
   Eye,
   Printer,
+  X,
   Image as ImageIcon,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { formatPatientLine } from '@client/src/utils/patient-info';
 import {
   Dialog,
   DialogContent,
@@ -132,6 +136,8 @@ export default function AnesthesiaPage() {
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
@@ -269,114 +275,278 @@ export default function AnesthesiaPage() {
 
   const latestVital = vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1] : null;
 
-  // 新窗口打印麻醉记录单
-  const handlePrint = useCallback(async (): Promise<void> => {
-    if (!patient) return;
-    try {
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(
-        <html>
-          <head>
-            <meta charSet="UTF-8" />
-            <title>麻醉记录单 - {patient.name}</title>
-            <style>{`
-              @page { size: A4; margin: 15mm 18mm; }
-              body { margin: 0; padding: 0; }
-              * { box-sizing: border-box; }
-              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-            `}</style>
-          </head>
-          <body>
-            <AnesthesiaPrint
-              data={{
-                patient: patient.name,
-                gender: patient.gender,
-                age: patient.age,
-                dept: patient.dept,
-                bedNo: '-',
-                patientNo: '-',
-                surgeries: patient.surgeries,
-                surgeryDate: new Date().toLocaleDateString('zh-CN'),
-                anesthesiaType: patient.anesthesiaType,
-                anesthetist: patient.anesthetist || '',
-                anesthesiaStartTime: vitalRecords.length > 0 ? vitalRecords[0].time : '',
-                anesthesiaEndTime: vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1].time : '',
-                premedication: '',
-                vitalRecords,
-                drugRecords,
-                bloodLoss: '',
-                infusionVolume: '',
-                transfusionVolume: '',
-                urineVolume: '',
-                anesthesiaEffect: '待评估',
-                awakeningTime: '',
-                extubationTime: '',
-                awakeningScore: '',
-                signatureDate: new Date().toLocaleDateString('zh-CN'),
-              }}
-            />
-          </body>
-        </html>
-      );
-      const printWin = window.open('', '_blank', 'width=900,height=1200');
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          const imgs = printWin.document.querySelectorAll('img');
-          let loaded = 0;
-          const total = imgs.length;
-          const tryPrint = () => {
-            if (loaded >= total) {
-              printWin.print();
-            }
-          };
-          if (total === 0) {
-            printWin.print();
-          } else {
-            imgs.forEach((img) => {
-              if (img.complete) {
-                loaded += 1;
-                tryPrint();
-              } else {
-                img.onload = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-                img.onerror = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-              }
-            });
-            setTimeout(() => {
-              if (loaded < total) {
-                printWin.print();
-              }
-            }, 3000);
-          }
-        };
-      } else {
-        toast.error('请允许弹出窗口以打印麻醉记录单');
-      }
-    } catch (err: unknown) {
-      logger.error('打印麻醉记录单失败', err);
-      toast.error('打印失败');
-    }
-  }, [patient, vitalRecords, drugRecords]);
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
-  // 导出麻醉记录单为图片
-  const handleExportImage = useCallback(() => {
-    const node = document.getElementById('anesthesia-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        const patientName = patient?.name || '';
-        exportA4PagedImages(node, { fileName: `麻醉记录_${patientName}` }).catch(() => {});
-      }).catch(() => {});
+  const escapeHtml = (str: string): string => {
+    return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  };
+
+  const buildPrintHtml = useCallback((): string => {
+    if (!patient) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const surgeriesText = patient.surgeries.length > 0
+      ? patient.surgeries.map((s, i) =>
+          `<div style="display:flex;align-items:baseline;gap:4px;line-height:1.6;">
+            <span style="flex-shrink:0;min-width:20px;text-align:right;">${i + 1}.</span>
+            <span style="flex:1;">${escapeHtml(s)}</span>
+          </div>`
+        ).join('')
+      : '—';
+
+    const sigUrl = patient.anesthetist
+      ? getSignatureByName(patient.anesthetist, 'doctor')
+      : '';
+
+    const anesthesiaStart = vitalRecords.length > 0 ? vitalRecords[0].time : '';
+    const anesthesiaEnd = vitalRecords.length > 0
+      ? vitalRecords[vitalRecords.length - 1].time
+      : '';
+
+    // 生命体征表格
+    const vitalRowsHtml = vitalRecords.length === 0
+      ? `<tr><td colspan="11" style="border:1px solid #333;padding:8px;text-align:center;color:#94a3b8;">暂无生命体征记录</td></tr>`
+      : vitalRecords.map((v) => `
+        <tr>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(v.time)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${v.hr || ''}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${v.sbp || ''}/${v.dbp || ''}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${v.spo2 ? v.spo2 + '%' : ''}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${v.rr || ''}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${v.temp || ''}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(v.depth)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;font-size:12px;">${escapeHtml(v.drug || '-')}</td>
+          <td style="border:1px solid #333;padding:4px 6px;font-size:12px;">${escapeHtml(v.infusion || '-')}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(v.urine || '-')}</td>
+          <td style="border:1px solid #333;padding:4px 6px;font-size:12px;">${escapeHtml(v.remark || '-')}</td>
+        </tr>
+      `).join('');
+
+    // 用药记录表格
+    const drugRowsHtml = drugRecords.length === 0
+      ? `<tr><td colspan="5" style="border:1px solid #333;padding:8px;text-align:center;color:#94a3b8;">暂无用药记录</td></tr>`
+      : drugRecords.map((d) => `
+        <tr>
+          <td style="border:1px solid #333;padding:4px 6px;font-size:12px;">${escapeHtml(d.name)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(d.dose)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(d.route)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;text-align:center;font-size:12px;">${escapeHtml(d.time)}</td>
+          <td style="border:1px solid #333;padding:4px 6px;font-size:12px;">${escapeHtml(d.admin)}</td>
+        </tr>
+      `).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>麻醉记录单 - ${escapeHtml(patient.name)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #000; margin: 0; padding: 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 11px; color: #334155; line-height: 1.7; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 6px 0 14px 0; letter-spacing: 0.3em; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 8px 0 12px; }
+  .info-row { font-size: 12.5px; margin: 2px 0; }
+  .info-label { font-weight: bold; }
+  .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { border: 1px solid #333; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
+  .signature-block { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
+  .signature-col { min-width: 200px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
+  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div>
+      <div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">麻 醉 记 录 单</h1>
+
+  <div class="info-grid">
+    <div class="info-row"><span class="info-label">科室：</span>${escapeHtml(patient.dept)}</div>
+    <div class="info-row"><span class="info-label">手术间：</span>${escapeHtml(patient.room || '—')}</div>
+    <div class="info-row"><span class="info-label">手术名称：</span><span>${surgeriesText}</span></div>
+    <div class="info-row"><span class="info-label">麻醉方式：</span>${escapeHtml(patient.anesthesiaType || '—')}</div>
+    <div class="info-row"><span class="info-label">主刀医生：</span>${escapeHtml(patient.surgeon || '—')}</div>
+    <div class="info-row"><span class="info-label">麻醉医师：</span>${escapeHtml(patient.anesthetist || '—')}</div>
+    <div class="info-row"><span class="info-label">麻醉开始：</span>${escapeHtml(anesthesiaStart || '—')}</div>
+    <div class="info-row"><span class="info-label">麻醉结束：</span>${escapeHtml(anesthesiaEnd || '—')}</div>
+  </div>
+
+  <div class="section-title">生命体征记录</div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:70px;">时间</th>
+        <th style="width:45px;">心率</th>
+        <th style="width:70px;">血压</th>
+        <th style="width:50px;">SpO₂</th>
+        <th style="width:45px;">呼吸</th>
+        <th style="width:45px;">体温</th>
+        <th style="width:70px;">麻醉深度</th>
+        <th>用药</th>
+        <th style="width:70px;">输液</th>
+        <th style="width:45px;">尿量</th>
+        <th>备注</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${vitalRowsHtml}
+    </tbody>
+  </table>
+
+  <div class="section-title">麻醉用药记录</div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>药名</th>
+        <th style="width:90px;">剂量</th>
+        <th style="width:90px;">给药方式</th>
+        <th style="width:80px;">给药时间</th>
+        <th style="width:100px;">给药人</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${drugRowsHtml}
+    </tbody>
+  </table>
+
+  <div class="section-title">麻醉总结</div>
+  <div style="font-size:13px;line-height:1.8;">
+    麻醉效果：待评估 &nbsp;&nbsp; 术中并发症：待记录 &nbsp;&nbsp; 术后镇痛方案：待制定 &nbsp;&nbsp; 苏醒情况：待记录
+  </div>
+
+  <div class="signature-block">
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">麻醉医师签名：</span>
+        <span class="signature-line">
+          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
+        </span>
+      </div>
+      <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
+        日期：${new Date().toLocaleDateString('zh-CN')}
+      </div>
+    </div>
+  </div>
+</body></html>
+`;
+  }, [patient, vitalRecords, drugRecords, hospitalName, hospitalEnName]);
+
+  const handlePrint = useCallback((): void => {
+    if (!patient) {
+      toast.warning('请先选择患者');
+      return;
     }
-  }, [patient]);
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    const html = buildPrintHtml();
+    printWin.document.write(html);
+    printWin.document.close();
+    printWin.onload = () => {
+      setTimeout(() => {
+        try {
+          printWin.focus();
+          printWin.print();
+        } catch (e) {
+          logger.warn('麻醉记录打印失败', e);
+        }
+      }, 200);
+    };
+  }, [patient, buildPrintHtml]);
+
+  const handleExportImage = useCallback((): void => {
+    if (!patient) {
+      toast.warning('请先选择患者');
+      return;
+    }
+    toast.info('正在生成图片...');
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      toast.error('导出图片失败');
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) {
+        document.body.removeChild(iframe);
+        return;
+      }
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: `麻醉记录_${patient?.name || ''}`,
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); toast.success('导出图片成功'); })
+        .catch((e) => {
+          document.body.removeChild(iframe);
+          logger.error('麻醉记录导出图片失败', e);
+          toast.error('导出图片失败');
+        });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  }, [patient, buildPrintHtml]);
+
+  const handleOpenViewMode = () => {
+    if (!patient) {
+      toast.warning('请先选择患者');
+      return;
+    }
+    setViewMode(true);
+  };
+
+  useEffect(() => {
+    if (!viewMode) return;
+    const iframe = viewIframeRef.current;
+    if (!iframe) return;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+  }, [viewMode, buildPrintHtml]);
 
   return (
     <div className="space-y-4">
@@ -397,7 +567,7 @@ export default function AnesthesiaPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowPrintDialog(true)}
+            onClick={handleOpenViewMode}
             disabled={!patient}
           >
             <Eye className="w-4 h-4 mr-1" />
@@ -693,33 +863,10 @@ export default function AnesthesiaPage() {
                   background: '#fff',
                 }}
               >
-                <AnesthesiaPrint
-                  data={{
-                    patient: patient.name,
-                    gender: patient.gender,
-                    age: patient.age,
-                    dept: patient.dept,
-                    bedNo: '-',
-                    patientNo: '-',
-                    surgeries: patient.surgeries,
-                    surgeryDate: new Date().toLocaleDateString('zh-CN'),
-                    anesthesiaType: patient.anesthesiaType,
-                    anesthetist: patient.anesthetist || '',
-                    anesthesiaStartTime: vitalRecords.length > 0 ? vitalRecords[0].time : '',
-                    anesthesiaEndTime: vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1].time : '',
-                    premedication: '',
-                    vitalRecords,
-                    drugRecords,
-                    bloodLoss: '',
-                    infusionVolume: '',
-                    transfusionVolume: '',
-                    urineVolume: '',
-                    anesthesiaEffect: '待评估',
-                    awakeningTime: '',
-                    extubationTime: '',
-                    awakeningScore: '',
-                    signatureDate: new Date().toLocaleDateString('zh-CN'),
-                  }}
+                <iframe
+                  title="麻醉记录打印预览"
+                  srcDoc={buildPrintHtml()}
+                  style={{ width: '100%', height: '297mm', border: 'none', display: 'block' }}
                 />
               </div>
             </div>
@@ -735,6 +882,41 @@ export default function AnesthesiaPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6"
+          onClick={() => setViewMode(false)}
+        >
+          <div
+            className="relative w-full h-full max-w-4xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Button
+              variant="outline"
+              size="icon"
+              className="absolute -top-3 -right-3 z-10 bg-white rounded-full shadow-lg w-9 h-9"
+              onClick={() => setViewMode(false)}
+              aria-label="关闭查看"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+            <iframe
+              ref={viewIframeRef}
+              title="麻醉记录单查看"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                borderRadius: '8px',
+                background: '#fff',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* 选择患者弹窗 */}
        <Dialog open={showSelectPatientDialog} onOpenChange={(o) => {

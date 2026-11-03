@@ -10,6 +10,8 @@ import {
   Calendar,
   BookOpen,
   Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -24,6 +26,7 @@ import {
 } from '@client/src/components/ui/select';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface ArchiveRecord {
   id: string;
@@ -42,11 +45,16 @@ interface ArchiveRecord {
   archivedBy?: string;
 }
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
 export default function QualityArchivePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '待归档' | '已归档' | '归档中'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [viewMode, setViewMode] = useState(false);
 
   const departments = Array.from(new Set(records.map((r) => r.department)));
 
@@ -75,25 +83,166 @@ export default function QualityArchivePage() {
     toast.success('病历已归档');
   };
 
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const esc = (s: string): string =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const today = new Date().toLocaleDateString('zh-CN');
+
+    const rowsHtml = filtered.length === 0
+      ? '<tr><td colspan="11" class="print-empty-cell">暂无归档病历数据</td></tr>'
+      : filtered.map((record, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${esc(record.mrn)}</td>
+          <td>${esc(record.patientName)}</td>
+          <td>${esc(record.gender)}</td>
+          <td>${record.age}</td>
+          <td>${esc(record.department)}</td>
+          <td>${esc(record.admissionDate)}</td>
+          <td>${esc(record.dischargeDate)}</td>
+          <td>${esc(record.diagnosis)}</td>
+          <td>${record.pageCount}页</td>
+          <td>${esc(record.status)}</td>
+        </tr>
+      `).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>归档质控检查</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 16px 0; letter-spacing: 0.2em; }
+  .print-summary { display: flex; gap: 24px; justify-content: center; margin-bottom: 16px; font-size: 13px; color: #475569; }
+  .print-summary span strong { color: #1e293b; font-weight: bold; margin: 0 4px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table td { color: #334155; }
+  .print-empty-cell { text-align: center; color: #94a3b8; padding: 30px 0 !important; }
+  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 60px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-right-info">
+      <div>病历归档清单</div>
+      <div>统计日期：${today}</div>
+    </div>
+  </div>
+  <h1 class="print-title">归档质控检查</h1>
+  <div class="print-summary">
+    <span>总病历数：<strong>${records.length}</strong> 份</span>
+    <span>已归档：<strong>${archivedCount}</strong> 份</span>
+    <span>待归档：<strong>${pendingCount}</strong> 份</span>
+    <span>筛选后：<strong>${filtered.length}</strong> 份 / <strong>${totalPages}</strong> 页</span>
+  </div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th style="width:40px;">序号</th>
+        <th>住院号</th>
+        <th>姓名</th>
+        <th style="width:40px;">性别</th>
+        <th style="width:40px;">年龄</th>
+        <th>科室</th>
+        <th>入院日期</th>
+        <th>出院日期</th>
+        <th>诊断</th>
+        <th style="width:50px;">页数</th>
+        <th style="width:60px;">状态</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+  <div class="print-signature-block">
+    <div>
+      <div class="print-signature-row">
+        <span class="print-signature-label">质控医师签名：</span>
+        <span class="print-signature-value">&nbsp;</span>
+      </div>
+      <div class="print-signature-row">
+        <span class="print-signature-label">日期：</span>
+        <span class="print-signature-value">${today}</span>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => window.print(), 300);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '归档质控' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
-    if (fallback instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(fallback, { fileName: '归档质控' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '归档质控',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const statusConfig = {
@@ -123,6 +272,10 @@ export default function QualityArchivePage() {
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
+          </Button>
+          <Button variant="outline" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" />
+            查看
           </Button>
         </div>
       </div>
@@ -299,6 +452,40 @@ export default function QualityArchivePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 查看模式：全屏 A4 iframe */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
+            <div className="text-sm text-slate-600">A4 文档预览</div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setViewMode(false)}
+              aria-label="关闭查看"
+            >
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          </div>
+          <div className="flex-1 overflow-auto flex justify-center py-6">
+            <div style={{ width: '794px', minHeight: '1123px' }}>
+              <iframe
+                title="归档质控预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '100%',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '4px',
+                  background: '#fff',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

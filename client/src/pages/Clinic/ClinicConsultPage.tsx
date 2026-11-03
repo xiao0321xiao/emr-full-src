@@ -2,10 +2,13 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
+
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import {
@@ -30,6 +33,7 @@ import { Input } from '@client/src/components/ui/input';
     Settings,
     Printer,
     Download,
+    Eye,
     GripVertical,
     Brain,
     Stamp,
@@ -618,6 +622,7 @@ const ClinicConsultPage = () => {
     try {
       const regNo = lastHospitalCert?.registrationNo || '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       await exportA4PagedImages(node, { fileName: baseName });
       toast.success('图片已导出');
     } catch (e: unknown) {
@@ -626,7 +631,7 @@ const ClinicConsultPage = () => {
     } finally {
       setCertExporting(false);
     }
-  };;
+  };
 
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;
@@ -729,6 +734,298 @@ const ClinicConsultPage = () => {
       toast.error('打印住院证失败');
     }
   };
+  // 查看模式（全屏 A4 文档预览）
+  const [viewMode, setViewMode] = useState(false);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+
+  // HTML 转义
+  const escapeHtml = (str: string): string => {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  // 生成 A4 门诊咨询记录打印 HTML
+  const buildPrintHtml = (): string => {
+    if (!record) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const isPsychology = record.department === 'psychology' ||
+      record.department === 'psychiatry' ||
+      record.department === 'psychotherapy-clinic' ||
+      (record.departments && record.departments.some((d: string) =>
+        d === 'psychology' || d === 'psychiatry' || d === 'psychotherapy-clinic'));
+    const docTitle = isPsychology ? '心理咨询记录' : '门诊咨询记录';
+
+    const deptName = getDepartmentDisplay(record.department, record.departments);
+
+    // 诊断列表
+    const diagnosisHtml = record.diagnoses && record.diagnoses.length > 0
+      ? record.diagnoses.map((d: DiagnosisItem, i: number) => {
+          const name = getDiagnosisDisplay(d);
+          const icd = getDiagnosisIcd10(d.diseaseKey);
+          return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">(${escapeHtml(icd)})</span>` : ''}</div>`;
+        }).join('')
+      : '<div style="color:#94a3b8;">暂无</div>';
+
+    // 治疗方案
+    const planText = formatTreatmentPlanDisplay(record.treatmentPlan || []);
+    const planHtml = planText
+      ? `<pre class="print-pre">${escapeHtml(planText)}</pre>`
+      : '<div style="color:#94a3b8;">暂无</div>';
+
+    // 处方
+    const prescriptionHtml = record.prescriptions && record.prescriptions.length > 0
+      ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:8%;">序号</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:30%;">药品名称</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:15%;">规格</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:12%;">数量</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:35%;">用法用量</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${record.prescriptions.map((p: PrescriptionItem, i: number) => {
+              const psychMed = medications[p.drugKey];
+              const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+              const drugName = getDrugDisplayNameMap(p.customName || psychMed?.genericName || genMed?.name || p.drugKey);
+              const spec = p.specLabel || '';
+              const qty = p.quantity ? `${p.quantity} ${p.dosageUnit || ''}` : '';
+              const usage = formatPrescriptionDisplay(p).usageLine;
+              return `<tr>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(drugName)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(spec)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(qty)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(usage)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`
+      : '<div style="color:#94a3b8;">暂无处方</div>';
+
+    // 辅助检查（心理测评量表等）
+    let auxExamContent = record.auxiliaryExam || '';
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
+      const scalesText = record.auxiliaryExamScales.join('、');
+      if (auxExamContent) {
+        auxExamContent = auxExamContent + '\n心理测评量表：' + scalesText;
+      } else {
+        auxExamContent = '心理测评量表：' + scalesText;
+      }
+    }
+
+    // 签名
+    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
+    const signHtml = doctorNames.length > 0
+      ? doctorNames.map((name: string) => {
+          const sigUrl = getSignatureByName(name, 'doctor');
+          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:32px;width:auto;object-fit:contain;background:transparent;" />
+            <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
+          </div>`;
+        }).join('')
+      : '';
+
+    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${docTitle}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.15em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-section { margin-bottom: 16px; }
+  .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
+  .print-section-body { padding-left: 11px; font-size: 14px; line-height: 1.8; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 4px 0; }
+  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; }
+  .print-info-item { display: flex; }
+  .print-info-label { color: #64748b; flex-shrink: 0; }
+  .print-info-value { color: #1a202c; flex: 1; }
+  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+  table { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
+      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${docTitle}</h1>
+
+  <div class="print-section">
+    <div class="print-section-title">患者基本信息</div>
+    <div class="print-section-body">
+      <div class="print-info-grid">
+        <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+        <div class="print-info-item"><span class="print-info-label">民&#12288;&#12288;族：</span><span class="print-info-value">${escapeHtml(record.ethnicity || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">文化程度：</span><span class="print-info-value">${escapeHtml(record.education || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">职&#12288;&#12288;业：</span><span class="print-info-value">${escapeHtml(record.occupation || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">就诊方式：</span><span class="print-info-value">${escapeHtml(record.visitMethod || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
+        <div class="print-info-item"><span class="print-info-label">病历号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">主&#12288;&#12288;诉</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.chiefComplaint || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">咨询问题 / 现病史</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.presentIllness || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">既往史</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.pastHistory || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">个人史 / 家族史</div>
+    <div class="print-section-body">
+      <div style="margin-bottom:8px;"><strong>个人史：</strong>${escapeHtml(record.personalHistory || '暂无')}</div>
+      <div><strong>家族史：</strong>${escapeHtml(record.familyHistory || '暂无')}</div>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">辅助检查 / 评估结果</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(auxExamContent || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">初步诊断</div>
+    <div class="print-section-body">
+      ${diagnosisHtml}
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">建议方案</div>
+    <div class="print-section-body">
+      ${planHtml}
+      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong>${escapeHtml(record.nonDrugTreatment)}</div>` : ''}
+      ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong>${escapeHtml(record.healthEducation)}</div>` : ''}
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">处方明细</div>
+    <div class="print-section-body">
+      ${prescriptionHtml}
+    </div>
+  </div>
+
+  <div class="print-sign-area">
+    ${signHtml}
+  </div>
+  <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
+</body></html>
+    `;
+  };
+
+  // 打印
+  const handlePrint = (): void => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  // 导出图片
+  const handleExportImage = (): void => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = (): void => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '咨询记录' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  // 查看模式切换
+  const toggleViewMode = (): void => {
+    setViewMode((prev) => !prev);
+  };
+
   // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
   const [appointmentDeptId, setAppointmentDeptId] = useState('');
   const [applyDeptId, setApplyDeptId] = useState('');
@@ -5589,8 +5886,7 @@ const ClinicConsultPage = () => {
                                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                  备注（作用/用途）
                                </label>
-                               <input
-                                 type="text"
+                               <textarea
                                  value={p.remark || ''}
                                  onChange={(e) =>
                                    updatePrescriptionField(
@@ -5600,6 +5896,7 @@ const ClinicConsultPage = () => {
                                    )
                                  }
                                  placeholder="如：稳定心境、控制思维奔逸"
+                                 rows={1}
                                  className={inputClass}
                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                />
@@ -6597,7 +6894,7 @@ const ClinicConsultPage = () => {
                   onChange={(e) => setHospitalCertForm((p) => ({ ...p, preliminaryDiagnosis: e.target.value }))}
                   placeholder="请输入初步诊断"
                   rows={2}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 resize-none"
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
                 />
               </div>
 
@@ -7153,6 +7450,30 @@ const ClinicConsultPage = () => {
                </Popover>
             </div>
             <button
+              onClick={toggleViewMode}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Eye className="w-4 h-4" />
+              查看
+            </button>
+            <button
+              onClick={handlePrint}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Printer className="w-4 h-4" />
+              打印
+            </button>
+            <button
+              onClick={handleExportImage}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Download className="w-4 h-4" />
+              导出图片
+            </button>
+            <button
               onClick={() => setRecordStamped(!recordStamped)}
               className={`px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 flex-shrink-0 ${
                 recordStamped
@@ -7255,6 +7576,66 @@ const ClinicConsultPage = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* 查看模式：全屏 A4 文档预览 */}
+        {viewMode && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-200/95 flex flex-col items-center"
+            style={{ overflowY: 'auto' }}
+          >
+            <div className="w-full flex items-center justify-between px-6 py-3 bg-white shadow-sm sticky top-0 z-10">
+              <div className="text-sm text-slate-600" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                A4 文档预览
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePrint}
+                  className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  打印
+                </button>
+                <button
+                  onClick={handleExportImage}
+                  className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  导出图片
+                </button>
+                <button
+                  onClick={toggleViewMode}
+                  className="px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
+                >
+                  <X className="w-4 h-4" />
+                  关闭
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 w-full flex justify-center py-6">
+              <div
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  background: '#fff',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
+                }}
+              >
+                <iframe
+                  ref={viewIframeRef}
+                  title="A4 文档预览"
+                  srcDoc={buildPrintHtml()}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    minHeight: '1123px',
+                    border: 'none',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
     </div>
   );
 };

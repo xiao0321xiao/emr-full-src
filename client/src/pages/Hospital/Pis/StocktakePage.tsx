@@ -13,11 +13,15 @@ import {
   Clock,
   AlertTriangle,
   Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
   Select,
   SelectTrigger,
@@ -80,12 +84,17 @@ const statusColors: Record<string, string> = {
   cancelled: 'bg-red-100 text-red-600',
 };
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function StocktakePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [orders, setOrders] = useLocalStorage<StocktakeOrder[]>(STORAGE_KEY, []);
   const [statusFilter, setStatusFilter] = useState('all');
   const [keyword, setKeyword] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [viewOrder, setViewOrder] = useState<StocktakeOrder | null>(null);
+  const [viewMode, setViewMode] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [operator, setOperator] = useState(() => {
     try {
@@ -112,16 +121,178 @@ export default function StocktakePage() {
     };
   }, [orders]);
 
-  const handleExportImage = () => {
-    // 导出弹窗内的盘点单内容区域
-    const dialog = document.querySelector('[role="dialog"]');
-    if (!dialog) return;
-    const content = dialog.querySelector('.space-y-3');
-    if (content instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(content, { fileName: '盘点单' }).catch(() => {});
-      }).catch(() => {});
+  const buildPrintHtml = (order: StocktakeOrder): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const sigUrl = order.operator
+      ? getSignatureByName(order.operator, 'technician')
+      : '';
+
+    const itemsHtml = order.items.length === 0
+      ? '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:40px 0;">暂无盘点明细</td></tr>'
+      : order.items.map((item: StocktakeItem, i: number) => {
+          const diffClass = item.diffQty > 0
+            ? 'color:#059669;'
+            : item.diffQty < 0
+              ? 'color:#dc2626;'
+              : 'color:#475569;';
+          const diffText = item.diffQty > 0 ? `+${item.diffQty}` : String(item.diffQty);
+          return `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td>${(item.drugName || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td>${(item.specLabel || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="text-align:right;">${item.systemQty}</td>
+              <td style="text-align:right;">${item.actualQty}</td>
+              <td style="text-align:right;${diffClass}">${diffText}</td>
+              <td>${(item.batchNo || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+            </tr>
+          `;
+        }).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>库存盘点单 - ${order.no}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-meta { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; font-size: 13px; color: #475569; padding: 10px 12px; background: #f8fafc; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-weight: bold; color: #334155; }
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+  .print-summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: 13px; padding: 10px 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 4px; }
+  .print-signature-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; font-size: 14px; }
+  .print-sign-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .print-sign-img { height: 32px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-label { font-size: 13px; color: #475569; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-header-meta">
+      <div>单据号：${order.no}</div>
+      <div>状态：${statusLabels[order.status] || order.status}</div>
+    </div>
+  </div>
+  <h1 class="print-title">库存盘点单</h1>
+  <div class="print-meta">
+    <span>标题：${(order.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+    <span>品种数：${order.items.length} 种</span>
+    <span>创建时间：${new Date(order.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>
+    <span>经办人：${(order.operator || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="text-center" style="width:50px">序号</th>
+        <th>药品名称</th>
+        <th class="text-center" style="width:140px">规格</th>
+        <th class="text-right" style="width:90px">账面数量</th>
+        <th class="text-right" style="width:90px">实盘数量</th>
+        <th class="text-right" style="width:80px">差异</th>
+        <th class="text-center" style="width:100px">批号</th>
+      </tr>
+    </thead>
+    <tbody>${itemsHtml}</tbody>
+  </table>
+  <div class="print-summary">
+    <div>盘盈：<strong style="color:#059669;">${order.diffSummary.more}</strong> 种</div>
+    <div>盘亏：<strong style="color:#dc2626;">${order.diffSummary.less}</strong> 种</div>
+    <div>账实相符：<strong style="color:#475569;">${order.diffSummary.matched}</strong> 种</div>
+  </div>
+  <div class="print-signature-area">
+    <div class="print-sign-item">
+      <div class="print-sign-label">盘点人签字：</div>
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : '<div style="height:32px;"></div>'}
+      <div style="font-size:13px;color:#334155;">${order.operator || ''}</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">监盘人签字：</div>
+      <div style="height:32px;"></div>
+      <div style="font-size:13px;color:#94a3b8;">____________</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">日期：</div>
+      <div style="height:32px;"></div>
+      <div style="font-size:13px;color:#334155;">${order.completedAt ? new Date(order.completedAt).toLocaleDateString('zh-CN') : new Date().toLocaleDateString('zh-CN')}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = (order: StocktakeOrder) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
     }
+    printWindow.document.write(buildPrintHtml(order));
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    if (!viewOrder) return;
+    const html = buildPrintHtml(viewOrder);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '盘点单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const handleView = (order: StocktakeOrder) => {
+    setViewOrder(order);
+    setViewMode(true);
   };
 
   const handleCreate = () => {
@@ -248,83 +419,6 @@ export default function StocktakePage() {
     setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'cancelled' } : o)));
     toast.success('盘点单已取消');
     setViewOrder(null);
-  };
-
-  const handlePrint = (order: StocktakeOrder) => {
-    // 打开新窗口打印
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('无法打开打印窗口');
-      return;
-    }
-    const html = `
-      <html>
-      <head>
-        <title>盘点单 ${order.no}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 30px; }
-          h1 { text-align: center; font-size: 20px; margin-bottom: 5px; }
-          .meta { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #666; }
-          table { width: 100%; border-collapse: collapse; font-size: 13px; }
-          th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
-          th { background: #f5f5f5; }
-          .right { text-align: right; }
-          .center { text-align: center; }
-          .more { color: #059669; }
-          .less { color: #dc2626; }
-          .footer { margin-top: 30px; display: flex; justify-content: space-between; font-size: 13px; }
-          @media print { .no-print { display: none; } }
-        </style>
-      </head>
-      <body>
-        <h1>药品盘点单</h1>
-        <div class="meta">
-          <span>单据号：${order.no}</span>
-          <span>标题：${order.title}</span>
-          <span>创建时间：${new Date(order.createdAt).toLocaleString()}</span>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th class="center" style="width:40px">序号</th>
-              <th>药品名称</th>
-              <th>规格</th>
-              <th class="right" style="width:100px">系统库存</th>
-              <th class="right" style="width:100px">实盘数量</th>
-              <th class="right" style="width:100px">差异</th>
-              <th style="width:100px">批号</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${order.items.map((item, i) => `
-              <tr>
-                <td class="center">${i + 1}</td>
-                <td>${item.drugName}</td>
-                <td>${item.specLabel || '—'}</td>
-                <td class="right">${item.systemQty}</td>
-                <td class="right">${item.actualQty}</td>
-                <td class="right ${item.diffQty > 0 ? 'more' : item.diffQty < 0 ? 'less' : ''}">
-                  ${item.diffQty > 0 ? '+' : ''}${item.diffQty}
-                </td>
-                <td>${item.batchNo || '—'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-        <div class="footer">
-          <div>盘盈：${order.diffSummary.more} 种</div>
-          <div>盘亏：${order.diffSummary.less} 种</div>
-          <div>相符：${order.diffSummary.matched} 种</div>
-          <div>经办人：${order.operator || '—'}</div>
-        </div>
-        <div class="no-print" style="text-align:center;margin-top:20px">
-          <button onclick="window.print()" style="padding:8px 24px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;">打印</button>
-        </div>
-      </body>
-      </html>
-    `;
-    printWindow.document.write(html);
-    printWindow.document.close();
   };
 
   return (
@@ -580,6 +674,9 @@ export default function StocktakePage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setViewOrder(null)}>关闭</Button>
+            <Button variant="outline" onClick={() => viewOrder && handleView(viewOrder)}>
+              <Eye size={14} className="mr-1" /> 查看
+            </Button>
             <Button variant="outline" onClick={() => viewOrder && handlePrint(viewOrder)}>
               <Printer size={14} className="mr-1" /> 打印盘点单
             </Button>
@@ -599,6 +696,33 @@ export default function StocktakePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && viewOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
+          <button
+            onClick={() => setViewMode(false)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            aria-label="关闭查看"
+          >
+            <X size={20} />
+          </button>
+          <iframe
+            title="盘点单预览"
+            srcDoc={buildPrintHtml(viewOrder)}
+            style={{
+              width: '794px',
+              height: '1123px',
+              maxWidth: '95vw',
+              maxHeight: '95vh',
+              border: 'none',
+              borderRadius: '4px',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              background: '#fff',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
