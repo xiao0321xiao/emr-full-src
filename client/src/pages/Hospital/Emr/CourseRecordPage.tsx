@@ -7,8 +7,13 @@ import {
   Image as ImageIcon,
   ArrowLeft,
   BookOpen,
+  Edit3,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@client/src/components/ui/dialog';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
+import { Label } from '@client/src/components/ui/label';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -71,7 +76,7 @@ interface RoundsRecordRaw {
 
 // ============== Hook：合并多源病程数据 ==============
 
-function useUnifiedCourseNotes(patientId: string | undefined): UnifiedCourseNote[] {
+function useUnifiedCourseNotes(patientId: string | undefined, refreshKey: number): UnifiedCourseNote[] {
   const [notes, setNotes] = useState<UnifiedCourseNote[]>([]);
 
   useEffect(() => {
@@ -180,7 +185,7 @@ function useUnifiedCourseNotes(patientId: string | undefined): UnifiedCourseNote
     });
 
     setNotes(result);
-  }, [patientId]);
+  }, [patientId, refreshKey]);
 
   return notes;
 }
@@ -600,7 +605,11 @@ export default function CourseRecordPage() {
     }
   }, []);
 
-  const notes = useUnifiedCourseNotes(patient?.id);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState('');
+  const [editingContent, setEditingContent] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const notes = useUnifiedCourseNotes(patient?.id, refreshKey);
 
   const hName = hospitalName || HOSPITAL_NAME_DEFAULT;
   const hEn = hospitalEnName || HOSPITAL_EN_DEFAULT;
@@ -733,6 +742,15 @@ export default function CourseRecordPage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
+          {notes.length > 0 && (
+            <Button variant="outline" onClick={() => {
+              setEditingNoteId(notes[0].id);
+              setEditingContent(notes[0].content || '');
+              setEditOpen(true);
+            }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑病程
+            </Button>
+          )}
         </div>
       </div>
 
@@ -751,6 +769,92 @@ export default function CourseRecordPage() {
           dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
       </div>
+
+      {/* 编辑病程记录对话框 */}
+      <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>编辑病程记录</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 flex-1 overflow-y-auto">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">选择病程记录</Label>
+              <Select
+                value={editingNoteId}
+                onValueChange={(v) => {
+                  setEditingNoteId(v);
+                  const note = notes.find((n) => n.id === v);
+                  if (note) setEditingContent(note.content || '');
+                }}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {notes.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {n.typeLabel} - {n.datetime}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">内容</Label>
+              <Textarea
+                value={editingContent}
+                onChange={(e) => setEditingContent(e.target.value)}
+                rows={16}
+                className="font-mono text-sm leading-relaxed"
+                placeholder="请输入病程记录内容..."
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => {
+                if (!patient?.id || !editingNoteId) return;
+                const note = notes.find((n) => n.id === editingNoteId);
+                if (!note) return;
+
+                try {
+                  // 根据类型写入对应的 localStorage
+                  if (note.type === 'first-course') {
+                    const key = `emr_first_course_${patient.id}`;
+                    const raw = localStorage.getItem(key);
+                    const list: any[] = raw ? JSON.parse(raw) : [];
+                    const idx = list.findIndex((n) => n.id === editingNoteId);
+                    if (idx >= 0) {
+                      list[idx].content = editingContent;
+                      localStorage.setItem(key, JSON.stringify(list));
+                    }
+                  } else if (note.type === 'daily' || note.type === 'director-rounds' || note.type === 'attending-rounds') {
+                    const key = `emr_daily_course_${patient.id}`;
+                    const raw = localStorage.getItem(key);
+                    const list: any[] = raw ? JSON.parse(raw) : [];
+                    const idx = list.findIndex((n) => n.id === editingNoteId);
+                    if (idx >= 0) {
+                      list[idx].content = editingContent;
+                      localStorage.setItem(key, JSON.stringify(list));
+                    }
+                  }
+                  toast.success('病程记录已保存');
+                  setEditOpen(false);
+                  setRefreshKey((k) => k + 1);
+                } catch {
+                  toast.error('保存失败');
+                }
+              }}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

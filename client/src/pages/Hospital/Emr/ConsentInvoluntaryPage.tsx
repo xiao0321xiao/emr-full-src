@@ -42,6 +42,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,

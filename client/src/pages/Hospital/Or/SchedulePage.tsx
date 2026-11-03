@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { INITIAL_ROOMS, normalizeRooms, type OperationRoom } from './constants';
 import {
   CalendarDays,
   Plus,
@@ -18,8 +17,6 @@ import {
   ANESTHESIA_TYPES,
   INCISION_GRADES,
   HEALING_GRADES,
-} from '@client/src/data/surgery-library';
-import {
 } from '@client/src/data/surgery-library';
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -49,11 +46,27 @@ import { AnesthesiologistSelect } from '@client/src/components/selectors/Anesthe
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const TIME_SLOTS = [
   '08:00', '09:00', '10:00', '11:00', '12:00',
   '13:00', '14:00', '15:00', '16:00', '17:00',
+];
+
+interface OperatingRoomOption {
+  id: string;
+  name: string;
+}
+
+const OPERATING_ROOMS: OperatingRoomOption[] = [
+  { id: '第一手术室', name: '第一手术室' },
+  { id: '第二手术室', name: '第二手术室' },
+  { id: '第三手术室', name: '第三手术室' },
+  { id: '第四手术室', name: '第四手术室' },
+  { id: '第五手术室', name: '第五手术室' },
+  { id: '急诊手术室', name: '急诊手术室' },
+  { id: '门诊手术室', name: '门诊手术室' },
 ];
 
 const formatDate = (date: Date | undefined): string => {
@@ -92,10 +105,9 @@ interface Surgery {
 }
 
 export default function SchedulePage() {
-  const [rawRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
   const ROOMS = useMemo(
-    () => normalizeRooms(rawRooms).map((r) => r.code).filter(Boolean),
-    [rawRooms]
+    () => OPERATING_ROOMS.map((r) => r.name),
+    []
   );
   const [rawSurgeries, setRawSurgeries] = useLocalStorage<(Surgery & { surgery?: string })[]>('or_surgeries', []);
   const surgeries: Surgery[] = rawSurgeries.map((s) => ({
@@ -148,6 +160,7 @@ export default function SchedulePage() {
             surgeon: String(r.doctor ?? ''),
             type: String(r.dept ?? ''),
             anesthesiaType: String(r.anesthesiaType ?? ''),
+            anesthesiologistName: String(r.anesthesiologistName ?? ''),
             surgeryDate: String(r.date ?? ''),
             status: '已申请',
             requestId: rid,
@@ -178,8 +191,9 @@ export default function SchedulePage() {
     surgeon: '',
     assistant: '',
     anesthesiaType: '全身麻醉（气管插管全麻）',
+    anesthesiologistName: '',
     duration: '2',
-    room: 'OR-01',
+    room: '第一手术室',
     appointmentTime: '08:00',
     diagnosis: '',
     postopDiagnosis: '',
@@ -240,8 +254,9 @@ export default function SchedulePage() {
       surgeon: '',
       assistant: '',
       anesthesiaType: '全身麻醉（气管插管全麻）',
+      anesthesiologistName: '',
       duration: '2',
-      room: 'OR-01',
+      room: '第一手术室',
       appointmentTime: '08:00',
       diagnosis: '',
       postopDiagnosis: '',
@@ -274,6 +289,7 @@ export default function SchedulePage() {
       surgeon: formData.surgeon,
        type: formData.surgeryType,
        anesthesiaType: formData.anesthesiaType,
+       anesthesiologistName: formData.anesthesiologistName,
        surgeryDate: formData.surgeryDate,
        status: '已排班',
      };
@@ -501,17 +517,29 @@ export default function SchedulePage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">手术间</Label>
-                <Select value={formData.room} onValueChange={(v) => setFormData({ ...formData, room: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ROOMS.map((r) => (
-                      <SelectItem key={r} value={r}>{r}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs">手术室</Label>
+                <SearchableSelect<OperatingRoomOption>
+                  items={OPERATING_ROOMS}
+                  value={formData.room}
+                  onChange={(item) => {
+                    const room = Array.isArray(item) ? item[0] : item;
+                    setFormData({ ...formData, room: room.name });
+                  }}
+                  searchKeys={['name']}
+                  labelKey="name"
+                  valueKey="id"
+                  placeholder="请选择手术室"
+                  allowCreate={false}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">麻醉医师</Label>
+                <AnesthesiologistSelect
+                  value={formData.anesthesiologistName}
+                  onChange={(a) => setFormData({ ...formData, anesthesiologistName: a.name })}
+                  placeholder="请选择麻醉医师"
+                  allowCreate
+                />
               </div>
             </div>
 

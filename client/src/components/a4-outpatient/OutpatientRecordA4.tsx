@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useEffect, useState } from 'react';
+import { type ReactNode } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
@@ -120,42 +120,6 @@ export function OutpatientRecordA4({
   mode = 'screen',
   className = '',
 }: OutpatientRecordA4Props): ReactNode {
-  const cnNameRef = useRef<HTMLDivElement>(null);
-  const [cnWidth, setCnWidth] = useState<number>(0);
-  const [enScale, setEnScale] = useState<number>(1);
-
-  // 测量中文名实际宽度，用于英文名等宽对齐
-  useEffect(() => {
-    if (!cnNameRef.current || !hospital.enName) return;
-    const cnW = cnNameRef.current.getBoundingClientRect().width;
-    if (cnW <= 0) return;
-    setCnWidth(cnW);
-    // 英文名原始宽度（用一个隐藏的测量元素？这里近似用字符数估算）
-    // 更精确的做法：英文名容器宽度=中文名宽度，内部英文用 scaleX 拉伸
-    // 我们先设容器宽度=cnW，内部英文默认不缩放（scaleX=1），
-    // 但英文名容器本身就是宽的，所以英文会被拉长撑满
-    // 这里用一个简化方案：容器宽度 = 中文名宽度，英文名用 text-align-last: justify 撑满
-    // 但 justify 对单行英文效果不好，改用 transform scaleX
-    // 需要先测量英文原始宽度 — 用一个离屏测量
-    const measureSpan = document.createElement('span');
-    measureSpan.style.cssText = `
-      position: absolute;
-      visibility: hidden;
-      white-space: nowrap;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 8.5pt;
-      letter-spacing: 1px;
-      pointer-events: none;
-    `;
-    measureSpan.textContent = hospital.enName;
-    document.body.appendChild(measureSpan);
-    const enW = measureSpan.getBoundingClientRect().width;
-    document.body.removeChild(measureSpan);
-    if (enW > 0) {
-      setEnScale(cnW / enW);
-    }
-  }, [hospital.name, hospital.enName, mode]);
-
   const containerClass =
     'a4-record-print ' +
     (mode === 'export' ? 'export-mode ' : '') +
@@ -175,34 +139,18 @@ export function OutpatientRecordA4({
               />
             )}
             <div className="hospital-names">
-              <div ref={cnNameRef} className="hospital-name-cn">{hospital.name}</div>
+              <div className="hospital-name-cn">{hospital.name}</div>
               {hospital.enName && (
-                <div
-                  className="hospital-name-en"
-                  style={{
-                    width: cnWidth > 0 ? `${cnWidth}px` : 'auto',
-                  }}
-                >
-                  <span
-                    className="hospital-name-en-inner"
-                    style={{
-                      display: 'inline-block',
-                      transform: cnWidth > 0 ? `scaleX(${enScale})` : 'none',
-                      transformOrigin: 'center center',
-                      width: '100%',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {hospital.enName}
-                  </span>
+                <div className="hospital-name-en">
+                  {hospital.enName}
                 </div>
               )}
             </div>
           </div>
-          <div className="record-title-block">
-            <div className="record-title-cn">门 诊 病 历</div>
-            <div className="record-title-en">OUTPATIENT MEDICAL RECORD</div>
-          </div>
+        </div>
+        <div className="record-title-block">
+          <div className="record-title-cn">门 诊 病 历</div>
+          <div className="record-title-en">OUTPATIENT MEDICAL RECORD</div>
         </div>
         <div className="header-divider" />
 

@@ -17,15 +17,16 @@ import {
   Plus,
   Save,
   FileCheck,
+  Edit3,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
-import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
   TableHeader,
@@ -75,6 +76,8 @@ export default function InpatientEmrPage() {
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [operationSigned, setOperationSigned] = useState(false);
   const [dischargeSigned, setDischargeSigned] = useState(false);
+  const [isAdmissionEditing, setIsAdmissionEditing] = useState(false);
+  const [admissionNote, setAdmissionNote] = useState(MOCK_ADMISSION_NOTE);
   const navigate = useNavigate();
 
   const handleSign = async (key: 'admission' | 'operation' | 'discharge', label: string) => {
@@ -159,7 +162,17 @@ export default function InpatientEmrPage() {
             {filteredPatients.map((patient) => (
               <div
                 key={patient.id}
-                onClick={() => setSelectedId(patient.id)}
+                onClick={() => {
+                  setSelectedId(patient.id);
+                  // 从 localStorage 加载入院记录
+                  try {
+                    const saved = localStorage.getItem(`emr_admission_note_${patient.id}`);
+                    setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+                  } catch {
+                    setAdmissionNote(MOCK_ADMISSION_NOTE);
+                  }
+                  setIsAdmissionEditing(false);
+                }}
                 className={`p-3 cursor-pointer transition-colors ${
                   selectedId === patient.id
                     ? 'bg-blue-50 border-l-2 border-blue-500'
@@ -278,9 +291,66 @@ export default function InpatientEmrPage() {
                 <div className="max-w-4xl mx-auto">
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
                     <h2 className="text-lg font-bold text-center text-slate-800 mb-4">入 院 记 录</h2>
-                    <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                      {MOCK_ADMISSION_NOTE}
-                    </pre>
+                    <div className="flex justify-end mb-3">
+                      {isAdmissionEditing ? (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setIsAdmissionEditing(false);
+                              try {
+                                const saved = localStorage.getItem(`emr_admission_note_${selectedPatient.id}`);
+                                setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+                              } catch {
+                                setAdmissionNote(MOCK_ADMISSION_NOTE);
+                              }
+                            }}
+                          >
+                            取消
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+                            onClick={() => {
+                              try {
+                                localStorage.setItem(
+                                  `emr_admission_note_${selectedPatient.id}`,
+                                  admissionNote,
+                                );
+                                toast.success('入院记录已保存');
+                                setIsAdmissionEditing(false);
+                              } catch {
+                                toast.error('保存失败');
+                              }
+                            }}
+                          >
+                            <Save className="w-3.5 h-3.5 mr-1" /> 保存
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setIsAdmissionEditing(true)}
+                        >
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                        </Button>
+                      )}
+                    </div>
+                    {isAdmissionEditing ? (
+                      <Textarea
+                        value={admissionNote}
+                        onChange={(e) => setAdmissionNote(e.target.value)}
+                        rows={24}
+                        className="text-sm leading-relaxed font-sans whitespace-pre-wrap"
+                        placeholder="请输入入院记录内容..."
+                      />
+                    ) : (
+                      <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans min-h-[200px]">
+                        {admissionNote || '暂无入院记录'}
+                      </pre>
+                    )}
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
                       <div className="text-right">

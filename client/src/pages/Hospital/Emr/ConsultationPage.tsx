@@ -16,6 +16,7 @@ import {
   Printer,
   Image as ImageIcon,
   FileText,
+  Edit3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -57,6 +58,7 @@ import { Label } from '@client/src/components/ui/label';
 import {
   listConsultations,
   createConsultation,
+  updateConsultation,
   submitConsultation,
   replyConsultation,
   cancelConsultation,
@@ -97,6 +99,7 @@ export default function ConsultationPage() {
   const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
@@ -233,7 +236,7 @@ export default function ConsultationPage() {
       patientAge: '',
       fromDepartment: '',
       toDepartment: '',
-      consultationType: 'general',
+      consultationType: 'general' as HisConsultationType,
       diagnosis: '',
       consultationReason: '',
       requestingDoctor: '',
@@ -247,6 +250,73 @@ export default function ConsultationPage() {
     setRequestingDoctorId('');
     setSelectedPatientId('');
   };
+
+  // ===== 编辑相关 =====
+  const openEdit = (record: HisConsultation) => {
+    setSelectedRecord(record);
+    setForm({
+      patientName: record.patientName,
+      patientGender: record.patientGender || 'male',
+      patientAge: record.patientAge || '',
+      fromDepartment: record.fromDepartment || '',
+      toDepartment: record.toDepartment || '',
+      consultationType: record.consultationType || 'general',
+      diagnosis: record.diagnosis || '',
+      consultationReason: record.consultationReason || '',
+      requestingDoctor: record.requestingDoctor || '',
+      requestingDoctorTitle: '',
+      consultationDate: record.consultationDate || '',
+      consultationTime: record.consultationTime || '',
+      consultationPlace: record.consultationPlace || '',
+    });
+    setSelectedPatientId('');
+    setRequestingDoctorId('');
+    const matchedFrom = record.fromDepartment
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === record.fromDepartment ||
+            d.name.includes(record.fromDepartment) ||
+            record.fromDepartment.includes(d.name),
+        )
+      : null;
+    setFromDeptId(matchedFrom?.id || '');
+    const matchedTo = record.toDepartment
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === record.toDepartment ||
+            d.name.includes(record.toDepartment) ||
+            record.toDepartment.includes(d.name),
+        )
+      : null;
+    setToDeptId(matchedTo?.id || '');
+    setEditOpen(true);
+  };
+
+  const editMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      return updateConsultation(selectedRecord.id, {
+        consultationType: form.consultationType,
+        toDepartment: form.toDepartment,
+        diagnosis: form.diagnosis,
+        consultationReason: form.consultationReason,
+        consultationDate: form.consultationDate,
+        consultationTime: form.consultationTime,
+        consultationPlace: form.consultationPlace,
+      });
+    },
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('会诊申请更新成功');
+      setEditOpen(false);
+      resetForm();
+    },
+    onError: (err) => {
+      logger.error('更新会诊申请失败', err);
+      toast.error('更新失败');
+    },
+  });
 
   // 患者选择联动：自动回填性别/年龄/科室
   const handlePatientChange = (patient: Patient) => {
@@ -729,6 +799,16 @@ export default function ConsultationPage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          className="h-7 text-xs text-[#2b6cb0]"
+                          onClick={() => openEdit(item)}
+                        >
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                        </Button>
+                      )}
+                      {item.status === 'draft' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
                           className="h-7 text-xs"
                           onClick={() => handleAction('submit', item)}
                         >
@@ -931,6 +1011,117 @@ export default function ConsultationPage() {
               disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
             >
               {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑申请对话框 */}
+      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>编辑会诊申请</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
+              <Input
+                value={form.patientName}
+                onChange={(e) => setForm({ ...form, patientName: e.target.value })}
+                className="h-9"
+                readOnly
+              />
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+              <div className="text-sm font-medium text-slate-700 mb-3">会诊信息</div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">会诊类型</Label>
+                  <Select
+                    value={form.consultationType}
+                    onValueChange={(v) =>
+                      setForm({ ...form, consultationType: v as HisConsultationType })
+                    }
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CONSULTATION_TYPES.map((t) => (
+                        <SelectItem key={t.value} value={t.value}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">被邀科室</Label>
+                  <DepartmentSelect
+                    value={toDeptId}
+                    onChange={handleToDeptChange}
+                    placeholder="请选择被邀科室"
+                  />
+                </div>
+              </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">诊断</Label>
+                <Input
+                  value={form.diagnosis}
+                  onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
+                  className="h-9"
+                  placeholder="请输入诊断"
+                />
+              </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">会诊理由</Label>
+                <Textarea
+                  value={form.consultationReason}
+                  onChange={(e) => setForm({ ...form, consultationReason: e.target.value })}
+                  rows={4}
+                  placeholder="请描述会诊理由和目的"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">会诊日期</Label>
+                  <Input
+                    type="date"
+                    value={form.consultationDate}
+                    onChange={(e) => setForm({ ...form, consultationDate: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">会诊时间</Label>
+                  <Input
+                    type="time"
+                    value={form.consultationTime}
+                    onChange={(e) => setForm({ ...form, consultationTime: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">会诊地点</Label>
+                  <Input
+                    value={form.consultationPlace}
+                    onChange={(e) => setForm({ ...form, consultationPlace: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
+            >
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
           </DialogFooter>
         </DialogContent>

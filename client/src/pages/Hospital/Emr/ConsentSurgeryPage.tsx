@@ -18,6 +18,8 @@ import {
   CheckCircle,
   Image as ImageIcon,
   FileText,
+  Edit3,
+  Eye,
   X,
   Plus,
 } from 'lucide-react';
@@ -57,6 +59,7 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import SearchableSelect from '@client/src/components/SearchableSelect';
+import SurgeryPicker from '@client/src/components/SurgeryPicker';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
@@ -160,6 +163,7 @@ export default function ConsentSurgeryPage() {
   const [department, setDepartment] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
+  const [isEditing, setIsEditing] = useState(true);
 
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
@@ -810,8 +814,11 @@ export default function ConsentSurgeryPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
+          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+            {isEditing ? (<><Eye className="w-4 h-4 mr-1" /> 预览</>) : (<><Edit3 className="w-4 h-4 mr-1" /> 编辑</>)}
+          </Button>
           <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />
+             <Save className="w-4 h-4 mr-1" />
             保存
           </Button>
           <Button variant="default" onClick={handleSubmit}>
@@ -866,6 +873,7 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
 
+        {isEditing && (
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="bg-white p-8">
@@ -1303,6 +1311,7 @@ export default function ConsentSurgeryPage() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
       <SurgeryPicker
         open={surgeryPickerOpen}
@@ -1728,7 +1737,7 @@ export default function ConsentSurgeryPage() {
         </div>
       </div>
 
-      {/* 正式文书预览 iframe */}
+      {!isEditing && (
       <Card className="print:hidden">
         <CardContent className="p-4">
           <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
@@ -1790,6 +1799,7 @@ export default function ConsentSurgeryPage() {
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

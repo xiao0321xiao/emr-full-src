@@ -16,6 +16,7 @@ import {
   Printer,
   Image as ImageIcon,
   FileText,
+  Edit3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -54,6 +55,7 @@ import { Label } from '@client/src/components/ui/label';
 import {
   listBloodRequests,
   createBloodRequest,
+  updateBloodRequest,
   submitBloodRequest,
   auditBloodRequest,
   issueBloodRequest,
@@ -104,6 +106,7 @@ export default function BloodRequestPage() {
   const [activeTab, setActiveTab] = useState<BloodTab>('mine');
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisBloodRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
@@ -339,7 +342,7 @@ export default function BloodRequestPage() {
       inpatientNo: '',
       bloodType: 'A',
       rhType: 'RhD阳性',
-      bloodComponent: 'rbc',
+      bloodComponent: 'rbc' as HisBloodComponentType,
       quantity: 2,
       unit: '单位(U)',
       indication: '',
@@ -352,6 +355,68 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
     setRequestingDoctorId('');
   };
+
+  // ===== 编辑相关 =====
+  const openEdit = (record: HisBloodRequest) => {
+    setSelectedRecord(record);
+    setForm({
+      patientName: record.patientName,
+      patientGender: record.patientGender || 'male',
+      patientAge: record.patientAge || '',
+      department: record.department || '',
+      ward: record.ward || '',
+      bedNo: record.bedNo || '',
+      inpatientNo: (record as Record<string, unknown>).inpatientNo as string || '',
+      bloodType: record.bloodType || 'A',
+      rhType: record.rhType || 'RhD阳性',
+      bloodComponent: record.bloodComponent || 'rbc',
+      quantity: record.quantity || 2,
+      unit: record.unit || '单位(U)',
+      indication: record.indication || '',
+      hemoglobin: record.hemoglobin || '',
+      requestingDoctor: record.requestingDoctor || '',
+      requestingDoctorTitle: '',
+    });
+    setSelectedPatientId('');
+    setRequestingDoctorId('');
+    const matchedDept = record.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === record.department ||
+            d.name.includes(record.department) ||
+            record.department.includes(d.name),
+        )
+      : null;
+    setSelectedDeptId(matchedDept?.id || '');
+    setSelectedBedId('');
+    setEditOpen(true);
+  };
+
+  const editMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      return updateBloodRequest(selectedRecord.id, {
+        bloodComponent: form.bloodComponent,
+        quantity: form.quantity,
+        unit: form.unit,
+        indication: form.indication,
+        hemoglobin: form.hemoglobin,
+        bloodType: form.bloodType,
+        rhType: form.rhType,
+      });
+    },
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['blood-requests'] });
+      toast.success('输血申请更新成功');
+      setEditOpen(false);
+      resetForm();
+    },
+    onError: (err) => {
+      logger.error('更新输血申请失败', err);
+      toast.error('更新失败');
+    },
+  });
 
   const openDetail = (record: HisBloodRequest) => {
     setSelectedRecord(record);
@@ -804,6 +869,16 @@ export default function BloodRequestPage() {
                           执行输血
                         </Button>
                       )}
+                      {item.status === 'draft' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs text-[#2b6cb0]"
+                          onClick={() => openEdit(item)}
+                        >
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                        </Button>
+                      )}
                       {item.status !== 'transfused' && item.status !== 'cancelled' && item.status !== 'rejected' && (
                         <Button
                           size="sm"
@@ -1026,6 +1101,145 @@ export default function BloodRequestPage() {
               disabled={createMutation.isPending || !form.patientName}
             >
               {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑申请对话框 */}
+      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>编辑输血申请</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
+              <Input
+                value={form.patientName}
+                onChange={(e) => setForm({ ...form, patientName: e.target.value })}
+                className="h-9"
+                readOnly
+              />
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+              <div className="text-sm font-medium text-slate-700 mb-3">血液信息</div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">ABO血型</Label>
+                  <Select
+                    value={form.bloodType}
+                    onValueChange={(v) => setForm({ ...form, bloodType: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {BLOOD_TYPES.map((b) => (
+                        <SelectItem key={b} value={b}>
+                          {b}型
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">Rh血型</Label>
+                  <Select
+                    value={form.rhType}
+                    onValueChange={(v) => setForm({ ...form, rhType: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {RH_TYPES.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">血液成分</Label>
+                  <Select
+                    value={form.bloodComponent}
+                    onValueChange={(v) =>
+                      setForm({ ...form, bloodComponent: v as HisBloodComponentType })
+                    }
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {BLOOD_COMPONENTS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">数量</Label>
+                  <Input
+                    type="number"
+                    value={form.quantity}
+                    onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">单位</Label>
+                  <Input
+                    value={form.unit}
+                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">血红蛋白 (g/L)</Label>
+                  <Input
+                    value={form.hemoglobin}
+                    onChange={(e) => setForm({ ...form, hemoglobin: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">申请医生</Label>
+                  <Input
+                    value={form.requestingDoctor}
+                    onChange={(e) => setForm({ ...form, requestingDoctor: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">输血指征 / 输血原因</Label>
+                <Textarea
+                  value={form.indication}
+                  onChange={(e) => setForm({ ...form, indication: e.target.value })}
+                  rows={4}
+                  placeholder="请描述输血指征和原因"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName}
+            >
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
           </DialogFooter>
         </DialogContent>

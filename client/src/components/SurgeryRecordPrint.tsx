@@ -105,16 +105,38 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               flexShrink: 0,
             }}
           />
-          <div>
+          <div style={{ textAlign: 'left' }}>
             <div style={{
               fontSize: 22,
               fontWeight: 'bold',
               letterSpacing: 4,
               marginBottom: 4,
-            }}>奶龙国第一人民医院 手术记录</div>
-            <div style={{ fontSize: 12, color: '#666' }}>SURGICAL RECORD</div>
+              whiteSpace: 'nowrap',
+            }}>奶龙国第一人民医院</div>
+            <div style={{
+              fontSize: 11,
+              color: '#666',
+              letterSpacing: '0.22em',
+              whiteSpace: 'nowrap',
+              fontFamily: 'Georgia, "Times New Roman", serif',
+            }}>NAILONG FIRST PEOPLE'S HOSPITAL</div>
           </div>
         </div>
+        <div style={{
+          fontSize: 18,
+          fontWeight: 'bold',
+          letterSpacing: '0.4em',
+          paddingLeft: '0.4em',
+          marginTop: 6,
+          whiteSpace: 'nowrap',
+        }}>手 术 记 录</div>
+        <div style={{
+          fontSize: 11,
+          color: '#666',
+          letterSpacing: 3,
+          marginTop: 2,
+          fontFamily: 'Georgia, "Times New Roman", serif',
+        }}>SURGICAL RECORD</div>
       </div>
 
       {/* 基本信息网格 */}
