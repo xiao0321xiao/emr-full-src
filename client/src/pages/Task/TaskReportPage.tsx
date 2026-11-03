@@ -11,13 +11,16 @@ import {
   Printer,
   Download,
   AlertTriangle,
+  Eye,
+  X,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { getAssessment, getPublicTask, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
-import { exportTaskReportImage, generateReportNo } from '@client/src/utils/reportExport';
+import { generateReportNo } from '@client/src/utils/reportExport';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import type {
@@ -189,315 +192,351 @@ const TaskReportPage: React.FC = () => {
     return getLevelSeverityRank(curr.resultLevel) > getLevelSeverityRank(prev.resultLevel) ? curr : prev;
   }, null);
 
+  const escapeHtml = (str: string | number | undefined | null): string => {
+    if (str === undefined || str === null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  const buildPrintHtml = (): string => {
+    const sigUrl = getSignatureByName(profile.name || '乐可', 'doctor');
+
+    const scaleCardsHtml = records.map((record, index) => {
+      const scale = scales[record.scaleKey] as ScaleConfig | undefined;
+      const levelColor = getLevelColor(record.resultLevel);
+      const scaleName = scale?.name || record.scaleName;
+      const totalScore = record.totalScore ?? 0;
+      const maxScore = scale?.scoreRule?.maxScore
+        ?? (scale?.questions?.length ?? 0) * Math.max((typeof scale?.optionType === 'number' ? scale.optionType : 2) - 1, 1);
+
+      const factorScores = record.factorScores || {};
+      const factorEntries = scale?.factors
+        ? Object.entries(scale.factors).filter(([, f]: [string, { index?: number[]; desc?: string }]) =>
+            Array.isArray(f.index) && f.index.length > 0
+          )
+        : [];
+      const computedFactorNames = Object.keys(factorScores).filter(
+        (k: string) => (factorScores[k] ?? 0) !== 0,
+      );
+      const hasFactors = factorEntries.length >= 2 || computedFactorNames.length >= 2;
+      const displayFactorEntries: Array<[string, { index?: number[]; desc?: string; norm?: number } | null]> = [];
+      const seen = new Set<string>();
+      for (const [name, f] of factorEntries) {
+        displayFactorEntries.push([name, f as { index?: number[]; desc?: string; norm?: number }]);
+        seen.add(name);
+      }
+      for (const name of computedFactorNames) {
+        if (!seen.has(name)) {
+          displayFactorEntries.push([name, scale?.factors?.[name] ?? null]);
+          seen.add(name);
+        }
+      }
+
+      const factorRowsHtml = hasFactors
+        ? displayFactorEntries.slice(0, 8).map(([name, f]) => {
+            const score = factorScores[name] ?? 0;
+            let sevLevel = '';
+            let sevColor = '#28a745';
+            const itemCount = (f as { index?: number[] })?.index?.length ?? 1;
+            const opt = typeof scale?.optionType === 'number' ? scale.optionType : 4;
+            const perItemMax = Math.max(opt - 1, 1);
+            const maxScore_ = itemCount * perItemMax;
+            const ratio = maxScore_ > 0 ? score / maxScore_ : 0;
+            if (ratio >= 0.67) { sevLevel = '重度'; sevColor = '#dc3545'; }
+            else if (ratio >= 0.34) { sevLevel = '中度'; sevColor = '#fd7e14'; }
+            else if (ratio >= 0.17) { sevLevel = '轻度'; sevColor = '#ffc107'; }
+            else { sevLevel = '无/轻微'; }
+            const scoreDisplay = Number.isInteger(score) ? score : score.toFixed(2);
+            const desc = (f as { desc?: string })?.desc?.slice(0, 30) || '-';
+            return `
+              <tr>
+                <td class="rpt-td">${escapeHtml(name)}</td>
+                <td class="rpt-td rpt-num">${scoreDisplay}</td>
+                <td class="rpt-td rpt-num" style="color:${sevColor};font-weight:600;">${escapeHtml(sevLevel)}</td>
+                <td class="rpt-td rpt-desc">${escapeHtml(desc)}</td>
+              </tr>`;
+          }).join('')
+        : '';
+
+      return `
+        <div class="rpt-card">
+          <div class="rpt-card-header">
+            <span class="rpt-card-index">${index + 1}</span>
+            <span class="rpt-card-name">${escapeHtml(scaleName)}</span>
+            <span class="rpt-card-level" style="background-color:${levelColor};">${escapeHtml(record.resultLevel)}</span>
+          </div>
+          <div class="rpt-card-body">
+            <table class="rpt-table" style="margin-bottom:8px;">
+              <thead>
+                <tr>
+                  <th class="rpt-th">总分</th>
+                  <th class="rpt-th">得分范围</th>
+                  <th class="rpt-th">临床判断</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="rpt-td rpt-num" style="font-size:20px;font-weight:700;color:${levelColor};">${totalScore}</td>
+                  <td class="rpt-td rpt-num" style="color:#555;">0 - ${maxScore}</td>
+                  <td class="rpt-td rpt-num" style="font-weight:600;color:${levelColor};">${escapeHtml(record.resultLevel)}</td>
+                </tr>
+              </tbody>
+            </table>
+            ${hasFactors ? `
+              <div class="rpt-factor-title">各维度得分</div>
+              <table class="rpt-table" style="margin-bottom:6px;">
+                <thead>
+                  <tr>
+                    <th class="rpt-th" style="width:28%;">维度/因子</th>
+                    <th class="rpt-th" style="width:20%;">得分</th>
+                    <th class="rpt-th" style="width:18%;">程度</th>
+                    <th class="rpt-th">简要说明</th>
+                  </tr>
+                </thead>
+                <tbody>${factorRowsHtml}</tbody>
+              </table>` : ''}
+            ${record.resultDiagnosis ? `
+              <div class="rpt-diagnosis-line"><span class="rpt-label">结论：</span>${escapeHtml(record.resultDiagnosis)}</div>` : ''}
+            <div class="rpt-finish-time">完成时间：${escapeHtml(formatDateTime(record.createdAt))}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const mostSevereLevelColor = mostSevere ? getLevelColor(mostSevere.resultLevel) : '#3182ce';
+    const suggestion = mostSevere?.resultSuggestion || records[0]?.resultSuggestion || '本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。';
+    const totalScales = task?.scaleKeys?.length ?? 0;
+    const completionRate = totalScales > 0
+      ? `${records.length}/${totalScales}`
+      : '-';
+    const displayName = userName || (records[0]?.isAnonymous ? '匿名' : '-');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>心理测评综合报告</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;
+    font-size: 14px; line-height: 1.7; color: #1a202c; margin: 0; padding: 0;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .rpt-page { width: 100%; min-height: 1123px; padding: 30px 40px; background: #fff; }
+  .rpt-header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding-bottom: 12px; margin-bottom: 24px; border-bottom: 2px solid #2b6cb0;
+  }
+  .rpt-header-title { font-size: 22px; font-weight: 700; color: #2b6cb0; letter-spacing: 1px; }
+  .rpt-header-meta { text-align: right; font-size: 13px; color: #4a5568; line-height: 1.8; }
+  .rpt-title {
+    text-align: center; font-size: 24px; font-weight: 700; color: #1a202c;
+    margin: 10px 0 24px 0; letter-spacing: 4px;
+  }
+  .rpt-section { margin-bottom: 18px; }
+  .rpt-section-title {
+    font-size: 15px; font-weight: 700; color: #2b6cb0;
+    margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #2b6cb0;
+  }
+  .rpt-info-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0;
+    border: 1px solid #cbd5e0; border-bottom: none; font-size: 13px;
+  }
+  .rpt-info-item { display: flex; border-bottom: 1px solid #cbd5e0; }
+  .rpt-info-label {
+    width: 80px; padding: 6px 10px; background: #f7fafc;
+    font-weight: 600; color: #4a5568; text-align: center;
+    border-right: 1px solid #cbd5e0;
+  }
+  .rpt-info-value {
+    flex: 1; padding: 6px 10px; text-align: center; color: #1a202c;
+    border-right: 1px solid #cbd5e0;
+  }
+  .rpt-info-item:nth-child(3n) .rpt-info-label,
+  .rpt-info-item:nth-child(3n) .rpt-info-value { border-right: none; }
+  .rpt-card {
+    border: 1px solid #a0aec0; margin-bottom: 14px; border-radius: 4px; overflow: hidden;
+  }
+  .rpt-card-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; background: #eef3f9;
+    border-bottom: 1px solid #a0aec0;
+    font-size: 14px; font-weight: 700;
+  }
+  .rpt-card-index {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #3182ce; color: #fff; font-size: 12px;
+    flex-shrink: 0;
+  }
+  .rpt-card-name { flex: 1; min-width: 0; line-height: 1.4; }
+  .rpt-card-level {
+    flex-shrink: 0; padding: 3px 12px; border-radius: 14px;
+    color: #fff; font-size: 12px; font-weight: 600;
+    line-height: 1.6; text-align: center;
+  }
+  .rpt-card-body { padding: 10px 12px; font-size: 13px; }
+  .rpt-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+  .rpt-th {
+    border: 1px solid #a0aec0; padding: 5px 8px; background: #edf2f7;
+    font-weight: 600; text-align: center; color: #2d3748; vertical-align: middle;
+  }
+  .rpt-td {
+    border: 1px solid #a0aec0; padding: 5px 8px; text-align: center; vertical-align: middle; color: #1a202c;
+  }
+  .rpt-num { font-weight: 500; }
+  .rpt-desc { text-align: left; font-size: 12px; color: #555; }
+  .rpt-factor-title { font-size: 13px; font-weight: 600; margin: 8px 0 4px; color: #2d3748; }
+  .rpt-diagnosis-line { font-size: 13px; color: #333; margin: 6px 0; line-height: 1.7; }
+  .rpt-label { font-weight: 600; display: inline-block; min-width: 52px; }
+  .rpt-finish-time { font-size: 12px; color: #888; margin: 4px 0 2px; text-align: right; }
+  .rpt-suggestion {
+    padding: 12px 16px; background: #f0fff4; border: 1px solid #c6f6d5;
+    border-radius: 4px; font-size: 13px; line-height: 1.8; color: #22543d;
+    text-indent: 2em;
+  }
+  .rpt-suggestion-note { color: #c53030; font-weight: 600; display: block; margin-top: 6px; text-indent: 0; }
+  .rpt-sign-block { margin-top: 40px; text-align: right; font-size: 14px; line-height: 2.4; }
+  .rpt-sign-line {
+    display: inline-flex; align-items: flex-end; gap: 6px;
+    border-bottom: 1px solid #4a5568; padding-bottom: 2px;
+    min-width: 280px; height: 48px;
+  }
+  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; }
+  .rpt-sign-img { height: 40px; width: auto; object-fit: contain; background: transparent; }
+  .rpt-date { margin-top: 8px; color: #4a5568; }
+  .rpt-footer {
+    margin-top: 20px; padding-top: 12px; border-top: 1px dashed #cbd5e0;
+    font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.6;
+  }
+</style></head><body>
+  <div class="rpt-page">
+    <div class="rpt-header">
+      <div class="rpt-header-title">心理测评报告</div>
+      <div class="rpt-header-meta">
+        <div>${escapeHtml(task?.name || '综合测评')}</div>
+        <div>测评日期：${escapeHtml(testDateTime)}</div>
+      </div>
+    </div>
+    <h1 class="rpt-title">任务完成报告</h1>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">基本信息</div>
+      <div class="rpt-info-grid">
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">姓名</div>
+          <div class="rpt-info-value">${escapeHtml(displayName)}</div>
+        </div>
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">性别</div>
+          <div class="rpt-info-value">${escapeHtml(gender || '-')}</div>
+        </div>
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">年龄</div>
+          <div class="rpt-info-value">${escapeHtml(age ? age + '岁' : '-')}</div>
+        </div>
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">任务名称</div>
+          <div class="rpt-info-value">${escapeHtml(task?.name || '-')}</div>
+        </div>
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">量表数量</div>
+          <div class="rpt-info-value">${records.length} 项</div>
+        </div>
+        <div class="rpt-info-item">
+          <div class="rpt-info-label">完成率</div>
+          <div class="rpt-info-value">${escapeHtml(completionRate)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">测评结果</div>
+      ${scaleCardsHtml}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">综合建议</div>
+      <div class="rpt-suggestion">
+        ${escapeHtml(suggestion)}
+        <span class="rpt-suggestion-note">注：本测评结果仅供心理评估参考，不能替代专业精神科诊断。如有需要请及时前往正规医院心理科/精神科就诊，或寻求专业心理咨询师的帮助。</span>
+      </div>
+    </div>
+
+    <div class="rpt-sign-block">
+      <div class="rpt-sign-line">
+        <span class="rpt-sign-label">主试人：</span>
+        <span style="flex:1;"></span>
+        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
+      </div>
+      <div class="rpt-date">报告日期：${escapeHtml(formatDateTime(new Date().toISOString()))}</div>
+    </div>
+
+    <div class="rpt-footer">
+      说明：本报告由心理测评系统自动生成，所有测评结果均基于受测者的自我报告。<br/>
+      测评结果仅供临床参考，不作为诊断依据。心理诊断应由专业精神科医生结合面谈和临床观察综合判断。
+    </div>
+  </div>
+</body></html>`;
+  };
+
   const handlePrint = useCallback(() => {
-    (window as any).__printEntered = true;
-    const PAGE_W_MM = 210;
-    const PAGE_H_MM = 297;
-    const HEADER_H_MM = 14;
-    const FOOTER_H_MM = 12;
-    const PADDING_TOP_MM = 16;
-    const PADDING_BOTTOM_MM = 14;
-    const PADDING_SIDE_MM = 16;
-    const CONTENT_W_MM = PAGE_W_MM - PADDING_SIDE_MM * 2;
-    // 可用内容高度：A4 257mm 内容区 - 页眉 - 页脚 - 上下 padding ≈ 200mm ≈ 756px
-    const USABLE_H_MM = 257 - HEADER_H_MM - FOOTER_H_MM - PADDING_TOP_MM - PADDING_BOTTOM_MM;
-
-    const body = document.querySelector<HTMLElement>('.task-report-body');
-    if (!body) {
-      window.print();
-      return;
-    }
-
-    const mmToPx = (mm: number): number => (mm * 96) / 25.4;
-    const usableH = mmToPx(USABLE_H_MM);
-
-    // 测量容器：视口外克隆源 DOM，用于读取真实高度
-    const measureHost = document.createElement('div');
-    measureHost.style.cssText = `
-      position: fixed; left: -30000px; top: 0;
-      width: ${PAGE_W_MM}mm; visibility: hidden; pointer-events: none;
-      font-family: "SimSun", "宋体", serif;
-      color: #1a1a1a; font-size: 12pt; line-height: 1.6;
-    `;
-
-    const source = body.cloneNode(true) as HTMLElement;
-    source.style.cssText = `
-      width: ${CONTENT_W_MM}mm; max-width: none;
-      padding: 0; margin: 0;
-      box-shadow: none; border: none; min-height: auto;
-      font-family: inherit;
-    `;
-    measureHost.appendChild(source);
-    document.body.appendChild(measureHost);
-
-    // 打印根容器
-    const printRoot = document.createElement('div');
-    printRoot.className = 'physical-print-root';
-    printRoot.style.cssText = `
-      position: fixed; left: -10000px; top: 0;
-      width: ${PAGE_W_MM}mm;
-      font-family: "SimSun", "宋体", serif;
-      color: #1a1a1a; font-size: 12pt; line-height: 1.6;
-    `;
-    document.body.appendChild(printRoot);
-
-    const pages: HTMLElement[] = [];
-    let currentContent: HTMLElement;
-
-    const makePage = (pageNo: number, totalPages: number): HTMLElement => {
-      const page = document.createElement('div');
-      page.className = 'print-page';
-      page.style.cssText = `
-        position: relative; width: ${PAGE_W_MM}mm;
-        min-height: ${PAGE_H_MM}mm; box-sizing: border-box;
-        padding: ${HEADER_H_MM + PADDING_TOP_MM}mm ${PADDING_SIDE_MM}mm ${FOOTER_H_MM + PADDING_BOTTOM_MM}mm;
-        page-break-after: always; break-after: page;
-        background: #fff; overflow: hidden;
-      `;
-      const header = document.createElement('div');
-      header.style.cssText = `
-        position: absolute; top: 6mm; left: 15mm; right: 15mm;
-        text-align: center; font-size: 10pt; color: #666;
-        border-bottom: 1px solid #ccc; padding-bottom: 3mm;
-      `;
-      header.textContent = '心理测评助手 · 综合报告';
-      page.appendChild(header);
-      const footer = document.createElement('div');
-      footer.style.cssText = `
-        position: absolute; bottom: 4mm; left: 15mm; right: 15mm;
-        text-align: center; font-size: 9pt; color: #666;
-      `;
-      footer.textContent = `第 ${pageNo} 页 / 共 ${totalPages} 页`;
-      footer.setAttribute('data-print-footer', '1');
-      page.appendChild(footer);
-      const content = document.createElement('div');
-      content.className = 'print-page-content';
-      content.style.cssText = 'width: 100%; min-height: 0;';
-      page.appendChild(content);
-      return page;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
     };
-
-    const newPage = (): HTMLElement => {
-      const page = makePage(pages.length + 1, 999);
-      pages.push(page);
-      printRoot.appendChild(page);
-      return page.querySelector('.print-page-content') as HTMLElement;
-    };
-
-    const overflowing = (): boolean => (currentContent.scrollHeight || 0) > usableH;
-
-    // 将一个克隆元素 append 到当前页，超出则回滚并新开页再放
-    const appendBlock = (el: HTMLElement, marginTop = 0): void => {
-      const clone = el.cloneNode(true) as HTMLElement;
-      if (marginTop > 0) clone.style.marginTop = `${marginTop}px`;
-      currentContent.appendChild(clone);
-      if (overflowing() && currentContent.children.length > 1) {
-        currentContent.removeChild(clone);
-        currentContent = newPage();
-        clone.style.marginTop = '0';
-        currentContent.appendChild(clone);
-      }
-    };
-
-    // 大表逐行拆：每加一行测高度，超了就换页（新页重印 thead）
-    const appendTableByRow = (table: HTMLTableElement, marginTop = 0): void => {
-      const origThead = table.querySelector('thead');
-      const origTbody = table.querySelector('tbody');
-      if (!origTbody) {
-        appendBlock(table, marginTop);
-        return;
-      }
-      const rows = Array.from(origTbody.children) as HTMLTableRowElement[];
-      if (rows.length === 0) {
-        appendBlock(table, marginTop);
-        return;
-      }
-
-      let curTbody: HTMLTableSectionElement;
-
-      const startTable = (mt: number): void => {
-        const t = table.cloneNode(false) as HTMLTableElement;
-        t.style.cssText = 'width:100%;table-layout:fixed;border-collapse:collapse;';
-        if (mt > 0) t.style.marginTop = `${mt}px`;
-        if (origThead) t.appendChild(origThead.cloneNode(true));
-        curTbody = document.createElement('tbody');
-        t.appendChild(curTbody);
-        currentContent.appendChild(t);
-      };
-
-      startTable(marginTop);
-
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i].cloneNode(true) as HTMLTableRowElement;
-        curTbody.appendChild(row);
-        // 超出且不是该表首行，则回滚并换到新页（新页至少有一行）
-        if (overflowing() && curTbody.children.length > 1) {
-          curTbody.removeChild(row);
-          currentContent = newPage();
-          startTable(0);
-          curTbody.appendChild(row);
-        }
-      }
-    };
-
-    // 拆分大卡片（SCL-90 等）：标题栏 + 小表/段落整块放，大表（>5行）逐行拆
-    const appendScaleCard = (card: HTMLElement, marginTop = 0): void => {
-      const headerEl = card.querySelector<HTMLElement>('.report-scale-header');
-      const bodyEl = card.querySelector<HTMLElement>(':scope > div:last-child');
-
-      // 卡片标题栏整块放
-      if (headerEl) appendBlock(headerEl, marginTop);
-
-      if (!bodyEl) return;
-
-      // 遍历 body 里的直接子元素，table 单独处理
-      for (let i = 0; i < bodyEl.children.length; i++) {
-        const child = bodyEl.children[i] as HTMLElement;
-        if (child.tagName === 'TABLE') {
-          const tbl = child as HTMLTableElement;
-          const rowCount = tbl.querySelector('tbody')?.children.length ?? 0;
-          if (rowCount > 5) {
-            // 大表：逐行拆
-            appendTableByRow(tbl, 8);
-          } else {
-            // 小表：整块放
-            appendBlock(tbl, 8);
-          }
-        } else {
-          // 普通段落/结论等：整块放
-          const h = child.offsetHeight || 0;
-          if (h > 0) appendBlock(child, 6);
-        }
-      }
-    };
-
-    try {
-      // 收集源 DOM 的顶层子元素
-      const topChildren: HTMLElement[] = [];
-      for (let i = 0; i < source.children.length; i++) {
-        const ch = source.children[i] as HTMLElement;
-        if (ch.offsetHeight === 0) continue;
-        topChildren.push(ch);
-      }
-
-      currentContent = newPage();
-
-      for (let i = 0; i < topChildren.length; i++) {
-        const child = topChildren[i];
-
-        if (child.classList.contains('report-result-section')) {
-          // 测评结果区块：先放标题，再逐个放卡片
-          const titleEl = child.querySelector<HTMLElement>('.report-result-title');
-          if (titleEl) appendBlock(titleEl);
-
-          const cardsContainer = child.querySelector<HTMLElement>('.scale-cards-container');
-          if (cardsContainer) {
-            const cards = Array.from(cardsContainer.children).filter(
-              (el) => (el as HTMLElement).classList.contains('report-scale-card'),
-            ) as HTMLElement[];
-
-            for (let ci = 0; ci < cards.length; ci++) {
-              const card = cards[ci];
-              const cardH = card.offsetHeight || 0;
-              const gap = ci === 0 ? 8 : 16;
-
-              if (cardH < usableH * 0.5) {
-                // 小卡片：整块放
-                appendBlock(card, gap);
-              } else {
-                // 大卡片（SCL-90等）：拆开逐个内容块放
-                appendScaleCard(card, gap);
-              }
-            }
-          }
-        } else {
-          // 其他顶层块（标题区、个人信息、建议、签名、备注）：整块放
-          appendBlock(child);
-        }
-      }
-
-      // 更新页脚页码
-      const totalPages = pages.length;
-      pages.forEach((page, idx) => {
-        const footer = page.querySelector('[data-print-footer]');
-        if (footer) footer.textContent = `第 ${idx + 1} 页 / 共 ${totalPages} 页`;
-      });
-
-      // 注入打印样式：只打印 physical-print-root，附带 screen-only / print-only 规则
-      const styleEl = document.createElement('style');
-      styleEl.textContent = `
-        @media print {
-          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-          body * { visibility: hidden !important; }
-          body > .physical-print-root, body > .physical-print-root * {
-            visibility: visible !important;
-          }
-          body > .physical-print-root {
-            position: absolute !important; left: 0 !important; top: 0 !important;
-            width: 210mm !important;
-          }
-          @page { size: A4 portrait; margin: 0 !important; }
-          .print-page {
-            page-break-after: always !important; break-after: page !important;
-          }
-          .print-page:last-child {
-            page-break-after: auto !important; break-after: auto !important;
-          }
-          .screen-only { display: none !important; }
-          .print-only { display: inline !important; }
-        }
-      `;
-      printRoot.appendChild(styleEl);
-
-      (window as any).__printPages = totalPages;
-      (window as any).__printDebugInfo = { usableH, totalPages };
-
-      setTimeout(() => {
-        window.print();
-        setTimeout(() => {
-          if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
-          if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
-        }, 300);
-      }, 100);
-    } catch (e) {
-      logger.error('物理切页失败，回退默认打印', e);
-      if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
-      if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
-      window.print();
-    }
-  }, []);
-
-  // 打印后清理JS分页标记
-  useEffect(() => {
-    const handleAfterPrint = (): void => {
-      const body = document.querySelector<HTMLElement>('.task-report-body');
-      if (!body) return;
-      body.querySelectorAll('.js-page-break').forEach((el) => el.remove());
-      const rows = body.querySelectorAll('tr[style*="page-break-before"]');
-      rows.forEach((row) => {
-        (row as HTMLElement).style.pageBreakBefore = 'auto';
-        (row as HTMLElement).style.breakBefore = 'auto';
-      });
-    };
-    window.addEventListener('afterprint', handleAfterPrint);
-    return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
   const handleExportImage = useCallback(async () => {
-    if (!reportRef.current) return;
     setExporting(true);
     try {
-      await exportTaskReportImage(
-        reportRef.current,
-        `心理测评综合报告_${userName || '匿名'}_${testDateTime}.png`,
-        profile.name,
-      );
+      const html = buildPrintHtml();
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      await new Promise<void>((resolve) => {
+        const doExport = (): void => {
+          if (!iframe.contentDocument?.body) { resolve(); return; }
+          const body = iframe.contentDocument.body;
+          import('@client/src/utils/export-a4-image')
+            .then(({ exportA4PagedImages }) => {
+              return exportA4PagedImages(body, {
+                fileName: `心理测评综合报告_${userName || '匿名'}_${testDateTime}`,
+              });
+            })
+            .then(() => { resolve(); })
+            .catch(() => { resolve(); });
+        };
+        iframe.onload = () => { setTimeout(doExport, 300); };
+        setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+      });
+
+      document.body.removeChild(iframe);
     } catch {
       // 错误已在工具函数内打日志
     } finally {
       setExporting(false);
     }
-  }, [userName, testDateTime, profile.name]);
+  }, [userName, testDateTime]);
+
+  const [viewMode, setViewMode] = useState(false);
 
   // 设置加载中：显示 loading 而非报告内容
   if (settingsLoading) {
@@ -573,6 +612,10 @@ const TaskReportPage: React.FC = () => {
     <div className="min-h-screen py-6 px-4" style={{ backgroundColor: '#e8e8e8' }}>
       {/* 操作栏 */}
       <div className="mx-auto mb-4 flex justify-end gap-2 print:hidden" style={{ maxWidth: '800px' }}>
+        <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
+          <Eye className="h-4 w-4 mr-1" />
+          查看
+        </Button>
         <Button variant="outline" size="sm" onClick={handlePrint}>
           <Printer className="h-4 w-4 mr-1" />
           打印
@@ -1406,6 +1449,44 @@ const TaskReportPage: React.FC = () => {
           测评结果仅供临床参考，不作为诊断依据。心理诊断应由专业精神科医生结合面谈和临床观察综合判断。
         </div>
       </div>
+
+      {/* 查看模式全屏 A4 文档 */}
+      {viewMode && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center"
+          style={{ backgroundColor: 'rgba(26,32,44,0.85)' }}
+        >
+          <div className="w-full flex justify-between items-center px-4 py-3 bg-white/10 backdrop-blur-sm">
+            <span className="text-white text-sm">A4 文档版式预览</span>
+            <button
+              onClick={() => setViewMode(false)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-white border border-white/30 rounded hover:bg-white/10 transition-colors text-sm"
+              aria-label="关闭查看"
+            >
+              <X className="w-4 h-4" />
+              关闭
+            </button>
+          </div>
+          <div
+            className="flex-1 w-full overflow-auto flex justify-center py-6"
+            style={{ scrollBehavior: 'smooth' }}
+          >
+            <iframe
+              title="报告预览"
+              srcDoc={buildPrintHtml()}
+              style={{
+                width: '794px',
+                minHeight: '1123px',
+                border: 'none',
+                borderRadius: '4px',
+                boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+                background: '#fff',
+              }}
+              sandbox="allow-same-origin"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

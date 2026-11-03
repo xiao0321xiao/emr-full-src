@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Shield, Search, Plus, AlertTriangle, Download, Inbox, Bug, BarChart3 } from 'lucide-react';
+import { Shield, Search, Plus, AlertTriangle, Inbox, Bug, BarChart3, Printer, Image as ImageIcon, Eye, X } from 'lucide-react';
 import { toast } from 'sonner';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -70,12 +73,22 @@ const PATHOGENS = [
 
 const SEED_CASES: InfectionCase[] = [];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+const STATUS_LABELS: Record<string, string> = {
+  active: '处理中',
+  resolved: '已控制',
+  reported: '已上报',
+};
+
 export default function IcuInfectionPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [cases, setCases] = useIcuStorage<InfectionCase[]>('icu_infections', SEED_CASES);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [riskFilter, setRiskFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   const [form, setForm] = useState({
     date: '',
@@ -123,6 +136,232 @@ export default function IcuInfectionPage() {
   };
 
   const handleExport = () => toast.success('院感统计已导出');
+
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
+
+    const statsHtml = `
+      <div class="print-stats">
+        <div class="print-stat-item"><span class="print-stat-label">累计病例</span><span class="print-stat-value">${stats.total}</span><span class="print-stat-unit">例</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">高风险</span><span class="print-stat-value print-red">${stats.high}</span><span class="print-stat-unit">例</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">处理中</span><span class="print-stat-value print-amber">${stats.active}</span><span class="print-stat-unit">例</span></div>
+        <div class="print-stat-item"><span class="print-stat-label">感染类型</span><span class="print-stat-value print-purple">${stats.types}</span><span class="print-stat-unit">种</span></div>
+      </div>
+    `;
+
+    // 感染类型统计
+    const typeStatRows = typeStats.length === 0
+      ? '<tr><td colspan="4" class="print-empty">暂无感染数据</td></tr>'
+      : typeStats.map((s) => {
+          const pct = stats.total > 0 ? ((s.count / stats.total) * 100).toFixed(1) : '0';
+          return `
+            <tr>
+              <td>${escapeHtml(s.type)}</td>
+              <td class="text-center">${s.count}</td>
+              <td class="text-center">${pct}%</td>
+              <td>
+                <div style="background:#f1f5f9;border-radius:3px;height:14px;overflow:hidden;width:100%;">
+                  <div style="background:#10b981;height:100%;width:${pct}%;border-radius:3px;"></div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    // 病例列表
+    const riskClassMap: Record<string, string> = {
+      '高': 'risk-high',
+      '中': 'risk-mid',
+      '低': 'risk-low',
+    };
+    const statusClassMap: Record<string, string> = {
+      active: 'st-active',
+      resolved: 'st-resolved',
+      reported: 'st-reported',
+    };
+    const caseRows = filtered.length === 0
+      ? '<tr><td colspan="9" class="print-empty">暂无感染病例</td></tr>'
+      : filtered.map((c) => {
+          const rClass = riskClassMap[c.risk] || 'risk-mid';
+          const sClass = statusClassMap[c.status] || 'st-reported';
+          return `
+            <tr>
+              <td>${escapeHtml(c.id)}</td>
+              <td>${escapeHtml(c.date)}</td>
+              <td>${escapeHtml(c.bed)}</td>
+              <td>${escapeHtml(c.patientName)}</td>
+              <td>${escapeHtml(c.type)}</td>
+              <td>${escapeHtml(c.pathogen)}</td>
+              <td class="text-center"><span class="risk-badge ${rClass}">${escapeHtml(c.risk)}风险</span></td>
+              <td>${escapeHtml(c.reporterName)}</td>
+              <td class="text-center"><span class="status-badge ${sClass}">${escapeHtml(STATUS_LABELS[c.status] || c.status)}</span></td>
+            </tr>
+          `;
+        }).join('');
+
+    // 签名：用第一个上报护士或院感护士
+    const reporterName = cases[0]?.reporterName || '院感管理护士';
+    const sigUrl = getSignatureByName(reporterName, 'doctor');
+    const doctorSigUrl = getSignatureByName('院感科主任', 'doctor');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>ICU 感染控制记录</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 14px 0; letter-spacing: 0.15em; }
+  .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .print-stat-item { background: #f0fdf4; border-radius: 4px; padding: 8px 10px; text-align: center; }
+  .print-stat-label { display: block; font-size: 11px; color: #64748b; margin-bottom: 2px; }
+  .print-stat-value { display: block; font-size: 20px; font-weight: bold; color: #059669; }
+  .print-stat-value.print-red { color: #dc2626; }
+  .print-stat-value.print-amber { color: #d97706; }
+  .print-stat-value.print-purple { color: #7c3aed; }
+  .print-stat-unit { font-size: 10px; color: #94a3b8; }
+  .print-section-title { font-size: 14px; font-weight: bold; color: #1e293b; margin: 14px 0 8px 0; padding-left: 8px; border-left: 4px solid #059669; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f0fdf4; font-weight: bold; color: #064e3b; text-align: center; }
+  .print-table .text-center { text-align: center; }
+  .risk-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 500; min-width: 42px; text-align: center; }
+  .risk-high { background: #fee2e2; color: #991b1b; }
+  .risk-mid { background: #fef3c7; color: #92400e; }
+  .risk-low { background: #d1fae5; color: #065f46; }
+  .status-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 500; min-width: 42px; text-align: center; }
+  .st-active { background: #fef3c7; color: #92400e; }
+  .st-resolved { background: #d1fae5; color: #065f46; }
+  .st-reported { background: #dbeafe; color: #1e40af; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 20px 0; }
+  .print-measures { margin: 14px 0; padding: 10px 14px; background: #f0fdf4; border-left: 3px solid #10b981; border-radius: 4px; font-size: 12px; line-height: 1.8; color: #064e3b; }
+  .print-measures-title { font-weight: bold; margin-bottom: 4px; }
+  .print-sign-area { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 50px; }
+  .print-sign-block { text-align: right; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
+  .print-sign-img { height: 26px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">ICU 感染控制记录</h1>
+  ${statsHtml}
+  <div class="print-section-title">院内感染类型统计</div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th>感染类型</th><th style="width:80px;">感染例数</th><th style="width:80px;">构成比</th><th>分布</th>
+      </tr>
+    </thead>
+    <tbody>${typeStatRows}</tbody>
+  </table>
+  <div class="print-section-title">感染病例列表（共 ${filtered.length} 例）</div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th>记录号</th><th>日期</th><th>床号</th><th>患者</th><th>感染类型</th>
+        <th>病原菌</th><th>风险</th><th>上报护士</th><th>状态</th>
+      </tr>
+    </thead>
+    <tbody>${caseRows}</tbody>
+  </table>
+  <div class="print-measures">
+    <div class="print-measures-title">感染防控措施：</div>
+    1. 严格执行手卫生规范，接触患者前后必须洗手或手消毒；<br/>
+    2. 多重耐药菌感染患者实施接触隔离，悬挂隔离标识；<br/>
+    3. 加强呼吸机相关性肺炎(VAP)、导管相关血流感染(CLABSI)、导尿管相关尿路感染(CAUTI)的预防与控制；<br/>
+    4. 定期进行环境卫生学监测，发现问题及时整改；<br/>
+    5. 落实抗菌药物合理使用管理，延缓细菌耐药产生。
+  </div>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">上报护士签名</div>
+      <div class="print-sign-name">${escapeHtml(reporterName)}</div>
+      <img src="${sigUrl}" class="print-sign-img" alt="签名" />
+      <div class="print-sign-date">${printDate.split(' ')[0]}</div>
+    </div>
+    <div class="print-sign-block">
+      <div class="print-sign-label">院感科主任签名</div>
+      <div class="print-sign-name">院感科主任</div>
+      <img src="${doctorSigUrl}" class="print-sign-img" alt="签名" />
+      <div class="print-sign-date">${printDate.split(' ')[0]}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: 'ICU感染控制记录' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+  };
 
   const handleReporterChange = (nurse: NurseItem) => {
     setForm((f) => ({ ...f, reporterId: nurse.id, reporterName: nurse.name }));
@@ -183,8 +422,14 @@ export default function IcuInfectionPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="w-4 h-4 mr-1" /> 导出
+          <Button variant="outline" size="sm" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" /> 打印
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 查看
           </Button>
           <Button size="sm" onClick={() => setShowAddDialog(true)}>
             <Plus className="w-4 h-4 mr-1" /> 新增病例
@@ -450,6 +695,33 @@ export default function IcuInfectionPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 全屏预览 */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-[820px] h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-white text-sm">A4 文档预览</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview(false)}
+                className="bg-white/10 text-white border-white/20 hover:bg-white/20"
+              >
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 overflow-auto bg-white rounded-lg shadow-2xl">
+              <iframe
+                title="ICU感染控制记录预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 140px)' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

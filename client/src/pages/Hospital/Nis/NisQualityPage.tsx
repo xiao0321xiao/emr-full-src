@@ -16,6 +16,8 @@ import {
   X,
   Save,
   ClipboardList,
+  Printer,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -56,6 +58,9 @@ import {
 } from '@client/src/components/ui/alert-dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface QualityItem {
   id: string;
@@ -69,9 +74,14 @@ interface QualityItem {
   issues: number;
 }
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
 const INITIAL_QUALITY: QualityItem[] = [];
 
 export default function NisQualityPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const [viewMode, setViewMode] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -474,6 +484,20 @@ export default function NisQualityPage() {
               </div>
             </div>
           )}
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <Button variant="outline" size="sm" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" />
+              导出图片
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
+              <Eye className="w-4 h-4 mr-1" />
+              查看
+            </Button>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setViewOpen(false)}>
               关闭
@@ -481,6 +505,33 @@ export default function NisQualityPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* A4 预览全屏覆盖 */}
+      {viewMode && viewItem && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-4xl h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3 text-white">
+              <span className="text-sm">A4 文档预览</span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="bg-white/10 text-white border-white/30 hover:bg-white/20"
+                onClick={() => setViewMode(false)}
+              >
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
+              <iframe
+                title="A4 预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: '70vh' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 编辑弹窗 */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
@@ -541,7 +592,7 @@ export default function NisQualityPage() {
               <div>
                 <Label className="text-xs text-slate-400">整改说明</Label>
                 <Textarea
-                  className="h-24 text-sm resize-none mt-1"
+                  className="text-sm mt-1 min-h-[6rem]"
                   placeholder="请填写整改说明..."
                   value={rectifyNote}
                   onChange={(e) => setRectifyNote(e.target.value)}
@@ -581,4 +632,260 @@ export default function NisQualityPage() {
       </AlertDialog>
     </div>
   );
+
+  function escapeHtml(str: string): string {
+    return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function buildPrintHtml(): string {
+    if (!viewItem) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl =
+      typeof window !== 'undefined'
+        ? new URL(nailongEmblem, window.location.href).href
+        : nailongEmblem;
+
+    const title = escapeHtml(viewItem.title || '—');
+    const category = escapeHtml(viewItem.category || '—');
+    const department = escapeHtml(viewItem.department || '—');
+    const checker = escapeHtml(viewItem.checker || '—');
+    const checkDate = escapeHtml(viewItem.checkDate || '—');
+    const score = viewItem.score;
+    const issues = viewItem.issues;
+    const statusMap: Record<string, string> = {
+      pending: '待检查',
+      passed: '合格',
+      failed: '不合格',
+      rectifying: '整改中',
+    };
+    const statusLabel = statusMap[viewItem.status] || viewItem.status;
+
+    const conclusion =
+      viewItem.status === 'passed'
+        ? '本次护理质量检查合格，各项指标符合标准要求。'
+        : viewItem.status === 'failed'
+          ? `本次检查发现 ${issues} 项问题，需进行整改。`
+          : viewItem.status === 'rectifying'
+            ? '检查存在问题，目前正在整改中。'
+            : '待检查完成后出具结论。';
+
+    const checkerSig = getSignatureByName(viewItem.checker || '', 'nurse');
+
+    // 构造检查项明细行（根据得分和问题数生成示意性检查项）
+    const checkItemsHtml = Array.from({ length: Math.max(5, issues + 2) })
+      .map((_, i: number) => {
+        const itemNames = [
+          '基础护理质量',
+          '专科护理质量',
+          '护理安全管理',
+          '消毒隔离规范',
+          '护理文书质量',
+          '急救物品管理',
+          '药品管理规范',
+          '患者安全目标',
+        ];
+        const name = itemNames[i] || `检查项目 ${i + 1}`;
+        const isIssue = i < issues;
+        const itemScore = isIssue ? Math.max(0, 85 - i * 3) : Math.min(100, 95 - i * 2);
+        return `
+          <tr>
+            <td style="text-align:center;width:8%;">${i + 1}</td>
+            <td style="text-align:left;width:40%;">${name}</td>
+            <td style="text-align:center;width:15%;">${itemScore}分</td>
+            <td style="text-align:center;width:12%;">${isIssue ? '存在问题' : '合格'}</td>
+            <td style="text-align:left;width:25%;">${isIssue ? '需按规范整改' : '符合要求'}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>护理质量检查记录</title>
+<style>
+  @page { size: A4 portrait; margin: 20mm 18mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; width: 210mm; box-sizing: border-box; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 20px 0; letter-spacing: 0.2em; }
+  .print-meta { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 16px; }
+  .print-section { margin-bottom: 20px; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #059669; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 14px; line-height: 2; }
+  .print-info-grid .label { color: #64748b; }
+  .print-info-grid .value { border-bottom: 1px solid #94a3b8; padding: 0 4px; display: inline-block; min-width: 80px; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table td { padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 13px; color: #334155; }
+  .print-score-box { display: flex; align-items: center; justify-content: space-around; padding: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; margin-bottom: 16px; }
+  .print-score-item { text-align: center; }
+  .print-score-value { font-size: 28px; font-weight: bold; color: #059669; line-height: 1.2; }
+  .print-score-label { font-size: 13px; color: #475569; margin-top: 4px; }
+  .print-conclusion { padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 14px; line-height: 2; color: #1a202c; text-indent: 2em; }
+  .print-sign-area { display: flex; justify-content: space-around; align-items: flex-end; margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 120px; }
+  .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .a4-page:last-child { page-break-after: auto; }
+  table { page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .print-section, .print-score-box, .print-sign-area { page-break-inside: avoid; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="a4-page">
+    <div class="print-header">
+      <div class="print-logo-wrap">
+        <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+        <div>
+          <div class="print-hospital-name">${hName}</div>
+          <div class="print-hospital-en">${hEn}</div>
+        </div>
+      </div>
+      <div class="print-header-right">
+        <div>检查日期：${checkDate}</div>
+      </div>
+    </div>
+    <h1 class="print-title">护理质量检查记录</h1>
+    <div class="print-meta">
+      <div>检查类别：${category}</div>
+      <div>第 1 页 / 共 1 页</div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">检查信息</div>
+      <div class="print-info-grid">
+        <div><span class="label">检查名称：</span><span class="value">${title}</span></div>
+        <div><span class="label">检查科室：</span><span class="value">${department}</span></div>
+        <div><span class="label">检查项目：</span><span class="value">${category}</span></div>
+        <div><span class="label">检查人：</span><span class="value">${checker}</span></div>
+        <div><span class="label">检查日期：</span><span class="value">${checkDate}</span></div>
+        <div><span class="label">检查状态：</span><span class="value">${statusLabel}</span></div>
+      </div>
+    </div>
+    <div class="print-score-box">
+      <div class="print-score-item">
+        <div class="print-score-value">${score}<span style="font-size:14px;font-weight:normal;">分</span></div>
+        <div class="print-score-label">综合得分</div>
+      </div>
+      <div class="print-score-item">
+        <div class="print-score-value">${issues}<span style="font-size:14px;font-weight:normal;">项</span></div>
+        <div class="print-score-label">问题数量</div>
+      </div>
+      <div class="print-score-item">
+        <div class="print-score-value" style="color:${viewItem.status === 'passed' ? '#059669' : viewItem.status === 'failed' ? '#dc2626' : '#d97706'};">${statusLabel}</div>
+        <div class="print-score-label">检查结论</div>
+      </div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">检查结果明细</div>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th style="width:8%;">序号</th>
+            <th style="width:40%;">检查项目</th>
+            <th style="width:15%;">得分</th>
+            <th style="width:12%;">结果</th>
+            <th style="width:25%;">备注</th>
+          </tr>
+        </thead>
+        <tbody>${checkItemsHtml}</tbody>
+      </table>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">检查结论与建议</div>
+      <div class="print-conclusion">${conclusion}</div>
+    </div>
+    <div class="print-sign-area">
+      <div class="print-sign-item">
+        <div>检查人签名</div>
+        ${checkerSig ? `<img src="${checkerSig}" alt="签名" class="print-sign-img" />` : '<div class="print-sign-line"></div>'}
+      </div>
+      <div class="print-sign-item">
+        <div>护士长签名</div>
+        <div class="print-sign-line"></div>
+      </div>
+      <div class="print-sign-item">
+        <div>科主任签名</div>
+        <div class="print-sign-line"></div>
+      </div>
+      <div class="print-sign-item">
+        <div>日期</div>
+        <div class="print-sign-line" style="font-size:12px;line-height:32px;">${checkDate}</div>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  }
+
+  function handlePrint(): void {
+    if (!viewItem) {
+      toast.error('请先选择质控记录');
+      return;
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => {
+        printWindow.print();
+      }, 200);
+    };
+  }
+
+  function handleExportImage(): void {
+    if (!viewItem) {
+      toast.error('请先选择质控记录');
+      return;
+    }
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText =
+      'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = (): void => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '护理质量检查记录' });
+        })
+        .then(() => {
+          document.body.removeChild(iframe);
+        })
+        .catch(() => {
+          document.body.removeChild(iframe);
+        });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  }
 }

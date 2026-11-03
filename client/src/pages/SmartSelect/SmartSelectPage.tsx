@@ -116,7 +116,7 @@ const SmartSelectPage: React.FC = () => {
             setInputText(e.target.value)
           }
           placeholder="描述一下你最近的状态，比如'最近情绪低落、睡不着、对什么都没兴趣'"
-          className="mb-4 h-28 w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800 outline-none transition-all focus:border-[#2b6cb0] focus:bg-white focus:ring-2 focus:ring-blue-100 sm:text-base"
+          className="mb-4 min-h-[7rem] w-full rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800 outline-none transition-all focus:border-[#2b6cb0] focus:bg-white focus:ring-2 focus:ring-blue-100 sm:text-base"
         />
 
         <div className="mb-4">

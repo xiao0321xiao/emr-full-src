@@ -8,6 +8,7 @@ import {
   Printer,
   Eye,
   Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -28,6 +29,9 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface FinalQualityRecord {
   id: string;
@@ -45,7 +49,11 @@ interface FinalQualityRecord {
 
 const INITIAL_RECORDS: FinalQualityRecord[] = [];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
 export default function QualityFinalPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<FinalQualityRecord[]>(INITIAL_RECORDS);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '已评' | '待评'>('all');
@@ -54,6 +62,7 @@ export default function QualityFinalPage() {
   const [currentRecord, setCurrentRecord] = useState<FinalQualityRecord | null>(null);
   const [score, setScore] = useState('');
   const [comment, setComment] = useState('');
+  const [viewMode, setViewMode] = useState(false);
 
   const filtered = records.filter((r) => {
     if (search && !r.patientName.includes(search) && !r.mrn.includes(search)) return false;
@@ -100,25 +109,201 @@ export default function QualityFinalPage() {
     toast.success(`评分完成：${numScore}分 · ${grade}病历`);
   };
 
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const esc = (s: string): string =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const today = new Date().toLocaleDateString('zh-CN');
+    const reviewedCount = records.filter((r) => r.status === '已评').length;
+    const gradeACount = records.filter((r) => r.grade === '甲级' && r.status === '已评').length;
+    const gradeBCount = records.filter((r) => r.grade === '乙级' && r.status === '已评').length;
+    const gradeCCount = records.filter((r) => r.grade === '丙级' && r.status === '已评').length;
+
+    const rowsHtml = filtered.length === 0
+      ? '<tr><td colspan="9" class="print-empty-cell">暂无终末质控数据</td></tr>'
+      : filtered.map((record) => {
+          const scoreColor = record.score >= 90 ? '#059669' : record.score >= 80 ? '#d97706' : '#dc2626';
+          const gradeBg = record.grade === '甲级' ? '#d1fae5' : record.grade === '乙级' ? '#fef3c7' : '#fecaca';
+          const gradeColor = record.grade === '甲级' ? '#065f46' : record.grade === '乙级' ? '#92400e' : '#991b1b';
+          return `
+        <tr>
+          <td>${esc(record.patientName)}</td>
+          <td>${esc(record.mrn)}</td>
+          <td>${esc(record.department)}</td>
+          <td>${esc(record.doctor)}</td>
+          <td>${esc(record.dischargeDate)}</td>
+          <td style="text-align:center;font-weight:bold;${record.status === '已评' ? `color:${scoreColor};` : 'color:#cbd5e1;'}">
+            ${record.status === '已评' ? record.score : '-'}
+          </td>
+          <td style="text-align:center;">
+            ${record.status === '已评'
+              ? `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:${gradeBg};color:${gradeColor};font-size:12px;">${record.grade}</span>`
+              : '<span style="color:#cbd5e1;">待评</span>'}
+          </td>
+          <td style="text-align:center;">
+            ${record.status === '已评' ? `${record.defects} 项` : '-'}
+          </td>
+          <td>${esc(record.reviewer || '-')}</td>
+        </tr>
+      `;
+        }).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>终末质控检查</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 16px 0; letter-spacing: 0.2em; }
+  .print-stats { display: flex; gap: 16px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .print-stat-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 16px; text-align: center; min-width: 90px; }
+  .print-stat-label { font-size: 12px; color: #64748b; margin-bottom: 2px; }
+  .print-stat-value { font-size: 20px; font-weight: bold; color: #1e293b; }
+  .print-stat-a .print-stat-value { color: #059669; }
+  .print-stat-b .print-stat-value { color: #d97706; }
+  .print-stat-c .print-stat-value { color: #dc2626; }
+  .print-stat-avg .print-stat-value { color: #7c3aed; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table td { color: #334155; }
+  .print-empty-cell { text-align: center; color: #94a3b8; padding: 30px 0 !important; }
+  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 60px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-right-info">
+      <div>终末质控报告</div>
+      <div>统计日期：${today}</div>
+    </div>
+  </div>
+  <h1 class="print-title">终末质控检查</h1>
+  <div class="print-stats">
+    <div class="print-stat-item print-stat-a">
+      <div class="print-stat-label">甲级病历</div>
+      <div class="print-stat-value">${gradeACount}</div>
+    </div>
+    <div class="print-stat-item print-stat-b">
+      <div class="print-stat-label">乙级病历</div>
+      <div class="print-stat-value">${gradeBCount}</div>
+    </div>
+    <div class="print-stat-item print-stat-c">
+      <div class="print-stat-label">丙级病历</div>
+      <div class="print-stat-value">${gradeCCount}</div>
+    </div>
+    <div class="print-stat-item print-stat-avg">
+      <div class="print-stat-label">平均分</div>
+      <div class="print-stat-value">${avgScore}</div>
+    </div>
+    <div class="print-stat-item">
+      <div class="print-stat-label">已评/总数</div>
+      <div class="print-stat-value">${reviewedCount}/${records.length}</div>
+    </div>
+  </div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th>患者</th>
+        <th>住院号</th>
+        <th>科室</th>
+        <th>主治医师</th>
+        <th>出院日期</th>
+        <th style="width:60px;">评分</th>
+        <th style="width:50px;">等级</th>
+        <th style="width:60px;">缺陷数</th>
+        <th>质控员</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+  <div class="print-signature-block">
+    <div>
+      <div class="print-signature-row">
+        <span class="print-signature-label">质控医师签名：</span>
+        <span class="print-signature-value">&nbsp;</span>
+      </div>
+      <div class="print-signature-row">
+        <span class="print-signature-label">日期：</span>
+        <span class="print-signature-value">${today}</span>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    window.print();
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '终末质控' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
-    if (fallback instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(fallback, { fileName: '终末质控' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '终末质控',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   return (
@@ -143,6 +328,10 @@ export default function QualityFinalPage() {
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
+          </Button>
+          <Button variant="outline" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" />
+            查看
           </Button>
         </div>
       </div>
@@ -356,6 +545,40 @@ export default function QualityFinalPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 查看模式：全屏 A4 iframe */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
+            <div className="text-sm text-slate-600">A4 文档预览</div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setViewMode(false)}
+              aria-label="关闭查看"
+            >
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          </div>
+          <div className="flex-1 overflow-auto flex justify-center py-6">
+            <div style={{ width: '794px', minHeight: '1123px' }}>
+              <iframe
+                title="终末质控预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '100%',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '4px',
+                  background: '#fff',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

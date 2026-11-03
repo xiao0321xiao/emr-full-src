@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@client/src/components/ui/spinner';
 import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Plus, X, Pill, ChevronUp, Printer, Image as ImageIcon } from 'lucide-react';
+import { Plus, X, Pill, ChevronUp, Printer, Image as ImageIcon, Eye } from 'lucide-react';
+import { toast } from 'sonner';
 import * as hisApi from '@client/src/api/his';
 import type {
   HisPharmacyDispense,
@@ -11,7 +12,6 @@ import type {
   HisOrder,
   HisInpatient,
 } from '@shared/api.interface';
-import { toast } from 'sonner';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
@@ -30,11 +30,14 @@ import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import type { PatientSearchItem } from '@shared/api.interface';
-import DispenseFormPrint, {
-  type DispenseFormData,
-  type DispenseFormDrugItem,
+import type {
+  DispenseFormData,
+  DispenseFormDrugItem,
 } from '@client/src/components/DispenseFormPrint';
 import { Switch } from '@client/src/components/ui/switch';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
@@ -54,7 +57,11 @@ const dispenseTypeLabel: Record<string, string> = {
   inpatient: '住院',
 };
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function DispensePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [pendingList, setPendingList] = useState<HisPharmacyDispense[]>([]);
   const [historyList, setHistoryList] = useState<HisPharmacyDispense[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -77,6 +84,8 @@ export default function DispensePage() {
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printData, setPrintData] = useState<DispenseFormData | null>(null);
   const [printStamped, setPrintStamped] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const [viewItem, setViewItem] = useState<HisPharmacyDispense | null>(null);
 
   const buildPrintData = (item: HisPharmacyDispense): DispenseFormData => {
     const drugs: DispenseFormDrugItem[] = [
@@ -109,86 +118,202 @@ export default function DispensePage() {
     setPrintDialogOpen(true);
   };
 
-  const handlePrintForm = async () => {
+  const escapeHtml = (s: string): string =>
+    (s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const buildPrintHtml = (data: DispenseFormData, stamped: boolean): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const pharmacistSig = data.pharmacistName
+      ? getSignatureByName(data.pharmacistName, 'technician')
+      : '';
+    const doctorSig = data.doctor
+      ? getSignatureByName(data.doctor, 'doctor')
+      : '';
+
+    const drugRows = (data.drugs || []).length === 0
+      ? '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px 0;">暂无药品</td></tr>'
+      : data.drugs!.map((drug, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${escapeHtml(drug.name)}</td>
+          <td style="text-align:center;">${escapeHtml(drug.spec || '')}</td>
+          <td style="text-align:right;">${drug.quantity || 0}</td>
+          <td style="text-align:center;">${escapeHtml(drug.unit || '')}</td>
+        </tr>
+      `).join('');
+
+    const stampHtml = stamped
+      ? `<div style="position:absolute;top:40%;right:15%;width:120px;height:120px;border:3px solid #dc2626;border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(-15deg);opacity:0.7;">
+           <span style="color:#dc2626;font-size:14px;font-weight:bold;letter-spacing:2px;">${hName.slice(0, 6)}<br/>专用章</span>
+         </div>`
+      : '';
+
+    const dispenseDateStr = data.dispenseDate
+      ? new Date(data.dispenseDate).toLocaleString('zh-CN', { hour12: false })
+      : '';
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>发药核对单 - ${escapeHtml(data.prescriptionNo || '')}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; position: relative; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-meta { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 20px 0; letter-spacing: 0.3em; }
+  .print-patient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin-bottom: 20px; padding: 12px 16px; background: #f8fafc; border-radius: 4px; font-size: 13px; }
+  .print-info-item { display: flex; gap: 4px; }
+  .print-info-label { color: #64748b; white-space: nowrap; }
+  .print-info-value { color: #1a202c; font-weight: 500; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 16px 0 10px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-weight: bold; color: #334155; }
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .print-usage-section { padding: 12px 16px; background: #fef3c7; border-radius: 4px; margin-top: 16px; font-size: 13px; line-height: 1.8; }
+  .print-usage-title { font-weight: bold; color: #92400e; margin-bottom: 4px; }
+  .print-signature-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
+  .print-sign-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 120px; }
+  .print-sign-img { height: 30px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-label { font-size: 13px; color: #475569; }
+  .print-sign-name { font-size: 13px; color: #334155; }
+  .print-footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 30px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  ${stampHtml}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-header-meta">
+      <div>处方号：${escapeHtml(data.prescriptionNo || '')}</div>
+      <div>发药类型：${data.dispenseType === 'inpatient' ? '住院' : '门诊'}</div>
+      <div>发药时间：${escapeHtml(dispenseDateStr)}</div>
+    </div>
+  </div>
+  <h1 class="print-title">发药核对单</h1>
+
+  <div class="print-patient-grid">
+    <div class="print-info-item"><span class="print-info-label">患者姓名：</span><span class="print-info-value">${escapeHtml(data.patientName || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">性别：</span><span class="print-info-value">${escapeHtml(data.gender || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">年龄：</span><span class="print-info-value">${escapeHtml(data.age || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">就诊科室：</span><span class="print-info-value">${escapeHtml(data.department || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">处方医生：</span><span class="print-info-value">${escapeHtml(data.doctor || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">患者编号：</span><span class="print-info-value">${escapeHtml(data.patientNo || '')}</span></div>
+  </div>
+
+  <div class="print-section-title">药品明细</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="text-center" style="width:50px">序号</th>
+        <th>药品名称</th>
+        <th class="text-center" style="width:150px">规格</th>
+        <th class="text-right" style="width:80px">数量</th>
+        <th class="text-center" style="width:80px">单位</th>
+      </tr>
+    </thead>
+    <tbody>${drugRows}</tbody>
+  </table>
+
+  <div class="print-usage-section">
+    <div class="print-usage-title">用药指导</div>
+    <div>请遵照医嘱服用，如有不适请及时就医。药品请置于儿童不能接触的地方。</div>
+  </div>
+
+  <div class="print-signature-area">
+    <div class="print-sign-item">
+      <div class="print-sign-label">处方医生</div>
+      ${doctorSig ? `<img src="${doctorSig}" class="print-sign-img" alt="签名" />` : '<div style="height:30px;"></div>'}
+      <div class="print-sign-name">${escapeHtml(data.doctor || '')}</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">发药药师</div>
+      ${pharmacistSig ? `<img src="${pharmacistSig}" class="print-sign-img" alt="签名" />` : '<div style="height:30px;"></div>'}
+      <div class="print-sign-name">${escapeHtml(data.pharmacistName || '')}</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">核对药师</div>
+      <div style="height:30px;"></div>
+      <div class="print-sign-name" style="color:#94a3b8;">____________</div>
+    </div>
+  </div>
+
+  <div class="print-footer">${hName} · 药房发药核对单 · 第 1 页 / 共 1 页</div>
+</body></html>
+    `;
+  };
+
+  const handlePrintForm = () => {
     if (!printData) return;
-    try {
-      const PrintMod = await import('@client/src/components/DispenseFormPrint');
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(
-        <html>
-          <head>
-            <meta charSet="UTF-8" />
-            <title>发药核对单 - {printData.prescriptionNo}</title>
-            <style>{
-              `
-                @page { size: A4; margin: 12mm 14mm; }
-                body { margin: 0; padding: 0; }
-                * { box-sizing: border-box; }
-                .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-              `
-            }</style>
-          </head>
-          <body>
-            <PrintMod.default data={printData} stamped={printStamped} />
-          </body>
-        </html>
-      );
-      const printWin = window.open('', '_blank', 'width=900,height=700');
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          const imgs = printWin.document.querySelectorAll('img');
-          let loaded = 0;
-          const total = imgs.length;
-          const tryPrint = () => {
-            if (loaded >= total) {
-              printWin.print();
-            }
-          };
-          if (total === 0) {
-            printWin.print();
-          } else {
-            imgs.forEach((img) => {
-              if (img.complete) {
-                loaded += 1;
-                tryPrint();
-              } else {
-                img.onload = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-                img.onerror = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-              }
-            });
-            setTimeout(() => {
-              if (loaded < total) {
-                printWin.print();
-              }
-            }, 3000);
-          }
-        };
-      } else {
-        toast.error('请允许弹出窗口以打印发药单');
-      }
-    } catch (err: unknown) {
-      logger.error('打印发药单失败', err);
-      toast.error('打印发药单失败');
+    const html = buildPrintHtml(printData, printStamped);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
     }
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportPrintImage = () => {
-    const node = document.getElementById('dispense-form-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '发药核对单' }).catch(() => {});
-      }).catch(() => {});
+    if (!printData) return;
+    const html = buildPrintHtml(printData, printStamped);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
     }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '发药核对单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const handleViewPrint = (item: HisPharmacyDispense) => {
+    setViewItem(item);
+    setViewMode(true);
   };
 
   // 药品选择弹窗
@@ -824,6 +949,14 @@ export default function DispensePage() {
                           发药
                         </button>
                         <button
+                          onClick={() => handleViewPrint(item)}
+                          className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors flex items-center gap-1"
+                          title="查看发药单"
+                        >
+                          <Eye size={12} />
+                          查看
+                        </button>
+                        <button
                           onClick={() => handleOpenPrint(item)}
                           className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors flex items-center gap-1"
                           title="打印发药单"
@@ -941,6 +1074,14 @@ export default function DispensePage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <button
+                        onClick={() => handleViewPrint(item)}
+                        className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors inline-flex items-center gap-1"
+                        title="查看发药单"
+                      >
+                        <Eye size={12} />
+                        查看
+                      </button>
+                      <button
                         onClick={() => handleOpenPrint(item)}
                         className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors inline-flex items-center gap-1"
                         title="打印发药单"
@@ -981,18 +1122,21 @@ export default function DispensePage() {
               </span>
             </div>
             {printData && (
-              <div
-                id="dispense-form-print-area"
-                data-no-export-padding
-                style={{
-                  width: '210mm',
-                  padding: '15mm 18mm',
-                  margin: '0 auto',
-                  boxSizing: 'border-box',
-                  background: '#fff',
-                }}
-              >
-                <DispenseFormPrint data={printData} embedded stamped={printStamped} />
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <iframe
+                  title="发药核对单预览"
+                  srcDoc={buildPrintHtml(printData, printStamped)}
+                  style={{
+                    width: '595px',
+                    height: '842px',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '4px',
+                    background: '#fff',
+                    transform: 'scale(0.75)',
+                    transformOrigin: 'top center',
+                    marginBottom: '-210px',
+                  }}
+                />
               </div>
             )}
           </div>
@@ -1185,6 +1329,33 @@ export default function DispensePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && viewItem && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
+          <button
+            onClick={() => setViewMode(false)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            aria-label="关闭查看"
+          >
+            <X size={20} />
+          </button>
+          <iframe
+            title="发药核对单预览"
+            srcDoc={buildPrintHtml(buildPrintData(viewItem), false)}
+            style={{
+              width: '794px',
+              height: '1123px',
+              maxWidth: '95vw',
+              maxHeight: '95vh',
+              border: 'none',
+              borderRadius: '4px',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              background: '#fff',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

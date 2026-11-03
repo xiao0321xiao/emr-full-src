@@ -89,6 +89,7 @@ interface AnesthesiaData {
   familySignature: string;
   familySigUrl: string;
   familyRelation: string;
+  familySignDate: string;
   doctorName: string;
   doctorSigned: boolean;
   signatureDate: string;
@@ -173,6 +174,7 @@ export default function ConsentAnesthesiaPage() {
      familySignature: '',
      familySigUrl: '',
     familyRelation: '本人',
+    familySignDate: '',
     doctorName: '',
     doctorSigned: false,
     signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
@@ -266,15 +268,55 @@ export default function ConsentAnesthesiaPage() {
   };
 
   const handleExportImage = () => {
-    const node = document.getElementById('anesthesia-consent-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '麻醉知情同意书' }).catch(() => {});
-      }).catch(() => {});
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
     }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '麻醉知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
-  const handlePrint = () => {
+  const buildPrintHtml = (): string => {
     const selectedRiskNames = form.selectedRisks
       .map((id: string) => ANESTHESIA_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean) as string[];
@@ -282,12 +324,11 @@ export default function ConsentAnesthesiaPage() {
     const diagnosisHtml = mergedDiagnosis.length > 0
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    const familyDateParts = form.familySignDate ? form.familySignDate.split('-') : [];
+    const familyDateText = form.familySignDate
+      ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
+      : '____年__月__日';
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>麻醉知情同意书</title>
@@ -312,12 +353,13 @@ export default function ConsentAnesthesiaPage() {
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
          .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
+         .date-inline { font-size: 13px; position: absolute; bottom: 2px; left: 4px; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
+               <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">${hospitalName}</div>
            </div>
          </div>
          <div class="print-title">麻醉知情同意书</div>
@@ -347,7 +389,7 @@ export default function ConsentAnesthesiaPage() {
       <div>${form.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意麻醉。' : '我已详细阅读并理解以上内容，不同意麻醉。'}</div>
          <div class="signature-block" style="${form.familyRelation === '本人' ? 'justify-content:space-between;' : ''}">
            <div class="signature-col">
-             <div class="signature-line-wrap">
+              <div class="signature-line-wrap">
                 <span class="signature-label">患者签名：</span>
                 <span class="signature-line"></span>
              </div>
@@ -357,8 +399,9 @@ export default function ConsentAnesthesiaPage() {
              <div class="signature-line-wrap">
                 <span class="signature-label">家属签名：</span>
                 <span class="signature-line"></span>
-             </div>
+              </div>
              <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${form.familyRelation || '______'}</div>
+             <div style="font-size:12px;margin-top:4px;line-height:1.4;margin-left:72px;">签字日期：${familyDateText}</div>
            </div>
            ` : ''}
            <div class="signature-col">
@@ -367,14 +410,25 @@ export default function ConsentAnesthesiaPage() {
                 <span class="signature-line">
                    ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="麻醉医师签名" />` : ''}
                  </span>
-              </div>
+               </div>
            </div>
          </div>
          <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
-    `);
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
   const handleSave = () => {
     try {
@@ -710,20 +764,29 @@ export default function ConsentAnesthesiaPage() {
                            <SelectValue placeholder="关系" />
                          </SelectTrigger>
                          <SelectContent>
-                           <SelectItem value="本人">本人</SelectItem>
-                           <SelectItem value="配偶">配偶</SelectItem>
-                           <SelectItem value="父亲">父亲</SelectItem>
-                           <SelectItem value="母亲">母亲</SelectItem>
-                           <SelectItem value="儿子">儿子</SelectItem>
-                           <SelectItem value="女儿">女儿</SelectItem>
-                           <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
-                           <SelectItem value="法定监护人">法定监护人</SelectItem>
-                           <SelectItem value="其他">其他</SelectItem>
+                           {[
+                             '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                             '祖父母', '外祖父母', '孙辈', '其他亲属',
+                             '法定代理人', '监护人', '代办人', '其他',
+                           ].map((opt) => (
+                             <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                           ))}
                          </SelectContent>
                        </Select>
                      </div>
                      <span className="text-xs text-slate-600">与患者关系</span>
                    </div>
+                   {form.familyRelation !== '本人' && (
+                     <div className="ml-24 mt-2">
+                       <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
+                       <Input
+                         type="date"
+                         value={form.familySignDate}
+                         onChange={(e) => updateField('familySignDate', e.target.value)}
+                         className="text-sm w-40"
+                       />
+                     </div>
+                   )}
                   </div>
                   )}
                  </div>

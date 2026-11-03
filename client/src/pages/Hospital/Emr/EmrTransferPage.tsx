@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -9,6 +9,8 @@ import {
   User,
   FileText,
   Image as ImageIcon,
+  X,
+  Eye,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -21,8 +23,8 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface TransferRecord {
   id: string;
@@ -39,11 +41,17 @@ interface TransferRecord {
 
 const INITIAL_RECORDS: TransferRecord[] = [];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function EmrTransferPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<TransferRecord[]>([]);
   const [signingFromDoctor, setSigningFromDoctor] = useState('');
   const [signingToDoctor, setSigningToDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [viewMode, setViewMode] = useState(false);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   const STORAGE_KEY = 'emr_transfer';
 
@@ -102,8 +110,6 @@ export default function EmrTransferPage() {
   const [reason, setReason] = useState('');
   const [conditionSummary, setConditionSummary] = useState('');
 
-  const printDate = new Date().toLocaleDateString('zh-CN');
-
   const handleSave = () => {
     if (!fromDept || !toDept) {
       toast.error('请填写转出和转入科室');
@@ -141,29 +147,183 @@ export default function EmrTransferPage() {
     toast.success('转科记录已保存');
   };
 
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const printDate = new Date().toLocaleDateString('zh-CN');
+    const fromSigUrl = getSignatureByName(signingFromDoctor, 'doctor');
+    const toSigUrl = getSignatureByName(signingToDoctor, 'doctor');
+
+    const recordsHtml = records.length === 0
+      ? '<p class="print-empty">暂无转科记录</p>'
+      : records.map((record: TransferRecord, idx: number) => {
+          return `
+            <div class="print-note-item">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;font-size:13px;color:#475569;margin-bottom:12px;">
+                <div>第 ${idx + 1} 次转科</div>
+                <div>日期：${record.date}</div>
+                <div>转出科室：${record.fromDept.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div>转入科室：${record.toDept.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div>转出医师：${record.fromDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div>转入医师：${record.toDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+              </div>
+              ${record.admissionDiagnosis ? `
+                <div class="print-section">
+                  <div style="font-weight:bold;margin-bottom:4px;">入院诊断：</div>
+                  <div>${record.admissionDiagnosis.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                </div>
+              ` : ''}
+              ${record.reason ? `
+                <div class="print-section">
+                  <div style="font-weight:bold;margin-bottom:6px;">转科原因</div>
+                  <pre class="print-pre">${record.reason.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                </div>
+              ` : ''}
+              <div class="print-section">
+                <div style="font-weight:bold;margin-bottom:6px;">病情摘要</div>
+                <pre class="print-pre">${record.conditionSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:14px;">
+                <div style="font-size:13px;color:#64748b;">转出医师：${record.fromDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div style="font-size:13px;color:#64748b;">转入医师：${record.toDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>转科记录</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
+  .print-section { margin-bottom: 12px; }
+  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; flex-wrap: wrap; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+  .print-signature-img { min-width: 100px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
+  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+      <div>${formatPatientLine({ bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">转 科 记 录</h1>
+  <div class="print-body">${recordsHtml}</div>
+  <div class="print-signature-block">
+    <div>
+      <div class="print-signature-row">
+        <div class="print-signature-label">转出医师签名：</div>
+        <div class="print-signature-img">
+          ${signingFromDoctor ? `<img src="${fromSigUrl}" alt="转出医师签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;" />` : ''}
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="print-signature-row">
+        <div class="print-signature-label">转入医师签名：</div>
+        <div class="print-signature-img">
+          ${signingToDoctor ? `<img src="${toSigUrl}" alt="转入医师签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;" />` : ''}
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="print-signature-row">
+        <div class="print-signature-label">日期：</div>
+        <div class="print-signature-value">${printDate}</div>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => {
-      window.print();
-    }, 100);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '转科记录' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    // fallback：找主要内容容器
-    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '转科记录' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '转科记录',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
+
+  useEffect(() => {
+    if (!viewMode || !viewIframeRef.current) return;
+    const iframe = viewIframeRef.current;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+  }, [viewMode, records, patient, signingFromDoctor, signingToDoctor, hospitalName, hospitalEnName]);
 
   return (
     <div className="space-y-4">
@@ -185,6 +345,10 @@ export default function EmrTransferPage() {
               placeholder="选择患者"
             />
           </div>
+          <Button variant="outline" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" />
+            查看
+          </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
@@ -361,154 +525,37 @@ export default function EmrTransferPage() {
         </CardContent>
       </Card>
 
-      {/* 打印专用DOM */}
-      <div id="print-content" className="hidden">
-        <div className="print-page">
-          <div className="print-header">
-            <div className="flex items-center gap-3">
-              <Image src={nailongEmblem} alt="医院logo" className="print-logo rounded-full object-cover" />
-              <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">Nailong First People's Hospital</div>
+      {/* 查看模式全屏 A4 文档 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto">
+          <div className="relative w-full max-w-[840px]">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={handlePrint}>
+                  <Printer className="w-4 h-4 mr-1" />
+                  打印
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleExportImage}>
+                  <ImageIcon className="w-4 h-4 mr-1" />
+                  导出图片
+                </Button>
+                <Button variant="default" size="sm" onClick={() => setViewMode(false)}>
+                  <X className="w-4 h-4 mr-1" />
+                  关闭
+                </Button>
               </div>
             </div>
-            <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>{formatPatientLine({ bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+            <div className="bg-white rounded-lg shadow-2xl overflow-hidden" style={{ width: '794px', margin: '0 auto' }}>
+              <iframe
+                ref={viewIframeRef}
+                title="A4预览"
+                style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
+              />
             </div>
           </div>
-          <h1 className="print-title">转 科 记 录</h1>
-          <div className="print-body">
-            {records.length === 0 ? (
-              <p className="print-empty">暂无转科记录</p>
-            ) : (
-              records.map((record, idx) => (
-                <div key={record.id} className="print-note-item">
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 20px', fontSize: '13px', color: '#475569', marginBottom: '12px' }}>
-                    <div>第 {idx + 1} 次转科</div>
-                    <div>日期：{record.date}</div>
-                    <div>转出科室：{record.fromDept}</div>
-                    <div>转入科室：{record.toDept}</div>
-                    <div>转出医师：{record.fromDoctor}</div>
-                    <div>转入医师：{record.toDoctor}</div>
-                  </div>
-                  {record.admissionDiagnosis && (
-                    <div className="print-section">
-                      <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>入院诊断：</div>
-                      <div>{record.admissionDiagnosis}</div>
-                    </div>
-                  )}
-                  {record.reason && (
-                    <div className="print-section">
-                      <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>转科原因</div>
-                      <pre className="print-pre">{record.reason}</pre>
-                    </div>
-                  )}
-                  <div className="print-section">
-                    <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病情摘要</div>
-                    <pre className="print-pre">{record.conditionSummary}</pre>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px' }}>
-                    <div style={{ fontSize: '13px', color: '#64748b' }}>转出医师：{record.fromDoctor}</div>
-                    <div style={{ fontSize: '13px', color: '#64748b' }}>转入医师：{record.toDoctor}</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-           <div className="print-signature-block">
-             <div className="print-signature-row">
-               <div className="print-signature-label">转出医师签名：</div>
-               <div className="print-signature-img">
-                 {signingFromDoctor && (
-                    <Image
-                      src={getSignatureByName(signingFromDoctor, 'doctor')}
-                      alt="转出医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                    />
-                 )}
-               </div>
-             </div>
-             <div className="print-signature-row">
-               <div className="print-signature-label">转入医师签名：</div>
-               <div className="print-signature-img">
-                 {signingToDoctor && (
-                    <Image
-                      src={getSignatureByName(signingToDoctor, 'doctor')}
-                      alt="转入医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                    />
-                 )}
-               </div>
-             </div>
-             <div className="print-signature-row">
-               <div className="print-signature-label">日期：</div>
-               <div className="print-signature-value">{printDate}</div>
-             </div>
-           </div>
         </div>
-      </div>
-
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          #print-content, #print-content * { visibility: visible !important; }
-          #print-content {
-            display: block !important; position: absolute !important;
-            left: 0 !important; top: 0 !important; width: 100% !important;
-            padding: 0 !important; margin: 0 !important;
-          }
-          .print-page {
-            width: 100%; min-height: 100vh; background: #fff !important;
-            padding: 15mm; box-sizing: border-box;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
-          }
-          .print-header {
-            display: flex !important; align-items: center !important; justify-content: space-between !important;
-            padding-bottom: 12px !important; margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
-           .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
-           .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
-          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
-          .print-title {
-            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
-            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
-          }
-          .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
-          .print-pre {
-            white-space: pre-wrap !important; word-wrap: break-word !important;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
-            font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 0 !important;
-          }
-          .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
-          .print-section { margin-bottom: 12px; }
-          .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
-          .print-signature-block {
-            margin-top: 40px !important; padding-top: 16px !important;
-            display: flex !important; justify-content: flex-end !important; gap: 40px !important;
-          }
-          .print-signature-row {
-            display: flex !important; align-items: flex-end !important;
-            gap: 8px !important; margin-bottom: 8px !important;
-          }
-          .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
-          .print-signature-img {
-            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
-            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
-          }
-          .print-signature-value {
-            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
-          }
-          body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { size: A4 portrait !important; margin: 0 !important; }
-          img { max-width: 100% !important; }
-        }
-      `}</style>
+      )}
     </div>
   );
 }

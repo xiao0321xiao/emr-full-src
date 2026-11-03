@@ -176,13 +176,18 @@ export default function ConsentSurgeryPage() {
   const [familySignature, setFamilySignature] = useState('');
   const [familySigUrl, setFamilySigUrl] = useState('');
   const [familyRelation, setFamilyRelation] = useState('本人');
+  const [familySignDate, setFamilySignDate] = useState('');
   const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [seniorDoctorName, setSeniorDoctorName] = useState('乐清');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
-  const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];
+  const SIGNATURE_RELATIONS = [
+    '本人', '配偶', '父母', '子女', '兄弟姐妹',
+    '祖父母', '外祖父母', '孙辈', '其他亲属',
+    '法定代理人', '监护人', '代办人', '其他',
+  ];
 
   useEffect(() => {
     try {
@@ -221,6 +226,7 @@ export default function ConsentSurgeryPage() {
         familySignature,
         familySigUrl,
         familyRelation,
+        familySignDate,
         consentDate,
       surgeonName,
       doctorSigned,
@@ -238,7 +244,7 @@ export default function ConsentSurgeryPage() {
     selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
     surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
-    consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
+    familySignDate, consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
     preDiagnosisItems, customDiagnoses,
   ]);
 
@@ -297,6 +303,7 @@ export default function ConsentSurgeryPage() {
      setFamilySignature('');
      setFamilySigUrl('');
      setFamilyRelation('');
+     setFamilySignDate('');
     setConsentDate('');
     setSurgeonName('乐可');
     setDoctorSigned(false);
@@ -304,7 +311,7 @@ export default function ConsentSurgeryPage() {
 
   useEffect(() => {
     const today = new Date();
-    const dateStr = today.toLocaleString('zh-CN', { hour12: false });
+    const dateStr = today.toISOString().split('T')[0];
     setConsentDate(dateStr);
   }, [selectedPatientId]);
 
@@ -333,15 +340,55 @@ export default function ConsentSurgeryPage() {
   };
 
   const handleExportImage = () => {
-    const node = document.getElementById('surgery-consent-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '手术知情同意书' }).catch(() => {});
-      }).catch(() => {});
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
     }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '手术知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
-  const handlePrint = () => {
+  const buildPrintHtml = (): string => {
     const selectedRiskNames = selectedRisks
       .map((id: string) => SURGERY_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean) as string[];
@@ -349,12 +396,15 @@ export default function ConsentSurgeryPage() {
     const diagnosisHtml = mergedDiagnosis.length > 0
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    const familyDateParts = familySignDate ? familySignDate.split('-') : [];
+    const familyDateText = familySignDate
+      ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
+      : '____年__月__日';
+    const dateParts = consentDate ? consentDate.split('-') : [];
+    const doctorDateText = consentDate
+      ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
+      : '____年__月__日';
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>手术知情同意书</title>
@@ -367,7 +417,7 @@ export default function ConsentSurgeryPage() {
          .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; }
          .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
          .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
-         .info-row { margin: 6px 0; }
+          .info-row { margin: 6px 0; }
          .info-label { font-weight: bold; }
          .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
          .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
@@ -407,7 +457,7 @@ export default function ConsentSurgeryPage() {
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
       <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
       <div class="info-row"><span class="info-label">拟行手术：</span>${surgeryDisplayText || '—'}</div>
-       <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
+        <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
 
       <div class="info-row"><span class="info-label">麻醉方式：</span>${anesthesia || '—'}</div>
       <div class="section-title">手术风险及可能发生的并发症</div>
@@ -437,6 +487,7 @@ export default function ConsentSurgeryPage() {
                </div>
              </div>
              <div class="signature-sub">与患者关系：${familyRelation || '______'}</div>
+             <div class="signature-sub">签字日期：${familyDateText}</div>
            </div>
            ` : ''}
          </div>
@@ -456,13 +507,24 @@ export default function ConsentSurgeryPage() {
          </div>
          <div style="margin-top:16px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;overflow:visible;">
             <div class="seal-date-wrap">
-              <div class="seal-date-text">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
-            </div>
+              <div class="seal-date-text">日期：${doctorDateText}</div>
+             </div>
          </div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
-    `);
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -481,6 +543,7 @@ export default function ConsentSurgeryPage() {
         selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
         surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
         alternative, consentOpinion, patientSignature, patientSigUrl, familySignature, familySigUrl, familyRelation,
+        familySignDate,
         consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
         preDiagnosisItems, customDiagnoses,
       };
@@ -1021,6 +1084,17 @@ export default function ConsentSurgeryPage() {
                            </div>
                            <span className="text-xs text-slate-600">与患者关系</span>
                          </div>
+                         {familyRelation !== '本人' && (
+                           <div className="ml-24 mt-2">
+                             <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
+                             <Input
+                               type="date"
+                               value={familySignDate}
+                               onChange={(e) => setFamilySignDate(e.target.value)}
+                               className="text-sm w-40"
+                             />
+                           </div>
+                         )}
                        </div>
                      )}
                    </div>
@@ -1063,6 +1137,7 @@ export default function ConsentSurgeryPage() {
                             日期时间
                           </label>
                           <Input
+                            type="date"
                             value={consentDate}
                             onChange={(e) => setConsentDate(e.target.value)}
                             className="relative z-10 text-sm w-44"

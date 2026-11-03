@@ -8,8 +8,15 @@ import {
   CheckCircle,
   Inbox,
   Plus,
+  Printer,
+  Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -200,8 +207,10 @@ const gcsMotorOptions = [
 ];
 
 export default function IcuScoresPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [activeScore, setActiveScore] = useState('apache');
   const [showCalcDialog, setShowCalcDialog] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [records, setRecords] = useIcuStorage<ScoreRecord[]>('icu_score_records', []);
   const [evaluatorType, setEvaluatorType] = useState<'doctor' | 'nurse'>('doctor');
   const [evaluatorId, setEvaluatorId] = useState('');
@@ -262,6 +271,251 @@ export default function IcuScoresPage() {
 
   const currentTotal = activeScore === 'apache' ? apacheTotal : activeScore === 'sofa' ? sofaTotal : gcsTotal;
   const currentLabel = activeScore === 'apache' ? 'APACHE II' : activeScore === 'sofa' ? 'SOFA' : 'GCS';
+
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || '奶龙国第一人民医院';
+    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
+    const dateStr = printDate.split(' ')[0];
+
+    const title = `${currentLabel} 评分表`;
+    const scoreLevel = getScoreLevel(activeScore, currentTotal);
+    const sigUrl = evaluatorName ? getSignatureByName(evaluatorName, evaluatorType === 'doctor' ? 'doctor' : 'nurse') : '';
+
+    let scoreItemsHtml = '';
+    if (activeScore === 'apache') {
+      const items = [
+        { label: '年龄', value: apacheAgeOptions.find((o) => o.value === apacheState.age)?.label || '—', score: apacheState.age },
+        { label: '体温', value: apacheTempOptions.find((o) => o.value === apacheState.temp)?.label || '—', score: apacheState.temp },
+        { label: '平均动脉压', value: apacheMapOptions.find((o) => o.value === apacheState.map)?.label || '—', score: apacheState.map },
+        { label: '心率', value: apacheHrOptions.find((o) => o.value === apacheState.hr)?.label || '—', score: apacheState.hr },
+        { label: '呼吸频率', value: apacheRrOptions.find((o) => o.value === apacheState.rr)?.label || '—', score: apacheState.rr },
+        { label: '氧合', value: apacheState.hasOxygen ? (apacheOxygenOptions.find((o) => o.value === apacheState.oxygen)?.label || '—') : '未吸氧', score: apacheState.hasOxygen ? apacheState.oxygen : 0 },
+        { label: '动脉血pH', value: apachePhOptions.find((o) => o.value === apacheState.ph)?.label || '—', score: apacheState.ph },
+        { label: '血钠', value: apacheNaOptions.find((o) => o.value === apacheState.na)?.label || '—', score: apacheState.na },
+        { label: '血钾', value: apacheKOptions.find((o) => o.value === apacheState.k)?.label || '—', score: apacheState.k },
+        { label: '血肌酐', value: apacheCrOptions.find((o) => o.value === apacheState.cr)?.label || '—', score: apacheState.cr },
+        { label: '红细胞压积', value: apacheHctOptions.find((o) => o.value === apacheState.hct)?.label || '—', score: apacheState.hct },
+        { label: '白细胞计数', value: apacheWbcOptions.find((o) => o.value === apacheState.wbc)?.label || '—', score: apacheState.wbc },
+        { label: 'GCS评分', value: apacheGcsOptions.find((o) => o.value === apacheState.gcs)?.label || '—', score: 15 - apacheState.gcs },
+        { label: '慢性健康状况', value: apacheState.chronicSevere ? '严重器官功能不全' : apacheState.chronic ? '有慢性疾病' : '无', score: apacheState.chronicSevere ? 5 : apacheState.chronic ? 2 : 0 },
+      ];
+      scoreItemsHtml = items.map((item) => `
+        <tr>
+          <td class="text-center">${escapeHtml(item.label)}</td>
+          <td>${escapeHtml(item.value)}</td>
+          <td class="text-center">${item.score}</td>
+        </tr>
+      `).join('');
+    } else if (activeScore === 'sofa') {
+      const items = [
+        { label: '呼吸系统 (PaO2/FiO2)', value: sofaRespOptions.find((o) => o.value === sofaState.resp)?.label || '—', score: sofaState.resp },
+        { label: '凝血系统 (血小板)', value: sofaCoagOptions.find((o) => o.value === sofaState.coag)?.label || '—', score: sofaState.coag },
+        { label: '肝脏 (胆红素)', value: sofaLiverOptions.find((o) => o.value === sofaState.liver)?.label || '—', score: sofaState.liver },
+        { label: '心血管系统 (MAP)', value: sofaCardioOptions.find((o) => o.value === sofaState.cardio)?.label || '—', score: sofaState.cardio },
+        { label: '神经系统 (GCS)', value: sofaNeuroOptions.find((o) => o.value === sofaState.neuro)?.label || '—', score: sofaState.neuro },
+        { label: '肾脏 (肌酐/尿量)', value: sofaRenalOptions.find((o) => o.value === sofaState.renal)?.label || '—', score: sofaState.renal },
+      ];
+      scoreItemsHtml = items.map((item) => `
+        <tr>
+          <td class="text-center">${escapeHtml(item.label)}</td>
+          <td>${escapeHtml(item.value)}</td>
+          <td class="text-center">${item.score}</td>
+        </tr>
+      `).join('');
+    } else {
+      const items = [
+        { label: '睁眼反应 (E)', value: gcsEyeOptions.find((o) => o.value === gcsState.eye)?.label || '—', score: gcsState.eye },
+        { label: '语言反应 (V)', value: gcsVerbalOptions.find((o) => o.value === gcsState.verbal)?.label || '—', score: gcsState.verbal },
+        { label: '运动反应 (M)', value: gcsMotorOptions.find((o) => o.value === gcsState.motor)?.label || '—', score: gcsState.motor },
+      ];
+      scoreItemsHtml = items.map((item) => `
+        <tr>
+          <td class="text-center">${escapeHtml(item.label)}</td>
+          <td>${escapeHtml(item.value)}</td>
+          <td class="text-center">${item.score}</td>
+        </tr>
+      `).join('');
+    }
+
+    const recordsHtml = filteredRecords.length === 0
+      ? '<tr><td colspan="5" class="print-empty">暂无评分记录</td></tr>'
+      : filteredRecords.map((r) => `
+        <tr>
+          <td class="text-center">${escapeHtml(r.time)}</td>
+          <td>${escapeHtml(r.patientName)}</td>
+          <td class="text-center">${r.score}</td>
+          <td class="text-center">${escapeHtml(r.level)}</td>
+          <td>${escapeHtml(r.evaluatorName)}</td>
+        </tr>
+      `).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page:last-child { page-break-after: auto; }
+  table { page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .print-patient, .print-result, .print-sign-area { page-break-inside: avoid; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.1em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
+  .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
+  .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
+  .print-patient-label { color: #475569; flex-shrink: 0; }
+  .print-patient-value { flex: 1; text-align: left; color: #1e293b; }
+  .print-section-title { font-size: 14px; font-weight: bold; color: #1e293b; margin: 16px 0 8px 0; padding-left: 8px; border-left: 4px solid #dc2626; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table .text-center { text-align: center; }
+  .print-result { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 16px 0; padding: 16px; background: #f1f5f9; border-radius: 4px; }
+  .print-result-score { font-size: 32px; font-weight: bold; color: #2563eb; }
+  .print-result-label { font-size: 14px; padding: 4px 12px; border-radius: 3px; color: #fff; font-weight: bold; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 24px 0; }
+  .print-sign-area { margin-top: 30px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 40px; }
+  .print-sign-block { text-align: right; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
+  .print-sign-img { height: 26px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="a4-page">
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${escapeHtml(title)}</h1>
+  <div class="print-patient">
+    <div class="print-patient-item">
+      <span class="print-patient-label">患者姓名：</span>
+      <span class="print-patient-value">${patientName ? escapeHtml(patientName) : '—'}</span>
+    </div>
+    <div class="print-patient-item">
+      <span class="print-patient-label">评估日期：</span>
+      <span class="print-patient-value">${dateStr}</span>
+    </div>
+    <div class="print-patient-item">
+      <span class="print-patient-label">评估人：</span>
+      <span class="print-patient-value">${evaluatorName ? escapeHtml(evaluatorName) : '—'}</span>
+    </div>
+  </div>
+  <div class="print-section-title">评分项目</div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th style="width:25%">项目</th>
+        <th>评估内容</th>
+        <th style="width:15%">得分</th>
+      </tr>
+    </thead>
+    <tbody>${scoreItemsHtml}</tbody>
+  </table>
+  <div class="print-result">
+    <div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:4px;">总评分</div>
+      <div class="print-result-score">${currentTotal} 分</div>
+    </div>
+    <div class="print-result-label" style="background:${activeScore === 'apache' ? (currentTotal >= 25 ? '#dc2626' : currentTotal >= 15 ? '#ef4444' : currentTotal >= 10 ? '#f59e0b' : '#10b981') : activeScore === 'sofa' ? (currentTotal >= 12 ? '#dc2626' : currentTotal >= 6 ? '#ef4444' : currentTotal >= 3 ? '#f59e0b' : '#10b981') : (currentTotal >= 13 ? '#10b981' : currentTotal >= 9 ? '#f59e0b' : '#ef4444')};">
+      ${escapeHtml(scoreLevel.label)}
+    </div>
+  </div>
+  <div class="print-section-title">历史记录（${currentLabel}）</div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th>评估时间</th>
+        <th>患者姓名</th>
+        <th>评分</th>
+        <th>等级</th>
+        <th>评估人</th>
+      </tr>
+    </thead>
+    <tbody>${recordsHtml}</tbody>
+  </table>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">${evaluatorType === 'doctor' ? '医师' : '护士'}签名</div>
+      <div class="print-sign-name">${evaluatorName ? escapeHtml(evaluatorName) : '&nbsp;'}</div>
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
+      <div class="print-sign-date">${dateStr}</div>
+    </div>
+  </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: `${currentLabel}评分表` });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+  };
 
   const handleSave = () => {
     if (!evaluatorId) {
@@ -350,7 +604,16 @@ export default function IcuScoresPage() {
           <h1 className="text-xl font-bold text-slate-800">ICU 评分系统</h1>
           <p className="text-sm text-slate-500">病情评估 · 评分计算</p>
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" /> 打印
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 查看
+          </Button>
           <Button size="sm" onClick={() => { handleReset(); setShowCalcDialog(true); }}>
             <Calculator className="w-4 h-4 mr-1" />
             开始评分
@@ -655,6 +918,33 @@ export default function IcuScoresPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 全屏预览 */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-[820px] h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-white text-sm">A4 文档预览 - {currentLabel} 评分表</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPreview(false)}
+                className="bg-white/10 text-white border-white/20 hover:bg-white/20"
+              >
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 overflow-auto bg-white rounded-lg shadow-2xl">
+              <iframe
+                title={`${currentLabel}评分表预览`}
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 140px)' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -9,12 +9,22 @@ import { generateReportNo } from '@client/src/utils/reportExport';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
+import DoctorSignature from './DoctorSignature';
+import type { Doctor } from '@client/src/data/doctors';
 
 export interface ReportContentProps {
   scaleKey: string;
   scale: ScaleConfig;
   record: GetAssessmentResponse;
   showReliability?: boolean;
+  /** 是否允许编辑签名（可撤销、可更换医生） */
+  editable?: boolean;
+  /** 当前签名医生姓名，editable 模式下使用，不传则默认为"乐可" */
+  signDoctorName?: string;
+  /** 签名医生变更回调（含撤销） */
+  onSignChange?: (doctorName: string | null) => void;
+  /** 签名日期，editable 有签名时显示 */
+  signDate?: string;
 }
 
 const getLevelColor = (level: string): string => {
@@ -166,7 +176,15 @@ const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: n
   }));
 };
 
-const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliability }) => {
+const ReportContent: React.FC<ReportContentProps> = ({
+  scale,
+  record,
+  showReliability,
+  editable = false,
+  signDoctorName,
+  onSignChange,
+  signDate,
+}) => {
   // ===== 安全兜底：旧记录可能缺字段 =====
   const safeTotalScore: number =
     typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore)
@@ -3038,17 +3056,53 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }}
         >
            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
-             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
-             </div>
-           </div>
-           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
-             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
-             </div>
-           </div>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
+            {editable ? (
+              <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
+                <DoctorSignature
+                  doctorName={signDoctorName || '乐可'}
+                  showImage={!!signDoctorName}
+                  editable
+                  buttonMode
+                  label="选择心理咨询师"
+                  onSelect={(doc: Doctor) => {
+                    onSignChange?.(doc.name);
+                  }}
+                  onRevoke={() => {
+                    onSignChange?.(null);
+                  }}
+                />
+              </div>
+            ) : (
+              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
+            {editable ? (
+              <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
+                <DoctorSignature
+                  doctorName={signDoctorName || '乐可'}
+                  showImage={!!signDoctorName}
+                  editable
+                  buttonMode
+                  label="选择评定者"
+                  onSelect={(doc: Doctor) => {
+                    onSignChange?.(doc.name);
+                  }}
+                  onRevoke={() => {
+                    onSignChange?.(null);
+                  }}
+                />
+              </div>
+            ) : (
+              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+              </div>
+            )}
+          </div>
           <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
             报告日期：{formatDate(safeCreatedAt)}
           </div>

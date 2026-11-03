@@ -912,7 +912,7 @@ const AdminTasksPage: React.FC = () => {
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="请输入任务描述（可选）"
                   rows={3}
-                  className="resize-none"
+                  className=""
                 />
               </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -8,6 +8,10 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { DoctorSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image } from '@client/src/components/ui/image';
 import {
   FileText,
   ChevronRight,
@@ -22,8 +26,13 @@ import {
   Activity,
   Printer,
   Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
 const NOTE_TYPES = [
   { value: 'admission', label: '入院记录' },
@@ -104,6 +113,9 @@ export default function ProgressPage() {
 
   // 当前视图：list=查看记录列表，write=书写病历
   const [viewMode, setViewMode] = useState<'list' | 'write'>('write');
+  const [printViewMode, setPrintViewMode] = useState(false);
+  const printIframeRef = useRef<HTMLIFrameElement>(null);
+  const { hospitalName, hospitalEnName } = useHospitalName();
 
   // 加载患者列表
   useEffect(() => {
@@ -277,13 +289,145 @@ export default function ProgressPage() {
     setViewMode('list');
   };
 
-  const handleExportImage = () => {
-    const node = document.getElementById('print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '病程记录' }).catch(() => {});
-      }).catch(() => {});
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const admissionDate = selectedPatient?.admissionDate
+      ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
+      : '-';
+
+    // 病程记录列表（按时间升序显示，符合病历阅读习惯）
+    const sortedNotes = [...notes].sort(
+      (a, b) => new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime()
+    );
+
+    const notesHtml = sortedNotes.length === 0
+      ? '<p class="print-empty">暂无病程记录</p>'
+      : sortedNotes.map((note: HisProgressNote, idx: number) => {
+          const sigName = note.doctorName || '';
+          const sigUrl = sigName ? getSignatureByName(sigName, 'doctor') : '';
+          const noteTime = note.noteTime
+            ? note.noteTime.slice(0, 16).replace('T', ' ')
+            : '';
+          const typeLabel = getNoteTypeLabel(note.noteType);
+          const contentEscaped = (note.content || '')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          return `
+            <div class="print-note-item">
+              <div class="print-note-meta">
+                <span>第 ${idx + 1} 次</span>
+                <span>${typeLabel}</span>
+                <span>${noteTime}</span>
+                <span>医师：${sigName || '-'}</span>
+              </div>
+              <div class="print-note-title">${(note.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+              <pre class="print-pre">${contentEscaped}</pre>
+              <div class="print-note-sign">
+                <span style="font-size:13px;color:#64748b;margin-right:12px;">${noteTime}</span>
+                <span style="font-size:13px;color:#334155;margin-right:8px;">${sigName || ''}</span>
+                ${sigUrl ? `<img src="${sigUrl}" alt="签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>病程记录</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-note-item { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #cbd5e1; page-break-inside: avoid; }
+  .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .print-note-title { font-weight: bold; font-size: 15px; color: #1e293b; margin: 4px 0; }
+  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${selectedPatient?.patientName || ''} &nbsp; 性别：${selectedPatient?.gender || ''} &nbsp; 年龄：${selectedPatient?.age || ''}岁</div>
+      <div>科室：${selectedPatient?.currentDeptName || '-'} &nbsp; 床号：${selectedPatient?.bedNo || '-'} &nbsp; 住院号：${selectedPatient?.inpatientNo || '-'}</div>
+      <div>入院日期：${admissionDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">病程记录</h1>
+  <div class="print-body">${notesHtml}</div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
     }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '病程记录',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const formatPatientInfo = (patient: HisInpatient) => {
@@ -422,7 +566,16 @@ export default function ProgressPage() {
                 <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex justify-end gap-2 print:hidden">
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => setPrintViewMode(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
+                    aria-label="查看病程记录"
+                  >
+                    <Eye size={14} />
+                    查看
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrint}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
                     aria-label="打印病程记录"
                   >
@@ -475,7 +628,7 @@ export default function ProgressPage() {
                           onChange={(e) => updateAdmissionField('chiefComplaint', e.target.value)}
                           rows={2}
                           placeholder="请输入主诉，如：反复胸闷3天，加重伴呼吸困难4小时"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                          className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         />
                       </div>
 
@@ -503,7 +656,7 @@ export default function ProgressPage() {
                             onChange={(e) => updateAdmissionField('pastHistory', e.target.value)}
                             rows={3}
                             placeholder="既往健康状况、疾病史、手术史等"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                           />
                         </div>
                         <div>
@@ -513,7 +666,7 @@ export default function ProgressPage() {
                             onChange={(e) => updateAdmissionField('personalHistory', e.target.value)}
                             rows={3}
                             placeholder="出生地、生活习惯、烟酒史等"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                           />
                         </div>
                         <div>
@@ -523,7 +676,7 @@ export default function ProgressPage() {
                             onChange={(e) => updateAdmissionField('familyHistory', e.target.value)}
                             rows={3}
                             placeholder="家族遗传病史、父母健康状况等"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                           />
                         </div>
                       </div>
@@ -537,11 +690,11 @@ export default function ProgressPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg">
                           <div>
                             <label className="text-xs text-slate-500 mb-1 block">一般情况</label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.generalExam}
                               onChange={(e) => updateAdmissionField('generalExam', e.target.value)}
                               placeholder="神志、精神、面容等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -549,11 +702,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Heart size={11} /> 心血管系统
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.cardiovascularExam}
                               onChange={(e) => updateAdmissionField('cardiovascularExam', e.target.value)}
                               placeholder="心率、心律、心音、杂音等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -561,11 +714,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Wind size={11} /> 呼吸系统
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.respiratoryExam}
                               onChange={(e) => updateAdmissionField('respiratoryExam', e.target.value)}
                               placeholder="呼吸音、啰音等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -573,11 +726,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Droplets size={11} /> 腹部
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.abdominalExam}
                               onChange={(e) => updateAdmissionField('abdominalExam', e.target.value)}
                               placeholder="腹软、压痛、肝脾等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -585,11 +738,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Brain size={11} /> 神经系统
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.neurologicalExam}
                               onChange={(e) => updateAdmissionField('neurologicalExam', e.target.value)}
                               placeholder="生理反射、病理征等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -597,11 +750,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Bone size={11} /> 脊柱四肢
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.musculoskeletalExam}
                               onChange={(e) => updateAdmissionField('musculoskeletalExam', e.target.value)}
                               placeholder="脊柱、关节、活动度等"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -609,11 +762,11 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Activity size={11} /> 其他
                             </label>
-                            <input
-                              type="text"
+                            <textarea
                               value={admissionForm.otherExam}
                               onChange={(e) => updateAdmissionField('otherExam', e.target.value)}
                               placeholder="皮肤黏膜、淋巴结、头颈部等其他检查"
+                              rows={1}
                               className="w-full px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
                             />
                           </div>
@@ -663,7 +816,7 @@ export default function ProgressPage() {
                             onChange={(e) => updateAdmissionField('diagnosticBasis', e.target.value)}
                             rows={3}
                             placeholder="从病史、症状、体征、辅助检查等方面阐述诊断依据"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                           />
                         </div>
                         <div>
@@ -675,7 +828,7 @@ export default function ProgressPage() {
                             onChange={(e) => updateAdmissionField('differentialDiagnosis', e.target.value)}
                             rows={3}
                             placeholder="需要鉴别的疾病及鉴别要点"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                           />
                         </div>
                       </div>
@@ -891,6 +1044,39 @@ export default function ProgressPage() {
             请选择患者
           </div>
         )}
+
+      {/* A4 查看模式全屏 iframe */}
+      {printViewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-4xl flex justify-end mb-2">
+            <button
+              type="button"
+              onClick={() => setPrintViewMode(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors"
+              aria-label="关闭查看"
+            >
+              <X size={14} />
+              关闭
+            </button>
+          </div>
+          <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
+            <iframe
+              ref={printIframeRef}
+              title="病程记录预览"
+              className="w-full h-full border-0"
+              style={{ minHeight: 'calc(100vh - 120px)' }}
+              onLoad={(e) => {
+                const doc = e.currentTarget.contentDocument;
+                if (doc) {
+                  doc.open();
+                  doc.write(buildPrintHtml());
+                  doc.close();
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );

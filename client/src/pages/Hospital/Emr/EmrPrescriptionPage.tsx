@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -15,6 +16,9 @@ import {
   Building2,
   Pill as PillIcon,
   Image as ImageIcon,
+  Eye,
+  FileText,
+  X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -63,7 +67,12 @@ interface PrescriptionDrug {
   price: number;
 }
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
 export default function EmrPrescriptionPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const [viewMode, setViewMode] = useState(false);
   const [search, setSearch] = useState('');
   const [drugs, setDrugs] = useState<PrescriptionDrug[]>([]);
   const [showResults, setShowResults] = useState(false);
@@ -217,28 +226,179 @@ export default function EmrPrescriptionPage() {
 
   const printDate = new Date().toLocaleDateString('zh-CN');
 
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
+    const prescriptionNo = `RX${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}0001`;
+    const docSigUrl = getDoctorSignature('乐可');
+    const pharmacistSigUrl = getDoctorSignature('张药师');
+
+    const rowsHtml = drugs.length === 0
+      ? '<tr><td colspan="5" style="text-align:center;padding:30px;color:#94a3b8;">暂无药品</td></tr>'
+      : drugs.map((drug: PrescriptionDrug, idx: number) => `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td>
+            <div style="font-weight:bold;">${escapeHtml(drug.name)}</div>
+            <div style="font-size:11px;color:#64748b;">${escapeHtml(drug.brandName)} · ${escapeHtml(drug.manufacturer)}</div>
+          </td>
+          <td>${escapeHtml(drug.spec)}</td>
+          <td style="text-align:center;">${drug.quantity} ${escapeHtml(drug.unit)}</td>
+          <td>${escapeHtml(drug.usage)} ${escapeHtml(drug.frequency)}${drug.days ? `，共${drug.days}天` : ''}</td>
+        </tr>
+      `).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>门诊处方笺</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.3em; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 20px; line-height: 2; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
+  .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
+  .print-remark { font-size: 13px; margin: 12px 0; color: #334155; }
+  .print-sign-row { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 12px; }
+  .print-sign-item { text-align: center; flex: 1; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-line { border-bottom: 1px solid #64748b; min-height: 32px; display: flex; align-items: flex-end; justify-content: center; margin: 0 8px; overflow: hidden; }
+  .print-footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-prescription-no">
+      <div>处方编号：${prescriptionNo}</div>
+      <div>处方类型：${patient?.patientType || '门诊'}处方</div>
+    </div>
+  </div>
+  <h1 class="print-title">门 诊 处 方 笺</h1>
+  <div class="print-patient-bar">
+    <span>姓名：${patient?.name || '-'}</span>
+    <span>性别：${patient?.gender || '-'}</span>
+    <span>年龄：${patient?.age || '-'}岁</span>
+    <span>科室：${patient?.department || '-'}</span>
+    <span>${patientNoLabel}：${patient?.patientNo || '-'}</span>
+    <span>诊断：${patient?.diagnosis || '-'}</span>
+    <span>开具日期：${printDate}</span>
+  </div>
+  <table class="print-table">
+    <thead>
+      <tr>
+        <th style="width:8%;">序号</th>
+        <th style="width:30%;">药品名称</th>
+        <th style="width:18%;">规格</th>
+        <th style="width:14%;">数量</th>
+        <th style="width:30%;">用法用量</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+  <div class="print-remark">
+    <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
+  </div>
+  <div class="print-remark" style="text-align:right;">
+    药品费用：<strong>¥${totalPrice.toFixed(2)}</strong>
+  </div>
+  <div class="print-sign-row">
+    <div class="print-sign-item">
+      <div class="print-sign-label">医师签名</div>
+      <div class="print-sign-line"><img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">药师审核</div>
+      <div class="print-sign-line"><img src="${pharmacistSigUrl}" alt="药师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">调配</div>
+      <div class="print-sign-line"><span style="color:#94a3b8;font-size:12px;">（药房）</span></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">核对发药</div>
+      <div class="print-sign-line"><span style="color:#94a3b8;font-size:12px;">（药房）</span></div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">日期</div>
+      <div class="print-sign-line" style="font-size:12px;">${printDate}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => {
-      window.print();
-    }, 100);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '处方' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    // fallback：找主要内容容器
-    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '处方' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '门诊处方笺',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleDoctorSign = async () => {
@@ -277,6 +437,9 @@ export default function EmrPrescriptionPage() {
                placeholder="选择患者"
              />
           </div>
+          <Button variant="outline" onClick={() => setViewMode(true)}>
+            <Eye className="w-4 h-4 mr-1" />查看
+          </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印处方
@@ -804,152 +967,44 @@ export default function EmrPrescriptionPage() {
         </div>
       </div>
 
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #print-content,
-          #print-content * {
-            visibility: visible !important;
-          }
-          #print-content {
-            display: block !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          .print-page {
-            width: 100%;
-            min-height: 100vh;
-            background: #fff !important;
-            padding: 18mm 16mm;
-            box-sizing: border-box;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
-            color: #1a202c;
-          }
-          .print-header {
-            display: flex !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            padding-bottom: 10px !important;
-            margin-bottom: 16px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          .print-logo {
-            width: 44px !important;
-            height: 44px !important;
-            border-radius: 50% !important;
-            object-fit: cover !important;
-          }
-           .print-hospital-name {
-             font-size: 26px !important;
-             font-weight: bold !important;
-             color: #1a365d !important;
-             line-height: 1.2 !important;
-           }
-           .print-hospital-en {
-             font-size: 10px !important;
-             color: #64748b !important;
-             letter-spacing: 0.22em !important;
-             margin-top: 2px !important;
-             font-family: Georgia, serif !important;
-             text-align: justify !important;
-             text-align-last: justify !important;
-           }
-          .print-prescription-no {
-            font-size: 12px !important;
-            color: #475569 !important;
-            text-align: right !important;
-          }
-          .print-title {
-            text-align: center !important;
-             font-size: 22px !important;
-            font-weight: bold !important;
-            color: #1e293b !important;
-            margin: 4px 0 16px 0 !important;
-            letter-spacing: 0.3em !important;
-          }
-          .print-patient-row {
-            font-size: 13px !important;
-            line-height: 2 !important;
-            display: flex !important;
-            flex-wrap: wrap !important;
-            gap: 20px !important;
-            color: #334155 !important;
-          }
-          .print-drug-table {
-            width: 100% !important;
-            border-collapse: collapse !important;
-            margin: 16px 0 !important;
-            font-size: 13px !important;
-          }
-          .print-drug-table th,
-          .print-drug-table td {
-            border: 1px solid #94a3b8 !important;
-            padding: 8px 10px !important;
-            text-align: left !important;
-            vertical-align: middle !important;
-          }
-          .print-drug-table th {
-            background: #f1f5f9 !important;
-            font-weight: bold !important;
-            text-align: center !important;
-            color: #1e293b !important;
-          }
-          .print-remark {
-            font-size: 13px !important;
-            margin: 16px 0 !important;
-            color: #334155 !important;
-          }
-          .print-signature-row-bottom {
-            display: flex !important;
-            justify-content: space-between !important;
-            margin-top: 40px !important;
-            padding-top: 12px !important;
-          }
-          .print-sig-item {
-            text-align: center !important;
-            flex: 1 !important;
-          }
-          .print-sig-label {
-            font-size: 12px !important;
-            color: #475569 !important;
-            margin-bottom: 4px !important;
-          }
-          .print-sig-line {
-            border-bottom: 1px solid #94a3b8 !important;
-            min-height: 32px !important;
-            display: flex !important;
-            align-items: flex-end !important;
-            justify-content: center !important;
-            margin: 0 8px !important;
-            overflow: hidden !important;
-          }
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-            size: A4 portrait !important;
-            margin: 0 !important;
-          }
-          img {
-            max-width: 100% !important;
-          }
-        }
-      `}</style>
+      {/* 查看模式 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-3xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">门诊处方笺 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <XIcon className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="门诊处方笺预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  background: '#fff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
      </div>
    );
  }

@@ -24,6 +24,7 @@ import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const MOCK_ANESTHESIA_NOTE = `患者李仁杰，男，58岁，诊断"冠心病 不稳定型心绞痛"，拟行"冠脉造影+PCI术"，于2024年01月16日行局部麻醉。
 
@@ -67,8 +68,14 @@ const MOCK_ANESTHESIA_NOTE = `患者李仁杰，男，58岁，诊断"冠心病 �
 4. 如有不适及时处理。
 `;
 
+const escapeHtml = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 export default function EmrAnesthesiaNotePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
   const [isEditing, setIsEditing] = useState(false);
+  const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
   const [content, setContent] = useState('');
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
@@ -154,28 +161,105 @@ export default function EmrAnesthesiaNotePage() {
     toast.success('麻醉记录已提交审核');
   };
 
+  const buildPrintHtml = (): string => {
+    const dateStr = new Date().toLocaleDateString('zh-CN');
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const signImg = signingDoctor
+      ? getSignatureByName(signingDoctor, 'anesthesia')
+      : '';
+    const contentHtml = escapeHtml(content);
+
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>麻醉记录</title>
+<style>
+@page { size: A4 portrait; margin: 15mm; }
+body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
+.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-emblem-col { display: flex; align-items: center; gap: 12px; }
+.print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
+.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+.print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
+.print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+.print-signature-img { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
+.print-signature-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+img { max-width: 100%; }
+</style></head><body>
+<div class="a4-page">
+  <div class="print-header">
+    <div class="print-emblem-col">
+      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hospitalName}</div>
+        <div class="print-hospital-en">${hospitalEnName}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+      <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
+    </div>
+  </div>
+  <h1 class="print-title">麻 醉 记 录</h1>
+  <div class="print-body">
+    <pre class="print-pre">${contentHtml}</pre>
+  </div>
+  <div class="print-signature-block">
+    <div class="print-signature-row">
+      <span class="print-signature-label">麻醉医师：</span>
+      <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="麻醉医师签名" />` : ''}</span>
+    </div>
+    <div class="print-signature-row">
+      <span class="print-signature-label">日期：</span>
+      <span class="print-signature-value">${dateStr}</span>
+    </div>
+  </div>
+</div>
+</body></html>`;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => {
-      window.print();
-    }, 100);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '麻醉记录' }).catch(() => {});
-      }).catch(() => {});
-      return;
-    }
-    // fallback：找主要内容容器
-    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '麻醉记录' }).catch(() => {});
-      }).catch(() => {});
-    }
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    iframe.onload = () => {
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      doc.open();
+      doc.write(buildPrintHtml());
+      doc.close();
+      setTimeout(() => {
+        const body = doc.body;
+        import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+          exportA4PagedImages(body, {
+            fileName: `麻醉记录_${dateStr}`,
+          }).finally(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          });
+        }).catch(() => {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
+      }, 300);
+    };
+    document.body.appendChild(iframe);
   };
 
   const printDate = new Date().toLocaleDateString('zh-CN');
@@ -213,8 +297,12 @@ export default function EmrAnesthesiaNotePage() {
               <Badge variant="outline" className="bg-purple-100 text-purple-700 border-0">
                 麻醉完成
               </Badge>
+              <Button variant="outline" size="sm" onClick={() => setViewMode(viewMode === 'edit' ? 'view' : 'edit')}>
+                {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                {viewMode === 'edit' ? '查看' : '编辑'}
+              </Button>
               {status === 'completed' || status === 'draft' ? (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                <Button variant="outline" onClick={() => setIsEditing(!isEditing)} disabled={viewMode === 'view'}>
                   {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
                   {isEditing ? '预览' : '编辑'}
                 </Button>
@@ -256,6 +344,11 @@ export default function EmrAnesthesiaNotePage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {viewMode === 'view' ? (
+            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
+              <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+            </div>
+          ) : (
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
@@ -361,6 +454,7 @@ export default function EmrAnesthesiaNotePage() {
               </div>
             </div>
           </div>
+          )}
         </CardContent>
       </Card>
 

@@ -10,6 +10,10 @@ import {
   ScanLine,
   CheckSquare,
   Square,
+  Printer,
+  Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
@@ -23,6 +27,9 @@ import {
   findInventoryItemByName,
   type PharmacyOrder,
 } from '@client/src/utils/pharmacy-data';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface DispenseDrug {
   id: string;
@@ -35,7 +42,11 @@ interface DispenseDrug {
 
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function DispensePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [orders, setOrders] = useState<PharmacyOrder[]>(() => getPrescriptions());
   const [scanCode, setScanCode] = useState('');
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -63,6 +74,7 @@ export default function DispensePage() {
     () => orders.find((o) => o.id === currentId) || null,
     [orders, currentId],
   );
+  const [viewMode, setViewMode] = useState(false);
 
   const allChecked = drugs.length > 0 && drugs.every((d) => d.checked);
 
@@ -152,6 +164,181 @@ export default function DispensePage() {
   // 点击排队列表中的项载入
   const handlePickFromQueue = (order: PharmacyOrder) => {
     loadOrder(order);
+  };
+
+  const buildPrintHtml = (): string => {
+    if (!currentOrder) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const pharmacistSig = getSignatureByName(currentPharmacist || currentOrder.pharmacistName || '', 'doctor');
+    const checkerSig = getSignatureByName(currentOrder.pharmacistName || '', 'doctor');
+
+    const drugsHtml = drugs.length === 0
+      ? '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">暂无药品</td></tr>'
+      : drugs.map((drug: DispenseDrug) => {
+          return `
+            <tr>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;color:#334155;font-weight:500;">${drug.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${drug.spec.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#334155;font-weight:600;">${drug.qty} ${drug.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">—</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">—</td>
+            </tr>
+          `;
+        }).join('');
+
+    const dispenseTime = currentOrder.dispensedAt
+      ? new Date(currentOrder.dispensedAt).toLocaleString('zh-CN', { hour12: false })
+      : new Date().toLocaleString('zh-CN', { hour12: false });
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>发药核对单</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-section { margin-bottom: 20px; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #059669; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
+  .print-info-grid .label { color: #64748b; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table td { border: 1px solid #e2e8f0; }
+  .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>处方号：${currentOrder.prescriptionNo}</div>
+      <div>发药窗口：${currentOrder.window}号窗口</div>
+    </div>
+  </div>
+  <h1 class="print-title">发药核对单</h1>
+  <div class="print-body">
+    <div class="print-section">
+      <div class="print-section-title">处方信息</div>
+      <div class="print-info-grid">
+        <div><span class="label">患者姓名：</span>${currentOrder.patient}</div>
+        <div><span class="label">科室：</span>${currentOrder.dept || '—'}</div>
+        <div><span class="label">窗口：</span>${currentOrder.window}号窗口</div>
+        <div><span class="label">处方号：</span>${currentOrder.prescriptionNo}</div>
+        <div><span class="label">药品数量：</span>${drugs.length} 种</div>
+        <div><span class="label">发药时间：</span>${dispenseTime}</div>
+      </div>
+    </div>
+    <div class="print-section">
+      <div class="print-section-title">药品明细</div>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th style="width:30%;">药品名称</th>
+            <th style="width:20%;">规格</th>
+            <th style="width:15%;">数量</th>
+            <th style="width:18%;">批号</th>
+            <th style="width:17%;">有效期</th>
+          </tr>
+        </thead>
+        <tbody>${drugsHtml}</tbody>
+      </table>
+    </div>
+    <div class="print-sign-area">
+      <div class="print-sign-item">
+        <div>发药人</div>
+        <img src="${pharmacistSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${currentPharmacist || currentOrder.pharmacistName || '—'}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>核对人</div>
+        <img src="${checkerSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${currentOrder.pharmacistName || '—'}</div>
+      </div>
+      <div class="print-sign-item">
+        <div>发药时间</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${dispenseTime}</div>
+      </div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    if (!currentOrder) {
+      toast.error('请先选择处方');
+      return;
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const handleExportImage = () => {
+    if (!currentOrder) {
+      toast.error('请先选择处方');
+      return;
+    }
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '发药核对单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const waitTime = (createdAt: string): string => {
@@ -340,7 +527,7 @@ export default function DispensePage() {
                 </div>
 
                 {/* 底部操作 */}
-                <div className="px-3 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <div className="px-3 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between flex-wrap gap-2">
                   <span className="text-sm text-slate-600">
                     已核对{' '}
                     <span className="font-bold text-emerald-600">
@@ -348,16 +535,30 @@ export default function DispensePage() {
                     </span>{' '}
                     / {drugs.length} 项
                   </span>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    disabled={!allChecked}
-                    className={allChecked ? 'bg-emerald-600 hover:bg-emerald-700' : ''}
-                    onClick={handleDispense}
-                  >
-                    <PackageCheck size={16} className="mr-1" />
-                    确认发药
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={handlePrint}>
+                      <Printer className="w-4 h-4 mr-1" />
+                      打印
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={handleExportImage}>
+                      <ImageIcon className="w-4 h-4 mr-1" />
+                      导出图片
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
+                      <Eye className="w-4 h-4 mr-1" />
+                      查看
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      disabled={!allChecked}
+                      className={allChecked ? 'bg-emerald-600 hover:bg-emerald-700' : ''}
+                      onClick={handleDispense}
+                    >
+                      <PackageCheck size={16} className="mr-1" />
+                      确认发药
+                    </Button>
+                  </div>
                 </div>
               </>
             )}
@@ -412,6 +613,27 @@ export default function DispensePage() {
           </tbody>
         </table>
       </div>
+      {/* 查看模式全屏覆盖 */}
+      {viewMode && currentOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
+          <div className="relative w-full max-w-4xl h-full flex flex-col">
+            <div className="flex items-center justify-between mb-3 text-white">
+              <span className="text-sm">A4 文档预览</span>
+              <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
+            </div>
+            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
+              <iframe
+                title="A4 预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: '70vh' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

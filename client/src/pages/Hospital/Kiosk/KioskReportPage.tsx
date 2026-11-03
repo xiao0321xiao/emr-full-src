@@ -11,9 +11,13 @@ import {
   AlertCircle,
   User,
   Image as ImageIcon,
+  X,
 } from 'lucide-react';
 import * as api from '@client/src/api/his';
 import type { HisDepartment, HisUser } from '@shared/api.interface';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface ReportItem {
   id: string;
@@ -58,6 +62,7 @@ function generateReports(depts: HisDepartment[], doctors: HisUser[]): ReportItem
 
 export default function KioskReportPage() {
   const navigate = useNavigate();
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [step, setStep] = useState<'readcard' | 'list' | 'preview'>('readcard');
   const [selectedReport, setSelectedReport] = useState<ReportItem | null>(null);
   const [printing, setPrinting] = useState(false);
@@ -66,6 +71,7 @@ export default function KioskReportPage() {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [doctors, setDoctors] = useState<HisUser[]>([]);
+  const [showFullPreview, setShowFullPreview] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +100,182 @@ export default function KioskReportPage() {
     setStep('preview');
   };
 
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "Nailong First People's Hospital";
+
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const report = selectedReport;
+    if (!report) return '';
+    const reportNo = `BG${Date.now().toString().slice(-8)}`;
+    const sigUrl = getSignatureByName(report.doctorName, 'doctor');
+
+    // 检验/检查项目表格
+    let itemsHtml = '';
+    if (report.type === '检验') {
+      const labItems = [
+        { name: '白细胞计数 (WBC)', result: '6.5', ref: '4.0-10.0', unit: '×10⁹/L', status: 'normal' },
+        { name: '红细胞计数 (RBC)', result: '4.8', ref: '4.0-5.5', unit: '×10¹²/L', status: 'normal' },
+        { name: '血红蛋白 (HGB)', result: '148', ref: '120-160', unit: 'g/L', status: 'normal' },
+        { name: '血小板计数 (PLT)', result: '220', ref: '100-300', unit: '×10⁹/L', status: 'normal' },
+        { name: '中性粒细胞百分比 (NEUT%)', result: '62.3', ref: '50-70', unit: '%', status: 'normal' },
+        { name: '淋巴细胞百分比 (LYMPH%)', result: '28.5', ref: '20-40', unit: '%', status: 'normal' },
+        { name: '单核细胞百分比 (MONO%)', result: '6.8', ref: '3-10', unit: '%', status: 'normal' },
+        { name: '嗜酸性粒细胞百分比 (EO%)', result: '2.1', ref: '0.5-5', unit: '%', status: 'normal' },
+        { name: '嗜碱性粒细胞百分比 (BASO%)', result: '0.3', ref: '0-1', unit: '%', status: 'normal' },
+      ];
+      itemsHtml = `
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th style="width:40%;">项目名称</th>
+              <th style="width:20%;">结果</th>
+              <th style="width:25%;">参考范围</th>
+              <th style="width:15%;">单位</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${labItems.map((item) => `
+              <tr>
+                <td>${escapeHtml(item.name)}</td>
+                <td class="result-${item.status}">${item.result}</td>
+                <td>${item.ref}</td>
+                <td>${item.unit}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else {
+      // 检查报告
+      itemsHtml = `
+        <div class="exam-section">
+          <div class="exam-label">检查部位：</div>
+          <div class="exam-value">胸部</div>
+        </div>
+        <div class="exam-section">
+          <div class="exam-label">扫描方式：</div>
+          <div class="exam-value">平扫</div>
+        </div>
+        <div class="exam-section">
+          <div class="exam-label">层厚：</div>
+          <div class="exam-value">5mm</div>
+        </div>
+        <div class="exam-section">
+          <div class="exam-label">影像所见：</div>
+          <div class="exam-value">双肺纹理清晰，未见明显异常密度影。纵隔居中，心影形态大小正常。双侧胸腔未见积液。胸膜未见增厚。骨性胸廓未见明显异常。</div>
+        </div>
+        <div class="exam-section">
+          <div class="exam-label">诊断意见：</div>
+          <div class="exam-value exam-conclusion">胸部CT平扫未见明显异常。</div>
+        </div>
+      `;
+    }
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>检验报告单</title>
+<style>
+  @page { size: A4 portrait; margin: 18mm 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid #2563eb; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1e3a8a; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e3a8a; margin: 10px 0 20px 0; letter-spacing: 0.25em; }
+  .report-subtitle { text-align: center; font-size: 15px; color: #1e293b; margin-top: -10px; margin-bottom: 18px; }
+  .report-no { text-align: center; font-size: 12px; color: #64748b; margin-bottom: 18px; }
+  .patient-info { border: 1px solid #cbd5e1; border-radius: 4px; padding: 10px 14px; margin-bottom: 18px; background: #f8fafc; font-size: 13px; }
+  .patient-info-row { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  .patient-info-item { display: flex; gap: 4px; }
+  .patient-info-label { color: #64748b; }
+  .patient-info-value { color: #1e293b; font-weight: 500; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 18px; }
+  .report-table th, .report-table td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; vertical-align: middle; }
+  .report-table th { background: #eff6ff; font-weight: bold; color: #1e40af; text-align: center; }
+  .result-normal { color: #1a202c; font-weight: 500; }
+  .result-high { color: #dc2626; font-weight: bold; }
+  .result-low { color: #2563eb; font-weight: bold; }
+  .exam-section { margin-bottom: 10px; display: flex; gap: 8px; font-size: 13px; line-height: 1.8; }
+  .exam-label { flex-shrink: 0; color: #64748b; width: 90px; }
+  .exam-value { flex: 1; color: #1a202c; }
+  .exam-conclusion { font-weight: bold; color: #1e3a8a; }
+  .print-footer-note { font-size: 11px; color: #94a3b8; text-align: center; margin: 16px 0; font-style: italic; }
+  .print-sign-area { margin-top: 30px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .print-sign-block { text-align: center; }
+  .print-sign-line { width: 140px; border-top: 1px solid #475569; margin: 0 auto 6px auto; }
+  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; margin: 0 auto; display: block; }
+  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .report-bottom { margin-top: 20px; display: flex; justify-content: space-between; font-size: 12px; color: #475569; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>报告类型：${escapeHtml(report.type)}</div>
+      <div>报告编号：${reportNo}</div>
+    </div>
+  </div>
+  <h1 class="print-title">检验报告单</h1>
+  <div class="report-subtitle">${escapeHtml(report.name)}</div>
+  <div class="report-no">第 ${report.prints + 1} 次打印 &nbsp;·&nbsp; 打印时间：${new Date().toLocaleString('zh-CN', { hour12: false })}</div>
+  <div class="patient-info">
+    <div class="patient-info-row">
+      <div class="patient-info-item"><span class="patient-info-label">姓名：</span><span class="patient-info-value">就诊卡用户</span></div>
+      <div class="patient-info-item"><span class="patient-info-label">卡号：</span><span class="patient-info-value">${escapeHtml(cardNumber)}</span></div>
+      <div class="patient-info-item"><span class="patient-info-label">科室：</span><span class="patient-info-value">${escapeHtml(report.dept)}</span></div>
+      <div class="patient-info-item"><span class="patient-info-label">报告日期：</span><span class="patient-info-value">${escapeHtml(report.date)}</span></div>
+      <div class="patient-info-item"><span class="patient-info-label">医生：</span><span class="patient-info-value">${escapeHtml(report.doctorName)}</span></div>
+    </div>
+  </div>
+  ${itemsHtml}
+  <div class="print-footer-note">（本报告仅作参考，以医院出具的正式报告为准）</div>
+  <div class="report-bottom">
+    <span>检验/检查日期：${escapeHtml(report.date)}</span>
+    <span>审核日期：${escapeHtml(report.date)}</span>
+  </div>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">检验/检查技师</div>
+      <div class="print-sign-line"></div>
+      <div class="print-sign-date">${report.date}</div>
+    </div>
+    <div class="print-sign-block">
+      <div class="print-sign-label">报告医生签名</div>
+      <img src="${sigUrl}" class="print-sign-img" alt="签名" />
+      <div class="print-sign-name">${escapeHtml(report.doctorName)}</div>
+      <div class="print-sign-date">${report.date}</div>
+    </div>
+    <div class="print-sign-block">
+      <div class="print-sign-label">审核医生</div>
+      <div class="print-sign-line"></div>
+      <div class="print-sign-date">${report.date}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
     setPrinting(true);
     // Save print record to localStorage
@@ -111,27 +293,55 @@ export default function KioskReportPage() {
         // ignore
       }
     }
-    setTimeout(() => {
+    // 同源 A4 渲染打印
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
       setPrinting(false);
-      setPrintSuccess(true);
-    }, 2000);
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => {
+        printWindow.print();
+        setPrinting(false);
+        setPrintSuccess(true);
+      }, 300);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '检验报告' }).catch(() => {});
-      }).catch(() => {});
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    // fallback：报告预览卡片
-    const card = document.querySelector('.bg-white.border-2.border-slate-200.rounded-2xl');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '检验报告' }).catch(() => {});
-      }).catch(() => {});
-    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '检验报告单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
+  };
+
+  const handleViewReport = () => {
+    setShowFullPreview(true);
   };
 
   return (
@@ -379,10 +589,11 @@ export default function KioskReportPage() {
                   导出图片
                 </button>
                 <button
+                  onClick={handleViewReport}
                   className="w-full bg-emerald-50 text-emerald-700 font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 border border-emerald-200 active:scale-98"
                 >
                   <Eye size={18} />
-                  预览大图
+                  查看报告
                 </button>
                 <button
                   className="w-full bg-purple-50 text-purple-700 font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 border border-purple-200 active:scale-98"
@@ -412,6 +623,29 @@ export default function KioskReportPage() {
           </div>
         )}
       </div>
+
+      {/* 全屏 A4 预览模式 */}
+      {showFullPreview && selectedReport && (
+        <div className="fixed inset-0 z-50 bg-slate-900/90 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 bg-slate-800 text-white">
+            <span className="font-bold">A4 报告预览</span>
+            <button
+              onClick={() => setShowFullPreview(false)}
+              className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto flex items-start justify-center p-6 bg-slate-100">
+            <iframe
+              title="检验报告单预览"
+              srcDoc={buildPrintHtml()}
+              className="bg-white shadow-2xl border-0"
+              style={{ width: '794px', minHeight: '1123px' }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

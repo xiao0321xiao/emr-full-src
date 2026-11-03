@@ -104,6 +104,7 @@ export default function ConsentInvoluntaryPage() {
 
   const [guardianName, setGuardianName] = useState('');
   const [guardianRelation, setGuardianRelation] = useState('');
+  const [guardianSignDate, setGuardianSignDate] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
   const [referralUnit, setReferralUnit] = useState('');
   const [referralPerson, setReferralPerson] = useState('');
@@ -150,8 +151,9 @@ export default function ConsentInvoluntaryPage() {
         if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
         if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
         if (data.guardianName !== undefined) setGuardianName(data.guardianName);
-        if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
-        if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
+      if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
+      if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
+      if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
         if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
         if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
         if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
@@ -210,15 +212,68 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '非自愿住院知情同意书' }).catch(() => {});
-      }).catch(() => {});
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
     }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '非自愿住院知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
+  };
+
+  const buildPrintHtml = (): string => {
     const baseLabels = selectedBases
       .map((id: string) => INVOLUNTARY_BASE_OPTIONS.find((o) => o.id === id)?.label)
       .filter(Boolean)
@@ -226,12 +281,7 @@ export default function ConsentInvoluntaryPage() {
     const diagnosisStr = diagnosisItems
       .map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}${it.code ? `（${it.code}）` : ''}`)
       .join('\n');
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>非自愿住院治疗通知书</title>
@@ -306,15 +356,16 @@ export default function ConsentInvoluntaryPage() {
              </div>
            </div>
          </div>
-         <div style="margin-top:24px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
-            <div class="seal-date-wrap">
+         <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;break-inside:avoid;page-break-inside:avoid;">
+             <div style="font-size:12px;color:#333;">
+               监护人签字日期：${guardianSignDate ? (() => { const p = guardianSignDate.split('-'); return `${p[0] || '____'} 年 ${p[1] || '__'} 月 ${p[2] || '__'} 日`; })() : '____年__月__日'}
+             </div>
+             <div class="seal-date-wrap">
               <div class="seal-date-text">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
             </div>
          </div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
-    `);
-    printWindow.document.close();
+    `;
   };
 
   const handleSave = () => {
@@ -323,7 +374,7 @@ export default function ConsentInvoluntaryPage() {
         selectedPatientId, patientName, patientGender, patientAge,
         department, bedNo, patientNo, diagnosisText,
         selectedBases, customBasisDetail, medicalOpinion,
-        guardianName, guardianRelation, guardianPhone,
+        guardianName, guardianRelation, guardianSignDate, guardianPhone,
         referralUnit, referralPerson, patientOpinion, guardianOpinion,
         patientSignature, patientSigUrl, guardianSignature, guardianSigUrl,
         doctorName, doctorSigned, noticeDate,
@@ -627,14 +678,13 @@ export default function ConsentInvoluntaryPage() {
                            <SelectValue placeholder="请选择关系" />
                          </SelectTrigger>
                          <SelectContent>
-                           <SelectItem value="配偶">配偶</SelectItem>
-                           <SelectItem value="父亲">父亲</SelectItem>
-                           <SelectItem value="母亲">母亲</SelectItem>
-                           <SelectItem value="儿子">儿子</SelectItem>
-                           <SelectItem value="女儿">女儿</SelectItem>
-                           <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
-                           <SelectItem value="法定监护人">法定监护人</SelectItem>
-                           <SelectItem value="其他">其他</SelectItem>
+                           {[
+                             '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                             '祖父母', '外祖父母', '孙辈', '其他亲属',
+                             '法定代理人', '监护人', '代办人', '其他',
+                           ].map((opt) => (
+                             <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                           ))}
                          </SelectContent>
                        </Select>
                      </div>
@@ -642,6 +692,14 @@ export default function ConsentInvoluntaryPage() {
                  </div>
 
                 <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
+                    <Input
+                      type="date"
+                      value={guardianSignDate}
+                      onChange={(e) => setGuardianSignDate(e.target.value)}
+                    />
+                  </div>
                   <div>
                     <label className="text-xs text-slate-600 mb-1 block">联系电话</label>
                     <Input
@@ -679,7 +737,14 @@ export default function ConsentInvoluntaryPage() {
                       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                     >
                           <div className="relative inline-block text-center px-4 py-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                        <div className="relative z-10 text-sm text-slate-600">{noticeDate}</div>
+                          <div className="relative z-10">
+                            <Input
+                              type="date"
+                              value={noticeDate}
+                              onChange={(e) => setNoticeDate(e.target.value)}
+                              className="text-sm w-44"
+                            />
+                          </div>
                       </div>
                     </div>
                </div>

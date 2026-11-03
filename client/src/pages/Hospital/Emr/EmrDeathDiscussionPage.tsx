@@ -27,6 +27,7 @@ import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface DiscussionRecord {
   id: string;
@@ -41,10 +42,16 @@ interface DiscussionRecord {
   signed: boolean;
 }
 
+const escapeHtml = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 export default function EmrDeathDiscussionPage() {
   const navigate = useNavigate();
+  const { hospitalName, hospitalEnName } = useHospitalName();
+
+  const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
   const [patient, setPatient] = useState<Patient | null>(null);
   const [patientName, setPatientName] = useState('');
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
@@ -190,26 +197,136 @@ export default function EmrDeathDiscussionPage() {
     toast.success('已删除');
   };
 
+  const buildPrintHtml = (): string => {
+    const dateStr = new Date().toLocaleDateString('zh-CN');
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const signImg = signingDoctor
+      ? getSignatureByName(signingDoctor, 'doctor')
+      : '';
+
+    const recordsHtml = records.length === 0
+      ? '<p style="text-align:center;color:#94a3b8;padding:40px 0;">暂无死亡病例讨论记录</p>'
+      : records.map((record, idx) => {
+          const isLast = idx === records.length - 1;
+          return `<div style="margin-bottom: ${isLast ? '0' : '28px'}; padding-bottom: ${isLast ? '0' : '20px'}; border-bottom: ${isLast ? 'none' : '1px dashed #cbd5e1'};">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;margin-bottom:20px;font-size:13px;color:#475569;">
+              <div><span style="color:#64748b">讨论时间：</span>${escapeHtml(record.date)}</div>
+              <div><span style="color:#64748b">讨论地点：</span>${escapeHtml(record.location)}</div>
+              <div><span style="color:#64748b">主持人：</span>${escapeHtml(record.chairman)}</div>
+              <div><span style="color:#64748b">参加人员：</span>${escapeHtml(record.attendees)}</div>
+            </div>
+            <div style="margin-bottom:16px;">
+              <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">病例摘要</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.caseSummary)}</pre>
+            </div>
+            <div style="margin-bottom:16px;">
+              <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">讨论意见</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.opinions)}</pre>
+            </div>
+            <div style="margin-bottom:16px;">
+              <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">死亡原因</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#991b1b;margin:0;">${escapeHtml(record.deathCause)}</pre>
+            </div>
+            <div style="margin-bottom:16px;">
+              <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">总结</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.conclusion)}</pre>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+              <span style="font-size:13px;color:#64748b">主持人：${escapeHtml(record.chairman)}</span>
+            </div>
+          </div>`;
+        }).join('');
+
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>死亡病例讨论记录</title>
+<style>
+@page { size: A4 portrait; margin: 15mm; }
+body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
+.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-emblem-col { display: flex; align-items: center; gap: 12px; }
+.print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
+.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+.print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
+.print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
+.print-signature-img { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
+.print-signature-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+img { max-width: 100%; }
+</style></head><body>
+<div class="a4-page">
+  <div class="print-header">
+    <div class="print-emblem-col">
+      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hospitalName}</div>
+        <div class="print-hospital-en">${hospitalEnName}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>患者：${escapeHtml(patientName)}</div>
+      <div>共 ${records.length} 条死亡讨论记录</div>
+    </div>
+  </div>
+  <h1 class="print-title">死亡病例讨论记录</h1>
+  <div class="print-body">
+    ${recordsHtml}
+  </div>
+  <div class="print-signature-block">
+    <div class="print-signature-row">
+      <span class="print-signature-label">主持人签名：</span>
+      <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="主持人签名" />` : ''}</span>
+    </div>
+    <div class="print-signature-row">
+      <span class="print-signature-label">日期：</span>
+      <span class="print-signature-value">${dateStr}</span>
+    </div>
+  </div>
+</div>
+</body></html>`;
+  };
+
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    window.print();
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '死亡讨论' }).catch(() => {});
-      }).catch(() => {});
-      return;
-    }
-    // fallback：找主要内容容器
-    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
-    if (card instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(card, { fileName: '死亡讨论' }).catch(() => {});
-      }).catch(() => {});
-    }
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    iframe.onload = () => {
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      doc.open();
+      doc.write(buildPrintHtml());
+      doc.close();
+      setTimeout(() => {
+        const body = doc.body;
+        import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+          exportA4PagedImages(body, {
+            fileName: `死亡病例讨论记录_${dateStr}`,
+          }).finally(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          });
+        }).catch(() => {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
+      }, 300);
+    };
+    document.body.appendChild(iframe);
   };
 
   return (
@@ -235,6 +352,10 @@ export default function EmrDeathDiscussionPage() {
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setViewMode(viewMode === 'edit' ? 'view' : 'edit')}>
+            {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+            {viewMode === 'edit' ? '查看' : '编辑'}
           </Button>
           <Button variant="default" onClick={handleNew}>
             <Plus className="w-4 h-4 mr-1" />
@@ -329,6 +450,14 @@ export default function EmrDeathDiscussionPage() {
         </Card>
       )}
 
+      {viewMode === 'view' ? (
+        <Card>
+          <CardContent className="p-8" style={{ minHeight: '800px' }}>
+            <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+          </CardContent>
+        </Card>
+      ) : (
+        <>
       {records.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center text-slate-400">
@@ -435,6 +564,8 @@ export default function EmrDeathDiscussionPage() {
           />
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">

@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -12,8 +13,12 @@ import {
   Eye,
   X,
   Check,
+  Printer,
+  Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -55,7 +60,6 @@ import type {
   HisConsultationStatus,
   HisConsultationType,
 } from '@shared/api.interface';
-import { logger } from '@lark-apaas/client-toolkit/logger';
 
 type ConsultationTab = 'mine' | 'pending_reply' | 'completed' | 'all';
 
@@ -90,6 +94,8 @@ export default function ConsultationPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
+  const [viewMode, setViewMode] = useState<'dialog' | 'a4'>('dialog');
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [form, setForm] = useState({
     patientName: '',
@@ -249,6 +255,201 @@ export default function ConsultationPage() {
     submitMutation.isPending ||
     replyMutation.isPending ||
     cancelMutation.isPending;
+
+  // ===== A4 文档版式 =====
+  const buildPrintHtml = (r: HisConsultation): string => {
+    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
+    const typeText = CONSULTATION_TYPES.find((t) => t.value === r.consultationType)?.label || '';
+    const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('zh-CN') : '';
+    const replyDate = r.repliedAt ? new Date(r.repliedAt).toLocaleDateString('zh-CN') : '';
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>会诊单 - ${r.patientName}</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm; }
+  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
+  .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
+  .header-right { font-size: 12px; color: #333; text-align: right; }
+  .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 10px; padding-left: 10px; margin: 12px 0 4px; }
+  .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 3px; margin-bottom: 18px; font-family: Georgia, serif; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
+  .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 24px; page-break-inside: avoid; }
+  .signature-col { flex: 1; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; }
+  .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
+</style></head><body>
+  <div class="print-page">
+    <div class="print-header">
+      <div class="header-left">
+        <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
+        <div class="hospital-name">奶龙国第一人民医院</div>
+      </div>
+      <div class="header-right">
+        <div>会诊单号：${r.requestNo || ''}</div>
+        <div>类型：${typeText}</div>
+      </div>
+    </div>
+    <div class="print-title">会 诊 单</div>
+    <div class="print-subtitle">CONSULTATION FORM</div>
+
+    <table class="info-table">
+      <tr>
+        <td class="info-label">申请科室</td>
+        <td style="width: 35%;">${r.fromDepartment || ''}</td>
+        <td class="info-label">申请日期</td>
+        <td>${requestDate}</td>
+      </tr>
+      <tr>
+        <td class="info-label">被邀科室</td>
+        <td>${r.toDepartment || ''}</td>
+        <td class="info-label">申请医师</td>
+        <td>${r.requestingDoctor || ''}</td>
+      </tr>
+    </table>
+
+    <table class="info-table">
+      <tr>
+        <td class="info-label">患者姓名</td>
+        <td style="width: 28%;">${r.patientName || ''}</td>
+        <td class="info-label">性别</td>
+        <td style="width: 22%;">${genderText}</td>
+        <td class="info-label">年龄</td>
+        <td style="width: 20%;">${r.patientAge || ''} 岁</td>
+      </tr>
+      <tr>
+        <td class="info-label">会诊时间</td>
+        <td colspan="3">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
+        <td class="info-label">会诊地点</td>
+        <td>${r.consultationPlace || ''}</td>
+      </tr>
+    </table>
+
+    <div class="section-title">诊断</div>
+    <div class="content-box">${r.diagnosis || ''}</div>
+
+    <div class="section-title">会诊目的 / 请求</div>
+    <div class="content-box" style="min-height: 80px;">${r.consultationReason || ''}</div>
+
+    <div class="section-title">会诊意见 / 结论</div>
+    <div class="content-box" style="min-height: 120px;">${r.replyContent || ''}</div>
+
+    <div class="signature-block">
+      <div class="signature-col">
+        <div class="signature-line-wrap">
+          <span class="signature-label">会诊医师签名：</span>
+          <span class="signature-line"></span>
+        </div>
+        <div class="footer-date" style="margin-top: 8px; text-align: left; padding-left: 84px;">
+          日期：${replyDate || ''}
+        </div>
+      </div>
+      <div class="signature-col">
+        <div class="signature-line-wrap">
+          <span class="signature-label">申请医师签名：</span>
+          <span class="signature-line"></span>
+        </div>
+        <div class="footer-date" style="margin-top: 8px; text-align: left; padding-left: 84px;">
+          日期：${requestDate}
+        </div>
+      </div>
+    </div>
+  </div>
+</body></html>
+`;
+  };
+
+  const handlePrint = (r: HisConsultation) => {
+    toast.info('正在准备打印...');
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      window.print();
+      return;
+    }
+    const htmlContent = buildPrintHtml(r);
+    printWin.document.open();
+    printWin.document.write(htmlContent);
+    printWin.document.close();
+
+    const tryPrint = (): void => {
+      if (printWin.closed) return;
+      try {
+        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) return;
+      } catch (_e) { return; }
+      try { printWin.focus(); printWin.print(); } catch (e) { logger.warn('会诊单打印失败', e); }
+    };
+
+    let hasPrinted = false;
+    const closeAfterPrint = (): void => {
+      if (hasPrinted) return;
+      hasPrinted = true;
+      try { printWin.close(); } catch (_e) { /* ignore */ }
+    };
+    printWin.addEventListener('afterprint', closeAfterPrint);
+    setTimeout(tryPrint, 0);
+    printWin.onload = () => { setTimeout(tryPrint, 500); };
+    setTimeout(() => { if (!printWin.closed) tryPrint(); }, 2000);
+  };
+
+  const handleExportImage = async () => {
+    if (!selectedRecord) {
+      toast.warning('没有可导出的会诊单');
+      return;
+    }
+    toast.info('正在生成图片...');
+    try {
+      const html = buildPrintHtml(selectedRecord);
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      if (!printNode) {
+        toast.error('导出图片失败：内容构建失败');
+        return;
+      }
+      document.body.appendChild(container);
+      container.style.position = 'fixed';
+      container.style.left = '-99999px';
+      container.style.top = '0';
+      container.style.visibility = 'hidden';
+      container.style.pointerEvents = 'none';
+      container.style.zIndex = '-1';
+
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      try {
+        await exportA4PagedImages(printNode, { fileName: `会诊单_${selectedRecord.patientName}` });
+        toast.success('导出图片成功');
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container);
+      }
+    } catch (e) {
+      logger.error('会诊单导出图片失败', e);
+      toast.error('导出图片失败，请稍后重试');
+    }
+  };
+
+  // iframe 预览渲染
+  useEffect(() => {
+    if (viewMode !== 'a4' || !detailOpen || !selectedRecord || !iframeRef.current) return;
+    const iframe = iframeRef.current;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    const html = buildPrintHtml(selectedRecord);
+    doc.open();
+    doc.write(html);
+    doc.close();
+  }, [viewMode, detailOpen, selectedRecord]);
 
   const tabs: { key: ConsultationTab; label: string }[] = [
     { key: 'mine', label: '我发起的' },
@@ -591,8 +792,8 @@ export default function ConsultationPage() {
       </Dialog>
 
       {/* 详情 */}
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <Dialog open={detailOpen} onOpenChange={(o) => { setDetailOpen(o); if (!o) setViewMode('dialog'); }}>
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
               <span>会诊申请详情</span>
@@ -606,8 +807,29 @@ export default function ConsultationPage() {
               )}
             </DialogTitle>
           </DialogHeader>
-          {selectedRecord && (
-            <div className="space-y-4 text-sm">
+          <div className="flex gap-1 border-b border-slate-200 pb-2 mb-3">
+            <Button
+              size="sm"
+              variant={viewMode === 'dialog' ? 'default' : 'ghost'}
+              className="h-7 text-xs"
+              style={viewMode === 'dialog' ? { backgroundColor: '#2b6cb0' } : undefined}
+              onClick={() => setViewMode('dialog')}
+            >
+              <FileText className="w-3.5 h-3.5 mr-1" /> 详情
+            </Button>
+            <Button
+              size="sm"
+              variant={viewMode === 'a4' ? 'default' : 'ghost'}
+              className="h-7 text-xs"
+              style={viewMode === 'a4' ? { backgroundColor: '#2b6cb0' } : undefined}
+              onClick={() => setViewMode('a4')}
+            >
+              <Eye className="w-3.5 h-3.5 mr-1" /> A4 查看
+            </Button>
+          </div>
+
+          {selectedRecord && viewMode === 'dialog' && (
+            <div className="space-y-4 text-sm overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <div className="text-slate-500 text-xs mb-1">申请单号</div>
@@ -695,10 +917,32 @@ export default function ConsultationPage() {
               )}
             </div>
           )}
-          <DialogFooter>
+
+          {selectedRecord && viewMode === 'a4' && (
+            <div className="flex-1 min-h-0 bg-slate-200 rounded-md overflow-hidden" style={{ minHeight: 500 }}>
+              <iframe
+                ref={iframeRef}
+                title="会诊单 A4 预览"
+                style={{ width: '100%', height: '100%', minHeight: 500, border: 'none', background: '#fff' }}
+                srcDoc={buildPrintHtml(selectedRecord)}
+              />
+            </div>
+          )}
+
+          <DialogFooter className="flex items-center gap-2">
             <Button variant="outline" onClick={() => setDetailOpen(false)}>
               关闭
             </Button>
+            {selectedRecord && (
+              <>
+                <Button variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+                </Button>
+                <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
+                  <Printer className="w-4 h-4 mr-1" /> 打印
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import {
   FileText,
   User,
@@ -15,6 +16,8 @@ import {
   DollarSign,
   PenTool,
   Image as ImageIcon,
+  X,
+  Eye,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisInpatientRecordHome } from '@shared/api.interface';
@@ -33,6 +36,9 @@ import {
   searchSurgeries,
   type SurgeryEntry,
 } from '@client/src/data/surgery-loader';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 interface SectionCardProps {
   title: string;
@@ -139,7 +145,11 @@ const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
   attendingDoctor: '',
 };
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "Nailong First People's Hospital";
+
 export default function RecordHomePage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -200,6 +210,7 @@ export default function RecordHomePage() {
     chargeNurse: '',
   });
   const [showSignature, setShowSignature] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
 
   const fetchInpatients = useCallback(async () => {
     setLoadingList(true);
@@ -322,17 +333,223 @@ export default function RecordHomePage() {
     }
   };
 
+  const escapeHtml = (s: string): string =>
+    (s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const attendingSig = signatures.attendingDoctor
+      ? getSignatureByName(signatures.attendingDoctor, 'doctor')
+      : '';
+    const residentSig = signatures.residentDoctor
+      ? getSignatureByName(signatures.residentDoctor, 'doctor')
+      : '';
+    const nurseSig = signatures.chargeNurse
+      ? getSignatureByName(signatures.chargeNurse, 'nurse')
+      : '';
+
+    const operationsHtml = (record.operations || []).length === 0
+      ? '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:16px 0;">暂无手术记录</td></tr>'
+      : record.operations!.map((op, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${escapeHtml(op.name || '')}</td>
+          <td>${escapeHtml(op.date || '')}</td>
+          <td>${escapeHtml(op.operator || '')}</td>
+          <td>${escapeHtml(op.anesthesia || '')}</td>
+        </tr>
+      `).join('');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>住院病案首页 - ${escapeHtml(record.patientName)}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 16px 0 10px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; font-size: 13px; }
+  .print-info-item { display: flex; gap: 4px; }
+  .print-info-label { color: #64748b; white-space: nowrap; }
+  .print-info-value { color: #1a202c; font-weight: 500; word-break: break-all; }
+  .print-diagnosis-box { padding: 10px 12px; background: #f8fafc; border-radius: 4px; font-size: 13px; line-height: 1.8; min-height: 48px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-weight: bold; color: #334155; }
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .print-days-box { display: inline-block; padding: 2px 12px; background: #dbeafe; color: #1d4ed8; border-radius: 4px; font-weight: bold; font-size: 16px; }
+  .print-cost-section { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 14px; margin-top: 8px; }
+  .print-cost-total { font-size: 18px; font-weight: bold; color: #2563eb; }
+  .print-signature-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 36px; padding-top: 20px; border-top: 1px dashed #cbd5e1; }
+  .print-sign-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 100px; }
+  .print-sign-img { height: 30px; width: auto; object-fit: contain; background: transparent; }
+  .print-sign-label { font-size: 13px; color: #475569; }
+  .print-sign-name { font-size: 13px; color: #334155; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(record.patientName)} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>住院号：${escapeHtml(selectedInpatient?.inpatientNo || '')} &nbsp; 床号：${escapeHtml(record.bedNo || '')}</div>
+      <div>入院科室：${escapeHtml(record.admittingDept || '')} &nbsp; 出院科室：${escapeHtml(record.dischargingDept || '')}</div>
+    </div>
+  </div>
+  <h1 class="print-title">住院病案首页</h1>
+
+  <div class="print-section-title">一、基本信息</div>
+  <div class="print-info-grid">
+    <div class="print-info-item"><span class="print-info-label">姓名：</span><span class="print-info-value">${escapeHtml(record.patientName)}</span></div>
+    <div class="print-info-item"><span class="print-info-label">性别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">年龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+    <div class="print-info-item"><span class="print-info-label">住院号：</span><span class="print-info-value">${escapeHtml(selectedInpatient?.inpatientNo || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">身份证号：</span><span class="print-info-value">${escapeHtml(record.idCard || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">联系电话：</span><span class="print-info-value">${escapeHtml(record.phone || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">入院日期：</span><span class="print-info-value">${escapeHtml(record.admissionDate || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">出院日期：</span><span class="print-info-value">${escapeHtml(record.dischargeDate || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">入院科室：</span><span class="print-info-value">${escapeHtml(record.admittingDept || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">出院科室：</span><span class="print-info-value">${escapeHtml(record.dischargingDept || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">床号：</span><span class="print-info-value">${escapeHtml(record.bedNo || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">住院天数：</span><span class="print-info-value"><span class="print-days-box">${record.hospitalDays || 0}</span> 天</span></div>
+  </div>
+
+  <div class="print-section-title">二、入院诊断</div>
+  <div class="print-diagnosis-box">${escapeHtml(record.admissionDiagnosis || '') || '—'}</div>
+
+  <div class="print-section-title">三、出院诊断</div>
+  <div class="print-info-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
+    <div>
+      <div class="print-info-label" style="margin-bottom: 4px;">主要诊断</div>
+      <div class="print-diagnosis-box">${escapeHtml(record.dischargeDiagnosis || '') || '—'}</div>
+    </div>
+    <div>
+      <div class="print-info-label" style="margin-bottom: 4px;">病理诊断</div>
+      <div class="print-diagnosis-box">${escapeHtml(record.pathologicalDiagnosis || '') || '—'}</div>
+    </div>
+  </div>
+
+  <div class="print-section-title">四、手术操作</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="text-center" style="width:50px">序号</th>
+        <th>手术名称</th>
+        <th style="width:110px">手术日期</th>
+        <th style="width:100px">手术医师</th>
+        <th style="width:100px">麻醉方式</th>
+      </tr>
+    </thead>
+    <tbody>${operationsHtml}</tbody>
+  </table>
+
+  <div class="print-section-title">五、住院费用</div>
+  <div class="print-info-grid" style="grid-template-columns: repeat(6, 1fr);">
+    <div class="print-info-item"><span class="print-info-label">床位费：</span><span class="print-info-value">¥${Number(feeDetail.bedFee || 0).toLocaleString()}</span></div>
+    <div class="print-info-item"><span class="print-info-label">药费：</span><span class="print-info-value">¥${Number(feeDetail.drugFee || 0).toLocaleString()}</span></div>
+    <div class="print-info-item"><span class="print-info-label">治疗费：</span><span class="print-info-value">¥${Number(feeDetail.treatmentFee || 0).toLocaleString()}</span></div>
+    <div class="print-info-item"><span class="print-info-label">检查费：</span><span class="print-info-value">¥${Number(feeDetail.examFee || 0).toLocaleString()}</span></div>
+    <div class="print-info-item"><span class="print-info-label">化验费：</span><span class="print-info-value">¥${Number(feeDetail.labFee || 0).toLocaleString()}</span></div>
+    <div class="print-info-item"><span class="print-info-label">其他：</span><span class="print-info-value">¥${Number(feeDetail.otherFee || 0).toLocaleString()}</span></div>
+  </div>
+  <div class="print-cost-section">
+    <span style="color:#64748b;">合计：</span>
+    <span class="print-cost-total">¥${totalFee.toLocaleString()}</span>
+  </div>
+
+  <div class="print-signature-area">
+    <div class="print-sign-item">
+      <div class="print-sign-label">主治医师</div>
+      ${attendingSig ? `<img src="${attendingSig}" class="print-sign-img" alt="签名" />` : '<div style="height:30px;"></div>'}
+      <div class="print-sign-name">${escapeHtml(signatures.attendingDoctor || '')}</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">住院医师</div>
+      ${residentSig ? `<img src="${residentSig}" class="print-sign-img" alt="签名" />` : '<div style="height:30px;"></div>'}
+      <div class="print-sign-name">${escapeHtml(signatures.residentDoctor || '')}</div>
+    </div>
+    <div class="print-sign-item">
+      <div class="print-sign-label">责任护士</div>
+      ${nurseSig ? `<img src="${nurseSig}" class="print-sign-img" alt="签名" />` : '<div style="height:30px;"></div>'}
+      <div class="print-sign-name">${escapeHtml(signatures.chargeNurse || '')}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
   const handlePrint = () => {
-    window.print();
+    if (!selectedId) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    const node = document.getElementById('print-content');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '病历首页' }).catch(() => {});
-      }).catch(() => {});
+    if (!selectedId) return;
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
     }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '病历首页' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const handleView = () => {
+    if (!selectedId) return;
+    setViewMode(true);
   };
 
   const totalFee =
@@ -431,7 +648,11 @@ export default function RecordHomePage() {
               </div>
             </div>
             <div className="flex items-center gap-2 print:hidden">
-              <Button variant="outline" onClick={handlePrint}>
+              <Button variant="outline" onClick={handleView} disabled={!selectedId}>
+                <Eye className="w-4 h-4" />
+                查看
+              </Button>
+              <Button variant="outline" onClick={handlePrint} disabled={!selectedId}>
                 <Printer className="w-4 h-4" />
                 打印
               </Button>
@@ -829,6 +1050,33 @@ export default function RecordHomePage() {
           </div>
         </div>
       </div>
+
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && selectedId && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
+          <button
+            onClick={() => setViewMode(false)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            aria-label="关闭查看"
+          >
+            <X size={20} />
+          </button>
+          <iframe
+            title="病历首页预览"
+            srcDoc={buildPrintHtml()}
+            style={{
+              width: '794px',
+              height: '1123px',
+              maxWidth: '95vw',
+              maxHeight: '95vh',
+              border: 'none',
+              borderRadius: '4px',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              background: '#fff',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

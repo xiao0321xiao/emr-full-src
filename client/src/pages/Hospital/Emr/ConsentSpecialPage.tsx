@@ -155,6 +155,7 @@ interface SpecialData {
   familySignature: string;
   familySigUrl: string;
   familyRelation: string;
+  familySignDate: string;
   itemName: string;
   itemType: string;
   selectedRisks: string[];
@@ -186,6 +187,7 @@ export default function ConsentSpecialPage() {
     familySignature: '',
     familySigUrl: '',
     familyRelation: '本人',
+    familySignDate: '',
     itemName: '',
     itemType: '检查',
     selectedRisks: ['s1', 's2', 's9'],
@@ -199,7 +201,11 @@ export default function ConsentSpecialPage() {
     signatureDate: new Date().toLocaleDateString('zh-CN'),
   };
 
-  const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];
+  const SIGNATURE_RELATIONS = [
+    '本人', '配偶', '父母', '子女', '兄弟姐妹',
+    '祖父母', '外祖父母', '孙辈', '其他亲属',
+    '法定代理人', '监护人', '代办人', '其他',
+  ];
 
   const [form, setForm] = useState<SpecialData>(() => {
     if (typeof window === 'undefined') return initialState;
@@ -262,6 +268,7 @@ export default function ConsentSpecialPage() {
       familySignature: '',
       familySigUrl: '',
       familyRelation: '本人',
+      familySignDate: '',
     }));
     setCustomDiagnoses(diagItems);
   };
@@ -280,15 +287,55 @@ export default function ConsentSpecialPage() {
   );
 
   const handleExportImage = () => {
-    const node = document.getElementById('special-consent-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '特殊检查知情同意书' }).catch(() => {});
-      }).catch(() => {});
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
     }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '特殊检查知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
-  const handlePrint = () => {
+  const buildPrintHtml = (): string => {
     const selectedRiskNames = form.selectedRisks
       .map((id: string) => SPECIAL_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean) as string[];
@@ -297,12 +344,15 @@ export default function ConsentSpecialPage() {
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
     const typeText = form.itemType === '检查' ? '特殊检查' : form.itemType === '治疗' ? '特殊治疗' : '特殊操作';
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(`
+    const familyDateParts = form.familySignDate ? form.familySignDate.split('-') : [];
+    const familyDateText = form.familySignDate
+      ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
+      : '____年__月__日';
+    const dateParts = form.signatureDate ? form.signatureDate.split('-') : [];
+    const doctorDateText = form.signatureDate
+      ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
+      : '____年__月__日';
+    return `
       <!DOCTYPE html>
       <html><head><meta charset="utf-8">
       <title>${typeText}知情同意书</title>
@@ -373,22 +423,34 @@ export default function ConsentSpecialPage() {
               <span class="signature-line"></span>
            </div>
            <div style="font-size:12px;margin-top:6px;line-height:1.4;margin-left:72px;">与患者关系：${form.familyRelation || '______'}</div>
+           <div style="font-size:12px;margin-top:4px;line-height:1.4;margin-left:72px;">签字日期：${familyDateText}</div>
          </div>
          ` : ''}
          <div class="signature-col">
            <div class="signature-line-wrap">
-             <span class="signature-label">经治医师签名：</span>
+              <span class="signature-label">经治医师签名：</span>
               <span class="signature-line">
                 ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
               </span>
            </div>
          </div>
        </div>
-      <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
+      <div style="text-align:right;margin-top:20px;">日期：${doctorDateText}</div>
       </body></html>
-    `);
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleSave = () => {
@@ -810,8 +872,19 @@ export default function ConsentSpecialPage() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <span className="text-xs text-slate-600">与患者关系</span>
-                    </div>
+                     <span className="text-xs text-slate-600">与患者关系</span>
+                   </div>
+                   {form.familyRelation !== '本人' && (
+                     <div className="ml-28 mt-2">
+                       <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
+                       <Input
+                         type="date"
+                         value={form.familySignDate}
+                         onChange={(e) => updateField('familySignDate', e.target.value)}
+                         className="text-sm w-40"
+                       />
+                     </div>
+                   )}
                   </div>
                   )}
                  <div>
@@ -829,7 +902,12 @@ export default function ConsentSpecialPage() {
                  </div>
                 </div>
                <div className="text-right text-xs text-slate-500">
-                 日期：{form.signatureDate}
+                 <Input
+                   type="date"
+                   value={form.signatureDate}
+                   onChange={(e) => updateField('signatureDate', e.target.value)}
+                   className="inline-block w-40 text-sm"
+                 />
                </div>
              </div>
           </CardContent>

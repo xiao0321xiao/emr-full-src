@@ -84,7 +84,7 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
+import { buildPrintHtml } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -324,6 +324,8 @@ export default function ClinicRecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<ClinicRecord | null>(null);
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
     try {
@@ -1277,19 +1279,94 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 导出病历图片
-  const handleExportImage = async (record: ClinicRecord): Promise<void> => {
+  // 打印门诊病历
+  const handlePrintClinicRecord = (record: ClinicRecord): void => {
     try {
-      await exportClinicRecordImage(
+      const html = buildPrintHtml(
         record,
         assessmentResultsMap[record.id] || [],
         signatureVisible,
       );
-      toast.success('导出图片成功');
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (!printWin) {
+        logger.warn('打印窗口被浏览器拦截');
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+        return;
+      }
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      printWin.onload = () => {
+        setTimeout(() => {
+          try {
+            printWin.focus();
+            printWin.print();
+          } catch (e) {
+            logger.warn('打印失败', e);
+          }
+        }, 300);
+      };
+    } catch (err: unknown) {
+      logger.error('打印病历失败', err);
+      toast.error('打印失败');
+    }
+  };
+
+  // 导出病历图片
+  const handleExportImage = async (record: ClinicRecord): Promise<void> => {
+    try {
+      const html = buildPrintHtml(
+        record,
+        assessmentResultsMap[record.id] || [],
+        signatureVisible,
+      );
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        toast.error('导出图片失败');
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      const doExport = () => {
+        if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+        const body = iframe.contentDocument.body;
+        import('@client/src/utils/export-a4-image')
+          .then(({ exportA4PagedImages }) => {
+            return exportA4PagedImages(body, { fileName: '门诊病历记录' });
+          })
+          .then(() => {
+            document.body.removeChild(iframe);
+            toast.success('导出图片成功');
+          })
+          .catch(() => {
+            document.body.removeChild(iframe);
+            toast.error('导出图片失败');
+          });
+      };
+
+      iframe.onload = () => {
+        setTimeout(doExport, 300);
+      };
+      setTimeout(() => {
+        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
+      }, 1500);
     } catch (err: unknown) {
       logger.error('导出病历图片失败', err);
       toast.error('导出图片失败');
     }
+  };
+
+  // 查看门诊病历 A4 文档
+  const handleViewClinicRecord = (record: ClinicRecord): void => {
+    setViewingRecord(record);
+    setViewMode(true);
   };
 
   // 导出住院证图片
@@ -1855,7 +1932,16 @@ export default function ClinicRecordsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => printClinicRecord(record, assessmentResultsMap[record.id] || [], signatureVisible)}
+                              onClick={() => handleViewClinicRecord(record)}
+                              className="h-7 px-2 text-cyan-600 hover:text-cyan-700"
+                            >
+                              <FileText className="w-4 h-4 mr-1" />
+                              查看文档
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handlePrintClinicRecord(record)}
                               className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
                             >
                               <Printer className="w-4 h-4 mr-1" />
@@ -3735,6 +3821,37 @@ export default function ClinicRecordsPage() {
            </DialogFooter>
          </DialogContent>
        </Dialog>
+
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && viewingRecord && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
+          <button
+            onClick={() => setViewMode(false)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            aria-label="关闭查看"
+          >
+            <X size={20} />
+          </button>
+          <iframe
+            title="门诊病历预览"
+            srcDoc={buildPrintHtml(
+              viewingRecord,
+              assessmentResultsMap[viewingRecord.id] || [],
+              signatureVisible,
+            )}
+            style={{
+              width: '794px',
+              height: '1123px',
+              maxWidth: '95vw',
+              maxHeight: '95vh',
+              border: 'none',
+              borderRadius: '4px',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              background: '#fff',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

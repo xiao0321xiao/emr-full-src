@@ -17,6 +17,8 @@ import {
   Trash2,
   Download,
   Image as ImageIcon,
+  Eye,
+  X,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -60,7 +62,14 @@ import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
+
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -112,9 +121,11 @@ interface PendingAdmissionRecord {
 export default function AdmissionPage() {
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [searchParams] = useSearchParams();
   const bedIdParam = searchParams.get('bedId');
   const deptIdParam = searchParams.get('deptId');
+  const [printViewMode, setPrintViewMode] = useState(false);
 
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [beds, setBeds] = useState<HisBed[]>([]);
@@ -984,86 +995,157 @@ export default function AdmissionPage() {
     setCertPrintOpen(true);
   };
 
-  // 新窗口打印住院证
-  const handlePrintCert = async (): Promise<void> => {
-    if (!printCertData) return;
-    try {
-      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(
-        <html>
-          <head>
-            <meta charSet="UTF-8" />
-            <title>住院证 - {printCertData.registrationNo}</title>
-            <style>{`
-              @page { size: A4; margin: 15mm 18mm; }
-              body { margin: 0; padding: 0; }
-              * { box-sizing: border-box; }
-              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-              .cert-line { page-break-inside: avoid; break-inside: avoid; }
-            `}</style>
-          </head>
-          <body>
-            <HospitalCertificatePrintMod.default data={printCertData} stamped={certStamped} />
-          </body>
-        </html>
-      );
-      const printWin = window.open('', '_blank', 'width=900,height=700');
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          const imgs = printWin.document.querySelectorAll('img');
-          let loaded = 0;
-          const total = imgs.length;
-          const tryPrint = () => {
-            if (loaded >= total) {
-              printWin.print();
-            }
-          };
-          if (total === 0) {
-            printWin.print();
-          } else {
-            imgs.forEach((img) => {
-              if (img.complete) {
-                loaded += 1;
-                tryPrint();
-              } else {
-                img.onload = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-                img.onerror = () => {
-                  loaded += 1;
-                  tryPrint();
-                };
-              }
-            });
-            setTimeout(() => {
-              if (loaded < total) {
-                printWin.print();
-              }
-            }, 3000);
-          }
-        };
-      } else {
-        toast.error('请允许弹出窗口以打印住院证');
-      }
-    } catch (err: unknown) {
-      logger.error('打印住院证失败', err);
-      toast.error('打印住院证失败');
-    }
+  // 构建住院证 A4 文档 HTML
+  const buildPrintHtml = (): string => {
+    if (!printCertData) return '<!DOCTYPE html><html><body></body></html>';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const cert = printCertData;
+    const doctorName = cert.prescribingDoctorName || '';
+    const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
+    const admissionDate = cert.outpatientDate
+      ? new Date(cert.outpatientDate).toLocaleDateString('zh-CN')
+      : '';
+    const diagnosisEscaped = (cert.preliminaryDiagnosis || '')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>住院证 - ${cert.registrationNo || ''}</title>
+<style>
+  @page { size: A4 portrait; margin: 20mm 20mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 28px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 11px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-cert-no { text-align: right; font-size: 14px; color: #475569; font-weight: bold; letter-spacing: 0.1em; }
+  .print-title { text-align: center; font-size: 28px; font-weight: bold; color: #1e293b; margin: 8px 0 24px 0; letter-spacing: 0.3em; }
+  .print-body { font-size: 15px; line-height: 2; color: #1a202c; }
+  .print-field-row { display: flex; border-bottom: 1px solid #cbd5e1; padding: 8px 0; page-break-inside: avoid; }
+  .print-field-label { flex: 0 0 120px; color: #475569; font-weight: bold; }
+  .print-field-value { flex: 1; word-break: break-all; }
+  .print-section-title { font-size: 16px; font-weight: bold; margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #94a3b8; color: #1e293b; }
+  .print-sign-area { margin-top: 40px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; position: relative; }
+  .print-sign-info { text-align: right; margin-right: 12px; line-height: 1.6; }
+  .print-sign-info .doctor-name { font-size: 16px; font-weight: bold; color: #1e293b; }
+  .print-sign-info .date-line { font-size: 13px; color: #64748b; }
+  .print-sign-img { height: 36px; width: auto; object-fit: contain; background: transparent; }
+  .print-doctor-suggest { min-height: 80px; white-space: pre-wrap; word-break: break-word; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-cert-no">住院证号：${cert.registrationNo || ''}</div>
+  </div>
+  <h1 class="print-title">住 院 证</h1>
+  <div class="print-body">
+    <div class="print-section-title">患者基本信息</div>
+    <div class="print-field-row">
+      <div class="print-field-label">姓名</div>
+      <div class="print-field-value">${cert.patientName || ''}</div>
+      <div class="print-field-label">性别</div>
+      <div class="print-field-value">${cert.patientGender || ''}</div>
+      <div class="print-field-label">年龄</div>
+      <div class="print-field-value">${cert.patientAge || ''}岁</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">诊断</div>
+      <div class="print-field-value">${diagnosisEscaped}</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">收治科室</div>
+      <div class="print-field-value">${cert.appointmentDepartment || ''}${cert.appointmentWard ? '（' + cert.appointmentWard + '）' : ''}</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">开单日期</div>
+      <div class="print-field-value">${admissionDate}</div>
+    </div>
+    <div class="print-section-title">医师意见</div>
+    <div class="print-field-row">
+      <div class="print-field-value print-doctor-suggest">建议住院进一步诊治。</div>
+    </div>
+    <div class="print-sign-area">
+      <div class="print-sign-info">
+        <div class="doctor-name">${doctorName || ''}</div>
+        <div class="date-line">${admissionDate}</div>
+      </div>
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
+    </div>
+  </div>
+</body></html>
+    `;
   };
 
-  const handleExportCertImage = () => {
-    const node = document.getElementById('hospital-cert-print-area');
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node, { fileName: '住院证' }).catch(() => {});
-      }).catch(() => {});
+  // 新窗口打印住院证
+  const handlePrintCert = (): void => {
+    if (!printCertData) return;
+    const printWin = window.open('', '_blank', 'width=900,height=700');
+    if (!printWin) {
+      toast.error('请允许弹出窗口以打印住院证');
+      return;
     }
+    printWin.document.open();
+    printWin.document.write(buildPrintHtml());
+    printWin.document.close();
+    printWin.onload = () => {
+      setTimeout(() => {
+        try {
+          printWin.focus();
+          printWin.print();
+        } catch (err) {
+          logger.error('打印住院证失败', err);
+        }
+      }, 200);
+    };
+  };
+
+  const handleExportCertImage = (): void => {
+    if (!printCertData) return;
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      const regNo = printCertData?.registrationNo || '';
+      const fileName = regNo ? `住院证_${regNo}` : '住院证';
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => exportA4PagedImages(body, { fileName }))
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
@@ -1819,7 +1901,7 @@ export default function AdmissionPage() {
               <div className="col-span-2">
                 <label className="block text-sm text-slate-600 mb-1">住院原因</label>
                 <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   rows={2}
                   value={admissionReason}
                   onChange={(e) => setAdmissionReason(e.target.value)}
@@ -1907,6 +1989,14 @@ export default function AdmissionPage() {
              </button>
                 <button
                   type="button"
+                  onClick={() => setPrintViewMode(true)}
+                  className="px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Eye size={16} />
+                  查看
+                </button>
+                <button
+                  type="button"
                   onClick={handlePrintCert}
                   className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
                 >
@@ -1985,6 +2075,30 @@ export default function AdmissionPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* A4 查看模式全屏 iframe */}
+        {printViewMode && (
+          <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
+            <div className="w-full max-w-4xl flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setPrintViewMode(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors"
+              >
+                <X size={14} />
+                关闭
+              </button>
+            </div>
+            <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
+              <iframe
+                title="住院证预览"
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 120px)' }}
+                srcDoc={buildPrintHtml()}
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

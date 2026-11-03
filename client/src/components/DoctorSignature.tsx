@@ -41,7 +41,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
 }) => {
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
-  const [isSigned, setIsSigned] = useState(false);
+  const [isSigned, setIsSigned] = useState(showImage || Boolean(doctorName));
   const [searchKeyword, setSearchKeyword] = useState('');
 
   // 绑定登录账号模式：只能签当前用户自己的名

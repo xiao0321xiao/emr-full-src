@@ -721,7 +721,7 @@ export default function ViewerPage() {
             <label className="text-xs font-medium text-slate-600 mb-1 block">影像所见</label>
             <Textarea
               value={findingsContent}
-              className="text-xs h-40 resize-none"
+              className="text-xs min-h-[10rem]"
               onChange={(e) => {
                 setReportText(`【影像所见】\n${e.target.value}【印象】${impressionContent}`);
               }}
@@ -732,7 +732,7 @@ export default function ViewerPage() {
             <label className="text-xs font-medium text-slate-600 mb-1 block">诊断印象</label>
             <Textarea
               value={impressionContent}
-              className="text-xs h-24 resize-none"
+              className="text-xs min-h-[6rem]"
               onChange={(e) => {
                 setReportText(`【影像所见】\n${findingsContent}【印象】${e.target.value}`);
               }}

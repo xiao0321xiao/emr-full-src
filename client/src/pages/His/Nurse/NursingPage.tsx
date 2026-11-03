@@ -229,7 +229,7 @@ export default function NursingPage() {
                     onChange={(e) => setContent(e.target.value)}
                     rows={4}
                     placeholder="请输入护理记录内容..."
-                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent resize-none"
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
                     required
                   />
                 </div>
