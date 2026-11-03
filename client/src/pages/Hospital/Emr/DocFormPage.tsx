@@ -646,15 +646,16 @@ export default function DocFormPage() {
         .print-hospital-en { font-size: 10.5px; letter-spacing: 1.8px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; width: 100%; text-align: center; }
         .print-title { font-size: 20px; font-weight: bold; margin: 14px 0 4px; letter-spacing: 2px; text-align: center; color: ${titleColor}; }
         .print-subtitle { text-align: center; color: #666; font-size: 12px; margin-bottom: 12px; }
-        .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 0; padding: 8px 12px; border-left: 3px solid #2563eb; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; background: #f1f5f9; border-radius: 6px 6px 0 0; page-break-after: avoid; break-after: avoid; }
+        .section-title { font-weight: 600; font-size: 14px; margin: 14px 0 0; padding: 6px 12px; border-left: 3px solid #2563eb; background: #f8fafc; border-radius: 4px 4px 0 0; page-break-after: avoid; break-after: avoid; }
         .print-section-narcotic { background-color: #fef2f2; }
         .print-section-psychotropic { background-color: #fdf2f8; }
-        .section-body { padding: 12px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 6px 6px; page-break-inside: avoid; break-inside: avoid; }
+        .section-body { padding: 10px 12px; border: 1px solid #e2e8f0; border-top: 1px solid #e2e8f0; border-radius: 0 0 4px 4px; page-break-inside: avoid; break-inside: avoid; }
         .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
         .form-row.full { margin: 8px 0; }
-        .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; }
-        .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 1.5; padding: 0 4px 2px; word-break: break-all; }
-        .form-row.full .form-value { border-bottom: none; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 12px; background: #fafafa; min-height: 80px; line-height: 1.8; white-space: pre-wrap; }
+        .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; line-height: 24px; font-size: 13px; }
+        .form-value { flex: 1; border-bottom: 1px solid #334155; margin: 0 6px; min-height: 24px; line-height: 1.6; padding: 0 2px 2px; word-break: break-all; font-size: 14px; }
+        .form-value:empty::after { content: ''; }
+        .form-row.full .form-value { border-bottom: none; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; background: #fff; min-height: 70px; line-height: 1.8; white-space: pre-wrap; }
         .grid-row { display: grid; gap: 10px; }
         .grid-2 { grid-template-columns: 1fr 1fr; }
         .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -1784,15 +1785,16 @@ function buildViewDocumentHtml(
     : '';
 
   const viewStyles = `
-    .section-title { font-weight: 600; font-size: 15px; margin: 18px 0 0; padding: 8px 12px; border-left: 3px solid #2563eb; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; background: #f1f5f9; border-radius: 6px 6px 0 0; page-break-after: avoid; break-after: avoid; }
+    .section-title { font-weight: 600; font-size: 14px; margin: 14px 0 0; padding: 6px 12px; border-left: 3px solid #2563eb; background: #f8fafc; border-radius: 4px 4px 0 0; page-break-after: avoid; break-after: avoid; }
     .print-section-narcotic { background-color: #fef2f2; }
     .print-section-psychotropic { background-color: #fdf2f8; }
-    .section-body { padding: 12px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 6px 6px; page-break-inside: avoid; break-inside: avoid; }
+    .section-body { padding: 10px 12px; border: 1px solid #e2e8f0; border-top: 1px solid #e2e8f0; border-radius: 0 0 4px 4px; page-break-inside: avoid; break-inside: avoid; }
     .form-row { display: flex; align-items: baseline; margin: 4px 0; page-break-inside: avoid; break-inside: avoid; }
     .form-row.full { margin: 8px 0; }
-    .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; }
-    .form-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-height: 24px; line-height: 1.5; padding: 0 4px 2px; word-break: break-all; }
-    .form-row.full .form-value { border-bottom: none; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 12px; background: #fafafa; min-height: 80px; line-height: 1.8; white-space: pre-wrap; }
+    .form-label { white-space: nowrap; flex-shrink: 0; font-weight: 500; color: #1e293b; line-height: 24px; font-size: 13px; }
+    .form-value { flex: 1; border-bottom: 1px solid #334155; margin: 0 6px; min-height: 24px; line-height: 1.6; padding: 0 2px 2px; word-break: break-all; font-size: 14px; }
+    .form-value:empty::after { content: ''; }
+    .form-row.full .form-value { border-bottom: none; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 12px; background: #fff; min-height: 70px; line-height: 1.8; white-space: pre-wrap; }
     .grid-row { display: grid; gap: 10px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
     .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
