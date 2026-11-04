@@ -407,11 +407,19 @@ export default function ConsentAnesthesiaPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    printWindow.document.open();
     printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
+    var tryPrint = function() {
+      try { printWindow.focus(); printWindow.print(); } catch(e) {
+        setTimeout(tryPrint, 100);
+      }
     };
+    if (printWindow.document.readyState === 'complete') {
+      setTimeout(tryPrint, 100);
+    } else {
+      printWindow.onload = function() { setTimeout(tryPrint, 100); };
+    }
   };
   const handleSave = () => {
     try {
@@ -832,7 +840,7 @@ export default function ConsentAnesthesiaPage() {
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
             break-inside: avoid;
-            page-break-inside: avoid;
+            page-break-inside: auto;
           }
           [data-print-content] input,
           [data-print-content] textarea {

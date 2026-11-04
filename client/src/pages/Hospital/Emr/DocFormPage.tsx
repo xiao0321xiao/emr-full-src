@@ -599,24 +599,6 @@ export default function DocFormPage() {
   const printRef = useRef<HTMLDivElement>(null);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
-  const [a4Scale, setA4Scale] = useState(1);
-
-  useEffect(() => {
-    if (!showViewDialog) return;
-    // 计算 A4 缩放比例：使 A4 内容适配弹窗高度
-    const calcScale = () => {
-      const vh = window.innerHeight;
-      const maxHeight = vh - 80;
-      // A4 比例：210 × 297mm，按高度适配
-      const a4HeightPx = 1123; // 297mm @ 96dpi 近似值，用比例即可
-      const a4WidthPx = 794;  // 210mm
-      const scale = maxHeight / a4HeightPx;
-      setA4Scale(Math.min(scale, 1));
-    };
-    calcScale();
-    window.addEventListener('resize', calcScale);
-    return () => window.removeEventListener('resize', calcScale);
-  }, [showViewDialog]);
 
   const template = docTemplates.find(
     (t: DocTemplate) => t.id === Number(docId)
@@ -934,6 +916,7 @@ export default function DocFormPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    win.document.open();
 
     const docHtml = buildViewDocumentHtml(
       template,
@@ -955,7 +938,18 @@ export default function DocFormPage() {
         * { box-sizing: border-box; }
       </style></head><body>
       ${docHtml}
-      <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); }</script>
+      <script>
+        (function() {
+          function doPrint() {
+            try { window.focus(); window.print(); } catch(e) {}
+          }
+          if (document.readyState === 'complete') {
+            setTimeout(doPrint, 150);
+          } else {
+            window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+          }
+        })();
+      </script>
       </body></html>
     `);
     win.document.close();
@@ -1345,26 +1339,22 @@ export default function DocFormPage() {
               </Button>
             </div>
           </div>
-          {/* A4 内容区：transform scale 适配，禁止溢出滚动 */}
-          <div
-            className="flex items-center justify-center bg-slate-200 overflow-hidden"
-            style={{
-              height: 'calc(100vh - 130px)',
-              padding: '20px',
-            }}
-          >
             <div
-              ref={a4ContentRef}
+              className="flex justify-center bg-slate-200 overflow-auto"
               style={{
-                width: '210mm',
-                height: '297mm',
-                transform: `scale(${a4Scale})`,
-                transformOrigin: 'center center',
-                flexShrink: 0,
-                background: '#fff',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                overflow: 'hidden',
+                height: 'calc(100vh - 130px)',
+                padding: '24px',
               }}
+            >
+              <div
+                ref={a4ContentRef}
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  flexShrink: 0,
+                  background: '#fff',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                }}
               dangerouslySetInnerHTML={{
                 __html: record
                   ? buildViewDocumentHtml(
@@ -2394,7 +2384,7 @@ function buildViewDocumentHtml(
       display: flex;
       align-items: flex-end;
       margin: 6px 0;
-      page-break-inside: avoid;
+      page-break-inside: auto;
       break-inside: avoid;
     }
     .form-row.full { margin: 8px 0; }
@@ -2459,7 +2449,7 @@ function buildViewDocumentHtml(
       grid-template-columns: 1fr 1fr;
       gap: 16px 32px;
       margin-top: 36px;
-      page-break-inside: avoid;
+      page-break-inside: auto;
       break-inside: avoid;
     }
     .sign-item {
@@ -2493,7 +2483,7 @@ function buildViewDocumentHtml(
       flex-direction: column;
       gap: 6px;
       margin-top: 36px;
-      page-break-inside: avoid;
+      page-break-inside: auto;
       break-inside: avoid;
     }
     .sign-item-new {

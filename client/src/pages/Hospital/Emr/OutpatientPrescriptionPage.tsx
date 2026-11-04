@@ -432,8 +432,8 @@ export default function OutpatientPrescriptionPage() {
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
-  tr { page-break-inside: avoid; }
-  .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: avoid; }
+  tr { page-break-inside: auto; }
+  .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: auto; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
@@ -535,11 +535,19 @@ export default function OutpatientPrescriptionPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    printWindow.document.open();
     printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
+    var tryPrint = function() {
+      try { printWindow.focus(); printWindow.print(); } catch(e) {
+        setTimeout(tryPrint, 100);
+      }
     };
+    if (printWindow.document.readyState === 'complete') {
+      setTimeout(tryPrint, 100);
+    } else {
+      printWindow.onload = function() { setTimeout(tryPrint, 100); };
+    }
   };
 
   const handleExportImage = () => {

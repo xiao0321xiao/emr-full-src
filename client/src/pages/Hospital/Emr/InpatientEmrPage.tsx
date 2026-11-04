@@ -576,7 +576,7 @@ export default function InpatientEmrPage() {
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           @page { margin: 10mm; size: A4 portrait; }
-          section { break-inside: avoid; page-break-inside: avoid; }
+          section { break-inside: avoid; page-break-inside: auto; }
         }
       `}</style>
     </div>

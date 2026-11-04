@@ -463,7 +463,7 @@ export default function ConsultationPage() {
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: avoid; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; }
   .signature-col { flex: 1; display: flex; flex-direction: column; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; width: 88px; text-align: right; }

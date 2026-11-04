@@ -148,11 +148,14 @@ export default function EmrOutpatientNewPage() {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-    printWin.onload = () => {
-      setTimeout(() => {
-        try { printWin.focus(); printWin.print(); } catch { /* empty */ }
-      }, 500);
+    var tryPrint = function() {
+      try { printWin.focus(); printWin.print(); } catch(e) { setTimeout(tryPrint, 100); }
     };
+    if (printWin.document.readyState === 'complete') {
+      setTimeout(tryPrint, 100);
+    } else {
+      printWin.onload = function() { setTimeout(tryPrint, 100); };
+    }
   };
 
   // ========== 导出图片 ==========
@@ -335,11 +338,11 @@ export default function EmrOutpatientNewPage() {
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
     .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
     .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
-    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
+    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
     .patient-info-table .label { color: #4a5568; white-space: nowrap; }
     .patient-info-table .value { color: #1a202c; font-weight: 500; }
-    .two-col { display: flex; gap: 6mm; page-break-inside: avoid; margin-bottom: 1.5mm; }
+    .two-col { display: flex; gap: 6mm; page-break-inside: auto; margin-bottom: 1.5mm; }
     .two-col > div { flex: 1; min-width: 0; }
   </style>
 </head>
