@@ -25,6 +25,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
+import { formatDateTime } from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
@@ -35,7 +37,7 @@ export default function EmrDischargeSummaryPage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
 
   const STORAGE_KEY = 'emr_discharge_summary';
 
@@ -230,11 +232,11 @@ export default function EmrDischargeSummaryPage() {
               </div>
               <div>
                 <div className="font-bold text-slate-800 text-lg">
-                  {patient?.name || '未选择'}
+                  {patient?.name || ''}
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate)}</span>
                   <span><LogOut className="w-3 h-3 inline mr-1" />出院：-</span>
                   <span>住院天数：-天</span>
                 </div>
@@ -311,7 +313,7 @@ export default function EmrDischargeSummaryPage() {
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>科室：{patient?.department || ''} &nbsp; 入院：{patient?.admissionDate || '-'} &nbsp; 出院：-</div>
+                  <div>科室：{patient?.department || ''} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：-</div>
                   <div>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
               </div>
             </div>

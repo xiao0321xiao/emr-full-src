@@ -9,7 +9,6 @@ import {
   Clock,
   Edit3,
   Eye,
-  User,
   Calendar,
   FileText,
   Image as ImageIcon,
@@ -28,6 +27,8 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
+import { formatDateTime } from './components/EmrDocumentHeader';
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,7 +44,7 @@ export default function EmrSurgeryNotePage() {
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   // 该患者的所有手术记录列表（从共享存储读取）
   const [patientRecords, setPatientRecords] = useState<Array<{ id: string; surgeries: string[]; date: string; status: string; surgeon: string }>>([]);
@@ -403,12 +404,13 @@ img { max-width: 100%; }
               </div>
               <div>
                 <div className="font-bold text-slate-800 text-lg">
-                  {patient?.name || '未选择'}
+                  {patient?.name || ''}
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><FileText className="w-3 h-3 inline mr-1" />手术记录</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />手术：{surgeryDisplayText || '未填写'}</span>
+                  <span>入院：{formatDateTime(patient?.admissionDate)}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
               </div>
@@ -598,7 +600,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-patient-info">
-              <div>姓名：{patient?.name || '未选择'} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
               <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
             </div>
           </div>

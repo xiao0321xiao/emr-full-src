@@ -26,6 +26,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
+import { useEmrPatientSafe } from './EmrPatientContext';
 
 interface DiscussionRecord {
   id: string;
@@ -50,7 +51,7 @@ export default function EmrDiscussionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -330,7 +331,7 @@ export default function EmrDiscussionPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">疑难病例讨论</h2>
-            <p className="text-sm text-slate-500">{patient?.name || '未选择'} · {patient?.department || '-'} · 共 {records.length} 条</p>
+            <p className="text-sm text-slate-500">{patient?.name || ''} · {patient?.department || '-'} · 共 {records.length} 条</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">

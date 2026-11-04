@@ -160,35 +160,22 @@ const menuItems: MenuItem[] = [
   },
 ];
 
-function getCurrentDoctor() {
-  try {
-    const raw = localStorage.getItem('his_doctors');
-    if (raw) {
-      const doctors = JSON.parse(raw);
-      if (Array.isArray(doctors) && doctors.length > 0) {
-        const onDuty = doctors.find((d: { onDuty?: boolean; duty?: boolean }) => d.onDuty || d.duty);
-        const target = onDuty || doctors[0];
-        return {
-          name: target.name || target.doctorName || '乐可',
-          department: target.department || target.dept || '全科医学科',
-        };
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return { name: '乐可', department: '全科医学科' };
+interface SidebarNavProps {
+  onNavClick?: () => void;
 }
 
-export default function EmrLayout() {
+function EmrSidebarHeader() {
+  return (
+    <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700">
+      <Building2 size={22} className="text-blue-400 mr-2" />
+      <span className="font-bold text-lg">EMR 电子病历</span>
+    </div>
+  );
+}
+
+function EmrSidebarNav({ onNavClick }: SidebarNavProps) {
   const location = useLocation();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [doctor, setDoctor] = useState({ name: '乐可', department: '全科医学科' });
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  useEffect(() => {
-    setDoctor(getCurrentDoctor());
-  }, []);
 
   useEffect(() => {
     for (const item of menuItems) {
@@ -211,70 +198,117 @@ export default function EmrLayout() {
   };
 
   return (
-    <div className="hospital-layout flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 hidden md:flex">
-        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700">
-          <Building2 size={22} className="text-blue-400 mr-2" />
-          <span className="font-bold text-lg">EMR 电子病历</span>
-        </div>
-        <nav className="flex-1 overflow-y-auto py-2">
-          {menuItems.map((item) => (
-            <div key={item.key}>
-              {item.path ? (
+    <nav className="flex-1 overflow-y-auto py-2 min-h-0">
+      {menuItems.map((item) => (
+        <div key={item.key}>
+          {item.path ? (
+            <NavLink
+              to={item.path}
+              onClick={onNavClick}
+              className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
+                location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
+              }`}
+            >
+              <span className="mr-3">{item.icon}</span>
+              <span>{item.label}</span>
+            </NavLink>
+          ) : (
+            <button
+              onClick={() => toggle(item.key)}
+              className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
+                isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
+              }`}
+            >
+              <span className="flex items-center">
+                <span className="mr-3">{item.icon}</span>
+                <span>{item.label}</span>
+              </span>
+              {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
+          )}
+          {item.children && expandedKey === item.key && (
+            <div className="bg-slate-900/50">
+              {item.children.map((child) => (
                 <NavLink
-                  to={item.path}
-                  className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                    location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
+                  key={child.key}
+                  to={child.path}
+                  onClick={onNavClick}
+                  className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
+                    location.pathname.startsWith(child.path)
+                      ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
+                      : 'text-slate-400'
                   }`}
                 >
-                  <span className="mr-3">{item.icon}</span>
-                  <span>{item.label}</span>
+                  <Activity size={12} className="mr-2 opacity-60" />
+                  {child.label}
                 </NavLink>
-              ) : (
-                <button
-                  onClick={() => toggle(item.key)}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                    isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
-                  }`}
-                >
-                  <span className="flex items-center">
-                    <span className="mr-3">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </span>
-                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                </button>
-              )}
-              {item.children && expandedKey === item.key && (
-                <div className="bg-slate-900/50">
-                  {item.children.map((child) => (
-                    <NavLink
-                      key={child.key}
-                      to={child.path}
-                      className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                        location.pathname.startsWith(child.path)
-                          ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      <Activity size={12} className="mr-2 opacity-60" />
-                      {child.label}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
+              ))}
             </div>
-          ))}
-        </nav>
-        <div className="border-t border-slate-700 p-3 space-y-2">
-          <NavLink to="/his/dashboard" className="flex items-center text-sm text-slate-300 hover:text-white">
-            <LayoutDashboard size={16} className="mr-2" />
-            返回 HIS 系统
-          </NavLink>
-          <NavLink to="/hospital" className="flex items-center text-sm text-slate-300 hover:text-white">
-            <HomeIcon size={16} className="mr-2" />
-            返回医院导航
-          </NavLink>
+          )}
         </div>
+      ))}
+    </nav>
+  );
+}
+
+function EmrSidebarFooter({ onNavClick }: SidebarNavProps) {
+  return (
+    <div className="border-t border-slate-700 p-3 space-y-2">
+      <NavLink
+        to="/his/dashboard"
+        onClick={onNavClick}
+        className="flex items-center text-sm text-slate-300 hover:text-white"
+      >
+        <LayoutDashboard size={16} className="mr-2" />
+        返回 HIS 系统
+      </NavLink>
+      <NavLink
+        to="/hospital"
+        onClick={onNavClick}
+        className="flex items-center text-sm text-slate-300 hover:text-white"
+      >
+        <HomeIcon size={16} className="mr-2" />
+        返回医院导航
+      </NavLink>
+    </div>
+  );
+}
+
+function getCurrentDoctor() {
+  try {
+    const raw = localStorage.getItem('his_doctors');
+    if (raw) {
+      const doctors = JSON.parse(raw);
+      if (Array.isArray(doctors) && doctors.length > 0) {
+        const onDuty = doctors.find((d: { onDuty?: boolean; duty?: boolean }) => d.onDuty || d.duty);
+        const target = onDuty || doctors[0];
+        return {
+          name: target.name || target.doctorName || '乐可',
+          department: target.department || target.dept || '全科医学科',
+        };
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { name: '乐可', department: '全科医学科' };
+}
+
+export default function EmrLayout() {
+  const [doctor, setDoctor] = useState({ name: '乐可', department: '全科医学科' });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    setDoctor(getCurrentDoctor());
+  }, []);
+
+  return (
+    <div className="hospital-layout flex h-screen bg-slate-100 overflow-hidden">
+      {/* 桌面端侧栏 */}
+      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 hidden md:flex">
+        <EmrSidebarHeader />
+        <EmrSidebarNav />
+        <EmrSidebarFooter />
       </aside>
 
       <div className="flex-1 flex flex-col overflow-hidden relative">
@@ -287,86 +321,26 @@ export default function EmrLayout() {
           />
         )}
 
-        {/* 移动端抽屉侧栏 */}
-        <aside
-          className={`md:hidden fixed top-0 left-0 h-full w-64 z-50 bg-slate-800 text-white flex flex-col transform transition-transform duration-300 print:hidden ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-        >
-          <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-            <Building2 size={22} className="text-blue-400 mr-2 flex-shrink-0" />
-            <span className="font-bold text-lg flex-1">EMR 电子病历</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="w-8 h-8 text-white hover:bg-slate-700 hover:text-white"
-              onClick={() => setSidebarOpen(false)}
-              aria-label="关闭菜单"
-            >
-              <X size={18} />
-            </Button>
-          </div>
-          <nav className="flex-1 overflow-y-auto py-2 min-h-0">
-            {menuItems.map((item) => (
-              <div key={item.key}>
-                {item.path ? (
-                  <NavLink
-                    to={item.path}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                      location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
-                    }`}
-                  >
-                    <span className="mr-3">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </NavLink>
-                ) : (
-                  <button
-                    onClick={() => toggle(item.key)}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                      isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
-                    }`}
-                  >
-                    <span className="flex items-center">
-                      <span className="mr-3">{item.icon}</span>
-                      <span>{item.label}</span>
-                    </span>
-                    {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  </button>
-                )}
-                {item.children && expandedKey === item.key && (
-                  <div className="bg-slate-900/50">
-                    {item.children.map((child) => (
-                      <NavLink
-                        key={child.key}
-                        to={child.path}
-                        onClick={() => setSidebarOpen(false)}
-                        className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                          location.pathname.startsWith(child.path)
-                            ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        <Activity size={12} className="mr-2 opacity-60" />
-                        {child.label}
-                      </NavLink>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </nav>
-          <div className="border-t border-slate-700 p-3 space-y-2">
-            <NavLink to="/his/dashboard" onClick={() => setSidebarOpen(false)} className="flex items-center text-sm text-slate-300 hover:text-white">
-              <LayoutDashboard size={16} className="mr-2" />
-              返回 HIS 系统
-            </NavLink>
-            <NavLink to="/hospital" onClick={() => setSidebarOpen(false)} className="flex items-center text-sm text-slate-300 hover:text-white">
-              <HomeIcon size={16} className="mr-2" />
-              返回医院导航
-            </NavLink>
-          </div>
-        </aside>
+        {/* 移动端抽屉侧栏（条件渲染，关闭时不挂载DOM，避免菜单节点重复） */}
+        {sidebarOpen && (
+          <aside className="md:hidden fixed top-0 left-0 h-full w-64 z-50 bg-slate-800 text-white flex flex-col print:hidden">
+            <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
+              <Building2 size={22} className="text-blue-400 mr-2 flex-shrink-0" />
+              <span className="font-bold text-lg flex-1">EMR 电子病历</span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="w-8 h-8 text-white hover:bg-slate-700 hover:text-white"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="关闭菜单"
+              >
+                <X size={18} />
+              </Button>
+            </div>
+            <EmrSidebarNav onNavClick={() => setSidebarOpen(false)} />
+            <EmrSidebarFooter onNavClick={() => setSidebarOpen(false)} />
+          </aside>
+        )}
 
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           {/* 移动端菜单按钮 */}

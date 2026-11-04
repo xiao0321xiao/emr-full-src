@@ -54,7 +54,7 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { useEmrPatient } from './EmrPatientContext';
+import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -626,7 +626,7 @@ export default function DocFormPage() {
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
-  const [contextPatient, setContextPatient] = useEmrPatient();
+  const [contextPatient, setContextPatient] = useEmrPatientSafe();
 
   useEffect(() => {
     if (!template) return;
@@ -696,25 +696,7 @@ export default function DocFormPage() {
     return () => { cancelled = true; };
   }, [template, recordId]);
 
-  if (!template) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-        <FileText size={40} className="mb-3 opacity-50" />
-        <p>未找到该文书模板</p>
-        <Button
-          variant="ghost"
-          className="mt-4"
-          onClick={() => navigate(listPath)}
-        >
-          返回文书列表
-        </Button>
-      </div>
-    );
-  }
 
-  if (!record) {
-    return <PageLoader />;
-  }
 
   const updateField = (key: string, value: string) => {
     setRecord((prev) => {
@@ -1093,6 +1075,26 @@ export default function DocFormPage() {
     loadHistory();
     return () => { cancelled = true; };
   }, [template, record?.patientId, record?.id]);
+
+  if (!template) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+        <FileText size={40} className="mb-3 opacity-50" />
+        <p>未找到该文书模板</p>
+        <Button
+          variant="ghost"
+          className="mt-4"
+          onClick={() => navigate(listPath)}
+        >
+          返回文书列表
+        </Button>
+      </div>
+    );
+  }
+
+  if (!record) {
+    return <PageLoader />;
+  }
 
   return (
     <div className="space-y-4 pb-8">

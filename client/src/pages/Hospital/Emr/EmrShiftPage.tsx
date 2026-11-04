@@ -24,6 +24,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
 
 interface ShiftRecord {
   id: string;
@@ -47,7 +48,7 @@ export default function EmrShiftPage() {
   const [records, setRecords] = useState<ShiftRecord[]>([]);
   const [outgoingSigningDoctor, setOutgoingSigningDoctor] = useState('');
   const [incomingSigningDoctor, setIncomingSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -332,7 +333,7 @@ export default function EmrShiftPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">交接班记录</h2>
-            <p className="text-sm text-slate-500">{patient?.name || '未选择'} · {patient?.department || '-'} · 共 {records.length} 条</p>
+            <p className="text-sm text-slate-500">{patient?.name || ''} · {patient?.department || '-'} · 共 {records.length} 条</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">

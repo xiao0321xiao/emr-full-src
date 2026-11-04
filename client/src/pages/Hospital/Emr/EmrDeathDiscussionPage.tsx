@@ -28,6 +28,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
 
 interface DiscussionRecord {
   id: string;
@@ -52,7 +53,7 @@ export default function EmrDeathDiscussionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [patientName, setPatientName] = useState('');
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
@@ -68,8 +69,11 @@ export default function EmrDeathDiscussionPage() {
       setSigningDoctor('');
       setShowNew(false);
       setEditingId(null);
+      setPatientName('');
       return;
     }
+    // 同步患者姓名（Context 侧变更时也能刷新显示）
+    setPatientName(patient.name);
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
