@@ -108,15 +108,17 @@ export function isLoaded(): boolean {
 
 /**
  * 搜索患者（优先走后端搜索接口）
+ * @param keyword 搜索关键词
+ * @param patientType 患者类型：'outpatient' | 'inpatient' | 'all'，默认 'all'
  */
-export async function searchPatients(keyword: string): Promise<Patient[]> {
+export async function searchPatients(keyword: string, patientType?: string): Promise<Patient[]> {
   const kw = keyword.trim();
   if (!kw) {
     const patients = await ensureLoaded();
     return patients.slice(0, 10);
   }
   try {
-    const res = await api.searchPatients({ keyword: kw, pageSize: 20 });
+    const res = await api.searchPatients({ keyword: kw, patientType, pageSize: 20 });
     const items: Patient[] = (res.items || []).map((item) => ({
       id: item.id,
       patientNo: item.patientNo,

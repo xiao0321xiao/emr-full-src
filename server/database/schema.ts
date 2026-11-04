@@ -119,7 +119,7 @@ export const fileAttachmentArray = customType<{
 
 export const docRecords = pgTable("doc_records", {
   id: uuid("id").primaryKey().defaultRandom(),
-  docId: integer("doc_id").notNull(),
+  docId: varchar("doc_id", { length: 100 }).notNull(),
   docName: varchar("doc_name", { length: 255 }).notNull(),
   patientId: varchar("patient_id", { length: 100 }),
   patientName: varchar("patient_name", { length: 100 }),
@@ -138,10 +138,10 @@ export const docRecords = pgTable("doc_records", {
   updatedBy: userProfile("_updated_by").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
 }, (table) => [
-  index("idx_doc_records_doc_id").on(table.docId),
   index("idx_doc_records_patient_name").on(table.patientName),
   index("idx_doc_records_status").on(table.status),
   // Complex index: CREATE INDEX idx_doc_records_created_by ON doc_records USING btree (((_created_by).user_id)),
+  index("idx_doc_records_doc_id").on(table.docId),
 ]);
 
 export const hisConsultations = pgTable("his_consultations", {
@@ -168,6 +168,7 @@ export const hisConsultations = pgTable("his_consultations", {
   consultationTime: varchar("consultation_time", { length: 20 }),
   consultationPlace: varchar("consultation_place", { length: 100 }),
   remark: text("remark"),
+  conditionSummary: text("condition_summary"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

@@ -54,3 +54,15 @@ export function useEmrPatient(): [Patient | null, (p: Patient | null) => void] {
   }
   return [ctx.patient, ctx.setPatient];
 }
+
+/**
+ * 安全版本：不在 Provider 内时返回 [null, noop]
+ * 供可在 EMR 内外复用的 PatientSelect 等组件使用
+ */
+export function useEmrPatientSafe(): [Patient | null, (p: Patient | null) => void] {
+  const ctx = useContext(EmrPatientContext);
+  if (!ctx) {
+    return [null, () => { /* noop */ }];
+  }
+  return [ctx.patient, ctx.setPatient];
+}

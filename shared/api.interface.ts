@@ -79,6 +79,76 @@ export interface GetAssessmentResponse {
   createdAt: string;
 }
 
+/* 文书记录（EMR Docs） */
+
+export const DOC_RECORD_STATUSES = [
+  'draft',
+  'saved',
+  'pending_review',
+  'qc_pending',
+  'qc_done',
+] as const;
+export type DocRecordStatus = (typeof DOC_RECORD_STATUSES)[number];
+export const isDocRecordStatus = (v: string): v is DocRecordStatus =>
+  (DOC_RECORD_STATUSES as readonly string[]).includes(v);
+export const DOC_RECORD_STATUS_LABELS: Record<DocRecordStatus, string> = {
+  draft: '草稿',
+  saved: '已保存',
+  pending_review: '待审核',
+  qc_pending: '待质控',
+  qc_done: '已质控',
+};
+
+export interface DocRecord {
+  id: string;
+  docId: string;
+  docName: string;
+  patientId?: string;
+  patientName?: string;
+  formData: Record<string, string | string[]>;
+  doctorName?: string;
+  doctorSigned: boolean;
+  status: DocRecordStatus;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: string;
+  updatedBy?: string;
+}
+
+export interface ListDocRecordsParams {
+  patientId?: string;
+  docId?: string;
+}
+
+export interface ListDocRecordsResponse {
+  items: DocRecord[];
+}
+
+export interface CreateDocRecordRequest {
+  docId: string;
+  docName: string;
+  patientId?: string;
+  patientName?: string;
+  formData: Record<string, string | string[]>;
+  doctorName?: string;
+  doctorSigned?: boolean;
+  status?: DocRecordStatus;
+}
+
+export interface CreateDocRecordResponse {
+  id: string;
+}
+
+export interface UpdateDocRecordRequest {
+  docName?: string;
+  patientId?: string;
+  patientName?: string;
+  formData?: Record<string, string | string[]>;
+  doctorName?: string;
+  doctorSigned?: boolean;
+  status?: DocRecordStatus;
+}
+
 export interface ClinicAssessmentResult {
   id: string;
   scaleKey: string;
@@ -1612,6 +1682,29 @@ export interface PatientSearchResponse {
   pageSize: number;
 }
 
+// ========== 患者同步（门诊→EMR） ==========
+
+export interface SyncPatientRequest {
+  patientNo: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  address?: string;
+  department?: string;
+  diagnosis?: string;
+  occupation?: string;
+  pastHistory?: string;
+  patientType?: 'outpatient' | 'inpatient';
+}
+
+export interface SyncPatientResponse {
+  id: string;
+  patientNo: string;
+  created: boolean;
+}
+
 // ========== HIS 患者 CRUD ==========
 
 export interface PatientItem {
@@ -2324,6 +2417,7 @@ export interface HisConsultation {
   toDepartment?: string;
   diagnosis?: string;
   consultationReason?: string;
+  conditionSummary?: string;
   requestingDoctor?: string;
   status: HisConsultationStatus;
   consultantDoctor?: string;
@@ -2348,6 +2442,7 @@ export interface CreateHisConsultationRequest {
   toDepartment: string;
   diagnosis?: string;
   consultationReason: string;
+  conditionSummary?: string;
   requestingDoctor?: string;
   consultationDate?: string;
   consultationTime?: string;
@@ -2361,6 +2456,7 @@ export interface UpdateHisConsultationRequest {
   toDepartment?: string;
   diagnosis?: string;
   consultationReason?: string;
+  conditionSummary?: string;
   consultationDate?: string;
   consultationTime?: string;
   consultationPlace?: string;
@@ -2388,4 +2484,15 @@ export interface ReplyConsultationRequest {
   consultantDoctor: string;
   replyContent: string;
 }
+
+// ========== 患者类型常量 ==========
+
+export const PATIENT_TYPES = ['outpatient', 'inpatient'] as const;
+export type PatientType = (typeof PATIENT_TYPES)[number];
+export const isPatientType = (v: string): v is PatientType =>
+  (PATIENT_TYPES as readonly string[]).includes(v);
+export const PATIENT_TYPE_LABELS: Record<PatientType, string> = {
+  outpatient: '门诊',
+  inpatient: '住院',
+};
 

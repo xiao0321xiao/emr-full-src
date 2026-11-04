@@ -34,6 +34,10 @@ export interface SearchableSelectProps<T> {
   onSearch?: (keyword: string) => void;
   showChips?: boolean;
   disableClientFilter?: boolean;
+  /** 搜索框下方、列表上方的自定义内容区（如筛选按钮） */
+  headerExtra?: React.ReactNode;
+  /** 最多渲染条数，默认 100；传 Infinity 表示全量显示 */
+  maxVisible?: number;
   /** 多选确认模式：打开后勾选不立即生效，点确认才提交，点取消则还原 */
   confirmMode?: boolean;
   /** 确认模式下的确认回调，未传则仍调用 onChange */
@@ -63,6 +67,8 @@ export function SearchableSelect<T extends object>({
    onSearch,
    showChips = false,
    disableClientFilter = false,
+   headerExtra,
+   maxVisible = 100,
    confirmMode = false,
    onConfirm,
   }: SearchableSelectProps<T>) {
@@ -217,7 +223,15 @@ export function SearchableSelect<T extends object>({
     if (multiple) return null;
     if (selectedItems.length > 0) return null;
     const singleValue = value as string;
-    return singleValue ? singleValue : null;
+    if (!singleValue) return null;
+    // 不显示原始 ID/编码作为展示标签（避免显示 dept-xxx、SURG-xxx 等编码）
+    // 如果值看起来像 ID/编码（含连字符、UUID、纯数字+字母组合），返回 null 让 placeholder 兜底
+    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||  // dept-xxx、surg_xxx
+      /^[0-9a-f]{8}-/i.test(singleValue) ||                  // UUID
+      /^custom_/.test(singleValue) ||                          // 自定义项
+      /^[A-Z]+-\d/.test(singleValue);                          // SURG-001、ICD-xxx
+    if (looksLikeId) return null;
+    return singleValue;
   }, [value, selectedItems, multiple]);
 
   const customMultiItems = useMemo(() => {
@@ -255,37 +269,36 @@ export function SearchableSelect<T extends object>({
      }
    }, [open]);
 
+  // 列表滚动边界处理：滚动到顶/底时阻止页面继续滚动（scroll chaining）
+  // 直接绑定在列表元素上，使用非捕获模式，确保列表自身可以正常滚动
   useEffect(() => {
     if (!open) return;
+    const el = listRef.current;
+    if (!el) return;
     const handleWheel = (e: WheelEvent) => {
-      const el = listRef.current;
-      if (!el) return;
-      if (!el.contains(e.target as Node)) return;
       const { scrollTop, scrollHeight, clientHeight } = el;
       const goingDown = e.deltaY > 0;
       const goingUp = e.deltaY < 0;
       const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
       const atTop = scrollTop <= 0;
       if ((goingDown && atBottom) || (goingUp && atTop)) {
-        e.stopPropagation();
         e.preventDefault();
+        e.stopPropagation();
       }
     };
-    document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    el.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
-      document.removeEventListener('wheel', handleWheel, { capture: true });
+      el.removeEventListener('wheel', handleWheel);
     };
   }, [open]);
 
-  // 最多渲染 100 条，大列表时配合搜索过滤缩小范围，避免 DOM 过多
-  const MAX_VISIBLE = 100;
   const visibleItems = useMemo(() => {
-    if (filteredItems.length <= MAX_VISIBLE) return filteredItems;
-    return filteredItems.slice(0, MAX_VISIBLE);
-  }, [filteredItems]);
+    if (filteredItems.length <= maxVisible) return filteredItems;
+    return filteredItems.slice(0, maxVisible);
+  }, [filteredItems, maxVisible]);
 
   const showCreateOption = allowCreate && search.trim().length > 0;
-  const hasMoreItems = filteredItems.length > MAX_VISIBLE;
+  const hasMoreItems = filteredItems.length > maxVisible;
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -393,11 +406,17 @@ export function SearchableSelect<T extends object>({
           )}
         </div>
 
+        {headerExtra && (
+          <div className="pb-2 mb-2 border-b border-slate-200 flex-shrink-0">
+            {headerExtra}
+          </div>
+        )}
+
          <div
             ref={listRef}
-            className="overflow-y-auto max-h-[340px]"
-             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px), 340px)' }}
-            >
+            className="overflow-y-auto max-h-[320px]"
+             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px - (headerExtra ? 40 : 0)), 320px)' }}
+             >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (
               <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">

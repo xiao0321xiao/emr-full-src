@@ -10,13 +10,28 @@ import {
   CheckCircle,
   Clock,
   Image as ImageIcon,
+  Pencil,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { Calendar } from '@client/src/components/ui/calendar';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -46,16 +61,33 @@ function levelFromTitle(title: string): RoundsRecord['level'] {
   if (title.includes('主治医师')) return '主治医师';
   return '主治医师';
 }
+
+function levelFromBackend(
+  noteType: string,
+  title: string
+): RoundsRecord['level'] | null {
+  if (noteType !== 'senior_rounding') return null;
+  return levelFromTitle(title);
+}
+
+function mapLevelToBackend(
+  level: RoundsRecord['level']
+): { noteType: 'senior_rounding'; title: string } {
+  return { noteType: 'senior_rounding', title: `${level}查房记录` };
+}
  
 export default function EmrRoundsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<RoundsRecord[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [showNew, setShowNew] = useState(false);
-  const [newContent, setNewContent] = useState('');
-  const [newDoctor, setNewDoctor] = useState('');
-  const [level, setLevel] = useState<RoundsRecord['level']>('主治医师');
   const [loadingBackend, setLoadingBackend] = useState(false);
+  // 统一编辑器状态（新增 + 编辑共用）
+  const [showEditor, setShowEditor] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<RoundsRecord | null>(null);
+  const [editorLevel, setEditorLevel] = useState<RoundsRecord['level']>('主治医师');
+  const [editorContent, setEditorContent] = useState('');
+  const [editorDoctor, setEditorDoctor] = useState('');
+  const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
   const STORAGE_KEY = 'emr_rounds';
 
@@ -64,8 +96,9 @@ export default function EmrRoundsPage() {
     if (!patient) {
       setRecords([]);
       setSigningDoctor('');
-      setShowNew(false);
-      setNewContent('');
+      setShowEditor(false);
+      setEditingRecord(null);
+      setEditorContent('');
       return;
     }
 
@@ -92,7 +125,11 @@ export default function EmrRoundsPage() {
       }
 
       if (!cancelled) {
-        setRecords(localRecords);
+        // 按时间正序排列（最早在上）
+        const sorted = [...localRecords].sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
+        setRecords(sorted);
         setSigningDoctor(localSigningDoctor);
       }
 
@@ -111,7 +148,8 @@ export default function EmrRoundsPage() {
               signed: true,
               signatureTime: n.noteTime,
             }));
-          roundsRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          // 按时间正序展示（最早在前）
+          roundsRecords.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) setRecords(roundsRecords);
         } catch (err) {
           logger.warn('从后端加载查房记录失败', err);
@@ -121,8 +159,9 @@ export default function EmrRoundsPage() {
       }
 
       if (!cancelled) {
-        setShowNew(false);
-        setNewContent('');
+        setShowEditor(false);
+        setEditorContent('');
+        setEditorDoctor('');
       }
     };
 
@@ -141,8 +180,41 @@ export default function EmrRoundsPage() {
     }
   }, [records, signingDoctor, patient]);
 
-  const handleAdd = () => {
-    if (!newContent.trim()) {
+  const handleOpenEditorNew = () => {
+    setEditingRecord(null);
+    setEditorLevel('主治医师');
+    setEditorContent('');
+    setEditorDoctor(signingDoctor || '');
+    setEditorDate(new Date().toLocaleString('zh-CN', { hour12: false }));
+    setShowEditor(true);
+  };
+
+  const handleOpenEditorEdit = (record: RoundsRecord) => {
+    setEditingRecord(record);
+    setEditorLevel(record.level);
+    setEditorContent(record.content);
+    setEditorDoctor(record.doctor);
+    setEditorDate(record.date);
+    setShowEditor(true);
+  };
+
+  const getEditorDateObj = (): Date | undefined => {
+    const d = new Date(editorDate.replace(/\//g, '-'));
+    return Number.isNaN(d.getTime()) ? undefined : d;
+  };
+
+  const handlePickDate = (date: Date | undefined) => {
+    if (!date) return;
+    const timeMatch = editorDate.match(/(\d{1,2}:\d{2}(:\d{2})?)/);
+    const timePart = timeMatch ? timeMatch[1] : '09:00:00';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    setEditorDate(`${y}/${m}/${d} ${timePart}`);
+  };
+
+  const handleSaveEditor = () => {
+    if (!editorContent.trim()) {
       toast.error('请输入查房记录内容');
       return;
     }
@@ -150,25 +222,85 @@ export default function EmrRoundsPage() {
       toast.error('请先选择患者');
       return;
     }
-    if (!newDoctor.trim()) {
+    if (!editorDoctor.trim()) {
       toast.error('请选择签名医生');
       return;
     }
+    if (!editorDate.trim()) {
+      toast.error('请填写日期时间');
+      return;
+    }
     const sigTime = new Date().toLocaleString('zh-CN', { hour12: false });
-    const newRecord: RoundsRecord = {
-      id: `R-${Date.now()}`,
-      date: sigTime,
-      doctor: newDoctor,
-      level,
-      content: newContent,
-      signed: true,
-      signatureTime: sigTime,
-    };
-    setRecords((prev) => [newRecord, ...prev]);
-    setNewContent('');
-    setNewDoctor('');
-    setShowNew(false);
-    toast.success('查房记录已保存');
+
+    if (!editingRecord) {
+      // 新增模式
+      const newRecord: RoundsRecord = {
+        id: `R-${Date.now()}`,
+        date: editorDate,
+        doctor: editorDoctor,
+        level: editorLevel,
+        content: editorContent,
+        signed: true,
+        signatureTime: sigTime,
+      };
+      setRecords((prev) => {
+        const updated = [...prev, newRecord];
+        updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        return updated;
+      });
+      if (patient?.inpatientNo) {
+        const { noteType: backendType, title } = mapLevelToBackend(editorLevel);
+        hisApi
+          .createProgressNote({
+            inpatientId: patient.id,
+            noteType: backendType,
+            title,
+            content: editorContent,
+            doctorName: editorDoctor,
+            noteTime: editorDate,
+          })
+          .catch((err) => logger.warn('保存查房记录到后端失败', err));
+      }
+      toast.success('查房记录已保存');
+    } else {
+      // 编辑模式
+      setRecords((prev) => {
+        const updated = prev.map((r) =>
+          r.id === editingRecord.id
+            ? {
+                ...r,
+                level: editorLevel,
+                content: editorContent,
+                doctor: editorDoctor,
+                date: editorDate,
+                signatureTime: sigTime,
+              }
+            : r
+        );
+        updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        return updated;
+      });
+      if (patient?.inpatientNo && editingRecord.id.startsWith('R-')) {
+        const { noteType: backendType, title } = mapLevelToBackend(editorLevel);
+        hisApi
+          .createProgressNote({
+            inpatientId: patient.id,
+            noteType: backendType,
+            title,
+            content: editorContent,
+            doctorName: editorDoctor,
+            noteTime: editorDate,
+          })
+          .catch((err) => logger.warn('更新查房记录到后端失败', err));
+      }
+      toast.success('查房记录已更新');
+    }
+
+    if (!signingDoctor && editorDoctor) {
+      setSigningDoctor(editorDoctor);
+    }
+    setShowEditor(false);
+    setEditingRecord(null);
   };
 
   const buildPrintHtml = (): string => {
@@ -182,9 +314,13 @@ export default function EmrRoundsPage() {
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
 
-    const recordsHtml = records.length === 0
+    // 打印也按时间正序
+    const sortedRecords = [...records].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    const recordsHtml = sortedRecords.length === 0
       ? '<p class="print-empty">暂无查房记录</p>'
-      : records.map((record: RoundsRecord, idx: number) => {
+      : sortedRecords.map((record: RoundsRecord, idx: number) => {
           const sigUrl = getSignatureByName(record.doctor, 'doctor');
           return `
             <div class="print-note-item">
@@ -360,72 +496,12 @@ export default function EmrRoundsPage() {
             <CheckCircle className="w-4 h-4 mr-1" />
             提交审核
           </Button>
-          <Button variant="default" onClick={() => {
-            setNewDoctor(signingDoctor || '');
-            setShowNew(true);
-          }}>
+          <Button variant="default" onClick={handleOpenEditorNew}>
             <Plus className="w-4 h-4 mr-1" />
             新增查房
           </Button>
         </div>
       </div>
-
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">新增查房记录</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-sm text-slate-600">查房级别：</span>
-              <div className="flex gap-2">
-                {(['主任医师', '副主任医师', '主治医师'] as const).map((l) => (
-                  <Button
-                    key={l}
-                    size="sm"
-                    variant={level === l ? 'default' : 'outline'}
-                    onClick={() => setLevel(l)}
-                    className="text-xs"
-                  >
-                    {l}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
-              placeholder="请输入查房记录内容..."
-            />
-            <div className="flex items-center justify-between mt-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">签名医生：</span>
-                <div className="w-48">
-                  <SignatureSelect
-                    role="doctor"
-                    value={newDoctor || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => setNewDoctor(doc.name)}
-                    onRevoke={() => setNewDoctor('')}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
-                取消
-              </Button>
-              <Button variant="default" size="sm" onClick={handleAdd}>
-                <Save className="w-4 h-4 mr-1" />
-                保存签名
-              </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       <Card>
         <CardContent className="py-5">
@@ -443,10 +519,22 @@ export default function EmrRoundsPage() {
                         </Badge>
                         <span className="text-sm font-medium text-slate-700">{record.doctor}</span>
                       </div>
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {record.date}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs px-2 text-slate-500 hover:text-slate-700"
+                          onClick={() => handleOpenEditorEdit(record)}
+                          aria-label={`编辑${record.level}查房记录`}
+                        >
+                          <Pencil className="w-3 h-3 mr-1" />
+                          编辑
+                        </Button>
+                        <span className="text-xs text-slate-400 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {record.date}
+                        </span>
+                      </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
@@ -472,6 +560,88 @@ export default function EmrRoundsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 编辑器对话框（新增 + 编辑共用） */}
+      <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingRecord ? '编辑查房记录' : '新增查房记录'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0">查房级别：</span>
+              <div className="flex gap-2">
+                {(['主任医师', '副主任医师', '主治医师'] as const).map((l) => (
+                  <Button
+                    key={l}
+                    size="sm"
+                    variant={editorLevel === l ? 'default' : 'outline'}
+                    onClick={() => setEditorLevel(l)}
+                    className="text-xs"
+                  >
+                    {l}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <Textarea
+              value={editorContent}
+              onChange={(e) => setEditorContent(e.target.value)}
+              className="min-h-[200px] text-sm whitespace-pre-wrap"
+              placeholder="请输入查房记录内容..."
+            />
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
+              <div className="w-48">
+                <SignatureSelect
+                  role="doctor"
+                  value={editorDoctor || undefined}
+                  label=""
+                  editable
+                  variant="button"
+                  onSelect={(doc) => setEditorDoctor(doc.name)}
+                  onRevoke={() => setEditorDoctor('')}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="w-48 justify-start font-normal">
+                    <Clock className="w-4 h-4 mr-2 text-slate-500" />
+                    {editorDate || '选择日期'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={getEditorDateObj()}
+                    onSelect={handlePickDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <Input
+                type="text"
+                value={editorDate}
+                onChange={(e) => setEditorDate(e.target.value)}
+                placeholder="YYYY/MM/DD HH:mm:ss"
+                className="w-56 text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditor(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSaveEditor}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* A4 表头卡片 */}
       <Card className="print:hidden">

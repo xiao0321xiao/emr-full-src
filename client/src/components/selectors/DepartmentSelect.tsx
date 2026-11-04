@@ -80,9 +80,36 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       : hookDepts && hookDepts.length > 0
         ? hookDepts
         : EXTRA_DEPARTMENTS;
-    const missingItems = missing
-      .map((v) => fullPool.find((d) => d.id === v))
-      .filter(Boolean) as HisDepartment[];
+    // 先按 ID 精确匹配
+    const foundById = new Map<string, HisDepartment>();
+    for (const v of missing) {
+      const dept = fullPool.find((d) => d.id === v);
+      if (dept) foundById.set(v, dept);
+    }
+    // 剩余未匹配：尝试按名称匹配（值可能本身就是科室名）
+    const stillMissing = missing.filter((v) => !foundById.has(v));
+    for (const v of stillMissing) {
+      const dept = fullPool.find((d) => d.name === v);
+      if (dept) foundById.set(v, dept);
+    }
+    // 仍未匹配：如果值看起来像编码，尝试按 code 匹配；最后构造一个仅含 name 的虚拟项
+    const stillMissing2 = stillMissing.filter((v) => !foundById.has(v));
+    for (const v of stillMissing2) {
+      const dept = fullPool.find((d) => d.code === v);
+      if (dept) {
+        foundById.set(v, dept);
+        continue;
+      }
+      // 都不匹配：值本身作为名称显示（不显示编码/ID）
+      foundById.set(v, {
+        id: v,
+        name: v,
+        code: 'UNKNOWN',
+        deptType: 'clinical',
+        description: v,
+      });
+    }
+    const missingItems = missing.map((v) => foundById.get(v)!).filter(Boolean);
     return [...itemsWithCustom, ...missingItems];
   }, [itemsWithCustom, value, multiple, departments, hookDepts]);
 
@@ -165,8 +192,11 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       createText={(kw) => `新建科室：${kw}`}
       renderItem={(item) => (
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">{item.name}</span>
+          <span className="text-sm font-medium text-slate-700">{item.name}</span>
         </div>
+      )}
+      renderSelectedLabel={(item) => (
+        <span className="truncate">{item.name}</span>
       )}
     />
   );

@@ -1393,6 +1393,10 @@ class CreateConsultationDto implements CreateHisConsultationRequest {
 
   @IsString()
   @IsOptional()
+  conditionSummary?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(50)
   requestingDoctor?: string;
 
@@ -1438,6 +1442,10 @@ class UpdateConsultationDto implements UpdateHisConsultationRequest {
   @IsString()
   @IsOptional()
   consultationReason?: string;
+
+  @IsString()
+  @IsOptional()
+  conditionSummary?: string;
 
   @IsString()
   @IsOptional()
@@ -2498,6 +2506,7 @@ export class HisController {
   async searchPatients(
     @Req() req: Request,
     @Query('keyword') keyword?: string,
+    @Query('patientType') patientType?: string,
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
   ): Promise<PatientSearchResponse> {
@@ -2507,6 +2516,7 @@ export class HisController {
       keyword,
       parseInt(page, 10) || 1,
       parseInt(pageSize, 10) || 20,
+      patientType,
     );
   }
 

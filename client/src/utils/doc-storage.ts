@@ -1,22 +1,28 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  listDocRecords,
+  getDocRecord as apiGetDocRecord,
+  createDocRecord,
+  updateDocRecord as apiUpdateDocRecord,
+  deleteDocRecord as apiDeleteDocRecord,
+} from '@client/src/api/emr-docs';
+import type { DocRecord, DocRecordStatus } from '@shared/api.interface';
+
+// 兼容旧导入：从 shared 重新导出 DocRecord 类型
+export type { DocRecord, DocRecordStatus };
+
 const STORAGE_PREFIX = 'doc_center_record_';
 
-export interface DocRecord {
-  id: string;
-  docId: number;
-  docName: string;
-  patientId?: string;
-  patientName: string;
-  formData: Record<string, string | string[]>;
-  doctorName?: string;
-  /** 多医生签名（数组形式，新字段；兼容旧的 doctorName 单值） */
-  doctorNames?: string[];
-  doctorSigned: boolean;
-  status: 'draft' | 'saved' | 'pending_review' | 'qc_pending' | 'qc_done';
-  createdAt: string;
-  updatedAt: string;
+/**
+ * 判断 id 是否为云端 UUID 格式（36 位含连字符的标准 UUID）
+ * 本地记录 id 格式为 doc_<docId>_<timestamp>
+ */
+function isCloudId(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
-function getAllRecords(): DocRecord[] {
+/** 从 localStorage 读取全部记录 */
+function getAllLocalRecords(): DocRecord[] {
   try {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -40,36 +46,188 @@ function getAllRecords(): DocRecord[] {
   }
 }
 
-export function getDocHistoryCount(docId: number): number {
-  return getAllRecords().filter((r) => r.docId === docId).length;
+/** 写入单条记录到 localStorage */
+function saveLocal(record: DocRecord): void {
+  const now = new Date().toISOString();
+  const toSave = {
+    ...record,
+    updatedAt: now,
+    formData: { ...record.formData },
+  };
+  if (!toSave.createdAt) toSave.createdAt = now;
+  try {
+    const serialized = JSON.stringify(toSave);
+    localStorage.setItem(STORAGE_PREFIX + record.id, serialized);
+  } catch (err) {
+    const safeFormData: Record<string, string> = {};
+    for (const [k, v] of Object.entries(record.formData)) {
+      safeFormData[k] = Array.isArray(v) ? v.join(',') : v;
+    }
+    const fallback = { ...toSave, formData: safeFormData };
+    localStorage.setItem(STORAGE_PREFIX + record.id, JSON.stringify(fallback));
+  }
 }
 
-export function getDocHistory(docId: number, patientId?: string): DocRecord[] {
-  return getAllRecords().filter(
-    (r) => r.docId === docId && (!patientId || r.patientId === patientId)
-  );
+/** 从 localStorage 删除单条记录 */
+function deleteLocal(id: string): void {
+  localStorage.removeItem(STORAGE_PREFIX + id);
 }
 
-export function getDocRecord(id: string): DocRecord | null {
+/** 从 localStorage 读取单条记录 */
+function getLocalRecord(id: string): DocRecord | null {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + id);
-    return raw ? (JSON.parse(raw) as DocRecord) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DocRecord;
+    if (parsed.formData) {
+      const normalized: Record<string, string | string[]> = {};
+      for (const [k, v] of Object.entries(parsed.formData)) {
+        if (typeof v === 'string' && k.toLowerCase().includes('doctor')) {
+          normalized[k] = v.includes(',') ? v.split(',').filter(Boolean) : v;
+        } else {
+          normalized[k] = v;
+        }
+      }
+      parsed.formData = normalized;
+    }
+    return parsed;
   } catch {
     return null;
   }
 }
 
-export function saveDocRecord(record: DocRecord): void {
-  const now = new Date().toISOString();
-  const toSave = { ...record, updatedAt: now };
-  if (!toSave.createdAt) toSave.createdAt = now;
-  localStorage.setItem(STORAGE_PREFIX + record.id, JSON.stringify(toSave));
+/* ---------------- 对外 API ---------------- */
+
+/**
+ * 获取文书历史记录（云端优先，失败降级到 localStorage）
+ */
+export async function getDocHistory(
+  docId: number,
+  patientId?: string
+): Promise<DocRecord[]> {
+  // 先尝试云端
+  try {
+    const res = await listDocRecords({ patientId, docId });
+    const items = res.items || [];
+    // 同步写入 localStorage 做缓存
+    items.forEach((item) => saveLocal(item));
+    logger.debug(`云端获取文书列表成功，共 ${items.length} 条`);
+    return items;
+  } catch (error) {
+    logger.warn('云端获取文书列表失败，降级到本地存储', error);
+    // 降级：从 localStorage 读取并过滤
+    return getAllLocalRecords().filter(
+      (r) => r.docId === docId && (!patientId || r.patientId === patientId)
+    );
+  }
 }
 
-export function createNewRecord(
-  docId: number,
-  docName: string
-): DocRecord {
+/**
+ * 获取单条文书记录（云端优先，失败降级到 localStorage）
+ */
+export async function getDocRecord(id: string): Promise<DocRecord | null> {
+  // 先尝试云端（仅 UUID 格式的 id 才请求云端）
+  if (isCloudId(id)) {
+    try {
+      const record = await apiGetDocRecord(id);
+      // 同步写入 localStorage 缓存
+      saveLocal(record);
+      return record;
+    } catch (error) {
+      logger.warn(`云端获取文书记录失败 id=${id}，降级到本地存储`, error);
+    }
+  }
+  // 降级或本地 id 直接读 localStorage
+  return getLocalRecord(id);
+}
+
+/**
+ * 获取文书历史记录数量（云端优先）
+ */
+export async function getDocHistoryCount(docId: number): Promise<number> {
+  const records = await getDocHistory(docId);
+  return records.length;
+}
+
+/**
+ * 保存文书记录
+ * - 云端 UUID 记录：PATCH 更新云端 + localStorage
+ * - 本地格式记录：POST 创建云端记录 + 更新 localStorage id
+ * - 云端失败时：仅写入 localStorage，保证离线可用
+ */
+export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
+  const now = new Date().toISOString();
+  const toSave: DocRecord = {
+    ...record,
+    updatedAt: now,
+    formData: { ...record.formData },
+  };
+  if (!toSave.createdAt) toSave.createdAt = now;
+
+  if (isCloudId(record.id)) {
+    // 已有云端记录：尝试更新
+    try {
+      await apiUpdateDocRecord(record.id, {
+        docName: toSave.docName,
+        patientId: toSave.patientId,
+        patientName: toSave.patientName,
+        formData: toSave.formData,
+        doctorName: toSave.doctorName,
+        doctorSigned: toSave.doctorSigned,
+        status: toSave.status as DocRecordStatus,
+      });
+    } catch (error) {
+      logger.warn(`云端更新文书失败 id=${record.id}，仅保存到本地`, error);
+    }
+  } else {
+    // 本地记录：尝试创建云端记录
+    try {
+      const res = await createDocRecord({
+        docId: toSave.docId,
+        docName: toSave.docName,
+        patientId: toSave.patientId,
+        patientName: toSave.patientName,
+        formData: toSave.formData,
+        doctorName: toSave.doctorName,
+        doctorSigned: toSave.doctorSigned,
+        status: toSave.status as DocRecordStatus,
+      });
+      // 删除旧的本地记录（旧 id）
+      deleteLocal(record.id);
+      // 更新为云端 id
+      toSave.id = res.id;
+    } catch (error) {
+      logger.warn('云端创建文书失败，仅保存到本地', error);
+    }
+  }
+
+  // 始终写入 localStorage（无论云端成功与否，作为缓存/兜底）
+  saveLocal(toSave);
+  return toSave;
+}
+
+/**
+ * 删除文书记录（云端 + localStorage 双删）
+ * - 云端删除失败时不阻断本地删除
+ */
+export async function deleteDocRecord(id: string): Promise<void> {
+  // 云端删除（仅 UUID 格式）
+  if (isCloudId(id)) {
+    try {
+      await apiDeleteDocRecord(id);
+    } catch (error) {
+      logger.warn(`云端删除文书失败 id=${id}`, error);
+    }
+  }
+  // 本地始终删除
+  deleteLocal(id);
+}
+
+/**
+ * 创建新的文书记录（本地草稿，未立即同步云端）
+ * 首次保存时 saveDocRecord 会自动创建云端记录
+ */
+export function createNewRecord(docId: number, docName: string): DocRecord {
   const id = `doc_${docId}_${Date.now()}`;
   const now = new Date().toISOString();
   return {
@@ -85,8 +243,4 @@ export function createNewRecord(
     createdAt: now,
     updatedAt: now,
   };
-}
-
-export function deleteDocRecord(id: string): void {
-  localStorage.removeItem(STORAGE_PREFIX + id);
 }

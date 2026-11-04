@@ -18,6 +18,8 @@ import {
   IsArray,
   IsObject,
   IsNotEmpty,
+  IsIn,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ClinicService } from './clinic.service';
@@ -29,6 +31,8 @@ import type {
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
   PatientSearchResponse,
+  SyncPatientRequest,
+  SyncPatientResponse,
 } from '@shared/api.interface';
 
 class CreateClinicRecordDto implements CreateClinicRecordRequest {
@@ -371,6 +375,65 @@ export class ClinicController {
   }
 }
 
+class SyncPatientDto implements SyncPatientRequest {
+  @IsString()
+  @IsNotEmpty({ message: '门诊号不能为空' })
+  @MaxLength(30)
+  patientNo!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  name!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  gender!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  age!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  phone!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  idCard!: string;
+
+  @IsString()
+  @IsOptional()
+  address!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department!: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  occupation!: string;
+
+  @IsString()
+  @IsOptional()
+  pastHistory!: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['outpatient', 'inpatient'])
+  patientType!: 'outpatient' | 'inpatient';
+}
+
 @Controller('api/clinic/patients')
 export class ClinicPatientsController {
   constructor(private readonly clinicService: ClinicService) {}
@@ -389,5 +452,17 @@ export class ClinicPatientsController {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
     });
+  }
+
+  /**
+   * 同步门诊患者信息到 EMR 患者库（his_patients）
+   * 按 patient_no 匹配：存在则更新，不存在则创建
+   */
+  @NeedLogin()
+  @Post('sync')
+  async sync(
+    @Body() dto: SyncPatientDto,
+  ): Promise<SyncPatientResponse> {
+    return this.clinicService.syncPatient(dto);
   }
 }

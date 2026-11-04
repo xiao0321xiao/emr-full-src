@@ -743,6 +743,7 @@ export async function deleteHospitalCertificate(id: string): Promise<void> {
 
 export async function searchPatients(params: {
   keyword: string;
+  patientType?: string;
   page?: number;
   pageSize?: number;
 }): Promise<PatientSearchResponse> {

@@ -9,11 +9,26 @@ import {
   Printer,
   CheckCircle,
   Image as ImageIcon,
+  Pencil,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Input } from '@client/src/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { Calendar } from '@client/src/components/ui/calendar';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -45,15 +60,42 @@ function noteTypeFromTitle(title: string): DailyCourseNote['type'] | null {
   return null;
 }
 
+function noteTypeFromBackend(
+  noteType: string,
+  title: string
+): DailyCourseNote['type'] | null {
+  // 入院记录、知情同意书不出现在病程列表
+  if (noteType === 'admission' || noteType === 'consent_admission') return null;
+  if (noteType === 'senior_rounding') {
+    if (title.includes('主任')) return '主任查房';
+    if (title.includes('主治')) return '主治医师查房';
+    return '病程记录';
+  }
+  // first_progress / daily / 其他都当病程记录
+  const fromTitle = noteTypeFromTitle(title);
+  return fromTitle || '病程记录';
+}
+
+function mapNoteToBackend(
+  type: DailyCourseNote['type']
+): { noteType: 'daily' | 'senior_rounding'; title: string } {
+  if (type === '主任查房') return { noteType: 'senior_rounding', title: '主任查房记录' };
+  if (type === '主治医师查房') return { noteType: 'senior_rounding', title: '主治医师查房记录' };
+  return { noteType: 'daily', title: '病程记录' };
+}
+
 export default function EmrDailyCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [notes, setNotes] = useState<DailyCourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [showNew, setShowNew] = useState(false);
-  const [newContent, setNewContent] = useState('');
-  const [newNoteDoctor, setNewNoteDoctor] = useState('');
-  const [noteType, setNoteType] = useState<DailyCourseNote['type']>('病程记录');
   const [loadingBackend, setLoadingBackend] = useState(false);
+  // 统一编辑器状态（新增 + 编辑共用）
+  const [showEditor, setShowEditor] = useState(false);
+  const [editingNote, setEditingNote] = useState<DailyCourseNote | null>(null);
+  const [editorType, setEditorType] = useState<DailyCourseNote['type']>('病程记录');
+  const [editorContent, setEditorContent] = useState('');
+  const [editorDoctor, setEditorDoctor] = useState('');
+  const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
 
   const STORAGE_KEY = 'emr_daily_course';
@@ -62,8 +104,9 @@ export default function EmrDailyCoursePage() {
   useEffect(() => {
     if (!patient) {
       setNotes([]);
-      setShowNew(false);
-      setNewContent('');
+      setShowEditor(false);
+      setEditingNote(null);
+      setEditorContent('');
       return;
     }
 
@@ -91,7 +134,11 @@ export default function EmrDailyCoursePage() {
       }
 
       if (!cancelled) {
-        setNotes(localNotes);
+        // 按时间正序排列（最早在上）
+        const sorted = [...localNotes].sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
+        setNotes(sorted);
         setSigningDoctor(localSigningDoctor);
       }
 
@@ -101,17 +148,23 @@ export default function EmrDailyCoursePage() {
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
           const dailyNotes: DailyCourseNote[] = allNotes
-            .filter((n) => n.noteType === 'daily')
-            .map((n) => ({
-              id: n.id,
-              date: n.noteTime,
-              doctor: n.doctorName || '',
-              type: noteTypeFromTitle(n.title) || '病程记录',
-              content: n.content,
-              signatureTime: n.noteTime,
-            }));
-          // 后端 daily 按时间倒序展示（最新在前）
-          dailyNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+            .filter((n) => {
+              // 入院记录、知情同意书不显示在病程列表
+              return n.noteType !== 'admission' && n.noteType !== 'consent_admission';
+            })
+            .map((n) => {
+              const type = noteTypeFromBackend(n.noteType, n.title) || '病程记录';
+              return {
+                id: n.id,
+                date: n.noteTime,
+                doctor: n.doctorName || '',
+                type,
+                content: n.content,
+                signatureTime: n.noteTime,
+              };
+            });
+          // 按时间正序展示（最早在前）
+          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
             setNotes(dailyNotes);
           }
@@ -123,9 +176,10 @@ export default function EmrDailyCoursePage() {
       }
 
       if (!cancelled) {
-        setShowNew(false);
-        setNewContent('');
-        setNewNoteDoctor('');
+        setShowEditor(false);
+        setEditingNote(null);
+        setEditorContent('');
+        setEditorDoctor('');
       }
     };
 
@@ -147,8 +201,42 @@ export default function EmrDailyCoursePage() {
     }
   }, [notes, signingDoctor, patient]);
 
-  const handleAddNote = () => {
-    if (!newContent.trim()) {
+  const handleOpenEditorNew = () => {
+    setEditingNote(null);
+    setEditorType('病程记录');
+    setEditorContent('');
+    setEditorDoctor(signingDoctor || '');
+    setEditorDate(new Date().toLocaleString('zh-CN', { hour12: false }));
+    setShowEditor(true);
+  };
+
+  const handleOpenEditorEdit = (note: DailyCourseNote) => {
+    setEditingNote(note);
+    setEditorType(note.type);
+    setEditorContent(note.content);
+    setEditorDoctor(note.doctor);
+    setEditorDate(note.date);
+    setShowEditor(true);
+  };
+
+  const getEditorDateObj = (): Date | undefined => {
+    const d = new Date(editorDate.replace(/\//g, '-'));
+    return Number.isNaN(d.getTime()) ? undefined : d;
+  };
+
+  const handlePickDate = (date: Date | undefined) => {
+    if (!date) return;
+    // 保留原时间部分，只替换日期
+    const timeMatch = editorDate.match(/(\d{1,2}:\d{2}(:\d{2})?)/);
+    const timePart = timeMatch ? timeMatch[1] : '09:00:00';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    setEditorDate(`${y}/${m}/${d} ${timePart}`);
+  };
+
+  const handleSaveEditor = () => {
+    if (!editorContent.trim()) {
       toast.error('请输入病程内容');
       return;
     }
@@ -156,25 +244,88 @@ export default function EmrDailyCoursePage() {
       toast.error('请先选择患者');
       return;
     }
-    if (!newNoteDoctor.trim()) {
+    if (!editorDoctor.trim()) {
       toast.error('请选择签名医生');
       return;
     }
+    if (!editorDate.trim()) {
+      toast.error('请填写日期时间');
+      return;
+    }
     const sigTime = new Date().toLocaleString('zh-CN', { hour12: false });
-    const newNote: DailyCourseNote = {
-      id: `DC-${Date.now()}`,
-      date: sigTime,
-      doctor: newNoteDoctor,
-      type: noteType,
-      content: newContent,
-      signatureTime: sigTime,
-    };
-    setNotes((prev) => [newNote, ...prev]);
-    setNewContent('');
-    setNewNoteDoctor('');
-    setShowNew(false);
-    toast.success('病程记录已保存');
+
+    if (!editingNote) {
+      // 新增模式
+      const newNote: DailyCourseNote = {
+        id: `DC-${Date.now()}`,
+        date: editorDate,
+        doctor: editorDoctor,
+        type: editorType,
+        content: editorContent,
+        signatureTime: sigTime,
+      };
+      setNotes((prev) => {
+        const updated = [...prev, newNote];
+        updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        return updated;
+      });
+      if (patient?.inpatientNo) {
+        const { noteType: backendType, title } = mapNoteToBackend(editorType);
+        hisApi
+          .createProgressNote({
+            inpatientId: patient.id,
+            noteType: backendType,
+            title,
+            content: editorContent,
+            doctorName: editorDoctor,
+            noteTime: editorDate,
+          })
+          .catch((err) => logger.warn('保存病程到后端失败', err));
+      }
+      toast.success('病程记录已保存');
+    } else {
+      // 编辑模式
+      setNotes((prev) => {
+        const updated = prev.map((n) =>
+          n.id === editingNote.id
+            ? {
+                ...n,
+                type: editorType,
+                content: editorContent,
+                doctor: editorDoctor,
+                date: editorDate,
+                signatureTime: sigTime,
+              }
+            : n
+        );
+        updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        return updated;
+      });
+      // 本地新增的记录同步到后端；后端已有记录的编辑暂不同步（无更新接口）
+      if (patient?.inpatientNo && editingNote.id.startsWith('DC-')) {
+        const { noteType: backendType, title } = mapNoteToBackend(editorType);
+        hisApi
+          .createProgressNote({
+            inpatientId: patient.id,
+            noteType: backendType,
+            title,
+            content: editorContent,
+            doctorName: editorDoctor,
+            noteTime: editorDate,
+          })
+          .catch((err) => logger.warn('更新病程到后端失败', err));
+      }
+      toast.success('病程记录已更新');
+    }
+
+    if (!signingDoctor && editorDoctor) {
+      setSigningDoctor(editorDoctor);
+    }
+    setShowEditor(false);
+    setEditingNote(null);
   };
+
+
 
   const buildPrintHtml = (): string => {
     const hName = hospitalName || HOSPITAL_NAME;
@@ -187,9 +338,13 @@ export default function EmrDailyCoursePage() {
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
 
-    const notesHtml = notes.length === 0
+    // 打印也按时间正序
+    const sortedNotes = [...notes].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    const notesHtml = sortedNotes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
-      : notes.map((note: DailyCourseNote, idx: number) => {
+      : sortedNotes.map((note: DailyCourseNote, idx: number) => {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           return `
             <div class="print-note-item">
@@ -417,10 +572,7 @@ export default function EmrDailyCoursePage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          <Button variant="default" onClick={() => {
-            setNewNoteDoctor(signingDoctor || '');
-            setShowNew(true);
-          }}>
+          <Button variant="default" onClick={handleOpenEditorNew}>
             <Plus className="w-4 h-4 mr-1" />
             新增病程
           </Button>
@@ -485,64 +637,6 @@ export default function EmrDailyCoursePage() {
         </CardContent>
       </Card>
 
-      {/* 新增病程 */}
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">新增病程记录</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-sm text-slate-600">记录类型：</span>
-              <div className="flex gap-2">
-                {(['病程记录', '主治医师查房', '主任查房'] as const).map((t) => (
-                  <Button
-                    key={t}
-                    size="sm"
-                    variant={noteType === t ? 'default' : 'outline'}
-                    onClick={() => setNoteType(t)}
-                    className="text-xs"
-                  >
-                    {t}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
-              placeholder="请输入病程记录内容..."
-            />
-            <div className="flex items-center justify-between mt-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">签名医生：</span>
-                <div className="w-48">
-                  <SignatureSelect
-                    role="doctor"
-                    value={newNoteDoctor || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
-                    onRevoke={() => setNewNoteDoctor('')}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
-                取消
-              </Button>
-              <Button variant="default" size="sm" onClick={handleAddNote}>
-                <Save className="w-4 h-4 mr-1" />
-                保存
-              </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* 病程时间线 */}
       <Card>
         <CardContent className="py-5">
@@ -560,17 +654,29 @@ export default function EmrDailyCoursePage() {
                         </Badge>
                         <span className="text-sm font-medium text-slate-700">{note.doctor}</span>
                       </div>
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {note.date}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs px-2 text-slate-500 hover:text-slate-700"
+                          onClick={() => handleOpenEditorEdit(note)}
+                          aria-label={`编辑${note.type}`}
+                        >
+                          <Pencil className="w-3 h-3 mr-1" />
+                          编辑
+                        </Button>
+                        <span className="text-xs text-slate-400 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {note.date}
+                        </span>
+                      </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
                         {note.content}
                       </p>
                       <div className="flex flex-col items-end mt-3 pt-2 border-t border-slate-100 gap-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-end gap-2">
                           <span className="text-sm font-medium text-slate-700">
                             {note.doctor}
                           </span>
@@ -578,10 +684,10 @@ export default function EmrDailyCoursePage() {
                             src={getSignatureByName(note.doctor, 'doctor')}
                             alt={`${note.doctor}签名`}
                             className="object-contain opacity-85"
-                            style={{ height: '26px', width: 'auto', backgroundColor: 'transparent' }}
+                            style={{ height: '30px', width: 'auto', backgroundColor: 'transparent', maxWidth: '120px' }}
                           />
                         </div>
-                        <span className="text-xs text-slate-400">
+                        <span className="text-xs text-slate-400 text-right w-full">
                           {note.signatureTime || note.date}
                         </span>
                       </div>
@@ -593,6 +699,88 @@ export default function EmrDailyCoursePage() {
            </div>
          </CardContent>
        </Card>
+
+      {/* 编辑器对话框（新增 + 编辑共用） */}
+      <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingNote ? '编辑病程记录' : '新增病程记录'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0">记录类型：</span>
+              <div className="flex gap-2">
+                {(['病程记录', '主治医师查房', '主任查房'] as const).map((t) => (
+                  <Button
+                    key={t}
+                    size="sm"
+                    variant={editorType === t ? 'default' : 'outline'}
+                    onClick={() => setEditorType(t)}
+                    className="text-xs"
+                  >
+                    {t}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <Textarea
+              value={editorContent}
+              onChange={(e) => setEditorContent(e.target.value)}
+              className="min-h-[200px] text-sm whitespace-pre-wrap"
+              placeholder="请输入病程记录内容..."
+            />
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
+              <div className="w-48">
+                <SignatureSelect
+                  role="doctor"
+                  value={editorDoctor || undefined}
+                  label=""
+                  editable
+                  variant="button"
+                  onSelect={(doc) => setEditorDoctor(doc.name)}
+                  onRevoke={() => setEditorDoctor('')}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="w-48 justify-start font-normal">
+                    <Clock className="w-4 h-4 mr-2 text-slate-500" />
+                    {editorDate || '选择日期'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={getEditorDateObj()}
+                    onSelect={handlePickDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <Input
+                type="text"
+                value={editorDate}
+                onChange={(e) => setEditorDate(e.target.value)}
+                placeholder="YYYY/MM/DD HH:mm:ss"
+                className="w-56 text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditor(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSaveEditor}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

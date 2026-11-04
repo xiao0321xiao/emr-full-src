@@ -6,6 +6,8 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  SyncPatientRequest,
+  SyncPatientResponse,
 } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
 
@@ -186,4 +188,11 @@ export async function searchPatients(params: {
       diagnosis: item.diagnosis || '',
     }),
   );
+}
+
+// ========== 患者同步（门诊 → EMR）==========
+
+export async function syncPatient(data: SyncPatientRequest): Promise<SyncPatientResponse> {
+  const res = await axiosForBackend.post('/api/clinic/patients/sync', data);
+  return res.data;
 }

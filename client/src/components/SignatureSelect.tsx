@@ -6,7 +6,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw, X, Plus } from 'lucide-react';
-import { Image } from '@client/src/components/ui/image';
+
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
@@ -247,13 +247,20 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     const url = getSignatureByName(name, r);
 
     return (
-      <span ref={ref} className="flex-shrink-0 flex items-center justify-end w-16 h-6">
+      <span ref={ref} className="flex-shrink-0 flex items-center justify-end" style={{ width: '100px', height: '32px' }}>
         {url ? (
-          <Image
+          <img
             src={url}
             alt={`${name}签名`}
-            className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
-            style={{ backgroundColor: 'transparent' }}
+            style={{
+              maxWidth: '100%',
+              maxHeight: '32px',
+              width: 'auto',
+              height: 'auto',
+              objectFit: 'contain',
+              opacity: 0.8,
+              backgroundColor: 'transparent',
+            }}
           />
         ) : (
           <span className="text-[10px] text-slate-300">
@@ -272,7 +279,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     const url = getSignatureByName(name, role);
     if (url) {
       return (
-        <Image
+        <img
           src={url}
           alt={`${name}签名`}
           className="max-w-full max-h-full w-auto h-auto object-contain"
@@ -290,25 +297,34 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     );
   };
 
-  // 展示一组医生签名（姓名 + 签名图并排）
+  // 展示一组医生签名：打印体姓名在左，签名图在右，多医生用 / 分隔姓名，签名图并排
   const SignatureGroup = () => {
     if (!showSignature || selectedNames.length === 0) {
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
     return (
-      <div className="flex items-center gap-2 flex-wrap">
-        {selectedNames.map((name, idx) => (
-          <div key={name + idx} className="flex items-center gap-1">
-            {idx > 0 && <span className="text-slate-400 text-xs">/</span>}
-            <span className="text-sm text-slate-700 whitespace-nowrap">{name}</span>
+      <div className="flex items-center justify-between w-full gap-2" style={{ minHeight: '40px' }}>
+        {/* 左侧：打印体姓名 */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {selectedNames.map((name, idx) => (
+            <span key={name + '-n-' + idx} className="flex items-center gap-1">
+              {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
+              <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
+            </span>
+          ))}
+        </div>
+        {/* 右侧：签名图并排 */}
+        <div className="flex items-center gap-2 flex-1 justify-end flex-wrap">
+          {selectedNames.map((name, idx) => (
             <span
-              className="inline-flex items-center justify-center h-9 overflow-visible flex-shrink-0"
-              style={{ minWidth: '60px' }}
+              key={name + '-s-' + idx}
+              className="inline-flex items-center justify-center flex-shrink-0"
+              style={{ maxWidth: '120px', maxHeight: '40px', width: 'auto', height: 'auto' }}
             >
               <SignatureImg name={name} />
             </span>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     );
   };
