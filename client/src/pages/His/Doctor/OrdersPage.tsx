@@ -893,7 +893,7 @@ export default function OrdersPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 12px 0; letter-spacing: 0.2em; }
   .print-subtitle { font-size: 14px; font-weight: bold; color: #1e293b; margin: 16px 0 6px 0; padding-left: 8px; border-left: 4px solid #2b6cb0; }
-  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; line-height: 2; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
   .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: middle; }
   .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
@@ -917,20 +917,13 @@ export default function OrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${escapeHtml(patient?.patientName || '-')} &nbsp; 性别：${escapeHtml(patient?.gender || '-')} &nbsp; 年龄：${escapeHtml(patient?.age || '-')}岁</div>
-      <div>科室：${escapeHtml(patient?.currentDeptName || '-')} &nbsp; 床号：${escapeHtml(patient?.bedNo || '-')} &nbsp; 住院号：${escapeHtml(patient?.inpatientNo || '-')}</div>
+      <div>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(patient?.age || '-')}岁</div>
+      <div>科别：${escapeHtml(patient?.currentDeptName || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}</div>
     </div>
   </div>
   <h1 class="print-title">住院医嘱单</h1>
   <div class="print-patient-bar">
-    <span>姓名：${escapeHtml(patient?.patientName || '-')}</span>
-    <span>性别：${escapeHtml(patient?.gender || '-')}</span>
-    <span>年龄：${escapeHtml(patient?.age || '-')}岁</span>
-    <span>科别：${escapeHtml(patient?.currentDeptName || '-')}</span>
-    <span>病区：${escapeHtml(patient?.ward || '-')}</span>
-    <span>床号：${escapeHtml(patient?.bedNo || '-')}</span>
-    <span>住院号：${escapeHtml(patient?.inpatientNo || '-')}</span>
-    <span>诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
+    <span>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(patient?.age || '-')}岁　科别：${escapeHtml(patient?.currentDeptName || '-')}　病区：${escapeHtml(patient?.ward || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}　诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
   </div>
 
   <div class="print-subtitle">长期医嘱</div>
