@@ -70,18 +70,18 @@ export function EmrDocumentHeader({
           src={nailongEmblem}
           alt="院徽"
           className="rounded-full object-cover shrink-0"
-          style={{ width: '36px', height: '36px' }}
+          style={{ width: '44px', height: '44px' }}
         />
-        <div className="text-center">
+        <div className="text-center flex flex-col items-center">
           <div
-            className="text-xl font-bold text-slate-900 leading-tight"
-            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}
+            className="text-2xl font-bold text-slate-900 leading-tight w-[420px] text-center"
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.12em' }}
           >
             {hName}
           </div>
           <div
-            className="text-[10px] text-slate-600 tracking-[0.25em] leading-tight mt-0.5"
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+            className="text-[11px] text-slate-600 leading-tight mt-1 w-[420px] text-center"
+            style={{ fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: '0.18em' }}
           >
             {hEn}
           </div>

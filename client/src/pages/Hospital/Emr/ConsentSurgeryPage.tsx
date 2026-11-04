@@ -533,7 +533,7 @@ export default function ConsentSurgeryPage() {
         text-align: center;
         padding: 8mm 4mm 6mm;
         break-inside: avoid;
-        page-break-inside: avoid;
+        page-break-inside: auto;
         overflow: visible;
       }
       .xy-seal-img {
@@ -655,11 +655,19 @@ export default function ConsentSurgeryPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    printWindow.document.open();
     printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
+    var tryPrint = function() {
+      try { printWindow.focus(); printWindow.print(); } catch(e) {
+        setTimeout(tryPrint, 100);
+      }
     };
+    if (printWindow.document.readyState === 'complete') {
+      setTimeout(tryPrint, 100);
+    } else {
+      printWindow.onload = function() { setTimeout(tryPrint, 100); };
+    }
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -721,7 +729,7 @@ export default function ConsentSurgeryPage() {
           [data-print-content] .mb-5,
           [data-print-content] .mb-6 {
             break-inside: avoid;
-            page-break-inside: avoid;
+            page-break-inside: auto;
           }
           [data-print-content] input,
           [data-print-content] textarea {
@@ -747,7 +755,7 @@ export default function ConsentSurgeryPage() {
            .seal-area,
            [data-print-content] .seal-date-wrap {
              break-inside: avoid;
-             page-break-inside: avoid;
+             page-break-inside: auto;
              overflow: visible !important;
            }
            [data-print-content] .card,

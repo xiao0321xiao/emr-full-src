@@ -468,7 +468,7 @@ const COURSE_RECORD_STYLES = `
   }
   .cr-note-item {
     margin-bottom: 22px;
-    page-break-inside: avoid;
+    page-break-inside: auto;
     break-inside: avoid;
   }
   .cr-note-heading {
@@ -728,13 +728,17 @@ export default function CourseRecordPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => {
-        printWindow.print();
-      }, 200);
+    var tryPrint = function() {
+      try { printWindow.focus(); printWindow.print(); } catch(e) { setTimeout(tryPrint, 100); }
     };
+    if (printWindow.document.readyState === 'complete') {
+      setTimeout(tryPrint, 100);
+    } else {
+      printWindow.onload = function() { setTimeout(tryPrint, 100); };
+    }
   };
 
   // 导出图片
