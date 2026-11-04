@@ -1,6 +1,6 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
@@ -80,64 +80,18 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
 
   return (
     <div style={pageStyle}>
-      {/* 页眉 */}
-      <div style={{
-        textAlign: 'center',
-        marginBottom: 6,
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '4px',
-          marginBottom: 4,
-        }}>
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            style={{
-              width: 67,
-              height: 67,
-              borderRadius: '50%',
-              objectFit: 'cover',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{ minWidth: 340, width: '100%' }}>
-            <div style={{
-              fontSize: 22,
-              fontWeight: 'bold',
-              letterSpacing: '2px',
-              marginBottom: 4,
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              display: 'block',
-            }}>奶龙国第一人民医院</div>
-            <div style={{
-              fontSize: 11,
-              color: '#666',
-              letterSpacing: '1.5px',
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontStyle: 'italic',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingLeft: '2px',
-              width: '100%',
-              display: 'block',
-            }}>THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG</div>
-          </div>
-        </div>
-        <div style={{
-          fontSize: 20,
-          fontWeight: 'bold',
-          letterSpacing: '0.15em',
-          fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-          color: '#000',
-          marginTop: 6,
-        }}>手术记录</div>
-      </div>
+      <PrintDocumentHeader
+        title="手术记录"
+        cnFontSize={22}
+        cnLetterSpacing="2px"
+        enFontSize={11}
+        enLetterSpacing="1.5px"
+        titleFontSize={20}
+        titleLetterSpacing="0.15em"
+        showDivider={false}
+        hospitalBlockWidth={340}
+        className="no-break-inside"
+      />
 
       {/* 基本信息网格 */}
       <div style={{
@@ -275,9 +229,12 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
                   maxHeight: 36,
                   height: 36,
                   width: 'auto',
+                  maxWidth: 200,
                   objectFit: 'contain',
                   flexShrink: 0,
                   marginLeft: '20px',
+                  backgroundColor: 'transparent',
+                  backgroundImage: 'none',
                 }}
               />
             )}
@@ -294,9 +251,12 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
                   maxHeight: 36,
                   height: 36,
                   width: 'auto',
+                  maxWidth: 200,
                   objectFit: 'contain',
                   flexShrink: 0,
                   marginLeft: '20px',
+                  backgroundColor: 'transparent',
+                  backgroundImage: 'none',
                 }}
               />
             )}
@@ -313,9 +273,12 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
                   maxHeight: 36,
                   height: 36,
                   width: 'auto',
+                  maxWidth: 200,
                   objectFit: 'contain',
                   flexShrink: 0,
                   marginLeft: '20px',
+                  backgroundColor: 'transparent',
+                  backgroundImage: 'none',
                 }}
               />
             )}

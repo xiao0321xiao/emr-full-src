@@ -3,7 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -81,98 +81,21 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
-        <div style={{ position: 'relative', marginBottom: 4 }}>
-          {/* 医院名称 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
-              style={{
-                width: 67,
-                height: 67,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                flexShrink: 0,
-              }}
-            />
-            <div style={{ width: 420 }}>
-              <div
-                style={{
-                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '3px',
-                  lineHeight: 1.3,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                奶龙国第一人民医院
-              </div>
-              <div
-                style={{
-                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  fontStyle: 'italic',
-                  color: '#000',
-                  letterSpacing: '0.5px',
-                  lineHeight: 1.4,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  marginTop: 3,
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-              </div>
-            </div>
-          </div>
-          {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
-          <div
-            style={{
-              position: 'relative',
-              marginTop: 8,
-              minHeight: 51,
-            }}
-          >
-            {/* 住院证：绝对居中 */}
+        <PrintDocumentHeader
+          title="住院证"
+          cnFontSize={24}
+          enFontSize={13}
+          cnLetterSpacing="3px"
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          hospitalBlockWidth={420}
+          showDivider={true}
+          dividerWidth="3px"
+          titleMarginBottom={8}
+          rightContent={
             <div
               style={{
-                fontFamily: 'SimHei, "黑体", sans-serif',
-                fontSize: 20,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '0.15em',
-                lineHeight: 1.5,
-                textAlign: 'center',
-                position: 'absolute',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                bottom: 0,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              住院证
-            </div>
-            {/* 登记号：右侧小字号，不影响标题居中 */}
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 6,
                 fontFamily: FONT,
                 fontSize: 14,
                 fontWeight: 'normal',
@@ -183,11 +106,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             >
               登记号：{data.registrationNo || ''}
             </div>
-          </div>
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 12, marginBottom: 20 }} />
+          }
+        />
 
         {/* 内容区：逐行字段，大部分无下划线 */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT }}>

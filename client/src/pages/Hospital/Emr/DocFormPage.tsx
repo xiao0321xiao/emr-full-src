@@ -58,6 +58,7 @@ import { type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
   docTemplates,
@@ -575,6 +576,7 @@ export default function DocFormPage() {
   })();
   const printRef = useRef<HTMLDivElement>(null);
   const [showViewDialog, setShowViewDialog] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef<boolean>(true);
   const exportAbortRef = useRef<{ cancelled: boolean } | null>(null);
@@ -934,6 +936,8 @@ export default function DocFormPage() {
       record.doctorSigned || false,
       hospitalName,
       hospitalEnName,
+      stamped,
+      new URL(hospitalStampImg, window.location.href).href,
     );
 
     win.document.write(`
@@ -989,6 +993,8 @@ export default function DocFormPage() {
       record.doctorSigned || false,
       hospitalName,
       hospitalEnName,
+      stamped,
+      new URL(hospitalStampImg, window.location.href).href,
     );
     document.body.appendChild(exportContainer);
 
@@ -1053,6 +1059,8 @@ export default function DocFormPage() {
       false,
       hospitalName,
       hospitalEnName,
+      stamped,
+      new URL(hospitalStampImg, window.location.href).href,
     );
     document.body.appendChild(exportContainer);
 
@@ -1166,6 +1174,9 @@ export default function DocFormPage() {
           <Button variant="outline" size="sm" onClick={() => setShowViewDialog(true)} className="gap-1">
             <Eye size={14} />
             查看
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setStamped((prev) => !prev)} className="gap-1">
+            {stamped ? '取消盖章' : '盖章'}
           </Button>
           <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
             <Printer size={14} />
@@ -1423,6 +1434,8 @@ export default function DocFormPage() {
                       record.doctorSigned || false,
                       hospitalName,
                       hospitalEnName,
+                      stamped,
+                      new URL(hospitalStampImg, window.location.href).href,
                     )
                   : '',
               }}
@@ -2374,6 +2387,8 @@ function buildViewDocumentHtml(
   doctorSigned: boolean,
   hospitalName: string,
   hospitalEnName: string,
+  stamped = false,
+  stampUrl = '',
 ): string {
   const dateField = template.fields.find(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
@@ -2763,6 +2778,7 @@ function buildViewDocumentHtml(
       * { background: #fff !important; color: #000 !important; }
     </style>
     <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
+      ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}

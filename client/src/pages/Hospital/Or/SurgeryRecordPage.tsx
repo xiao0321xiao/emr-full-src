@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -177,6 +178,7 @@ export default function SurgeryRecordPage() {
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
   const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -492,7 +494,7 @@ export default function SurgeryRecordPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
+  .print-page { position: relative; width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
   .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
   .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
   .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
@@ -513,9 +515,10 @@ export default function SurgeryRecordPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; }
+  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; background: transparent; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
+  ${stamped ? `<img src="${new URL(hospitalStampImg, window.location.href).href}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
   <div class="print-header">
     <div class="print-emblem-row">
       <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
@@ -1426,10 +1429,14 @@ export default function SurgeryRecordPage() {
                 {/* 签名区 */}
                 <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
                   {[
-                    { label: '术者签名', name: viewItem.surgeonSign, flex: 1, isDate: false },
-                    { label: '麻醉医师签名', name: viewItem.anesthetistSign, flex: 1, isDate: false },
-                    { label: '记录日期', name: viewItem.date, flex: 2, isDate: true },
-                  ].map((item, idx) => (
+                    { label: '术者签名', name: viewItem.surgeonSign, flex: 1, isDate: false, role: 'doctor' },
+                    { label: '麻醉医师签名', name: viewItem.anesthetistSign, flex: 1, isDate: false, role: 'doctor' },
+                    { label: '记录日期', name: viewItem.date, flex: 2, isDate: true, role: 'doctor' },
+                  ].map((item, idx) => {
+                    const sigSrc = !item.isDate && item.name
+                      ? getSignatureByName(item.name, item.role as 'doctor' | 'nurse')
+                      : '';
+                    return (
                     <div key={idx} style={{ flex: item.flex, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
                         <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
@@ -1443,31 +1450,81 @@ export default function SurgeryRecordPage() {
                           paddingBottom: 2,
                           display: 'flex',
                           alignItems: 'flex-end',
+                          gap: 8,
                         }}>
                           {item.name && (
-                            <span style={{
-                              fontFamily: item.isDate ? '"SimSun", "宋体", serif' : '"KaiTi", "楷体", serif',
-                              fontSize: item.isDate ? 12 : 18,
-                              fontWeight: 'normal',
-                              color: '#000',
-                              wordBreak: 'break-all',
-                              maxWidth: '100%',
-                              padding: '0 4px',
-                              lineHeight: 1.3,
-                            }}>
-                              {item.name}
-                            </span>
+                            <>
+                              {!item.isDate && (
+                                <span style={{
+                                  fontFamily: '"SimSun", "宋体", serif',
+                                  fontSize: 13,
+                                  fontWeight: 'normal',
+                                  color: '#000',
+                                  padding: '0 0 0 4px',
+                                  lineHeight: 1.3,
+                                  flexShrink: 0,
+                                }}>
+                                  {item.name}
+                                </span>
+                              )}
+                              {sigSrc ? (
+                                <img
+                                  src={sigSrc}
+                                  alt={`${item.name}签名`}
+                                  style={{
+                                    maxHeight: 28,
+                                    maxWidth: 140,
+                                    width: 'auto',
+                                    height: 'auto',
+                                    objectFit: 'contain',
+                                    opacity: 0.85,
+                                    background: 'transparent',
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              ) : !item.isDate ? (
+                                <span style={{
+                                  fontFamily: '"KaiTi", "楷体", serif',
+                                  fontSize: 18,
+                                  fontWeight: 'normal',
+                                  color: '#000',
+                                  padding: '0 4px',
+                                  lineHeight: 1.3,
+                                }}>
+                                  {item.name}
+                                </span>
+                              ) : (
+                                <span style={{
+                                  fontFamily: '"SimSun", "宋体", serif',
+                                  fontSize: 12,
+                                  fontWeight: 'normal',
+                                  color: '#000',
+                                  wordBreak: 'break-all',
+                                  maxWidth: '100%',
+                                  padding: '0 4px',
+                                  lineHeight: 1.3,
+                                }}>
+                                  {item.name}
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             )}
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+            {viewItem?.status === 'completed' && (
+              <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
+                {stamped ? '取消盖章' : '盖章'}
+              </Button>
+            )}
             {viewItem?.status === 'completed' && (
               <Button variant="outline" onClick={handleExportImage}>
                 <ImageIcon className="w-4 h-4 mr-1" /> 导出图片

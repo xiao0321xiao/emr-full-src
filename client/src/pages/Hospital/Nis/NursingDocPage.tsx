@@ -46,6 +46,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
@@ -89,6 +90,7 @@ export default function NursingDocPage() {
   const [showEditor, setShowEditor] = useState(false);
   const [showViewer, setShowViewer] = useState(false);
   const [viewMode, setViewMode] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const [selectedType, setSelectedType] = useState('一般护理记录单');
   const [docContent, setDocContent] = useState('');
   const [selectedPatient, setSelectedPatient] = useState('');
@@ -537,7 +539,27 @@ export default function NursingDocPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-400">责任护士</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.nurse}</div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-slate-700">{viewDoc?.nurse}</span>
+                  {viewDoc?.nurse && (() => {
+                    const sigSrc = getSignatureByName(viewDoc.nurse, 'nurse');
+                    return sigSrc ? (
+                      <img
+                        src={sigSrc}
+                        alt="签名"
+                        style={{
+                          maxHeight: 28,
+                          maxWidth: 120,
+                          width: 'auto',
+                          height: 'auto',
+                          objectFit: 'contain',
+                          opacity: 0.85,
+                          background: 'transparent',
+                        }}
+                      />
+                    ) : null;
+                  })()}
+                </div>
               </div>
             </div>
             <div>
@@ -550,6 +572,9 @@ export default function NursingDocPage() {
             </div>
           </div>
           <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-slate-200">
+            <Button variant="outline" size="sm" onClick={() => setStamped((prev) => !prev)}>
+              {stamped ? '取消盖章' : '盖章'}
+            </Button>
             <Button variant="outline" size="sm" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" />
               导出图片
@@ -623,6 +648,10 @@ export default function NursingDocPage() {
       typeof window !== 'undefined'
         ? new URL(nailongEmblem, window.location.href).href
         : nailongEmblem;
+    const stampUrl =
+      typeof window !== 'undefined'
+        ? new URL(hospitalStampImg, window.location.href).href
+        : hospitalStampImg;
 
     const docType = escapeHtml(viewDoc.type || '护理记录单');
     const patient = escapeHtml(viewDoc.patient || '—');
@@ -635,8 +664,8 @@ export default function NursingDocPage() {
           .map((line: string) => `<p style="margin:0 0 8px 0;text-indent:2em;">${line || '&nbsp;'}</p>`)
           .join('')
       : '<p style="color:#94a3b8;text-indent:2em;">暂无记录内容</p>';
-
     const nurseSig = getSignatureByName(viewDoc.nurse || '', 'nurse');
+    const showNurseSig = Boolean(viewDoc.nurse && nurseSig);
 
     return `
 <!DOCTYPE html>
@@ -645,7 +674,7 @@ export default function NursingDocPage() {
 <style>
   @page { size: A4 portrait; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; width: 210mm; box-sizing: border-box; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
+  .a4-page { position: relative; width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
@@ -661,9 +690,11 @@ export default function NursingDocPage() {
   .print-info-grid .value { border-bottom: 1px solid #94a3b8; padding: 0 4px; display: inline-block; min-width: 60px; }
   .print-content { font-size: 14px; line-height: 2; color: #1a202c; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 200px; white-space: normal; }
   .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 60px; padding-top: 16px; border-top: 1px solid #e2e8f0; gap: 40px; }
-  .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 120px; }
-  .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
-  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 140px; }
+  .print-sign-line { width: 140px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
+  .print-sign-img { max-height: 36px; max-width: 160px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
+  .print-sign-name { font-size: 14px; color: #1a202c; margin-right: 8px; display: inline-block; font-family: "SimSun", "宋体", serif; }
+  .print-sign-name-row { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 200px; padding: 0 4px; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
@@ -674,6 +705,7 @@ export default function NursingDocPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
+    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
     <div class="print-header">
       <div class="print-logo-wrap">
         <img src="${emblemUrl}" class="print-logo" alt="院徽" />
@@ -707,10 +739,13 @@ export default function NursingDocPage() {
     <div class="print-sign-area">
       <div class="print-sign-item">
         <div>护士签名</div>
-        ${nurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : '<div class="print-sign-line"></div>'}
+        <div class="print-sign-name-row">
+          <span class="print-sign-name">${nurse}</span>
+          ${showNurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : ''}
+        </div>
       </div>
       <div class="print-sign-item">
-        <div>日期</div>
+        <div>日　　　　期</div>
         <div class="print-sign-line" style="font-size:12px;line-height:32px;">${time}</div>
       </div>
     </div>

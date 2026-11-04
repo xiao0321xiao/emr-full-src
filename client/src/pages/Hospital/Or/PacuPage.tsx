@@ -8,6 +8,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
@@ -114,6 +115,7 @@ export default function PacuPage() {
   const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewMode, setViewMode] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
   const [editItem, setEditItem] = useState<PacuRecord | null>(null);
@@ -262,6 +264,9 @@ export default function PacuPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
+    const stampUrl = typeof window !== 'undefined'
+      ? new URL(hospitalStampImg, window.location.href).href
+      : hospitalStampImg;
     const statusText = r.status === 'discharged' ? '已转出'
       : r.status === 'critical' ? '危重'
       : '观察中';
@@ -297,7 +302,10 @@ export default function PacuPage() {
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
   .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
 </style></head><body>
+  <div class="print-page-wrap">
+  ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:40px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
@@ -744,9 +752,16 @@ export default function PacuPage() {
           className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center p-6"
           onClick={() => setViewMode(false)}
         >
-          <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
+            <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
             <div className="text-base font-medium">PACU 复苏记录 - {viewItem?.patient || ''}</div>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); setStamped((prev) => !prev); }}
+              >
+                {stamped ? '取消盖章' : '盖章'}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"

@@ -1,7 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface BillDetailItem {
   id: string;
@@ -222,107 +222,43 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 医院名称 */}
-        <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-            }}
-          >
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
-              style={{
-                width: 67,
-                height: 67,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                flexShrink: 0,
-              }}
-            />
-            <div style={{ width: 420 }}>
+        <PrintDocumentHeader
+          title="手术费用清单"
+          cnFontSize={24}
+          enFontSize={13}
+          cnLetterSpacing="3px"
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          hospitalBlockWidth={420}
+          showDivider={true}
+          dividerWidth="3px"
+          titleMarginBottom={2}
+          subtitleContent={
+            <>
               <div
                 style={{
-                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                  fontSize: 24,
-                  fontWeight: 'bold',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 11,
                   color: '#000',
-                  letterSpacing: '3px',
-                  lineHeight: 1.3,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
+                  padding: '0 4px',
+                  marginBottom: 6,
                 }}
               >
-                奶龙国第一人民医院
+                <span>单号：{data.billNo || data.id}</span>
+                <span>
+                  状态：
+                  {data.status === 'paid' ? (
+                    <span style={{ color: '#38a169', fontWeight: 'bold' }}>已缴费</span>
+                  ) : (
+                    <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>待缴费</span>
+                  )}
+                </span>
               </div>
-              <div
-                style={{
-                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  fontStyle: 'italic',
-                  color: '#000',
-                  letterSpacing: '0.5px',
-                  lineHeight: 1.3,
-                  marginTop: 4,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 标题 + 单号 */}
-        <div className="no-break-inside">
-          <div
-            style={{
-              textAlign: 'center',
-              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-              fontSize: 20,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.15em',
-              lineHeight: 1.5,
-              marginTop: 8,
-              marginBottom: 2,
-            }}
-          >
-            手术费用清单
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 11,
-              color: '#000',
-              padding: '0 4px',
-              marginBottom: 6,
-            }}
-          >
-            <span>单号：{data.billNo || data.id}</span>
-            <span>
-              状态：
-              {data.status === 'paid' ? (
-                <span style={{ color: '#38a169', fontWeight: 'bold' }}>已缴费</span>
-              ) : (
-                <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>待缴费</span>
-              )}
-            </span>
-          </div>
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 2, marginBottom: 10 }} className="no-break-inside" />
+            </>
+          }
+        />
 
         {/* 患者信息表格 */}
         <table style={tableStyle}>

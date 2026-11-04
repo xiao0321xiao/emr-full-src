@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -35,6 +36,7 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -142,6 +144,7 @@ export default function SurgeryRequestPage() {
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
   const [viewMode, setViewMode] = useState<'dialog' | 'a4'>('dialog');
+  const [stamped, setStamped] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // 表单状态
@@ -800,6 +803,7 @@ export default function SurgeryRequestPage() {
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
     const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     return `
 <!DOCTYPE html>
@@ -810,58 +814,14 @@ export default function SurgeryRequestPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { position: relative; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2px solid #000; }
-  .header-left { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
-  .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .hospital-group { display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
-  .hospital-name {
-    font-family: "SimHei", "微软雅黑", sans-serif;
-    font-size: 22px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 2px;
-    text-align: justify;
-    text-align-last: justify;
-    width: 100%;
-    display: block;
-    line-height: 1.3;
-  }
-  .hospital-en {
-    font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
-    font-size: 11px;
-    color: #333;
-    letter-spacing: 1.5px;
-    margin-top: 6px;
-    font-style: italic;
-    font-weight: 500;
-    text-align: justify;
-    text-align-last: justify;
-    width: 100%;
-    display: block;
-    line-height: 1.3;
-    padding-left: 2px;
-  }
-  .header-right {
-    font-size: 13px;
-    color: #333;
-    text-align: right;
-    position: absolute;
-    right: 0;
-    bottom: 4px;
-    font-family: "SimSun", "宋体", serif;
-  }
-  .print-title {
-    font-size: 24px;
-    font-weight: bold;
-    text-align: center;
-    letter-spacing: 0.25em;
-    margin: 8px 0 12px 0;
-    font-family: "SimHei", "微软雅黑", sans-serif;
-  }
+  .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  ${PRINT_HEADER_CSS}
+  .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; }
+  .print-header-divider { margin-bottom: 16px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
   .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
-  .info-label { width: 90px; background: #fff; text-align: center; font-weight: bold; }
+  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 8px; }
+  .info-label::after { content: "："; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
@@ -874,19 +834,22 @@ export default function SurgeryRequestPage() {
   .footer-date { margin-top: 24px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
-    <div class="print-header">
-      <div class="header-left">
-        <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div class="hospital-group">
-          <div class="hospital-name">奶龙国第一人民医院</div>
-          <div class="hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
-        </div>
-      </div>
-      <div class="header-right">
-        <div>申请单号：${r.requestNo || ''}</div>
-      </div>
-    </div>
-    <div class="print-title">手 术 申 请 单</div>
+    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      title: '手 术 申 请 单',
+      cnFontSize: 22,
+      cnLetterSpacing: '4px',
+      enFontSize: 11,
+      enLetterSpacing: '0.5px',
+      titleFontSize: 24,
+      titleLetterSpacing: '0.25em',
+      titleMarginTop: 2,
+      titleMarginBottom: 4,
+      hospitalBlockWidth: 260,
+      cnEnGap: 0,
+      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
+    })}
 
     <table class="info-table">
       <tr>
@@ -2051,6 +2014,9 @@ export default function SurgeryRequestPage() {
             </Button>
             {selectedRecord && (
               <>
+                <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
+                  {stamped ? '取消盖章' : '盖章'}
+                </Button>
                 <Button variant="outline" onClick={handleExportTemplate}>
                   <FileText className="w-4 h-4 mr-1" /> 导出模板
                 </Button>

@@ -1,7 +1,6 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface ExamRequestData {
   id: string;
@@ -153,115 +152,54 @@ export const ExamRequestPrint = forwardRef<
         lineHeight: 1.7,
       }}
     >
-      {/* 医院名称 */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          gap: '4px',
-          marginBottom: '4px',
-        }}
-      >
-        <Image
-          src={nailongEmblem}
-          alt="院徽"
-          style={{
-            width: 67,
-            height: 67,
-            borderRadius: '50%',
-            objectFit: 'cover',
-            flexShrink: 0,
-          }}
-        />
-        <div style={{ width: 420 }}>
+      <PrintDocumentHeader
+        hospitalName={hospitalName}
+        title={requestTypeName}
+        cnFontSize={24}
+        enFontSize={13}
+        cnLetterSpacing="3px"
+        enLetterSpacing="0.5px"
+        titleFontSize={20}
+        titleLetterSpacing="0.15em"
+        hospitalBlockWidth={420}
+        showDivider={true}
+        dividerWidth="2px"
+        titleMarginBottom={16}
+        subtitleContent={
           <div
             style={{
-              fontSize: '24px',
-              fontWeight: 'bold',
-              letterSpacing: '3px',
-              lineHeight: 1.3,
-              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-              color: '#000',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              display: 'block',
-            }}
-          >
-            {hospitalName}
-          </div>
-          <div
-            style={{
-              fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '16px',
               fontSize: '13px',
-              fontWeight: 600,
-              fontStyle: 'italic',
-              color: '#000',
-              letterSpacing: '0.5px',
-              lineHeight: 1.4,
-              marginTop: 4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              display: 'block',
             }}
           >
-            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+            <div>
+              申请单号：
+              <span style={{ fontFamily: 'monospace' }}>
+                {request.requestNo || request.id.slice(0, 12)}
+              </span>
+            </div>
+            {statusLabel && (
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '2px 10px',
+                  fontSize: '12px',
+                  border: '1px solid #666',
+                  borderRadius: '4px',
+                  color: '#333',
+                  backgroundColor: '#f7fafc',
+                  fontWeight: 'normal',
+                }}
+              >
+                {statusLabel}
+              </span>
+            )}
           </div>
-        </div>
-      </div>
-
-      {/* 申请单类型 */}
-      <div
-        style={{
-          textAlign: 'center',
-          fontFamily: 'SimHei, "黑体", sans-serif',
-          fontSize: '20px',
-          fontWeight: 'bold',
-          letterSpacing: '0.15em',
-          marginBottom: '16px',
-          paddingBottom: '8px',
-          borderBottom: '2px solid #000',
-          color: '#000',
-        }}
-      >
-        {requestTypeName}
-      </div>
-
-      {/* 申请单号 + 状态 */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '16px',
-          fontSize: '13px',
-        }}
-      >
-        <div>
-          申请单号：
-          <span style={{ fontFamily: 'monospace' }}>
-            {request.requestNo || request.id.slice(0, 12)}
-          </span>
-        </div>
-        {statusLabel && (
-          <span
-            style={{
-              display: 'inline-block',
-              padding: '2px 10px',
-              fontSize: '12px',
-              border: '1px solid #666',
-              borderRadius: '4px',
-              color: '#333',
-              backgroundColor: '#f7fafc',
-              fontWeight: 'normal',
-            }}
-          >
-            {statusLabel}
-          </span>
-        )}
-      </div>
+        }
+      />
 
       {/* 患者信息表格 */}
       <table
