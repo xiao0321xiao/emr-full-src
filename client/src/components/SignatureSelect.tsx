@@ -11,6 +11,7 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName, hasRealSignature, type SignatureRole } from '@client/src/utils/signature-utils';
+import { Image } from '@client/src/components/ui/image';
 
 export interface SignaturePerson {
   id: string;
@@ -249,7 +250,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     return (
       <span ref={ref} className="flex-shrink-0 flex items-center justify-end overflow-hidden" style={{ width: '100px', height: '32px' }}>
         {url ? (
-          <img
+          <Image
             src={url}
             alt={`${name}签名`}
             className="w-full h-full"
@@ -276,7 +277,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     const url = getSignatureByName(name, role);
     if (url) {
       return (
-        <img
+        <Image
           src={url}
           alt={`${name}签名`}
           className="w-full h-full object-contain"

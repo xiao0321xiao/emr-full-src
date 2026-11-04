@@ -55,7 +55,7 @@ import HospitalCertificatePrint from '@client/src/components/HospitalCertificate
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import {
   getDiagnosisWithIcdDisplay,
   getAllRecords as getLocalClinicRecords,
@@ -108,6 +108,7 @@ import type {
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { Image } from '@client/src/components/ui/image';
 
 const PAGE_SIZE = 10;
 
@@ -2192,10 +2193,69 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div className="space-y-5 pb-4">
+              <div className={editing ? 'space-y-5 pb-4' : 'bg-white rounded-lg shadow-lg mx-auto max-w-3xl p-10 my-2'}>
+                {/* 病历表头（仅查看模式显示） */}
+                {!editing && (
+                  <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
+                    <div className="flex items-center justify-center gap-3 mb-1">
+                      <Image
+                        src={nailongEmblem}
+                        alt="医院院徽"
+                        style={{
+                          height: '56px',
+                          width: '56px',
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                      <div className="flex flex-col items-center">
+                        <div
+                          style={{
+                            fontSize: '22pt',
+                            fontWeight: 'bold',
+                            color: '#000',
+                            lineHeight: 1.2,
+                            width: '100%',
+                            maxWidth: '520px',
+                            textAlign: 'center',
+                          }}
+                        >
+                          奶龙国第一人民医院
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '10pt',
+                            color: '#000',
+                            letterSpacing: '0.18em',
+                            fontFamily: 'Georgia, serif',
+                            marginTop: '3px',
+                            lineHeight: 1.2,
+                            width: '100%',
+                            maxWidth: '520px',
+                            textAlign: 'center',
+                          }}
+                        >
+                          THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        fontSize: '16pt',
+                        fontWeight: 'bold',
+                        letterSpacing: '0.3em',
+                        color: '#000',
+                        marginTop: '6px',
+                      }}
+                    >
+                      门（急）诊病历
+                    </div>
+                  </div>
+                )}
                 {/* 基本信息 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-3 text-sm">
+                <div className={editing ? 'border-b border-slate-200 pb-4' : 'pb-2 mb-2 border-b border-gray-300'}>
+                  <h3 className={editing ? 'font-semibold text-slate-700 mb-3 text-sm' : 'font-semibold text-gray-800 mb-2 text-base hidden'}>
                     基本信息
                   </h3>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
@@ -3325,6 +3385,9 @@ export default function ClinicRecordsPage() {
                                            <Image
                                              src={getDoctorSignature(name)}
                                              alt={`${name} 签名`}
+                                             onError={(e) => {
+                                               (e.target as HTMLImageElement).style.display = 'none';
+                                             }}
                                              style={{
                                                maxHeight: '24px',
                                                maxWidth: '120px',
@@ -3333,7 +3396,6 @@ export default function ClinicRecordsPage() {
                                                objectFit: 'contain',
                                                verticalAlign: 'middle',
                                                backgroundColor: 'transparent',
-                                               transform: 'none',
                                                border: 'none',
                                                borderBottom: 'none',
                                                pointerEvents: 'none',

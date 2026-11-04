@@ -915,7 +915,8 @@ export default function DocFormPage() {
   };
 
   const handlePrint = () => {
-    if (!contextPatient && !record?.patientId) {
+    const hasPatient = !!(contextPatient || record?.patientId || record?.formData?.patientName);
+    if (!hasPatient) {
       toast.info('请先选择患者');
       return;
     }
@@ -966,13 +967,11 @@ export default function DocFormPage() {
   };
 
   const handleExportImage = () => {
-    if (!contextPatient && !record?.patientId) {
+    const hasPatient = !!(contextPatient || record?.patientId || record?.formData?.patientName);
+    if (!hasPatient) {
       toast.info('请先选择患者');
       return;
     }
-    if (!record) return;
-
-    // 构建导出用的隐藏容器（与打印/查看同源，同一套HTML渲染逻辑）
     const exportContainer = document.createElement('div');
     exportContainer.style.cssText = `
       position: fixed;
@@ -1807,7 +1806,7 @@ function renderFormSections(
                       }}
                     >
                       {sigUrl ? (
-                        <img
+                        <Image
                           src={sigUrl}
                           alt={`${name}签名`}
                           style={{
@@ -2462,7 +2461,7 @@ function buildViewDocumentHtml(
       white-space: nowrap;
       flex-shrink: 0;
       font-weight: 500;
-      color: #1a1a1a;
+      color: #000;
       line-height: 26px;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
@@ -2477,7 +2476,7 @@ function buildViewDocumentHtml(
       word-break: break-all;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #1a1a1a;
+      color: #000;
       display: inline-block;
       vertical-align: bottom;
     }
@@ -2515,6 +2514,7 @@ function buildViewDocumentHtml(
       line-height: 26px;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
+      color: #000;
     }
     .sign-grid {
       display: grid;
@@ -2534,6 +2534,7 @@ function buildViewDocumentHtml(
       flex-shrink: 0;
       line-height: 28px;
       font-family: SimSun, 'Songti SC', serif;
+      color: #000;
     }
     .sign-item-line {
       flex: 1;
@@ -2572,13 +2573,14 @@ function buildViewDocumentHtml(
       min-height: 36px;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #1a1a1a;
+      color: #000;
       width: 100%;
     }
     .sign-label {
       white-space: nowrap;
       flex-shrink: 0;
       font-weight: 500;
+      color: #000;
     }
     .sign-names {
       display: inline-flex;
@@ -2589,7 +2591,7 @@ function buildViewDocumentHtml(
     .sign-name {
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #1a1a1a;
+      color: #000;
       white-space: nowrap;
       flex-shrink: 0;
       font-weight: 500;
@@ -2607,7 +2609,7 @@ function buildViewDocumentHtml(
       height: 40px;
       overflow: hidden;
       flex-shrink: 0;
-      margin-left: 16px;
+      margin-left: 20px;
       background: transparent;
     }
     .sign-img {
@@ -2631,19 +2633,23 @@ function buildViewDocumentHtml(
       align-items: center;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #1a1a1a;
+      color: #000;
       margin-top: 2px;
+      font-weight: normal;
     }
     .sign-date-label {
       white-space: nowrap;
       flex-shrink: 0;
       letter-spacing: 0;
+      color: #000;
+      font-weight: normal;
     }
     .sign-date-val {
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #1a1a1a;
+      color: #000;
       white-space: nowrap;
+      font-weight: normal;
     }
 
   `;
@@ -2739,9 +2745,9 @@ function buildViewDocumentHtml(
         <!-- 第一行：院徽 + 中英文院名（院徽紧挨名字左侧，中英文等宽420px，整体居中） -->
         <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
           <img src="${emblemUrl}" style="width:67px;height:67px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
-          <div style="width:360px;min-width:360px;text-align:center;">
-            <div style="font-size:22px;font-weight:700;letter-spacing:2px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:2px;">${hospitalName}</div>
-            <div style="font-size:11px;margin-top:6px;font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:#000;text-align:justify;text-align-last:justify;letter-spacing:1.5px;padding-left:2px;">${hospitalEnName}</div>
+          <div style="width:420px;min-width:420px;text-align:center;">
+            <div style="font-size:24px;font-weight:700;letter-spacing:3px;line-height:30px;height:30px;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;">${hospitalName}</div>
+            <div style="font-size:13px;margin-top:8px;line-height:18px;height:18px;font-family:'Palatino Linotype',Palatino,'Apple Garamond','ITC Zapf Chancery','URW Chancery L','Brush Script MT','Lucida Calligraphy','Edwardian Script ITC',cursive;font-style:italic;font-weight:600;color:#000;text-align:justify;text-align-last:justify;letter-spacing:0.5px;">${hospitalEnName}</div>
           </div>
         </div>
         <!-- 第二行：文书标题 -->

@@ -1426,13 +1426,13 @@ export default function SurgeryRecordPage() {
                 {/* 签名区 */}
                 <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
                   {[
-                    { label: '术者签名', name: viewItem.surgeonSign },
-                    { label: '麻醉医师签名', name: viewItem.anesthetistSign },
-                    { label: '记录日期', name: viewItem.date },
+                    { label: '术者签名', name: viewItem.surgeonSign, flex: 1, isDate: false },
+                    { label: '麻醉医师签名', name: viewItem.anesthetistSign, flex: 1, isDate: false },
+                    { label: '记录日期', name: viewItem.date, flex: 1.5, isDate: true },
                   ].map((item, idx) => (
-                    <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+                    <div key={idx} style={{ flex: item.flex, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000' }}>
                           {item.label}：
                         </span>
                         <div style={{
@@ -1444,17 +1444,17 @@ export default function SurgeryRecordPage() {
                           {item.name && (
                             <span style={{
                               position: 'absolute',
-                              left: '50%',
+                              left: 0,
                               bottom: 4,
-                              transform: 'translateX(-50%)',
-                              fontFamily: '"KaiTi", "楷体", serif',
-                              fontSize: 18,
-                              fontWeight: 400,
+                              fontFamily: item.isDate ? 'SimSun, 宋体, serif' : '"KaiTi", "楷体", serif',
+                              fontSize: item.isDate ? 13 : 18,
+                              fontWeight: 'normal',
                               color: '#000',
                               whiteSpace: 'nowrap',
                               maxWidth: '100%',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
+                              padding: '0 4px',
                             }}>
                               {item.name}
                             </span>
