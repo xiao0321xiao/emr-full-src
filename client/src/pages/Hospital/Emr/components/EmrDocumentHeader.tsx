@@ -60,6 +60,8 @@ export function EmrDocumentHeader({
   const patientNo = patient?.patientNo || '＿＿＿';
   const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
   const dept = patient?.department || '＿＿＿';
+  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const wardDisplay = ward || '＿＿＿';
   const admitDate = admissionDateValue
     ? formatDateTime(admissionDateValue)
     : formatDateTime(patient?.admissionDate);
@@ -76,18 +78,18 @@ export function EmrDocumentHeader({
           src={nailongEmblem}
           alt="院徽"
           className="rounded-full object-cover shrink-0"
-          style={{ width: '56px', height: '56px' }}
+          style={{ width: '67px', height: '67px' }}
         />
-        <div className="text-center flex flex-col items-center" style={{ width: '360px', minWidth: '360px' }}>
+        <div className="text-center flex flex-col items-start" style={{ width: '360px', minWidth: '360px' }}>
           <div
-            className="font-bold text-slate-900 leading-tight"
-            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', fontSize: '22px', letterSpacing: '3px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%', paddingLeft: '2px' }}
+            className="font-bold text-slate-900 leading-tight w-full text-center"
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', fontSize: '22px', letterSpacing: '1px', color: '#000' }}
           >
             {hName}
           </div>
           <div
-            className="leading-tight mt-1.5"
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '11px', letterSpacing: '0.5px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%' }}
+            className="leading-tight mt-1.5 w-full text-center"
+            style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontSize: '11px', letterSpacing: '0.5px', fontStyle: 'italic', fontWeight: 500, color: '#000' }}
           >
             {hEn}
           </div>
@@ -107,10 +109,11 @@ export function EmrDocumentHeader({
           姓名：{patient?.name || '＿＿＿'}　
           性别：{patient?.gender || '＿＿＿'}　
           年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}　
-          科别：{dept}
+          科别：{dept}　
+          病区：{wardDisplay}　
+          床号：{bedNo}
         </span>
         <span className="whitespace-nowrap text-right">
-          床号：{bedNo}　
           {patientNoLabel}：{patientNo}　
           {extraRightInfo ? `${extraRightInfo}　` : ''}
           {admissionDateLabel}：{admitDate}
@@ -174,33 +177,42 @@ export function EmrSignatureBlock({
       <div className="relative pr-4 pb-[30mm]">
         <div className="inline-flex flex-col items-start">
           {/* 第1行：医师签名 + 名字 + 电子签名图 */}
-          <div className="flex items-center text-sm text-slate-700">
+          <div className="flex items-center text-sm text-slate-700" style={{ minHeight: '28px' }}>
             <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>
               {signLabel}：
             </span>
             {signingDoctor ? (
               <>
-                <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+                <span style={{ fontFamily: 'SimSun, 宋体, serif', marginRight: '6px' }}>
                   {signingDoctor}
                 </span>
                 {signatureImgSrc && (
                   <div
-                    className="overflow-hidden flex-shrink-0"
-                    style={{ width: '100px', height: '26px', marginLeft: '4px' }}
+                    className="overflow-hidden flex-shrink-0 flex items-center justify-center"
+                    style={{ width: '100px', height: '28px' }}
                   >
                     <Image
                       src={signatureImgSrc}
                       alt="电子签名"
                       className="w-full h-full object-contain opacity-90"
-                      style={{ backgroundColor: 'transparent' }}
+                      style={{ backgroundColor: 'transparent', display: 'block' }}
                     />
                   </div>
                 )}
               </>
             ) : editable ? (
-              <span className="text-slate-400">（未签名）</span>
+              <span
+                className="inline-block border-b border-slate-400 text-slate-400 text-center cursor-pointer hover:border-blue-400 hover:text-blue-500 transition-colors"
+                style={{ minWidth: '120px', height: '24px', lineHeight: '24px', fontFamily: 'SimSun, 宋体, serif' }}
+                onClick={() => onSelectDoctor && onSelectDoctor('')}
+              >
+                点击选择医生
+              </span>
             ) : (
-              <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>＿＿＿</span>
+              <span
+                className="inline-block border-b border-slate-300"
+                style={{ minWidth: '120px', height: '1px' }}
+              />
             )}
           </div>
           {/* 第2行：日期，宽度与第1行等宽 */}

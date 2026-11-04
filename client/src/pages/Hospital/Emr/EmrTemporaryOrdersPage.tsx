@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { formatPatientLine } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import {
@@ -309,9 +309,9 @@ export default function EmrTemporaryOrdersPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
@@ -339,12 +339,13 @@ export default function EmrTemporaryOrdersPage() {
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
-  <h1 class="print-title">临 时 医 嘱 单</h1>
+  <h1 class="print-title">临时医嘱单</h1>
   <div class="print-patient-bar">
     <span>姓名：${patient?.name || '-'}</span>
     <span>性别：${patient?.gender || '-'}</span>
     <span>年龄：${patient?.age || '-'}岁</span>
-    <span>科室：${patient?.department || '-'}</span>
+    <span>科别：${patient?.department || '-'}</span>
+    <span>病区：${deriveWardFromDept(patient?.department || '') || '-'}</span>
     <span>床号：${patient?.bedNo || '-'}</span>
     <span>诊断：${patient?.diagnosis || '-'}</span>
     <span>共 ${orders.length} 条</span>

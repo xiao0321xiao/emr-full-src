@@ -15,6 +15,8 @@ export interface Patient {
   idCard: string;
   address: string;
   department: string;
+  /** 病区 */
+  ward?: string;
   bedNo?: string;
   /** 患者类型：门诊 / 住院 / outpatient / inpatient 等 */
   patientType: string;
@@ -52,6 +54,7 @@ export const SAMPLE_PATIENTS: Patient[] = [
     idCard: '431024201001011234',
     address: '湖南省郴州市嘉禾县天平苑小区',
     department: '精神心理科',
+    ward: '一病区',
     bedNo: '016',
     patientType: '住院',
     admissionDate: '2026-10-24',
@@ -70,6 +73,7 @@ export const SAMPLE_PATIENTS: Patient[] = [
     idCard: '430102199905151234',
     address: '湖南省长沙市雨花区桂花二村',
     department: '妇科',
+    ward: '妇一病区',
     bedNo: '006',
     patientType: '住院',
     admissionDate: '2026-10-25',

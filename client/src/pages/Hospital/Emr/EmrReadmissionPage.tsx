@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -160,7 +160,7 @@ export default function EmrReadmissionPage() {
       merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
 
       const currentAdmitDate = patient.admissionDate
-        ? new Date(patient.admitDate).toISOString().slice(0, 10)
+        ? new Date(patient.admissionDate).toISOString().slice(0, 10)
         : new Date().toISOString().slice(0, 10);
       const filtered = merged.filter((item) => item.admissionDate < currentAdmitDate);
 
@@ -316,6 +316,7 @@ export default function EmrReadmissionPage() {
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
+    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
     const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
@@ -331,11 +332,11 @@ export default function EmrReadmissionPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
   .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 3px; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 3px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 1px; text-align: center; }
+  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; }
   .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
@@ -349,9 +350,9 @@ export default function EmrReadmissionPage() {
   .print-past-table td.center { text-align: center; }
   .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
   .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 24px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
+  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
+  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
   .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
@@ -369,8 +370,8 @@ export default function EmrReadmissionPage() {
     </div>
     <h1 class="print-title-main">${titleText}</h1>
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}</span>
-      <span>床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
   <div class="print-body">
