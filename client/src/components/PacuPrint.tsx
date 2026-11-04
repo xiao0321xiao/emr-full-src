@@ -195,49 +195,29 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
+    <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '16px' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
         {label}：
       </span>
-      <div
-        style={{
-          flex: 1,
-          borderBottom: '1px solid #000',
-          position: 'relative',
-          height: 50,
-          minWidth: 140,
-        }}
-      >
-        {sigSrc ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 4,
-              transform: 'translateX(-50%)',
-              width: '80%',
-              height: 40,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              src={sigSrc}
-              alt={`${name || ''}签名`}
-              style={{
-                maxWidth: '100%',
-                maxHeight: '36px',
-                height: '36px',
-                width: 'auto',
-                objectFit: 'contain',
-                backgroundColor: 'transparent',
-                display: 'block',
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
+      {sigSrc ? (
+        <Image
+          src={sigSrc}
+          alt={`${name || ''}签名`}
+          style={{
+            maxHeight: '36px',
+            height: '36px',
+            width: 'auto',
+            objectFit: 'contain',
+            backgroundColor: 'transparent',
+            display: 'block',
+            flexShrink: 0,
+          }}
+        />
+      ) : name ? (
+        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+          {name}
+        </span>
+      ) : null}
     </div>
   );
 
@@ -263,33 +243,41 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
                 objectFit: 'cover',
               }}
             />
-            <div style={{ textAlign: 'left' }}>
+            <div style={{ minWidth: 400 }}>
               <div
                 style={{
-                  fontFamily: FONT,
+                  fontFamily: 'SimHei, "黑体", sans-serif',
                   fontSize: 26,
                   fontWeight: 'bold',
                   color: '#000',
-                  letterSpacing: '0.12em',
+                  letterSpacing: '2px',
                   lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  display: 'block',
                 }}
               >
                 奶龙国第一人民医院
               </div>
               <div
                 style={{
-                  fontFamily: 'Georgia, serif',
+                  fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
                   fontSize: 11,
                   fontWeight: 'normal',
+                  fontStyle: 'italic',
                   color: '#333',
-                  letterSpacing: '0.2em',
+                  letterSpacing: '1.5px',
                   lineHeight: 1.4,
                   marginTop: 4,
-                  whiteSpace: 'nowrap',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  paddingLeft: '2px',
+                  width: '100%',
+                  display: 'block',
                 }}
               >
-                THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
+                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
               </div>
             </div>
           </div>
@@ -318,11 +306,12 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         <div
           style={{
             textAlign: 'center',
-            fontFamily: 'Georgia, serif',
+            fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
             fontSize: 12,
             fontWeight: 'normal',
+            fontStyle: 'italic',
             color: '#333',
-            letterSpacing: '0.15em',
+            letterSpacing: '1px',
             marginBottom: 6,
           }}
           className="no-break-inside"

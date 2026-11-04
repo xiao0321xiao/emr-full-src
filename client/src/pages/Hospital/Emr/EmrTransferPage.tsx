@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { formatPatientLine } from '@client/src/utils/patient-info';
+import { formatPatientLine, resolveWard } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   ArrowRightLeft,

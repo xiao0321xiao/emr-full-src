@@ -225,30 +225,40 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
           <div
             style={{
-              fontFamily: FONT,
+              fontFamily: 'SimHei, "黑体", sans-serif',
               fontSize: 24,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '0.12em',
+              letterSpacing: '2px',
               lineHeight: 1.3,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              maxWidth: 360,
+              margin: '0 auto',
+              display: 'block',
             }}
           >
             奶龙国第一人民医院
           </div>
           <div
             style={{
-              fontFamily: 'Georgia, serif',
+              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
               fontSize: 10,
               fontWeight: 'normal',
+              fontStyle: 'italic',
               color: '#333',
-              letterSpacing: '0.2em',
+              letterSpacing: '1.5px',
               lineHeight: 1.4,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              paddingLeft: '2px',
               marginTop: 3,
+              maxWidth: 360,
+              margin: '3px auto 0',
+              display: 'block',
             }}
           >
-            THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
+            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
           </div>
         </div>
 
@@ -412,72 +422,44 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         >
           {/* 左侧：签名区 */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <span
                 style={{
                   whiteSpace: 'nowrap',
                   fontFamily: FONT,
                   fontSize: FONT_SIZE,
                   color: '#000',
+                  flexShrink: 0,
                 }}
               >
                 收费员签名：
               </span>
-              <div
-                style={{
-                  flex: 1,
-                  borderBottom: '1px solid #000',
-                  position: 'relative',
-                  height: 45,
-                  minWidth: 120,
-                  maxWidth: 200,
-                }}
-              >
-                {cashierSigSrc ? (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 3,
-                      transform: 'translateX(-50%)',
-                      width: '80%',
-                      height: 36,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Image
-                      src={cashierSigSrc}
-                      alt="收费员签名"
-                      style={{
-                        maxWidth: '100%',
-                        maxHeight: '32px',
-                        height: '32px',
-                        width: 'auto',
-                        objectFit: 'contain',
-                        backgroundColor: 'transparent',
-                        display: 'block',
-                      }}
-                    />
-                  </div>
-                ) : data.cashier ? (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 3,
-                      transform: 'translateX(-50%)',
-                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                      fontSize: 22,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {data.cashier}
-                  </span>
-                ) : null}
-              </div>
+              {cashierSigSrc ? (
+                <Image
+                  src={cashierSigSrc}
+                  alt="收费员签名"
+                  style={{
+                    maxHeight: '32px',
+                    height: '32px',
+                    width: 'auto',
+                    objectFit: 'contain',
+                    backgroundColor: 'transparent',
+                    display: 'block',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : data.cashier ? (
+                <span
+                  style={{
+                    fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                    fontSize: 22,
+                    color: '#000',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {data.cashier}
+                </span>
+              ) : null}
             </div>
             <div style={{ fontSize: 11, color: '#666' }}>
               收费日期：{formatDate(data.createdAt)}

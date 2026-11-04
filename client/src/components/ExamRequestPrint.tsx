@@ -177,31 +177,40 @@ export const ExamRequestPrint = forwardRef<
               objectFit: 'cover',
             }}
           />
-          <div style={{ textAlign: 'left' }}>
+          <div style={{ minWidth: 360 }}>
             <div
               style={{
                 fontSize: '24px',
                 fontWeight: 'bold',
-                letterSpacing: '4px',
+                letterSpacing: '2px',
                 lineHeight: 1.3,
-                whiteSpace: 'nowrap',
+                fontFamily: 'SimHei, "黑体", sans-serif',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                width: '100%',
+                display: 'block',
               }}
             >
               {hospitalName}
             </div>
             <div
               style={{
-                fontFamily: 'Georgia, "Times New Roman", serif',
+                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
                 fontSize: '11px',
                 fontWeight: 'normal',
+                fontStyle: 'italic',
                 color: '#555',
-                letterSpacing: '0.2em',
+                letterSpacing: '1.5px',
                 lineHeight: 1.4,
                 marginTop: 4,
-                whiteSpace: 'nowrap',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                paddingLeft: '2px',
+                width: '100%',
+                display: 'block',
               }}
             >
-              THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
+              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
             </div>
           </div>
         </div>

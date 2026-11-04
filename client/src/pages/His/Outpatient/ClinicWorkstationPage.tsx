@@ -2282,7 +2282,7 @@ export default function ClinicWorkstationPage() {
 
     const signaturesHtml = `
       <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-bottom:50mm;' : ''}">
-        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;bottom:-42mm;width:50mm;height:50mm;z-index:1;opacity:0.85;pointer-events:none;object-fit:contain;" />` : ''}
+        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:12mm;bottom:12mm;width:50mm;height:50mm;z-index:1;opacity:0.85;pointer-events:none;object-fit:contain;" />` : ''}
         <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
           ${signedDocs.length > 0
             ? signedDocs.map((doc) => `

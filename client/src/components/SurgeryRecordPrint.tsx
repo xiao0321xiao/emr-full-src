@@ -105,21 +105,30 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               flexShrink: 0,
             }}
           />
-          <div style={{ textAlign: 'left' }}>
+          <div style={{ minWidth: 340 }}>
             <div style={{
               fontSize: 22,
               fontWeight: 'bold',
-              letterSpacing: 4,
+              letterSpacing: '2px',
               marginBottom: 4,
-              whiteSpace: 'nowrap',
+              fontFamily: 'SimHei, "黑体", sans-serif',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              display: 'block',
             }}>奶龙国第一人民医院</div>
             <div style={{
               fontSize: 11,
               color: '#666',
-              letterSpacing: '0.22em',
-              whiteSpace: 'nowrap',
-              fontFamily: 'Georgia, "Times New Roman", serif',
-            }}>THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+              letterSpacing: '1.5px',
+              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
+              fontStyle: 'italic',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              paddingLeft: '2px',
+              width: '100%',
+              display: 'block',
+            }}>THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG</div>
           </div>
         </div>
         <div style={{
@@ -133,9 +142,11 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         <div style={{
           fontSize: 11,
           color: '#666',
-          letterSpacing: 3,
+          letterSpacing: '1.5px',
           marginTop: 2,
-          fontFamily: 'Georgia, "Times New Roman", serif',
+          fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
+          fontStyle: 'italic',
+          textAlign: 'center',
         }}>SURGICAL RECORD</div>
       </div>
 
@@ -236,93 +247,60 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         gap: 20,
       }}>
         <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>主刀医生签名：</span>
-            <span style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              display: 'inline-block',
-              minHeight: 36,
-              position: 'relative',
-            }}>
-              {surgeonSigSrc && (
-                <Image
-                  src={surgeonSigSrc}
-                  alt="主刀医生签名"
-                  style={{
-                    position: 'absolute',
-                    bottom: 2,
-                    left: 0,
-                    maxWidth: '100%',
-                    maxHeight: 36,
-                    width: 'auto',
-                    height: 'auto',
-                    objectFit: 'contain',
-                    opacity: 0.85,
-                  }}
-                />
-              )}
-            </span>
+            {surgeonSigSrc && (
+              <Image
+                src={surgeonSigSrc}
+                alt="主刀医生签名"
+                style={{
+                  maxHeight: 36,
+                  height: 36,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  opacity: 0.85,
+                  flexShrink: 0,
+                }}
+              />
+            )}
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>麻醉医师签名：</span>
-            <span style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              display: 'inline-block',
-              minHeight: 36,
-              position: 'relative',
-            }}>
-              {anesthetistSigSrc && (
-                <Image
-                  src={anesthetistSigSrc}
-                  alt="麻醉医师签名"
-                  style={{
-                    position: 'absolute',
-                    bottom: 2,
-                    left: 0,
-                    maxWidth: '100%',
-                    maxHeight: 36,
-                    width: 'auto',
-                    height: 'auto',
-                    objectFit: 'contain',
-                    opacity: 0.85,
-                  }}
-                />
-              )}
-            </span>
+            {anesthetistSigSrc && (
+              <Image
+                src={anesthetistSigSrc}
+                alt="麻醉医师签名"
+                style={{
+                  maxHeight: 36,
+                  height: 36,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  opacity: 0.85,
+                  flexShrink: 0,
+                }}
+              />
+            )}
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>巡回护士签名：</span>
-            <span style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              display: 'inline-block',
-              minHeight: 36,
-              position: 'relative',
-            }}>
-              {nurseSigSrc && (
-                <Image
-                  src={nurseSigSrc}
-                  alt="巡回护士签名"
-                  style={{
-                    position: 'absolute',
-                    bottom: 2,
-                    left: 0,
-                    maxWidth: '100%',
-                    maxHeight: 36,
-                    width: 'auto',
-                    height: 'auto',
-                    objectFit: 'contain',
-                    opacity: 0.85,
-                  }}
-                />
-              )}
-            </span>
+            {nurseSigSrc && (
+              <Image
+                src={nurseSigSrc}
+                alt="巡回护士签名"
+                style={{
+                  maxHeight: 36,
+                  height: 36,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  opacity: 0.85,
+                  flexShrink: 0,
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

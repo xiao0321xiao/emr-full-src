@@ -1319,7 +1319,7 @@ export default function SurgeryRecordPage() {
                       <div style={{ fontSize: 22, fontWeight: 'bold', letterSpacing: '2px', lineHeight: 1.3, textAlign: 'justify', textAlignLast: 'justify', width: '100%', display: 'block' }}>
                         奶龙国第一人民医院中心院区
                       </div>
-                      <div style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontSize: 11, color: '#333', letterSpacing: '0.5px', marginTop: 6, fontStyle: 'italic', fontWeight: 500, textAlign: 'center', width: '100%', display: 'block', lineHeight: 1.3 }}>
+                      <div style={{ fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif", fontSize: 11, color: '#333', letterSpacing: '1.5px', marginTop: 6, fontStyle: 'italic', fontWeight: 500, textAlign: 'justify', textAlignLast: 'justify', paddingLeft: '2px', width: '100%', display: 'block', lineHeight: 1.3 }}>
                         THE FIRST PEOPLE'S HOSPITAL OF NAILONG
                       </div>
                     </div>
@@ -1449,8 +1449,12 @@ export default function SurgeryRecordPage() {
                               transform: 'translateX(-50%)',
                               fontFamily: '"KaiTi", "楷体", serif',
                               fontSize: 18,
+                              fontWeight: 400,
                               color: '#000',
                               whiteSpace: 'nowrap',
+                              maxWidth: '100%',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
                             }}>
                               {item.name}
                             </span>

@@ -170,6 +170,9 @@ function SignatureItem({
     <div className="progress-signature-item">
       <div className="progress-signature-label">{label}：</div>
       <div className="progress-signature-line-box">
+        <span className="progress-sig-printed-name">
+          {doctorName || '—'}
+        </span>
         {sigUrl ? (
           <div className="sig-image-wrap">
             <Image
@@ -305,22 +308,22 @@ export function ProgressRecordA4({
         <div className="progress-record-title">病程记录</div>
         {/* 患者信息 */}
         <div className="progress-header-patient">
-          <div className="info-line">
-            <span className="info-label">姓名：</span>
-            <span className="info-value">{patient.name || '—'}</span>
-            <span className="info-label" style={{ marginLeft: '2em' }}>性别：</span>
-            <span className="info-value">{patient.gender || '—'}</span>
-            <span className="info-label" style={{ marginLeft: '2em' }}>年龄：</span>
-            <span className="info-value">{patient.age || '—'}</span>
-          </div>
-          <div className="info-line">
-            <span className="info-label">病区：</span>
-            <span className="info-value">{patient.ward || patient.department || '—'}</span>
-            <span className="info-label" style={{ marginLeft: '2em' }}>床号：</span>
-            <span className="info-value">{patient.bedNo || '—'}</span>
-            <span className="info-label" style={{ marginLeft: '2em' }}>住院号：</span>
-            <span className="info-value">{patient.inpatientNo || '—'}</span>
-          </div>
+          {[
+            { label: '姓名', value: patient.name },
+            { label: '性别', value: patient.gender },
+            { label: '年龄', value: patient.age },
+            { label: '科别', value: patient.department },
+            { label: '病区', value: patient.ward },
+            { label: '床号', value: patient.bedNo },
+            { label: '住院号', value: patient.inpatientNo },
+            { label: '入院日期', value: patient.admissionDate },
+          ].map((field, idx, arr) => (
+            <span key={field.label} className="info-field">
+              <span className="info-label">{field.label}：</span>
+              <span className="info-value">{field.value || '—'}</span>
+              {idx < arr.length - 1 && <span className="info-field-sep">　</span>}
+            </span>
+          ))}
         </div>
       </div>
 
