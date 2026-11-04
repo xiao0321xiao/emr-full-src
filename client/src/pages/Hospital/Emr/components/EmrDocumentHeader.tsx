@@ -71,23 +71,23 @@ export function EmrDocumentHeader({
       {showPageNo && (
         <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
       )}
-      <div className="flex items-center justify-center gap-0 mb-1">
+      <div className="flex items-center justify-center gap-1 mb-1">
         <Image
           src={nailongEmblem}
           alt="院徽"
           className="rounded-full object-cover shrink-0"
-          style={{ width: '64px', height: '64px' }}
+          style={{ width: '84px', height: '84px' }}
         />
-        <div className="text-center flex flex-col items-center">
+        <div className="text-center flex flex-col items-center" style={{ width: '420px', minWidth: '420px' }}>
           <div
-            className="text-3xl font-bold text-slate-900 leading-tight text-center"
-            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.48em' }}
+            className="font-bold text-slate-900 leading-tight"
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', fontSize: '22px', letterSpacing: '8px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%', paddingLeft: '4px' }}
           >
             {hName}
           </div>
           <div
-            className="text-[11px] text-slate-600 leading-tight mt-1 text-center"
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: '0.18em' }}
+            className="leading-tight mt-1.5"
+            style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '11px', letterSpacing: '0.5px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%' }}
           >
             {hEn}
           </div>
@@ -208,7 +208,7 @@ export function EmrSignatureBlock({
             className="w-full flex justify-between text-sm text-slate-700 mt-1"
             style={{ fontFamily: 'SimSun, 宋体, serif' }}
           >
-            <span>日　　期</span>
+            <span>日　　期：</span>
             <span>{dateTimeStr}</span>
           </div>
         </div>
