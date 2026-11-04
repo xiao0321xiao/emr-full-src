@@ -422,7 +422,7 @@ function HospitalHeader({
           src={nailongEmblem}
           alt="医院院徽"
           className="rounded-full object-cover flex-shrink-0"
-          style={{ height: '56px', width: '56px' }}
+          style={{ height: '67px', width: '67px' }}
         />
         <div
           ref={cnRef}
@@ -436,7 +436,7 @@ function HospitalHeader({
             style={{
               fontSize: '22px',
               fontWeight: 700,
-              letterSpacing: '3px',
+              letterSpacing: '2px',
               lineHeight: 1.2,
               fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
               color: '#000',
@@ -452,7 +452,8 @@ function HospitalHeader({
             style={{
               fontSize: '11px',
               marginTop: '6px',
-              fontFamily: 'Georgia, "Times New Roman", serif',
+              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
+              fontStyle: 'italic',
               color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
@@ -2754,10 +2755,10 @@ function buildViewDocumentHtml(
       <div style="position:relative;margin-bottom:8px;">
         <!-- 第一行：院徽 + 中英文院名（院徽紧挨名字左侧，中英文等宽420px，整体居中） -->
         <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
-          <img src="${emblemUrl}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
+          <img src="${emblemUrl}" style="width:67px;height:67px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
           <div style="width:360px;min-width:360px;text-align:center;">
-            <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:2px;">${hospitalName}</div>
-            <div style="font-size:11px;margin-top:6px;font-family:Georgia,'Times New Roman',serif;color:#000;text-align:justify;text-align-last:justify;letter-spacing:0.5px;">${hospitalEnName}</div>
+            <div style="font-size:22px;font-weight:700;letter-spacing:2px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:2px;">${hospitalName}</div>
+            <div style="font-size:11px;margin-top:6px;font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:#000;text-align:center;letter-spacing:0.5px;">${hospitalEnName}</div>
           </div>
         </div>
         <!-- 第二行：文书标题 -->
