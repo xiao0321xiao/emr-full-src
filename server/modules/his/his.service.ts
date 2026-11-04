@@ -1466,6 +1466,8 @@ export class HisService implements OnModuleInit {
       conditions.push(or(
         ilike(hisInpatients.patientName, kw),
         ilike(hisInpatients.inpatientNo, kw),
+        ilike(hisInpatients.phone, kw),
+        ilike(hisInpatients.idCard, kw),
       ));
     }
     if (params.deptId) conditions.push(eq(hisInpatients.currentDeptId, params.deptId));
@@ -4700,6 +4702,7 @@ export class HisService implements OnModuleInit {
           ilike(hisPatients.name, `%${keyword}%`),
           ilike(hisPatients.phone, `%${keyword}%`),
           ilike(hisPatients.patientNo, `%${keyword}%`),
+          ilike(hisPatients.idCard, `%${keyword}%`),
         )
       : undefined;
 
@@ -6215,27 +6218,25 @@ export class HisService implements OnModuleInit {
   private async seedPatients(): Promise<void> {
     try {
       const SEED_MARKER_KEY = 'seed_patients_v1';
-      const [marker] = await this.db
-        .select({ settingValue: appSettings.settingValue })
-        .from(appSettings)
-        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
-        .limit(1);
-      if (marker) {
-        return;
-      }
 
       const seedPatientNos = ['MZ20261025018', 'MZ202610242199', 'MZ202610252200'];
-      const [existingSample] = await this.db
-        .select({ id: hisPatients.id })
+      const [{ existingCount }] = await this.db
+        .select({ existingCount: count() })
         .from(hisPatients)
-        .where(inArray(hisPatients.patientNo, seedPatientNos))
-        .limit(1);
-      if (existingSample) {
-        await this.db.insert(appSettings).values({
-          settingKey: SEED_MARKER_KEY,
-          settingValue: 'done',
-        }).catch(() => undefined);
-        this.logger.log('HIS 患者种子数据已存在，写入标记后跳过');
+        .where(inArray(hisPatients.patientNo, seedPatientNos));
+
+      if (Number(existingCount) >= seedPatientNos.length) {
+        const [marker] = await this.db
+          .select({ settingValue: appSettings.settingValue })
+          .from(appSettings)
+          .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+          .limit(1);
+        if (!marker) {
+          await this.db.insert(appSettings).values({
+            settingKey: SEED_MARKER_KEY,
+            settingValue: 'done',
+          }).catch(() => undefined);
+        }
         return;
       }
 
@@ -6315,27 +6316,25 @@ export class HisService implements OnModuleInit {
   private async seedInpatients(): Promise<void> {
     try {
       const SEED_MARKER_KEY = 'seed_inpatients_v1';
-      const [marker] = await this.db
-        .select({ settingValue: appSettings.settingValue })
-        .from(appSettings)
-        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
-        .limit(1);
-      if (marker) {
-        return;
-      }
 
       const seedInpatientNos = ['ZY0978545449'];
-      const [existingSample] = await this.db
-        .select({ id: hisInpatients.id })
+      const [{ existingCount }] = await this.db
+        .select({ existingCount: count() })
         .from(hisInpatients)
-        .where(inArray(hisInpatients.inpatientNo, seedInpatientNos))
-        .limit(1);
-      if (existingSample) {
-        await this.db.insert(appSettings).values({
-          settingKey: SEED_MARKER_KEY,
-          settingValue: 'done',
-        }).catch(() => undefined);
-        this.logger.log('HIS 住院患者种子数据已存在，写入标记后跳过');
+        .where(inArray(hisInpatients.inpatientNo, seedInpatientNos));
+
+      if (Number(existingCount) >= seedInpatientNos.length) {
+        const [marker] = await this.db
+          .select({ settingValue: appSettings.settingValue })
+          .from(appSettings)
+          .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+          .limit(1);
+        if (!marker) {
+          await this.db.insert(appSettings).values({
+            settingKey: SEED_MARKER_KEY,
+            settingValue: 'done',
+          }).catch(() => undefined);
+        }
         return;
       }
 

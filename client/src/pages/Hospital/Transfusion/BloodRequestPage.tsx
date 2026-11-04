@@ -366,7 +366,7 @@ export default function BloodRequestPage() {
       department: record.department || '',
       ward: record.ward || '',
       bedNo: record.bedNo || '',
-      inpatientNo: (record as Record<string, unknown>).inpatientNo as string || '',
+      inpatientNo: record.inpatientNo || '',
       bloodType: record.bloodType || 'A',
       rhType: record.rhType || 'RhD阳性',
       bloodComponent: record.bloodComponent || 'rbc',
