@@ -804,17 +804,29 @@ export default function PreopVisitPage() {
     vertical-align: bottom;
   }
   .signature-img {
-    position: absolute;
-    left: 50%;
-    bottom: 2px;
-    transform: translateX(-50%);
-    max-width: 180px;
-    max-height: 40px;
+    display: inline-block;
+    max-width: 120px;
+    max-height: 36px;
     width: auto;
     height: auto;
     object-fit: contain;
     background: transparent;
-    display: block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .signature-name {
+    display: inline-block;
+    font-family: "KaiTi", "楷体", serif;
+    font-size: 16px;
+    color: #000;
+    vertical-align: middle;
+  }
+  .signature-line-inner {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    white-space: nowrap;
   }
   .signature-date { margin-top: 6px; font-size: 12px; text-align: right; }
   /* 页码 */
@@ -1006,7 +1018,10 @@ export default function PreopVisitPage() {
         <div class="signature-row">
           <span class="signature-label">访视医师签名：</span>
           <div class="signature-line-box">
-            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
+            <span class="signature-line-inner">
+              ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
+              ${data.anesthetist ? `<span class="signature-name">${data.anesthetist}</span>` : ''}
+            </span>
           </div>
         </div>
         <div class="signature-date">日　　　　期：${data.date || ''}</div>

@@ -450,7 +450,9 @@ export default function AnesthesiaPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  .signature-img { display: inline-block; max-width: 180px; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
+  .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 16px; color: #000; vertical-align: middle; }
+  .signature-line-inner { position: absolute; bottom: 2px; left: 8px; white-space: nowrap; }
   .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
 </style></head><body>
   <div class="print-page-wrap">
@@ -529,7 +531,10 @@ export default function AnesthesiaPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
-          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
+          <span class="signature-line-inner">
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
+            ${patient.anesthetist ? `<span class="signature-name">${patient.anesthetist}</span>` : ''}
+          </span>
         </span>
       </div>
       <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">

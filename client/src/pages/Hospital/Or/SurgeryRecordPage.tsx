@@ -515,7 +515,9 @@ export default function SurgeryRecordPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; background: transparent; }
+  .signature-img { display: inline-block; max-width: 180px; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
+  .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 16px; color: #000; vertical-align: middle; }
+  .signature-line-inner { position: absolute; bottom: 2px; left: 0; white-space: nowrap; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
   ${stamped ? `<img src="${new URL(hospitalStampImg, window.location.href).href}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
@@ -558,7 +560,10 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">主刀医生签名：</span>
         <span class="signature-line">
-          ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : ''}
+          <span class="signature-line-inner">
+            ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : ''}
+            ${r.surgeon ? `<span class="signature-name">${r.surgeon}</span>` : ''}
+          </span>
         </span>
       </div>
     </div>
@@ -566,7 +571,10 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
-          ${anesthetistSigSrc ? `<img src="${anesthetistSigSrc}" class="signature-img" alt="麻醉医师签名" />` : ''}
+          <span class="signature-line-inner">
+            ${anesthetistSigSrc ? `<img src="${anesthetistSigSrc}" class="signature-img" alt="麻醉医师签名" />` : ''}
+            ${r.anesthetist ? `<span class="signature-name">${r.anesthetist}</span>` : ''}
+          </span>
         </span>
       </div>
     </div>
@@ -574,7 +582,10 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">巡回护士签名：</span>
         <span class="signature-line">
-          ${nurseSigSrc ? `<img src="${nurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
+          <span class="signature-line-inner">
+            ${nurseSigSrc ? `<img src="${nurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
+            ${r.scrubNurseSign ? `<span class="signature-name">${r.scrubNurseSign}</span>` : ''}
+          </span>
         </span>
       </div>
     </div>
