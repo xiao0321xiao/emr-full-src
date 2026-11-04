@@ -114,7 +114,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               whiteSpace: 'nowrap',
             }}
           >
-            NAILONG FIRST PEOPLE'S HOSPITAL
+            THE FIRST PEOPLE'S HOSPITAL OF NAILONG
           </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div

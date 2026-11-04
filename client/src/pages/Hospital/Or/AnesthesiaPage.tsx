@@ -349,7 +349,7 @@ export default function AnesthesiaPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -917,36 +917,48 @@ export default function AnesthesiaPage() {
 
       {/* 打印预览弹窗 */}
       <Dialog open={showPrintDialog} onOpenChange={setShowPrintDialog}>
-        <DialogContent className="max-w-[980px] max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-medium">麻醉记录单 - 打印预览</DialogTitle>
-          </DialogHeader>
+        <DialogContent
+          className="p-0 overflow-hidden"
+          style={{ width: '860px', maxWidth: '95vw', maxHeight: '92vh' }}
+        >
+          <div className="px-5 py-3 border-b border-blue-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white flex items-center justify-between">
+            <DialogTitle className="text-base font-medium text-white m-0">麻醉记录单 - 打印预览</DialogTitle>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-white/80 hover:text-white hover:bg-white/20"
+              onClick={() => setShowPrintDialog(false)}
+              aria-label="关闭"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
           {patient && (
             <div
-              className="flex justify-center py-6 rounded-md overflow-auto p-4"
-              style={{ backgroundColor: '#f1f5f9' }}
+              className="flex justify-center py-5 overflow-auto"
+              style={{ backgroundColor: '#e2e8f0', maxHeight: 'calc(92vh - 130px)' }}
               id="anesthesia-print-area"
             >
               <div
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
+                  width: '794px',
+                  minHeight: '1123px',
                   margin: '0 auto',
                   background: '#fff',
-                  border: '1px solid #cbd5e1',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                  border: '1px solid #2563eb',
+                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
                   boxSizing: 'border-box',
                 }}
               >
                 <iframe
                   title="麻醉记录打印预览"
                   srcDoc={buildPrintHtml()}
-                  style={{ width: '100%', height: '297mm', border: 'none', display: 'block' }}
+                  style={{ width: '100%', height: '1123px', border: 'none', display: 'block' }}
                 />
               </div>
             </div>
           )}
-          <DialogFooter className="gap-2">
+          <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowPrintDialog(false)}>关闭</Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
@@ -954,7 +966,7 @@ export default function AnesthesiaPage() {
             <Button onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1.5" /> 打印
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

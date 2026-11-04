@@ -158,7 +158,7 @@ interface ReportTask {
 const INITIAL_TASKS: ReportTask[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const MOCK_REPORT_TEMPLATES = [
   { id: 1, name: '胸部CT正常模板', category: 'CT' },

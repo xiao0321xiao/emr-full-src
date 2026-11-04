@@ -689,7 +689,7 @@ export default function NursingDocPage() {
     <h1 class="print-title">${docType}</h1>
     <div class="print-meta">
       <div>科室：—</div>
-      <div>第 1 页 / 共 1 页</div>
+      <div></div>
     </div>
     <div class="print-section">
       <div class="print-section-title">患者信息</div>

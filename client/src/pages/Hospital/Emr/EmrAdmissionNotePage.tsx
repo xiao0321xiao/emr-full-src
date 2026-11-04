@@ -281,12 +281,11 @@ export default function EmrAdmissionNotePage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
   .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 1px; text-align: center; }
-  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
   .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }

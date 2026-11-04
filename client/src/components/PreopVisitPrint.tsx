@@ -569,20 +569,6 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </div>
         </div>
 
-        {/* 页码：右下角 */}
-        <div
-          style={{
-            position: 'absolute',
-            right: '15mm',
-            bottom: '10mm',
-            fontFamily: FONT,
-            fontSize: 11,
-            color: '#000',
-          }}
-          className="no-break-inside"
-        >
-          第 1 页 / 共 1 页
-        </div>
       </div>
     </div>
   );

@@ -316,13 +316,13 @@ export default function EmrOutpatientNewPage() {
     .record-header { page-break-after: avoid; margin-bottom: 3mm; }
     .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 3px; white-space: nowrap; }
-    .hospital-name-en { font-family: Georgia, serif; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 1px; white-space: nowrap; }
+    .hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: 380px; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; line-height: 1.3; letter-spacing: 2px; white-space: normal; text-align: justify; text-align-last: justify; width: 100%; color: #000; }
+    .hospital-name-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #000; line-height: 1.3; margin-top: 6px; letter-spacing: 0.5px; font-style: italic; font-weight: 500; text-align: center; width: 100%; }
     .record-title-block { text-align: right; flex-shrink: 0; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
+    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
     .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
@@ -339,7 +339,7 @@ export default function EmrOutpatientNewPage() {
         <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
         <div class="hospital-names">
           <div class="hospital-name-cn">奶龙国第一人民医院</div>
-          <div class="hospital-name-en">The First People's Hospital of Nailongguo</div>
+          <div class="hospital-name-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
         </div>
       </div>
       <div class="record-title-block">

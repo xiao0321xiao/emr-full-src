@@ -53,17 +53,48 @@ ${bodyHtml}
 
 export function getPrintHeaderCss(): string {
   return `
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn,
-  .print-hospital-en {
-    display: inline-block;
-    width: 320px;
-    text-align: center;
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .print-hospital-cn {
+    display: block;
+    width: 100%;
+    text-align: justify;
+    text-align-last: justify;
+    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #1a365d;
+    line-height: 1.3;
+    letter-spacing: 2px;
   }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 18px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.15em; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 9px; color: #475569; letter-spacing: 0.15em; line-height: 1.3; margin-top: 2px; }
+  .print-hospital-en {
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
+    font-size: 11px;
+    color: #475569;
+    letter-spacing: 0.5px;
+    line-height: 1.3;
+    margin-top: 6px;
+    font-style: italic;
+    font-weight: 500;
+  }
+  .print-patient-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: #334155;
+    padding: 4px 0;
+    line-height: 1.6;
+    font-family: "SimSun", "宋体", serif;
+    gap: 6px;
+    border-bottom: 1.5px solid #334155;
+    overflow: hidden;
+  }
+  .print-patient-bar span { white-space: nowrap; }
   `;
 }
 

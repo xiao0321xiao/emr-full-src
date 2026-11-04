@@ -213,12 +213,11 @@ export default function EmrInpatientRecordPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
   .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 1px; text-align: center; }
-  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
   .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
@@ -379,9 +378,9 @@ export default function EmrInpatientRecordPage() {
                 />
               </div>
               {status === 'draft' && (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                <Button variant="default" onClick={() => setIsEditing(!isEditing)} style={{ backgroundColor: isEditing ? '#2b6cb0' : '#2b6cb0' }}>
                   {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                  {isEditing ? '预览' : '编辑'}
+                  {isEditing ? '预览' : '重新编辑'}
                 </Button>
               )}
               <Button variant="outline" onClick={handlePrint}>
@@ -426,7 +425,7 @@ export default function EmrInpatientRecordPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
+          <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none ${isEditing ? 'border border-slate-200' : 'border-2'}`} style={!isEditing ? { borderColor: '#2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' } : {}}>
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
@@ -535,28 +534,38 @@ export default function EmrInpatientRecordPage() {
         <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
           <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
             <div className="text-sm text-slate-600">A4 文档预览</div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => setViewMode(false)}
+                style={{ backgroundColor: '#2b6cb0' }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" />
+                重新编辑
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setViewMode(false)}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4 mr-1" />
+                关闭
+              </Button>
+            </div>
           </div>
           <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px' }}>
+            <div style={{ width: '794px', minHeight: '1123px', border: '1px solid #2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: '2px', background: '#fff' }}>
               <iframe
                 title="住院病历预览"
                 srcDoc={buildPrintHtml()}
                 style={{
                   width: '100%',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '4px',
+                  border: 'none',
                   background: '#fff',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                  display: 'block',
                 }}
               />
             </div>

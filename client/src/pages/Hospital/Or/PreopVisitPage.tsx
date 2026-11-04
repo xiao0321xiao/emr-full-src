@@ -1005,8 +1005,6 @@ export default function PreopVisitPage() {
       </div>
     </div>
 
-    <!-- 页码：右下角 -->
-    <div class="page-num">第 1 页 / 共 1 页</div>
   </div>
   <script>
     (function() {

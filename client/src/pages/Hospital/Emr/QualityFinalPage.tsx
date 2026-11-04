@@ -9,6 +9,7 @@ import {
   Eye,
   Image as ImageIcon,
   X,
+  Edit3,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -543,28 +544,38 @@ export default function QualityFinalPage() {
         <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
           <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
             <div className="text-sm text-slate-600">A4 文档预览</div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => setViewMode(false)}
+                style={{ backgroundColor: '#2b6cb0' }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" />
+                重新编辑
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setViewMode(false)}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4 mr-1" />
+                关闭
+              </Button>
+            </div>
           </div>
           <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px' }}>
+            <div style={{ width: '794px', minHeight: '1123px', border: '1px solid #2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: '2px', background: '#fff' }}>
               <iframe
                 title="终末质控预览"
                 srcDoc={buildPrintHtml()}
                 style={{
                   width: '100%',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '4px',
+                  border: 'none',
                   background: '#fff',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                  display: 'block',
                 }}
               />
             </div>

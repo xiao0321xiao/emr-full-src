@@ -248,7 +248,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               marginTop: 3,
             }}
           >
-            NAILONG FIRST PEOPLE&apos;S HOSPITAL
+            THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
           </div>
         </div>
 
@@ -569,19 +569,6 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         {/* 底部粗黑横线 */}
         <div style={{ borderBottom: '3px solid #000', marginTop: 40 }} className="no-break-inside" />
 
-        {/* 页码标记 */}
-        <div
-          style={{
-            textAlign: 'center',
-            marginTop: 10,
-            fontFamily: FONT,
-            fontSize: 11,
-            color: '#666',
-          }}
-          className="no-break-inside"
-        >
-          第 1 页 / 共 1 页
-        </div>
       </div>
     </div>
   );

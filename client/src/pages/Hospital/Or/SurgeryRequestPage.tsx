@@ -811,13 +811,52 @@ export default function SurgeryRequestPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; position: relative; display: flex; align-items: center; justify-content: center; }
-  .header-left { display: inline-flex; align-items: center; gap: 10px; }
-  .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 18px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
-  .hospital-en { font-size: 10px; color: #333; letter-spacing: 0.1em; margin-top: 2px; }
-  .header-right { font-size: 12px; color: #333; text-align: right; position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
-  .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 8px; margin: 16px 0 20px; }
+  .print-header { position: relative; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2px solid #000; }
+  .header-left { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .hospital-group { display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .hospital-name {
+    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 2px;
+    text-align: justify;
+    text-align-last: justify;
+    width: 100%;
+    display: block;
+    line-height: 1.3;
+  }
+  .hospital-en {
+    font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
+    font-size: 11px;
+    color: #333;
+    letter-spacing: 0.5px;
+    margin-top: 6px;
+    font-style: italic;
+    font-weight: 500;
+    text-align: center;
+    width: 100%;
+    display: block;
+    line-height: 1.3;
+  }
+  .header-right {
+    font-size: 13px;
+    color: #333;
+    text-align: right;
+    position: absolute;
+    right: 0;
+    bottom: 4px;
+    font-family: "SimSun", "宋体", serif;
+  }
+  .print-title {
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    letter-spacing: 0.25em;
+    margin: 8px 0 12px 0;
+    font-family: "SimHei", "微软雅黑", sans-serif;
+  }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
   .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fff; text-align: center; font-weight: bold; }
@@ -836,9 +875,9 @@ export default function SurgeryRequestPage() {
     <div class="print-header">
       <div class="header-left">
         <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div style="text-align: left;">
+        <div class="hospital-group">
           <div class="hospital-name">奶龙国第一人民医院</div>
-          <div class="hospital-en">NAILONG GUO NO.1 PEOPLE'S HOSPITAL</div>
+          <div class="hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
         </div>
       </div>
       <div class="header-right">

@@ -114,7 +114,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
-          text: 'NAILONG FIRST PEOPLE\'S HOSPITAL',
+          text: 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG',
           size: 28,
           font: 'Georgia',
           color: '333333',

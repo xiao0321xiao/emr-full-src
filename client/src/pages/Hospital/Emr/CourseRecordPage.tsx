@@ -619,7 +619,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
           <div class="cr-hv-en">${escapeHtml(hospitalEnName)}</div>
         </div>
       </div>
-      <div class="cr-page-no">第 ${pageNumber} 页</div>
       <div class="cr-doc-title">病程记录</div>
       <div class="cr-patient-bar">
         <span>${patientLineLeft}</span>
