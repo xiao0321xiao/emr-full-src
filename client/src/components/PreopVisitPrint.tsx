@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
@@ -88,27 +88,6 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   const FONT = '"SimSun", "宋体", serif';
   const FONT_SIZE = 12;
   const LINE_HEIGHT = 1.5;
-
-  const cnNameRef = useRef<HTMLDivElement>(null);
-  const enNameRef = useRef<HTMLDivElement>(null);
-  const [enScale, setEnScale] = useState(0.95);
-
-  // 英文名等宽：测量中文名宽度，按比例 scaleX 英文名
-  useEffect(() => {
-    const measure = () => {
-      const cnEl = cnNameRef.current;
-      const enEl = enNameRef.current;
-      if (!cnEl || !enEl) return;
-      const cnW = cnEl.getBoundingClientRect().width;
-      const enW = enEl.getBoundingClientRect().width;
-      if (cnW > 0 && enW > 0) {
-        setEnScale(cnW / enW);
-      }
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [data]);
 
   const outerStyle: React.CSSProperties = {
     width: '210mm',
@@ -214,34 +193,40 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           />
           <div style={{ textAlign: 'center', padding: '0 60px' }}>
             <div
-              ref={cnNameRef}
               style={{
-                fontFamily: FONT,
+                fontFamily: 'SimHei, "黑体", sans-serif',
                 fontSize: 24,
                 fontWeight: 'bold',
                 color: '#000',
-                letterSpacing: '0.15em',
+                letterSpacing: '2px',
                 lineHeight: 1.2,
-                whiteSpace: 'nowrap',
-                display: 'inline-block',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                width: '100%',
+                display: 'block',
+                maxWidth: 360,
+                margin: '0 auto',
               }}
             >
               奶龙国第一人民医院
             </div>
             <div
-              ref={enNameRef}
               style={{
-                fontFamily: '"Georgia", "Times New Roman", serif',
+                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
                 fontSize: 10,
                 fontWeight: 'normal',
+                fontStyle: 'italic',
                 color: '#000',
-                letterSpacing: '0.12em',
+                letterSpacing: '1.5px',
                 lineHeight: 1.3,
                 marginTop: 2,
-                whiteSpace: 'nowrap',
-                display: 'inline-block',
-                transform: `scaleX(${enScale})`,
-                transformOrigin: 'center top',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                paddingLeft: '2px',
+                width: '100%',
+                display: 'block',
+                maxWidth: 360,
+                margin: '0 auto',
               }}
             >
               THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
@@ -253,9 +238,9 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         <div
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '4px 16px',
+            rowGap: '6px',
+            columnGap: '0',
             fontFamily: FONT,
             fontSize: 12,
             color: '#000',
@@ -265,13 +250,37 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           }}
           className="no-break-inside"
         >
-          <span>姓名：{data.patient || DASH}</span>
-          <span>性别：{data.gender || DASH}</span>
-          <span>年龄：{data.age || DASH}岁</span>
-          <span>科室：{data.dept || DASH}</span>
-          <span>病区：{DASH}</span>
-          <span>床号：{data.bedNo || DASH}</span>
-          <span>住院号：{data.patientNo || DASH}</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            姓名：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center' }}>{data.patient || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            性别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.gender || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            年龄：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.age || DASH}岁</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            科别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 50, display: 'inline-block', textAlign: 'center' }}>{data.dept || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            病区：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center' }}>{DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            床号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.bedNo || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            住院号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 60, display: 'inline-block', textAlign: 'center' }}>{data.patientNo || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
+            入院日期：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 80, display: 'inline-block', textAlign: 'center' }}>{data.date || DASH}</span>
+          </span>
         </div>
 
         {/* 标题 */}
@@ -522,46 +531,23 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           className="no-break-inside"
         >
           <div style={{ minWidth: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '16px' }}>
               <span>访视医师签名：</span>
-              <div
-                style={{
-                  width: 140,
-                  height: 40,
-                  borderBottom: '1px solid #000',
-                  position: 'relative',
-                }}
-              >
-                {visitorSigSrc ? (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      bottom: 2,
-                      transform: 'translateX(-50%)',
-                      width: 120,
-                      height: 36,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Image
-                      src={visitorSigSrc}
-                      alt="访视医师签名"
-                      style={{
-                        maxWidth: '100%',
-                        maxHeight: 36,
-                        height: 36,
-                        width: 'auto',
-                        objectFit: 'contain',
-                        backgroundColor: 'transparent',
-                        display: 'block',
-                      }}
-                    />
-                  </div>
-                ) : null}
-              </div>
+              {visitorSigSrc ? (
+                <Image
+                  src={visitorSigSrc}
+                  alt="访视医师签名"
+                  style={{
+                    maxHeight: 36,
+                    height: 36,
+                    width: 'auto',
+                    objectFit: 'contain',
+                    backgroundColor: 'transparent',
+                    display: 'block',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : null}
             </div>
             <div style={{ textAlign: 'right', marginTop: 6, fontSize: 12 }}>
               日期：{formatDate(data.date)}

@@ -390,14 +390,13 @@ export function OutpatientRecordA4({
             <div key={idx} className="signature-item">
               <span className="sig-label">医师签名：</span>
               <div className="sig-line-box">
-                {doc.signatureUrl ? (
+                <span className="sig-name">{doc.name || '—'}</span>
+                {doc.signatureUrl && (
                   <Image
                     src={doc.signatureUrl}
                     alt={`${doc.name} 签名`}
                     className="sig-image"
                   />
-                ) : (
-                  <span className="sig-name">{doc.name}</span>
                 )}
               </div>
             </div>
@@ -405,7 +404,9 @@ export function OutpatientRecordA4({
           {signature.doctors.length === 0 && (
             <div className="signature-item">
               <span className="sig-label">医师签名：</span>
-              <div className="sig-line-box" />
+              <div className="sig-line-box">
+                <span className="sig-name">—</span>
+              </div>
             </div>
           )}
         </div>

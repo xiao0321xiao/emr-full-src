@@ -197,12 +197,12 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 多医生签名展示组：姓名 + 签名图 并排
   const MultiSigDisplay = () => {
     if (!showSignature || selectedNames.length === 0) {
-      return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
+      return <span className="text-slate-400 text-sm">—</span>;
     }
     return (
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-4 flex-wrap">
         {selectedNames.map((name, idx) => (
-          <div key={name + idx} className="flex items-center gap-1">
+          <div key={name + idx} className="flex items-center gap-4">
             {idx > 0 && <span className="text-slate-400 text-xs">/</span>}
             <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
               {name}
@@ -219,16 +219,16 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     );
   };
 
-  // 展示态：标签 + 下划线占位 + 签名内容
+  // 展示态：标签 + 签名内容（无下划线）
   const signatureDisplay = (
     <span
-      className={`text-sm text-slate-700 inline-flex items-center gap-2 ${
+      className={`text-sm text-slate-700 inline-flex items-center gap-4 ${
         editable ? 'cursor-pointer hover:text-blue-600' : ''
       } ${className}`}
     >
        {label}：
-        <span
-          className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+         <span
+          className="inline-flex items-center justify-center w-auto overflow-visible"
           style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
         >
           {multiple ? (
@@ -236,7 +236,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
           ) : showSignature ? (
            <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
          ) : (
-           <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+           <span className="text-slate-400 text-sm">—</span>
          )}
        </span>
      </span>
@@ -250,12 +250,15 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 登录绑定模式（按钮形态）：只能签当前用户，直接签名/撤销，不弹选择框
   if (buttonMode && isLoginBound) {
     return (
-      <div className={`inline-flex items-center gap-2 ${className}`}>
+      <div className={`inline-flex items-center gap-4 ${className}`}>
         {showSignature ? (
           <>
+            <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
+              {displayName}
+            </span>
             <span
-              className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-hidden"
-              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: sigMinWidth }}
+              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
             >
               <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
             </span>
@@ -292,12 +295,15 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
           {showSignature ? (
             <button
               type="button"
-              className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
+              className="inline-flex items-center gap-4 text-sm text-slate-700 hover:text-blue-600"
               aria-label={`更换签名医生，当前为${displayName}`}
             >
+            {!multiple && (
+              <span className="whitespace-nowrap flex-shrink-0">{displayName}</span>
+            )}
             <span
-              className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-hidden"
-              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: sigMinWidth }}
+              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
             >
               {multiple ? (
                 <MultiSigDisplay />
@@ -446,18 +452,19 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   if (isLoginBound) {
     return (
       <span
-        className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
+        className={`text-sm text-slate-700 inline-flex items-center gap-4 ${className}`}
       >
          {label}：
+         <span className="whitespace-nowrap flex-shrink-0">{displayName || '—'}</span>
          <span
-           className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+           className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
            style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
          >
           {showSignature ? (
             <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
           ) : (
-            <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
-          )}
+            <span className="text-slate-400 text-sm">—</span>
+           )}
          </span>
         {showSignature ? (
          <button

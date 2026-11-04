@@ -85,13 +85,14 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 医院名称 */}
           <div
             style={{
-              fontFamily: FONT,
+              fontFamily: 'SimHei, "黑体", sans-serif',
               fontSize: 36,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '0.1em',
+              letterSpacing: '2px',
               lineHeight: 1.3,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
               paddingRight: 120,
               paddingLeft: 120,
             }}
@@ -101,20 +102,21 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 医院英文副标题 */}
           <div
             style={{
-              fontFamily: 'Georgia, serif',
+              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
               fontSize: 14,
               fontWeight: 'normal',
+              fontStyle: 'italic',
               color: '#333',
-              letterSpacing: '0.18em',
+              letterSpacing: '1.5px',
               lineHeight: 1.4,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
               paddingRight: 120,
-              paddingLeft: 120,
+              paddingLeft: '122px',
               marginTop: 4,
-              whiteSpace: 'nowrap',
             }}
           >
-            THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
           </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
@@ -275,8 +277,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'flex-end',
-                  width: 380,
+                  alignItems: 'center',
+                  gap: '16px',
                   position: 'relative',
                   zIndex: 1,
                 }}
@@ -289,66 +291,38 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     flexShrink: 0,
                     whiteSpace: 'nowrap',
                     lineHeight: LINE_HEIGHT,
-                    marginRight: 8,
                   }}
                 >
                   医生签字：
                 </span>
-                <div
-                  style={{
-                    flex: 1,
-                    borderBottom: '1px solid #000',
-                    position: 'relative',
-                    height: 44,
-                  }}
-                >
-                  {data.doctorSignature ? (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        right: 0,
-                        bottom: 2,
-                        height: 40,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'visible',
-                        zIndex: 1,
-                      }}
-                    >
-                      <Image
-                        src={data.doctorSignature}
-                        alt="医生签名"
-                        style={{
-                          maxWidth: '100%',
-                          maxHeight: '30px',
-                          height: '30px',
-                          width: 'auto',
-                          objectFit: 'contain',
-                          backgroundColor: 'transparent',
-                          display: 'block',
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: '50%',
-                        bottom: 2,
-                        transform: 'translateX(-50%)',
-                        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                        fontSize: 26,
-                        color: '#000',
-                        whiteSpace: 'nowrap',
-                        zIndex: 1,
-                      }}
-                    >
-                      {data.prescribingDoctorName || ''}
-                    </span>
-                  )}
-                </div>
+                {data.doctorSignature ? (
+                  <Image
+                    src={data.doctorSignature}
+                    alt="医生签名"
+                    style={{
+                      maxHeight: '30px',
+                      height: '30px',
+                      width: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                      flexShrink: 0,
+                      zIndex: 1,
+                    }}
+                  />
+                ) : (
+                  <span
+                    style={{
+                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                      fontSize: 26,
+                      color: '#000',
+                      whiteSpace: 'nowrap',
+                      zIndex: 1,
+                    }}
+                  >
+                    {data.prescribingDoctorName || ''}
+                  </span>
+                )}
               </div>
             </div>
 

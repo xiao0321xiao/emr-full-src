@@ -149,30 +149,40 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
           <div
             style={{
-              fontFamily: FONT,
+              fontFamily: 'SimHei, "黑体", sans-serif',
               fontSize: 26,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '0.12em',
+              letterSpacing: '2px',
               lineHeight: 1.3,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              maxWidth: 380,
+              margin: '0 auto',
+              display: 'block',
             }}
           >
             奶龙国第一人民医院
           </div>
           <div
             style={{
-              fontFamily: 'Georgia, serif',
+              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
               fontSize: 10,
               fontWeight: 'normal',
+              fontStyle: 'italic',
               color: '#333',
-              letterSpacing: '0.2em',
+              letterSpacing: '1.5px',
               lineHeight: 1.4,
-              textAlign: 'center',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              paddingLeft: '2px',
               marginTop: 3,
+              maxWidth: 380,
+              margin: '3px auto 0',
+              display: 'block',
             }}
           >
-            THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
+            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
           </div>
         </div>
 
@@ -314,17 +324,15 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
           <div style={{ flex: 1, textAlign: 'center' }}>
             <div
               style={{
-                borderBottom: '1px solid #000',
                 height: 44,
-                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16px',
               }}
             >
               <span
                 style={{
-                  position: 'absolute',
-                  left: '50%',
-                  bottom: 4,
-                  transform: 'translateX(-50%)',
                   fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
                   fontSize: 24,
                   color: '#000',

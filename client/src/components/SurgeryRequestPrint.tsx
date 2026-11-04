@@ -194,64 +194,36 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     sigSrc?: string;
     showNameText?: boolean;
   }> = ({ label, name, sigSrc, showNameText = false }) => (
-    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
+    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: '16px' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
         {label}：
       </span>
-      <div
-        style={{
-          flex: 1,
-          borderBottom: '1px solid #000',
-          position: 'relative',
-          height: 44,
-          minWidth: 140,
-        }}
-      >
-        {sigSrc && name ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 4,
-              transform: 'translateX(-50%)',
-              width: 120,
-              height: 36,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-          <Image
-            src={sigSrc}
-            alt={`${name || ''}签名`}
-            style={{
-              maxWidth: '100%',
-              maxHeight: 36,
-              height: 36,
-              width: 'auto',
-              objectFit: 'contain',
-              backgroundColor: 'transparent',
-              display: 'block',
-            }}
-          />
-          </div>
-        ) : name && showNameText ? (
-          <span
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 4,
-              transform: 'translateX(-50%)',
-              fontFamily: '"KaiTi", "楷体", serif',
-              fontSize: 22,
-              color: '#000',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {name}
-          </span>
-        ) : null}
-      </div>
+      {sigSrc && name ? (
+        <Image
+          src={sigSrc}
+          alt={`${name || ''}签名`}
+          style={{
+            maxHeight: 36,
+            height: 36,
+            width: 'auto',
+            objectFit: 'contain',
+            backgroundColor: 'transparent',
+            display: 'block',
+            flexShrink: 0,
+          }}
+        />
+      ) : name && showNameText ? (
+        <span
+          style={{
+            fontFamily: '"KaiTi", "楷体", serif',
+            fontSize: 22,
+            color: '#000',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {name}
+        </span>
+      ) : null}
     </div>
   );
 
@@ -282,7 +254,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 420 }}>
               <div
                 style={{
-                  fontFamily: FONT,
+                  fontFamily: 'SimHei, "黑体", sans-serif',
                   fontSize: 22,
                   fontWeight: 'bold',
                   color: '#000',
@@ -298,20 +270,22 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               </div>
               <div
                 style={{
-                  fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif',
+                  fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
                   fontSize: 11,
                   fontWeight: 500,
                   color: '#333',
-                  letterSpacing: '0.5px',
+                  letterSpacing: '1.5px',
                   lineHeight: 1.3,
                   marginTop: 6,
                   fontStyle: 'italic',
-                  textAlign: 'center',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  paddingLeft: '2px',
                   width: '100%',
                   display: 'block',
                 }}
               >
-                THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
               </div>
             </div>
           </div>

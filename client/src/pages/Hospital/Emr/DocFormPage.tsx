@@ -395,24 +395,9 @@ function HospitalHeader({
     patientName?: string;
     gender?: string;
     age?: string;
+    admissionDate?: string;
   };
 }) {
-  const cnRef = useRef<HTMLDivElement>(null);
-  const [cnWidth, setCnWidth] = useState<number>(0);
-
-  // 测量中文名宽度，用于让英文名视觉等宽
-  useEffect(() => {
-    if (!cnRef.current) return;
-    const measure = () => {
-      const w = cnRef.current?.offsetWidth || 0;
-      if (w > 0) setCnWidth(w);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(cnRef.current);
-    return () => ro.disconnect();
-  }, [hospitalName]);
-
   return (
     <div className="relative mb-2" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
 
@@ -425,7 +410,6 @@ function HospitalHeader({
           style={{ height: '67px', width: '67px' }}
         />
         <div
-          ref={cnRef}
           style={{
             textAlign: 'center',
             width: '360px',
@@ -457,8 +441,9 @@ function HospitalHeader({
               color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
-              letterSpacing: '0.5px',
+              letterSpacing: '1.5px',
               width: '100%',
+              paddingLeft: '2px',
             }}
           >
             {hospitalEnName}
@@ -493,34 +478,32 @@ function HospitalHeader({
           }}
         >
           <div
-            className="flex items-center justify-between"
+            className="flex items-center"
             style={{
               fontSize: '12px',
               fontFamily: 'SimSun, "宋体", serif',
               color: '#1a1a1a',
-              gap: '6px 12px',
-              flexWrap: 'nowrap',
-              overflow: 'hidden',
+              rowGap: '2px',
+              columnGap: '0',
+              flexWrap: 'wrap',
             }}
           >
-            {/* 全字段一行：姓名/性别/年龄/科别/病区/床号/住院号，全角空格隔开 */}
-            <div className="flex items-center justify-between w-full" style={{ gap: '0', flexWrap: 'nowrap', overflow: 'hidden' }}>
-              <div className="flex items-center" style={{ gap: '0', flexWrap: 'nowrap', minWidth: 0 }}>
-                <PatientInfoItem label="姓名" value={patientInfo.patientName} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="性别" value={patientInfo.gender} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="科别" value={patientInfo.department} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="病区" value={patientInfo.ward} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="床号" value={patientInfo.bedNo} />
-                <span style={{ margin: '0 2px' }}>　</span>
-                <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-              </div>
-            </div>
+            {/* 8字段可换行：姓名/性别/年龄/科别/病区/床号/住院号/入院日期，全角空格隔开 */}
+            <PatientInfoItem label="姓名" value={patientInfo.patientName} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="性别" value={patientInfo.gender} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="科别" value={patientInfo.department} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="病区" value={patientInfo.ward} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="床号" value={patientInfo.bedNo} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
+            <span style={{ margin: '0 2px' }}>　</span>
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} minWidth="12em" />
           </div>
         </div>
       )}
@@ -528,24 +511,22 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value }: { label: string; value?: string }) {
+function PatientInfoItem({ label, value, minWidth = '3em' }: { label: string; value?: string; minWidth?: string }) {
   return (
-    <div className="flex items-center" style={{ minWidth: 0 }}>
+    <div className="flex items-center" style={{ flexShrink: 0 }}>
       <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{label}：</span>
       <span
         style={{
-          minWidth: '3em',
+          minWidth,
           borderBottom: '1px solid #94a3b8',
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'center',
           whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          flexShrink: 1,
+          flexShrink: 0,
         }}
       >
-        {value || ''}
+        {value || '—'}
       </span>
     </div>
   );
@@ -934,7 +915,7 @@ export default function DocFormPage() {
   };
 
   const handlePrint = () => {
-    if (!contextPatient) {
+    if (!contextPatient && !record?.patientId) {
       toast.info('请先选择患者');
       return;
     }
@@ -985,7 +966,7 @@ export default function DocFormPage() {
   };
 
   const handleExportImage = () => {
-    if (!contextPatient) {
+    if (!contextPatient && !record?.patientId) {
       toast.info('请先选择患者');
       return;
     }
@@ -2447,6 +2428,7 @@ function buildViewDocumentHtml(
   const patientWard = String(formData.ward || '');
   const patientBedNo = String(formData.bedNo || '');
   const patientInpatientNo = String(formData.inpatientNo || formData.patientNo || '');
+  const patientAdmissionDate = String(formData.admissionDate || '');
   const hasPatientInfo = !!(patientName || patientWard || patientInpatientNo);
 
   const viewStyles = `
@@ -2625,7 +2607,7 @@ function buildViewDocumentHtml(
       height: 40px;
       overflow: hidden;
       flex-shrink: 0;
-      margin-left: 2px;
+      margin-left: 16px;
       background: transparent;
     }
     .sign-img {
@@ -2663,9 +2645,7 @@ function buildViewDocumentHtml(
       color: #1a1a1a;
       white-space: nowrap;
     }
-    .sign-placeholder {
-      flex: 1;
-    }
+
   `;
 
   const signFields = template.fields.filter(
@@ -2682,7 +2662,7 @@ function buildViewDocumentHtml(
       // 第1行：标签 + 打印体姓名 + 紧跟其后的签名图
       const namesHtml = names.length > 0
         ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
-        : '<span class="sign-placeholder">&nbsp;</span>';
+        : '';
       const sigsHtml = names.length > 0
         ? names.map((name) => {
             const imgUrl = getSignatureByName(name, 'doctor');
@@ -2730,22 +2710,25 @@ function buildViewDocumentHtml(
 
   // 构建表头 HTML
   let headerHtml: string;
+  const dash = '—';
   const patientRowHtml = hasPatientInfo ? `
       <div style="margin-top:6px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:4px 0;">
-        <div style="display:flex;align-items:center;flex-wrap:nowrap;overflow:hidden;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
-          <span style="display:flex;align-items:center;white-space:nowrap;">姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientName || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">科别：<span style="display:inline-block;min-width:5em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientDepartment || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">病区：<span style="display:inline-block;min-width:5em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || ''}</span></span>
-          <span style="margin:0 2px;">　</span>
-          <span style="display:flex;align-items:center;white-space:nowrap;">住院号：<span style="display:inline-block;min-width:8em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || ''}</span></span>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:2px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientName || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">科别：<span style="display:inline-block;min-width:5em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientDepartment || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">病区：<span style="display:inline-block;min-width:5em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">住院号：<span style="display:inline-block;min-width:8em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || dash}</span></span>
+          <span style="margin:0 2px;flex:0 0 auto;">　</span>
+          <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">入院日期：<span style="display:inline-block;min-width:12em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientAdmissionDate || dash}</span></span>
         </div>
       </div>
     ` : '';
@@ -2758,7 +2741,7 @@ function buildViewDocumentHtml(
           <img src="${emblemUrl}" style="width:67px;height:67px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
           <div style="width:360px;min-width:360px;text-align:center;">
             <div style="font-size:22px;font-weight:700;letter-spacing:2px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:2px;">${hospitalName}</div>
-            <div style="font-size:11px;margin-top:6px;font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:#000;text-align:center;letter-spacing:0.5px;">${hospitalEnName}</div>
+            <div style="font-size:11px;margin-top:6px;font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:#000;text-align:justify;text-align-last:justify;letter-spacing:1.5px;padding-left:2px;">${hospitalEnName}</div>
           </div>
         </div>
         <!-- 第二行：文书标题 -->
