@@ -48,6 +48,7 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
+import { useEmrPatient } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -322,6 +323,81 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['生命体征', 'T:___℃  P:___次/分  R:___次/分  BP:___/___mmHg'],
 ];
 
+// 医院表头：英文名宽度 = 中文名宽度
+function HospitalHeader({
+  hospitalName,
+  hospitalEnName,
+}: {
+  hospitalName: string;
+  hospitalEnName: string;
+}) {
+  const chineseRef = useRef<HTMLDivElement>(null);
+  const [chineseWidth, setChineseWidth] = useState<number>(0);
+
+  useEffect(() => {
+    if (!chineseRef.current) return;
+    const measure = () => {
+      const w = chineseRef.current?.offsetWidth || 0;
+      if (w > 0) setChineseWidth(w);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(chineseRef.current);
+    return () => ro.disconnect();
+  }, [hospitalName]);
+
+  return (
+    <div className="mb-6">
+      <div className="flex items-center justify-center gap-3 mb-1">
+        <Image
+          src={nailongEmblem}
+          alt="医院院徽"
+          className="rounded-full object-cover flex-shrink-0"
+          style={{ height: '48px', width: '48px' }}
+        />
+        <div style={{ textAlign: 'center' }}>
+          <div
+            ref={chineseRef}
+            className="font-bold text-slate-800 inline-block"
+            style={{
+              fontSize: '22px',
+              letterSpacing: '3px',
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {hospitalName}
+          </div>
+          <div
+            className="text-slate-500 mx-auto"
+            style={{
+              fontSize: '11px',
+              letterSpacing: '1.5px',
+              marginTop: '5px',
+              fontFamily: 'Georgia, "Times New Roman", serif',
+              whiteSpace: 'nowrap',
+              width: chineseWidth > 0 ? `${chineseWidth}px` : 'auto',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                width: '100%',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+              }}
+            >
+              {hospitalEnName}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function getFieldPlaceholder(label: string, section?: string): string {
   // 1. 精确匹配优先（PLACEHOLDER_MAP 已按完整 label 匹配）
   if (PLACEHOLDER_MAP[label]) return PLACEHOLDER_MAP[label];
@@ -361,7 +437,7 @@ export default function DocFormPage() {
 
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [isViewMode, setIsViewMode] = useState(false);
+  const [contextPatient, setContextPatient] = useEmrPatient();
 
   useEffect(() => {
     if (!template) return;
@@ -369,10 +445,54 @@ export default function DocFormPage() {
       const existing = getDocRecord(recordId);
       if (existing) {
         setRecord(existing);
+        // 如果记录有关联患者，同步到 context
+        if (existing.patientId && contextPatient?.id !== existing.patientId) {
+          // 尝试从搜索结果获取完整 Patient 对象比较麻烦，这里只在 context 为空时回填
+          if (!contextPatient) {
+            // 构造一个最小 Patient 对象用于回显
+            setContextPatient({
+              id: existing.patientId,
+              name: existing.patientName,
+              patientNo: String(existing.formData.patientNo || ''),
+              gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
+              age: existing.formData.age ? Number(existing.formData.age) : 0,
+              phone: String(existing.formData.phone || ''),
+              idCard: String(existing.formData.idCard || ''),
+              address: String(existing.formData.address || ''),
+              department: String(existing.formData.department || ''),
+              bedNo: String(existing.formData.bedNo || ''),
+              patientType: '',
+              diagnosis: '',
+            });
+          }
+        }
         return;
       }
     }
-    setRecord(createNewRecord(template.id, template.name));
+    const newRec = createNewRecord(template.id, template.name);
+    // 新建草稿时，自动填充所有日期字段为当前日期
+    const today = formatDate(new Date());
+    template.fields.forEach((f: DocField) => {
+      if (f.type === 'date' && !newRec.formData[f.key]) {
+        newRec.formData[f.key] = today;
+      }
+    });
+    // 新建草稿时，从 context 预填充患者
+    if (contextPatient) {
+      newRec.patientId = contextPatient.id;
+      newRec.patientName = contextPatient.name;
+      newRec.formData = {
+        ...newRec.formData,
+        patientName: contextPatient.name,
+        idCard: contextPatient.idCard || '',
+        patientNo: contextPatient.patientNo || '',
+        gender: contextPatient.gender || '',
+        age: contextPatient.age ? String(contextPatient.age) : '',
+        phone: contextPatient.phone || '',
+        address: contextPatient.address || '',
+      };
+    }
+    setRecord(newRec);
   }, [template, recordId]);
 
   if (!template) {
@@ -405,6 +525,16 @@ export default function DocFormPage() {
     });
   };
 
+  const updateFieldArray = (key: string, values: string[]) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        formData: { ...prev.formData, [key]: values },
+      };
+    });
+  };
+
   const isLiRenjie = (patient: Patient): boolean => {
     return (
       patient.name === '李仁杰' ||
@@ -426,6 +556,7 @@ export default function DocFormPage() {
   };
 
   const handlePatientChange = (patient: Patient | null) => {
+    setContextPatient(patient);
     setRecord((prev) => {
       if (!prev) return prev;
       if (!patient) {
@@ -463,28 +594,6 @@ export default function DocFormPage() {
         patientName: patient.name,
         formData: baseFormData,
       };
-    });
-  };
-
-  const handleDoctorSelect = (person: {
-    id: string;
-    name: string;
-    title: string;
-    department: string;
-  }) => {
-    setRecord((prev) => {
-      if (!prev) return prev;
-      const newRec = {
-        ...prev,
-        doctorName: person.name,
-        doctorSigned: true,
-        formData: {
-          ...prev.formData,
-          doctorName: person.name,
-          department: person.department,
-        },
-      };
-      return newRec;
     });
   };
 
@@ -574,14 +683,15 @@ export default function DocFormPage() {
 
   const handleQuoteHistory = (h: DocRecord) => {
     if (!record) return;
-    const newFormData: Record<string, string> = { ...record.formData };
+    const newFormData: Record<string, string | string[]> = { ...record.formData };
     let quotedCount = 0;
     for (const [key, value] of Object.entries(h.formData)) {
       if (!value) continue;
       const field = template.fields.find((f) => f.key === key);
       if (!field) continue;
       if (field.type !== 'textarea' && field.type !== 'text') continue;
-      const current = newFormData[key] || '';
+      if (typeof value !== 'string') continue;
+      const current = typeof newFormData[key] === 'string' ? (newFormData[key] as string) : '';
       const cleanVal = stripQuoteContent(String(value), field.label);
       if (!cleanVal) continue;
       const trimmed = cleanVal.trim();
@@ -770,15 +880,6 @@ export default function DocFormPage() {
             <History size={14} />
             历史记录 {history.length > 0 && `(${history.length})`}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsViewMode(!isViewMode)}
-            className="gap-1"
-          >
-            <FileText size={14} />
-            {isViewMode ? '编辑' : '查看'}
-          </Button>
           <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
             <Printer size={14} />
             打印
@@ -864,40 +965,19 @@ export default function DocFormPage() {
         </Card>
       )}
 
-      <div className="max-w-3xl mx-auto">
-        {isViewMode ? (
-          <div
-            className="bg-white shadow-lg mx-auto"
-            style={{
-              fontFamily: '"SimSun", "宋体", serif',
-              width: '680px',
-              minHeight: '960px',
-              padding: '0',
-              fontSize: '14px',
-              lineHeight: '1.8',
-              color: '#000',
-            }}
-            dangerouslySetInnerHTML={{
-              __html: buildViewDocumentHtml(
-                template,
-                record.formData,
-                record.doctorName || '',
-                record.doctorSigned || false,
-                hospitalName,
-                hospitalEnName,
-              ),
-            }}
-          />
-        ) : (
+      <div className="max-w-[210mm] mx-auto w-full px-2">
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg mx-auto w-full relative"
+          className="bg-white shadow-lg relative w-full"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            minHeight: 'calc(794px * 297 / 210)',
-            maxWidth: '794px',
-            padding: '64px',
+            minHeight: '297mm',
+            padding: '48px 52px',
+            fontSize: '14px',
+            lineHeight: '1.8',
+            color: '#1a1a1a',
+            boxSizing: 'border-box',
           }}
         >
           {template.id === 54 && (
@@ -912,23 +992,7 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <div className="mb-6">
-              <div className="flex items-center justify-center gap-3 mb-1">
-                <Image
-                  src={nailongEmblem}
-                  alt="医院院徽"
-                  className="rounded-full object-cover flex-shrink-0"
-                  style={{ height: '48px', width: '48px' }}
-                />
-                <div style={{ textAlign: 'center', width: '380px' }}>
-                  <div className="font-bold text-slate-800" style={{ fontSize: '22px', letterSpacing: '3px', lineHeight: 1.2, textAlign: 'center', width: '100%' }}>
-                    {hospitalName}
-                  </div>
-                  <div className="text-slate-500" style={{ fontSize: '10.5px', letterSpacing: '1.8px', marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif', width: '100%', textAlign: 'center' }}>
-                    {hospitalEnName}
-                  </div>
-                </div>
-              </div>
+          <HospitalHeader hospitalName={hospitalName} hospitalEnName={hospitalEnName} />
               <div className={`font-bold text-center ${template.id === 54 ? 'text-red-700' : template.id === 55 ? 'text-pink-700' : 'text-slate-800'}`} style={{ fontSize: '20px', margin: '14px 0 4px', letterSpacing: '2px' }}>
                 {template.name}
               </div>
@@ -947,9 +1011,8 @@ export default function DocFormPage() {
                   {template.desc}
                 </div>
               )}
-            </div>
 
-            <div className="print:hidden mb-5 pb-4 border-b border-slate-200 flex items-center gap-4 flex-wrap">
+            <div className="print:hidden mb-5 pb-4 border-b border-slate-200 flex items-center gap-4 flex-wrap mt-4">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-slate-600">关联患者：</span>
                 <PatientSelect
@@ -958,42 +1021,16 @@ export default function DocFormPage() {
                   placeholder="选择患者"
                 />
               </div>
-              <div className="flex items-center gap-2 ml-auto">
-                <span className="text-sm text-slate-600">医师签名：</span>
-                <SignatureSelect
-                  role="doctor"
-                  value={record.doctorSigned ? record.doctorName || '' : ''}
-                  onSelect={handleDoctorSelect}
-                  onRevoke={() => {
-                    setRecord((prev) => {
-                      if (!prev) return prev;
-                      return {
-                        ...prev,
-                        doctorName: '',
-                        doctorSigned: false,
-                        formData: {
-                          ...prev.formData,
-                          doctorName: '',
-                          department: '',
-                        },
-                      };
-                    });
-                  }}
-                  label="选择医师"
-                  editable
-                  width={160}
-                />
-              </div>
             </div>
 
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
-                : renderFormSections(template.fields, record.formData, updateField, template.id)}
+                : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id)}
             </div>
 
             <div
-              className="print:hidden mt-8 pt-4 border-t border-slate-200 flex items-center justify-between"
+              className="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between"
               style={{ fontFamily: '"PingFang SC", sans-serif' }}
             >
               <div className="text-sm text-slate-500">
@@ -1005,19 +1042,8 @@ export default function DocFormPage() {
                   更新时间：{new Date(record.updatedAt).toLocaleString('zh-CN')}
                 </span>
               </div>
-              {record.doctorSigned && (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-500">医师签名：</span>
-                  <Image
-                    src={getSignatureByName(record.doctorName || '', 'doctor')}
-                    alt="医师签名"
-                    style={{ height: '28px', objectFit: 'contain' }}
-                  />
-                </div>
-              )}
             </div>
         </div>
-        )}
       </div>
     </div>
   );
@@ -1285,8 +1311,9 @@ function InlineDoctorSelect({
 
 function renderFormSections(
   fields: DocField[],
-  formData: Record<string, string>,
+  formData: Record<string, string | string[]>,
   updateField: (key: string, value: string) => void,
+  updateFieldArray: (key: string, values: string[]) => void,
   templateId?: number
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
@@ -1313,24 +1340,144 @@ function renderFormSections(
     ? 'bg-pink-50/50 border border-pink-200 rounded-md p-3'
     : '';
 
+  const getStr = (key: string): string => {
+    const v = formData[key];
+    return Array.isArray(v) ? v.join('、') : (v || '');
+  };
+  const getArr = (key: string): string[] => {
+    const v = formData[key];
+    if (!v) return [];
+    // 向后兼容：字符串转数组
+    if (typeof v === 'string') return v ? [v] : [];
+    return v;
+  };
+
+  // 找同 section 的签名字段关联日期字段
+  const findSignDateField = (sectionFields: DocField[], signField: DocField): DocField | undefined => {
+    // 优先找同 section 中的日期字段，且 label 含 '日期' 且未被其他签名字段独占
+    const dateFields = sectionFields.filter((f) => f.type === 'date' && f.key !== signField.key);
+    if (dateFields.length === 0) return undefined;
+    // 如果只有一个日期字段，直接配对
+    if (dateFields.length === 1) return dateFields[0];
+    // 按 label 相似度匹配
+    const signLabel = signField.label.replace(/签名|签字/g, '');
+    for (const df of dateFields) {
+      const dateLabel = df.label.replace(/日期|时间/g, '');
+      if (dateLabel && signLabel.includes(dateLabel)) return df;
+      if (dateLabel && dateLabel.includes(signLabel)) return df;
+    }
+    return dateFields[0];
+  };
+
   const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
     // 智能识别：科室字段优先匹配
     if (isDepartmentField(field)) {
       return (
         <InlineDepartmentSelect
-          value={formData[field.key] || ''}
+          value={getStr(field.key)}
           onChange={(name) => updateField(field.key, name)}
           placeholder={field.placeholder || '请选择科室'}
         />
       );
     }
-    // 智能识别：医师字段匹配
+    // type='doctor' 字段：签名样式（多医生 + 姓名+签名图并排 + 日期在下方）
+    if (field.type === 'doctor') {
+      const names = getArr(field.key);
+      // 找同 section 的签名字段配对日期
+      const dateField = findSignDateField(sectionFields, field);
+      const dateVal = dateField ? getStr(dateField.key) : '';
+
+      const renderSignatures = () => {
+        if (names.length === 0) return null;
+        return (
+          <div className="flex items-center gap-3 flex-wrap">
+            {names.map((name, idx) => (
+              <div key={name + idx} className="flex items-center gap-1.5">
+                {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
+                <span className="text-sm text-slate-700 whitespace-nowrap">{name}</span>
+                <span
+                  className="inline-flex items-center justify-center h-9 overflow-visible flex-shrink-0"
+                  style={{ minWidth: '60px' }}
+                >
+                  {getSignatureByName(name, 'doctor') ? (
+                    <Image
+                      src={getSignatureByName(name, 'doctor')!}
+                      alt={`${name}签名`}
+                      className="max-w-full max-h-full w-auto h-auto object-contain opacity-85"
+                      style={{ backgroundColor: 'transparent' }}
+                    />
+                  ) : (
+                    <span
+                      className="font-bold text-slate-700 text-base"
+                      style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                    >
+                      {name}
+                    </span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        );
+      };
+
+      return (
+        <div className="flex-1 w-full">
+          <div className="flex items-center gap-3 flex-wrap">
+            <SignatureSelect
+              role="doctor"
+              label={field.label}
+              values={names}
+              onChange={(vals) => updateFieldArray(field.key, vals)}
+              editable
+              multiple
+              variant="text"
+              width={160}
+            />
+          </div>
+          {/* 已选签名展示（独立展示行，多医生并排） */}
+          {names.length > 0 && (
+            <div className="mt-1">
+              {renderSignatures()}
+            </div>
+          )}
+          {/* 日期：在签名行下方（如果有配对日期字段） */}
+          {dateField && (
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="text-xs text-slate-500 whitespace-nowrap flex-shrink-0">{dateField.label}：</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={`text-xs text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
+                    style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
+                  >
+                    {dateVal || '请选择日期'}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                  <Calendar
+                    mode="single"
+                    selected={dateVal ? new Date(dateVal) : undefined}
+                    onSelect={(d) => {
+                      if (d) updateField(dateField.key, formatDate(d));
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
+        </div>
+      );
+    }
+    // 智能识别：text 类型的医师字段（非签名，用下拉选择）
     if (isDoctorField(field)) {
       // 找到同 section 的科室字段值，用于医生列表过滤
       const deptField = sectionFields.find(
         (f) => isDepartmentField(f) && f.key !== field.key,
       );
-      const deptValue = deptField ? formData[deptField.key] : '';
+      const deptValue = deptField ? getStr(deptField.key) : '';
       // 找到同 section 的职称字段，选医生后自动填充
       const titleField = sectionFields.find(
         (f) => /职称/.test(f.label) && f.key !== field.key,
@@ -1343,7 +1490,7 @@ function renderFormSections(
       };
       return (
         <InlineDoctorSelect
-          value={formData[field.key] || ''}
+          value={getStr(field.key)}
           onChange={(name) => updateField(field.key, name)}
           department={deptValue || undefined}
           onSelectDoctor={handleDoctorSelect}
@@ -1355,7 +1502,7 @@ function renderFormSections(
       return (
         <div className="flex-1 w-full">
           <IcdSearchInput
-            value={formData[field.key] || ''}
+            value={getStr(field.key)}
             onChange={(v) => updateField(field.key, v)}
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
             rows={field.type === 'textarea' ? 4 : 1}
@@ -1369,7 +1516,7 @@ function renderFormSections(
       return (
         <div className="flex-1 w-full">
           <SurgerySelect
-            value={formData[field.key] || ''}
+            value={getStr(field.key)}
             onChange={(s: SurgeryItem | null) =>
               updateField(field.key, s ? s.name : '')
             }
@@ -1379,7 +1526,7 @@ function renderFormSections(
       );
     }
     if (field.type === 'exam') {
-      const val = formData[field.key] ? formData[field.key].split('\n').filter(Boolean) : [];
+      const val = formData[field.key] ? getStr(field.key).split('\n').filter(Boolean) : [];
       return (
         <div className="flex-1 w-full">
           <ExamItemSelect
@@ -1396,7 +1543,7 @@ function renderFormSections(
       return (
         <div className="flex-1 w-full">
           <DrugSelect
-            value={formData[field.key] || ''}
+            value={getStr(field.key)}
             onChange={(drug: DrugSpecItem | null) =>
               updateField(field.key, drug ? `${drug.genericName}（${drug.brandName}）${drug.spec}` : '')
             }
@@ -1409,7 +1556,7 @@ function renderFormSections(
       const options = field.type === 'select' ? (field.options || []) : RELATION_OPTIONS;
       return (
         <Select
-          value={formData[field.key] || ''}
+          value={getStr(field.key)}
           onValueChange={(v) => updateField(field.key, v)}
         >
           <SelectTrigger
@@ -1428,6 +1575,37 @@ function renderFormSections(
         </Select>
       );
     }
+    if (field.type === 'date') {
+      const val = getStr(field.key);
+      const dateObj = val ? new Date(val) : undefined;
+      const displayText = val || '请选择日期';
+      return (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={`flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <span className="inline-flex items-center gap-1 w-full">
+                <span className="flex-1 truncate">{displayText}</span>
+                <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+            <Calendar
+              mode="single"
+              selected={dateObj}
+              onSelect={(d) => {
+                if (d) updateField(field.key, formatDate(d));
+              }}
+              initialFocus
+            />
+          </PopoverContent>
+        </Popover>
+      );
+    }
     if (field.type === 'textarea') {
       return (
         <Textarea
@@ -1441,7 +1619,7 @@ function renderFormSections(
     }
     return (
       <Input
-        type={field.type === 'date' ? 'date' : 'text'}
+        type="text"
         value={formData[field.key] || ''}
         onChange={(e) => updateField(field.key, e.target.value)}
         placeholder={field.placeholder || '请输入'}
@@ -1484,7 +1662,7 @@ function renderFormSections(
 
 function renderSurgerySafetyForm(
   fields: DocField[],
-  formData: Record<string, string>,
+  formData: Record<string, string | string[]>,
   updateField: (key: string, value: string) => void
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
@@ -1562,7 +1740,7 @@ function renderSurgerySafetyForm(
                   </span>
                   {field.type === 'textarea' ? (
                     <Textarea
-                      value={formData[field.key] || ''}
+                      value={String(formData[field.key] || '')}
                       onChange={(e) => updateField(field.key, e.target.value)}
                       placeholder={field.placeholder || '请输入'}
                       className="flex-1 ml-2 min-h-[60px] text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y"
@@ -1571,7 +1749,7 @@ function renderSurgerySafetyForm(
                   ) : field.type === 'surgery' ? (
                     <div className="flex-1 ml-2">
                       <SurgerySelect
-                        value={formData[field.key] || ''}
+                        value={String(formData[field.key] || '')}
                         onChange={(s: SurgeryItem | null) =>
                           updateField(field.key, s ? s.name : '')
                         }
@@ -1581,7 +1759,7 @@ function renderSurgerySafetyForm(
                   ) : field.type === 'exam' ? (
                     <div className="flex-1 ml-2">
                       <ExamItemSelect
-                        value={formData[field.key] ? formData[field.key].split('\n').filter(Boolean) : []}
+                        value={formData[field.key] ? String(formData[field.key]).split('\n').filter(Boolean) : []}
                         onChange={(items: ExamItem[]) =>
                           updateField(field.key, items.map((i) => i.name).join('\n'))
                         }
@@ -1591,7 +1769,7 @@ function renderSurgerySafetyForm(
                   ) : field.type === 'drug' ? (
                     <div className="flex-1 ml-2">
                       <DrugSelect
-                        value={formData[field.key] || ''}
+                        value={String(formData[field.key] || '')}
                         onChange={(drug: DrugSpecItem | null) =>
                           updateField(field.key, drug ? `${drug.genericName}（${drug.brandName}）${drug.spec}` : '')
                         }
@@ -1600,7 +1778,7 @@ function renderSurgerySafetyForm(
                     </div>
                   ) : field.type === 'select' ? (
                     <Select
-                      value={formData[field.key] || ''}
+                      value={String(formData[field.key] || '')}
                       onValueChange={(v) => updateField(field.key, v)}
                     >
                       <SelectTrigger
@@ -1617,9 +1795,31 @@ function renderSurgerySafetyForm(
                         ))}
                       </SelectContent>
                     </Select>
+                  ) : field.type === 'date' ? (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className={`flex-1 ml-2 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          {String(formData[field.key] || '请选择日期')}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                        <Calendar
+                          mode="single"
+                          selected={formData[field.key] ? new Date(String(formData[field.key])) : undefined}
+                          onSelect={(d) => {
+                            if (d) updateField(field.key, formatDate(d));
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
                   ) : (
                     <Input
-                      type={field.type === 'date' ? 'date' : 'text'}
+                      type="text"
                       value={formData[field.key] || ''}
                       onChange={(e) => updateField(field.key, e.target.value)}
                       placeholder={field.placeholder || '请输入'}
@@ -1693,7 +1893,7 @@ function renderSurgerySafetyForm(
 // 构建A4文档视图HTML（与打印同源，用于查看模式和导出图片）
 function buildViewDocumentHtml(
   template: DocTemplate,
-  formData: Record<string, string>,
+  formData: Record<string, string | string[]>,
   doctorName: string,
   doctorSigned: boolean,
   hospitalName: string,
@@ -1702,7 +1902,7 @@ function buildViewDocumentHtml(
   const dateField = template.fields.find(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
-  const dateVal = dateField ? formData[dateField.key] : '';
+  const dateVal = dateField ? String(formData[dateField.key] || '') : '';
   const signDateStr = formatChineseDate(dateVal || formatDate(new Date()));
   const sections = buildPrintSections(template, formData);
 
@@ -1850,14 +2050,105 @@ function buildViewDocumentHtml(
     }
     .sign-item-line img {
       position: absolute;
-      bottom: 2px;
+      bottom: 3px;
       left: 50%;
       transform: translateX(-50%);
-      max-height: 34px;
+      height: 28px;
+      width: auto;
+      max-width: 90%;
+      object-fit: contain;
+    }
+    .sign-line {
+      flex: 1;
+      margin-left: 6px;
+      border-bottom: 1px solid #1a1a1a;
+      min-height: 36px;
+      position: relative;
+    }
+    .sign-line img {
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 28px;
+      width: auto;
+      max-width: 90%;
+      object-fit: contain;
+    }
+    /* 新签名布局：姓名左 + 签名图右 + 日期在下 */
+    .sign-grid-new {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 32px;
+      margin-top: 36px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .sign-item-new {
+      display: flex;
+      flex-direction: column;
+    }
+    .sign-row-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 42px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .sign-doctors-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .sign-doctor-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sign-sep {
+      font-size: 14px;
+      color: #666;
+      margin: 0 4px;
+    }
+    .sign-name {
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+      color: #1a1a1a;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .sign-img-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 60px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+    .sign-img {
       max-width: 100%;
+      max-height: 100%;
       width: auto;
       height: auto;
       object-fit: contain;
+      opacity: 0.85;
+    }
+    .sign-text {
+      font-family: 'Ma Shan Zheng', KaiTi, 楷体, cursive;
+      font-weight: bold;
+      font-size: 16px;
+      color: #1a1a1a;
+    }
+    .sign-date-val {
+      flex: 1;
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+      padding: 0 4px;
+    }
+    .sign-placeholder {
+      flex: 1;
     }
   `;
 
@@ -1868,40 +2159,63 @@ function buildViewDocumentHtml(
   let signatureAreaHtml: string;
   if (signFields.length > 0) {
     const signItems = signFields.map((f: DocField) => {
-      const doctorVal = formData[f.key] || '';
-      const imgUrl = doctorVal ? getSignatureByName(doctorVal, 'doctor') : '';
-      return `<div class="sign-item">
-        <span class="sign-item-label">${f.label}：</span>
-        <span class="sign-item-line">
-          ${imgUrl ? `<img src="${imgUrl}" alt="${f.label}" />` : ''}
-        </span>
+      const rawVal = formData[f.key];
+      const names: string[] = rawVal
+        ? (Array.isArray(rawVal) ? rawVal : [rawVal])
+        : [];
+      // 多医生签名水平并排：姓名+签名图为一组，用 / 分隔
+      const doctorsHtml = names.length > 0
+        ? names.map((name, idx) => {
+            const imgUrl = getSignatureByName(name, 'doctor');
+            return `
+              <span class="sign-doctor-group">
+                ${idx > 0 ? '<span class="sign-sep">/</span>' : ''}
+                <span class="sign-name">${name}</span>
+                <span class="sign-img-wrap">
+                  ${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}
+                </span>
+              </span>
+            `;
+          }).join('')
+        : '<span class="sign-placeholder">&nbsp;</span>';
+      return `<div class="sign-item-new">
+        <div class="sign-row-main">
+          <span class="sign-item-label">${f.label}：</span>
+          <div class="sign-doctors-row">
+            ${doctorsHtml}
+          </div>
+        </div>
       </div>`;
     }).join('');
-    signatureAreaHtml = `<div class="sign-grid">
+    signatureAreaHtml = `<div class="sign-grid-new">
         ${signItems}
-        <div class="sign-item">
-          <span class="sign-item-label">日期：</span>
-          <span style="flex:1;margin-left:6px;border-bottom:1px solid #1a1a1a;line-height:28px;padding:0 4px;font-size:14px;font-family:SimSun,'Songti SC',serif;">
-            ${signDateStr}
-          </span>
+        <div class="sign-item-new">
+          <div class="sign-row-main">
+            <span class="sign-item-label">日期：</span>
+            <span class="sign-date-val">${signDateStr}</span>
+          </div>
         </div>
       </div>`;
   } else {
     signatureAreaHtml = `<div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
         <div style="display:flex;justify-content:space-between;gap:32px;align-items:flex-end;">
-          <div style="flex:1;display:flex;align-items:flex-end;">
-            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
-            <span class="sign-line" style="flex:1;margin-left:6px;">
-              ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" />`
-                : ''}
-            </span>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;min-height:42px;border-bottom:1px solid #1a1a1a;">
+              <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
+              <span class="sign-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:36px;">
+                ${signatureImgUrl
+                  ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;opacity:0.85;" />`
+                  : ''}
+              </span>
+            </div>
           </div>
-          <div style="flex:1;display:flex;align-items:flex-end;">
-            <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
-            <span style="flex:1;margin-left:6px;border-bottom:1px solid #1a1a1a;line-height:28px;padding:0 4px;font-size:14px;font-family:SimSun,'Songti SC',serif;">
-              ${signDateStr}
-            </span>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;min-height:42px;border-bottom:1px solid #1a1a1a;">
+              <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
+              <span style="flex:1;font-size:14px;font-family:SimSun,'Songti SC',serif;padding:0 4px;">
+                ${signDateStr}
+              </span>
+            </div>
           </div>
         </div>
       </div>`;
@@ -1914,9 +2228,11 @@ function buildViewDocumentHtml(
       <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
         <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;">${hospitalName}</div>
-            <div style="font-size:11px;letter-spacing:2px;color:#333;margin-top:6px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:500;">${hospitalEnName}</div>
+          <div style="text-align:center;display:inline-block;min-width:0;">
+            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;display:inline-block;">${hospitalName}</div>
+            <div style="font-size:11px;letter-spacing:1.5px;color:#333;margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-weight:500;white-space:nowrap;text-align:justify;text-align-last:justify;width:100%;">
+              <span style="display:inline-block;width:100%;text-align:justify;text-align-last:justify;">${hospitalEnName}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1930,7 +2246,7 @@ function buildViewDocumentHtml(
 
 function buildPrintSections(
   template: DocTemplate,
-  formData: Record<string, string>
+  formData: Record<string, string | string[]>
 ): string {
   if (template.id === 79) {
     return buildSurgerySafetyPrint(template, formData);
@@ -1957,7 +2273,8 @@ function buildPrintSections(
 
   // 获取打印值：日期字段格式化为中文年月日
   const getPrintValue = (field: DocField): string => {
-    const val = formData[field.key] || '';
+    const raw = formData[field.key];
+    const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
       return formatChineseDate(val);
     }
@@ -2023,7 +2340,7 @@ function buildPrintSections(
 
 function buildSurgerySafetyPrint(
   template: DocTemplate,
-  formData: Record<string, string>
+  formData: Record<string, string | string[]>
 ): string {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2054,13 +2371,13 @@ function buildSurgerySafetyPrint(
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${formData[a.key] || ''}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${formData[a.key] || ''}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${formData[b.key] || ''}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
       }
     }
     const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${formData[f.key] || ''}</span></div>`
+      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
     ).join('');
     basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
   }
@@ -2068,7 +2385,7 @@ function buildSurgerySafetyPrint(
   const renderPhaseCol = (phase: { name: string; fields: DocField[] } | undefined, headerBg: string): string => {
     if (!phase) return '<div></div>';
     const rows = phase.fields.map((f) => {
-      const val = formData[f.key] || '';
+      const val = String(formData[f.key] || '');
       const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:12px;">
         <span style="flex:1;color:#334155;">${f.label}</span>
@@ -2087,7 +2404,7 @@ function buildSurgerySafetyPrint(
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
   ].map((row) => `<tr>
     <td style="border:1px solid #cbd5e1;background:#f1f5f9;padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="border:1px solid #cbd5e1;padding:8px;height:40px;font-size:13px;">${formData[key] || ''}</td>`).join('')}
+    ${row.keys.map((key) => `<td style="border:1px solid #cbd5e1;padding:8px;height:40px;font-size:13px;">${String(formData[key] || '')}</td>`).join('')}
   </tr>`).join('');
 
   const signTable = `<div class="section-title">三方签名</div>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -24,9 +24,11 @@ import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatient } from './EmrPatientContext';
+import * as hisApi from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
@@ -128,7 +130,7 @@ T 36.6℃  P 80次/分  R 18次/分  BP 120/74mmHg
 `;
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrAdmissionNotePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -136,12 +138,13 @@ export default function EmrAdmissionNotePage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [loadingBackend, setLoadingBackend] = useState(false);
+  const [patient, setPatient] = useEmrPatient();
   const [showSeal, setShowSeal] = useState(false);
 
   const STORAGE_KEY = 'emr_admission_note';
 
-  // 切换患者时从 localStorage 加载
+  // 切换患者时从 localStorage 加载，为空时从后端加载 admission 类型
   useEffect(() => {
     if (!patient) {
       setContent('');
@@ -149,40 +152,78 @@ export default function EmrAdmissionNotePage() {
       setIsEditing(false);
       return;
     }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const data = JSON.parse(saved);
-        setContent(data.content || BLANK_ADMISSION_TEMPLATE);
-        setSigningDoctor(data.signingDoctor || '');
-        setStatus(data.status || 'draft');
-      } else if (patient.patientNo === 'MZ202610242199') {
-        setContent(LIRENJIE_ADMISSION_CONTENT);
-        setSigningDoctor('乐可');
-        setStatus('completed');
-        // 自动保存到 localStorage
-        try {
-          const autoKey = `${STORAGE_KEY}_${patient.id}`;
-          localStorage.setItem(autoKey, JSON.stringify({
-            content: LIRENJIE_ADMISSION_CONTENT,
-            signingDoctor: '乐可',
-            status: 'completed',
-          }));
-        } catch {
-          // 静默失败
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      let loadedContent = '';
+      let loadedSigningDoctor = '';
+      let loadedStatus: 'draft' | 'pending-review' | 'completed' = 'draft';
+      let hasLocal = false;
+
+      try {
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const data = JSON.parse(saved);
+          loadedContent = data.content || BLANK_ADMISSION_TEMPLATE;
+          loadedSigningDoctor = data.signingDoctor || '';
+          loadedStatus = data.status || 'draft';
+          hasLocal = true;
         }
-      } else {
-        setContent(BLANK_ADMISSION_TEMPLATE);
-        setSigningDoctor('');
-        setStatus('draft');
+      } catch {
+        loadedContent = BLANK_ADMISSION_TEMPLATE;
+        loadedSigningDoctor = '';
+        loadedStatus = 'draft';
       }
-      setIsEditing(false);
-    } catch {
-      setContent(BLANK_ADMISSION_TEMPLATE);
-      setSigningDoctor('');
-      setStatus('draft');
-    }
+
+      if (!cancelled) {
+        setContent(loadedContent);
+        setSigningDoctor(loadedSigningDoctor);
+        setStatus(loadedStatus);
+        setIsEditing(false);
+      }
+
+      // localStorage 为空且是住院患者 → 从后端加载 admission 记录
+      if (!hasLocal && patient.inpatientNo && patient.patientType !== '门诊') {
+        setLoadingBackend(true);
+        try {
+          const allNotes = await hisApi.listProgressNotes(patient.id);
+          const admissionNote = allNotes.find((n) => n.noteType === 'admission');
+          if (admissionNote && !cancelled) {
+            setContent(admissionNote.content);
+            setSigningDoctor(admissionNote.doctorName || '乐可');
+            setStatus('completed');
+            setIsEditing(false);
+          } else if (!cancelled && patient.patientNo === 'MZ202610242199') {
+            // 门诊李仁杰兜底（向后兼容）
+            setContent(LIRENJIE_ADMISSION_CONTENT);
+            setSigningDoctor('乐可');
+            setStatus('completed');
+          }
+        } catch (err) {
+          logger.warn('从后端加载入院记录失败', err);
+          // 失败兜底：如果是李仁杰门诊号，用内置内容
+          if (!cancelled && patient.patientNo === 'MZ202610242199') {
+            setContent(LIRENJIE_ADMISSION_CONTENT);
+            setSigningDoctor('乐可');
+            setStatus('completed');
+          }
+        } finally {
+          if (!cancelled) setLoadingBackend(false);
+        }
+      } else if (!hasLocal && patient.patientNo === 'MZ202610242199') {
+        // 门诊李仁杰兜底
+        if (!cancelled) {
+          setContent(LIRENJIE_ADMISSION_CONTENT);
+          setSigningDoctor('乐可');
+          setStatus('completed');
+        }
+      }
+    };
+
+    loadData();
+    return () => { cancelled = true; };
   }, [patient]);
 
   const handleSave = () => {
@@ -219,64 +260,68 @@ export default function EmrAdmissionNotePage() {
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
+    const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+    const bedNo = patient?.bedNo || '';
+    const patientNo = patient?.patientNo || '';
+    const patientNoLabel = getPatientNoLabel(patientNo);
 
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>入院记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: center; }
-  .print-patient-info { text-align: center; font-size: 12px; color: #475569; line-height: 1.8; margin-top: 10px; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
-  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-header { position: relative; padding-left: 38px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; min-height: 72px; }
+  .print-vertical-hospital { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: flex-start; gap: 4px; }
+  .print-hospital-emblem { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; margin-top: 2px; }
+  .print-hospital-vertical-text { display: flex; flex-direction: row; align-items: flex-start; gap: 3px; }
+  .print-hv-cn { writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 15px; font-weight: bold; color: #1a365d; letter-spacing: 3px; line-height: 1.1; text-orientation: upright; }
+  .print-hv-en { writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; font-family: Georgia, "Times New Roman", serif; font-size: 7.5px; color: #475569; letter-spacing: 1.5px; text-orientation: mixed; line-height: 1.2; }
+  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 6px; margin: 4px 0 6px 0; line-height: 1.3; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
+  .print-patient-bar span { white-space: nowrap; }
+  .print-page-no { position: absolute; top: 0; right: 0; font-size: 12px; color: #475569; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; padding-left: 38px; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
-  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; }
-  .print-signature-value { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
-  .print-seal-row { position: relative; overflow: visible; padding-right: 10mm; padding-bottom: 30mm; }
-  .print-seal-date-value { position: relative; z-index: 1; }
-  .print-seal-stamp { position: absolute; right: 0; bottom: 0; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
+  .print-signature-block { margin-top: 30px; display: flex; justify-content: flex-end; padding-left: 38px; }
+  .print-signature-inner { position: relative; }
+  .print-sign-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; height: 26px; }
+  .print-sign-img img { max-width: 100%; max-height: 26px; width: auto; height: auto; object-fit: contain; background: transparent; }
+  .print-sign-date { font-size: 12px; color: #64748b; text-align: right; }
+  .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
+    <div class="print-vertical-hospital">
+      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
+      <div class="print-hospital-vertical-text">
+        <div class="print-hv-cn">${hName}</div>
+        <div class="print-hv-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <div class="print-page-no">第 1 页</div>
+    <h1 class="print-title-main">入 院 记 录</h1>
+    <div class="print-patient-bar">
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</span>
+      <span>病区：${ward || ''}　床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}</span>
     </div>
   </div>
-  <h1 class="print-title">入 院 记 录</h1>
   <div class="print-body">
     <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
   </div>
   <div class="print-signature-block">
-    <div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">医师签名：</div>
-        <div class="print-signature-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+    <div class="print-signature-inner">
+      <div class="print-sign-row">
+        <span class="print-sign-name">${signingDoctor || ''}</span>
+        <span class="print-sign-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</span>
       </div>
-      <div class="print-signature-row print-seal-row">
-        <div class="print-signature-label">日期：</div>
-        <div class="print-signature-value print-seal-date-value">${today}</div>
-        ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
-      </div>
+      <div class="print-sign-date">${today}</div>
+      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </body></html>
@@ -353,6 +398,7 @@ export default function EmrAdmissionNotePage() {
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
+                  {loadingBackend && <span className="text-blue-500">（加载中...）</span>}
                 </div>
               </div>
             </div>
@@ -372,6 +418,7 @@ export default function EmrAdmissionNotePage() {
                   value={patient?.id}
                   onChange={setPatient}
                   placeholder="选择患者"
+                  patientType="inpatient"
                 />
               </div>
               <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
@@ -417,26 +464,54 @@ export default function EmrAdmissionNotePage() {
         </CardHeader>
         <CardContent>
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:block pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center justify-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
-                     Nailong First People&apos;s Hospital
-                   </div>
+            {/* A4 表头：左侧竖排院名 + 院徽，中间标题，右侧患者信息+页码 */}
+            <div className="relative pl-12 pb-4 mb-6 border-b-2 border-slate-700">
+              <div className="absolute left-0 top-0 bottom-0 flex items-start gap-2">
+                <Image
+                  src={nailongEmblem}
+                  alt="院徽"
+                  className="rounded-full object-cover"
+                  style={{ width: '36px', height: '36px' }}
+                />
+                <div className="flex items-start gap-1" style={{ height: '100%' }}>
+                  <span
+                    style={{
+                      writingMode: 'vertical-rl',
+                      WebkitWritingMode: 'vertical-rl',
+                      fontFamily: 'SimHei, 微软雅黑, sans-serif',
+                      fontSize: '16px',
+                      fontWeight: 'bold',
+                      color: '#1a365d',
+                      letterSpacing: '3px',
+                      lineHeight: 1.1,
+                    }}
+                  >
+                    {hospitalName || HOSPITAL_NAME}
+                  </span>
+                  <span
+                    style={{
+                      writingMode: 'vertical-rl',
+                      WebkitWritingMode: 'vertical-rl',
+                      fontFamily: 'Georgia, Times New Roman, serif',
+                      fontSize: '8.5px',
+                      color: '#475569',
+                      letterSpacing: '1px',
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {hospitalEnName || HOSPITAL_EN}
+                  </span>
                 </div>
               </div>
-                <div className="text-center text-xs text-slate-600 mt-3">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
-                </div>
+              <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
+              <h2 className="text-center text-3xl font-bold text-slate-800 tracking-[0.3em] mb-4" style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}>
+                入 院 记 录
+              </h2>
+              <div className="flex justify-between text-sm text-slate-700 pt-1">
+                <span>姓名：{patient?.name || '＿＿＿'}　性别：{patient?.gender || '＿＿＿'}　年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}</span>
+                <span>病区：{patient?.department ? deriveWardFromDept(patient.department) : '＿＿＿'}　床号：{patient?.bedNo || '＿＿＿'}　{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+              </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">入 院 记 录</h2>
             {isEditing ? (
               <Textarea
                 value={content}
@@ -449,23 +524,36 @@ export default function EmrAdmissionNotePage() {
               </pre>
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right relative pr-4 pb-[30mm]">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="医师签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('医师签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销医师签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
+              <div className="flex flex-col items-end relative pr-4 pb-[30mm]">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-sm font-medium text-slate-700">{signingDoctor || ''}</span>
+                  {signingDoctor && (
+                    <Image
+                      src={getSignatureByName(signingDoctor, 'doctor')}
+                      alt="医师签名"
+                      style={{ height: '26px', width: 'auto', backgroundColor: 'transparent' }}
+                      className="object-contain opacity-85"
+                    />
+                  )}
+                  {!signingDoctor && (
+                    <SignatureSelect
+                      role="doctor"
+                      value={signingDoctor || undefined}
+                      label="医师签名"
+                      editable
+                      variant="text"
+                      onSelect={(doc) => {
+                        setSigningDoctor(doc.name);
+                        toast.success('医师签名成功');
+                      }}
+                      onRevoke={() => {
+                        setSigningDoctor('');
+                        toast.info('已撤销医师签名');
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="text-sm text-slate-600 relative z-10">2024-01-10 11:30</div>
                 {showSeal && (
                   <Image
                     src={hospitalSeal}

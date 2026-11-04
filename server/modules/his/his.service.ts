@@ -5359,7 +5359,7 @@ export class HisService implements OnModuleInit {
         return;
       }
 
-      const seedRecordNos = ['MZ202610242199', 'MZ202610252200', 'MZ20261025018'];
+      const seedRecordNos = ['MZ202610242199', 'MZ20261025018'];
       const [existingSample] = await this.db
         .select({ id: clinicRecords.id })
         .from(clinicRecords)
@@ -5487,100 +5487,6 @@ export class HisService implements OnModuleInit {
         '5. 规律用眼，术后按眼科医嘱护理，定期复查视力',
         '6. 若出现精神症状加重、冲动暴力行为、生殖器化脓感染、大量便血，立即急诊就诊',
       ].join('\n');
-
-      // 学习哥 - 精神障碍系统大病历（家属强制送诊）
-      const xuexiRecordNo = 'MZ202610252200';
-      const xuexiDepartments = ['精神心理科'];
-      const xuexiDoctorName = '乐可';
-
-      const xuexiPhysicalExam = {
-        consciousness: ['清晰'],
-        consciousnessNotes: '',
-        orientation: ['时间', '地点', '人物'],
-        orientationNotes: '定向力完整，时间、地点、人物定向准确',
-        perception: [],
-        perceptionNotes: '未引出幻听、幻视、错觉',
-        thinking: ['思维内容异常', '侵入性思维'],
-        thinkingNotes: '思维连贯，语速正常；思维内容可见大量异常猎奇思维、暴力侵入性想法、泛滥性性冲动思维；无被害妄想、关系妄想、夸大妄想',
-        emotion: ['情感淡漠', '共情缺失'],
-        emotionNotes: '表情平淡，情绪冷漠，无丰富情感反应；对残酷、暴力、伤害内容无感，对他人痛苦无感，情感平淡、共情缺失、良知缺失',
-        cognition: ['自知力缺失'],
-        cognitionNotes: '完全缺失，否认症状、否认疾病、拒绝干预',
-        behavior: ['冲动控制障碍'],
-        behaviorNotes: '冲动亢进，克制力极差，欲望驱动强烈；行为无明显躁动，但内在冲动活跃',
-        general: 'T 36.5℃，P 79次/分，R 18次/分，BP 115/75mmHg。心肺腹未见异常，神经系统生理反射存在，病理反射未引出。躯体发育正常。',
-        notes: '意识清晰，定向力完整，时间、地点、人物定向准确。接触被动，问诊配合一般，表情平淡，情绪冷漠，无丰富情感反应。思维连贯，语速正常，思维内容可见大量异常猎奇思维、暴力侵入性想法、泛滥性性冲动思维。无幻听、幻视、错觉。无被害妄想、关系妄想、夸大妄想。情感反应显著不协调：对残酷、暴力、伤害内容无感，对他人痛苦无感，情感平淡、共情缺失、良知缺失。意志活动：冲动亢进，克制力极差，欲望驱动强烈。行为无明显躁动，但内在冲动活跃。自知力：完全缺失，否认症状、否认疾病、拒绝干预。',
-      };
-
-      const xuexiDiagnoses = [
-        { diseaseKey: 'custom-impulse-control-disorder', displayName: '冲动控制障碍（强迫性性行为障碍/性瘾综合征）', icd10: 'F63.9' },
-        { diseaseKey: 'custom-antisocial-personality-trait', displayName: '反社会人格特质（重度，共情缺失、愧疚缺失、冷酷无情特质）', icd10: 'F60.2' },
-        { diseaseKey: 'custom-violent-curiosity-preference', displayName: '病理性暴力猎奇偏好、异常思维结构', icd10: 'F69' },
-        { diseaseKey: 'custom-impulse-control-impairment', displayName: '冲动控制功能严重受损', icd10: 'F63.9' },
-        { diseaseKey: 'custom-social-maladjustment', displayName: '社会适应不良', icd10: 'Z60.5' },
-      ];
-
-      const xuexiTreatmentPlan = [
-        { key: 'medication', name: '药物治疗', type: 'general' },
-        { key: 'psychotherapy', name: '心理治疗', type: 'general' },
-        { key: 'cbt', name: '认知行为治疗（CBT）', type: 'general' },
-        { key: 'psychological-assessment', name: '心理测评', type: 'assessment', details: 'SCL-90、PDQ-4+人格障碍筛查、BIS冲动量表、Y-BOCS强迫量表、共情能力量表' },
-      ];
-
-      const xuexiPrescriptions = [
-        { drugKey: 'custom-magnesium-valproate', drugName: '丙戊酸镁缓释片', specLabel: '0.25g/片（湖南湘中制药）', dosage: '0.25g', frequency: '每日2次', route: '口服', timeOfDay: '早晚固定服用', remark: '降低中枢兴奋性，压制破坏性冲动、性冲动、暴力侵入思维' },
-        { drugKey: 'custom-sertraline', drugName: '盐酸舍曲林片', specLabel: '50mg/片（浙江华海药业）', dosage: '50mg', frequency: '每日1次', route: '口服', timeOfDay: '晨起服用', remark: '改善强迫性循环思维、无法自控的性行为冲动、心理成瘾渴求' },
-        { drugKey: 'custom-quetiapine-fumarate', drugName: '富马酸喹硫平片', specLabel: '25mg/片（湖南洞庭药业）', dosage: '25mg', frequency: '每晚睡前一次', route: '口服', timeOfDay: '睡前', remark: '镇静异常活跃的猎奇、暴力、性幻想思维' },
-        { drugKey: 'custom-oryzanol', drugName: '谷维素片', specLabel: '10mg/片（上海青平药业）', dosage: '10mg', frequency: '每日3次', route: '口服', remark: '调节植物神经、减少欲望亢奋' },
-      ];
-
-      const xuexiAuxiliaryExam = [
-        '拟完善：血常规、肝肾功能、电解质、甲状腺功能、性激素六项、血脂、血糖、头颅核磁共振MRI',
-        '心理测评：SCL-90、PDQ-4+人格障碍筛查、BIS冲动量表、Y-BOCS强迫量表、共情能力量表',
-      ].join('\n');
-
-      const xuexiNonDrugTreatment = [
-        '心理与行为干预：认知行为治疗（CBT）矫正暴力认知、变态偏好、错误三观、欲望泛滥思维；共情重建训练、道德情绪重建训练；冲动延迟训练、欲望阻断训练；严格管控网络，杜绝暴力猎奇色情信息输入。',
-        '病情分析：患者属于典型的心理人格发育异常+冲动控制障碍+强迫性性行为成瘾组合。核心病理：情感中枢共情功能低下、奖赏机制异常、冲动抑制系统薄弱。表现为：冷血、无愧疚、爱猎奇、爱暴力、性冲动失控、自我约束失效、三观偏异。属于长期形成的复合型心理行为障碍，非精神病性，但人格偏差明显、冲动风险高，必须长期药物+心理干预。',
-      ].join('\n');
-
-      const xuexiHealthEducation = [
-        '1. 严格规律服药，严禁擅自停药减药',
-        '2. 完全禁止浏览暴力、暗黑、猎奇、色情内容',
-        '3. 家属全程监护，管控作息、网络、独处时间，预防冲动性行为失控',
-        '4. 每月精神科复诊，定期复查肝功能、血常规、情绪冲动评估',
-        '5. 若冲动加剧、暴力意念增强、行为失控，立即就诊干预',
-      ].join('\n');
-
-      await insertRecord(xuexiRecordNo, {
-        recordNo: xuexiRecordNo,
-        patientName: '学习哥',
-        gender: '男',
-        age: '17岁',
-        phone: '',
-        departments: xuexiDepartments,
-        department: xuexiDepartments.join(','),
-        visitDate: '2026-10-25',
-        occupation: '学生',
-        ethnicity: '汉族',
-        nativePlace: '',
-        address: '',
-        visitMethod: '家属送诊',
-        cooperation: '欠佳（非自愿）',
-        chiefComplaint: '长期反复无法自控的强迫性性行为、性冲动亢进多年；伴情感淡漠、共情缺失、良知愧疚感缺失、暴力猎奇偏好、残忍思维倾向、冲动控制能力极差、人格发育异常，社会适应不良。',
-        presentIllness: '患者自幼性格异于常人，童年期即表现出情感冷漠、缺乏同情心、无怜悯心，对他人痛苦、悲伤、哭泣完全无触动，无法产生正常人的共情、愧疚、自责情绪。成长过程中性格孤僻、凉薄，待人功利化，人际关系极度淡漠，极少对他人产生真实情感联结，几乎不存在感恩、感动、歉意等正常情绪体验。\n青春期后，患者逐渐出现明显异常的性心理、性冲动亢进症状，表现为：性想法泛滥、性幻想频繁、无法控制浏览色情内容、频繁产生性行为冲动，自我克制完全失效，明知行为过度、不健康、浪费大量时间精力、影响身心与学习生活，依然完全无法自控，符合强迫性性行为障碍（俗称性瘾）全套临床表现。\n同时患者长期存在严重暴力猎奇、变态偏好，主动痴迷血腥、暴力、残害、阴暗、残忍题材内容，对伤害、杀戮、痛苦画面存在特殊兴趣与心理快感，无恐惧感、无不适感，反而具有心理满足感。思维中频繁出现伤害他人、极端暴力、破坏性侵入性想法，可主动脑补残忍场景，无道德排斥、无心理抵触。\n患者情绪特征：情绪偏冷酷稳定，极少焦虑、极少难过、极少自责，对自身所有异常思维、异常偏好、冲动行为无羞耻感、无悔过感。对社会规则、道德约束认可度低，内心蔑视常规、束缚、他人感受，存在明显反社会人格特质。\n冲动控制极差：想法出现即难以压制，欲望驱动极强，自我约束力薄弱，做事随心所欲，缺乏长远后果思考，易被本能、欲望、猎奇心理支配行为。\n人际交往方面：待人敷衍、冷漠、薄情，善于伪装外表温和，内心极度自私凉薄，可理性算计、利用他人，几乎无真心共情与情感付出。\n睡眠节律可，饮食正常，无明显躯体疼痛，无幻觉、无系统性妄想，意识始终清晰。\n患者自知力严重缺失：完全不认为自身心理、人格、冲动、偏好存在疾病问题，拒绝治疗、拒绝干预、否认异常，由家属强制带来就诊。',
-        pastHistory: '既往无重大颅脑外伤史、无昏迷史、无癫痫抽搐史。无严重躯体疾病、无慢性肝肾疾病、无内分泌重大疾病。否认药物过敏史、否认食物过敏史。无精神疾病既往就诊史、无住院史。',
-        personalHistory: '幼年家庭教育严格压抑，自由度低，情感养育薄弱，童年情绪释放渠道缺失。较早接触网络不良信息，长期主动浏览暗黑、暴力、色情、猎奇内容，长期强化异常心理结构。青春期人格进一步固化：冷漠化、欲望化、无共情、无自责、冲动化。',
-        familyHistory: '家族无明确重性精神疾病史。',
-        physicalExam: JSON.stringify(xuexiPhysicalExam) as any,
-        auxiliaryExam: xuexiAuxiliaryExam,
-        diagnoses: JSON.stringify(xuexiDiagnoses) as any,
-        treatmentPlan: JSON.stringify(xuexiTreatmentPlan) as any,
-        nonDrugTreatment: xuexiNonDrugTreatment,
-        healthEducation: xuexiHealthEducation,
-        prescriptions: JSON.stringify(xuexiPrescriptions) as any,
-        doctorName: xuexiDoctorName,
-      });
 
       await insertRecord(mdtRecordNo, {
         recordNo: mdtRecordNo,
@@ -5724,7 +5630,7 @@ export class HisService implements OnModuleInit {
   /**
    * 手动触发测试数据清理并返回统计结果
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
-   * 保留：雷琪媛、李仁杰、学习哥、张某某等正常演示数据
+   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   async runCleanupTestData(): Promise<{
     deletedPatients: number;
@@ -5799,7 +5705,7 @@ export class HisService implements OnModuleInit {
         'tmp', 'temp', '临时',
       ];
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
-      const keepNames = ['雷琪媛', '李仁杰', '学习哥', '张某某'];
+      const keepNames = ['雷琪媛', '李仁杰'];
 
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
@@ -5808,10 +5714,13 @@ export class HisService implements OnModuleInit {
         inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
 
+      // 手动清理测试患者（姓名精确匹配，已从保护名单移除）
+      const manualTestNames = ['学习哥', '张某某'];
+
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
-          or(...patientConditions),
+          or(...patientConditions, inArray(hisPatients.name, manualTestNames)),
           ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id });
@@ -5824,7 +5733,7 @@ export class HisService implements OnModuleInit {
       const clinicResult = await this.db
         .delete(clinicRecords)
         .where(and(
-          or(...clinicConditions),
+          or(...clinicConditions, inArray(clinicRecords.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id });
@@ -5837,7 +5746,7 @@ export class HisService implements OnModuleInit {
       const inpatientResult = await this.db
         .delete(hisInpatients)
         .where(and(
-          or(...inpatientConditions),
+          or(...inpatientConditions, inArray(hisInpatients.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id });
@@ -5850,7 +5759,7 @@ export class HisService implements OnModuleInit {
       const examResult = await this.db
         .delete(hisExaminationRequests)
         .where(and(
-          or(...examConditions),
+          or(...examConditions, inArray(hisExaminationRequests.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id });
@@ -5863,7 +5772,7 @@ export class HisService implements OnModuleInit {
       const surgeryResult = await this.db
         .delete(hisSurgeryRequests)
         .where(and(
-          or(...surgeryConditions),
+          or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id });
@@ -5876,7 +5785,7 @@ export class HisService implements OnModuleInit {
       const bloodResult = await this.db
         .delete(hisBloodRequests)
         .where(and(
-          or(...bloodConditions),
+          or(...bloodConditions, inArray(hisBloodRequests.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id });
@@ -5889,7 +5798,7 @@ export class HisService implements OnModuleInit {
       const consultationResult = await this.db
         .delete(hisConsultations)
         .where(and(
-          or(...consultationConditions),
+          or(...consultationConditions, inArray(hisConsultations.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id });
@@ -5902,7 +5811,7 @@ export class HisService implements OnModuleInit {
       const admissionResult = await this.db
         .delete(hisAdmissionRequests)
         .where(and(
-          or(...admissionConditions),
+          or(...admissionConditions, inArray(hisAdmissionRequests.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id });
@@ -5915,7 +5824,7 @@ export class HisService implements OnModuleInit {
       const prescriptionResult = await this.db
         .delete(hisPrescriptions)
         .where(and(
-          or(...prescriptionConditions),
+          or(...prescriptionConditions, inArray(hisPrescriptions.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id });
@@ -5928,7 +5837,7 @@ export class HisService implements OnModuleInit {
       const certResult = await this.db
         .delete(hospitalCertificates)
         .where(and(
-          or(...certConditions),
+          or(...certConditions, inArray(hospitalCertificates.patientName, manualTestNames)),
           ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id });
@@ -5990,7 +5899,7 @@ export class HisService implements OnModuleInit {
   /**
    * 全站测试/假数据清理（每次启动执行，确保测试数据不残留）
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
-   * 保留：雷琪媛、李仁杰、学习哥、张某某等正常演示数据
+   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   private async cleanupTestData(): Promise<void> {
     try {
@@ -6022,7 +5931,9 @@ export class HisService implements OnModuleInit {
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
 
       // 需保留的演示患者姓名（保护名单）
-      const keepNames = ['雷琪媛', '李仁杰', '学习哥', '张某某'];
+      const keepNames = ['雷琪媛', '李仁杰'];
+      // 需清理的测试患者姓名（精确匹配）
+      const extraTestNames = ['学习哥', '张某某'];
 
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
@@ -6035,7 +5946,7 @@ export class HisService implements OnModuleInit {
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
-          or(...patientConditions),
+          or(...patientConditions, inArray(hisPatients.name, extraTestNames)),
           ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id, name: hisPatients.name });
@@ -6052,7 +5963,7 @@ export class HisService implements OnModuleInit {
       const clinicResult = await this.db
         .delete(clinicRecords)
         .where(and(
-          or(...clinicConditions),
+          or(...clinicConditions, inArray(clinicRecords.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id, patientName: clinicRecords.patientName, recordNo: clinicRecords.recordNo });
@@ -6069,7 +5980,7 @@ export class HisService implements OnModuleInit {
       const inpatientResult = await this.db
         .delete(hisInpatients)
         .where(and(
-          or(...inpatientConditions),
+          or(...inpatientConditions, inArray(hisInpatients.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id, patientName: hisInpatients.patientName, inpatientNo: hisInpatients.inpatientNo });
@@ -6086,7 +5997,7 @@ export class HisService implements OnModuleInit {
       const examResult = await this.db
         .delete(hisExaminationRequests)
         .where(and(
-          or(...examConditions),
+          or(...examConditions, inArray(hisExaminationRequests.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id, patientName: hisExaminationRequests.patientName });
@@ -6103,7 +6014,7 @@ export class HisService implements OnModuleInit {
       const surgeryResult = await this.db
         .delete(hisSurgeryRequests)
         .where(and(
-          or(...surgeryConditions),
+          or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id, patientName: hisSurgeryRequests.patientName });
@@ -6120,7 +6031,7 @@ export class HisService implements OnModuleInit {
       const bloodResult = await this.db
         .delete(hisBloodRequests)
         .where(and(
-          or(...bloodConditions),
+          or(...bloodConditions, inArray(hisBloodRequests.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id, patientName: hisBloodRequests.patientName });
@@ -6137,7 +6048,7 @@ export class HisService implements OnModuleInit {
       const consultationResult = await this.db
         .delete(hisConsultations)
         .where(and(
-          or(...consultationConditions),
+          or(...consultationConditions, inArray(hisConsultations.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id, patientName: hisConsultations.patientName });
@@ -6154,7 +6065,7 @@ export class HisService implements OnModuleInit {
       const admissionResult = await this.db
         .delete(hisAdmissionRequests)
         .where(and(
-          or(...admissionConditions),
+          or(...admissionConditions, inArray(hisAdmissionRequests.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id, patientName: hisAdmissionRequests.patientName });
@@ -6171,7 +6082,7 @@ export class HisService implements OnModuleInit {
       const prescriptionResult = await this.db
         .delete(hisPrescriptions)
         .where(and(
-          or(...prescriptionConditions),
+          or(...prescriptionConditions, inArray(hisPrescriptions.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id, patientName: hisPrescriptions.patientName });
@@ -6188,7 +6099,7 @@ export class HisService implements OnModuleInit {
       const certResult = await this.db
         .delete(hospitalCertificates)
         .where(and(
-          or(...certConditions),
+          or(...certConditions, inArray(hospitalCertificates.patientName, extraTestNames)),
           ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id, patientName: hospitalCertificates.patientName });
@@ -6197,10 +6108,24 @@ export class HisService implements OnModuleInit {
         this.logger.log(`[清理测试数据] 已清理 ${certResult.length} 条测试诊断证明`);
       }
 
+      // 测试病程记录（通过住院记录关联清理）
+      const progressNoteResult = await this.db
+        .delete(hisProgressNotes)
+        .where(sql`
+          ${hisProgressNotes.inpatientId} IN (
+            SELECT id FROM his_inpatients WHERE patient_name = ANY(${extraTestNames}::text[])
+          )
+        `)
+        .returning({ id: hisProgressNotes.id });
+
+      if (progressNoteResult.length > 0) {
+        this.logger.log(`[清理测试数据] 已清理 ${progressNoteResult.length} 条测试病程记录`);
+      }
+
       const totalCleaned = patientResult.length + clinicResult.length + inpatientResult.length
         + examResult.length + surgeryResult.length + bloodResult.length
         + consultationResult.length + admissionResult.length + prescriptionResult.length
-        + certResult.length;
+        + certResult.length + progressNoteResult.length;
 
       if (totalCleaned === 0) {
         this.logger.log('[清理测试数据] 未发现需要清理的测试数据');
@@ -6219,7 +6144,7 @@ export class HisService implements OnModuleInit {
     try {
       const SEED_MARKER_KEY = 'seed_patients_v1';
 
-      const seedPatientNos = ['MZ20261025018', 'MZ202610242199', 'MZ202610252200'];
+      const seedPatientNos = ['MZ20261025018', 'MZ202610242199'];
       const [{ existingCount }] = await this.db
         .select({ existingCount: count() })
         .from(hisPatients)
@@ -6264,19 +6189,6 @@ export class HisService implements OnModuleInit {
           address: '北京市西城区复兴门内大街1号',
           department: '精神心理科',
           diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
-          patientType: 'outpatient' as const,
-          status: 'active' as const,
-        },
-        {
-          patientNo: 'MZ202610252200',
-          name: '学习哥',
-          gender: '男',
-          age: '22',
-          phone: '13700137004',
-          idCard: '110105200406200567',
-          address: '北京市朝阳区学院路15号',
-          department: '精神心理科',
-          diagnosis: '适应障碍；学习焦虑',
           patientType: 'outpatient' as const,
           status: 'active' as const,
         },

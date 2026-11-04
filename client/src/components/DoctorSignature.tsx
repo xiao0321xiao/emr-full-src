@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   Popover,
@@ -6,16 +6,28 @@ import {
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
-import { Search, PenLine, RotateCcw } from 'lucide-react';
+import { Search, PenLine, RotateCcw, X } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
+export interface DoctorSignaturePerson {
+  id: string;
+  name: string;
+  title?: string;
+  department?: string;
+}
+
 interface DoctorSignatureProps {
   doctorName?: string;
+  /** 多医生名字数组（优先） */
+  doctorNames?: string[];
   showImage?: boolean;
   label?: string;
+  /** 单值选择回调 */
   onSelect?: (doctor: Doctor) => void;
+  /** 多值变化回调 */
+  onChange?: (names: string[]) => void;
   editable?: boolean;
   /** 以按钮形式展示：未签名时显示按钮，点击弹出选择框 */
   buttonMode?: boolean;
@@ -26,6 +38,8 @@ interface DoctorSignatureProps {
   onRevoke?: () => void;
   /** 签名尺寸：xs 约60px宽，sm 约80px宽，md 约120px宽（默认），lg 约160px宽 */
   size?: 'xs' | 'sm' | 'md' | 'lg';
+  /** 是否允许多个医生 */
+  multiple?: boolean;
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -37,26 +51,71 @@ const SIGNATURE_SIZE_MAP = {
   lg: { minWidth: '160px', minHeight: '44px' },
 } as const;
 
+// 签名显示内容（图片或文字签名）——完整显示，不截断
+const SignatureContent: React.FC<{
+  name: string;
+  withImage: boolean;
+}> = ({ name, withImage }) => {
+  const url = withImage ? getDoctorSignature(name) : undefined;
+  const containerRef = useRef<HTMLSpanElement>(null);
+
+  if (url) {
+    return (
+      <span
+        ref={containerRef}
+        className="w-full h-full flex items-center justify-center overflow-visible"
+      >
+        <Image
+          src={url}
+          alt={`${name}签名`}
+          className="max-w-full max-h-full w-auto h-auto opacity-85 object-contain"
+          style={{ backgroundColor: 'transparent' }}
+        />
+      </span>
+    );
+  }
+  // 无签名图片时，显示文字签名（粗体 + 手写风格）
+  return (
+    <span
+      className="font-bold text-slate-800 text-base"
+      style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+    >
+      {name}
+    </span>
+  );
+};
+
 export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   doctorName,
+  doctorNames,
   showImage = false,
   label = '医师签名',
   onSelect,
+  onChange,
   editable = false,
   buttonMode = false,
   className = '',
   currentUserName,
   onRevoke,
   size = 'md',
+  multiple = false,
 }) => {
   const sigStyle = SIGNATURE_SIZE_MAP[size];
   const sigMinWidth = sigStyle.minWidth;
   const sigMinHeight = sigStyle.minHeight;
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
-  const [isSigned, setIsSigned] = useState(showImage || Boolean(doctorName));
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
+
+  // 选中的名字数组（统一用数组）
+  const selectedNames = useMemo(() => {
+    if (multiple && doctorNames && doctorNames.length > 0) return doctorNames;
+    if (doctorName) return [doctorName];
+    return [];
+  }, [doctorName, doctorNames, multiple]);
+
+  const isSigned = selectedNames.length > 0;
 
   // 搜索防抖 200ms
   useEffect(() => {
@@ -70,34 +129,30 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     ? doctors.find((d) => d.name === currentUserName)
     : undefined;
 
-  // 默认医生为乐可（系统内置默认医师）
-  // 登录绑定模式下，显示名始终为当前登录用户
-  const displayName = isLoginBound
-    ? currentUserName!
-    : doctorName || '乐可';
-  const selectedDoctor = doctors.find((d) => d.name === displayName);
-  const hasSignatureImg =
-    displayName === '乐可' || (selectedDoctor?.hasSignature ?? false);
+  const displayName = selectedNames.length > 0
+    ? selectedNames.join('、')
+    : (isLoginBound ? (currentUserName || '') : '');
+
+  const hasSignatureImg = (name: string): boolean => {
+    const doc = doctors.find((d) => d.name === name);
+    return name === '乐可' || (doc?.hasSignature ?? false);
+  };
 
   // 决定是否展示签名
-  const showSignature = editable ? isSigned : showImage;
-
-
+  const showSignature = editable ? isSigned : showImage || isSigned;
 
   const handleRevoke = () => {
-    setIsSigned(false);
     onRevoke?.();
+    onChange?.([]);
   };
 
   const handleDirectSign = () => {
     if (!currentUserName) return;
-    setIsSigned(true);
     if (boundDoctor) {
       onSelect?.(boundDoctor);
+      onChange?.([currentUserName]);
     }
   };
-
-  const signatureUrl = getDoctorSignature(displayName, selectedDoctor?.id);
 
   // 过滤医生列表
   const filteredDoctors = useMemo(() => {
@@ -117,41 +172,50 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   }, [doctors, debouncedKeyword]);
 
   const handleSelectDoctor = (doc: Doctor) => {
-    setIsSigned(true);
-    onSelect?.(doc);
-    setOpen(false);
-    setSearchKeyword('');
+    if (multiple) {
+      const exists = selectedNames.includes(doc.name);
+      const next = exists
+        ? selectedNames.filter((n) => n !== doc.name)
+        : [...selectedNames, doc.name];
+      onChange?.(next);
+      // 保持弹窗打开
+      setSearchKeyword('');
+    } else {
+      onSelect?.(doc);
+      onChange?.([doc.name]);
+      setOpen(false);
+      setSearchKeyword('');
+    }
   };
 
-  // 签名显示内容（图片或文字签名）
-  const SignatureContent = ({
-    name,
-    withImage,
-  }: {
-    name: string;
-    withImage: boolean;
-  }) => {
-    const url = withImage ? getDoctorSignature(name) : undefined;
-    if (url) {
-      return (
-        <span className="w-full h-full flex items-center justify-center overflow-visible">
-          <Image
-            src={url}
-            alt={`${name}签名`}
-            className="max-w-full max-h-full w-auto h-auto opacity-85 object-contain"
-            style={{ backgroundColor: 'transparent' }}
-          />
-        </span>
-      );
+  const handleRemoveName = (name: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const next = selectedNames.filter((n) => n !== name);
+    onChange?.(next);
+  };
+
+  // 多医生签名展示组：姓名 + 签名图 并排
+  const MultiSigDisplay = () => {
+    if (!showSignature || selectedNames.length === 0) {
+      return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
-    // 无签名图片时，显示文字签名（粗体 + 手写风格）
     return (
-      <span
-        className="font-bold text-slate-800 text-base"
-        style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-      >
-        {name}
-      </span>
+      <div className="flex items-center gap-2 flex-wrap">
+        {selectedNames.map((name, idx) => (
+          <div key={name + idx} className="flex items-center gap-1">
+            {idx > 0 && <span className="text-slate-400 text-xs">/</span>}
+            <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
+              {name}
+            </span>
+            <span
+              className="inline-flex items-center justify-center overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
+            >
+              <SignatureContent name={name} withImage={hasSignatureImg(name)} />
+            </span>
+          </div>
+        ))}
+      </div>
     );
   };
 
@@ -167,8 +231,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
           className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
           style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
         >
-         {showSignature ? (
-           <SignatureContent name={displayName} withImage={hasSignatureImg} />
+          {multiple ? (
+            <MultiSigDisplay />
+          ) : showSignature ? (
+           <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
          ) : (
            <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
          )}
@@ -191,13 +257,13 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
                style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
              >
-               <SignatureContent name={displayName} withImage={hasSignatureImg} />
+               <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
              </span>
              <button
                type="button"
                onClick={handleRevoke}
               className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 border border-slate-300 rounded hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition-colors"
-              aria-label="撤销签名"
+               aria-label="撤销签名"
             >
               <RotateCcw size={12} />
               撤销签名
@@ -233,7 +299,11 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                   className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
                   style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
                 >
-                 <SignatureContent name={displayName} withImage={hasSignatureImg} />
+                  {multiple ? (
+                    <MultiSigDisplay />
+                  ) : (
+                    <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
+                  )}
                </span>
              </button>
            ) : (
@@ -247,8 +317,34 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
              </button>
           )}
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-3 max-h-80 flex flex-col" align="end">
-          <div className="text-xs text-slate-500 mb-2 font-medium flex-shrink-0">选择签名医生</div>
+        <PopoverContent className="w-72 p-3 max-h-96 flex flex-col" align="end">
+          <div className="text-xs text-slate-500 mb-2 font-medium flex-shrink-0">
+            选择签名医生
+            {multiple && <span className="text-blue-500 ml-1">（可多选）</span>}
+          </div>
+          {multiple && selectedNames.length > 0 && (
+            <div className="mb-2 p-2 bg-blue-50 rounded-md border border-blue-100 flex-shrink-0">
+              <div className="text-xs text-slate-500 mb-1">已选 {selectedNames.length} 位</div>
+              <div className="flex flex-wrap gap-1">
+                {selectedNames.map((name, idx) => (
+                  <span
+                    key={name + idx}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 rounded-full text-xs text-blue-700"
+                  >
+                    {name}
+                    <button
+                      type="button"
+                      onClick={(e) => handleRemoveName(name, e)}
+                      className="text-blue-400 hover:text-red-500"
+                      aria-label={`移除${name}`}
+                    >
+                      <X size={10} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="relative mb-2 flex-shrink-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             <Input
@@ -267,13 +363,14 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
             ) : (
               filteredDoctors.map((doc: Doctor) => {
                 const url = getDoctorSignature(doc.name, doc.id);
+                const isSelected = selectedNames.includes(doc.name);
                 return (
                   <button
                     key={doc.id}
                     type="button"
                     onClick={() => handleSelectDoctor(doc)}
                     className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
-                      displayName === doc.name ? 'bg-blue-50' : ''
+                      isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
                     }`}
                   >
                     <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
@@ -290,12 +387,14 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                       </div>
                     </div>
                     {url ? (
-                      <Image
-                        src={url}
-                        alt={`${doc.name}签名`}
-                        className="h-5 w-14 object-contain opacity-80 flex-shrink-0"
-                        style={{ backgroundColor: 'transparent' }}
-                      />
+                      <div className="w-16 h-6 flex items-center justify-center flex-shrink-0">
+                        <Image
+                          src={url}
+                          alt={`${doc.name}签名`}
+                          className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
+                          style={{ backgroundColor: 'transparent' }}
+                        />
+                      </div>
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
                         文字签名
@@ -306,6 +405,38 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               })
             )}
           </div>
+          {multiple ? (
+            <div className="mt-2 pt-2 border-t border-slate-100 flex justify-between flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleRevoke}
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                aria-label="清空全部"
+              >
+                <RotateCcw size={12} />
+                清空
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+              >
+                完成
+              </button>
+            </div>
+          ) : isSigned && (
+            <div className="mt-2 pt-2 border-t border-slate-100 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleRevoke}
+                className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                aria-label="撤销签名"
+              >
+                <RotateCcw size={12} />
+                撤销签名
+              </button>
+            </div>
+          )}
         </PopoverContent>
       </Popover>
     );
@@ -318,35 +449,35 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
       >
          {label}：
-          <span
-            className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
-            style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
-          >
-           {showSignature ? (
-             <SignatureContent name={displayName} withImage={hasSignatureImg} />
-           ) : (
-             <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
-           )}
+         <span
+           className="inline-flex items-center justify-center border-b border-slate-400 w-auto pb-0.5 overflow-visible"
+           style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+         >
+          {showSignature ? (
+            <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
+          ) : (
+            <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+          )}
          </span>
-         {showSignature ? (
-          <button
-            type="button"
-            onClick={handleRevoke}
-            className="text-xs text-slate-400 hover:text-red-500 transition-colors"
-            aria-label="撤销签名"
-          >
-            撤销
-          </button>
+        {showSignature ? (
+         <button
+           type="button"
+           onClick={handleRevoke}
+           className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+           aria-label="撤销签名"
+         >
+           撤销
+         </button>
         ) : (
-          <button
-            type="button"
-            onClick={handleDirectSign}
-            className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
-            aria-label={`签名：${displayName}`}
-          >
-            签名
-          </button>
-        )}
+         <button
+           type="button"
+           onClick={handleDirectSign}
+           className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
+           aria-label={`签名：${displayName}`}
+         >
+           签名
+         </button>
+       )}
       </span>
     );
   }
@@ -357,22 +488,44 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <PopoverTrigger asChild>
         <span className="inline-flex">{signatureDisplay}</span>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-2 max-h-80 flex flex-col" align="start">
-        <div className="text-xs text-slate-500 mb-2 px-1 flex-shrink-0">选择医生签名</div>
+      <PopoverContent className="w-64 p-2 max-h-96 flex flex-col" align="start">
+        <div className="text-xs text-slate-500 mb-2 px-1 flex-shrink-0">
+          选择医生签名
+          {multiple && <span className="text-blue-500 ml-1">（可多选）</span>}
+        </div>
+        {multiple && selectedNames.length > 0 && (
+          <div className="mb-2 p-2 bg-blue-50 rounded-md border border-blue-100 flex-shrink-0">
+            <div className="flex flex-wrap gap-1">
+              {selectedNames.map((name, idx) => (
+                <span
+                  key={name + idx}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 rounded-full text-xs text-blue-700"
+                >
+                  {name}
+                  <button
+                    type="button"
+                    onClick={(e) => handleRemoveName(name, e)}
+                    className="text-blue-400 hover:text-red-500"
+                    aria-label={`移除${name}`}
+                  >
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 min-h-0">
           {doctors.map((doctor) => {
             const url = getDoctorSignature(doctor.name, doctor.id);
+            const isSelected = selectedNames.includes(doctor.name);
             return (
               <button
                 key={doctor.id}
                 type="button"
-                onClick={() => {
-                  setIsSigned(true);
-                  onSelect?.(doctor as unknown as Doctor);
-                  setOpen(false);
-                }}
+                onClick={() => handleSelectDoctor(doctor)}
                 className={`w-full flex items-center gap-3 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
-                  displayName === doctor.name ? 'bg-blue-50' : ''
+                  isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
                 }`}
               >
                 <div className="flex-1 min-w-0">
@@ -384,12 +537,14 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                   </div>
                 </div>
                 {url ? (
-                <Image
-                  src={url}
-                  alt={`${doctor.name}签名`}
-                  className="h-6 w-16 object-contain opacity-80 flex-shrink-0"
-                  style={{ backgroundColor: 'transparent' }}
-                />
+                <div className="w-16 h-6 flex items-center justify-center flex-shrink-0">
+                  <Image
+                    src={url}
+                    alt={`${doctor.name}签名`}
+                    className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
+                    style={{ backgroundColor: 'transparent' }}
+                  />
+                </div>
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">
                     无签名
@@ -399,8 +554,26 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
             );
           })}
         </div>
-        {isSigned && (
-          <div className="mt-2 pt-2 border-t border-slate-100">
+        {multiple ? (
+          <div className="mt-2 pt-2 border-t border-slate-100 flex justify-between flex-shrink-0">
+            <button
+              type="button"
+              onClick={handleRevoke}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+            >
+              <RotateCcw size={12} />
+              清空
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+            >
+              完成
+            </button>
+          </div>
+        ) : isSigned && (
+          <div className="mt-2 pt-2 border-t border-slate-100 flex-shrink-0">
             <button
               type="button"
               onClick={handleRevoke}

@@ -6,8 +6,10 @@ export interface DocRecord {
   docName: string;
   patientId?: string;
   patientName: string;
-  formData: Record<string, string>;
+  formData: Record<string, string | string[]>;
   doctorName?: string;
+  /** 多医生签名（数组形式，新字段；兼容旧的 doctorName 单值） */
+  doctorNames?: string[];
   doctorSigned: boolean;
   status: 'draft' | 'saved' | 'pending_review' | 'qc_pending' | 'qc_done';
   createdAt: string;

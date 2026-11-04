@@ -16,9 +16,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@client/src/components/ui/label';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
+import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import * as hisApi from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 // ============== 类型定义 ==============
 
@@ -76,7 +79,7 @@ interface RoundsRecordRaw {
 
 // ============== Hook：合并多源病程数据 ==============
 
-function useUnifiedCourseNotes(patientId: string | undefined, refreshKey: number): UnifiedCourseNote[] {
+function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient | null, refreshKey: number): UnifiedCourseNote[] {
   const [notes, setNotes] = useState<UnifiedCourseNote[]>([]);
 
   useEffect(() => {
@@ -85,107 +88,163 @@ function useUnifiedCourseNotes(patientId: string | undefined, refreshKey: number
       return;
     }
 
-    const result: UnifiedCourseNote[] = [];
+    let cancelled = false;
 
-    // 1. 首次病程记录
-    try {
-      const fcKey = `emr_first_course_${patientId}`;
-      const fcRaw = localStorage.getItem(fcKey);
-      if (fcRaw) {
-        const fcParsed = JSON.parse(fcRaw);
-        const fcList: FirstCourseNoteRaw[] = Array.isArray(fcParsed)
-          ? fcParsed
-          : fcParsed.notes || [];
-        for (const note of fcList) {
-          result.push({
-            id: note.id,
-            type: 'first-course',
-            typeLabel: '首次病程记录',
-            datetime: note.date,
-            content: note.content,
-            signers: [{ name: note.doctor }],
-          });
-        }
-      }
-    } catch {
-      // ignore
-    }
+    const loadLocal = (): UnifiedCourseNote[] => {
+      const result: UnifiedCourseNote[] = [];
 
-    // 2. 日常病程记录
-    try {
-      const dcKey = `emr_daily_course_${patientId}`;
-      const dcRaw = localStorage.getItem(dcKey);
-      if (dcRaw) {
-        const dcParsed = JSON.parse(dcRaw);
-        const dcList: DailyCourseNoteRaw[] = Array.isArray(dcParsed)
-          ? dcParsed
-          : dcParsed.notes || [];
-        for (const note of dcList) {
-          let noteType: UnifiedCourseNote['type'] = 'daily';
-          let noteLabel = '日常病程记录';
-          if (note.type === '主任查房') {
-            noteType = 'director-rounds';
-            noteLabel = '主任查房记录';
-          } else if (note.type === '主治医师查房') {
-            noteType = 'attending-rounds';
-            noteLabel = '主治医师查房记录';
+      // 1. 首次病程记录
+      try {
+        const fcKey = `emr_first_course_${patientId}`;
+        const fcRaw = localStorage.getItem(fcKey);
+        if (fcRaw) {
+          const fcParsed = JSON.parse(fcRaw);
+          const fcList: FirstCourseNoteRaw[] = Array.isArray(fcParsed)
+            ? fcParsed
+            : fcParsed.notes || [];
+          for (const note of fcList) {
+            result.push({
+              id: note.id,
+              type: 'first-course',
+              typeLabel: '首次病程记录',
+              datetime: note.date,
+              content: note.content,
+              signers: [{ name: note.doctor }],
+            });
           }
-          result.push({
-            id: note.id,
-            type: noteType,
-            typeLabel: noteLabel,
-            datetime: note.date,
-            content: note.content,
-            signers: [{ name: note.doctor }],
-          });
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
 
-    // 3. 查房记录
-    try {
-      const rdKey = `emr_rounds_${patientId}`;
-      const rdRaw = localStorage.getItem(rdKey);
-      if (rdRaw) {
-        const rdParsed = JSON.parse(rdRaw);
-        const rdList: RoundsRecordRaw[] = Array.isArray(rdParsed)
-          ? rdParsed
-          : rdParsed.records || [];
-        for (const record of rdList) {
-          let rdType: UnifiedCourseNote['type'] = 'attending-rounds';
-          let rdLabel = '主治医师查房记录';
-          if (record.level === '主任医师' || record.level === '副主任医师') {
-            rdType = 'director-rounds';
-            rdLabel = `${record.level}查房记录`;
-          } else {
-            rdLabel = `${record.level}查房记录`;
+      // 2. 日常病程记录
+      try {
+        const dcKey = `emr_daily_course_${patientId}`;
+        const dcRaw = localStorage.getItem(dcKey);
+        if (dcRaw) {
+          const dcParsed = JSON.parse(dcRaw);
+          const dcList: DailyCourseNoteRaw[] = Array.isArray(dcParsed)
+            ? dcParsed
+            : dcParsed.notes || [];
+          for (const note of dcList) {
+            let noteType: UnifiedCourseNote['type'] = 'daily';
+            let noteLabel = '日常病程记录';
+            if (note.type === '主任查房') {
+              noteType = 'director-rounds';
+              noteLabel = '主任查房记录';
+            } else if (note.type === '主治医师查房') {
+              noteType = 'attending-rounds';
+              noteLabel = '主治医师查房记录';
+            }
+            result.push({
+              id: note.id,
+              type: noteType,
+              typeLabel: noteLabel,
+              datetime: note.date,
+              content: note.content,
+              signers: [{ name: note.doctor }],
+            });
           }
-          result.push({
-            id: record.id,
-            type: rdType,
-            typeLabel: rdLabel,
-            datetime: record.date,
-            content: record.content,
-            signers: [{ name: record.doctor, title: record.level }],
-          });
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
 
-    // 按时间升序排列（老的在前）
-    result.sort((a, b) => {
+      // 3. 查房记录
+      try {
+        const rdKey = `emr_rounds_${patientId}`;
+        const rdRaw = localStorage.getItem(rdKey);
+        if (rdRaw) {
+          const rdParsed = JSON.parse(rdRaw);
+          const rdList: RoundsRecordRaw[] = Array.isArray(rdParsed)
+            ? rdParsed
+            : rdParsed.records || [];
+          for (const record of rdList) {
+            let rdType: UnifiedCourseNote['type'] = 'attending-rounds';
+            let rdLabel = '主治医师查房记录';
+            if (record.level === '主任医师' || record.level === '副主任医师') {
+              rdType = 'director-rounds';
+              rdLabel = `${record.level}查房记录`;
+            } else {
+              rdLabel = `${record.level}查房记录`;
+            }
+            result.push({
+              id: record.id,
+              type: rdType,
+              typeLabel: rdLabel,
+              datetime: record.date,
+              content: record.content,
+              signers: [{ name: record.doctor, title: record.level }],
+            });
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      return result;
+    };
+
+    const localNotes = loadLocal();
+
+    // 按时间升序排列
+    localNotes.sort((a, b) => {
       const ta = new Date(a.datetime.replace(/\//g, '-')).getTime();
       const tb = new Date(b.datetime.replace(/\//g, '-')).getTime();
       if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta - tb;
       return a.datetime.localeCompare(b.datetime);
     });
 
-    setNotes(result);
-  }, [patientId, refreshKey]);
+    setNotes(localNotes);
+
+    // localStorage 为空且是住院患者 → 从后端加载
+    const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
+    if (localNotes.length === 0 && isInpatient) {
+      let cancelled2 = false;
+      (async () => {
+        try {
+          const allNotes = await hisApi.listProgressNotes(patientId);
+          if (cancelled2) return;
+          const backendResult: UnifiedCourseNote[] = [];
+          for (const n of allNotes) {
+            let noteType: UnifiedCourseNote['type'] = 'daily';
+            let noteLabel = '日常病程记录';
+            if (n.noteType === 'first_progress') {
+              noteType = 'first-course';
+              noteLabel = '首次病程记录';
+            } else if (n.noteType === 'senior_rounding') {
+              noteType = 'director-rounds';
+              noteLabel = '主任医师查房记录';
+            } else if (n.noteType === 'admission') {
+              continue;  // 入院记录单独页面展示
+            }
+            backendResult.push({
+              id: n.id,
+              type: noteType,
+              typeLabel: noteLabel,
+              datetime: n.noteTime || '',
+              content: n.content || '',
+              signers: n.doctorName ? [{ name: n.doctorName }] : [],
+            });
+          }
+          backendResult.sort((a, b) => {
+            const ta = new Date(a.datetime.replace(/\//g, '-')).getTime();
+            const tb = new Date(b.datetime.replace(/\//g, '-')).getTime();
+            if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta - tb;
+            return a.datetime.localeCompare(b.datetime);
+          });
+          if (!cancelled2 && backendResult.length > 0) {
+            setNotes(backendResult);
+          }
+        } catch (err) {
+          logger.warn('CourseRecord 从后端加载病程记录失败', err);
+        }
+      })();
+      return () => { cancelled2 = true; };
+    }
+
+    return () => { cancelled = true; };
+  }, [patientId, patient, refreshKey]);
 
   return notes;
 }
@@ -232,19 +291,19 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
   const items = signers
     .map(
       (s) => `
-        <div class="cr-signer-col">
-          <div class="cr-signer-sig">
+        <div class="cr-signer-item">
+          <div class="cr-signer-name-left">${escapeHtml(s.name)}${s.title ? `（${escapeHtml(s.title)}）` : ''}</div>
+          <div class="cr-signer-sig-right">
             <img src="${getSignatureByName(s.name, 'doctor')}" alt="${escapeHtml(s.name)}签名" />
           </div>
-          <div class="cr-signer-line"></div>
-          <div class="cr-signer-name">${escapeHtml(s.name)}${s.title ? `（${escapeHtml(s.title)}）` : ''}</div>
         </div>
       `,
     )
     .join('');
+  const datetime = '';  // 日期由调用方控制
   return `
-    <div class="cr-signers-row">
-      <div class="cr-signers-inner">
+    <div class="cr-signers-block">
+      <div class="cr-signers-row">
         ${items}
       </div>
     </div>
@@ -312,62 +371,76 @@ const COURSE_RECORD_STYLES = `
     break-after: auto;
   }
 
-  /* ===== 页眉 ===== */
+  /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
   .cr-header {
-    text-align: center;
-    margin-bottom: 18px;
+    position: relative;
+    padding-left: 38px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid #334155;
+    min-height: 72px;
   }
-  .cr-header-top {
+  .cr-hospital-vertical {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin-bottom: 4px;
+    align-items: flex-start;
+    gap: 4px;
   }
   .cr-emblem {
-    width: 48px;
-    height: 48px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
+    margin-top: 2px;
   }
-  .cr-hospital-block {
+  .cr-hospital-v-text {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 3px;
   }
-  .cr-hospital-name {
+  .cr-hv-cn {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
-    font-size: 24px;
+    font-size: 15px;
     font-weight: bold;
     color: #1a365d;
-    line-height: 1.2;
-    letter-spacing: 4px;
-    text-align: center;
-  }
-  .cr-hospital-en {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 10.5px;
-    color: #334155;
-    letter-spacing: 1.5px;
-    margin-top: 5px;
-    text-align: justify;
-    text-align-last: justify;
-    font-weight: 500;
+    letter-spacing: 3px;
     line-height: 1.1;
-    white-space: nowrap;
+    text-orientation: upright;
+  }
+  .cr-hv-en {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 7.5px;
+    color: #475569;
+    letter-spacing: 1.5px;
+    text-orientation: mixed;
+    line-height: 1.2;
   }
   .cr-doc-title {
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
-    font-size: 26px;
+    font-size: 22px;
     font-weight: bold;
-    color: #1a202c;
+    color: #1e293b;
     text-align: center;
-    letter-spacing: 8px;
-    margin-top: 10px;
-    margin-bottom: 6px;
+    letter-spacing: 6px;
+    margin: 4px 0 6px 0;
     line-height: 1.3;
+  }
+  .cr-page-no {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 12px;
+    color: #475569;
+    font-family: "SimSun", "宋体", serif;
   }
   .cr-patient-bar {
     display: flex;
@@ -434,51 +507,47 @@ const COURSE_RECORD_STYLES = `
   }
 
   /* ===== 签名区 ===== */
-  .cr-signers-row {
+  /* ===== 签名区（湘雅样式：姓名左+签名图右，并排，日期在下） ===== */
+  .cr-signers-block {
     display: flex;
     justify-content: flex-end;
-    width: 100%;
-    margin-top: 8px;
+    margin-top: 10px;
   }
-  .cr-signers-inner {
+  .cr-signers-row {
     display: flex;
+    align-items: flex-start;
     gap: 20px;
   }
-  .cr-signer-col {
-    flex: 1;
-    min-width: 110px;
-    max-width: 150px;
-    text-align: center;
+  .cr-signer-item {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-  }
-  .cr-signer-sig {
-    height: 30px;
-    display: flex;
     align-items: flex-end;
-    justify-content: center;
-    margin-bottom: 2px;
+    gap: 2px;
   }
-  .cr-signer-sig img {
+  .cr-signer-item > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cr-signer-name-left {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 13px;
+    color: #1a202c;
+    white-space: nowrap;
+  }
+  .cr-signer-sig-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+  }
+  .cr-signer-sig-right img {
     max-width: 100%;
-    max-height: 30px;
+    max-height: 26px;
     width: auto;
     height: auto;
     object-fit: contain;
     background: transparent;
-  }
-  .cr-signer-line {
-    height: 1px;
-    background: #1a202c;
-    width: 100%;
-  }
-  .cr-signer-name {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 12px;
-    color: #1a202c;
-    margin-top: 3px;
-    text-align: center;
   }
 
   /* ===== 页脚页码 ===== */
@@ -521,9 +590,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   const patientLineLeft = `姓名：${patientName || '＿＿＿'}　性别：${patientGender || '＿＿＿'}　年龄：${patientAge ? `${patientAge}岁` : '＿＿＿'}`;
   const patientLineRight = `病区：${ward || '＿＿＿'}　床号：${bedNo || '＿＿＿'}　${patientNoLabel}：${patientNo || '＿＿＿'}`;
 
-  // 英文名宽度对齐到中文名：中文每个字约 24px（24px 字号 + letter-spacing 4px）
-  const enNameWidth = hospitalName.length * 28;
-
   const notesHtml =
     notes.length === 0
       ? '<div class="cr-empty">暂无病程记录</div>'
@@ -538,13 +604,14 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   <div class="cr-page">
     <!-- 页眉 -->
     <div class="cr-header">
-      <div class="cr-header-top">
+      <div class="cr-hospital-vertical">
         <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
-        <div class="cr-hospital-block">
-          <div class="cr-hospital-name">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hospital-en" style="width:${enNameWidth}px;">${escapeHtml(hospitalEnName)}</div>
+        <div class="cr-hospital-v-text">
+          <div class="cr-hv-cn">${escapeHtml(hospitalName)}</div>
+          <div class="cr-hv-en">${escapeHtml(hospitalEnName)}</div>
         </div>
       </div>
+      <div class="cr-page-no">第 ${pageNumber} 页</div>
       <div class="cr-doc-title">病程记录</div>
       <div class="cr-patient-bar">
         <span>${patientLineLeft}</span>
@@ -556,9 +623,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
     <div class="cr-body">
       ${notesHtml}
     </div>
-
-    <!-- 页脚 -->
-    <div class="cr-footer">第 ${pageNumber} 页</div>
   </div>
 </body></html>
   `;
@@ -587,29 +651,14 @@ const HOSPITAL_EN_DEFAULT = "NAILONG FIRST PEOPLE'S HOSPITAL";
 export default function CourseRecordPage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatient();
   const viewContainerRef = useRef<HTMLDivElement>(null);
-
-  // 从 sessionStorage 恢复跳转过来的患者信息
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('course_record_patient');
-      if (raw) {
-        const saved = JSON.parse(raw);
-        if (saved && saved.id) {
-          setPatient(saved);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
   const [editingContent, setEditingContent] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
-  const notes = useUnifiedCourseNotes(patient?.id, refreshKey);
+  const notes = useUnifiedCourseNotes(patient?.id, patient, refreshKey);
 
   const hName = hospitalName || HOSPITAL_NAME_DEFAULT;
   const hEn = hospitalEnName || HOSPITAL_EN_DEFAULT;
