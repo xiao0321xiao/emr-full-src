@@ -298,7 +298,7 @@ export function OutpatientRecordA4({
                 <div className="aux-qr-label">{qrCode.label}</div>
               )}
               {qrCode.subLabel && (
-                <div className="aux-qr-label" style={{ color: '#718096' }}>
+                <div className="aux-qr-label" style={{ color: '#000' }}>
                   {qrCode.subLabel}
                 </div>
               )}
@@ -390,7 +390,7 @@ export function OutpatientRecordA4({
             <div key={idx} className="signature-item">
               <span className="sig-label">医师签名：</span>
               <div className="sig-line-box">
-                <span className="sig-name">{doc.name || '—'}</span>
+                <span className="sig-name">{doc.name || ''}</span>
                 {doc.signatureUrl && (
                   <Image
                     src={doc.signatureUrl}
@@ -405,7 +405,7 @@ export function OutpatientRecordA4({
             <div className="signature-item">
               <span className="sig-label">医师签名：</span>
               <div className="sig-line-box">
-                <span className="sig-name">—</span>
+                <span className="sig-name"></span>
               </div>
             </div>
           )}
@@ -461,7 +461,7 @@ function renderAuxExamLines(content: OutpatientRecordA4Props['content']): ReactN
     }
   }
 
-  return <div className="aux-exam-line" style={{ color: '#a0aec0' }}>—</div>;
+  return <div className="aux-exam-line" style={{ color: '#000' }}>—</div>;
 }
 
 function renderTreatmentSection(content: OutpatientRecordA4Props['content']): ReactNode {

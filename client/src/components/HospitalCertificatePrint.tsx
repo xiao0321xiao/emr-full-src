@@ -3,6 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -81,42 +82,63 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
-        <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
+        <div style={{ position: 'relative', marginBottom: 4 }}>
           {/* 医院名称 */}
           <div
             style={{
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 36,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '2px',
-              lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: 120,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: '4px',
             }}
           >
-            奶龙国第一人民医院
-          </div>
-          {/* 医院英文副标题 */}
-          <div
-            style={{
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 14,
-              fontWeight: 'normal',
-              fontStyle: 'italic',
-              color: '#333',
-              letterSpacing: '1.5px',
-              lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: '122px',
-              marginTop: 4,
-            }}
-          >
-            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{
+                width: 67,
+                height: 67,
+                borderRadius: '50%',
+                objectFit: 'cover',
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ width: 420 }}>
+              <div
+                style={{
+                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+                  fontSize: 24,
+                  fontWeight: 'bold',
+                  color: '#000',
+                  letterSpacing: '3px',
+                  lineHeight: 1.3,
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  display: 'block',
+                }}
+              >
+                奶龙国第一人民医院
+              </div>
+              <div
+                style={{
+                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  fontStyle: 'italic',
+                  color: '#000',
+                  letterSpacing: '0.5px',
+                  lineHeight: 1.4,
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  marginTop: 3,
+                  width: '100%',
+                  display: 'block',
+                }}
+              >
+                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+              </div>
+            </div>
           </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
@@ -129,13 +151,12 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             {/* 住院证：绝对居中 */}
             <div
               style={{
-                fontFamily: FONT,
-                fontSize: 34,
+                fontFamily: 'SimHei, "黑体", sans-serif',
+                fontSize: 20,
                 fontWeight: 'bold',
                 color: '#000',
-                letterSpacing: '0.8em',
+                letterSpacing: '0.15em',
                 lineHeight: 1.5,
-                paddingLeft: '0.8em',
                 textAlign: 'center',
                 position: 'absolute',
                 left: '50%',
@@ -144,7 +165,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 whiteSpace: 'nowrap',
               }}
             >
-              住&nbsp;院&nbsp;证
+              住院证
             </div>
             {/* 登记号：右侧小字号，不影响标题居中 */}
             <div
@@ -278,7 +299,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '16px',
+                  gap: '10px',
                   position: 'relative',
                   zIndex: 1,
                 }}
@@ -288,6 +309,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     fontFamily: FONT,
                     fontSize: FONT_SIZE,
                     color: '#000',
+                    fontWeight: 500,
                     flexShrink: 0,
                     whiteSpace: 'nowrap',
                     lineHeight: LINE_HEIGHT,
@@ -308,6 +330,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       display: 'block',
                       flexShrink: 0,
                       zIndex: 1,
+                      marginLeft: '20px',
                     }}
                   />
                 ) : (
@@ -318,6 +341,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       color: '#000',
                       whiteSpace: 'nowrap',
                       zIndex: 1,
+                      marginLeft: '20px',
                     }}
                   >
                     {data.prescribingDoctorName || ''}

@@ -171,7 +171,7 @@ function SignatureItem({
       <div className="progress-signature-label">{label}：</div>
       <div className="progress-signature-line-box">
         <span className="progress-sig-printed-name">
-          {doctorName || '—'}
+          {doctorName || ''}
         </span>
         {sigUrl ? (
           <div className="sig-image-wrap">

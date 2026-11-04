@@ -71,15 +71,17 @@ export function getPrintHeaderCss(): string {
   .print-hospital-en {
     display: block;
     width: 100%;
-    text-align: center;
+    text-align: justify;
+    text-align-last: justify;
     font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
     font-size: 11px;
     color: #475569;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.08em;
     line-height: 1.3;
     margin-top: 6px;
     font-style: italic;
     font-weight: 500;
+    padding-left: 2px;
   }
   .print-patient-bar {
     display: flex;

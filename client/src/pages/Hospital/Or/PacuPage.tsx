@@ -283,7 +283,7 @@ export default function PacuPage() {
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.12em; margin-top: 2px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; text-align: justify; text-align-last: justify; width: 100%; display: block; padding-left: 2px; }
   .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 20px 0; letter-spacing: 0.3em; }
   .info-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
@@ -293,10 +293,10 @@ export default function PacuPage() {
   .content-box { border: 1px solid #ddd; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; background: #fafafa; line-height: 1.8; font-size: 13px; }
   .signature-block { margin-top: 32px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { min-width: 220px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  .signature-line { flex: 1; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
+  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
 </style></head><body>
   <div class="print-header">
     <div class="print-logo-wrap">

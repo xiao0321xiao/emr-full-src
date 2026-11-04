@@ -831,14 +831,16 @@ export default function SurgeryRequestPage() {
     font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
     font-size: 11px;
     color: #333;
-    letter-spacing: 0.5px;
+    letter-spacing: 1.5px;
     margin-top: 6px;
     font-style: italic;
     font-weight: 500;
-    text-align: center;
+    text-align: justify;
+    text-align-last: justify;
     width: 100%;
     display: block;
     line-height: 1.3;
+    padding-left: 2px;
   }
   .header-right {
     font-size: 13px;
@@ -864,9 +866,9 @@ export default function SurgeryRequestPage() {
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
   .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
+  .signature-line { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
   .signature-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; margin-bottom: 2px; background: transparent; display: block; }
   .signature-name { display: none; }
   .footer-date { margin-top: 24px; text-align: right; font-size: 14px; }

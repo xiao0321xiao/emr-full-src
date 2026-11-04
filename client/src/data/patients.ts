@@ -61,25 +61,6 @@ export const SAMPLE_PATIENTS: Patient[] = [
     diagnosis: '双相情感障碍、性别烦躁、神经性呕吐、反社会型人格障碍',
     status: 'active',
   },
-  {
-    id: 'patient_leiqiyuan',
-    patientNo: 'MZ20261025018',
-    inpatientNo: 'ZY2206104954',
-    outpatientNo: 'MZ20261025018',
-    name: '雷琪媛',
-    gender: '女',
-    age: 24,
-    phone: '13900139000',
-    idCard: '430102199905151234',
-    address: '湖南省长沙市雨花区桂花二村',
-    department: '妇科',
-    ward: '妇一病区',
-    bedNo: '006',
-    patientType: '住院',
-    admissionDate: '2026-10-25',
-    diagnosis: '月经不调、多囊卵巢综合征、面部痤疮',
-    status: 'active',
-  },
 ];
 
 /**

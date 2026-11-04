@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   Eye,
   X,
+  Pencil,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -58,6 +59,9 @@ import {
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import { generateWardName } from '@client/src/utils/ward-name';
@@ -263,6 +267,18 @@ export default function AdmissionPage() {
   const [certPrintOpen, setCertPrintOpen] = useState(false);
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
   const [certStamped, setCertStamped] = useState(false);
+  // 住院证编辑弹窗
+  const [certEditOpen, setCertEditOpen] = useState(false);
+  const [editingCert, setEditingCert] = useState<AdmissionCertificate | null>(null);
+  const [certEditForm, setCertEditForm] = useState({
+    diagnosis: '',
+    targetDepartment: '',
+    targetWard: '',
+    admissionReason: '',
+    doctorSuggestion: '',
+    doctorName: '',
+  });
+  const [certEditSaving, setCertEditSaving] = useState(false);
   // 住院证删除确认弹窗
   const [certDeleteOpen, setCertDeleteOpen] = useState(false);
   const [deletingCert, setDeletingCert] = useState<AdmissionCertificate | null>(null);
@@ -1043,6 +1059,100 @@ export default function AdmissionPage() {
     };
     setPrintCertData(printData);
     setCertPrintOpen(true);
+  };
+
+  // 打开住院证编辑弹窗
+  const handleEditCertificate = (cert: AdmissionCertificate) => {
+    setEditingCert(cert);
+    setCertEditForm({
+      diagnosis: cert.diagnosis || '',
+      targetDepartment: cert.targetDepartment || '',
+      targetWard: cert.targetWard || '',
+      admissionReason: cert.admissionReason || '',
+      doctorSuggestion: cert.doctorSuggestion || '',
+      doctorName: cert.doctorName || '',
+    });
+    setCertEditOpen(true);
+  };
+
+  // 保存住院证编辑
+  const handleEditCertSave = async () => {
+    if (!editingCert) return;
+    setCertEditSaving(true);
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingCert.id);
+      const updated: AdmissionCertificate = {
+        ...editingCert,
+        diagnosis: certEditForm.diagnosis,
+        targetDepartment: certEditForm.targetDepartment,
+        targetWard: certEditForm.targetWard,
+        admissionReason: certEditForm.admissionReason,
+        doctorSuggestion: certEditForm.doctorSuggestion,
+        doctorName: certEditForm.doctorName,
+      };
+
+      if (isUuid) {
+        try {
+          await hisApi.updateHospitalCertificate(editingCert.id, {
+            preliminaryDiagnosis: certEditForm.diagnosis,
+            appointmentDepartment: certEditForm.targetDepartment,
+            appointmentWard: certEditForm.targetWard,
+            prescribingDoctorName: certEditForm.doctorName,
+          });
+        } catch (e: unknown) {
+          logger.warn('后端更新住院证失败，继续本地更新', e);
+        }
+      }
+
+      // 更新 localStorage
+      try {
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const updatedList = all.map((c) =>
+          c.id === editingCert.id ? { ...updated } : c
+        );
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updatedList));
+      } catch (e: unknown) {
+        logger.error('更新 localStorage 住院证失败', e);
+      }
+
+      // 更新 pendingCerts 状态
+      setPendingCerts((prev) =>
+        prev.map((c) => (c.id === editingCert.id ? { ...updated } : c))
+      );
+
+      // 同步更新打印预览数据
+      const printData: HospitalCertificate = {
+        id: updated.id,
+        patientName: updated.patientName,
+        patientGender: updated.gender,
+        patientAge: String(updated.age),
+        preliminaryDiagnosis: updated.diagnosis,
+        appointmentDepartment: updated.targetDepartment,
+        appointmentWard: updated.targetWard || '',
+        outpatientDate: updated.admissionDate,
+        applyDepartment: updated.targetDepartment,
+        prescribingDoctorName: updated.doctorName,
+        prescribingDoctorId: updated.doctorId,
+        registrationNo: `ZZ${updated.id.slice(-8).toUpperCase()}`,
+        createdAt: updated.createdAt,
+        updatedAt: new Date().toISOString(),
+        condition: 'normal',
+        isDaycare: false,
+        depositAmount: 0,
+      };
+      setPrintCertData(printData);
+
+      toast.success('住院证已更新');
+      setCertEditOpen(false);
+      setEditingCert(null);
+    } catch (e: unknown) {
+      logger.error('保存住院证编辑失败', e);
+      toast.error('保存失败，请稍后重试');
+    } finally {
+      setCertEditSaving(false);
+    }
   };
 
   // 构建住院证 A4 文档 HTML
@@ -2167,8 +2277,20 @@ export default function AdmissionPage() {
                onClick={() => setCertPrintOpen(false)}
                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
              >
-               关闭
+                关闭
              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // 从printCertData反查对应证书对象
+                    const cert = pendingCerts.find((c) => c.id === printCertData?.id);
+                    if (cert) handleEditCertificate(cert);
+                  }}
+                  className="px-4 py-2 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors flex items-center gap-1.5"
+                >
+                  <Pencil size={16} />
+                  编辑
+                </button>
                 <button
                   type="button"
                   onClick={() => setPrintViewMode(true)}
@@ -2210,6 +2332,104 @@ export default function AdmissionPage() {
                </button>
            </DialogFooter>
          </DialogContent>
+        </Dialog>
+
+        {/* 住院证编辑弹窗 */}
+        <Dialog open={certEditOpen} onOpenChange={setCertEditOpen}>
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-lg flex items-center gap-2">
+                <Pencil size={18} className="text-blue-600" />
+                编辑住院证
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs">患者姓名</Label>
+                  <Input className="h-9 text-sm bg-slate-50" value={editingCert?.patientName || ''} readOnly />
+                </div>
+                <div>
+                  <Label className="text-xs">性别 / 年龄</Label>
+                  <Input
+                    className="h-9 text-sm bg-slate-50"
+                    value={`${editingCert?.gender || ''} / ${editingCert?.age || ''}岁`}
+                    readOnly
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm text-slate-700 mb-1.5 block">入院诊断</Label>
+                <Textarea
+                  value={certEditForm.diagnosis}
+                  onChange={(e) => setCertEditForm((p) => ({ ...p, diagnosis: e.target.value }))}
+                  rows={2}
+                  placeholder="请输入入院诊断"
+                  className="text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-sm text-slate-700 mb-1.5 block">拟收科室</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={certEditForm.targetDepartment}
+                    onChange={(e) => setCertEditForm((p) => ({ ...p, targetDepartment: e.target.value }))}
+                    placeholder="请输入拟收科室"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-700 mb-1.5 block">病区</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={certEditForm.targetWard}
+                    onChange={(e) => setCertEditForm((p) => ({ ...p, targetWard: e.target.value }))}
+                    placeholder="请输入病区名称"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm text-slate-700 mb-1.5 block">入院原因</Label>
+                <Textarea
+                  value={certEditForm.admissionReason}
+                  onChange={(e) => setCertEditForm((p) => ({ ...p, admissionReason: e.target.value }))}
+                  rows={2}
+                  placeholder="请输入入院原因"
+                  className="text-sm"
+                />
+              </div>
+
+              <div>
+                <Label className="text-sm text-slate-700 mb-1.5 block">医师意见</Label>
+                <Textarea
+                  value={certEditForm.doctorSuggestion}
+                  onChange={(e) => setCertEditForm((p) => ({ ...p, doctorSuggestion: e.target.value }))}
+                  rows={3}
+                  placeholder="请输入医师意见"
+                  className="text-sm"
+                />
+              </div>
+
+              <div>
+                <Label className="text-sm text-slate-700 mb-1.5 block">开单医师</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={certEditForm.doctorName}
+                  onChange={(e) => setCertEditForm((p) => ({ ...p, doctorName: e.target.value }))}
+                  placeholder="请输入医师姓名"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCertEditOpen(false)}>取消</Button>
+              <Button onClick={() => void handleEditCertSave()} disabled={certEditSaving}>
+                {certEditSaving ? '保存中...' : '保存修改'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
 
         {/* 住院证删除确认弹窗 */}

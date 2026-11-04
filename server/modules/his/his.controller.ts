@@ -39,6 +39,7 @@ import type {
   TransferRequest,
   CreateHisOrderRequest,
   CreateHisProgressNoteRequest,
+  UpdateHisProgressNoteRequest,
   CreateHisVitalSignRequest,
   CreateHisNursingRecordRequest,
   CreatePharmacyDispenseRequest,
@@ -1775,6 +1776,15 @@ export class HisController {
   @Post('progress-notes')
   async createProgressNote(@Body() dto: CreateHisProgressNoteRequest) {
     return this.hisService.createProgressNote(dto);
+  }
+
+  // 更新病程记录
+  @Patch('progress-notes/:id')
+  async updateProgressNote(
+    @Param('id') id: string,
+    @Body() dto: UpdateHisProgressNoteRequest,
+  ) {
+    return this.hisService.updateProgressNote(id, dto);
   }
 
   // 查询生命体征记录，可按日期过滤

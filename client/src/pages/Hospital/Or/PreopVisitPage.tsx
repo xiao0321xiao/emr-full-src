@@ -732,15 +732,18 @@ export default function PreopVisitPage() {
     white-space: nowrap;
     display: inline-block;
   }
-  .hospital-en-wrap { margin-top: 2px; }
+  .hospital-en-wrap { margin-top: 2px; width: 100%; }
   .hospital-en {
-    font-family: "Georgia", "Times New Roman", serif;
+    font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
+    font-style: italic;
     font-size: 10px;
     color: #000;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     line-height: 1.3;
-    white-space: nowrap;
-    display: inline-block;
+    display: block;
+    width: 100%;
+    text-align: justify;
+    text-align-last: justify;
     transform-origin: center top;
   }
   /* 患者信息行 */
@@ -787,11 +790,10 @@ export default function PreopVisitPage() {
   .signature-block { margin-top: 28px; display: flex; justify-content: flex-end; }
   .signature-col { min-width: 260px; font-family: "SimSun", "宋体", serif; font-size: 12px; color: #000; text-align: right; }
   .signature-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-  .signature-label { white-space: nowrap; }
+  .signature-label { white-space: nowrap; margin-right: 10px; }
   .signature-line-box {
     width: 160px;
     height: 40px;
-    border-bottom: 1px solid #000;
     position: relative;
     display: inline-block;
     vertical-align: bottom;

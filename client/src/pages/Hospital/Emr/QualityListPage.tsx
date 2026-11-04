@@ -170,11 +170,11 @@ export default function QualityListPage() {
   .print-section-issues .print-section-body { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
   .print-section-suggestions .print-section-body { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
   .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 100px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
+  .print-signature-img { min-width: 100px; border-bottom: none; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
   .print-signature-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-signature-value { min-width: 140px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-signature-value { min-width: 140px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }

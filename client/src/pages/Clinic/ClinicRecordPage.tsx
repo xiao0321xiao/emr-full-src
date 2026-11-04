@@ -1495,8 +1495,9 @@ const ClinicRecordPage = () => {
       .header-top {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
         position: relative;
+        gap: 10px;
       }
       .hospital-logo {
         height: 22mm;
@@ -1509,10 +1510,9 @@ const ClinicRecordPage = () => {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        align-items: flex-end;
-        text-align: right;
-        flex: 1;
-        padding-left: 10px;
+        align-items: flex-start;
+        text-align: left;
+        padding-left: 6px;
       }
       .hospital-name {
         font-size: 18pt;
@@ -1526,8 +1526,9 @@ const ClinicRecordPage = () => {
       }
       .hospital-en {
         font-size: 9pt;
-        color: #4a5568;
+        color: #1a202c;
         font-family: Georgia, serif;
+        font-style: italic;
         line-height: 1.25;
         white-space: nowrap;
         display: inline-block;
@@ -1549,7 +1550,7 @@ const ClinicRecordPage = () => {
         letter-spacing: 0.35em;
         text-indent: 0.35em;
         color: #1a202c;
-        margin-top: 1.5mm;
+        margin-top: 2mm;
         margin-bottom: 1mm;
         font-family: "SimHei", "黑体", "STHeiti", sans-serif;
       }
@@ -1579,10 +1580,11 @@ const ClinicRecordPage = () => {
         padding: 2px 8px;
         border: 1px solid #2d3748;
         vertical-align: middle;
-        white-space: nowrap;
+        white-space: normal;
+        word-break: break-all;
       }
       .patient-cell .label {
-        color: #4a5568;
+        color: #1a202c;
         margin-right: 2px;
       }
       .patient-cell .value {
@@ -1691,7 +1693,7 @@ const ClinicRecordPage = () => {
       }
       .number-list .diag-icd {
         font-size: 9pt;
-        color: #718096;
+        color: #1a202c;
         margin-left: 4px;
         font-family: Consolas, Monaco, monospace;
         flex-shrink: 0;
@@ -1743,7 +1745,7 @@ const ClinicRecordPage = () => {
         font-size: 8pt;
         text-align: center;
         line-height: 1.2;
-        color: #4a5568;
+        color: #1a202c;
         margin-top: 2px;
       }
       /* ===== 处方 Rx ===== */
@@ -1779,7 +1781,7 @@ const ClinicRecordPage = () => {
       }
       .rx-remark {
         padding-left: 1em;
-        color: #4a5568;
+        color: #1a202c;
         font-size: 9pt;
         font-weight: normal;
       }
@@ -1799,7 +1801,7 @@ const ClinicRecordPage = () => {
       .total-notes {
         margin-top: 1px;
         padding-left: 1em;
-        color: #4a5568;
+        color: #1a202c;
         font-style: italic;
         font-size: 9.5pt;
       }
@@ -1811,7 +1813,7 @@ const ClinicRecordPage = () => {
       .psych-result-item {
         padding: 0.5px 0;
         font-size: 9.5pt;
-        color: #4a5568;
+        color: #1a202c;
       }
       /* ===== 二维码通用 ===== */
       .treatment-qr {
@@ -1832,7 +1834,7 @@ const ClinicRecordPage = () => {
       }
       .treatment-qr-text {
         font-size: 9pt;
-        color: #4a5568;
+        color: #1a202c;
         line-height: 1.3;
       }
       .qr-line-break {
@@ -1924,11 +1926,11 @@ const ClinicRecordPage = () => {
         position: relative;
         z-index: 1;
       }
-      /* ===== 印章：5cm直径，签名区右下角，完整显示不裁切 ===== */
+      /* ===== 印章：5cm直径，签名区上方偏右，覆盖医生签名区域 ===== */
       .record-stamp {
         position: absolute;
-        right: 5mm;
-        bottom: 0;
+        top: 0;
+        right: 10mm;
         width: 50mm;
         height: 50mm;
         z-index: 3;
@@ -1936,11 +1938,11 @@ const ClinicRecordPage = () => {
         pointer-events: none;
         object-fit: contain;
       }
-      /* 有印章时，签名区右侧和底部预留印章空间避免被页边裁切 */
+      /* 有印章时，签名区右侧和顶部预留印章空间 */
       .signatures-row.with-stamp {
         min-height: 55mm;
         padding-right: 58mm;
-        padding-bottom: 3mm;
+        padding-top: 3mm;
         position: relative;
       }
       /* ===== 分页控制 ===== */
@@ -2208,7 +2210,7 @@ const ClinicRecordPage = () => {
    const headerNode = (
     <div>
       <div className="relative">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-center gap-3">
           <div className="flex items-center gap-3">
              <Image
                src={nailongEmblem}
@@ -2217,14 +2219,14 @@ const ClinicRecordPage = () => {
                style={{ height: '48px', width: '48px' }}
               />
           </div>
-          <div style={{ textAlign: 'right', minWidth: '0', flex: 1, paddingLeft: '12px' }}>
+          <div style={{ textAlign: 'left', minWidth: '0', paddingLeft: '6px' }}>
             <h1
               className="font-bold leading-tight"
               style={{
                 fontSize: '22px',
                 color: '#1a202c',
                 letterSpacing: '2px',
-                textAlign: 'right',
+                textAlign: 'left',
               }}
               >
                 {hospitalName}
@@ -2233,12 +2235,13 @@ const ClinicRecordPage = () => {
                 className="leading-tight"
                 style={{
                   fontSize: '11px',
-                  color: '#4a5568',
+                  color: '#1a202c',
                   letterSpacing: '1px',
                   fontFamily: 'Georgia, serif',
-                  textAlign: 'right',
+                  fontStyle: 'italic',
+                  textAlign: 'left',
                   marginTop: '3px',
-                  transformOrigin: 'right center',
+                  transformOrigin: 'left center',
                   transform: 'scaleX(0.82)',
                   whiteSpace: 'nowrap',
                 }}
@@ -2507,17 +2510,17 @@ const ClinicRecordPage = () => {
                     >
                       {recordStamped && (
                         <Image
-                          src={hospitalStampImg}
+                           src={hospitalStampImg}
                           alt="医院业务专用章"
                           style={{
                             position: 'absolute',
-                            right: '0',
-                            top: '50%',
-                            transform: 'translateY(-50%)',
+                            top: '0',
+                            right: '10mm',
+                            transform: 'none',
                             width: '50mm',
                             height: '50mm',
                             zIndex: 0,
-                            opacity: 0.75,
+                             opacity: 0.75,
                             pointerEvents: 'none',
                             objectFit: 'contain',
                             backgroundColor: 'transparent',
@@ -2753,21 +2756,21 @@ const ClinicRecordPage = () => {
                                  overflow: 'visible',
                                }}
                             >
-                               <Image
+                                <Image
                                  src={resolveSignatureUrl(name)}
                                  alt={`${name} 签名`}
                                  style={{
-                                   display: 'block',
+                                    display: 'block',
                                    maxWidth: '100px',
                                    maxHeight: '22px',
                                     width: 'auto',
                                     height: '22px',
                                     objectFit: 'contain',
-                                   backgroundColor: 'transparent',
-                                   transform: 'none',
-                                   border: 'none',
+                                    backgroundColor: 'transparent',
+                                    transform: 'none',
+                                    border: 'none',
                                  }}
-                               />
+                                />
                            </div>
                         ) : null}
                       </div>

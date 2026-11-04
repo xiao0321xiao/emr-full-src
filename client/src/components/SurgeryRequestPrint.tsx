@@ -194,8 +194,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     sigSrc?: string;
     showNameText?: boolean;
   }> = ({ label, name, sigSrc, showNameText = false }) => (
-    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: '16px' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center' }} className="no-break-inside">
+      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
         {label}：
       </span>
       {sigSrc && name ? (
@@ -210,6 +210,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             backgroundColor: 'transparent',
             display: 'block',
             flexShrink: 0,
+            marginLeft: '20px',
           }}
         />
       ) : name && showNameText ? (
@@ -219,6 +220,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             fontSize: 22,
             color: '#000',
             whiteSpace: 'nowrap',
+            marginLeft: '20px',
           }}
         >
           {name}
@@ -251,14 +253,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 flexShrink: 0,
               }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 420 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: 420 }}>
               <div
                 style={{
-                  fontFamily: 'SimHei, "黑体", sans-serif',
-                  fontSize: 22,
+                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+                  fontSize: 24,
                   fontWeight: 'bold',
                   color: '#000',
-                  letterSpacing: '2px',
+                  letterSpacing: '3px',
                   lineHeight: 1.3,
                   textAlign: 'justify',
                   textAlignLast: 'justify',
@@ -270,17 +272,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               </div>
               <div
                 style={{
-                  fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: '#333',
-                  letterSpacing: '1.5px',
+                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: '#000',
+                  letterSpacing: '0.5px',
                   lineHeight: 1.3,
-                  marginTop: 6,
+                  marginTop: 4,
                   fontStyle: 'italic',
                   textAlign: 'justify',
                   textAlignLast: 'justify',
-                  paddingLeft: '2px',
                   width: '100%',
                   display: 'block',
                 }}
@@ -295,19 +296,18 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <div
           style={{
             textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 26,
+            fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+            fontSize: 20,
             fontWeight: 'bold',
             color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
+            letterSpacing: '0.15em',
             lineHeight: 1.5,
-            marginTop: 10,
+            marginTop: 8,
             marginBottom: 6,
           }}
           className="no-break-inside"
         >
-          手 术 申 请 单
+          手术申请单
         </div>
 
         {/* 申请单编号行 */}
@@ -608,7 +608,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} showNameText={false} />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#333', marginTop: 4, paddingLeft: 0 }}>
+            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4, paddingLeft: 0 }}>
               职称：{data.applicantTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
             </div>
           </div>
@@ -619,7 +619,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               sigSrc={directorSigSrc}
               showNameText={false}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#333', marginTop: 4 }}>
+            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
               职称：{data.directorTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || ''}</span>
             </div>
           </div>
@@ -630,7 +630,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               sigSrc={anesSigSrc}
               showNameText={false}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#333', marginTop: 4 }}>
+            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
               <span style={{ fontFamily: DATE_FONT }}>日期：{data.anesDate || ''}</span>
             </div>
           </div>

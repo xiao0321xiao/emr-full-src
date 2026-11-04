@@ -249,9 +249,9 @@ export default function ConsentSelfPayPage() {
         th { border: 1px solid #ccc; padding: 8px; background: #f0f0f0; text-align: center; }
          .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
          .signature-col { flex: 1; }
-         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+         .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: hidden; }
+         .signature-line { flex: 1; display: inline-block; min-height: 44px; position: relative; overflow: hidden; }
          .signature-img { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
         .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }

@@ -200,9 +200,9 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       return <span className="text-slate-400 text-sm">—</span>;
     }
     return (
-      <div className="flex items-center gap-4 flex-wrap">
+      <div className="flex items-center gap-[10px] flex-wrap">
         {selectedNames.map((name, idx) => (
-          <div key={name + idx} className="flex items-center gap-4">
+          <div key={name + idx} className="flex items-center gap-[10px]">
             {idx > 0 && <span className="text-slate-400 text-xs">/</span>}
             <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
               {name}
@@ -222,7 +222,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 展示态：标签 + 签名内容（无下划线）
   const signatureDisplay = (
     <span
-      className={`text-sm text-slate-700 inline-flex items-center gap-4 ${
+      className={`text-sm text-slate-700 inline-flex items-center gap-[10px] ${
         editable ? 'cursor-pointer hover:text-blue-600' : ''
       } ${className}`}
     >
@@ -250,7 +250,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 登录绑定模式（按钮形态）：只能签当前用户，直接签名/撤销，不弹选择框
   if (buttonMode && isLoginBound) {
     return (
-      <div className={`inline-flex items-center gap-4 ${className}`}>
+      <div className={`inline-flex items-center gap-[10px] ${className}`}>
         {showSignature ? (
           <>
             <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">

@@ -497,7 +497,7 @@ export default function SurgeryRecordPage() {
   .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
   .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; font-family: "SimHei", "微软雅黑", sans-serif; }
-  .print-subtitle { font-size: 11px; color: #333; letter-spacing: 0.5px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-subtitle { font-size: 11px; color: #333; letter-spacing: 1.5px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; text-align: justify; text-align-last: justify; width: 100%; display: block; padding-left: 2px; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
   .info-row { margin: 4px 0; }
   .info-label { font-weight: bold; display: inline-block; vertical-align: top; }
@@ -510,9 +510,9 @@ export default function SurgeryRecordPage() {
   .content-box { border: 1px solid #000; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fff; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
   .signature-block { margin-top: 30px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
+  .signature-line { flex: 1; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
   .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
@@ -1426,35 +1426,34 @@ export default function SurgeryRecordPage() {
                 {/* 签名区 */}
                 <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
                   {[
-                    { label: '术者签名', name: viewItem.surgeonSign },
-                    { label: '麻醉医师签名', name: viewItem.anesthetistSign },
-                    { label: '记录日期', name: viewItem.date },
+                    { label: '术者签名', name: viewItem.surgeonSign, flex: 1, isDate: false },
+                    { label: '麻醉医师签名', name: viewItem.anesthetistSign, flex: 1, isDate: false },
+                    { label: '记录日期', name: viewItem.date, flex: 2, isDate: true },
                   ].map((item, idx) => (
-                    <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+                    <div key={idx} style={{ flex: item.flex, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
                           {item.label}：
                         </span>
                         <div style={{
                           flex: 1,
                           borderBottom: '1px solid #000',
-                          height: 40,
+                          minHeight: 28,
                           position: 'relative',
+                          paddingBottom: 2,
+                          display: 'flex',
+                          alignItems: 'flex-end',
                         }}>
                           {item.name && (
                             <span style={{
-                              position: 'absolute',
-                              left: '50%',
-                              bottom: 4,
-                              transform: 'translateX(-50%)',
-                              fontFamily: '"KaiTi", "楷体", serif',
-                              fontSize: 18,
-                              fontWeight: 400,
+                              fontFamily: item.isDate ? '"SimSun", "宋体", serif' : '"KaiTi", "楷体", serif',
+                              fontSize: item.isDate ? 12 : 18,
+                              fontWeight: 'normal',
                               color: '#000',
-                              whiteSpace: 'nowrap',
+                              wordBreak: 'break-all',
                               maxWidth: '100%',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
+                              padding: '0 4px',
+                              lineHeight: 1.3,
                             }}>
                               {item.name}
                             </span>

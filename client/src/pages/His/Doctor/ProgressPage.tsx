@@ -17,6 +17,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
+import { Button } from '@client/src/components/ui/button';
 import {
   FileText,
   ChevronRight,
@@ -33,7 +34,18 @@ import {
   Image as ImageIcon,
   Eye,
   X,
+  Pencil,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 
 const HOSPITAL_NAME = '中南大学湘雅二医院';
@@ -102,6 +114,12 @@ export default function ProgressPage() {
   const [notesLoading, setNotesLoading] = useState(false);
   const [notes, setNotes] = useState<HisProgressNote[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState<HisProgressNote | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editContent, setEditContent] = useState('');
+  const [editDoctorName, setEditDoctorName] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
 
   // 表单状态
   const [noteType, setNoteType] = useState<string>('admission');
@@ -300,6 +318,51 @@ export default function ProgressPage() {
     await handleSave();
     // 提交后切到列表视图
     setViewMode('list');
+  };
+
+  const handleEditNote = (note: HisProgressNote) => {
+    setEditingNote(note);
+    setEditTitle(note.title || '');
+    setEditContent(note.content || '');
+    setEditDoctorName(note.doctorName || '');
+    setEditDialogOpen(true);
+  };
+
+  const handleEditSave = async () => {
+    if (!editingNote || !selectedPatient) return;
+    if (!editTitle.trim()) {
+      toast.error('请输入记录标题');
+      return;
+    }
+    if (!editContent.trim()) {
+      toast.error('请填写病历内容');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await api.his.updateProgressNote(editingNote.id, {
+        title: editTitle.trim(),
+        content: editContent.trim(),
+        doctorName: editDoctorName.trim() || undefined,
+      });
+      const data = await api.his.listProgressNotes(selectedPatient.id);
+      const sorted = [...data].sort((a, b) => {
+        const aIsFirst = a.noteType === 'first_progress';
+        const bIsFirst = b.noteType === 'first_progress';
+        if (aIsFirst && !bIsFirst) return -1;
+        if (!aIsFirst && bIsFirst) return 1;
+        return new Date(a.noteTime).getTime() - new Date(b.noteTime).getTime();
+      });
+      setNotes(sorted);
+      toast.success('病历更新成功');
+      setEditDialogOpen(false);
+      setEditingNote(null);
+    } catch (err) {
+      logger.error('更新病历失败', err);
+      toast.error('更新失败，请重试');
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   // 排序后的病程记录（首次病程在前，其余按时间升序）
@@ -1492,6 +1555,15 @@ export default function ProgressPage() {
                                 </span>
                               )}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => handleEditNote(note)}
+                              className="flex items-center gap-1 px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors flex-shrink-0"
+                              aria-label="编辑病程记录"
+                            >
+                              <Pencil size={13} />
+                              编辑
+                            </button>
                           </div>
                           <div className="mt-2 font-medium text-slate-800 text-sm">{note.title}</div>
                           <div className="mt-1.5 text-sm text-slate-600 leading-relaxed whitespace-pre-wrap line-clamp-6">
@@ -1510,6 +1582,58 @@ export default function ProgressPage() {
             请选择患者
           </div>
         )}
+
+      {/* 编辑病程记录弹窗 */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <Pencil size={18} className="text-blue-600" />
+              编辑病程记录
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <Label className="text-sm text-slate-700 mb-1.5 block">
+                记录标题 <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="请输入记录标题"
+              />
+            </div>
+            <div>
+              <Label className="text-sm text-slate-700 mb-1.5 block">
+                病历内容 <span className="text-red-500">*</span>
+              </Label>
+              <Textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                placeholder="请详细记录病程内容..."
+                rows={14}
+                className="resize-y leading-relaxed"
+              />
+            </div>
+            <div>
+              <Label className="text-sm text-slate-700 mb-1.5 block">医师签名</Label>
+              <Input
+                value={editDoctorName}
+                onChange={(e) => setEditDoctorName(e.target.value)}
+                placeholder="请输入医师姓名"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => void handleEditSave()} disabled={editSaving}>
+              {editSaving ? '保存中...' : '保存修改'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* A4 查看模式全屏预览 */}
       {printViewMode && (

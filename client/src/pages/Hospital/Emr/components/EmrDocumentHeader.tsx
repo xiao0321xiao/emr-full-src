@@ -81,35 +81,37 @@ export function EmrDocumentHeader({
           className="rounded-full object-cover shrink-0"
           style={{ width: '67px', height: '67px' }}
         />
-        <div className="flex flex-col" style={{ width: '360px', minWidth: '360px' }}>
+        <div className="flex flex-col" style={{ width: '420px', minWidth: '420px' }}>
           <div
-            className="font-bold text-slate-900 leading-tight"
+            className="font-bold leading-tight"
             style={{
               fontFamily: 'SimHei, 微软雅黑, sans-serif',
-              fontSize: '22px',
-              letterSpacing: '2px',
+              fontSize: '24px',
+              letterSpacing: '3px',
               color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
               width: '100%',
-              paddingLeft: '2px',
+              height: '30px',
+              lineHeight: '30px',
             }}
           >
             {hName}
           </div>
           <div
-            className="leading-tight mt-1.5"
+            className="leading-tight mt-2"
             style={{
-              fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif',
-              fontSize: '11px',
-              letterSpacing: '1.5px',
+              fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+              fontSize: '13px',
+              letterSpacing: '0.5px',
               fontStyle: 'italic',
-              fontWeight: 500,
+              fontWeight: 600,
               color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
               width: '100%',
-              paddingLeft: '2px',
+              height: '18px',
+              lineHeight: '18px',
             }}
           >
             {hEn}
@@ -117,17 +119,17 @@ export function EmrDocumentHeader({
         </div>
       </div>
       <h2
-        className="text-center font-bold text-slate-800 mt-1 mb-2"
-        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.15em', fontSize: '24px' }}
+        className="text-center font-bold mt-2 mb-2"
+        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.15em', fontSize: '24px', color: '#000' }}
       >
         {titleChars}
       </h2>
       <div
-        className="text-slate-700"
         style={{
           lineHeight: '1.8',
           fontSize: '13px',
           fontFamily: 'SimSun, 宋体, serif',
+          color: '#000',
           display: 'flex',
           flexWrap: 'wrap',
           rowGap: '2px',
@@ -169,7 +171,7 @@ export function EmrDocumentHeader({
         )}
         <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
         <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          {admissionDateLabel}：<span style={{ display: 'inline-block', minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{admitDate}</span>
+          {admissionDateLabel}：<span style={{ display: 'inline-block', minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0, wordBreak: 'break-all' }}>{admitDate}</span>
         </span>
       </div>
     </div>
@@ -229,20 +231,20 @@ export function EmrSignatureBlock({
   return (
     <div className="flex justify-end mt-8">
       <div className="relative pr-4 pb-[30mm]">
-        <div className="inline-flex flex-col items-start" style={{ minWidth: '260px' }}>
-          <div className="flex items-center text-sm text-slate-700" style={{ minHeight: '32px', width: '100%' }}>
-            <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap' }}>
+        <div className="inline-flex flex-col items-start" style={{ minWidth: '300px' }}>
+          <div className="flex items-center text-sm" style={{ minHeight: '36px', width: '100%', color: '#000' }}>
+            <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap', color: '#000' }}>
               {signLabel}：
             </span>
             {signingDoctor ? (
               <>
-                <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontWeight: 500 }}>
                   {signingDoctor}
                 </span>
                 {signatureImgSrc && (
                   <div
                     className="overflow-hidden flex-shrink-0 flex items-center justify-center"
-                    style={{ width: '100px', height: '32px', marginLeft: '16px' }}
+                    style={{ width: '110px', height: '36px', marginLeft: '20px' }}
                   >
                     <Image
                       src={signatureImgSrc}
@@ -266,11 +268,11 @@ export function EmrSignatureBlock({
             )}
           </div>
           <div
-            className="w-full flex text-sm text-slate-700 mt-1"
-            style={{ fontFamily: 'SimSun, 宋体, serif' }}
+            className="w-full flex text-sm mt-1"
+            style={{ fontFamily: 'SimSun, 宋体, serif', color: '#000' }}
           >
-            <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{dateLabel}：</span>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dateTimeStr}</span>
+            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000' }}>{dateLabel}：</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#000', fontWeight: 'normal' }}>{dateTimeStr}</span>
           </div>
         </div>
         {showSeal && sealImgSrc && (
@@ -279,13 +281,14 @@ export function EmrSignatureBlock({
             alt="医院公章"
             style={{
               position: 'absolute',
-              right: 0,
-              bottom: 0,
+              right: '-10px',
+              top: '-20px',
               width: '50mm',
               height: '50mm',
-              zIndex: 0,
+              zIndex: 10,
               pointerEvents: 'none',
               opacity: 0.85,
+              transform: 'rotate(-15deg)',
             }}
           />
         )}

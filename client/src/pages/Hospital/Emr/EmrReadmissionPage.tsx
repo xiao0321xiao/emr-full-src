@@ -40,6 +40,7 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { deleteDocRecord } from '@client/src/utils/doc-storage';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const BLANK_READMISSION_TEMPLATE = `【主诉】
 
@@ -223,7 +224,7 @@ export default function EmrReadmissionPage() {
   }, [patient]);
 
   const handleDeleteAdmission = async (item: PastAdmissionItem) => {
-    if (!window.confirm('确定删除这条入院记录吗？')) return;
+    if (!await showConfirm('确定删除这条入院记录吗？')) return;
 
     try {
       if (item.source === 'local') {
@@ -288,12 +289,12 @@ export default function EmrReadmissionPage() {
     toast.success('再次入院记录已提交审核，状态：待质控');
   };
 
-  const handleNewRecord = () => {
+  const handleNewRecord = async () => {
     if (!patient) {
       toast.info('请先选择患者');
       return;
     }
-    if (content && content !== BLANK_READMISSION_TEMPLATE && !window.confirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
+    if (content && content !== BLANK_READMISSION_TEMPLATE && !await showConfirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
       return;
     }
     setContent(BLANK_READMISSION_TEMPLATE);

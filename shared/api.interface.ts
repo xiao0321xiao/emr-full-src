@@ -930,6 +930,13 @@ export interface CreateHisProgressNoteRequest {
   noteTime: string;
 }
 
+export interface UpdateHisProgressNoteRequest {
+  title?: string;
+  content?: string;
+  doctorName?: string;
+  noteTime?: string;
+}
+
 export interface HisVitalSign {
   id: string;
   inpatientId: string;

@@ -417,7 +417,7 @@ export function SearchableSelect<T extends object>({
 
          <div
             ref={listRef}
-            className="overflow-y-auto overflow-x-hidden max-h-[320px] -mx-2 px-2"
+            className="overflow-y-auto overflow-x-hidden max-h-[320px] -mx-2 px-2 py-1"
              style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px - (headerExtra ? 40 : 0)), 320px)' }}
              >
           {filteredItems.length === 0 && !showCreateOption ? (
