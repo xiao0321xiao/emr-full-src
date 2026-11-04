@@ -152,20 +152,7 @@ interface Patient {
   clinicRecordId?: string;
 }
 
-const defaultPatients: Patient[] = [
-  {
-    id: 'pt_lei_qiyuan_default',
-    name: '雷琪媛',
-    gender: '女',
-    age: 17,
-    department: '精神心理科',
-    status: '待诊',
-    regNo: 'MZ20261025018',
-    visitNo: '001',
-    phone: '',
-    diagnosis: '',
-  },
-];
+const defaultPatients: Patient[] = [];
 
 const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
 
@@ -464,120 +451,6 @@ interface OutpatientRecord {
 
 const STORAGE_KEY = 'his_outpatient_records';
 
-const LEIQIYUAN_RECORD: OutpatientRecord = {
-  id: 'rec_lei_qiyuan_001',
-  patientId: 'pt_lei_qiyuan_default',
-  patientName: '雷琪媛',
-  gender: '女',
-  age: 17,
-  department: '精神心理科',
-  visitNo: '001',
-  regNo: 'MZ20261025018',
-  visitTime: '2026-10-25T09:30:00.000Z',
-  chiefComplaint: '情绪交替波动3年余，伴指向低龄女童的异常性偏好、冲动控制能力下降，加重1月。',
-  presentIllness:
-    '患者2023年起无明显诱因出现情绪双向波动，间歇发作。情绪高涨阶段表现为话多、精力充沛、活动增多、自我评价偏高、消费冲动、睡眠需求减少，可连续数日晚睡早起仍不觉疲惫；情绪低落阶段表现为兴趣减退、快感缺失、自责自卑、乏力、入睡困难、食欲下降，上述症状交替出现，发作间期可部分缓解。2024年起患者逐渐出现对低龄女童的持续性性关注，反复产生指向女童的性幻想与性冲动，明知违背伦理规范与社会规则，但难以自控；情绪波动、烦躁激惹时上述性冲动明显加重，偶主动浏览相关图文内容，事后存在一定痛苦感但无法自行摆脱。曾于当地医院就诊，诊断"双相情感障碍"，予心境稳定剂治疗（具体方案不详），情绪波动略有控制，但异常性偏好无明显改善。近1月患者情绪波动再次加重，烦躁易激惹，性冲动频次增加，自控能力进一步下降，为求系统诊治来我院门诊。自发病以来，饮食尚可，睡眠不规律，大小便正常，体重无显著变化。',
-  pastHistory: {
-    diseaseHistory: '否认重大颅脑外伤、昏迷、抽搐史。否认慢性躯体疾病史。否认肝炎、结核等传染病史。',
-    surgeryHistory: '否认手术史。',
-    transfusionHistory: '否认输血史。',
-    allergyHistory: '否认药物、食物过敏史。预防接种史随当地。',
-  },
-  personalHistory:
-    '生于原籍，久居湖南省郴州市蓝山县，在校学生，适龄入学，学业成绩中等。自幼生长发育正常，青春期发育与同龄人相符。平素性格偏内向，情绪稳定性差。否认烟酒、毒品接触史。',
-  familyHistory: '两系三代否认精神疾病史，否认遗传性疾病史。',
-  physicalExam: {
-    general: 'T 36.4℃，P 82次/分，R 18次/分，BP 115/75mmHg。一般情况可，神志清楚，查体合作。',
-    head: '全身皮肤黏膜无黄染、皮疹，浅表淋巴结未及肿大。',
-    neck: '颈软，无抵抗，气管居中，甲状腺未及肿大。',
-    chest: '心肺未见明显异常。',
-    abdomen: '腹平软，无压痛、反跳痛，肝脾肋下未及，肠鸣音正常。',
-    extremities: '四肢脊柱无畸形，活动自如。',
-    nervous:
-      '神经系统生理反射存在，病理反射未引出。',
-  },
-  auxChecks: [
-    { name: '血常规', category: '检验科', checked: true, result: '', unit: '' },
-    { name: '肝肾功能', category: '检验科', checked: true, result: '', unit: '' },
-    { name: '电解质', category: '检验科', checked: true, result: '', unit: '' },
-    { name: '甲状腺功能（甲功）', category: '检验科', checked: true, result: '', unit: 'mIU/L' },
-    { name: '常规心电图', category: '功能科', checked: true, result: '窦性心律，大致正常心电图', unit: '' },
-    { name: '血药浓度基线', category: '检验科', checked: true, result: '', unit: 'mmol/L' },
-  ],
-  diagnosis:
-    '1. 双相情感障碍，目前为混合发作\n2. 恋童障碍（性偏好障碍，女性指向）',
-  treatmentOpinion:
-    '1. 完善辅助检查：血常规、肝肾功能、电解质、甲状腺功能、心电图，完善心境稳定剂血药浓度基线检测。2. 药物治疗：碳酸锂缓释片 0.3g 口服 每日2次（早晚各2片），稳定心境、控制冲动；丙戊酸镁缓释片 0.25g 口服 每日2次（早3片、晚2片），稳定情绪；富马酸喹硫平片 0.1g 口服 每晚1次（睡前服），控制冲动症状、改善睡眠。3. 心理治疗：予每周1次认知行为治疗，针对性偏好、冲动控制进行系统干预。4. 监护要求：家属24小时加强看护，严禁患者单独接触低龄儿童，严格管控相关网络内容，严防冲动风险。5. 2周后复诊，复查血药浓度、肝肾功能，根据病情调整用药方案；病情波动随时就诊。',
-  treatmentPlan: {
-    drug: '碳酸锂缓释片 0.3g 口服 每日2次（早晚各2片）\n丙戊酸镁缓释片 0.25g 口服 每日2次（早3片、晚2片）\n富马酸喹硫平片 0.1g 口服 每晚1次（睡前服）',
-    surgery: '无',
-    psychology: '每周1次认知行为治疗，针对性偏好、冲动控制进行系统干预',
-    rehab: '无',
-    other: '家属24小时加强看护，严禁患者单独接触低龄儿童，严格管控相关网络内容，严防冲动风险；2周后复诊，复查血药浓度、肝肾功能，根据病情调整用药方案；病情波动随时就诊。',
-  },
-  prescriptions: [
-    {
-      id: 'rx_1',
-      drugId: 'd_lithium',
-      genericName: '碳酸锂缓释片',
-      brandName: '碳酸锂缓释片',
-      dosageForm: '片剂',
-      spec: '0.3g',
-      manufacturer: '',
-      usage: '口服',
-      dosage: '0.6g',
-      dosageUnit: 'g',
-      frequency: '每日2次 早晚各2片',
-      days: 14,
-      quantity: 2,
-      unit: '盒',
-      price: 0,
-      note: '早2片、晚2片',
-      patientRefused: false,
-    },
-    {
-      id: 'rx_2',
-      drugId: 'd_valproate',
-      genericName: '丙戊酸镁缓释片',
-      brandName: '丙戊酸镁缓释片',
-      dosageForm: '片剂',
-      spec: '0.25g',
-      manufacturer: '',
-      usage: '口服',
-      dosage: '早0.75g 晚0.5g',
-      dosageUnit: 'g',
-      frequency: '每日2次 早3片晚2片',
-      days: 14,
-      quantity: 5,
-      unit: '盒',
-      price: 0,
-      note: '早3片、晚2片',
-      patientRefused: false,
-    },
-    {
-      id: 'rx_3',
-      drugId: 'd_quetiapine',
-      genericName: '富马酸喹硫平片',
-      brandName: '富马酸喹硫平片',
-      dosageForm: '片剂',
-      spec: '0.1g',
-      manufacturer: '',
-      usage: '口服',
-      dosage: '0.1g',
-      dosageUnit: 'g',
-      frequency: '每晚1次 睡前服',
-      days: 14,
-      quantity: 1,
-      unit: '盒',
-      price: 0,
-      note: '睡前服',
-      patientRefused: false,
-    },
-  ],
-  doctorName: '乐可、乐清、乐意、乐怡、乐康',
-};
-
-// 住院证本地存储 key，用于门诊与住院科室间的数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
 // 当前出诊科室本地存储 key
 const DEPT_STORAGE_KEY = 'his_current_dept';
@@ -1176,18 +1049,6 @@ export default function ClinicWorkstationPage() {
       prescriptions.length !== snap.prescriptionsLen;
     setIsFormDirty(isDirty);
   }, [chiefComplaint, presentIllness, consultDiagnosis, treatmentOpinion, prescriptions.length, consultOpen]);
-
-  // 初始化雷琪媛默认门诊病历（localStorage无记录时写入）
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw || JSON.parse(raw).length === 0) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([LEIQIYUAN_RECORD]));
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   // 加载最新病历详情（用于右侧展示）
   const loadLatestRecordDetail = (patientId: string) => {

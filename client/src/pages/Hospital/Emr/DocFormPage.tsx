@@ -472,8 +472,8 @@ function HospitalHeader({
         <div
           className="mt-1"
           style={{
-            borderTop: '1px solid #1a1a1a',
-            borderBottom: '1px solid #1a1a1a',
+            borderTop: '1px solid #000',
+            borderBottom: '1px solid #000',
             padding: '4px 0',
           }}
         >
@@ -482,7 +482,7 @@ function HospitalHeader({
             style={{
               fontSize: '12px',
               fontFamily: 'SimSun, "宋体", serif',
-              color: '#1a1a1a',
+              color: '#000',
               rowGap: '2px',
               columnGap: '0',
               flexWrap: 'wrap',
@@ -943,7 +943,7 @@ export default function DocFormPage() {
       <style>
         @page { size: A4 portrait; margin: 0; }
         html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; }
         * { box-sizing: border-box; }
       </style></head><body>
       ${docHtml}
@@ -1264,7 +1264,7 @@ export default function DocFormPage() {
             padding: '48px 52px',
             fontSize: '14px',
             lineHeight: '1.8',
-            color: '#1a1a1a',
+            color: '#000',
             boxSizing: 'border-box',
             border: '1px solid #cbd5e1',
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
@@ -2434,7 +2434,7 @@ function buildViewDocumentHtml(
       font-size: 14px;
       margin: 16px 0 8px;
       padding-bottom: 4px;
-      border-bottom: 1.5px solid #1a1a1a;
+      border-bottom: 1.5px solid #000;
       page-break-after: avoid;
       break-after: avoid;
       color: #000;
@@ -2596,7 +2596,7 @@ function buildViewDocumentHtml(
     }
     .sign-sep {
       font-size: 14px;
-      color: #1a1a1a;
+      color: #000;
       margin: 0 2px;
     }
     .sign-img-wrap {
@@ -2624,7 +2624,7 @@ function buildViewDocumentHtml(
       font-family: 'Ma Shan Zheng', KaiTi, 楷体, cursive;
       font-weight: bold;
       font-size: 16px;
-      color: #1a1a1a;
+      color: #000;
     }
     .sign-date-row {
       display: flex;
@@ -2716,8 +2716,8 @@ function buildViewDocumentHtml(
   let headerHtml: string;
   const dash = '—';
   const patientRowHtml = hasPatientInfo ? `
-      <div style="margin-top:6px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:4px 0;">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:2px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
+      <div style="margin-top:6px;border-top:1px solid #000;border-bottom:1px solid #000;padding:4px 0;">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:2px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;">
           <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientName || dash}</span></span>
           <span style="margin:0 2px;flex:0 0 auto;">　</span>
           <span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || dash}</span></span>
