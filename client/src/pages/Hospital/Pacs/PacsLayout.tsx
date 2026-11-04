@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
+import '../hospital-tables.css';
 import {
   LayoutDashboard,
   ImageIcon,
@@ -100,7 +101,7 @@ export default function PacsLayout() {
   };
 
   return (
-    <div className="flex h-screen bg-slate-100 overflow-hidden">
+    <div className="hospital-layout flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 hidden md:flex">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700">
           <Building2 size={22} className="text-blue-400 mr-2" />

@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   Stamp,
   History,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -31,6 +32,7 @@ import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient } from '@shared/api.interface';
 import { SAMPLE_PATIENTS } from '@client/src/data/patients';
+import { deleteDocRecord } from '@client/src/utils/doc-storage';
 
 const BLANK_READMISSION_TEMPLATE = `【主诉】
 
@@ -50,6 +52,8 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 interface PastAdmissionItem {
+  id: string;
+  source: 'local' | 'backend' | 'sample';
   admissionDate: string;
   dischargeDate?: string;
   diagnosis: string;
@@ -63,6 +67,8 @@ interface PastAdmissionItem {
 const SAMPLE_PAST_ADMISSIONS: Record<string, PastAdmissionItem[]> = {
   patient_lirenjie: [
     {
+      id: 'sample_lirenjie_1',
+      source: 'sample',
       admissionDate: '2024-03-15',
       dischargeDate: '2024-04-02',
       diagnosis: '双相情感障碍，目前为伴有精神病性症状的躁狂发作',
@@ -70,6 +76,8 @@ const SAMPLE_PAST_ADMISSIONS: Record<string, PastAdmissionItem[]> = {
       department: '精神心理科',
     },
     {
+      id: 'sample_lirenjie_2',
+      source: 'sample',
       admissionDate: '2025-07-20',
       dischargeDate: '2025-08-15',
       diagnosis: '神经性呕吐伴电解质紊乱；性别烦躁',
@@ -77,6 +85,8 @@ const SAMPLE_PAST_ADMISSIONS: Record<string, PastAdmissionItem[]> = {
       department: '消化内科',
     },
     {
+      id: 'sample_lirenjie_3',
+      source: 'sample',
       admissionDate: '2026-01-10',
       dischargeDate: '2026-02-05',
       diagnosis: '混合性痔疮伴肛裂出血；包皮过长',
@@ -86,6 +96,8 @@ const SAMPLE_PAST_ADMISSIONS: Record<string, PastAdmissionItem[]> = {
   ],
   patient_leiqiyuan: [
     {
+      id: 'sample_leiqiyuan_1',
+      source: 'sample',
       admissionDate: '2023-05-08',
       dischargeDate: '2023-05-15',
       diagnosis: '功能失调性子宫出血；多囊卵巢综合征',
@@ -93,6 +105,8 @@ const SAMPLE_PAST_ADMISSIONS: Record<string, PastAdmissionItem[]> = {
       department: '妇科',
     },
     {
+      id: 'sample_leiqiyuan_2',
+      source: 'sample',
       admissionDate: '2025-11-20',
       dischargeDate: '2025-12-05',
       diagnosis: '重度抑郁发作伴精神病性症状',
@@ -128,6 +142,8 @@ function getAdmissionHistoryFromLocal(patientId: string): PastAdmissionItem[] {
       // 入院日期从 patient 上下文或保存时间推断
       const dateStr = data.savedAt ? new Date(data.savedAt).toISOString().slice(0, 10) : '';
       history.push({
+        id: key,
+        source: 'local',
         admissionDate: dateStr || '日期不详',
         diagnosis: diagnosis || '—',
         dischargeStatus: key.startsWith('emr_readmission_') ? '已出院' : '—',
@@ -147,13 +163,15 @@ async function getAdmissionHistoryFromBackend(patientId: string): Promise<PastAd
     // 通过 list inpatients 按 patientName 等查找近似记录，这里走 progress notes 作为参考
     const notes = await hisApi.listProgressNotes(patientId);
     const admissionNotes = notes.filter((n) => n.noteType === 'admission');
-    return admissionNotes.map((n) => {
+    return admissionNotes.map((n, idx) => {
       // 从 content 中提取诊断
       const diagnosisMatch = n.content.match(/【初步诊断】\n([\s\S]*?)(?=\n【|$)/);
       const diagnosis = diagnosisMatch
         ? diagnosisMatch[1].trim().split('\n').filter(Boolean).slice(0, 2).join('；')
         : '诊断不详';
       return {
+        id: `backend_${n.id ?? n.noteTime ?? idx}`,
+        source: 'backend' as const,
         admissionDate: n.noteTime ? n.noteTime.slice(0, 10) : '—',
         diagnosis,
         dischargeStatus: '—',
@@ -284,6 +302,47 @@ export default function EmrReadmissionPage() {
     loadData();
     return () => { cancelled = true; };
   }, [patient]);
+
+  const handleDeleteAdmission = async (item: PastAdmissionItem) => {
+    if (!window.confirm('确定删除这条入院记录吗？')) return;
+
+    try {
+      if (item.source === 'local') {
+        // 直接删除 localStorage 中的原始记录
+        localStorage.removeItem(item.id);
+        // 同时尝试用 doc-storage 删除（如果是云端同步的记录）
+        try {
+          await deleteDocRecord(item.id);
+        } catch {
+          // 忽略 doc-storage 删除失败，因为 localStorage 已经处理
+        }
+      } else if (item.source === 'sample') {
+        toast.info('示例数据不可删除');
+        return;
+      } else {
+        toast.info('HIS 系统记录不可删除');
+        return;
+      }
+
+      toast.success('入院记录已删除');
+
+      // 刷新列表
+      const localHistory = getAdmissionHistoryFromLocal(patient!.id);
+      const seen = new Set<string>();
+      const merged: PastAdmissionItem[] = [];
+      for (const histItem of localHistory) {
+        const key = `${histItem.admissionDate}_${histItem.diagnosis}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(histItem);
+      }
+      merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
+      setPastAdmissions(merged);
+      setAdmissionCount(merged.length + 1);
+    } catch {
+      toast.error('删除失败');
+    }
+  };
 
   const handleSave = () => {
     if (!patient) {
@@ -617,12 +676,13 @@ export default function EmrReadmissionPage() {
               <table className="w-full text-sm border border-slate-200 rounded-lg">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600">
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200 w-16">序号</th>
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200 w-28">入院日期</th>
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200 w-28">出院日期</th>
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200">入院诊断</th>
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200 w-24">科室</th>
-                    <th className="py-2 px-3 text-left font-medium border-b border-slate-200 w-28">出院情况</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-16">序号</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">入院日期</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">出院日期</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200">入院诊断</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-24">科室</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">出院情况</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-20">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -640,6 +700,20 @@ export default function EmrReadmissionPage() {
                           </span>
                         ) : (
                           <span className="text-slate-400 text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3">
+                        {item.source === 'local' ? (
+                          <button
+                            onClick={() => handleDeleteAdmission(item)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded transition-colors"
+                            aria-label="删除入院记录"
+                            title="删除此记录"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <span className="text-slate-300 text-xs">—</span>
                         )}
                       </td>
                     </tr>
