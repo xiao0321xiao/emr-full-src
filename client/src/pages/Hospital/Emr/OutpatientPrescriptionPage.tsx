@@ -442,7 +442,7 @@ export default function OutpatientPrescriptionPage() {
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 20px; line-height: 2; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
   .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
@@ -472,13 +472,7 @@ export default function OutpatientPrescriptionPage() {
   </div>
   <h1 class="print-title">门诊处方笺</h1>
   <div class="print-patient-bar">
-    <span>姓名：${escapeHtml(source.patientName || '-')}</span>
-    <span>性别：${escapeHtml(source.patientGender || '-')}</span>
-    <span>年龄：${escapeHtml(source.patientAge || '-')}岁</span>
-    <span>科别：${escapeHtml(source.department || '-')}</span>
-    <span>门诊号：—</span>
-    <span>诊断：${escapeHtml(source.diagnosis || '-')}</span>
-    <span>开具日期：${printDate}</span>
+    <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(source.patientAge || '-')}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
     <thead>

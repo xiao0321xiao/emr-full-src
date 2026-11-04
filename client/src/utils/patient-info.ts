@@ -73,7 +73,7 @@ export function formatPatientLine(info: PatientInfoForFormat): string {
   const parts: string[] = [];
 
   if (info.department) {
-    parts.push(`科室：${info.department}`);
+    parts.push(`科别：${info.department}`);
   }
 
   const ward = resolveWard(info.ward, info.department);
@@ -90,7 +90,7 @@ export function formatPatientLine(info: PatientInfoForFormat): string {
     parts.push(`${label}：${info.patientNo}`);
   }
 
-  return parts.join(' ');
+  return parts.join('　');
 }
 
 export default {

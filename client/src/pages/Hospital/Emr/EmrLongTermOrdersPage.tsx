@@ -390,7 +390,7 @@ export default function EmrLongTermOrdersPage() {
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 6px 8px; text-align: left; vertical-align: middle; }
   .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
@@ -412,20 +412,13 @@ export default function EmrLongTermOrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
   <h1 class="print-title">长期医嘱单</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}</span>
-    <span>性别：${patient?.gender || '-'}</span>
-    <span>年龄：${patient?.age || '-'}岁</span>
-    <span>科别：${patient?.department || '-'}</span>
-    <span>病区：${deriveWardFromDept(patient?.department || '') || '-'}</span>
-    <span>床号：${patient?.bedNo || '-'}</span>
-    <span>诊断：${patient?.diagnosis || '-'}</span>
-    <span>共 ${orders.length} 条</span>
+    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${patient?.age || '-'}岁　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
   </div>
   <table class="print-table">
     <thead>
