@@ -437,9 +437,9 @@ export default function OutpatientPrescriptionPage() {
   .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: auto; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 20px; line-height: 2; }
@@ -470,7 +470,7 @@ export default function OutpatientPrescriptionPage() {
       <div>处方类型：门诊处方</div>
     </div>
   </div>
-  <h1 class="print-title">门 诊 处 方 笺</h1>
+  <h1 class="print-title">门诊处方笺</h1>
   <div class="print-patient-bar">
     <span>姓名：${escapeHtml(source.patientName || '-')}</span>
     <span>性别：${escapeHtml(source.patientGender || '-')}</span>
