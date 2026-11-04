@@ -2161,10 +2161,10 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-          <DialogHeader className="flex-shrink-0">
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[900px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
+          <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
-               <DialogTitle className="text-lg">
+               <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
                  {editing ? '编辑病历' : '病历详情'}
                </DialogTitle>
                {!editing && detailRecord && (
@@ -2181,7 +2181,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+          <div className={`flex-1 overflow-y-auto ${editing ? '-mx-6 px-6' : 'p-6 min-h-0'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2193,7 +2193,21 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div className={editing ? 'space-y-5 pb-4' : 'bg-white rounded-lg shadow-lg mx-auto max-w-3xl p-10 my-2'}>
+              <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
+                width: '210mm',
+                maxWidth: '100%',
+                minHeight: '297mm',
+                padding: '15mm 18mm',
+                margin: '0 auto',
+                background: '#fff',
+                border: '1px solid #cbd5e1',
+                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                boxSizing: 'border-box',
+                fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
+                color: '#000',
+                fontSize: 12.5,
+                lineHeight: 1.6,
+              } : undefined}>
                 {/* 病历表头（仅查看模式显示） */}
                 {!editing && (
                   <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
@@ -3505,7 +3519,7 @@ export default function ClinicRecordsPage() {
               )}
             </div>
 
-          <DialogFooter className="flex-shrink-0">
+          <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2' : ''}`}>
             {editing ? (
               <>
                 <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>

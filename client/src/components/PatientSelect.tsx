@@ -365,7 +365,7 @@ export default function PatientSelect({
 
         {/* 患者列表 滚动区 */}
         <div
-          className="max-h-[320px] overflow-y-auto overflow-x-hidden -mx-2 px-2 pt-1"
+          className="max-h-[320px] overflow-y-auto overflow-x-hidden -mx-2 px-2 py-1"
           onWheel={(e) => {
             const el = e.currentTarget;
             const { scrollTop, scrollHeight, clientHeight } = el;

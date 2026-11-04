@@ -53,27 +53,30 @@ export function xiangyaBaseStyles(): string {
       min-width: 340px;
     }
     .xy-hospital-name {
-      font-family: "SimHei", "黑体", sans-serif;
-      font-size: 28px;
+      font-size: 20pt;
       font-weight: bold;
-      letter-spacing: 4px;
+      color: #1a365d;
+      font-family: "SimHei", "黑体", sans-serif;
+      letter-spacing: 2px;
       line-height: 1.2;
-      text-align: center;
-      color: #000;
-    }
-    .xy-hospital-en {
-      font-size: 11px;
-      letter-spacing: 1px;
-      color: #333;
-      margin-top: 6px;
       text-align: justify;
       text-align-last: justify;
-      font-family: "Times New Roman", Georgia, serif;
-      text-justify: inter-character;
-      /* 用 inline-block + 固定宽度保证与中文名等宽 */
-      display: inline-block;
       width: 100%;
-      min-width: 340px;
+      display: block;
+    }
+    .xy-hospital-en {
+      font-size: 9pt;
+      color: #4a5568;
+      letter-spacing: 1.5px;
+      margin-top: 4px;
+      font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      line-height: 1.2;
+      text-align: justify;
+      text-align-last: justify;
+      width: 100%;
+      display: block;
+      padding-left: 2px;
     }
     .xy-title {
       font-family: "SimHei", "黑体", sans-serif;
@@ -97,14 +100,17 @@ export function xiangyaBaseStyles(): string {
     /* 患者信息区：两行式，横线上填写 */
     .xy-patient-row {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 4px 12px;
       margin: 6px 0;
       font-size: 14px;
     }
     .xy-patient-item {
       display: flex;
       align-items: baseline;
-      flex: 1;
+      flex: 1 1 120px;
+      min-width: 0;
     }
     .xy-patient-label {
       white-space: nowrap;
@@ -117,12 +123,14 @@ export function xiangyaBaseStyles(): string {
       border-bottom: 1px solid #000;
       margin: 0 4px;
       min-width: 60px;
-      height: 24px;
+      min-height: 24px;
       display: inline-block;
       line-height: 24px;
       text-indent: 6px;
       vertical-align: baseline;
       font-family: "SimSun", "宋体", serif;
+      word-break: break-all;
+      white-space: normal;
     }
 
     /* 章节标题 */
@@ -171,11 +179,10 @@ export function xiangyaBaseStyles(): string {
     }
     .xy-signature-line {
       flex: 1;
-      border-bottom: 1px solid #000;
       display: inline-block;
       min-height: 40px;
       position: relative;
-      margin-left: 6px;
+      margin-left: 10px;
       vertical-align: baseline;
     }
     /* 签名图：水平居中于横线正中央，底部贴线 */

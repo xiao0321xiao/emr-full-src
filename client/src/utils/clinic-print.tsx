@@ -767,18 +767,24 @@ export function buildPrintHtml(
       margin: 0;
       width: 100%;
       max-width: 520px;
-      text-align: center;
+      text-align: justify;
+      text-align-last: justify;
+      display: block;
     }
     .hospital-en {
       font-size: 11pt;
       color: #000;
       letter-spacing: 0.18em;
-      font-family: Georgia, serif;
+      font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
+      font-style: italic;
       margin-top: 4px;
       line-height: 1.2;
       width: 100%;
       max-width: 520px;
-      text-align: center;
+      text-align: justify;
+      text-align-last: justify;
+      display: block;
+      padding-left: 2px;
     }
     .record-title {
       text-align: center;
@@ -790,29 +796,29 @@ export function buildPrintHtml(
     }
     .patient-row {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      justify-content: flex-start;
       align-items: flex-start;
+      gap: 0 1.5em;
       font-size: 10pt;
-      line-height: 1.3;
+      line-height: 1.6;
       padding: 3px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
+      word-break: break-all;
     }
     .patient-row.second {
       border-top: none;
     }
     .patient-row span {
-      white-space: nowrap;
-      line-height: 1.6;
+      line-height: 1.8;
       flex-shrink: 0;
     }
     .patient-row .dept-cell {
       flex: 1 1 auto;
       min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      line-height: 1.6;
+      line-height: 1.8;
+      word-break: break-all;
     }
      .section {
        margin-bottom: 6px;
@@ -964,6 +970,7 @@ export function buildPrintHtml(
           line-height: 28px;
           position: relative;
           z-index: 1;
+          margin-right: 10px;
         }
         .sig-image-box {
           display: flex;
@@ -987,7 +994,6 @@ export function buildPrintHtml(
           display: inline-block;
           width: 100%;
           height: 28px;
-          border-bottom: 1px solid #2d3748;
           position: relative;
           z-index: 1;
         }

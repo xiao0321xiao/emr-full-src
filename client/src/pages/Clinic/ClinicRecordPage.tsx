@@ -1580,7 +1580,8 @@ const ClinicRecordPage = () => {
         padding: 2px 8px;
         border: 1px solid #2d3748;
         vertical-align: middle;
-        white-space: nowrap;
+        white-space: normal;
+        word-break: break-all;
       }
       .patient-cell .label {
         color: #1a202c;

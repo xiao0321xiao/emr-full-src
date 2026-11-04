@@ -486,7 +486,7 @@ export default function BloodRequestPage() {
   .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
   .header-right { font-size: 12px; color: #333; text-align: right; }
   .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 6px; margin: 12px 0 4px; }
-  .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 2px; margin-bottom: 18px; font-family: Georgia, serif; }
+  .print-subtitle { text-align: justify; text-align-last: justify; font-size: 11px; color: #555; letter-spacing: 1.5px; margin-bottom: 18px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; width: 100%; display: block; padding-left: 2px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
@@ -494,9 +494,9 @@ export default function BloodRequestPage() {
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; flex-wrap: wrap; }
   .signature-col { flex: 1; min-width: 140px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; }
+  .signature-line { flex: 1; display: inline-block; min-height: 36px; }
   .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">

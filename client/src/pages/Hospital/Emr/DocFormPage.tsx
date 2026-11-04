@@ -613,24 +613,22 @@ export default function DocFormPage() {
           if (cancelled) return;
           if (existing) {
             setRecord(existing);
-            // 如果记录有关联患者，同步到 context
+            // 如果记录有关联患者，同步到 context（确保 PatientSelect 能正确展示，校验状态与记录一致）
             if (existing.patientId && contextPatient?.id !== existing.patientId) {
-              if (!contextPatient) {
-                setContextPatient({
-                  id: existing.patientId,
-                  name: existing.patientName || '',
-                  patientNo: String(existing.formData.patientNo || ''),
-                  gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
-                  age: existing.formData.age ? Number(existing.formData.age) : 0,
-                  phone: String(existing.formData.phone || ''),
-                  idCard: String(existing.formData.idCard || ''),
-                  address: String(existing.formData.address || ''),
-                  department: String(existing.formData.department || ''),
-                  bedNo: String(existing.formData.bedNo || ''),
-                  patientType: '',
-                  diagnosis: '',
-                });
-              }
+              setContextPatient({
+                id: existing.patientId,
+                name: existing.patientName || '',
+                patientNo: String(existing.formData.patientNo || ''),
+                gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
+                age: existing.formData.age ? Number(existing.formData.age) : 0,
+                phone: String(existing.formData.phone || ''),
+                idCard: String(existing.formData.idCard || ''),
+                address: String(existing.formData.address || ''),
+                department: String(existing.formData.department || ''),
+                bedNo: String(existing.formData.bedNo || ''),
+                patientType: '',
+                diagnosis: '',
+              });
             }
             setRecordLoading(false);
             return;
