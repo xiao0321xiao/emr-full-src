@@ -47,6 +47,7 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { printDocument } from './utils/print-utils';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -431,24 +432,7 @@ export default function ConsentSpecialPage() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '特殊检查治疗知情同意书');
   };
 
   const handleSave = () => {

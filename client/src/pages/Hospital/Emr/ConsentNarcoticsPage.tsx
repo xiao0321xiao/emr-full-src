@@ -17,6 +17,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const STORAGE_KEY = 'consent_narcotics_data';
@@ -149,11 +150,11 @@ export default function ConsentNarcoticsPage() {
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
-        .print-emblem { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
         .print-hospital-col { text-align: center; min-width: 340px; }
         .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
         .print-hospital-en { font-size: 11px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 2px; text-align: center; color: #b91c1c; }
+        .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
         .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
         .info-item { display: flex; align-items: baseline; flex: 1; }
         .info-label { white-space: nowrap; }
@@ -369,24 +370,7 @@ export default function ConsentNarcoticsPage() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '麻醉药品第一类精神药品使用知情同意书');
   };
 
   const handleSave = () => {

@@ -35,6 +35,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
+import { printDocument } from './utils/print-utils';
 import {
   EmrDocumentHeader,
   EmrSignatureBlock,
@@ -388,10 +389,10 @@ export default function EmrDailyCoursePage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
   .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 3px; }
   .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
   .print-title-main {
     text-align: center;
@@ -399,7 +400,7 @@ export default function EmrDailyCoursePage() {
     font-size: 22px;
     font-weight: bold;
     color: #1e293b;
-    letter-spacing: 6px;
+    letter-spacing: 0.15em;
     margin: 6px 0 8px 0;
     line-height: 1.3;
   }
@@ -454,24 +455,7 @@ export default function EmrDailyCoursePage() {
       toast.info('请先选择患者');
       return;
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '日常病程记录');
   };
 
   const handleExportImage = () => {
@@ -567,7 +551,7 @@ export default function EmrDailyCoursePage() {
 
       {/* A4 文档视图：表头 + 内容 */}
       <EmrA4Container className="print:hidden">
-        <EmrDocumentHeader title="日 常 病 程 记 录" patient={patient} />
+        <EmrDocumentHeader title="日常病程记录" patient={patient} />
         <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
           {notes.length === 0 ? (
             <p className="text-center text-slate-400 py-4">暂无病程记录</p>

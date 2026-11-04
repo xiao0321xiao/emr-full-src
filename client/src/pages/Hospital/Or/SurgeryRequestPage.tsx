@@ -1915,7 +1915,7 @@ export default function SurgeryRequestPage() {
                     </tr>
                     <tr>
                       <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">住院号</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={5}>{selectedRecord.inpatientNo || '-'}</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={5}>{selectedRecord.inpatientId || '-'}</td>
                     </tr>
                   </tbody>
                 </table>

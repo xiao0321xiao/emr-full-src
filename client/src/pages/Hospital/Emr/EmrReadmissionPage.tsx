@@ -26,12 +26,15 @@ import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useEmrPatient } from './EmrPatientContext';
+import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
   EmrDocumentHeader,
   EmrA4Container,
   EmrSignatureBlock,
+  formatDate,
   formatDateTime,
+  getNowDateTimeString,
   getTodayDateString,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
@@ -67,40 +70,12 @@ interface PastAdmissionItem {
  * 并返回既往入院史列表
  */
 function getAdmissionHistoryFromLocal(
-  patientId: string,
-  excludeKeys: string[] = [],
+  _patientId: string,
+  _excludeKeys: string[] = [],
 ): PastAdmissionItem[] {
-  const history: PastAdmissionItem[] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      if (!key.startsWith('emr_admission_note_') && !key.startsWith('emr_readmission_note_')) continue;
-      if (!key.endsWith(`_${patientId}`)) continue;
-      if (excludeKeys.includes(key)) continue;
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const data = JSON.parse(raw);
-      const content: string = data.content || '';
-      // 从内容中提取诊断和日期（粗略）
-      const diagnosisMatch = content.match(/【初步诊断】\n([\s\S]*?)(?=\n【|$)/);
-      const diagnosis = diagnosisMatch
-        ? diagnosisMatch[1].trim().split('\n').filter(Boolean).slice(0, 2).join('；')
-        : '诊断不详';
-      // 入院日期从 patient 上下文或保存时间推断
-      const dateStr = data.savedAt ? new Date(data.savedAt).toISOString().slice(0, 10) : '';
-      history.push({
-        id: key,
-        source: 'local',
-        admissionDate: dateStr || '日期不详',
-        diagnosis: diagnosis || '—',
-        dischargeStatus: key.startsWith('emr_readmission_') ? '已出院' : '—',
-      });
-    }
-  } catch {
-    // ignore
-  }
-  return history.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
+  // localStorage 中保存的入院/再次入院记录均为本次住院期间创建，不计入既往史
+  // 既往史仅从后端 HIS 系统获取（getAdmissionHistoryFromBackend）
+  return [];
 }
 
 /**
@@ -184,7 +159,7 @@ export default function EmrReadmissionPage() {
       }
       merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
 
-      const currentAdmitDate = patient.admitDate
+      const currentAdmitDate = patient.admissionDate
         ? new Date(patient.admitDate).toISOString().slice(0, 10)
         : new Date().toISOString().slice(0, 10);
       const filtered = merged.filter((item) => item.admissionDate < currentAdmitDate);
@@ -346,7 +321,6 @@ export default function EmrReadmissionPage() {
     const patientNoLabel = getPatientNoLabel(patientNo);
     const admitDateStr = formatDateTime(patient?.admissionDate);
     const titleText = `第${admissionCount}次入院记录`;
-    const titleChars = titleText.split('').join(' ');
 
     return `
 <!DOCTYPE html>
@@ -357,12 +331,12 @@ export default function EmrReadmissionPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
-  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 6px; margin: 6px 0 8px 0; line-height: 1.3; }
+  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 3px; }
+  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 3px; }
+  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -393,7 +367,7 @@ export default function EmrReadmissionPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <h1 class="print-title-main">${titleChars}</h1>
+    <h1 class="print-title-main">${titleText}</h1>
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}</span>
       <span>床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
@@ -454,24 +428,7 @@ export default function EmrReadmissionPage() {
       toast.info('请先选择患者');
       return;
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), pageTitle);
   };
 
   const handleExportImage = () => {

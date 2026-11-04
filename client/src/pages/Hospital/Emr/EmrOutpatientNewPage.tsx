@@ -61,6 +61,7 @@ import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import {
   AUXILIARY_EXAM_CATEGORIES,
@@ -140,22 +141,7 @@ export default function EmrOutpatientNewPage() {
       toast.info('请先选择患者');
       return;
     }
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('打印窗口被浏览器拦截，请允许弹出窗口');
-      return;
-    }
-    printWin.document.open();
-    printWin.document.write(buildPrintHtml());
-    printWin.document.close();
-    var tryPrint = function() {
-      try { printWin.focus(); printWin.print(); } catch(e) { setTimeout(tryPrint, 100); }
-    };
-    if (printWin.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWin.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '门诊病历');
   };
 
   // ========== 导出图片 ==========
@@ -330,12 +316,12 @@ export default function EmrOutpatientNewPage() {
     .record-header { page-break-after: avoid; margin-bottom: 3mm; }
     .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 14mm; height: 14mm; border-radius: 50%; object-fit: cover; }
+    .hospital-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
     .hospital-names { display: flex; flex-direction: column; justify-content: center; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; white-space: nowrap; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 3px; white-space: nowrap; }
     .hospital-name-en { font-family: Georgia, serif; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 1px; white-space: nowrap; }
     .record-title-block { text-align: right; flex-shrink: 0; }
-    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
+    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.2; }
     .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
     .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
