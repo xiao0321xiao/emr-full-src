@@ -1138,7 +1138,20 @@ export default function AdmissionPage() {
       ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
     </div>
   </div>
-</body></html>
+</body>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
+</html>
     `;
   };
 
@@ -1147,22 +1160,12 @@ export default function AdmissionPage() {
     if (!printCertData) return;
     const printWin = window.open('', '_blank', 'width=900,height=700');
     if (!printWin) {
-      toast.error('请允许弹出窗口以打印住院证');
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-    printWin.onload = () => {
-      setTimeout(() => {
-        try {
-          printWin.focus();
-          printWin.print();
-        } catch (err) {
-          logger.error('打印住院证失败', err);
-        }
-      }, 200);
-    };
   };
 
   const handleExportCertImage = (): void => {

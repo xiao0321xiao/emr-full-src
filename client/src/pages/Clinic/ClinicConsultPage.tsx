@@ -677,61 +677,25 @@ const ClinicConsultPage = () => {
       );
       const printWin = window.open('', '_blank', 'width=900,height=700');
       if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-
-        let hasPrinted = false;
-        const tryPrint = (): void => {
-          if (printWin.closed || hasPrinted) return;
-          try {
-            if (!printWin.document.body) return;
-          } catch (_e) {
-            return;
-          }
-          try {
-            printWin.focus();
-            printWin.print();
-            hasPrinted = true;
-          } catch (e) {
-            logger.warn('住院证打印窗口打印失败', e);
-          }
-        };
-
-        // 等所有图片加载完成再打印，避免签名图未加载就打印
-        const waitForImagesAndPrint = (): void => {
-          try {
-            const imgs = printWin.document.querySelectorAll('img');
-            let pending = imgs.length;
-            if (pending === 0) {
-              tryPrint();
-              return;
+        const autoPrintScript = `
+          <script>
+          (function() {
+            function doPrint() {
+              try { window.focus(); window.print(); } catch(e) {}
             }
-            const done = (): void => {
-              pending -= 1;
-              if (pending <= 0) tryPrint();
-            };
-            imgs.forEach((img: HTMLImageElement) => {
-              if (img.complete) {
-                done();
-              } else {
-                img.addEventListener('load', done);
-                img.addEventListener('error', done);
-              }
-            });
-          } catch (_e) {
-            tryPrint();
-          }
-        };
-
-        printWin.onload = () => {
-          // 先等 100ms 让 CSS 排版稳定，再等图片
-          setTimeout(waitForImagesAndPrint, 100);
-        };
-        // 兜底：2 秒后强制打印
-        setTimeout(tryPrint, 2000);
+            if (document.readyState === 'complete') {
+              setTimeout(doPrint, 150);
+            } else {
+              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+            }
+          })();
+          <\/script>`;
+        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
+        printWin.document.open();
+        printWin.document.write(fullHtml);
+        printWin.document.close();
       } else {
-        toast.error('请允许弹出窗口以打印住院证');
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       }
     } catch (err: unknown) {
       logger.error('打印住院证失败', err);
@@ -972,6 +936,18 @@ const ClinicConsultPage = () => {
     ${signHtml}
   </div>
   <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body></html>
     `;
   };
@@ -983,11 +959,9 @@ const ClinicConsultPage = () => {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
+    printWindow.document.open();
     printWindow.document.write(buildPrintHtml());
     printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
-    };
   };
 
   // 导出图片
