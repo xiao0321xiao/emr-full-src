@@ -2065,7 +2065,7 @@ export default function ClinicWorkstationPage() {
     exportContainer.innerHTML = `
       <div style="text-align: center; margin-bottom: 20px;">
         <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国第一人民医院</div>
-        <div style="font-size: 11px; color: #333; margin-top: 2px;">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+        <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block;">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
         <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
         <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
       </div>
@@ -2121,7 +2121,7 @@ export default function ClinicWorkstationPage() {
         <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
       <div style="margin-top: 60px; display: flex; justify-content: flex-end; gap: 60px; font-size: 14px;">
-        <div>医师签名：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+        <div>医师签名：<span style="${lineStyle} width: 100px; border-bottom: none;">&nbsp;</span></div>
       </div>
       <div style="margin-top: 8px; display: flex; justify-content: flex-end; font-size: 12px; color: #333;">
         日期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
@@ -2281,25 +2281,25 @@ export default function ClinicWorkstationPage() {
       : '';
 
     const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-bottom:50mm;' : ''}">
-        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:12mm;bottom:12mm;width:50mm;height:50mm;z-index:1;opacity:0.85;pointer-events:none;object-fit:contain;" />` : ''}
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-top:10mm;' : ''}">
+        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:10mm;top:-5mm;width:55mm;height:55mm;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
         <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
           ${signedDocs.length > 0
             ? signedDocs.map((doc) => `
                 <div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-                  <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-                  <div style="flex:1;min-width:30mm;position:relative;border-bottom:1px solid #2d3748;height:8mm;">
-                    <span style="font-size:10.5pt;font-weight:600;white-space:nowrap;position:absolute;bottom:1px;left:0;line-height:1;">${escapeHtml(doc.name)}</span>
+                  <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;color:#000;font-weight:500;">医师签名：</span>
+                  <div style="flex:1;min-width:30mm;position:relative;height:8mm;">
+                    <span style="font-size:10.5pt;font-weight:600;white-space:nowrap;position:absolute;bottom:1px;left:0;line-height:1;color:#000;margin-right:10px;">${escapeHtml(doc.name)}</span>
                   </div>
                 </div>
               `).join('')
             : `<div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-                <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-                <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+                <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;color:#000;font-weight:500;">医师签名：</span>
+                <div style="flex:1;min-width:30mm;height:8mm;"></div>
                </div>`
           }
         </div>
-        <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
+        <div style="text-align:right;font-size:9.5pt;color:#000;font-weight:400;margin-top:2mm;">日期：${today}</div>
       </div>
     `;
 
@@ -2390,11 +2390,11 @@ export default function ClinicWorkstationPage() {
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
     .hospital-emblem { width: 22mm; height: 22mm; border-radius: 50%; object-fit: cover; }
     .hospital-names { display: flex; flex-direction: column; justify-content: center; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; white-space: nowrap; }
-    .hospital-name-en { font-family: Georgia, serif; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 1px; white-space: nowrap; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; }
+    .hospital-name-en { font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block; }
     .record-title-block { text-align: right; flex-shrink: 0; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
+    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; }
     .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
     /* 患者信息表 */
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
@@ -4417,7 +4417,7 @@ export default function ClinicWorkstationPage() {
                    <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
                        奶龙国第一人民医院
                      </div>
-                     <div className="text-[10px] text-slate-500 mt-0.5">
+                     <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
                        THE FIRST PEOPLE'S HOSPITAL OF NAILONG
                      </div>
                   </div>
