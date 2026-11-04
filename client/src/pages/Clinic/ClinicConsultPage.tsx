@@ -181,6 +181,10 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
+import {
+  syncPatientFromClinicRecord,
+  notifyPatientStoreChanged,
+} from '@client/src/utils/patient-store';
 
 // 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
 // （QRCodeSVG 每次渲染都会重新计算 QR 矩阵，CPU 密集，在列表中频繁重渲染会卡顿）
@@ -3292,6 +3296,13 @@ const ClinicConsultPage = () => {
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
         saveRecord(record);
+        // 同步患者到全局存储
+        try {
+          syncPatientFromClinicRecord(record);
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('同步患者到全局存储失败', err);
+        }
         logger.info('病历已更新到后端', record.id);
         toast.success('保存成功（已同步）');
         setRecord(record);
@@ -3303,6 +3314,13 @@ const ClinicConsultPage = () => {
         const oldLocalId = record.id;
         const updatedRecord: ClinicRecord = { ...record, id: result.id };
         saveRecord(updatedRecord);
+        // 同步患者到全局存储
+        try {
+          syncPatientFromClinicRecord(updatedRecord);
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('同步患者到全局存储失败', err);
+        }
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }

@@ -41,6 +41,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { NurseSelect } from '@client/src/components/selectors';
+import PatientSelect from '@client/src/components/selectors/PatientSelect';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
 
@@ -116,6 +117,10 @@ export default function IcuNursingPage() {
   const [selectedDoc, setSelectedDoc] = useState('nursing-record');
   const [isEditing, setIsEditing] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+
+  // 当前患者
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [selectedPatient, setSelectedPatient] = useState<{ name: string; gender: string; age: number; bedNo: string; patientNo: string; department: string } | null>(null);
 
   // 护理记录
   const [nursingRecords, setNursingRecords] = useIcuStorage<NursingRecord[]>('icu_nursing_records', []);
@@ -297,9 +302,12 @@ export default function IcuNursingPage() {
         `).join('');
       bodyHtml = `
         <div class="print-patient">
-          <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">重症医学科 (ICU)</span></div>
-          <div class="print-patient-item"><span class="print-patient-label">记录数：</span><span class="print-patient-value">${nursingRecords.length} 条</span></div>
-          <div class="print-patient-item"><span class="print-patient-label">日期：</span><span class="print-patient-value">${dateStr}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">姓名：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.name || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">性别：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.gender || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${selectedPatient?.age ? `${selectedPatient.age}岁` : '—'}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">床号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.bedNo || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">住院号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.patientNo || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.department || '重症医学科 (ICU)')}</span></div>
         </div>
         <div class="print-section-title">护理记录</div>
         <table class="print-table">
@@ -370,9 +378,15 @@ export default function IcuNursingPage() {
         return '';
       }).filter(Boolean).join('');
       bodyHtml = `
+        <div class="print-patient">
+          <div class="print-patient-item"><span class="print-patient-label">姓名：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.name || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">性别：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.gender || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${selectedPatient?.age ? `${selectedPatient.age}岁` : '—'}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">床号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.bedNo || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">住院号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.patientNo || '—')}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.department || '重症医学科 (ICU)')}</span></div>
+        </div>
         <div class="print-result">
-          <div>
-            <div style="font-size:12px;color:#64748b;margin-bottom:4px;">NRS 疼痛评分</div>
             <div class="print-result-score">${painAssess.score} 分</div>
           </div>
           <div class="print-result-label" style="background:${painColor};">${painLevel}</div>
@@ -502,7 +516,7 @@ export default function IcuNursingPage() {
 <style>
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; border: 1px solid #2563eb; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
@@ -517,8 +531,8 @@ export default function IcuNursingPage() {
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
   .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
-  .print-patient-label { color: #475569; flex-shrink: 0; }
-  .print-patient-value { flex: 1; text-align: left; color: #1e293b; }
+  .print-patient-label { color: #000; flex-shrink: 0; }
+  .print-patient-value { flex: 1; text-align: left; color: #000; }
   .print-section-title { font-size: 14px; font-weight: bold; color: #1e293b; margin: 16px 0 8px 0; padding-left: 8px; border-left: 4px solid #dc2626; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
   .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: middle; }
@@ -528,12 +542,12 @@ export default function IcuNursingPage() {
   .print-result-score { font-size: 32px; font-weight: bold; color: #2563eb; }
   .print-result-label { font-size: 14px; padding: 4px 12px; border-radius: 3px; color: #fff; font-weight: bold; }
   .print-empty { text-align: center; color: #94a3b8; padding: 24px 0; }
-  .print-sign-area { margin-top: 30px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 40px; }
+  .print-sign-area { margin-top: 30px; display: flex; justify-content: flex-end; align-items: flex-end; gap: 40px; color: #000; }
   .print-sign-block { text-align: right; }
-  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
-  .print-sign-name { font-size: 13px; color: #1e293b; margin-bottom: 2px; }
-  .print-sign-img { height: 26px; width: auto; object-fit: contain; background: transparent; }
-  .print-sign-date { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .print-sign-label { font-size: 12px; color: #000; margin-bottom: 4px; }
+  .print-sign-name { font-size: 13px; color: #000; margin-bottom: 2px; }
+  .print-sign-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
+  .print-sign-date { font-size: 11px; color: #000; margin-top: 2px; }
   .rass-active { background: #dbeafe; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -559,7 +573,7 @@ export default function IcuNursingPage() {
     <div class="print-sign-block">
       <div class="print-sign-label">护士签名</div>
       <div class="print-sign-name">${signName ? escapeHtml(signName) : '&nbsp;'}</div>
-      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" onerror="this.style.display='none'" />` : ''}
       <div class="print-sign-date">${dateStr}</div>
     </div>
   </div>
@@ -613,13 +627,24 @@ export default function IcuNursingPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
           <FileText className="w-5 h-5 text-white" />
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">护理文书</h1>
           <p className="text-sm text-slate-500">ICU护理文书管理 · 评估量表</p>
+        </div>
+        <div className="ml-auto w-full md:w-auto md:max-w-72">
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={(p) => {
+              const patient = p as { id: string; name: string; gender: string; age: number; bedNo: string; patientNo: string; department: string };
+              setSelectedPatientId(patient.id);
+              setSelectedPatient(patient);
+            }}
+            placeholder="请选择患者"
+          />
         </div>
       </div>
 

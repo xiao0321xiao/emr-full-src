@@ -51,6 +51,10 @@ import {
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  upsertGlobalPatient,
+  type GlobalPatient,
+} from '@client/src/utils/patient-store';
 
 interface EmrRecord {
   id: string;
@@ -136,6 +140,41 @@ export default function EmrOutpatientListPage() {
       // 按就诊日期降序排列
       items.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
       setRecords(items);
+
+      // 同步患者到全局存储
+      try {
+        for (const r of res.items || []) {
+          const cr = r as ClinicRecord;
+          if (!cr.patientName) continue;
+          const diagnosis = cr.diagnoses?.[0]?.displayName
+            || (cr.diagnoses?.[0] as { customName?: string } | undefined)?.customName
+            || cr.diagnoses?.[0]?.diseaseKey
+            || '';
+          const dept = cr.department || cr.departments?.[0] || '';
+          const gp: GlobalPatient = {
+            id: `emr_${cr.patientName}_${cr.id}`.replace(/\s+/g, '_'),
+            patientNo: cr.recordNo || '',
+            outpatientNo: cr.recordNo || '',
+            inpatientNo: '',
+            name: cr.patientName,
+            gender: cr.gender || '男',
+            age: Number(cr.age) || 0,
+            phone: cr.phone || '',
+            idCard: '',
+            address: (cr as { address?: string }).address || '',
+            department: dept,
+            bedNo: '',
+            patientType: '门诊',
+            diagnosis,
+            source: 'leke',
+            visitDate: cr.visitDate?.slice?.(0, 10) || '',
+            doctor: cr.doctorName || '',
+          };
+          upsertGlobalPatient(gp);
+        }
+      } catch (err) {
+        logger.warn('EMR同步患者到全局存储失败', err);
+      }
     } catch (err) {
       logger.error('加载门诊病历失败', err);
       toast.error('加载病历列表失败，请稍后重试');

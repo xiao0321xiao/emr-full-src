@@ -12,6 +12,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -79,6 +80,19 @@ export default function RoomsPage() {
         const reset = normalized.map((r: OperationRoom) => ({ ...r, status: '空闲' as const, remark: r.status === '维护中' ? '' : r.remark }));
         setRooms(reset);
         window.localStorage.setItem(migrateKey, '1');
+        return;
+      }
+
+      // 一次性迁移：扩充手术间到115间（100普通+10门诊+5急诊）
+      const expandKey = 'or_rooms_expanded_v2_115';
+      if (!window.localStorage.getItem(expandKey)) {
+        const existingCodes = new Set(normalized.map((r: OperationRoom) => r.code));
+        const toAdd = INITIAL_ROOMS.filter((r) => !existingCodes.has(r.code));
+        if (toAdd.length > 0) {
+          setRooms((prev) => [...prev, ...toAdd]);
+          logger.info('手术间扩充完成，新增数量', toAdd.length);
+        }
+        window.localStorage.setItem(expandKey, '1');
         return;
       }
 

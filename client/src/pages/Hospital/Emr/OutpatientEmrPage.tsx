@@ -38,6 +38,11 @@ import {
 import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
+import {
+  searchGlobalPatients,
+  upsertGlobalPatient,
+  type GlobalPatient,
+} from '@client/src/utils/patient-store';
 
 interface OutpatientEmrRecord {
   id: string;
@@ -374,14 +379,47 @@ export default function OutpatientEmrPage() {
     setPatientSearching(true);
     searchTimerRef.current = setTimeout(async () => {
       try {
-        const results = await clinicApi.searchPatients({
-          keyword: trimmed,
-          pageSize: 10,
-        });
-        setPatientSearchResults(results);
+        // 先搜全局患者存储（前端兜底）
+        const globalResults = searchGlobalPatients(trimmed);
+        let apiResults: Patient[] = [];
+        try {
+          const results = await clinicApi.searchPatients({
+            keyword: trimmed,
+            pageSize: 10,
+          });
+          apiResults = results || [];
+          // 同步 API 结果到全局存储
+          for (const p of apiResults) {
+            try {
+              upsertGlobalPatient({
+                ...p,
+                source: 'his',
+              } as GlobalPatient);
+            } catch { /* ignore */ }
+          }
+        } catch (apiErr) {
+          logger.warn('API患者搜索失败，使用本地兜底', apiErr);
+        }
+        // 合并：API结果在前，全局存储兜底在后，去重
+        const seen = new Set<string>();
+        const merged: Patient[] = [];
+        for (const p of apiResults) {
+          if (!seen.has(p.id)) {
+            seen.add(p.id);
+            merged.push(p);
+          }
+        }
+        for (const p of globalResults) {
+          if (!seen.has(p.id)) {
+            seen.add(p.id);
+            merged.push(p as Patient);
+          }
+        }
+        setPatientSearchResults(merged);
       } catch (err) {
         logger.error('搜索患者失败', err);
-        setPatientSearchResults([]);
+        // 最后兜底：使用全局存储
+        setPatientSearchResults(searchGlobalPatients(trimmed) as Patient[]);
       } finally {
         setPatientSearching(false);
       }

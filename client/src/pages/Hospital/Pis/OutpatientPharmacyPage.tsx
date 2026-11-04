@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Spinner } from '@client/src/components/ui/spinner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   useQuery,
   useMutation,
@@ -53,7 +54,12 @@ import {
   cancelPrescription,
 } from '@client/src/api/his';
 import type { HisPrescription, HisPrescriptionStatus } from '@shared/api.interface';
-import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  getDispenseQueue,
+  updateDispenseStatus,
+  subscribePatientStore,
+  type DispenseQueueItem,
+} from '@client/src/utils/patient-store';
 
 const STATUS_MAP: Record<string, { label: string; className: string }> = {
   pending_payment: { label: '待收费', className: 'bg-orange-100 text-orange-700' },
@@ -86,6 +92,50 @@ export default function OutpatientPharmacyPage() {
 
   const orders = data?.items ?? [];
 
+  // 将发药队列项转换为 HisPrescription 格式
+  const queueToPrescription = (item: DispenseQueueItem): HisPrescription => ({
+    id: item.id,
+    prescriptionNo: item.feeRecordId || item.id,
+    prescriptionType: 'outpatient',
+    patientName: item.patientName,
+    patientGender: item.gender || '',
+    patientAge: String(item.age || ''),
+    department: item.department,
+    diagnosis: '',
+    prescribingDoctor: item.doctor || '',
+    totalAmount: item.drugs.reduce((sum, d) => sum + (d.price || 0) * d.quantity, 0),
+    status: item.status === 'pending' ? 'pending_dispense' : 'dispensed',
+    billingStatus: 'paid',
+    paidAt: item.paidAt,
+    pharmacistName: item.pharmacistName,
+    dispensedAt: item.dispensedAt,
+    createdAt: item.paidAt,
+    updatedAt: item.dispensedAt || item.paidAt,
+    items: item.drugs.map((d) => ({
+      id: d.id,
+      prescriptionId: item.id,
+      drugName: d.name,
+      specLabel: d.spec,
+      quantity: d.quantity,
+      unit: d.unit,
+      unitPrice: d.price || 0,
+      subtotal: (d.price || 0) * d.quantity,
+      dosage: d.usage || '',
+      remark: '',
+    })),
+  });
+
+  // 合并 API 处方 + 发药队列出方
+  const allOrders = useMemo(() => {
+    const apiOrders = data?.items ?? [];
+    const queue = getDispenseQueue('all');
+    const existingIds = new Set(apiOrders.map((o: HisPrescription) => o.id));
+    const queueOrders = queue
+      .filter((item) => !existingIds.has(item.id))
+      .map(queueToPrescription);
+    return [...queueOrders, ...apiOrders];
+  }, [data, queueVersion]);
+
   const dispenseMutation = useMutation({
     mutationFn: (id: string) => dispensePrescription(id, '药房药师'),
     retry: false,
@@ -115,6 +165,15 @@ export default function OutpatientPharmacyPage() {
     },
   });
 
+  // 订阅发药队列变化（收费页面开单后实时刷新）
+  const [queueVersion, setQueueVersion] = useState(0);
+  useEffect(() => {
+    const unsubscribe = subscribePatientStore(() => {
+      setQueueVersion((v) => v + 1);
+    });
+    return unsubscribe;
+  }, []);
+
   const handleView = async (o: HisPrescription) => {
     setDetail(o);
     setDetailOpen(true);
@@ -125,12 +184,27 @@ export default function OutpatientPharmacyPage() {
   };
 
   const confirmDispense = () => {
-    if (dispenseId) {
-      dispenseMutation.mutate(dispenseId);
+    if (!dispenseId) return;
+    // 发药队列中的处方，直接更新队列状态
+    if (dispenseId.startsWith('dispense_')) {
+      updateDispenseStatus(dispenseId, 'dispensed', '药房药师');
+      queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
+      toast.success(`发药成功`);
+      setDispenseId(null);
+      setDetailOpen(false);
+      setDetail(null);
+      return;
     }
+    dispenseMutation.mutate(dispenseId);
   };
 
   const handleReturn = (o: HisPrescription) => {
+    if (o.id.startsWith('dispense_')) {
+      updateDispenseStatus(o.id, 'cancelled');
+      queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
+      toast.success(`已退药：${o.prescriptionNo}`);
+      return;
+    }
     cancelMutation.mutate(o.id);
   };
 
@@ -139,10 +213,27 @@ export default function OutpatientPharmacyPage() {
     toast.success(`已搜索患者：${patient.name}`);
   };
 
+  // 过滤后的最终列表
+  const filteredOrders = useMemo(() => {
+    let list = allOrders;
+    if (statusFilter !== 'all') {
+      list = list.filter((o) => o.status === statusFilter);
+    }
+    if (search.trim()) {
+      const kw = search.trim().toLowerCase();
+      list = list.filter((o) =>
+        o.patientName.toLowerCase().includes(kw) ||
+        o.prescriptionNo?.toLowerCase().includes(kw) ||
+        o.items?.some((d) => d.drugName.toLowerCase().includes(kw))
+      );
+    }
+    return list;
+  }, [allOrders, statusFilter, search]);
+
   const stats = {
-    total: orders.length,
-    pending: orders.filter((o) => o.status === 'pending_dispense').length,
-    dispensed: orders.filter((o) => o.status === 'dispensed').length,
+    total: allOrders.length,
+    pending: allOrders.filter((o) => o.status === 'pending_dispense' || o.status === 'paid').length,
+    dispensed: allOrders.filter((o) => o.status === 'dispensed').length,
   };
 
   const allPatients: Patient[] = [];
@@ -259,7 +350,7 @@ export default function OutpatientPharmacyPage() {
           <CardTitle className="text-base font-medium">
             门诊处方列表
             <Badge variant="secondary" className="ml-2 text-xs">
-              共 {orders.length} 张
+              共 {filteredOrders.length} 张
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -289,14 +380,14 @@ export default function OutpatientPharmacyPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {!isLoading && orders.length === 0 && (
+              {!isLoading && filteredOrders.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
                     暂无处方数据
                   </TableCell>
                 </TableRow>
               )}
-              {orders.map((o: HisPrescription) => (
+              {filteredOrders.map((o: HisPrescription) => (
                 <TableRow key={o.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-xs text-slate-600">
                     {o.prescriptionNo}

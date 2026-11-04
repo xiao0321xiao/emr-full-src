@@ -768,6 +768,16 @@ export default function ClinicWorkstationPage() {
     }
   }, [patients]);
 
+  // 组件卸载时清理搜索防抖定时器，避免回调在卸载后触发 setState
+  useEffect(() => {
+    return () => {
+      if (patientSearchTimerRef.current) {
+        clearTimeout(patientSearchTimerRef.current);
+        patientSearchTimerRef.current = null;
+      }
+    };
+  }, []);
+
   // 科室切换：保存到 localStorage
   const handleDeptChange = (dept: string) => {
     setCurrentDept(dept);
@@ -1065,9 +1075,11 @@ export default function ClinicWorkstationPage() {
   // 心理治疗师选项（从后端用户列表筛选）
   const [therapistOptions, setTherapistOptions] = useState<{ id: string; name: string; title: string; label: string }[]>([]);
   useEffect(() => {
+    let cancelled = false;
     const load = async () => {
       try {
         const res = await api.his.listUsers({ role: 'doctor' });
+        if (cancelled) return;
         const users = res.items || [];
         const opts = users
           .filter((u) => u.isActive)
@@ -1090,10 +1102,11 @@ export default function ClinicWorkstationPage() {
           }));
         setTherapistOptions(opts);
       } catch {
-        setTherapistOptions([]);
+        if (!cancelled) setTherapistOptions([]);
       }
     };
     load();
+    return () => { cancelled = true; };
   }, []);
 
   // 其他治疗项目选项（从手术/治疗库筛选：中医科+精神科/心理科）
@@ -3368,14 +3381,16 @@ export default function ClinicWorkstationPage() {
             onClick={() => setStatusFilter('已完成')}
           />
         </div>
-        <div className="flex items-center gap-2 w-full md:w-auto md:min-w-64 md:w-64 justify-between md:justify-start">
-          <Label className="text-sm text-slate-600 whitespace-nowrap">出诊科室：</Label>
-          <DepartmentSelect
-            value={DEPT_ID_BY_NAME[currentDept] || ''}
-            onChange={(dept) => handleDeptChange(dept.name)}
-            departments={CLINIC_DEPARTMENTS}
-            placeholder="请选择出诊科室"
-          />
+        <div className="flex items-center gap-2 w-full md:w-auto md:min-w-64 md:w-64 justify-between md:justify-start max-w-full">
+          <Label className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">出诊科室：</Label>
+          <div className="flex-1 min-w-0">
+            <DepartmentSelect
+              value={DEPT_ID_BY_NAME[currentDept] || ''}
+              onChange={(dept) => handleDeptChange(dept.name)}
+              departments={CLINIC_DEPARTMENTS}
+              placeholder="请选择出诊科室"
+            />
+          </div>
         </div>
       </div>
 
