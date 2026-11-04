@@ -113,83 +113,6 @@ export const ExamRequestPrint = forwardRef<
       printWin.document.open();
       printWin.document.write(htmlContent);
       printWin.document.close();
-
-      let hasPrinted = false;
-
-      const tryPrint = (): void => {
-        if (printWin.closed) return;
-        if (hasPrinted) return;
-        try {
-          if (
-            !printWin.document.body ||
-            printWin.document.body.innerHTML.length < 50
-          ) {
-            return;
-          }
-        } catch (_e) {
-          return;
-        }
-        hasPrinted = true;
-        try {
-          printWin.focus();
-          printWin.print();
-        } catch (e) {
-          logger.warn('打印窗口打印失败', e);
-        }
-      };
-
-      const closeAfterPrint = (): void => {
-        if (hasPrinted) return;
-        hasPrinted = true;
-        try {
-          printWin.close();
-        } catch (_e) {
-          // ignore
-        }
-      };
-
-      printWin.addEventListener('afterprint', closeAfterPrint);
-
-      printWin.onload = () => {
-        // 等待图片加载
-        const imgs = printWin.document.querySelectorAll('img');
-        let pending = imgs.length;
-        if (pending === 0) {
-          tryPrint();
-          return;
-        }
-        let settled = false;
-        const checkDone = (): void => {
-          if (settled) return;
-          pending -= 1;
-          if (pending <= 0) {
-            settled = true;
-            tryPrint();
-          }
-        };
-        imgs.forEach((img: HTMLImageElement) => {
-          if (img.complete && img.naturalWidth !== 0) {
-            checkDone();
-          } else if (img.complete) {
-            checkDone();
-          } else {
-            img.onload = checkDone;
-            img.onerror = checkDone;
-          }
-        });
-
-        // 3秒兜底
-        setTimeout(() => {
-          if (!hasPrinted) tryPrint();
-        }, 3000);
-      };
-
-      // 5秒全局兜底
-      setTimeout(() => {
-        if (!printWin.closed && !hasPrinted) {
-          tryPrint();
-        }
-      }, 5000);
     },
 
     handleExportImage: async () => {
@@ -720,6 +643,18 @@ function buildPrintHtml(
 </head>
 <body>
   ${bodyHtml}
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body>
 </html>`;
 }
