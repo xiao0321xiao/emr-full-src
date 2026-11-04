@@ -369,7 +369,7 @@ export default function QualityArchivePage() {
                   className="text-xs text-slate-500 mt-0.5"
                   style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                 >
-                  Nailong First People&apos;s Hospital
+                   THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                 </div>
             </div>
           </div>

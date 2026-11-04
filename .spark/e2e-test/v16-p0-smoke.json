@@ -1,0 +1,12 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开手术申请页面 /hospital/or/request，预期页面正常渲染、无错误弹窗"},
+  {"id":2,"priority":"p0","description":"打开术前访视页面 /hospital/or/preop-visit，预期页面正常渲染、无错误弹窗"},
+  {"id":3,"priority":"p0","description":"打开首次病程记录 /hospital/emr/inpatient/first-course，预期页面正常渲染、无重复渲染"},
+  {"id":4,"priority":"p0","description":"打开入院记录 /hospital/emr/inpatient/admission，预期页面正常渲染"},
+  {"id":5,"priority":"p0","description":"打开门诊医生工作台 /his/outpatient/workstation，预期页面正常渲染"},
+  {"id":6,"priority":"p0","description":"打开病历检索 /his/record-home/documents，预期页面正常渲染"},
+  {"id":7,"priority":"p0","description":"打开门诊收费 /his/cashier/outpatient，预期页面正常渲染"},
+  {"id":8,"priority":"p0","description":"打开检验管理 /his/exam/lab，预期页面正常渲染"},
+  {"id":9,"priority":"p0","description":"打开药房库存 /his/pharmacy/inventory，预期页面正常渲染"},
+  {"id":10,"priority":"p0","description":"患者选择器可搜到李仁杰，预期有结果而非无匹配"}
+]}

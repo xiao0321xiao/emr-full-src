@@ -145,7 +145,7 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
 .print-signature-img { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
-.print-signature-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
 .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
@@ -183,6 +183,10 @@ img { max-width: 100%; }
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -196,6 +200,10 @@ img { max-width: 100%; }
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const dateStr = new Date().toISOString().slice(0, 10);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
@@ -318,7 +326,7 @@ img { max-width: 100%; }
                     className="text-xs text-slate-600 mt-0.5"
                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                   >
-                    Nailong First People&apos;s Hospital
+                     THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                   </div>
                 </div>
               </div>
@@ -424,7 +432,7 @@ img { max-width: 100%; }
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">Nailong First People's Hospital</div>
+                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
             <div className="print-patient-info">

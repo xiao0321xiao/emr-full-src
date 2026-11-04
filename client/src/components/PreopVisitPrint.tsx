@@ -39,7 +39,9 @@ interface PreopVisitPrintProps {
     weight?: string;
     bmi?: string;
     heartFunction?: string;
+    lungFunction?: string;
     airway?: string;
+    bloodType?: string;
     allergy?: string;
     pastHistory?: string;
     medication?: string;
@@ -49,6 +51,7 @@ interface PreopVisitPrintProps {
     bowelPrep?: string;
     surgeryConsent?: string;
     anesthesiaConsent?: string;
+    transfusionConsent?: string;
   };
   embedded?: boolean;
   className?: string;
@@ -86,8 +89,8 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   const FONT_SIZE = 12;
   const LINE_HEIGHT = 1.5;
 
-  const cnNameRef = useRef<HTMLSpanElement>(null);
-  const enNameRef = useRef<HTMLSpanElement>(null);
+  const cnNameRef = useRef<HTMLDivElement>(null);
+  const enNameRef = useRef<HTMLDivElement>(null);
   const [enScale, setEnScale] = useState(0.95);
 
   // 英文名等宽：测量中文名宽度，按比例 scaleX 英文名
@@ -193,53 +196,55 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 表头：院徽 + 医院名 + 英文名 + 患者信息行 */}
-        <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
+        {/* 表头：院徽（左） + 医院名（中） + 英文名（院名下方） */}
+        <div style={{ position: 'relative', marginBottom: 4 }} className="no-break-inside">
+          <Image
+            src={nailongEmblem}
+            alt="院徽"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: 50,
+              height: 50,
+              borderRadius: '50%',
+              objectFit: 'cover',
+            }}
+          />
+          <div style={{ textAlign: 'center', padding: '0 60px' }}>
+            <div
+              ref={cnNameRef}
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: '50%',
-                objectFit: 'cover',
+                fontFamily: FONT,
+                fontSize: 24,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '0.15em',
+                lineHeight: 1.2,
+                whiteSpace: 'nowrap',
+                display: 'inline-block',
               }}
-            />
-            <div style={{ textAlign: 'center' }}>
-              <div
-                ref={cnNameRef}
-                style={{
-                  fontFamily: FONT,
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '0.15em',
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                  display: 'inline-block',
-                }}
-              >
-                奶龙国第一人民医院
-              </div>
-              <div
-                ref={enNameRef}
-                style={{
-                  fontFamily: '"Georgia", "Times New Roman", serif',
-                  fontSize: 10,
-                  fontWeight: 'normal',
-                  color: '#000',
-                  letterSpacing: '0.12em',
-                  lineHeight: 1.3,
-                  marginTop: 2,
-                  whiteSpace: 'nowrap',
-                  display: 'inline-block',
-                  transform: `scaleX(${enScale})`,
-                  transformOrigin: 'center top',
-                }}
-              >
-                NAILONG FIRST PEOPLE&apos;S HOSPITAL
-              </div>
+            >
+              奶龙国第一人民医院
+            </div>
+            <div
+              ref={enNameRef}
+              style={{
+                fontFamily: '"Georgia", "Times New Roman", serif',
+                fontSize: 10,
+                fontWeight: 'normal',
+                color: '#000',
+                letterSpacing: '0.12em',
+                lineHeight: 1.3,
+                marginTop: 2,
+                whiteSpace: 'nowrap',
+                display: 'inline-block',
+                transform: `scaleX(${enScale})`,
+                transformOrigin: 'center top',
+              }}
+            >
+              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
             </div>
           </div>
         </div>
@@ -364,8 +369,14 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
             <tr>
               <td style={labelStyle}>心功能</td>
               <td style={valueStyle}>{get(data.heartFunction)}</td>
+              <td style={labelStyle}>肺功能</td>
+              <td style={valueStyle}>{get(data.lungFunction)}</td>
+            </tr>
+            <tr>
               <td style={labelStyle}>气道评估</td>
               <td style={valueStyle}>{get(data.airway)}</td>
+              <td style={labelStyle}>血型</td>
+              <td style={valueStyle}>{get(data.bloodType)}</td>
             </tr>
             <tr>
               <td style={labelStyle}>过敏史</td>
@@ -491,6 +502,12 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               <td style={valueStyle}>{get(data.surgeryConsent)}</td>
               <td style={labelStyle}>麻醉同意书</td>
               <td style={valueStyle}>{get(data.anesthesiaConsent)}</td>
+            </tr>
+            <tr>
+              <td style={labelStyle}>输血同意书</td>
+              <td style={valueStyle}>{get(data.transfusionConsent)}</td>
+              <td style={labelStyle}>&nbsp;</td>
+              <td style={{ ...valueStyle, borderRight: '1px solid #000' }}>&nbsp;</td>
             </tr>
           </tbody>
         </table>

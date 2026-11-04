@@ -43,6 +43,14 @@ export default function CategoryDocList({
   const [searchText, setSearchText] = useState('');
   const [historyCounts, setHistoryCounts] = useState<Record<number, number>>({});
 
+  const visibleDocs = useMemo(() => {
+    if (docIds && docIds.length > 0) {
+      return docTemplates.filter((d: DocTemplate) => docIds.includes(d.id));
+    }
+    if (!categories || categories.length === 0) return docTemplates;
+    return docTemplates.filter((d: DocTemplate) => categories.includes(d.cat));
+  }, [categories, docIds]);
+
   // 异步加载所有文书的历史记录数（云端优先，本地兜底）
   useEffect(() => {
     let cancelled = false;
@@ -62,14 +70,6 @@ export default function CategoryDocList({
     loadCounts();
     return () => { cancelled = true; };
   }, [visibleDocs]);
-
-  const visibleDocs = useMemo(() => {
-    if (docIds && docIds.length > 0) {
-      return docTemplates.filter((d: DocTemplate) => docIds.includes(d.id));
-    }
-    if (!categories || categories.length === 0) return docTemplates;
-    return docTemplates.filter((d: DocTemplate) => categories.includes(d.cat));
-  }, [categories, docIds]);
 
   const visibleCats = useMemo(() => {
     if (docIds && docIds.length > 0) {

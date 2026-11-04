@@ -655,3 +655,26 @@ textarea {
     page-break-inside: avoid;
   }
 }
+
+/* ============================================================
+ * 全站签名图统一缩放规范
+ * 所有签名图片保持比例 contain，不溢出容器，不拉伸变形
+ * ============================================================ */
+img[class*="signature"],
+img[class*="sig"],
+img[alt*="签名"],
+img[alt*="sig"] {
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+/* 签名容器：统一 overflow-hidden 防止溢出 */
+[class*="signature-line"],
+[class*="sig-image-box"],
+[class*="signature-box"] {
+  overflow: hidden;
+}

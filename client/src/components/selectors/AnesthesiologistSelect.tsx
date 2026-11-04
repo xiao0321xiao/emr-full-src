@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Syringe } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { listUsers } from '@client/src/api/his';
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import type { HisUser } from '@shared/api.interface';
+import { useDoctors } from '@client/src/hooks/useDoctors';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
+import type { Doctor } from '@client/src/data/doctors';
 
 export interface AnesthesiologistItem {
   id: string;
@@ -12,12 +12,14 @@ export interface AnesthesiologistItem {
   title: string;
 }
 
-function hisUserToAnesthesiologist(user: HisUser): AnesthesiologistItem {
+function doctorToAnesthesiologist(doc: Doctor): AnesthesiologistItem {
+  const depts = doc.departments && doc.departments.length > 0 ? doc.departments : [doc.department];
+  const anesthesiaDept = depts.find((d) => d.includes('麻醉')) || depts[0];
   return {
-    id: user.id,
-    name: user.realName,
-    department: user.department || '麻醉科',
-    title: user.title || '麻醉医师',
+    id: doc.id,
+    name: doc.name,
+    department: doc.isAllDepartments ? '全科室' : anesthesiaDept,
+    title: doc.title,
   };
 }
 
@@ -52,41 +54,29 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
 
   const multiple = props.multiple ?? false;
   const value = multiple ? props.value : props.value;
-  const [serverAnes, setServerAnes] = useState<AnesthesiologistItem[]>([]);
+  const { doctors, loading } = useDoctors();
   const [customAnes, setCustomAnes] = useState<AnesthesiologistItem[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      try {
-        const res = await listUsers({ role: 'doctor' });
-        const users: HisUser[] = res.items || [];
-        const active = users.filter((u: HisUser) => u.isActive);
-        // 过滤：科室含"麻醉"的医生
-        const anes = active.filter((u: HisUser) =>
-          (u.department || '').includes('麻醉')
-        );
-        if (mounted) {
-          setServerAnes(anes.map(hisUserToAnesthesiologist));
-        }
-      } catch (err) {
-        logger.error('加载麻醉医师列表失败', err);
-        if (mounted) setServerAnes([]);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const allAnes = useMemo(() => {
+    // 过滤：科室含"麻醉"或全科室医生
+    const filtered = doctors.filter((d: Doctor) => {
+      if (d.isAllDepartments) return true;
+      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+      return depts.some((dept) => dept.includes('麻醉'));
+    });
+    return [...filtered.map(doctorToAnesthesiologist), ...customAnes];
+  }, [doctors, customAnes]);
 
-  const allAnes = useMemo(
-    () => [...serverAnes, ...customAnes],
-    [serverAnes, customAnes]
-  );
+  // 兜底：如果医生列表为空（API 失败/无权限），使用 DEFAULT_DOCTORS 中的麻醉科医生
+  const displayItems = useMemo(() => {
+    if (allAnes.length > 0) return allAnes;
+    const fallback = DEFAULT_DOCTORS.filter((d) => {
+      if (d.isAllDepartments) return true;
+      const depts = d.departments || [d.department];
+      return depts.some((dept) => dept.includes('麻醉'));
+    });
+    return fallback.map(doctorToAnesthesiologist);
+  }, [allAnes]);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -119,7 +109,7 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
 
   return (
     <SearchableSelect<AnesthesiologistItem>
-      items={allAnes}
+      items={displayItems}
       value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
       onChange={handleChange}
       searchKeys={['name', 'department', 'title']}

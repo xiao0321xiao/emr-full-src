@@ -964,12 +964,14 @@ export function buildPrintHtml(
           align-items: center;
           justify-content: flex-start;
           height: 28px;
-          overflow: hidden;
+          max-width: 80px;
+          overflow: visible;
         }
         .signature-img {
-          height: 20px;
-          width: auto;
+          max-height: 22px;
           max-width: 100%;
+          width: auto;
+          height: auto;
           object-fit: contain;
           vertical-align: middle;
           background: transparent;
@@ -1051,7 +1053,7 @@ export function buildPrintHtml(
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">奶龙国第一人民医院</div>
+        <div class="hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
       </div>
     </div>
     <div class="record-title">门（急）诊病历</div>

@@ -353,6 +353,10 @@ export default function EmrPrescriptionPage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -366,6 +370,10 @@ export default function EmrPrescriptionPage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
@@ -466,7 +474,7 @@ export default function EmrPrescriptionPage() {
                  className="text-xs text-slate-600 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                >
-                 Nailong First People&apos;s Hospital
+                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                </div>
             </div>
           </div>
@@ -864,7 +872,7 @@ export default function EmrPrescriptionPage() {
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">Nailong First People's Hospital</div>
+                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
             <div className="print-prescription-no">

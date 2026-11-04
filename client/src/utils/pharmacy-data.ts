@@ -125,6 +125,106 @@ export const STATUS_COLORS: Record<PharmacyOrderStatus, string> = {
   returned: 'bg-red-100 text-red-700',
 };
 
+// ==================== 初始处方种子数据 ====================
+
+const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'createdAt'>[] = [
+  {
+    patient: '张伟', patientNo: 'P202611001', dept: '心内科', doctor: '李医生', doctorId: 'doc_li',
+    drugs: '阿莫西林胶囊 0.25g*24粒 1盒 / 布洛芬缓释胶囊 0.3g*20粒 1盒',
+    drugItems: [
+      { id: 'd1', drugName: '阿莫西林胶囊', spec: '0.25g*24粒', dosage: '0.5g/次', usage: '口服 tid', quantity: 1, unit: '盒', price: 18.5, days: 6 },
+      { id: 'd2', drugName: '布洛芬缓释胶囊', spec: '0.3g*20粒', dosage: '0.3g/次', usage: '口服 q12h', quantity: 1, unit: '盒', price: 22.0, days: 10 },
+    ],
+    qty: 2, amount: 40.5, status: 'pending', type: 'outpatient', window: 1,
+    diagnosis: '上呼吸道感染 发热', allergy: '青霉素过敏',
+    tips: ['患者有青霉素过敏史，阿莫西林为青霉素类药物，需谨慎使用', '布洛芬可能影响肾功能，患者肾功能正常可使用'],
+  },
+  {
+    patient: '王芳', patientNo: 'P202611002', dept: '呼吸内科', doctor: '赵医生', doctorId: 'doc_zhao',
+    drugs: '头孢呋辛酯片 0.25g*12片 2盒 / 氨溴索口服溶液 100ml 2瓶',
+    drugItems: [
+      { id: 'd1', drugName: '头孢呋辛酯片', spec: '0.25g*12片', dosage: '0.25g/次', usage: '口服 bid', quantity: 2, unit: '盒', price: 45.0, days: 12 },
+      { id: 'd2', drugName: '氨溴索口服溶液', spec: '100ml:0.6g', dosage: '10ml/次', usage: '口服 tid', quantity: 2, unit: '瓶', price: 35.0, days: 10 },
+    ],
+    qty: 4, amount: 160.0, status: 'pending', type: 'outpatient', window: 2,
+    diagnosis: '急性支气管炎', allergy: '',
+    tips: ['头孢呋辛与氨溴索联用无明确相互作用'],
+  },
+  {
+    patient: '刘洋', patientNo: 'P202611003', dept: '内分泌科', doctor: '孙医生', doctorId: 'doc_sun',
+    drugs: '二甲双胍片 0.5g*20片 3盒',
+    drugItems: [
+      { id: 'd1', drugName: '二甲双胍片', spec: '0.5g*20片', dosage: '0.5g/次', usage: '口服 tid', quantity: 3, unit: '盒', price: 32.0, days: 20 },
+    ],
+    qty: 3, amount: 96.0, status: 'approved', type: 'outpatient', window: 1,
+    diagnosis: '2型糖尿病', allergy: '',
+    reviewerName: '张药师', reviewedAt: new Date(Date.now() - 3600000).toISOString(),
+  },
+  {
+    patient: '陈明', patientNo: 'P202611004', dept: '心血管内科', doctor: '周医生', doctorId: 'doc_zhou',
+    drugs: '氨氯地平片 5mg*7片 4盒 / 阿司匹林肠溶片 100mg*30片 2盒 / 辛伐他汀片 20mg*10片 3盒',
+    drugItems: [
+      { id: 'd1', drugName: '氨氯地平片', spec: '5mg*7片', dosage: '5mg/次', usage: '口服 qd', quantity: 4, unit: '盒', price: 42.0, days: 28 },
+      { id: 'd2', drugName: '阿司匹林肠溶片', spec: '100mg*30片', dosage: '100mg/次', usage: '口服 qd', quantity: 2, unit: '盒', price: 15.8, days: 60 },
+      { id: 'd3', drugName: '辛伐他汀片', spec: '20mg*10片', dosage: '20mg/次', usage: '口服 qn', quantity: 3, unit: '盒', price: 48.0, days: 30 },
+    ],
+    qty: 9, amount: 343.6, status: 'pending', type: 'inpatient', window: 3,
+    diagnosis: '高血压2级 冠心病 高脂血症', allergy: '',
+    tips: ['三种药物联用需注意监测血压和肝功能', '阿司匹林建议与食物同服减少胃肠道刺激'],
+  },
+  {
+    patient: '赵丽', patientNo: 'P202611005', dept: '消化内科', doctor: '吴医生', doctorId: 'doc_wu',
+    drugs: '奥美拉唑肠溶胶囊 20mg*14粒 2盒 / 蒙脱石散 3g*10袋 1盒',
+    drugItems: [
+      { id: 'd1', drugName: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', dosage: '20mg/次', usage: '口服 qd', quantity: 2, unit: '盒', price: 38.0, days: 28 },
+      { id: 'd2', drugName: '蒙脱石散', spec: '3g*10袋', dosage: '3g/次', usage: '口服 tid', quantity: 1, unit: '盒', price: 25.0, days: 3 },
+    ],
+    qty: 3, amount: 101.0, status: 'rejected', type: 'outpatient', window: 2,
+    diagnosis: '急性胃肠炎', allergy: '',
+    reviewNote: '蒙脱石散与奥美拉唑建议间隔2小时服用，已退回医生修改', reviewerName: '李药师',
+    reviewedAt: new Date(Date.now() - 7200000).toISOString(),
+  },
+  {
+    patient: '孙强', patientNo: 'P202611006', dept: '皮肤科', doctor: '郑医生', doctorId: 'doc_zheng',
+    drugs: '氯雷他定片 10mg*6片 2盒',
+    drugItems: [
+      { id: 'd1', drugName: '氯雷他定片', spec: '10mg*6片', dosage: '10mg/次', usage: '口服 qd', quantity: 2, unit: '盒', price: 28.0, days: 12 },
+    ],
+    qty: 2, amount: 56.0, status: 'pending', type: 'outpatient', window: 1,
+    diagnosis: '荨麻疹', allergy: '',
+  },
+  {
+    patient: '周美玲', patientNo: 'P202611007', dept: '肾内科', doctor: '钱医生', doctorId: 'doc_qian',
+    drugs: '左氧氟沙星片 0.5g*5片 1盒',
+    drugItems: [
+      { id: 'd1', drugName: '左氧氟沙星片', spec: '0.5g*5片', dosage: '0.5g/次', usage: '口服 qd', quantity: 1, unit: '盒', price: 58.0, days: 5 },
+    ],
+    qty: 1, amount: 58.0, status: 'returned_edit', type: 'inpatient', window: 3,
+    diagnosis: '尿路感染', allergy: '',
+    reviewNote: '患者肾功能不全（肌酐清除率<50ml/min），左氧氟沙星需调整剂量。建议减量或换用其他抗生素。',
+    reviewerName: '王药师', reviewedAt: new Date(Date.now() - 1800000).toISOString(),
+  },
+  {
+    patient: '吴建军', patientNo: 'P202611008', dept: '神经内科', doctor: '冯医生', doctorId: 'doc_feng',
+    drugs: '硝苯地平控释片 30mg*7片 4盒',
+    drugItems: [
+      { id: 'd1', drugName: '硝苯地平控释片', spec: '30mg*7片', dosage: '30mg/次', usage: '口服 qd', quantity: 4, unit: '盒', price: 36.0, days: 28 },
+    ],
+    qty: 4, amount: 144.0, status: 'reviewing', type: 'outpatient', window: 2,
+    diagnosis: '高血压3级', allergy: '',
+  },
+];
+
+function buildSeedPrescriptions(): PharmacyOrder[] {
+  const now = new Date();
+  return SEED_PRESCRIPTIONS.map((seed, i) => ({
+    id: `SEED${i + 1}`,
+    prescriptionNo: `CF202611${String(i + 1).padStart(4, '0')}`,
+    createdAt: new Date(now.getTime() - i * 1800000).toISOString(),
+    ...seed,
+  }));
+}
+
 // ==================== 初始库存种子数据 ====================
 
 const SEED_INVENTORY: Omit<InventoryItem, 'id'>[] = [
@@ -175,7 +275,14 @@ function genId(prefix: string): string {
 
 /** 获取所有处方 */
 export function getPrescriptions(): PharmacyOrder[] {
-  return readLS<PharmacyOrder[]>(PHARMACY_PRESCRIPTIONS_KEY, []);
+  const items = readLS<PharmacyOrder[]>(PHARMACY_PRESCRIPTIONS_KEY, []);
+  if (items.length === 0) {
+    // 首次加载，初始化种子数据
+    const seeded = buildSeedPrescriptions();
+    writeLS(PHARMACY_PRESCRIPTIONS_KEY, seeded);
+    return seeded;
+  }
+  return items;
 }
 
 /** 保存全量处方（谨慎使用，优先用增量方法） */

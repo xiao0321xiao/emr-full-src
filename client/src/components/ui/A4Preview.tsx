@@ -26,32 +26,37 @@ export function A4Preview({
   children,
   className,
   paperClassName,
+  fitContainer = true,
   paperWidth = '210mm',
   paperMinHeight = '297mm',
 }: A4PreviewProps) {
   return (
     <div
       className={cn(
-        'flex items-start justify-center overflow-auto',
+        'flex items-start justify-center overflow-auto p-6',
         'bg-slate-100',
         className,
       )}
-      style={{ backgroundColor: '#f1f5f9' }}
+      style={{ backgroundColor: '#f1f5f9', minHeight: '100%' }}
     >
       <div
         className={cn(
           'a4-paper',
           'bg-white',
-          'border border-slate-300',
-          'shadow-md',
+          'border border-slate-400',
+          'shadow-lg',
+          'overflow-hidden',
           paperClassName,
         )}
         style={{
           width: paperWidth,
           minHeight: paperMinHeight,
+          height: fitContainer ? 'auto' : paperMinHeight,
           flexShrink: 0,
           boxSizing: 'border-box',
-          boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+          padding: '20mm 18mm 18mm 18mm',
+          aspectRatio: '210 / 297',
         }}
       >
         {children}

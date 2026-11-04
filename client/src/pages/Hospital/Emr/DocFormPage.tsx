@@ -1014,6 +1014,10 @@ export default function DocFormPage() {
   };
 
   const handlePrint = () => {
+    if (!contextPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
     if (!printRef.current || !record) return;
     const title = template.name;
     const win = window.open('', '_blank');
@@ -1049,6 +1053,10 @@ export default function DocFormPage() {
   };
 
   const handleExportImage = () => {
+    if (!contextPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
     if (!record) return;
 
     // 构建导出用的隐藏容器（与打印/查看同源，同一套HTML渲染逻辑）
@@ -2619,17 +2627,14 @@ function buildViewDocumentHtml(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      max-width: 120px;
-      max-height: 28px;
-      width: auto;
-      height: auto;
+      width: 120px;
+      height: 28px;
+      overflow: hidden;
       flex-shrink: 0;
     }
     .sign-img {
-      max-width: 100%;
-      max-height: 28px;
-      width: auto;
-      height: auto;
+      width: 100%;
+      height: 100%;
       object-fit: contain;
       opacity: 0.85;
     }
@@ -2698,7 +2703,7 @@ function buildViewDocumentHtml(
               <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
               <span class="sign-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:36px;">
                 ${signatureImgUrl
-                  ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;opacity:0.85;" />`
+                  ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="width:100%;height:100%;object-fit:contain;opacity:0.85;" />`
                   : ''}
               </span>
             </div>

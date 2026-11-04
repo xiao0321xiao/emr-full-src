@@ -51,20 +51,17 @@ export class EmrDocsService {
   }
 
   async create(dto: CreateDocRecordRequest, userId?: string): Promise<string> {
-    const values: Record<string, unknown> = {
+    const values: typeof docRecords.$inferInsert = {
       docId: dto.docId,
       docName: dto.docName,
       patientId: dto.patientId ?? null,
       patientName: dto.patientName ?? null,
-      formData: dto.formData as unknown as Record<string, unknown>,
+      formData: dto.formData as unknown as typeof docRecords.$inferInsert.formData,
       doctorName: dto.doctorName ?? null,
       doctorSigned: dto.doctorSigned ?? false,
       status: dto.status ?? 'draft',
+      ...(userId ? { createdBy: userId, updatedBy: userId } : {}),
     };
-    if (userId) {
-      values.createdBy = userId;
-      values.updatedBy = userId;
-    }
     const [row] = await this.db
       .insert(docRecords)
       .values(values)

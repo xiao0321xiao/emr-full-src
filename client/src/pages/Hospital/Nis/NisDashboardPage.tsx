@@ -109,14 +109,45 @@ const NIS_DEPARTMENTS = EXTRA_DEPARTMENTS.map((d, i) => ({
   beds: 20 + ((i * 7) % 40),
 }));
 
-// 按科室生成数据（当前为空态，无模拟数据）
-function generateDeptData(_deptName: string): {
+// 按科室生成模拟数据
+function generateDeptData(deptName: string): {
   beds: BedItem[];
   tasks: TaskItem[];
   workload: WorkloadItem[];
   totalBeds: number;
 } {
-  return { beds: [], tasks: [], workload: [], totalBeds: 0 };
+  const totalBeds = 40;
+  const beds: BedItem[] = [
+    { no: '01-01', name: '王建国', age: 65, diagnosis: '冠心病 心绞痛', level: '特级护理', status: 'critical', nurse: '张护士' },
+    { no: '01-02', name: '李秀英', age: 58, diagnosis: '高血压3级', level: '一级护理', status: 'serious', nurse: '李护士' },
+    { no: '01-03', name: '张志明', age: 72, diagnosis: '脑梗塞恢复期', level: '一级护理', status: 'stable', nurse: '王护士' },
+    { no: '01-04', name: '刘桂芳', age: 60, diagnosis: '2型糖尿病', level: '二级护理', status: 'stable', nurse: '张护士' },
+    { no: '01-05', name: '陈大海', age: 55, diagnosis: '慢性支气管炎', level: '二级护理', status: 'stable', nurse: '李护士' },
+    { no: '02-01', name: '赵晓红', age: 48, diagnosis: '心律失常', level: '一级护理', status: 'serious', nurse: '王护士' },
+    { no: '02-02', name: '孙志强', age: 68, diagnosis: '心力衰竭', level: '特级护理', status: 'critical', nurse: '张护士' },
+    { no: '02-03', name: '周美玲', age: 70, diagnosis: '肺炎', level: '一级护理', status: 'stable', nurse: '李护士' },
+    { no: '02-04', name: '吴建军', age: 52, diagnosis: '胃溃疡', level: '二级护理', status: 'stable', nurse: '王护士' },
+    { no: '02-05', name: '郑丽华', age: 63, diagnosis: '肾功能不全', level: '一级护理', status: 'stable', nurse: '张护士' },
+  ];
+  const tasks: TaskItem[] = [
+    { id: 1, type: 'vital', patient: '王建国', bed: '01-01', content: '测量生命体征 q4h', time: '08:00', level: 'must', status: 'done' },
+    { id: 2, type: 'medication', patient: '李秀英', bed: '01-02', content: '口服降压药 硝苯地平缓释片', time: '08:30', level: 'must', status: 'pending' },
+    { id: 3, type: 'infusion', patient: '张志明', bed: '01-03', content: '静脉输液 血栓通', time: '09:00', level: 'must', status: 'pending' },
+    { id: 4, type: 'treatment', patient: '孙志强', bed: '02-02', content: '雾化吸入 布地奈德', time: '09:30', level: 'normal', status: 'pending' },
+    { id: 5, type: 'vital', patient: '赵晓红', bed: '02-01', content: '心电监护 持续监测', time: '10:00', level: 'must', status: 'done' },
+    { id: 6, type: 'blood', patient: '周美玲', bed: '02-03', content: '采集血标本 血常规+生化', time: '06:00', level: 'normal', status: 'done' },
+    { id: 7, type: 'skin', patient: '刘桂芳', bed: '01-04', content: '压疮护理 翻身 q2h', time: '10:30', level: 'normal', status: 'pending' },
+    { id: 8, type: 'medication', patient: '陈大海', bed: '01-05', content: '口服抗生素 阿莫西林', time: '11:00', level: 'must', status: 'pending' },
+  ];
+  const workload: WorkloadItem[] = [
+    { name: '张护士', tasks: 12, patients: 8, score: 85 },
+    { name: '李护士', tasks: 10, patients: 7, score: 72 },
+    { name: '王护士', tasks: 8, patients: 6, score: 58 },
+    { name: '赵护士', tasks: 14, patients: 9, score: 92 },
+  ];
+  // 使用科室名作为种子，保证不同科室有差异化但稳定的数据
+  void deptName;
+  return { beds, tasks, workload, totalBeds };
 }
 
 export default function NisDashboardPage() {

@@ -42,7 +42,7 @@ interface Template {
   status: '启用' | '停用';
 }
 
-const CATEGORIES = ['全部', '门诊病历', '住院病历', '入院记录', '病程记录', '手术记录', '知情同意书', '出院小结', '处方模板'];
+const CATEGORIES = ['全部', '住院病历', '门诊病历', '入院记录', '病程记录', '手术记录', '知情同意书', '出院小结', '处方模板'];
 
 const INITIAL_TEMPLATES: Template[] = [];
 

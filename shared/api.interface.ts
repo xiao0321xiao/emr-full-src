@@ -2220,6 +2220,12 @@ export interface CreateHisSurgeryRequestRequest {
 }
 
 export interface UpdateHisSurgeryRequestRequest {
+  patientName?: string;
+  patientGender?: string;
+  patientAge?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
   surgeryName?: string;
   surgeryLevel?: HisSurgeryLevel;
   surgeryType?: HisSurgeryType;

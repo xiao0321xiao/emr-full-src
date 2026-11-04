@@ -28,7 +28,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrDeathRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -158,8 +158,10 @@ export default function EmrDeathRecordPage() {
           <pre class="print-pre">${recordContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
-            <span style="font-size:13px;color:#334155;margin-right:8px;">医师：${signingDoctor || ''}</span>
-            ${signingDoctor ? `<img src="${sigUrl}" alt="签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+            <div class="print-note-sign-row">
+              <span style="font-size:13px;color:#334155;margin-right:8px;">医师：${signingDoctor || ''}</span>
+              ${signingDoctor ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+            </div>
           </div>
         </div>
       `;
@@ -173,8 +175,10 @@ export default function EmrDeathRecordPage() {
           <pre class="print-pre">${discussionContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
-            <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${hostDoctorName || ''}</span>
-            ${hostDoctorName ? `<img src="${sigUrl}" alt="签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+            <div class="print-note-sign-row">
+              <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${hostDoctorName || ''}</span>
+              ${hostDoctorName ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+            </div>
           </div>
         </div>
       `;
@@ -204,7 +208,10 @@ export default function EmrDeathRecordPage() {
   .print-section-block:last-child { border-bottom: none; }
   .print-section-title { font-size: 18px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 16px 0; letter-spacing: 0.15em; }
   .print-meta-line { font-size: 13px; color: #475569; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 12px; height: 32px; overflow: hidden; }
+  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 12px; gap: 8px; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 180px; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 100px; height: 28px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -230,6 +237,10 @@ export default function EmrDeathRecordPage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -243,6 +254,10 @@ export default function EmrDeathRecordPage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
