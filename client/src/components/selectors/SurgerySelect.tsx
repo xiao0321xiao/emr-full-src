@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import {
@@ -155,6 +155,7 @@ export function SurgerySelect({
   const [modalChapter, setModalChapter] = useState<string>('全部');
   const [modalSearch, setModalSearch] = useState('');
   const [modalSelected, setModalSelected] = useState<SurgeryItem[]>([]);
+  const modalListRef = useRef<HTMLDivElement>(null);
 
   // 弹窗章节 tabs 使用全量 ICD-9-CM-3 的章节
   const chapterTabs = useMemo(() => {
@@ -228,6 +229,28 @@ export function SurgerySelect({
   const isModalSelected = (id: string) => {
     return modalSelected.some((si) => si.id === id);
   };
+
+  // 弹窗列表滚动边界处理：滚到顶/底时阻止滚动穿透到外层页面
+  useEffect(() => {
+    if (!modalOpen) return;
+    const el = modalListRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const goingDown = e.deltaY > 0;
+      const goingUp = e.deltaY < 0;
+      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+      const atTop = scrollTop <= 0;
+      if ((goingDown && atBottom) || (goingUp && atTop)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, [modalOpen, modalFilteredItems.length]);
 
   const toggleModalItem = (item: SurgeryItem) => {
     setModalSelected((prev) => {
@@ -412,7 +435,10 @@ export function SurgerySelect({
             </div>
 
             {/* 项目列表 - 多选勾选 */}
-            <div className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md">
+            <div
+              ref={modalListRef}
+              className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md"
+            >
               {isLoading && modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
                   加载中...

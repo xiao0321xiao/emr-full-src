@@ -274,7 +274,7 @@ export default function PacuPage() {
 <html><head><meta charset="utf-8">
 <title>术后复苏记录单 - ${escapeHtml(r.patient)}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -287,7 +287,7 @@ export default function PacuPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 20px 0; letter-spacing: 0.3em; }
   .info-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-  .info-table td { border: 1px solid #333; padding: 6px 10px; font-size: 13px; }
+  .info-table td { border: 1px solid #000; padding: 6px 10px; font-size: 13px; }
   .info-table .label-col { background: #e2e8f0; font-weight: bold; width: 18%; text-align: center; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 6px; border-bottom: 1px solid #999; padding-bottom: 4px; }
   .content-box { border: 1px solid #ddd; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; background: #fafafa; line-height: 1.8; font-size: 13px; }

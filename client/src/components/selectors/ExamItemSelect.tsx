@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { EXAM_ITEMS, EXAM_CATEGORIES, type ExamItem } from '@client/src/data/exam-items';
 import {
@@ -339,6 +339,7 @@ export function ExamItemSelect({
   const [modalCategory, setModalCategory] = useState<string>('全部');
   const [modalSearch, setModalSearch] = useState('');
   const [modalSelected, setModalSelected] = useState<ExamItem[]>([]);
+  const modalListRef = useRef<HTMLDivElement>(null);
 
   const categoryTabs = useMemo(() => ['全部', ...categories], [categories]);
 
@@ -439,6 +440,28 @@ export function ExamItemSelect({
   const isModalSelected = (id: string) => {
     return modalSelected.some((si) => si.id === id);
   };
+
+  // 弹窗列表滚动边界处理：滚到顶/底时阻止滚动穿透到外层页面
+  useEffect(() => {
+    if (!modalOpen) return;
+    const el = modalListRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const goingDown = e.deltaY > 0;
+      const goingUp = e.deltaY < 0;
+      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+      const atTop = scrollTop <= 0;
+      if ((goingDown && atBottom) || (goingUp && atTop)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, [modalOpen, modalFilteredItems.length]);
 
   const toggleModalItem = (item: ExamItem) => {
     setModalSelected((prev) => {
@@ -585,7 +608,10 @@ export function ExamItemSelect({
             </div>
 
             {/* 项目列表 - 多选勾选 */}
-            <div className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md">
+            <div
+              ref={modalListRef}
+              className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md"
+            >
               {modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
                   {standardLoading ? '正在加载标准编码库...' : '无匹配项目'}

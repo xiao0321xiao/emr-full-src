@@ -69,7 +69,8 @@ import {
   completeSurgery,
   cancelSurgeryRequest,
 } from '@client/src/api/his';
-import { getWardsByDepartment } from '@client/src/data/beds';
+import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
+import { searchSurgeries } from '@client/src/data/surgery-search';
 import type {
   HisSurgeryRequest,
   HisSurgeryStatus,
@@ -158,10 +159,11 @@ export default function SurgeryRequestPage() {
     surgeryLevel: 'level_2' as HisSurgeryLevel,
     surgeryType: 'elective' as HisSurgeryType,
     anesthesiaType: '全身麻醉',
-    diagnosis: '',
+    diagnosis: [] as string[],
+    diagnosisItems: [] as DiagnosisItem[],
     indication: '',
-    surgeonName: '',
-    surgeonTitle: '',
+    surgeonName: '乐可',
+    surgeonTitle: '主治医师',
     assistantName: '',
     assistantTitle: '',
   });
@@ -170,8 +172,9 @@ export default function SurgeryRequestPage() {
   const [selectedPatientId, setSelectedPatientId] = useState('');
   // 手术选中 ID（用于 SurgerySelect 回显）
   const [selectedSurgeryId, setSelectedSurgeryId] = useState('');
-  // 诊断选中 ID（用于 DiagnosisSelect 回显）
-  const [selectedDiagnosisId, setSelectedDiagnosisId] = useState('');
+  // 诊断选中 ID 数组（用于 DiagnosisSelect 多选回显）
+  const [selectedDiagnosisIds, setSelectedDiagnosisIds] = useState<string[]>([]);
+  const [selectedDiagnosisItems, setSelectedDiagnosisItems] = useState<DiagnosisItem[]>([]);
   // 床位选中 ID（用于 BedSelect 回显）
   const [selectedBedId, setSelectedBedId] = useState('');
   // 科室选中 ID（用于 DepartmentSelect 回显）
@@ -211,7 +214,16 @@ export default function SurgeryRequestPage() {
 
   // 新建
   const createMutation = useMutation({
-    mutationFn: () => createSurgeryRequest(form),
+    mutationFn: () => {
+      // 诊断多选数组 join 为逗号分隔字符串，兼容后端 diagnosis string 字段
+      const diagnosisStr = form.diagnosisItems
+        .map((d) => d.name)
+        .filter(Boolean)
+        .join('、');
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, ...rest } = form;
+      return createSurgeryRequest({ ...rest, diagnosis: diagnosisStr });
+    },
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
@@ -333,7 +345,8 @@ export default function SurgeryRequestPage() {
     },
     onError: (err) => {
       logger.error('取消失败', err);
-      toast.error('取消失败');
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '取消失败';
+      toast.error(msg);
     },
   });
 
@@ -344,7 +357,7 @@ export default function SurgeryRequestPage() {
     '四级': 'level_4',
   };
 
-  // 患者选择联动：自动回填性别/年龄/科室/床号/住院号/门诊号（不自动选病区）
+  // 患者选择联动：自动回填性别/年龄/科室/床号/住院号/门诊号/诊断（不自动选病区）
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
@@ -357,6 +370,19 @@ export default function SurgeryRequestPage() {
             patient.department!.includes(d.name),
         )
       : null;
+    // 诊断：从患者 diagnosis 字段解析（支持逗号/分号/顿号分隔的多个诊断）
+    const diagText = patient.diagnosis || '';
+    const diagNames: string[] = diagText
+      ? diagText.split(/[,，;；、]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const diagItems: DiagnosisItem[] = diagNames.map((name, idx) => ({
+      id: `patient_diag_${idx}_${Date.now()}`,
+      name,
+      code: '',
+      icdType: 'ICD-10' as const,
+    }));
+    const diagIds = diagItems.map((d) => d.id);
+
     setForm((prev) => ({
       ...prev,
       patientName: patient.name,
@@ -367,8 +393,12 @@ export default function SurgeryRequestPage() {
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
       outpatientNo: patient.outpatientNo || '',
+      diagnosis: diagIds,
+      diagnosisItems: diagItems,
     }));
     setSelectedDeptId(matchedDept?.id || '');
+    setSelectedDiagnosisIds(diagIds);
+    setSelectedDiagnosisItems(diagItems);
     setSelectedBedId('');
   };
 
@@ -412,10 +442,12 @@ export default function SurgeryRequestPage() {
     }));
   };
 
-  // 诊断选择
-  const handleDiagnosisChange = (diag: DiagnosisItem) => {
-    setSelectedDiagnosisId(diag.id);
-    setForm((prev) => ({ ...prev, diagnosis: `${diag.name} (${diag.code})` }));
+  // 诊断选择（多选模式）
+  const handleDiagnosisChange = (diags: DiagnosisItem[]) => {
+    const ids = diags.map((d) => d.id);
+    setSelectedDiagnosisIds(ids);
+    setSelectedDiagnosisItems(diags);
+    setForm((prev) => ({ ...prev, diagnosis: ids, diagnosisItems: diags }));
   };
 
   const resetForm = () => {
@@ -432,16 +464,18 @@ export default function SurgeryRequestPage() {
       surgeryLevel: 'level_2',
       surgeryType: 'elective',
       anesthesiaType: '全身麻醉',
-      diagnosis: '',
+      diagnosis: [],
+      diagnosisItems: [],
       indication: '',
-      surgeonName: '',
-      surgeonTitle: '',
+      surgeonName: '乐可',
+      surgeonTitle: '主治医师',
       assistantName: '',
       assistantTitle: '',
     });
     setSelectedPatientId('');
     setSelectedSurgeryId('');
-    setSelectedDiagnosisId('');
+    setSelectedDiagnosisIds([]);
+    setSelectedDiagnosisItems([]);
     setSelectedBedId('');
     setSelectedDeptId('');
   };
@@ -449,6 +483,48 @@ export default function SurgeryRequestPage() {
   // ===== 编辑相关 =====
   const openEdit = (record: HisSurgeryRequest) => {
     setSelectedRecord(record);
+
+    // 尝试匹配科室 ID（DepartmentSelect 用 id 作 valueKey，需要中文名→id 反查）
+    const matchedDept = record.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === record.department ||
+            d.name.includes(record.department) ||
+            record.department.includes(d.name),
+        )
+      : null;
+
+    // 尝试匹配手术 ID（SurgerySelect 用 id 作 valueKey，需要手术名反查）
+    // 用 surgery-catalog 的 search 精确匹配名称
+    let matchedSurgeryId = '';
+    if (record.surgeryName) {
+      const surgeryResults = searchSurgeries(record.surgeryName, { limit: 20, system: 'all' });
+      const exact = surgeryResults.find(
+        (e) => e.name === record.surgeryName || record.surgeryName!.startsWith(e.name),
+      );
+      matchedSurgeryId = exact ? exact.key : surgeryResults[0]?.key || '';
+    }
+
+    // 诊断：从记录的 diagnosis 字符串解析为多选数组
+    const diagText = record.diagnosis || '';
+    const diagNames: string[] = diagText
+      ? diagText.split(/[,，;；、]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const diagItems: DiagnosisItem[] = diagNames.map((name, idx) => ({
+      id: `record_diag_${idx}_${Date.now()}`,
+      name,
+      code: '',
+      icdType: 'ICD-10' as const,
+    }));
+    const diagIds = diagItems.map((d) => d.id);
+
+    // 床位匹配（BedSelect 用 id 作 valueKey）
+    let matchedBedId = '';
+    if (record.bedNo) {
+      const bed = BED_LIST.find((b) => b.bedNo === record.bedNo);
+      matchedBedId = bed?.id || '';
+    }
+
     // 预填充表单数据
     setForm({
       patientName: record.patientName,
@@ -463,7 +539,8 @@ export default function SurgeryRequestPage() {
       surgeryLevel: record.surgeryLevel,
       surgeryType: record.surgeryType,
       anesthesiaType: record.anesthesiaType || '全身麻醉',
-      diagnosis: record.diagnosis || '',
+      diagnosis: diagIds,
+      diagnosisItems: diagItems,
       indication: record.indication || '',
       surgeonName: record.surgeonName || '',
       surgeonTitle: '',
@@ -471,18 +548,10 @@ export default function SurgeryRequestPage() {
       assistantTitle: '',
     });
     setSelectedPatientId('');
-    setSelectedSurgeryId('');
-    setSelectedDiagnosisId('');
-    setSelectedBedId('');
-    // 尝试匹配科室 ID
-    const matchedDept = record.department
-      ? EXTRA_DEPARTMENTS.find(
-          (d) =>
-            d.name === record.department ||
-            d.name.includes(record.department) ||
-            record.department.includes(d.name),
-        )
-      : null;
+    setSelectedSurgeryId(matchedSurgeryId);
+    setSelectedDiagnosisIds(diagIds);
+    setSelectedDiagnosisItems(diagItems);
+    setSelectedBedId(matchedBedId);
     setSelectedDeptId(matchedDept?.id || '');
     setEditOpen(true);
   };
@@ -490,12 +559,17 @@ export default function SurgeryRequestPage() {
   const editMutation = useMutation({
     mutationFn: () => {
       if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      // 诊断多选数组 join 为逗号分隔字符串，兼容后端 diagnosis string 字段
+      const diagnosisStr = form.diagnosisItems
+        .map((d) => d.name)
+        .filter(Boolean)
+        .join('、');
       return updateSurgeryRequest(selectedRecord.id, {
         surgeryName: form.surgeryName,
         surgeryLevel: form.surgeryLevel,
         surgeryType: form.surgeryType,
         anesthesiaType: form.anesthesiaType,
-        diagnosis: form.diagnosis,
+        diagnosis: diagnosisStr,
         indication: form.indication,
         surgeonName: form.surgeonName,
         assistantName: form.assistantName,
@@ -510,7 +584,8 @@ export default function SurgeryRequestPage() {
     },
     onError: (err) => {
       logger.error('更新手术申请失败', err);
-      toast.error('更新失败');
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '更新失败';
+      toast.error(msg);
     },
   });
 
@@ -590,22 +665,25 @@ export default function SurgeryRequestPage() {
 <html><head><meta charset="utf-8">
 <title>手术申请单 - ${r.patientName}</title>
 <style>
-  @page { size: A4; margin: 20mm 18mm; }
+  @page { size: A4; margin: 15mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  .print-page { width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; position: relative; }
   .header-left { display: inline-flex; align-items: center; gap: 10px; }
   .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
+  .hospital-name { font-size: 18px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
+  .hospital-en { font-size: 10px; color: #333; letter-spacing: 0.1em; margin-top: 2px; }
   .header-right { font-size: 12px; color: #333; text-align: right; position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
   .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 8px; margin: 16px 0 20px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
+  .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-  .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; }
-  .signature-col { flex: 1; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
+  .signature-col { min-width: 200px; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
@@ -617,7 +695,10 @@ export default function SurgeryRequestPage() {
     <div class="print-header">
       <div class="header-left">
         <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div style="text-align: left;">
+          <div class="hospital-name">奶龙国第一人民医院</div>
+          <div class="hospital-en">NAILONG GUO NO.1 PEOPLE'S HOSPITAL</div>
+        </div>
       </div>
       <div class="header-right">
         <div>申请单号：${r.requestNo || ''}</div>
@@ -1270,11 +1351,12 @@ export default function SurgeryRequestPage() {
                 </div>
               </div>
               <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">诊断</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
                 <DiagnosisSelect
-                  value={selectedDiagnosisId}
+                  multiple
+                  value={selectedDiagnosisIds}
                   onChange={handleDiagnosisChange}
-                  placeholder="搜索诊断名称或ICD编码"
+                  placeholder="搜索诊断名称或ICD编码，可多选或回车新增自定义诊断"
                 />
               </div>
               <div>
@@ -1488,11 +1570,12 @@ export default function SurgeryRequestPage() {
                 </div>
               </div>
               <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">术前诊断</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
                 <DiagnosisSelect
-                  value={selectedDiagnosisId}
+                  multiple
+                  value={selectedDiagnosisIds}
                   onChange={handleDiagnosisChange}
-                  placeholder="搜索诊断/ICD编码"
+                  placeholder="搜索诊断/ICD编码，可多选或回车新增自定义诊断"
                 />
               </div>
               <div>
@@ -1561,9 +1644,9 @@ export default function SurgeryRequestPage() {
           {selectedRecord && viewMode === 'dialog' && (
             <div className="space-y-4 text-sm overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请单号</div>
-                  <div className="font-mono text-slate-800">{selectedRecord.requestNo}</div>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 text-xs whitespace-nowrap">申请单号</span>
+                  <span className="font-mono text-slate-800 truncate">{selectedRecord.requestNo}</span>
                 </div>
                 <div>
                   <div className="text-slate-500 text-xs mb-1">申请时间</div>
@@ -1666,13 +1749,28 @@ export default function SurgeryRequestPage() {
           )}
 
           {selectedRecord && viewMode === 'a4' && (
-            <div className="flex-1 min-h-0 bg-slate-200 rounded-md overflow-hidden" style={{ minHeight: 500 }}>
-              <iframe
-                ref={iframeRef}
-                title="手术申请单 A4 预览"
-                style={{ width: '100%', height: '100%', minHeight: 500, border: 'none', background: '#fff' }}
-                srcDoc={buildPrintHtml(selectedRecord)}
-              />
+            <div
+              className="flex-1 min-h-0 rounded-md overflow-auto p-4"
+              style={{ minHeight: 500, backgroundColor: '#f1f5f9' }}
+            >
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  margin: '0 auto',
+                  background: '#fff',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <iframe
+                  ref={iframeRef}
+                  title="手术申请单 A4 预览"
+                  style={{ width: '100%', height: '297mm', border: 'none', display: 'block' }}
+                  srcDoc={buildPrintHtml(selectedRecord)}
+                />
+              </div>
             </div>
           )}
 
