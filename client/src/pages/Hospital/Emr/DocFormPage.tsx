@@ -434,28 +434,28 @@ function HospitalHeader({
           src={nailongEmblem}
           alt="医院院徽"
           className="rounded-full object-cover flex-shrink-0"
-          style={{ height: '84px', width: '84px' }}
+          style={{ height: '56px', width: '56px' }}
         />
         <div
           ref={cnRef}
           style={{
             textAlign: 'center',
-            width: '420px',
-            minWidth: '420px',
+            width: '360px',
+            minWidth: '360px',
           }}
         >
           <div
             style={{
               fontSize: '22px',
               fontWeight: 700,
-              letterSpacing: '8px',
+              letterSpacing: '3px',
               lineHeight: 1.2,
               fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
               color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
               width: '100%',
-              paddingLeft: '4px',
+              paddingLeft: '2px',
             }}
           >
             {hospitalName}
@@ -482,7 +482,7 @@ function HospitalHeader({
         className="font-bold text-center mx-auto"
         style={{
           fontSize: '20px',
-          letterSpacing: '5px',
+          letterSpacing: '0.15em',
           lineHeight: 1.3,
           color: titleColor,
           fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
@@ -1355,7 +1355,7 @@ export default function DocFormPage() {
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
-                : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id)}
+                : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name)}
             </div>
 
             <div
@@ -1716,7 +1716,8 @@ function renderFormSections(
   formData: Record<string, string | string[]>,
   updateField: (key: string, value: string) => void,
   updateFieldArray: (key: string, values: string[]) => void,
-  templateId?: number
+  templateId?: number,
+  templateName?: string
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2095,7 +2096,7 @@ function renderFormSections(
   };
 
   return sections.map((section, si) => {
-    const isFirstSectionWithSameName = si === 0 && section.name === template.name;
+    const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
@@ -2750,15 +2751,15 @@ function buildViewDocumentHtml(
           第 1 页
         </div>
         <!-- 第一行：院徽 + 中英文院名（院徽紧挨名字左侧，中英文等宽420px，整体居中） -->
-        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
-          <img src="${emblemUrl}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
-          <div style="width:420px;min-width:420px;text-align:center;">
-            <div style="font-size:22px;font-weight:700;letter-spacing:8px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:4px;">${hospitalName}</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
+          <img src="${emblemUrl}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
+          <div style="width:360px;min-width:360px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:2px;">${hospitalName}</div>
             <div style="font-size:11px;margin-top:6px;font-family:Georgia,'Times New Roman',serif;color:#000;text-align:justify;text-align-last:justify;letter-spacing:0.5px;">${hospitalEnName}</div>
           </div>
         </div>
         <!-- 第二行：文书标题 -->
-        <div style="font-size:20px;font-weight:700;letter-spacing:5px;line-height:1.3;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;padding-top:10px;padding-bottom:2px;text-align:center;">
+        <div style="font-size:20px;font-weight:700;letter-spacing:0.15em;line-height:1.3;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;padding-top:10px;padding-bottom:2px;text-align:center;">
           ${template.name}
         </div>
         <!-- 第三行：患者信息行（上下横线） -->
@@ -2820,7 +2821,7 @@ function buildPrintSections(
     f.type === 'doctor' || f.label.includes('签名');
 
   return sections
-    .map((section) => {
+    .map((section, si) => {
       const rows = section.fields
         .filter((f) => !isSignField(f))
         .map((field) => {

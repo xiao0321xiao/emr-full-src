@@ -25,6 +25,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -248,11 +249,11 @@ export default function EmrDeathDiscussionPage() {
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
 .print-emblem-col { display: flex; align-items: center; gap: 12px; }
-.print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
 .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
 .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -300,24 +301,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '死亡病例讨论');
   };
 
   const handleExportImage = () => {

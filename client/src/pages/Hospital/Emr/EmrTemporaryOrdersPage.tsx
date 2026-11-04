@@ -42,6 +42,7 @@ import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface TempOrder {
@@ -308,11 +309,11 @@ export default function EmrTemporaryOrdersPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.2em; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 6px 8px; text-align: left; vertical-align: middle; }
@@ -393,24 +394,7 @@ export default function EmrTemporaryOrdersPage() {
       toast.info('请先选择患者');
       return;
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '临时医嘱单');
   };
 
   const handleExportImage = () => {

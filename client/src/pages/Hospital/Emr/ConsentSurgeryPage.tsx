@@ -55,6 +55,7 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { printDocument } from './utils/print-utils';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -650,24 +651,7 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '手术知情同意书');
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {

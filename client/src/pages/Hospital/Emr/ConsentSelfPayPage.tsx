@@ -29,6 +29,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -235,8 +236,8 @@ export default function ConsentSelfPayPage() {
         @page { size: A4; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; }
+        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
+        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
         .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
         .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
         .info-row { margin: 6px 0; }
@@ -373,24 +374,7 @@ export default function ConsentSelfPayPage() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) {
-        setTimeout(tryPrint, 100);
-      }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(buildPrintHtml(), '自费项目知情同意书');
   };
 
   const handleSave = () => {

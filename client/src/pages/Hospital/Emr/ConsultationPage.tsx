@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -452,11 +453,11 @@ export default function ConsultationPage() {
   .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
   .header-left { display: flex; align-items: center; gap: 10px; }
-  .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .hospital-name { font-size: 18px; font-weight: bold; letter-spacing: 3px; text-align: center; line-height: 1.2; }
   .hospital-en { font-size: 10px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
   .header-right { font-size: 12px; color: #333; text-align: right; }
-  .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 10px; padding-left: 10px; margin: 12px 0 4px; }
+  .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.15em; padding-left: 10px; margin: 12px 0 4px; }
   .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 3px; margin-bottom: 18px; font-family: Georgia, serif; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
@@ -558,35 +559,7 @@ export default function ConsultationPage() {
   };
 
   const handlePrint = (r: HisConsultation) => {
-    toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      window.print();
-      return;
-    }
-    const htmlContent = buildPrintHtml(r);
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
-
-    const tryPrint = (): void => {
-      if (printWin.closed) return;
-      try {
-        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) return;
-      } catch (_e) { return; }
-      try { printWin.focus(); printWin.print(); } catch (e) { logger.warn('会诊单打印失败', e); }
-    };
-
-    let hasPrinted = false;
-    const closeAfterPrint = (): void => {
-      if (hasPrinted) return;
-      hasPrinted = true;
-      try { printWin.close(); } catch (_e) { /* ignore */ }
-    };
-    printWin.addEventListener('afterprint', closeAfterPrint);
-    setTimeout(tryPrint, 0);
-    printWin.onload = () => { setTimeout(tryPrint, 500); };
-    setTimeout(() => { if (!printWin.closed) tryPrint(); }, 2000);
+    printDocument(buildPrintHtml(r), '会诊单打印');
   };
 
   const handleExportImage = async () => {

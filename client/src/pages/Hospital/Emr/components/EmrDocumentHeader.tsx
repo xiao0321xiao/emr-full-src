@@ -64,7 +64,7 @@ export function EmrDocumentHeader({
     ? formatDateTime(admissionDateValue)
     : formatDateTime(patient?.admissionDate);
 
-  const titleChars = title.split('').join(' ');
+  const titleChars = title;
 
   return (
     <div className="relative pb-1 mb-4 border-b border-slate-700">
@@ -76,12 +76,12 @@ export function EmrDocumentHeader({
           src={nailongEmblem}
           alt="院徽"
           className="rounded-full object-cover shrink-0"
-          style={{ width: '84px', height: '84px' }}
+          style={{ width: '56px', height: '56px' }}
         />
-        <div className="text-center flex flex-col items-center" style={{ width: '420px', minWidth: '420px' }}>
+        <div className="text-center flex flex-col items-center" style={{ width: '360px', minWidth: '360px' }}>
           <div
             className="font-bold text-slate-900 leading-tight"
-            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', fontSize: '22px', letterSpacing: '8px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%', paddingLeft: '4px' }}
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', fontSize: '22px', letterSpacing: '3px', textAlign: 'justify', textAlignLast: 'justify', color: '#000', width: '100%', paddingLeft: '2px' }}
           >
             {hName}
           </div>
@@ -95,7 +95,7 @@ export function EmrDocumentHeader({
       </div>
       <h2
         className="text-center text-2xl font-bold text-slate-800 mt-2 mb-2"
-        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.3em' }}
+        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.15em' }}
       >
         {titleChars}
       </h2>

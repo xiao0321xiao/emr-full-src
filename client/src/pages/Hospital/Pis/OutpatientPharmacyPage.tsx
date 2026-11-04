@@ -125,6 +125,9 @@ export default function OutpatientPharmacyPage() {
     })),
   });
 
+  // 订阅发药队列变化（收费页面开单后实时刷新）
+  const [queueVersion, setQueueVersion] = useState(0);
+
   // 合并 API 处方 + 发药队列出方
   const allOrders = useMemo(() => {
     const apiOrders = data?.items ?? [];
@@ -166,7 +169,6 @@ export default function OutpatientPharmacyPage() {
   });
 
   // 订阅发药队列变化（收费页面开单后实时刷新）
-  const [queueVersion, setQueueVersion] = useState(0);
   useEffect(() => {
     const unsubscribe = subscribePatientStore(() => {
       setQueueVersion((v) => v + 1);

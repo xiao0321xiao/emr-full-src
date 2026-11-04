@@ -19,6 +19,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
@@ -391,8 +392,8 @@ const COURSE_RECORD_STYLES = `
     gap: 4px;
   }
   .cr-emblem {
-    width: 28px;
-    height: 28px;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
@@ -432,7 +433,7 @@ const COURSE_RECORD_STYLES = `
     font-weight: bold;
     color: #1e293b;
     text-align: center;
-    letter-spacing: 6px;
+    letter-spacing: 0.15em;
     margin: 4px 0 6px 0;
     line-height: 1.3;
   }
@@ -723,22 +724,7 @@ export default function CourseRecordPage() {
       hospitalEnName: hEn,
       emblemUrl,
     });
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-    var tryPrint = function() {
-      try { printWindow.focus(); printWindow.print(); } catch(e) { setTimeout(tryPrint, 100); }
-    };
-    if (printWindow.document.readyState === 'complete') {
-      setTimeout(tryPrint, 100);
-    } else {
-      printWindow.onload = function() { setTimeout(tryPrint, 100); };
-    }
+    printDocument(html, '病程记录');
   };
 
   // 导出图片

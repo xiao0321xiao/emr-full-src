@@ -1,31 +1,54 @@
-export function printDocument(html: string, title = '打印'): void {
+export function printDocument(bodyHtml: string, title = '打印'): void {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    const { toast } = require('sonner');
-    toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    import('sonner').then(({ toast }) => {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    });
     return;
   }
+  const fullHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${title}</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
+body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+img { max-width: 100%; }
+</style>
+</head>
+<body>
+${bodyHtml}
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
+</body>
+</html>`;
   printWindow.document.open();
-  printWindow.document.write(html);
+  printWindow.document.write(fullHtml);
   printWindow.document.close();
-  printWindow.document.title = title;
 
-  const tryPrint = (): void => {
+  // Fallback: 外部也做一次延迟打印，双重保险
+  const tryPrintFallback = (): void => {
     try {
       printWindow.focus();
       printWindow.print();
     } catch {
-      setTimeout(tryPrint, 100);
+      // ignore
     }
   };
-
-  if (printWindow.document.readyState === 'complete') {
-    setTimeout(tryPrint, 100);
-  } else {
-    printWindow.onload = () => {
-      setTimeout(tryPrint, 100);
-    };
-  }
+  setTimeout(tryPrintFallback, 500);
 }
 
 export function getPrintHeaderCss(): string {
