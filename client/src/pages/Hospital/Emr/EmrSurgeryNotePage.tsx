@@ -2,6 +2,11 @@ import { useState, useEffect } from 'react';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
+  getSurgeryRecordsByPatient,
+  saveSurgeryRecord,
+  type SharedSurgeryRecord,
+} from '@client/src/data/shared-surgery-records';
+import {
   Scissors,
   Save,
   Printer,
@@ -28,7 +33,11 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { formatDateTime } from './components/EmrDocumentHeader';
+import {
+  EmrSignatureBlock,
+  formatDateTime,
+  getNowDateTimeString,
+} from './components/EmrDocumentHeader';
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -59,34 +68,16 @@ export default function EmrSurgeryNotePage() {
 
   const surgeryDisplayText = surgeries.filter((s: string) => s.trim()).join('、');
 
-  const SHARED_KEY = 'shared_surgery_records';
-
-  // 从共享存储加载该患者的手术记录列表
+  // 从共享数据层加载该患者的手术记录列表
   const loadPatientRecords = (patientId: string, patientName: string) => {
-    try {
-      const raw = window.localStorage.getItem(SHARED_KEY);
-      if (!raw) return [];
-      const all = JSON.parse(raw) as Array<Record<string, unknown>>;
-      // 按患者 ID 或姓名匹配
-      const matched = all.filter(
-        (r) =>
-          r.patientId === patientId ||
-          (r.patient && r.patient === patientName),
-      );
-      return matched.map((r) => ({
-        id: String(r.id || ''),
-        surgeries: Array.isArray(r.surgeries)
-          ? (r.surgeries as string[])
-          : typeof r.surgery === 'string' && r.surgery
-            ? [r.surgery]
-            : [],
-        date: String(r.date || ''),
-        status: String(r.status || 'draft'),
-        surgeon: String(r.surgeon || ''),
-      }));
-    } catch {
-      return [];
-    }
+    const matched = getSurgeryRecordsByPatient(patientId, patientName);
+    return matched.map((r) => ({
+      id: r.id,
+      surgeries: r.surgeries,
+      date: r.date,
+      status: r.status,
+      surgeon: r.surgeon,
+    }));
   };
 
   // 切换患者时加载对应数据（从共享存储 shared_surgery_records 读取）
@@ -106,44 +97,30 @@ export default function EmrSurgeryNotePage() {
     setPatientRecords(records);
 
     if (records.length > 0) {
-      // 默认加载第一条记录的详情
+      // 默认加载第一条记录的详情（从共享数据层读取）
       const first = records[0];
       setCurrentRecordId(first.id);
-      try {
-        const raw = window.localStorage.getItem(SHARED_KEY);
-        if (raw) {
-          const all = JSON.parse(raw) as Array<Record<string, unknown>>;
-          const found = all.find((r) => String(r.id) === first.id);
-          if (found) {
-            // 优先用 process 字段，其次用 content 字段（EMR 旧格式兼容）
-            const text = String(found.process || found.content || '');
-            setContent(text);
-            setSigningDoctor(
-              String(found.signingDoctor || found.surgeonSign || ''),
-            );
-            const s = String(found.status || 'draft') as
-              | 'draft'
-              | 'pending-review'
-              | 'completed';
-            setStatus(s);
-            if (Array.isArray(found.surgeries) && found.surgeries.length > 0) {
-              setSurgeries(found.surgeries as string[]);
-            } else if (
-              typeof found.surgery === 'string' &&
-              found.surgery
-            ) {
-              setSurgeries([found.surgery]);
-            } else if (text) {
-              setSurgeries(parseSurgeriesFromContent(text));
-            } else {
-              setSurgeries(['']);
-            }
-            setIsEditing(false);
-            return;
-          }
+      const allShared = getSurgeryRecordsByPatient(patient.id, patient.name);
+      const found = allShared.find((r) => r.id === first.id);
+      if (found) {
+        // 优先用 process 字段，其次用 content 字段（EMR 旧格式兼容）
+        const text = found.process || found.content || '';
+        setContent(text);
+        setSigningDoctor(found.signingDoctor || found.surgeonSign || '');
+        const s = (found.status || 'draft') as
+          | 'draft'
+          | 'pending-review'
+          | 'completed';
+        setStatus(s);
+        if (found.surgeries && found.surgeries.length > 0) {
+          setSurgeries(found.surgeries);
+        } else if (text) {
+          setSurgeries(parseSurgeriesFromContent(text));
+        } else {
+          setSurgeries(['']);
         }
-      } catch {
-        // fall through to empty
+        setIsEditing(false);
+        return;
       }
     }
 
@@ -194,62 +171,50 @@ export default function EmrSurgeryNotePage() {
       return;
     }
     try {
-      // 写入共享存储 shared_surgery_records，与 OR 端共用
-      const raw = window.localStorage.getItem(SHARED_KEY);
-      const all: Array<Record<string, unknown>> = raw ? JSON.parse(raw) : [];
+      // 写入共享数据层，与 HIS 手术麻醉系统共用
+      const existingRecords = getSurgeryRecordsByPatient(patient.id, patient.name);
+      const existing = currentRecordId
+        ? existingRecords.find((r) => r.id === currentRecordId)
+        : null;
 
-      const recordData = {
-        patient: patient.name,
+      const recordData: SharedSurgeryRecord = {
+        id: currentRecordId || `emr_${Date.now()}`,
         patientId: patient.id,
+        patient: patient.name,
         gender: patient.gender,
         age: patient.age,
         depts: patient.department ? [patient.department] : [],
-        ward: '',
+        ward: existing?.ward || '',
         bedNo: patient.bedNo || '',
         patientNo: patient.patientNo || '',
         surgeries: surgeries.filter((s: string) => s.trim()),
         surgeon: signingDoctor || '',
-        anesthetist: '',
-        room: '',
-        date: new Date().toISOString().slice(0, 10),
-        duration: '',
+        anesthetist: existing?.anesthetist || '',
+        room: existing?.room || '',
+        date: existing?.date || new Date().toISOString().slice(0, 10),
+        duration: existing?.duration || '',
         status,
-        anesthesiaType: '',
+        anesthesiaType: existing?.anesthesiaType || '',
         process: content,
-        preDiagnosis: [],
-        postDiagnosis: [],
+        preDiagnosis: existing?.preDiagnosis || [],
+        postDiagnosis: existing?.postDiagnosis || [],
         surgeonSign: signingDoctor || '',
-        anesthetistSign: '',
-        scrubNurseSign: '',
+        anesthetistSign: existing?.anesthetistSign || '',
+        scrubNurseSign: existing?.scrubNurseSign || '',
         content,
         signingDoctor,
+        requestId: existing?.requestId,
+        requestNo: existing?.requestNo,
       };
 
-      if (currentRecordId) {
-        // 更新已有记录
-        const idx = all.findIndex(
-          (r) => String(r.id) === currentRecordId,
-        );
-        if (idx !== -1) {
-          all[idx] = { ...all[idx], ...recordData };
-        } else {
-          // ID 找不到，当成新建
-          const newId = `emr_${Date.now()}`;
-          all.push({ ...recordData, id: newId });
-          setCurrentRecordId(newId);
-        }
-      } else {
-        // 新建一条
-        const newId = `emr_${Date.now()}`;
-        all.push({ ...recordData, id: newId });
-        setCurrentRecordId(newId);
+      saveSurgeryRecord(recordData);
+      if (!currentRecordId) {
+        setCurrentRecordId(recordData.id);
       }
-
-      window.localStorage.setItem(SHARED_KEY, JSON.stringify(all));
       // 刷新列表
       setPatientRecords(loadPatientRecords(patient.id, patient.name));
       setIsEditing(false);
-      toast.success('手术记录已保存（已同步至共享数据，OR 系统可见）');
+      toast.success('手术记录已保存（已同步至共享数据，HIS 系统可见）');
     } catch {
       toast.error('保存失败');
     }
@@ -258,18 +223,22 @@ export default function EmrSurgeryNotePage() {
   const handleSubmit = () => {
     setStatus('pending-review');
     setIsEditing(false);
-    // 同步保存到共享存储
-    if (patient) {
+    // 同步保存到共享数据层
+    if (patient && currentRecordId) {
       try {
-        const raw = window.localStorage.getItem(SHARED_KEY);
-        const all: Array<Record<string, unknown>> = raw ? JSON.parse(raw) : [];
-        if (currentRecordId) {
-          const idx = all.findIndex((r) => String(r.id) === currentRecordId);
-          if (idx !== -1) {
-            all[idx] = { ...all[idx], status: 'pending-review', process: content, content, signingDoctor, surgeonSign: signingDoctor, surgeries: surgeries.filter((s: string) => s.trim()) };
-            window.localStorage.setItem(SHARED_KEY, JSON.stringify(all));
-            setPatientRecords(loadPatientRecords(patient.id, patient.name));
-          }
+        const allShared = getSurgeryRecordsByPatient(patient.id, patient.name);
+        const found = allShared.find((r) => r.id === currentRecordId);
+        if (found) {
+          saveSurgeryRecord({
+            ...found,
+            status: 'pending-review',
+            process: content,
+            content,
+            signingDoctor,
+            surgeonSign: signingDoctor,
+            surgeries: surgeries.filter((s: string) => s.trim()),
+          });
+          setPatientRecords(loadPatientRecords(patient.id, patient.name));
         }
       } catch {
         // 忽略保存失败
@@ -431,6 +400,23 @@ img { max-width: 100%; }
                   placeholder="选择患者"
                 />
               </div>
+              <div className="w-44">
+                <SignatureSelect
+                  role="doctor"
+                  value={signingDoctor || undefined}
+                  label="术者签名"
+                  editable
+                  variant="button"
+                  onSelect={(doc) => {
+                    setSigningDoctor(doc.name);
+                    toast.success('签名成功');
+                  }}
+                  onRevoke={() => {
+                    setSigningDoctor('');
+                    toast.info('已撤销签名');
+                  }}
+                />
+              </div>
               <Badge variant="default" className="bg-emerald-500">
                 手术完成
               </Badge>
@@ -571,26 +557,17 @@ img { max-width: 100%; }
                 {content}
               </pre>
             )}
-            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="术者签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
-              </div>
-            </div>
+            <EmrSignatureBlock
+              signingDoctor={signingDoctor}
+              signatureImgSrc={
+                signingDoctor
+                  ? getSignatureByName(signingDoctor, 'doctor')
+                  : undefined
+              }
+              signLabel="术者签名"
+              dateValue={getNowDateTimeString()}
+              editable={!signingDoctor}
+            />
           </div>
           )}
         </CardContent>

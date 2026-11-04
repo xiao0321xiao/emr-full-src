@@ -29,6 +29,12 @@ export function getTodayDateString(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+export function getNowDateTimeString(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 interface EmrDocumentHeaderProps {
   title: string;
   patient: Patient | null;
@@ -41,7 +47,7 @@ interface EmrDocumentHeaderProps {
 export function EmrDocumentHeader({
   title,
   patient,
-  showPageNo = true,
+  showPageNo = false,
   extraRightInfo = '',
   admissionDateLabel = '入院日期',
   admissionDateValue,
@@ -61,26 +67,26 @@ export function EmrDocumentHeader({
   const titleChars = title.split('').join(' ');
 
   return (
-    <div className="relative pb-3 mb-4 border-b border-slate-700">
+    <div className="relative pb-1 mb-4 border-b border-slate-700">
       {showPageNo && (
         <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
       )}
-      <div className="flex items-center justify-center gap-3 mb-1">
+      <div className="flex items-center justify-center gap-0 mb-1">
         <Image
           src={nailongEmblem}
           alt="院徽"
           className="rounded-full object-cover shrink-0"
-          style={{ width: '44px', height: '44px' }}
+          style={{ width: '64px', height: '64px' }}
         />
         <div className="text-center flex flex-col items-center">
           <div
-            className="text-2xl font-bold text-slate-900 leading-tight w-[420px] text-center"
-            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.12em' }}
+            className="text-3xl font-bold text-slate-900 leading-tight text-center"
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.48em' }}
           >
             {hName}
           </div>
           <div
-            className="text-[11px] text-slate-600 leading-tight mt-1 w-[420px] text-center"
+            className="text-[11px] text-slate-600 leading-tight mt-1 text-center"
             style={{ fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: '0.18em' }}
           >
             {hEn}
@@ -94,16 +100,16 @@ export function EmrDocumentHeader({
         {titleChars}
       </h2>
       <div
-        className="flex justify-between text-xs text-slate-700 whitespace-nowrap"
-        style={{ lineHeight: '1.6' }}
+        className="flex justify-between text-slate-700 whitespace-nowrap"
+        style={{ lineHeight: '1.6', fontSize: 'clamp(10px, 0.72vw, 12px)' }}
       >
-        <span className="overflow-hidden text-ellipsis">
+        <span className="whitespace-nowrap">
           姓名：{patient?.name || '＿＿＿'}　
           性别：{patient?.gender || '＿＿＿'}　
           年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}　
           科别：{dept}
         </span>
-        <span className="overflow-hidden text-ellipsis text-right">
+        <span className="whitespace-nowrap text-right">
           床号：{bedNo}　
           {patientNoLabel}：{patientNo}　
           {extraRightInfo ? `${extraRightInfo}　` : ''}
@@ -139,6 +145,7 @@ export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps
 interface EmrSignatureBlockProps {
   signingDoctor: string;
   signatureImgSrc?: string;
+  signLabel?: string;
   dateLabel?: string;
   dateValue?: string;
   showSeal?: boolean;
@@ -151,6 +158,7 @@ interface EmrSignatureBlockProps {
 export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
+  signLabel = '医师签名',
   dateLabel = '日期',
   dateValue,
   showSeal = false,
@@ -159,25 +167,26 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
-  const today = dateValue || getTodayDateString();
+  const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
 
   return (
     <div className="flex justify-end mt-8">
-      <div className="flex flex-col items-end relative pr-4 pb-[30mm]">
-        <div className="flex items-center gap-6 text-sm text-slate-700">
-          <div className="flex items-center gap-2">
-            <span className="font-medium flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
-              医师签名：
+      <div className="relative pr-4 pb-[30mm]">
+        <div className="inline-flex flex-col items-start">
+          {/* 第1行：医师签名 + 名字 + 电子签名图 */}
+          <div className="flex items-center text-sm text-slate-700">
+            <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+              {signLabel}：
             </span>
             {signingDoctor ? (
               <>
-                <span className="flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+                <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>
                   {signingDoctor}
                 </span>
                 {signatureImgSrc && (
                   <div
                     className="overflow-hidden flex-shrink-0"
-                    style={{ width: '100px', height: '26px' }}
+                    style={{ width: '100px', height: '26px', marginLeft: '4px' }}
                   >
                     <Image
                       src={signatureImgSrc}
@@ -191,12 +200,17 @@ export function EmrSignatureBlock({
             ) : editable ? (
               <span className="text-slate-400">（未签名）</span>
             ) : (
-              <span className="inline-block w-20 border-b border-slate-400" />
+              <span style={{ fontFamily: 'SimSun, 宋体, serif' }}>＿＿＿</span>
             )}
           </div>
-          <span className="flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
-            {dateLabel}：{today}
-          </span>
+          {/* 第2行：日期，宽度与第1行等宽 */}
+          <div
+            className="w-full flex justify-between text-sm text-slate-700 mt-1"
+            style={{ fontFamily: 'SimSun, 宋体, serif' }}
+          >
+            <span>日　　期</span>
+            <span>{dateTimeStr}</span>
+          </div>
         </div>
         {showSeal && sealImgSrc && (
           <Image

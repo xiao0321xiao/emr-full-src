@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Pill, Plus, Check } from 'lucide-react';
 import {
   Dialog,
@@ -166,6 +167,8 @@ export function DrugSelect(props: DrugSelectProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // Portal 用的定位坐标
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   // 多选模式下的临时选中项
   const [tempSelected, setTempSelected] = useState<Map<string, DrugSpecItem>>(
@@ -601,6 +604,33 @@ export function DrugSelect(props: DrugSelectProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
+  const updateDropdownPos = useCallback(() => {
+    if (!inputRef.current) return;
+    const rect = inputRef.current.getBoundingClientRect();
+    setDropdownPos({
+      top: rect.bottom + window.scrollY + 4,
+      left: rect.left + window.scrollX,
+      width: rect.width,
+    });
+  }, []);
+
+  // 打开/关闭时更新位置 + 监听滚动 resize
+  useEffect(() => {
+    if (!open) {
+      setDropdownPos(null);
+      return;
+    }
+    updateDropdownPos();
+    const handleScrollOrResize = () => updateDropdownPos();
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [open, updateDropdownPos]);
+
   // 下拉列表滚动边界处理：滚到顶/底时阻止页面继续滚动
   useEffect(() => {
     if (!open) return;
@@ -702,11 +732,16 @@ export function DrugSelect(props: DrugSelectProps) {
         />
       </div>
 
-      {/* 下拉列表 */}
-      {open && (
+      {/* 下拉列表（Portal 渲染到 body，fixed 定位，避免被父容器裁剪） */}
+      {open && dropdownPos && typeof document !== 'undefined' && createPortal(
         <div
           ref={listRef}
-          className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-80 overflow-hidden flex flex-col"
+          className="fixed z-[1000] mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-80 overflow-hidden flex flex-col"
+          style={{
+            top: dropdownPos.top,
+            left: dropdownPos.left,
+            width: dropdownPos.width,
+          }}
         >
            {/* 头部：加载状态 + 新增按钮 */}
            <div className="flex border-b border-slate-200 bg-slate-50 flex-shrink-0 items-center px-3 py-1.5 gap-2">
@@ -881,7 +916,7 @@ export function DrugSelect(props: DrugSelectProps) {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
 
       {/* 自定义药品弹窗 */}
       <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>

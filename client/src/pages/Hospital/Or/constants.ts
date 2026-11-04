@@ -16,15 +16,18 @@ const EQUIPMENT_POOL = [
 ];
 
 /**
- * 生成 100 间手术间初始数据。
- * - 编号 OR-001 ~ OR-100
- * - 百级 20 间 (OR-001~020) / 千级 40 间 (OR-021~060) / 万级 40 间 (OR-061~100)
- * - 楼层：3楼(1-30) / 4楼(31-60) / 5楼(61-100)
+ * 生成手术间初始数据（共 102 间）。
+ * - 洁净手术间 100 间：编号 OR-001 ~ OR-100
+ *   - 百级 20 间 (OR-001~020) / 千级 40 间 (OR-021~060) / 万级 40 间 (OR-061~100)
+ *   - 楼层：3楼(1-30) / 4楼(31-60) / 5楼(61-100)
+ * - 急诊手术室 1 间：OR-E01，1楼
+ * - 门诊手术室 1 间：OR-O01，2楼
  * - 状态：全部空闲（用户可自行编辑）
  */
 function generateInitialRooms(): OperationRoom[] {
   const rooms: OperationRoom[] = [];
 
+  // 100 间洁净手术间
   for (let i = 1; i <= 100; i++) {
     const numStr = String(i).padStart(3, '0');
     const id = `or-${numStr}`;
@@ -88,9 +91,6 @@ function generateInitialRooms(): OperationRoom[] {
       }
     }
 
-    // 备注
-    const remark = '';
-
     rooms.push({
       id,
       code,
@@ -100,9 +100,35 @@ function generateInitialRooms(): OperationRoom[] {
       status,
       equipment: uniqueEquipment,
       floor,
-      remark,
+      remark: '',
     });
   }
+
+  // 急诊手术室
+  rooms.push({
+    id: 'or-emergency-01',
+    code: 'OR-E01',
+    name: '急诊手术室',
+    level: '万级',
+    type: '急诊手术室',
+    status: '空闲',
+    equipment: ['麻醉机', '监护仪', '手术床', '无影灯', '电刀', '吸引器', '除颤仪', '呼吸机', '急救车'],
+    floor: '1楼',
+    remark: '24小时急诊手术专用，配备急救设备',
+  });
+
+  // 门诊手术室
+  rooms.push({
+    id: 'or-outpatient-01',
+    code: 'OR-O01',
+    name: '门诊手术室',
+    level: '万级',
+    type: '门诊手术室',
+    status: '空闲',
+    equipment: ['麻醉机', '监护仪', '手术床', '无影灯', '电刀', '吸引器'],
+    floor: '2楼',
+    remark: '门诊小手术专用',
+  });
 
   return rooms;
 }

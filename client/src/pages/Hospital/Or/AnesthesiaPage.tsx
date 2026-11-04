@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
+  getAnesthesiaRecordsByPatient,
+  saveAnesthesiaRecord,
+  type SharedAnesthesiaRecord,
+} from '@client/src/data/shared-anesthesia-records';
+import {
   Activity,
   Pill,
   FileText,
@@ -132,6 +137,8 @@ export default function AnesthesiaPage() {
   };
   const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
   const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);
+  // 当前共享麻醉记录 ID（与 EMR 端共用）
+  const [currentRecordId, setCurrentRecordId] = useState<string | null>(null);
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
@@ -194,32 +201,97 @@ export default function AnesthesiaPage() {
       return;
     }
     const p = selectedPatientInfo;
+    const patientName = p?.name || '未命名患者';
+    const patientId = p?.id || '';
     const matching = approvedRequests
-      .filter((r) => r.patient === p?.name)
+      .filter((r) => r.patient === patientName)
       .sort((a, b) => (b.id > a.id ? 1 : -1));
     const latest = matching[0];
-    setPatient({
-      name: p?.name || '未命名患者',
-      gender: p?.gender || '男',
-      age: p?.age ? Number(p.age) || 0 : 0,
-      dept: p?.department || '普通外科',
-      surgeries: latest?.surgeries && latest.surgeries.length > 0
-        ? [...latest.surgeries]
-        : [],
-      surgeon: latest?.doctor || '',
-      anesthetist: '',
-      anesthesiaType: latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
-      room: 'OR-01',
-    });
+
+    // 优先从共享数据层加载该患者的麻醉记录（EMR 端写入的也能读到）
+    const sharedRecords = getAnesthesiaRecordsByPatient(patientId, patientName);
+    if (sharedRecords.length > 0) {
+      const first = sharedRecords[0];
+      setCurrentRecordId(first.id);
+      setPatient({
+        name: first.patient || patientName,
+        gender: first.gender || p?.gender || '男',
+        age: typeof first.age === 'number' ? first.age : Number(first.age) || Number(p?.age) || 0,
+        dept: first.dept || p?.department || '普通外科',
+        surgeries: first.surgeries && first.surgeries.length > 0
+          ? [...first.surgeries]
+          : latest?.surgeries && latest.surgeries.length > 0
+            ? [...latest.surgeries]
+            : [],
+        surgeon: first.surgeon || latest?.doctor || '',
+        anesthetist: first.anesthetist || first.signingDoctor || '',
+        anesthesiaType: first.anesthesiaType || latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
+        room: first.room || 'OR-01',
+      });
+      setVitalRecords(first.vitalRecords || []);
+      setDrugRecords(first.drugRecords || []);
+    } else {
+      setCurrentRecordId(null);
+      setPatient({
+        name: patientName,
+        gender: p?.gender || '男',
+        age: p?.age ? Number(p.age) || 0 : 0,
+        dept: p?.department || '普通外科',
+        surgeries: latest?.surgeries && latest.surgeries.length > 0
+          ? [...latest.surgeries]
+          : [],
+        surgeon: latest?.doctor || '',
+        anesthetist: '',
+        anesthesiaType: latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
+        room: 'OR-01',
+      });
+      setVitalRecords([]);
+      setDrugRecords([]);
+    }
+
     setShowSelectPatientDialog(false);
     setSelectedPatientId('');
     setSelectedPatientInfo(null);
     if (latest) {
-      toast.success(`已选择患者并带入手术申请信息：${p?.name || '未命名患者'}`);
+      toast.success(`已选择患者并带入手术申请信息：${patientName}`);
     } else {
-      toast.success(`已选择患者：${p?.name || '未命名患者'}`);
+      toast.success(`已选择患者：${patientName}`);
     }
   };
+
+  // 数据变化时同步到共享数据层（与 EMR 端共用）
+  useEffect(() => {
+    if (!patient) return;
+    if (vitalRecords.length === 0 && drugRecords.length === 0 && !patient.anesthetist) return;
+    try {
+      const recordId = currentRecordId || `anes_${Date.now()}`;
+      const record: SharedAnesthesiaRecord = {
+        id: recordId,
+        patientId: selectedPatientInfo?.id || '',
+        patient: patient.name,
+        gender: patient.gender,
+        age: patient.age,
+        dept: patient.dept,
+        surgeries: patient.surgeries,
+        surgeon: patient.surgeon,
+        anesthetist: patient.anesthetist,
+        anesthesiaType: patient.anesthesiaType,
+        room: patient.room,
+        date: new Date().toISOString().slice(0, 10),
+        content: '',
+        status: 'ongoing',
+        signingDoctor: patient.anesthetist,
+        vitalRecords,
+        drugRecords,
+      };
+      saveAnesthesiaRecord(record);
+      if (!currentRecordId) {
+        setCurrentRecordId(recordId);
+      }
+    } catch {
+      // 忽略同步失败
+    }
+  }, [patient, vitalRecords, drugRecords, currentRecordId, selectedPatientInfo]);
 
   const handleAddVital = () => {
     if (!vitalForm.hr && !vitalForm.sbp) {

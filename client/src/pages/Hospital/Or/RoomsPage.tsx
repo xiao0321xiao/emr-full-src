@@ -59,7 +59,8 @@ const DEFAULT_EQUIPMENT = [
 ];
 
 const LEVEL_OPTIONS = ['百级', '千级', '万级', '十万级'];
-const TYPE_OPTIONS = ['洁净手术室', '介入手术室', '门诊手术室', '感染手术室'];
+const TYPE_OPTIONS = ['洁净手术室', '介入手术室', '门诊手术室', '急诊手术室', '感染手术室'];
+const PAGE_SIZE = 10;
 
 export default function RoomsPage() {
   const [rooms, setRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
@@ -91,6 +92,7 @@ export default function RoomsPage() {
   }, []);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDetailDialog, setShowDetailDialog] = useState<OperationRoom | null>(null);
@@ -127,6 +129,17 @@ export default function RoomsPage() {
     if (statusFilter !== 'all' && room.status !== statusFilter) return false;
     return true;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredRooms.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRooms = filteredRooms.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchText, statusFilter]);
 
   const openAddDialog = () => {
     setEditingRoom(null);
@@ -347,62 +360,112 @@ export default function RoomsPage() {
             <div className="text-sm">暂无手术间配置，点击「新增手术间」添加</div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">编号</th>
-                  <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">名称</th>
-                  <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">洁净级别</th>
-                  <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">类型</th>
-                  <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">配置设备</th>
-                  <th className="text-center px-4 py-3 text-sm font-medium text-slate-600">状态</th>
-                  <th className="text-right px-4 py-3 text-sm font-medium text-slate-600">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRooms.map((room) => (
-                  <tr key={room.id} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-500">{room.code}</td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{room.name}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{room.level}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{room.type}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {room.equipment.slice(0, 4).map((eq) => (
-                          <Badge key={eq} variant="outline" className="text-xs font-normal">
-                            {eq}
-                          </Badge>
-                        ))}
-                        {room.equipment.length > 4 && (
-                          <Badge variant="outline" className="text-xs font-normal">
-                            +{room.equipment.length - 4}
-                          </Badge>
-                        )}
-                        {room.equipment.length === 0 && (
-                          <span className="text-xs text-slate-400">未配置</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center">{getStatusBadge(room.status)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => setShowDetailDialog(room)}>
-                          <Eye className="w-3 h-3 mr-1" />查看
-                        </Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-600" onClick={() => openEditDialog(room)}>
-                          <Edit2 className="w-3 h-3 mr-1" />编辑
-                        </Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-red-600" onClick={() => handleDelete(room)}>
-                          <Trash2 className="w-3 h-3 mr-1" />删除
-                        </Button>
-                      </div>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">编号</th>
+                    <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">名称</th>
+                    <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">洁净级别</th>
+                    <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">类型</th>
+                    <th className="text-left px-4 py-3 text-sm font-medium text-slate-600">配置设备</th>
+                    <th className="text-center px-4 py-3 text-sm font-medium text-slate-600">状态</th>
+                    <th className="text-right px-4 py-3 text-sm font-medium text-slate-600">操作</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginatedRooms.map((room: OperationRoom) => (
+                    <tr key={room.id} className="border-t border-slate-100 hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono text-xs text-slate-500">{room.code}</td>
+                      <td className="px-4 py-3 font-medium text-slate-800">{room.name}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{room.level}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600">{room.type}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {room.equipment.slice(0, 4).map((eq: string) => (
+                            <Badge key={eq} variant="outline" className="text-xs font-normal">
+                              {eq}
+                            </Badge>
+                          ))}
+                          {room.equipment.length > 4 && (
+                            <Badge variant="outline" className="text-xs font-normal">
+                              +{room.equipment.length - 4}
+                            </Badge>
+                          )}
+                          {room.equipment.length === 0 && (
+                            <span className="text-xs text-slate-400">未配置</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-center">{getStatusBadge(room.status)}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => setShowDetailDialog(room)}>
+                            <Eye className="w-3 h-3 mr-1" />查看
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-600" onClick={() => openEditDialog(room)}>
+                            <Edit2 className="w-3 h-3 mr-1" />编辑
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-red-600" onClick={() => handleDelete(room)}>
+                            <Trash2 className="w-3 h-3 mr-1" />删除
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* 分页 */}
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100">
+              <div className="text-xs text-slate-500">
+                共 <span className="font-medium text-slate-700">{filteredRooms.length}</span> 间手术间，第 <span className="font-medium text-slate-700">{safePage}</span> / {totalPages} 页
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  上一页
+                </Button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((p) => {
+                    if (totalPages <= 7) return true;
+                    if (p === 1 || p === totalPages) return true;
+                    if (Math.abs(p - safePage) <= 1) return true;
+                    return false;
+                  })
+                  .map((p, idx, arr) => (
+                    <div key={p} className="flex items-center">
+                      {idx > 0 && arr[idx - 1] !== p - 1 && (
+                        <span className="text-xs text-slate-400 px-1">...</span>
+                      )}
+                      <Button
+                        variant={safePage === p ? 'default' : 'outline'}
+                        size="sm"
+                        className="h-7 w-7 text-xs p-0 min-w-0"
+                        onClick={() => setCurrentPage(p)}
+                      >
+                        {p}
+                      </Button>
+                    </div>
+                  ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  下一页
+                </Button>
+              </div>
+            </div>
+          </>
         )}
       </Card>
 
@@ -557,12 +620,12 @@ export default function RoomsPage() {
 
       {/* 详情弹窗 */}
       <Dialog open={!!showDetailDialog} onOpenChange={(o) => !o && setShowDetailDialog(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>手术间详情</DialogTitle>
           </DialogHeader>
           {showDetailDialog && (
-            <div className="space-y-3">
+            <div className="space-y-3 overflow-y-auto pr-1 -mr-1">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="text-xs text-slate-400 mb-1">编号</div>
