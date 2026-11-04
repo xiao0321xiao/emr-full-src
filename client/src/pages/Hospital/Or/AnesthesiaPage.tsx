@@ -19,6 +19,7 @@ import {
   Printer,
   X,
   Image as ImageIcon,
+  Pencil,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -143,6 +144,9 @@ export default function AnesthesiaPage() {
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editPatient, setEditPatient] = useState<PatientInfo | null>(null);
+  const [editDrugs, setEditDrugs] = useState<DrugRecord[]>([]);
   const [viewMode, setViewMode] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
@@ -609,6 +613,34 @@ export default function AnesthesiaPage() {
     setViewMode(true);
   };
 
+  const handleOpenEdit = () => {
+    if (!patient) {
+      toast.warning('请先选择患者');
+      return;
+    }
+    setEditPatient({ ...patient, surgeries: [...patient.surgeries] });
+    setEditDrugs(drugRecords.map((d) => ({ ...d })));
+    setShowEditDialog(true);
+  };
+
+  const handleEditSave = () => {
+    if (!editPatient) return;
+    setPatient({ ...editPatient, surgeries: [...editPatient.surgeries] });
+    setDrugRecords(editDrugs.map((d) => ({ ...d })));
+    toast.success('麻醉记录已更新');
+    setShowEditDialog(false);
+  };
+
+  const handleEditDrugChange = (id: string, field: keyof DrugRecord, value: string) => {
+    setEditDrugs((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, [field]: value } : d))
+    );
+  };
+
+  const handleRemoveEditDrug = (id: string) => {
+    setEditDrugs((prev) => prev.filter((d) => d.id !== id));
+  };
+
   useEffect(() => {
     if (!viewMode) return;
     const iframe = viewIframeRef.current;
@@ -644,6 +676,15 @@ export default function AnesthesiaPage() {
           >
             <Eye className="w-4 h-4 mr-1" />
             查看
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleOpenEdit}
+            disabled={!patient}
+          >
+            <Pencil className="w-4 h-4 mr-1" />
+            编辑
           </Button>
         </div>
       </div>
@@ -1004,6 +1045,212 @@ export default function AnesthesiaPage() {
           </div>
         </div>
       )}
+
+      {/* 编辑麻醉记录弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <Pencil className="w-5 h-5 text-purple-600" />
+              编辑麻醉记录
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 py-2">
+            {/* 患者基本信息 */}
+            <div>
+              <div className="text-sm font-medium text-slate-800 mb-3 pb-2 border-b border-slate-100">
+                患者基本信息
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">患者姓名</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.name || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, name: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">性别</Label>
+                  <Select
+                    value={editPatient?.gender || '男'}
+                    onValueChange={(v) =>
+                      setEditPatient((prev) => (prev ? { ...prev, gender: v } : null))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="男">男</SelectItem>
+                      <SelectItem value="女">女</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">年龄</Label>
+                  <Input
+                    type="number"
+                    className="h-9 text-sm"
+                    value={editPatient?.age || 0}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, age: Number(e.target.value) || 0 } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">科室</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.dept || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, dept: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">手术间</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.room || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, room: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">麻醉方式</Label>
+                  <Select
+                    value={editPatient?.anesthesiaType || ''}
+                    onValueChange={(v) =>
+                      setEditPatient((prev) => (prev ? { ...prev, anesthesiaType: v } : null))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {ANESTHESIA_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">主刀医生</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.surgeon || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, surgeon: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">麻醉医师</Label>
+                  <AnesthesiologistSelect
+                    value={editPatient?.anesthetist || ''}
+                    onChange={(d) =>
+                      setEditPatient((prev) => (prev ? { ...prev, anesthetist: d.name } : null))
+                    }
+                    placeholder="选择麻醉医师"
+                    allowCreate
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 麻醉用药 */}
+            <div>
+              <div className="text-sm font-medium text-slate-800 mb-3 pb-2 border-b border-slate-100 flex items-center justify-between">
+                <span>麻醉用药记录</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const newDrug: DrugRecord = {
+                      id: `D${Date.now()}`,
+                      name: '',
+                      dose: '',
+                      route: '静推',
+                      time: '09:00',
+                      admin: editPatient?.anesthetist || '',
+                    };
+                    setEditDrugs((prev) => [...prev, newDrug]);
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  追加
+                </Button>
+              </div>
+              {editDrugs.length === 0 ? (
+                <div className="text-center py-6 text-slate-400 text-sm">暂无用药记录</div>
+              ) : (
+                <div className="space-y-2">
+                  {editDrugs.map((drug) => (
+                    <div
+                      key={drug.id}
+                      className="grid grid-cols-12 gap-2 items-end p-2 border border-slate-200 rounded-md bg-slate-50/50"
+                    >
+                      <div className="col-span-4 space-y-1">
+                        <Label className="text-xs">药名</Label>
+                        <Input
+                          className="h-8 text-sm"
+                          value={drug.name}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'name', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">剂量</Label>
+                        <Input
+                          className="h-8 text-sm"
+                          value={drug.dose}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'dose', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">给药方式</Label>
+                        <Select value={drug.route} onValueChange={(v) => handleEditDrugChange(drug.id, 'route', v)}>
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="静推">静推</SelectItem>
+                            <SelectItem value="静脉泵注">静脉泵注</SelectItem>
+                            <SelectItem value="吸入">吸入</SelectItem>
+                            <SelectItem value="肌注">肌注</SelectItem>
+                            <SelectItem value="口服">口服</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">时间</Label>
+                        <Input
+                          type="time"
+                          className="h-8 text-sm"
+                          value={drug.time}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'time', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveEditDrug(drug.id)}
+                          className="text-red-500 hover:text-red-700 h-8 w-full"
+                          aria-label="删除"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleEditSave}>保存修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 选择患者弹窗 */}
        <Dialog open={showSelectPatientDialog} onOpenChange={(o) => {
