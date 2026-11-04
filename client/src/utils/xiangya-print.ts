@@ -14,6 +14,7 @@
  */
 
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
@@ -30,72 +31,10 @@ export function xiangyaBaseStyles(): string {
       background: #fff;
     }
     /* 页眉：院徽 + 中英文院名 */
-    .xy-header {
-      text-align: center;
-      margin-bottom: 18px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #000;
-    }
-    .xy-header-row {
-      display: inline-flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .xy-emblem {
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-    .xy-hospital-col {
-      text-align: center;
-      min-width: 340px;
-    }
-    .xy-hospital-name {
-      font-size: 20pt;
-      font-weight: bold;
-      color: #1a365d;
-      font-family: "SimHei", "黑体", sans-serif;
-      letter-spacing: 2px;
-      line-height: 1.2;
-      text-align: justify;
-      text-align-last: justify;
-      width: 100%;
-      display: block;
-    }
-    .xy-hospital-en {
-      font-size: 9pt;
-      color: #4a5568;
-      letter-spacing: 1.5px;
-      margin-top: 4px;
-      font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
-      font-style: italic;
-      line-height: 1.2;
-      text-align: justify;
-      text-align-last: justify;
-      width: 100%;
-      display: block;
-      padding-left: 2px;
-    }
-    .xy-title {
-      font-family: "SimHei", "黑体", sans-serif;
-      font-size: 24px;
-      font-weight: bold;
-      letter-spacing: 6px;
-      text-align: center;
-      margin: 14px 0 4px;
-      color: #000;
-      padding-left: 6px; /* 视觉居中补偿 */
-    }
-    .xy-subtitle-en {
-      font-size: 11px;
-      letter-spacing: 3px;
-      color: #555;
-      text-align: center;
-      margin-bottom: 6px;
-      font-family: "Times New Roman", Georgia, serif;
-    }
+${PRINT_HEADER_CSS}
+    .print-header { margin-bottom: 14px; }
+    .print-header .hospital-cn { color: #1a365d; }
+    .print-header .hospital-en { color: #4a5568; }
 
     /* 患者信息区：两行式，横线上填写 */
     .xy-patient-row {
@@ -192,10 +131,11 @@ export function xiangyaBaseStyles(): string {
       left: 50%;
       transform: translateX(-50%);
       max-width: 100%;
-      max-height: 32px;
+      max-height: 36px;
       width: auto;
       height: auto;
       object-fit: contain;
+      background: transparent;
     }
     /* 日期文本：在横线上，左对齐，底部贴线 */
     .xy-date-inline {
@@ -298,19 +238,23 @@ export function xiangyaHeaderHtml(
   subtitleEn?: string
 ): string {
   const emblemUrl = getEmblemUrl();
-  return `
-    <div class="xy-header">
-      <div class="xy-header-row">
-        <img src="${emblemUrl}" class="xy-emblem" alt="院徽" />
-        <div class="xy-hospital-col">
-          <div class="xy-hospital-name">${hospitalName}</div>
-          <div class="xy-hospital-en">${hospitalEnName}</div>
-        </div>
-      </div>
-      <div class="xy-title">${title}</div>
-      ${subtitleEn ? `<div class="xy-subtitle-en">${subtitleEn}</div>` : ''}
-    </div>
-  `;
+  return buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title,
+    cnFontSize: 22,
+    enFontSize: 11,
+    titleFontSize: 24,
+    cnLetterSpacing: '2px',
+    titleLetterSpacing: '6px',
+    hospitalBlockWidth: 320,
+    titleMarginBottom: subtitleEn ? 4 : 8,
+    showDivider: false,
+    subtitleHtml: subtitleEn
+      ? `<div style="font-size:11px;letter-spacing:3px;color:#555;text-align:center;margin-bottom:6px;font-family:'Times New Roman',Georgia,serif;">${subtitleEn}</div>`
+      : '',
+  });
 }
 
 /**

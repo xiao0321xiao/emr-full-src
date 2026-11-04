@@ -1,5 +1,5 @@
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
@@ -66,64 +66,24 @@ export function EmrDocumentHeader({
     ? formatDateTime(admissionDateValue)
     : formatDateTime(patient?.admissionDate);
 
-  const titleChars = title;
   const dash = '—';
 
   return (
     <div className="relative pb-1 mb-4 border-b border-slate-700">
-      {showPageNo && (
-        <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
-      )}
-      <div className="flex items-center justify-center mb-1" style={{ gap: '4px' }}>
-        <Image
-          src={nailongEmblem}
-          alt="院徽"
-          className="rounded-full object-cover shrink-0"
-          style={{ width: '67px', height: '67px' }}
-        />
-        <div className="flex flex-col" style={{ width: '420px', minWidth: '420px' }}>
-          <div
-            className="font-bold leading-tight"
-            style={{
-              fontFamily: 'SimHei, 微软雅黑, sans-serif',
-              fontSize: '24px',
-              letterSpacing: '3px',
-              color: '#000',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              height: '30px',
-              lineHeight: '30px',
-            }}
-          >
-            {hName}
-          </div>
-          <div
-            className="leading-tight mt-2"
-            style={{
-              fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-              fontSize: '13px',
-              letterSpacing: '0.5px',
-              fontStyle: 'italic',
-              fontWeight: 600,
-              color: '#000',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              height: '18px',
-              lineHeight: '18px',
-            }}
-          >
-            {hEn}
-          </div>
-        </div>
-      </div>
-      <h2
-        className="text-center font-bold mt-2 mb-2"
-        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.15em', fontSize: '24px', color: '#000' }}
-      >
-        {titleChars}
-      </h2>
+      <PrintDocumentHeader
+        hospitalName={hName}
+        hospitalEn={hEn}
+        title={title}
+        cnFontSize={24}
+        enFontSize={13}
+        cnLetterSpacing="3px"
+        enLetterSpacing="0.5px"
+        titleFontSize={24}
+        titleLetterSpacing="0.15em"
+        hospitalBlockWidth={420}
+        showDivider={false}
+        rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
+      />
       <div
         style={{
           lineHeight: '1.8',

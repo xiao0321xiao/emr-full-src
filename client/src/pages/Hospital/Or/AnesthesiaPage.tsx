@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
@@ -148,6 +149,7 @@ export default function AnesthesiaPage() {
   const [editPatient, setEditPatient] = useState<PatientInfo | null>(null);
   const [editDrugs, setEditDrugs] = useState<DrugRecord[]>([]);
   const [viewMode, setViewMode] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
@@ -366,6 +368,9 @@ export default function AnesthesiaPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
+    const stampUrl = typeof window !== 'undefined'
+      ? new URL(hospitalStampImg, window.location.href).href
+      : hospitalStampImg;
 
     const surgeriesText = patient.surgeries.length > 0
       ? patient.surgeries.map((s, i) =>
@@ -446,7 +451,10 @@ export default function AnesthesiaPage() {
   .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
   .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
 </style></head><body>
+  <div class="print-page-wrap">
+  ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:40px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
@@ -531,7 +539,7 @@ export default function AnesthesiaPage() {
   </div>
 </body></html>
 `;
-  }, [patient, vitalRecords, drugRecords, hospitalName, hospitalEnName]);
+  }, [patient, vitalRecords, drugRecords, hospitalName, hospitalEnName, stamped]);
 
   const handlePrint = useCallback((): void => {
     if (!patient) {
@@ -1001,6 +1009,9 @@ export default function AnesthesiaPage() {
           )}
           <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowPrintDialog(false)}>关闭</Button>
+            <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
+              {stamped ? '取消盖章' : '盖章'}
+            </Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
             </Button>

@@ -2,7 +2,8 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
@@ -81,9 +82,10 @@ const riskLabel = (risk?: string): string => {
   return map[risk] || DASH;
 };
 
-export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
+export const PreopVisitPrint: React.FC<PreopVisitPrintProps & { stamped?: boolean }> = ({
   data,
   className = '',
+  stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
   const FONT_SIZE = 12;
@@ -175,65 +177,36 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 表头：院徽（左） + 医院名（中） + 英文名（院名下方） */}
-        <div style={{ marginBottom: 4 }} className="no-break-inside">
-          <div
+        {stamped && (
+          <img
+            src={hospitalStampImg}
+            alt="医院公章"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
+              position: 'absolute',
+              right: '40px',
+              top: '60px',
+              width: '110px',
+              height: '110px',
+              zIndex: 10,
+              opacity: 0.85,
+              pointerEvents: 'none',
+              objectFit: 'contain',
+              transform: 'rotate(-15deg)',
             }}
-          >
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
-              style={{
-                width: 67,
-                height: 67,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                flexShrink: 0,
-              }}
-            />
-            <div style={{ width: 420 }}>
-              <div
-                style={{
-                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '3px',
-                  lineHeight: 1.3,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                奶龙国第一人民医院
-              </div>
-              <div
-                style={{
-                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  fontStyle: 'italic',
-                  color: '#000',
-                  letterSpacing: '0.5px',
-                  lineHeight: 1.3,
-                  marginTop: 4,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-              </div>
-            </div>
-          </div>
-        </div>
+          />
+        )}
+        <PrintDocumentHeader
+          title="术前访视记录单"
+          cnFontSize={24}
+          cnLetterSpacing="3px"
+          enFontSize={13}
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          showDivider={false}
+          hospitalBlockWidth={420}
+          className="no-break-inside"
+        />
 
         {/* 患者信息行 */}
         <div
@@ -282,24 +255,6 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
             入院日期：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 80, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.date || DASH}</span>
           </span>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-            fontSize: 20,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.15em',
-            lineHeight: 1.5,
-            marginTop: 8,
-            marginBottom: 6,
-          }}
-          className="no-break-inside"
-        >
-          术前访视记录单
         </div>
 
         {/* 信息表格 */}

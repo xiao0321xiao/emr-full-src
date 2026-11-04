@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface DispenseFormDrugItem {
   name: string;
@@ -146,86 +146,19 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
           />
         )}
 
-        {/* 医院名称 */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: '4px',
-            marginBottom: 4,
-          }}
-          className="no-break-inside"
-        >
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            style={{
-              width: 67,
-              height: 67,
-              borderRadius: '50%',
-              objectFit: 'cover',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{ width: 420 }}>
-            <div
-              style={{
-                fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                fontSize: 24,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '3px',
-                lineHeight: 1.3,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                width: '100%',
-                display: 'block',
-              }}
-            >
-              奶龙国第一人民医院
-            </div>
-            <div
-              style={{
-                fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                fontSize: 13,
-                fontWeight: 600,
-                fontStyle: 'italic',
-                color: '#000',
-                letterSpacing: '0.5px',
-                lineHeight: 1.4,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                marginTop: 3,
-                width: '100%',
-                display: 'block',
-              }}
-            >
-              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-            </div>
-          </div>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: 'SimHei, "黑体", sans-serif',
-            fontSize: 20,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.15em',
-            lineHeight: 1.5,
-            marginTop: 8,
-            marginBottom: 4,
-          }}
-          className="no-break-inside"
-        >
-          {title}
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 2, marginBottom: 12 }} className="no-break-inside" />
+        <PrintDocumentHeader
+          title={title}
+          cnFontSize={24}
+          enFontSize={13}
+          cnLetterSpacing="3px"
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          hospitalBlockWidth={420}
+          showDivider={true}
+          dividerWidth="3px"
+          titleMarginBottom={4}
+        />
 
         {/* 患者信息表格 */}
         <table style={tableStyle} className="no-break-inside">

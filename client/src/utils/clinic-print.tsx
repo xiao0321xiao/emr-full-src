@@ -23,6 +23,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
+import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
@@ -734,65 +735,11 @@ export function buildPrintHtml(
        print-color-adjust: exact;
        background: #fff;
      }
-    .record-header {
+${PRINT_HEADER_CSS}
+    .print-header {
       margin-bottom: 4px;
       break-after: avoid;
       page-break-after: avoid;
-      position: relative;
-    }
-    .hospital-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-    .hospital-logo {
-      height: 70px;
-      width: 70px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-    .hospital-text {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-    }
-    .hospital-name {
-      font-size: 24pt;
-      font-weight: bold;
-      color: #000;
-      line-height: 1.2;
-      margin: 0;
-      width: 100%;
-      max-width: 520px;
-      text-align: justify;
-      text-align-last: justify;
-      display: block;
-    }
-    .hospital-en {
-      font-size: 11pt;
-      color: #000;
-      letter-spacing: 0.18em;
-      font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
-      font-style: italic;
-      margin-top: 4px;
-      line-height: 1.2;
-      width: 100%;
-      max-width: 520px;
-      text-align: justify;
-      text-align-last: justify;
-      display: block;
-      padding-left: 2px;
-    }
-    .record-title {
-      text-align: center;
-      font-size: 18pt;
-      font-weight: bold;
-      letter-spacing: 0.3em;
-      color: #000;
-      margin-top: 8px;
     }
     .patient-row {
       display: flex;
@@ -1061,16 +1008,18 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   <div class="record-header">
-    <div class="hospital-row">
-      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
-      <div class="hospital-text">
-        <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
-      </div>
-    </div>
-    <div class="record-title">门（急）诊病历</div>
-  </div>
+   ${buildPrintHeaderHtml({
+    emblemUrl: nailongEmblem as unknown as string,
+    title: '门（急）诊病历',
+    cnFontSize: 26,
+    enFontSize: 13,
+    titleFontSize: 24,
+    cnLetterSpacing: '4px',
+    titleLetterSpacing: '0.3em',
+    hospitalBlockWidth: 340,
+    titleMarginBottom: 6,
+    showDivider: false,
+  })}
 
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>

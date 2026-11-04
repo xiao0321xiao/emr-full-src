@@ -3075,7 +3075,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>
@@ -3099,7 +3099,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>

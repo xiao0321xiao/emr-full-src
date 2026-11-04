@@ -8,6 +8,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
@@ -228,6 +229,7 @@ export default function PreopVisitPage() {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<PreopVisit | null>(null);
   const [viewMode, setViewMode] = useState(false);
+  const [stamped, setStamped] = useState(false);
   const viewFullIframeRef = useRef<HTMLIFrameElement>(null);
   const [viewFormData, setViewFormData] = useState<FormData>(emptyForm);
   const [editItem, setEditItem] = useState<PreopVisit | null>(null);
@@ -669,7 +671,7 @@ export default function PreopVisitPage() {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
   };
 
-  const buildPrintHtml = (data: PreopVisit): string => {
+  const buildPrintHtml = (data: PreopVisit, stamped = false): string => {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
@@ -678,6 +680,9 @@ export default function PreopVisitPage() {
     const sigUrl = data.anesthetist
       ? getSignatureByName(data.anesthetist, 'anesthesia')
       : '';
+    const stampUrl = typeof window !== 'undefined'
+      ? new URL(hospitalStampImg, window.location.href).href
+      : hospitalStampImg;
 
     const surgeriesHtml = data.surgeries && data.surgeries.filter((s) => s && s.trim()).length > 0
       ? data.surgeries.filter((s) => s && s.trim()).map((s, i) =>
@@ -803,7 +808,7 @@ export default function PreopVisitPage() {
     left: 50%;
     bottom: 2px;
     transform: translateX(-50%);
-    max-width: 120px;
+    max-width: 180px;
     max-height: 40px;
     width: auto;
     height: auto;
@@ -824,6 +829,7 @@ export default function PreopVisitPage() {
   .multi-line { white-space: pre-wrap; line-height: 1.7; }
 </style></head><body>
   <div class="page">
+    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
     <!-- 表头：院徽（左） + 医院名（中） + 英文名（院名下方） -->
     <div class="header-wrap">
       <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
@@ -1003,7 +1009,7 @@ export default function PreopVisitPage() {
             ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
           </div>
         </div>
-        <div class="signature-date">日期：${data.date || ''}</div>
+        <div class="signature-date">日　　　　期：${data.date || ''}</div>
       </div>
     </div>
 
@@ -1039,7 +1045,7 @@ export default function PreopVisitPage() {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
-    printWin.document.write(buildPrintHtml(printData));
+    printWin.document.write(buildPrintHtml(printData, stamped));
     printWin.document.close();
     printWin.onload = () => {
       setTimeout(() => {
@@ -1061,7 +1067,7 @@ export default function PreopVisitPage() {
       return;
     }
     toast.info('正在生成图片...');
-    const html = buildPrintHtml(printData);
+    const html = buildPrintHtml(printData, stamped);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     document.body.appendChild(iframe);
@@ -1157,9 +1163,9 @@ export default function PreopVisitPage() {
     const doc = iframe.contentDocument;
     if (!doc) return;
     doc.open();
-    doc.write(buildPrintHtml(printData));
+    doc.write(buildPrintHtml(printData, stamped));
     doc.close();
-  }, [viewMode, viewItem, viewFormData]);
+  }, [viewMode, viewItem, viewFormData, stamped]);
 
   const handleExport = () => {
     exportToCsv(
@@ -2118,13 +2124,16 @@ export default function PreopVisitPage() {
                     boxSizing: 'border-box',
                   }}
                 >
-                  <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
+                  <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} stamped={stamped} />
                 </div>
               </div>
             </div>
           )}
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0 justify-end">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+            <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
+              {stamped ? '取消盖章' : '盖章'}
+            </Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
             </Button>
@@ -2210,6 +2219,13 @@ export default function PreopVisitPage() {
           <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
             <div className="text-base font-medium">术前访视记录 - {viewItem?.patient || ''}</div>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); setStamped((prev) => !prev); }}
+              >
+                {stamped ? '取消盖章' : '盖章'}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"

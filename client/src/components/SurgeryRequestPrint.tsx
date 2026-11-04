@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -232,104 +232,38 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 医院名称 */}
-        <div style={{ textAlign: 'center', marginBottom: 6 }} className="no-break-inside">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-            }}
-          >
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
+        <PrintDocumentHeader
+          hospitalName="奶龙国第一人民医院中心院区"
+          title="手术申请单"
+          cnFontSize={24}
+          cnLetterSpacing="3px"
+          enFontSize={13}
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          showDivider={true}
+          dividerWidth="2px"
+          hospitalBlockWidth={420}
+          subtitleContent={
+            <div
               style={{
-                width: 67,
-                height: 67,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                flexShrink: 0,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontFamily: FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                marginBottom: 8,
               }}
-            />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: 420 }}>
-              <div
-                style={{
-                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '3px',
-                  lineHeight: 1.3,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                奶龙国第一人民医院中心院区
-              </div>
-              <div
-                style={{
-                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: '#000',
-                  letterSpacing: '0.5px',
-                  lineHeight: 1.3,
-                  marginTop: 4,
-                  fontStyle: 'italic',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-              </div>
+              className="no-break-inside"
+            >
+              <span>申请单编号：{formatRequestNo(data.id)}</span>
+              <span>申请科室：{data.dept || ''}</span>
+              <span style={{ fontFamily: DATE_FONT }}>申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
             </div>
-          </div>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-            fontSize: 20,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.15em',
-            lineHeight: 1.5,
-            marginTop: 8,
-            marginBottom: 6,
-          }}
+          }
           className="no-break-inside"
-        >
-          手术申请单
-        </div>
-
-        {/* 申请单编号行 */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontFamily: FONT,
-            fontSize: FONT_SIZE,
-            color: '#000',
-            marginBottom: 8,
-          }}
-          className="no-break-inside"
-        >
-          <span>申请单编号：{formatRequestNo(data.id)}</span>
-          <span>申请科室：{data.dept || ''}</span>
-          <span style={{ fontFamily: DATE_FONT }}>申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '2px solid #000', marginTop: 4, marginBottom: 12 }} className="no-break-inside" />
+        />
 
         {/* 信息表格 */}
         <table style={tableStyle}>

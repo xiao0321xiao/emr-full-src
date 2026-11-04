@@ -672,9 +672,9 @@ img[alt*="sig"] {
   background: transparent;
 }
 
-/* 签名容器：统一 overflow-hidden 防止溢出 */
+/* 签名容器：统一 overflow-visible 保证长签名完整显示 */
 [class*="signature-line"],
 [class*="sig-image-box"],
 [class*="signature-box"] {
-  overflow: hidden;
+  overflow: visible;
 }
