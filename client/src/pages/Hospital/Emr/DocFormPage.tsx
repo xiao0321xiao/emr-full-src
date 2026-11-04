@@ -2378,11 +2378,11 @@ function buildViewDocumentHtml(
       border-bottom: 1.5px solid #1a1a1a;
       page-break-after: avoid;
       break-after: avoid;
-      color: #111;
+      color: #000;
       letter-spacing: 1px;
     }
-    .print-section-narcotic .section-title { color: #b91c1c; border-bottom-color: #dc2626; }
-    .print-section-psychotropic .section-title { color: #be185d; border-bottom-color: #db2777; }
+    .print-section-narcotic .section-title { color: #000; border-bottom-color: #000; }
+    .print-section-psychotropic .section-title { color: #000; border-bottom-color: #000; }
     .section-body {
       padding: 4px 0 12px;
       page-break-inside: auto;
@@ -2407,7 +2407,7 @@ function buildViewDocumentHtml(
     }
     .form-value {
       flex: 1;
-      border-bottom: 1px solid #333;
+      border-bottom: 1px solid #000;
       margin: 0 4px 0 6px;
       min-height: 26px;
       line-height: 26px;
@@ -2422,7 +2422,7 @@ function buildViewDocumentHtml(
     .form-value:empty::after { content: ''; }
     .form-row.full .form-value {
       border-bottom: none;
-      border: 1px solid #666;
+      border: 1px solid #000;
       border-radius: 0;
       padding: 8px 12px;
       background: #fff;
@@ -2519,7 +2519,7 @@ function buildViewDocumentHtml(
     }
     .sign-sep {
       font-size: 14px;
-      color: #666;
+      color: #000;
       margin: 0 4px;
     }
     .sign-name {
@@ -2646,7 +2646,7 @@ function buildViewDocumentHtml(
   headerHtml = `
       <div style="position:relative;margin-bottom:8px;">
         <!-- 右上角页码 -->
-        <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#333;">
+        <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#000;">
           第 1 页
         </div>
         <!-- 第一行：院徽 + 中英文院名（居中） -->
@@ -2654,7 +2654,7 @@ function buildViewDocumentHtml(
           <img src="${emblemUrl}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
           <div style="text-align:center;">
             <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">${hospitalName}</div>
-            <div style="font-size:11px;margin-top:5px;font-family:Georgia,'Times New Roman',serif;white-space:nowrap;color:#555;display:inline-block;">
+            <div style="font-size:11px;margin-top:5px;font-family:Georgia,'Times New Roman',serif;white-space:nowrap;color:#000;display:inline-block;">
               <span style="display:inline-block;transform:scaleX(${enScaleX});transform-origin:center center;">${hospitalEnName}</span>
             </div>
           </div>
@@ -2824,13 +2824,13 @@ function buildSurgerySafetyPrint(
     const rows = phase.fields.map((f) => {
       const val = String(formData[f.key] || '');
       const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
-      return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:12px;">
-        <span style="flex:1;color:#334155;">${f.label}</span>
-        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;${isGood ? 'color:#047857;' : val ? 'color:#b45309;' : 'color:#94a3b8;'}">${val || '-'}</span>
+      return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
+        <span style="flex:1;color:#000;">${f.label}</span>
+        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '-'}</span>
       </div>`;
     }).join('');
-    return `<div style="border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;page-break-inside:avoid;">
-      <div style="background:${headerBg};color:#fff;text-align:center;padding:6px;font-weight:bold;font-size:13px;">${phase.name}</div>
+    return `<div style="border:1px solid #000;overflow:hidden;display:flex;flex-direction:column;page-break-inside:avoid;">
+      <div style="background:#fff;color:#000;border:1px solid #000;text-align:center;padding:6px;font-weight:bold;font-size:13px;">${phase.name}</div>
       <div style="padding:6px 8px;">${rows}</div>
     </div>`;
   };
@@ -2840,18 +2840,18 @@ function buildSurgerySafetyPrint(
     { label: '麻醉医师', keys: ['preanesthAnesthSign', 'preincisionAnesthSign', 'leaveroomAnesthSign'] },
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
   ].map((row) => `<tr>
-    <td style="border:1px solid #cbd5e1;background:#f1f5f9;padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="border:1px solid #cbd5e1;padding:8px;height:40px;font-size:13px;">${String(formData[key] || '')}</td>`).join('')}
+    <td style="border:1px solid #000;background:#fff;padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
+    ${row.keys.map((key) => `<td style="border:1px solid #000;padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
   </tr>`).join('');
 
   const signTable = `<div class="section-title">三方签名</div>
   <table style="width:100%;border-collapse:collapse;margin-top:6px;">
     <thead>
       <tr>
-        <th style="border:1px solid #cbd5e1;background:#f1f5f9;padding:6px;font-size:12px;width:18%;">签名人员</th>
-        <th style="border:1px solid #cbd5e1;background:#eff6ff;padding:6px;font-size:12px;color:#1d4ed8;">麻醉实施前</th>
-        <th style="border:1px solid #cbd5e1;background:#fffbeb;padding:6px;font-size:12px;color:#b45309;">切皮前</th>
-        <th style="border:1px solid #cbd5e1;background:#f0fdf4;padding:6px;font-size:12px;color:#047857;">离室前</th>
+        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;width:18%;">签名人员</th>
+        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">麻醉实施前</th>
+        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">切皮前</th>
+        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">离室前</th>
       </tr>
     </thead>
     <tbody>${signRows}</tbody>
