@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface DispenseFormDrugItem {
   name: string;
@@ -146,43 +147,62 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         )}
 
         {/* 医院名称 */}
-        <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
-          <div
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '4px',
+            marginBottom: 4,
+          }}
+          className="no-break-inside"
+        >
+          <Image
+            src={nailongEmblem}
+            alt="院徽"
             style={{
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 26,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '2px',
-              lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              maxWidth: 380,
-              margin: '0 auto',
-              display: 'block',
+              width: 67,
+              height: 67,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              flexShrink: 0,
             }}
-          >
-            奶龙国第一人民医院
-          </div>
-          <div
-            style={{
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 10,
-              fontWeight: 'normal',
-              fontStyle: 'italic',
-              color: '#333',
-              letterSpacing: '1.5px',
-              lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingLeft: '2px',
-              marginTop: 3,
-              maxWidth: 380,
-              margin: '3px auto 0',
-              display: 'block',
-            }}
-          >
-            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+          />
+          <div style={{ width: 420 }}>
+            <div
+              style={{
+                fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+                fontSize: 24,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '3px',
+                lineHeight: 1.3,
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                width: '100%',
+                display: 'block',
+              }}
+            >
+              奶龙国第一人民医院
+            </div>
+            <div
+              style={{
+                fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                fontSize: 13,
+                fontWeight: 600,
+                fontStyle: 'italic',
+                color: '#000',
+                letterSpacing: '0.5px',
+                lineHeight: 1.4,
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                marginTop: 3,
+                width: '100%',
+                display: 'block',
+              }}
+            >
+              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+            </div>
           </div>
         </div>
 
@@ -190,12 +210,11 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         <div
           style={{
             textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 24,
+            fontFamily: 'SimHei, "黑体", sans-serif',
+            fontSize: 20,
             fontWeight: 'bold',
             color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
+            letterSpacing: '0.15em',
             lineHeight: 1.5,
             marginTop: 8,
             marginBottom: 4,
@@ -305,7 +324,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 position: 'relative',
               }}
             />
-            <div style={{ marginTop: 6, fontSize: 13 }}>患者签名</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>患者签名</div>
           </div>
 
           {/* 中间：核对人 */}
@@ -317,7 +336,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 position: 'relative',
               }}
             />
-            <div style={{ marginTop: 6, fontSize: 13 }}>核对人</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>核对人</div>
           </div>
 
           {/* 右侧：发药药师（电子签名） */}
@@ -342,7 +361,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 {data.pharmacistName || ''}
               </span>
             </div>
-            <div style={{ marginTop: 6, fontSize: 13 }}>发药药师（电子签名）</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>发药药师（电子签名）</div>
           </div>
         </div>
 

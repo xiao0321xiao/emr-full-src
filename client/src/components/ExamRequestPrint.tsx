@@ -146,7 +146,7 @@ export const ExamRequestPrint = forwardRef<
         padding: '20mm 18mm',
         boxSizing: 'border-box',
         background: '#ffffff',
-        color: '#1a202c',
+        color: '#000',
         fontFamily:
           '"SimSun", "Songti SC", "Noto Serif CJK SC", serif',
         fontSize: '14px',
@@ -156,62 +156,58 @@ export const ExamRequestPrint = forwardRef<
       {/* 医院名称 */}
       <div
         style={{
-          textAlign: 'center',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: '4px',
           marginBottom: '4px',
         }}
       >
-        <div
+        <Image
+          src={nailongEmblem}
+          alt="院徽"
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 10,
+            width: 67,
+            height: 67,
+            borderRadius: '50%',
+            objectFit: 'cover',
+            flexShrink: 0,
           }}
-        >
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
+        />
+        <div style={{ width: 420 }}>
+          <div
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: '50%',
-              objectFit: 'cover',
+              fontSize: '24px',
+              fontWeight: 'bold',
+              letterSpacing: '3px',
+              lineHeight: 1.3,
+              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+              color: '#000',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              display: 'block',
             }}
-          />
-          <div style={{ minWidth: 360 }}>
-            <div
-              style={{
-                fontSize: '24px',
-                fontWeight: 'bold',
-                letterSpacing: '2px',
-                lineHeight: 1.3,
-                fontFamily: 'SimHei, "黑体", sans-serif',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                width: '100%',
-                display: 'block',
-              }}
-            >
-              {hospitalName}
-            </div>
-            <div
-              style={{
-                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-                fontSize: '11px',
-                fontWeight: 'normal',
-                fontStyle: 'italic',
-                color: '#555',
-                letterSpacing: '1.5px',
-                lineHeight: 1.4,
-                marginTop: 4,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                paddingLeft: '2px',
-                width: '100%',
-                display: 'block',
-              }}
-            >
-              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-            </div>
+          >
+            {hospitalName}
+          </div>
+          <div
+            style={{
+              fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+              fontSize: '13px',
+              fontWeight: 600,
+              fontStyle: 'italic',
+              color: '#000',
+              letterSpacing: '0.5px',
+              lineHeight: 1.4,
+              marginTop: 4,
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              display: 'block',
+            }}
+          >
+            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
           </div>
         </div>
       </div>
@@ -220,12 +216,14 @@ export const ExamRequestPrint = forwardRef<
       <div
         style={{
           textAlign: 'center',
-          fontSize: '18px',
+          fontFamily: 'SimHei, "黑体", sans-serif',
+          fontSize: '20px',
           fontWeight: 'bold',
-          letterSpacing: '2px',
+          letterSpacing: '0.15em',
           marginBottom: '16px',
           paddingBottom: '8px',
-          borderBottom: '2px solid #1a202c',
+          borderBottom: '2px solid #000',
+          color: '#000',
         }}
       >
         {requestTypeName}
@@ -278,60 +276,66 @@ export const ExamRequestPrint = forwardRef<
           <tr>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '12%',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               姓名
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '21%',
+                color: '#000',
               }}
             >
               {request.patientName || '—'}
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '12%',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               性别
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '15%',
+                color: '#000',
               }}
             >
               {request.gender || '—'}
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '12%',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               年龄
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 width: '28%',
+                color: '#000',
               }}
             >
               {request.age || '—'}
@@ -340,46 +344,49 @@ export const ExamRequestPrint = forwardRef<
           <tr>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               科室
             </td>
             <td
-              style={{ border: '1px solid #333', padding: '6px 10px' }}
+              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
             >
               {request.department || '—'}
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               病区
             </td>
             <td
-              style={{ border: '1px solid #333', padding: '6px 10px' }}
+              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
             >
               {request.ward || '—'}
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               床号
             </td>
             <td
-              style={{ border: '1px solid #333', padding: '6px 10px' }}
+              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
             >
               {request.bedNo || '—'}
             </td>
@@ -387,19 +394,21 @@ export const ExamRequestPrint = forwardRef<
           <tr>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               {patientNoLabel}
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 fontFamily: 'monospace',
+                color: '#000',
               }}
               colSpan={2}
             >
@@ -407,18 +416,20 @@ export const ExamRequestPrint = forwardRef<
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
                 backgroundColor: '#f7fafc',
                 fontWeight: 'bold',
+                color: '#000',
               }}
             >
               申请时间
             </td>
             <td
               style={{
-                border: '1px solid #333',
+                border: '1px solid #000',
                 padding: '6px 10px',
+                color: '#000',
               }}
               colSpan={2}
             >
@@ -431,23 +442,25 @@ export const ExamRequestPrint = forwardRef<
       </table>
 
       {/* 临床诊断 */}
-      <div style={{ marginBottom: '16px' }}>
+      <div style={{ marginBottom: '16px', color: '#000' }}>
         <div
           style={{
             fontWeight: 'bold',
             marginBottom: '6px',
             fontSize: '14px',
+            color: '#000',
           }}
         >
           临床诊断：
         </div>
         <div
           style={{
-            border: '1px solid #333',
+            border: '1px solid #000',
             padding: '8px 12px',
             minHeight: '48px',
             backgroundColor: '#fff',
             whiteSpace: 'pre-wrap',
+            color: '#000',
           }}
         >
           {request.clinicalIndication || '—'}
@@ -455,12 +468,13 @@ export const ExamRequestPrint = forwardRef<
       </div>
 
       {/* 检查项目表格 */}
-      <div style={{ marginBottom: '16px' }}>
+      <div style={{ marginBottom: '16px', color: '#000' }}>
         <div
           style={{
             fontWeight: 'bold',
             marginBottom: '6px',
             fontSize: '14px',
+            color: '#000',
           }}
         >
           检查项目：
@@ -470,50 +484,55 @@ export const ExamRequestPrint = forwardRef<
             width: '100%',
             borderCollapse: 'collapse',
             fontSize: '14px',
+            color: '#000',
           }}
         >
           <thead>
             <tr style={{ backgroundColor: '#f7fafc' }}>
               <th
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'left',
                   width: '8%',
                   fontWeight: 'bold',
+                  color: '#000',
                 }}
               >
                 序号
               </th>
               <th
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'left',
                   width: '42%',
                   fontWeight: 'bold',
+                  color: '#000',
                 }}
               >
                 项目名称
               </th>
               <th
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'left',
                   width: '30%',
                   fontWeight: 'bold',
+                  color: '#000',
                 }}
               >
                 检查类别
               </th>
               <th
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'center',
                   width: '20%',
                   fontWeight: 'bold',
+                  color: '#000',
                 }}
               >
                 数量
@@ -524,34 +543,38 @@ export const ExamRequestPrint = forwardRef<
             <tr>
               <td
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'center',
+                  color: '#000',
                 }}
               >
                 1
               </td>
               <td
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
+                  color: '#000',
                 }}
               >
                 {request.examItem || '—'}
               </td>
               <td
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
+                  color: '#000',
                 }}
               >
                 {request.examCategory || '—'}
               </td>
               <td
                 style={{
-                  border: '1px solid #333',
+                  border: '1px solid #000',
                   padding: '6px 10px',
                   textAlign: 'center',
+                  color: '#000',
                 }}
               >
                 1次
@@ -568,17 +591,18 @@ export const ExamRequestPrint = forwardRef<
           justifyContent: 'space-between',
           marginBottom: '24px',
           fontSize: '14px',
+          color: '#000',
         }}
       >
         <div>
           申请医生：
-          <span style={{ fontWeight: 'bold' }}>
+          <span style={{ fontWeight: 'bold', color: '#000' }}>
             {request.orderingDoctor || '—'}
           </span>
         </div>
         <div>
           申请科室：
-          <span style={{ fontWeight: 'bold' }}>
+          <span style={{ fontWeight: 'bold', color: '#000' }}>
             {request.department || '—'}
           </span>
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface BillDetailItem {
   id: string;
@@ -225,40 +226,59 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
           <div
             style={{
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 24,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '2px',
-              lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              maxWidth: 360,
-              margin: '0 auto',
-              display: 'block',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '4px',
             }}
           >
-            奶龙国第一人民医院
-          </div>
-          <div
-            style={{
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 10,
-              fontWeight: 'normal',
-              fontStyle: 'italic',
-              color: '#333',
-              letterSpacing: '1.5px',
-              lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingLeft: '2px',
-              marginTop: 3,
-              maxWidth: 360,
-              margin: '3px auto 0',
-              display: 'block',
-            }}
-          >
-            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              style={{
+                width: 67,
+                height: 67,
+                borderRadius: '50%',
+                objectFit: 'cover',
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ width: 420 }}>
+              <div
+                style={{
+                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+                  fontSize: 24,
+                  fontWeight: 'bold',
+                  color: '#000',
+                  letterSpacing: '3px',
+                  lineHeight: 1.3,
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  display: 'block',
+                }}
+              >
+                奶龙国第一人民医院
+              </div>
+              <div
+                style={{
+                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  fontStyle: 'italic',
+                  color: '#000',
+                  letterSpacing: '0.5px',
+                  lineHeight: 1.3,
+                  marginTop: 4,
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  display: 'block',
+                }}
+              >
+                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+              </div>
+            </div>
           </div>
         </div>
 
@@ -267,25 +287,24 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           <div
             style={{
               textAlign: 'center',
-              fontFamily: FONT,
-              fontSize: 22,
+              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+              fontSize: 20,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '0.4em',
-              paddingLeft: '0.4em',
+              letterSpacing: '0.15em',
               lineHeight: 1.5,
               marginTop: 8,
               marginBottom: 2,
             }}
           >
-            手 术 费 用 清 单
+            手术费用清单
           </div>
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: 11,
-              color: '#333',
+              color: '#000',
               padding: '0 4px',
               marginBottom: 6,
             }}
@@ -422,13 +441,14 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         >
           {/* 左侧：签名区 */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
               <span
                 style={{
                   whiteSpace: 'nowrap',
                   fontFamily: FONT,
                   fontSize: FONT_SIZE,
                   color: '#000',
+                  fontWeight: 500,
                   flexShrink: 0,
                 }}
               >
@@ -446,6 +466,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                     backgroundColor: 'transparent',
                     display: 'block',
                     flexShrink: 0,
+                    marginLeft: '20px',
                   }}
                 />
               ) : data.cashier ? (
@@ -455,13 +476,14 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                     fontSize: 22,
                     color: '#000',
                     whiteSpace: 'nowrap',
+                    marginLeft: '20px',
                   }}
                 >
                   {data.cashier}
                 </span>
               ) : null}
             </div>
-            <div style={{ fontSize: 11, color: '#666' }}>
+            <div style={{ fontSize: 11, color: '#000', fontWeight: 400 }}>
               收费日期：{formatDate(data.createdAt)}
             </div>
           </div>

@@ -195,8 +195,8 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '16px' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+    <div style={{ flex: 1, display: 'flex', alignItems: 'center' }} className="no-break-inside">
+      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
         {label}：
       </span>
       {sigSrc ? (
@@ -211,10 +211,11 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
             backgroundColor: 'transparent',
             display: 'block',
             flexShrink: 0,
+            marginLeft: '20px',
           }}
         />
       ) : name ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', marginLeft: '20px' }}>
           {name}
         </span>
       ) : null}
@@ -228,29 +229,31 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
           <div
             style={{
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
-              gap: 10,
+              justifyContent: 'center',
+              gap: '4px',
             }}
           >
             <Image
               src={nailongEmblem}
               alt="院徽"
               style={{
-                width: 40,
-                height: 40,
+                width: 67,
+                height: 67,
                 borderRadius: '50%',
                 objectFit: 'cover',
+                flexShrink: 0,
               }}
             />
-            <div style={{ minWidth: 400 }}>
+            <div style={{ width: 420 }}>
               <div
                 style={{
-                  fontFamily: 'SimHei, "黑体", sans-serif',
-                  fontSize: 26,
+                  fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+                  fontSize: 24,
                   fontWeight: 'bold',
                   color: '#000',
-                  letterSpacing: '2px',
+                  letterSpacing: '3px',
                   lineHeight: 1.3,
                   textAlign: 'justify',
                   textAlignLast: 'justify',
@@ -262,17 +265,16 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
               </div>
               <div
                 style={{
-                  fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-                  fontSize: 11,
-                  fontWeight: 'normal',
+                  fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                  fontSize: 13,
+                  fontWeight: 600,
                   fontStyle: 'italic',
-                  color: '#333',
-                  letterSpacing: '1.5px',
-                  lineHeight: 1.4,
+                  color: '#000',
+                  letterSpacing: '0.5px',
+                  lineHeight: 1.3,
                   marginTop: 4,
                   textAlign: 'justify',
                   textAlignLast: 'justify',
-                  paddingLeft: '2px',
                   width: '100%',
                   display: 'block',
                 }}
@@ -287,31 +289,30 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         <div
           style={{
             textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 24,
+            fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+            fontSize: 20,
             fontWeight: 'bold',
             color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
+            letterSpacing: '0.15em',
             lineHeight: 1.5,
-            marginTop: 10,
+            marginTop: 8,
             marginBottom: 4,
           }}
           className="no-break-inside"
         >
-          术 后 复 苏 记 录 单
+          术后复苏记录单
         </div>
 
         {/* 英文副标题 */}
         <div
           style={{
             textAlign: 'center',
-            fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-            fontSize: 12,
-            fontWeight: 'normal',
+            fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+            fontSize: 13,
+            fontWeight: 600,
             fontStyle: 'italic',
-            color: '#333',
-            letterSpacing: '1px',
+            color: '#000',
+            letterSpacing: '0.5px',
             marginBottom: 6,
           }}
           className="no-break-inside"
