@@ -119,7 +119,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               letterSpacing: '0.22em',
               whiteSpace: 'nowrap',
               fontFamily: 'Georgia, "Times New Roman", serif',
-            }}>NAILONG FIRST PEOPLE'S HOSPITAL</div>
+            }}>THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
           </div>
         </div>
         <div style={{

@@ -101,7 +101,7 @@ export default function KioskReportPage() {
   };
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "Nailong First People's Hospital";
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const escapeHtml = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

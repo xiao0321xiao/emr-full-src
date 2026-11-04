@@ -69,7 +69,7 @@ import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',

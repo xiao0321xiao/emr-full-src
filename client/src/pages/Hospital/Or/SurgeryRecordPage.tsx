@@ -494,10 +494,10 @@ export default function SurgeryRecordPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
   .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
-  .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 4px; }
-  .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
-  .print-subtitle { font-size: 12px; color: #333; letter-spacing: 0.1em; }
+  .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; font-family: "SimHei", "微软雅黑", sans-serif; }
+  .print-subtitle { font-size: 11px; color: #333; letter-spacing: 0.5px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
   .info-row { margin: 4px 0; }
   .info-label { font-weight: bold; display: inline-block; vertical-align: top; }
@@ -1303,24 +1303,24 @@ export default function SurgeryRecordPage() {
               >
                 {/* 医院名称 */}
                 <div style={{ textAlign: 'center', marginBottom: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', marginBottom: 4 }}>
                     <Image
                       src={nailongEmblem}
                       alt="院徽"
                       style={{
-                        width: 48,
-                        height: 48,
+                        width: 67,
+                        height: 67,
                         borderRadius: '50%',
                         objectFit: 'cover',
                         flexShrink: 0,
                       }}
                     />
-                    <div>
-                      <div style={{ fontSize: 24, fontWeight: 'bold', letterSpacing: '0.12em', lineHeight: 1.3 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 380 }}>
+                      <div style={{ fontSize: 22, fontWeight: 'bold', letterSpacing: '2px', lineHeight: 1.3, textAlign: 'justify', textAlignLast: 'justify', width: '100%', display: 'block' }}>
                         奶龙国第一人民医院中心院区
                       </div>
-                      <div style={{ fontFamily: 'Georgia, serif', fontSize: 11, color: '#333', letterSpacing: '0.2em', marginTop: 2 }}>
-                        NAILONG CENTRAL FIRST PEOPLE&apos;S HOSPITAL
+                      <div style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontSize: 11, color: '#333', letterSpacing: '0.5px', marginTop: 6, fontStyle: 'italic', fontWeight: 500, textAlign: 'center', width: '100%', display: 'block', lineHeight: 1.3 }}>
+                        THE FIRST PEOPLE'S HOSPITAL OF NAILONG
                       </div>
                     </div>
                   </div>

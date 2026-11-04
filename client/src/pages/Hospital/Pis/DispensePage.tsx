@@ -43,7 +43,7 @@ interface DispenseDrug {
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

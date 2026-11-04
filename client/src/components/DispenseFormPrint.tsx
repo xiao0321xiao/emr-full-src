@@ -172,7 +172,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
               marginTop: 3,
             }}
           >
-            NAILONG FIRST PEOPLE&apos;S HOSPITAL
+            THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
           </div>
         </div>
 

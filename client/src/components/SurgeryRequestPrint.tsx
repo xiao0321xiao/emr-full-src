@@ -262,48 +262,56 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <div style={{ textAlign: 'center', marginBottom: 6 }} className="no-break-inside">
           <div
             style={{
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
-              gap: 12,
+              justifyContent: 'center',
+              gap: '4px',
             }}
           >
             <Image
               src={nailongEmblem}
               alt="院徽"
               style={{
-                width: 44,
-                height: 44,
+                width: 67,
+                height: 67,
                 borderRadius: '50%',
                 objectFit: 'cover',
+                flexShrink: 0,
               }}
             />
-            <div style={{ textAlign: 'left' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 420 }}>
               <div
                 style={{
                   fontFamily: FONT,
-                  fontSize: 30,
+                  fontSize: 22,
                   fontWeight: 'bold',
                   color: '#000',
-                  letterSpacing: '0.12em',
+                  letterSpacing: '2px',
                   lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  display: 'block',
                 }}
               >
                 奶龙国第一人民医院中心院区
               </div>
               <div
                 style={{
-                  fontFamily: 'Georgia, serif',
-                  fontSize: 12,
-                  fontWeight: 'normal',
+                  fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif',
+                  fontSize: 11,
+                  fontWeight: 500,
                   color: '#333',
-                  letterSpacing: '0.2em',
-                  lineHeight: 1.4,
-                  marginTop: 4,
-                  whiteSpace: 'nowrap',
+                  letterSpacing: '0.5px',
+                  lineHeight: 1.3,
+                  marginTop: 6,
+                  fontStyle: 'italic',
+                  textAlign: 'center',
+                  width: '100%',
+                  display: 'block',
                 }}
               >
-                NAILONG CENTRAL FIRST PEOPLE&apos;S HOSPITAL
+                THE FIRST PEOPLE'S HOSPITAL OF NAILONG
               </div>
             </div>
           </div>
@@ -657,19 +665,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         {/* 底部粗黑横线 */}
         <div style={{ borderBottom: '2px solid #000', marginTop: 24 }} className="no-break-inside" />
 
-        {/* 页码标记 */}
-        <div
-          style={{
-            textAlign: 'center',
-            marginTop: 12,
-            fontFamily: FONT,
-            fontSize: 12,
-            color: '#666',
-          }}
-          className="no-break-inside"
-        >
-          第 1 页 / 共 1 页
-        </div>
       </div>
     </div>
   );

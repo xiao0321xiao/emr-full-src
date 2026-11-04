@@ -146,7 +146,7 @@ const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
 };
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function RecordHomePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

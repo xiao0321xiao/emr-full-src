@@ -758,7 +758,7 @@ export default function NisQualityPage() {
     <h1 class="print-title">护理质量检查记录</h1>
     <div class="print-meta">
       <div>检查类别：${category}</div>
-      <div>第 1 页 / 共 1 页</div>
+      <div></div>
     </div>
     <div class="print-section">
       <div class="print-section-title">检查信息</div>

@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   X,
   Eye,
+  Edit3,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -234,8 +235,8 @@ export default function EmrTransferPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${resolveWard(patient?.ward, patient?.department)}　床号：${patient?.bedNo || ''}</div>
+      <div>${formatPatientLine({ patientNo: patient?.patientNo })}</div>
     </div>
   </div>
   <h1 class="print-title">转 科 记 录</h1>
@@ -533,6 +534,10 @@ export default function EmrTransferPage() {
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
               <div className="flex items-center gap-2">
+                <Button variant="default" size="sm" onClick={() => setViewMode(false)} style={{ backgroundColor: "#2b6cb0" }}>
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  重新编辑
+                </Button>
                 <Button variant="outline" size="sm" onClick={handlePrint}>
                   <Printer className="w-4 h-4 mr-1" />
                   打印
@@ -547,7 +552,7 @@ export default function EmrTransferPage() {
                 </Button>
               </div>
             </div>
-            <div className="bg-white rounded-lg shadow-2xl overflow-hidden" style={{ width: '794px', margin: '0 auto' }}>
+            <div style={{ width: "794px", margin: "0 auto", border: "1px solid #2563eb", boxShadow: "0 4px 12px rgba(0,0,0,0.12)", background: "#fff" }}>
               <iframe
                 ref={viewIframeRef}
                 title="A4预览"

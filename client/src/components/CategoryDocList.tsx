@@ -39,7 +39,31 @@ export default function CategoryDocList({
   className = '',
 }: CategoryDocListProps) {
   const navigate = useNavigate();
-  const [activeCat, setActiveCat] = useState<string>('全部');
+
+  // 初始激活分类：优先从 sessionStorage 读取（仅 showCategoryTabs 时启用持久化）
+  const getInitialCat = (): string => {
+    if (!showCategoryTabs) return '全部';
+    try {
+      const saved = typeof window !== 'undefined'
+        ? sessionStorage.getItem('docCenterActiveCat')
+        : null;
+      return saved || '全部';
+    } catch {
+      return '全部';
+    }
+  };
+  const [activeCat, setActiveCat] = useState<string>(getInitialCat);
+
+  // activeCat 变化时写入 sessionStorage（仅 showCategoryTabs 时）
+  useEffect(() => {
+    if (!showCategoryTabs) return;
+    try {
+      sessionStorage.setItem('docCenterActiveCat', activeCat);
+    } catch {
+      // 忽略存储异常
+    }
+  }, [activeCat, showCategoryTabs]);
+
   const [searchText, setSearchText] = useState('');
   const [historyCounts, setHistoryCounts] = useState<Record<number, number>>({});
 
@@ -104,7 +128,40 @@ export default function CategoryDocList({
     {}
   );
 
+  const hasPsychCat = visibleCats.includes('精神专科');
+  const normalCats = visibleCats.filter((c: string) => c !== '精神专科');
   const tabOptions = ['全部', ...visibleCats];
+
+  const renderCatButton = (cat: string) => {
+    const count =
+      cat === '全部'
+        ? visibleDocs.length
+        : catCounts[cat] || 0;
+    if (cat !== '全部' && count === 0) return null;
+    return (
+      <button
+        key={cat}
+        onClick={() => setActiveCat(cat)}
+        className={`w-full flex items-center justify-between px-2 py-2 text-sm rounded-md transition-colors ${
+          activeCat === cat
+            ? 'bg-blue-50 text-blue-700 font-medium'
+            : 'text-slate-600 hover:bg-slate-50'
+        }`}
+      >
+        <span className="flex items-center gap-2 truncate">
+          {cat === '全部' ? (
+            <FileText size={14} />
+          ) : (
+            <ChevronRight size={14} />
+          )}
+          <span className="truncate">{cat}</span>
+        </span>
+        <span className="text-xs text-slate-400 flex-shrink-0">
+          {count}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className={`flex flex-col md:flex-row gap-4 h-full ${className}`}>
@@ -118,36 +175,19 @@ export default function CategoryDocList({
             </Badge>
           </div>
           <div className="flex-1 overflow-y-auto -mx-1">
-            {tabOptions.map((cat) => {
-              const count =
-                cat === '全部'
-                  ? visibleDocs.length
-                  : catCounts[cat] || 0;
-              if (cat !== '全部' && count === 0) return null;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCat(cat)}
-                  className={`w-full flex items-center justify-between px-2 py-2 text-sm rounded-md transition-colors ${
-                    activeCat === cat
-                      ? 'bg-blue-50 text-blue-700 font-medium'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    {cat === '全部' ? (
-                      <FileText size={14} />
-                    ) : (
-                      <ChevronRight size={14} />
-                    )}
-                    <span className="truncate">{cat}</span>
-                  </span>
-                  <span className="text-xs text-slate-400 flex-shrink-0">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+            {/* 全部 + 普通分类 */}
+            {renderCatButton('全部')}
+            {normalCats.map((cat: string) => renderCatButton(cat))}
+
+            {/* 精神科文书独立分组 */}
+            {hasPsychCat && (
+              <div className="mt-3 pt-2 border-t border-slate-200">
+                <div className="px-2 pb-1 text-xs font-medium text-slate-400 uppercase tracking-wider">
+                  精神科文书
+                </div>
+                {renderCatButton('精神专科')}
+              </div>
+            )}
           </div>
         </aside>
       )}

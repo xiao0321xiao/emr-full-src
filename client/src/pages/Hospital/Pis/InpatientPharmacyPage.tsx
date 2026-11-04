@@ -582,7 +582,7 @@ export default function InpatientPharmacyPage() {
     <h1 class="print-title">住院发药单</h1>
     <div class="print-meta">
       <div>发药单号：${orderNo}</div>
-      <div>第 1 页 / 共 1 页</div>
+      <div></div>
     </div>
     <div class="print-section">
       <div class="print-section-title">患者信息</div>

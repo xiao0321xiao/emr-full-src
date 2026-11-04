@@ -201,7 +201,7 @@ export const ExamRequestPrint = forwardRef<
                 whiteSpace: 'nowrap',
               }}
             >
-              NAILONG FIRST PEOPLE&apos;S HOSPITAL
+              THE FIRST PEOPLENAILONG FIRST PEOPLE&apos;S HOSPITALapos;S HOSPITAL OF NAILONG
             </div>
           </div>
         </div>
