@@ -6,6 +6,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import {
   ClipboardList,
   Plus,
@@ -180,6 +181,42 @@ export default function SurgeryRequestPage() {
   // 科室选中 ID（用于 DepartmentSelect 回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
 
+  // ===== 多手术支持 =====
+  interface SurgeryRow {
+    id: string;
+    surgeryId: string;
+    surgeryName: string;
+    surgeryLevel: HisSurgeryLevel;
+    surgeryType: HisSurgeryType;
+  }
+  const [surgeryRows, setSurgeryRows] = useState<SurgeryRow[]>([
+    { id: `surg_row_0`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+  ]);
+
+  const addSurgeryRow = () => {
+    setSurgeryRows((prev) => [
+      ...prev,
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+    ]);
+  };
+
+  const removeSurgeryRow = (rowId: string) => {
+    setSurgeryRows((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((r) => r.id !== rowId);
+    });
+  };
+
+  const updateSurgeryRow = (rowId: string, patch: Partial<SurgeryRow>) => {
+    setSurgeryRows((prev) =>
+      prev.map((r) => (r.id === rowId ? { ...r, ...patch } : r)),
+    );
+  };
+
+  // 当前登录用户（主刀医师默认值）
+  const currentUser = useCurrentUserProfile();
+  const defaultSurgeonName = currentUser?.userName || '乐可';
+
   const tabStatusFilter = useMemo(() => {
     switch (activeTab) {
       case 'pending_approval':
@@ -212,6 +249,20 @@ export default function SurgeryRequestPage() {
     return items;
   }, [data, tabStatusFilter, activeTab]);
 
+  // 手术行 → 主手术信息（取第一行）
+  const primarySurgery = useMemo(() => {
+    const first = surgeryRows.find((r) => r.surgeryName);
+    return first || surgeryRows[0];
+  }, [surgeryRows]);
+
+  // 所有手术名称拼接
+  const allSurgeryNamesStr = useMemo(() => {
+    return surgeryRows
+      .filter((r) => r.surgeryName)
+      .map((r) => r.surgeryName)
+      .join('、');
+  }, [surgeryRows]);
+
   // 新建
   const createMutation = useMutation({
     mutationFn: () => {
@@ -222,7 +273,14 @@ export default function SurgeryRequestPage() {
         .join('、');
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, ...rest } = form;
-      return createSurgeryRequest({ ...rest, diagnosis: diagnosisStr });
+      const primary = primarySurgery;
+      return createSurgeryRequest({
+        ...rest,
+        diagnosis: diagnosisStr,
+        surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
+        surgeryLevel: primary.surgeryLevel || form.surgeryLevel,
+        surgeryType: primary.surgeryType || form.surgeryType,
+      });
     },
     retry: false,
     onSuccess: () => {
@@ -342,10 +400,11 @@ export default function SurgeryRequestPage() {
       toast.success('已取消申请');
       setActionDialog({ type: '', open: false });
       setDetailOpen(false);
+      setEditOpen(false);
     },
     onError: (err) => {
       logger.error('取消失败', err);
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '取消失败';
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '取消失败，请重试';
       toast.error(msg);
     },
   });
@@ -400,6 +459,11 @@ export default function SurgeryRequestPage() {
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId('');
+    // 重置手术行为空行
+    setSurgeryRows([
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+    ]);
+    setSelectedSurgeryId('');
   };
 
   // 科室选择联动：清空病区和床号，不自动选中病区
@@ -432,14 +496,24 @@ export default function SurgeryRequestPage() {
     setForm((prev) => ({ ...prev, bedNo: bed.bedNo }));
   };
 
-  // 手术选择联动：自动回填手术级别
+  // 手术选择联动：自动回填手术级别（更新第一行）
   const handleSurgeryChange = (surgery: SurgeryItem) => {
     setSelectedSurgeryId(surgery.id);
+    const newLevel = GRADE_TO_LEVEL[surgery.grade] || 'level_2';
     setForm((prev) => ({
       ...prev,
       surgeryName: surgery.name,
-      surgeryLevel: GRADE_TO_LEVEL[surgery.grade] || 'level_2',
+      surgeryLevel: newLevel,
     }));
+    // 同时更新第一行手术
+    setSurgeryRows((prev) => {
+      if (prev.length === 0) {
+        return [{ id: `surg_row_${Date.now()}`, surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel, surgeryType: 'elective' }];
+      }
+      const updated = [...prev];
+      updated[0] = { ...updated[0], surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel };
+      return updated;
+    });
   };
 
   // 诊断选择（多选模式）
@@ -467,7 +541,7 @@ export default function SurgeryRequestPage() {
       diagnosis: [],
       diagnosisItems: [],
       indication: '',
-      surgeonName: '乐可',
+      surgeonName: defaultSurgeonName,
       surgeonTitle: '主治医师',
       assistantName: '',
       assistantTitle: '',
@@ -478,31 +552,54 @@ export default function SurgeryRequestPage() {
     setSelectedDiagnosisItems([]);
     setSelectedBedId('');
     setSelectedDeptId('');
+    setSurgeryRows([
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+    ]);
   };
 
   // ===== 编辑相关 =====
   const openEdit = (record: HisSurgeryRequest) => {
     setSelectedRecord(record);
 
-    // 尝试匹配科室 ID（DepartmentSelect 用 id 作 valueKey，需要中文名→id 反查）
-    const matchedDept = record.department
-      ? EXTRA_DEPARTMENTS.find(
-          (d) =>
-            d.name === record.department ||
-            d.name.includes(record.department) ||
-            record.department.includes(d.name),
-        )
-      : null;
+    // 尝试匹配科室 ID（支持编码、名称多种匹配方式）
+    let matchedDept: { id: string; name: string } | null = null;
+    if (record.department) {
+      // 1. 先按 ID 精确匹配（值可能就是 dept-xxx 编码）
+      matchedDept = EXTRA_DEPARTMENTS.find((d) => d.id === record.department) || null;
+      // 2. 按名称精确匹配
+      if (!matchedDept) {
+        matchedDept = EXTRA_DEPARTMENTS.find((d) => d.name === record.department) || null;
+      }
+      // 3. 按 code 匹配
+      if (!matchedDept) {
+        matchedDept = EXTRA_DEPARTMENTS.find((d) => d.code === record.department) || null;
+      }
+      // 4. 模糊名称匹配
+      if (!matchedDept) {
+        matchedDept =
+          EXTRA_DEPARTMENTS.find(
+            (d) =>
+              d.name.includes(record.department!) ||
+              record.department!.includes(d.name),
+          ) || null;
+      }
+    }
 
-    // 尝试匹配手术 ID（SurgerySelect 用 id 作 valueKey，需要手术名反查）
-    // 用 surgery-catalog 的 search 精确匹配名称
+    // 尝试匹配手术 ID（支持名称搜索匹配）
     let matchedSurgeryId = '';
     if (record.surgeryName) {
-      const surgeryResults = searchSurgeries(record.surgeryName, { limit: 20, system: 'all' });
-      const exact = surgeryResults.find(
-        (e) => e.name === record.surgeryName || record.surgeryName!.startsWith(e.name),
-      );
-      matchedSurgeryId = exact ? exact.key : surgeryResults[0]?.key || '';
+      try {
+        const surgeryResults = searchSurgeries(record.surgeryName, { limit: 20, system: 'all' });
+        if (surgeryResults.length > 0) {
+          const exact = surgeryResults.find(
+            (e) => e.name === record.surgeryName || record.surgeryName!.startsWith(e.name),
+          );
+          matchedSurgeryId = exact ? exact.key : surgeryResults[0]?.key || '';
+        }
+      } catch (e) {
+        logger.warn('编辑时手术匹配失败', e);
+        matchedSurgeryId = '';
+      }
     }
 
     // 诊断：从记录的 diagnosis 字符串解析为多选数组
@@ -525,30 +622,64 @@ export default function SurgeryRequestPage() {
       matchedBedId = bed?.id || '';
     }
 
+    // 解析手术名称为多行（支持顿号分隔的多手术）
+    const surgeryNamesFromRecord: string[] = record.surgeryName
+      ? record.surgeryName.split(/[、,，;；]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const firstSurgeryName = surgeryNamesFromRecord[0] || record.surgeryName || '';
+
     // 预填充表单数据
     setForm({
       patientName: record.patientName,
       patientGender: record.patientGender || 'male',
       patientAge: record.patientAge || '',
-      department: record.department || '',
+      department: matchedDept?.name || record.department || '',
       ward: record.ward || '',
       bedNo: record.bedNo || '',
-      inpatientNo: '',
-      outpatientNo: '',
-      surgeryName: record.surgeryName,
-      surgeryLevel: record.surgeryLevel,
-      surgeryType: record.surgeryType,
+      inpatientNo: record.inpatientId || '',
+      outpatientNo: record.clinicRecordId || '',
+      surgeryName: firstSurgeryName,
+      surgeryLevel: record.surgeryLevel || 'level_2',
+      surgeryType: record.surgeryType || 'elective',
       anesthesiaType: record.anesthesiaType || '全身麻醉',
       diagnosis: diagIds,
       diagnosisItems: diagItems,
       indication: record.indication || '',
-      surgeonName: record.surgeonName || '',
+      surgeonName: record.surgeonName || defaultSurgeonName,
       surgeonTitle: '',
       assistantName: record.assistantName || '',
       assistantTitle: '',
     });
+
+    // 手术行：从已保存的手术名初始化
+    if (surgeryNamesFromRecord.length > 0) {
+      const rows: SurgeryRow[] = surgeryNamesFromRecord.map((name, idx) => {
+        let surgId = '';
+        try {
+          const results = searchSurgeries(name, { limit: 5, system: 'all' });
+          const exact = results.find((e) => e.name === name);
+          surgId = exact ? exact.key : results[0]?.key || '';
+        } catch (_e) {
+          surgId = '';
+        }
+        return {
+          id: `edit_surg_${idx}_${Date.now()}`,
+          surgeryId: surgId,
+          surgeryName: name,
+          surgeryLevel: idx === 0 ? (record.surgeryLevel || 'level_2') : 'level_2',
+          surgeryType: idx === 0 ? (record.surgeryType || 'elective') : 'elective',
+        };
+      });
+      setSurgeryRows(rows);
+      setSelectedSurgeryId(rows[0]?.surgeryId || matchedSurgeryId);
+    } else {
+      setSurgeryRows([
+        { id: `edit_surg_0_${Date.now()}`, surgeryId: matchedSurgeryId, surgeryName: firstSurgeryName, surgeryLevel: record.surgeryLevel || 'level_2', surgeryType: record.surgeryType || 'elective' },
+      ]);
+      setSelectedSurgeryId(matchedSurgeryId);
+    }
+
     setSelectedPatientId('');
-    setSelectedSurgeryId(matchedSurgeryId);
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId(matchedBedId);
@@ -564,10 +695,22 @@ export default function SurgeryRequestPage() {
         .map((d) => d.name)
         .filter(Boolean)
         .join('、');
+      // 所有手术名称拼接
+      const surgeryNames = surgeryRows
+        .filter((r) => r.surgeryName)
+        .map((r) => r.surgeryName)
+        .join('、');
+      const primary = surgeryRows.find((r) => r.surgeryName) || surgeryRows[0];
       return updateSurgeryRequest(selectedRecord.id, {
-        surgeryName: form.surgeryName,
-        surgeryLevel: form.surgeryLevel,
-        surgeryType: form.surgeryType,
+        patientName: form.patientName,
+        patientGender: form.patientGender,
+        patientAge: form.patientAge,
+        department: form.department,
+        ward: form.ward,
+        bedNo: form.bedNo,
+        surgeryName: surgeryNames || form.surgeryName,
+        surgeryLevel: primary?.surgeryLevel || form.surgeryLevel,
+        surgeryType: primary?.surgeryType || form.surgeryType,
         anesthesiaType: form.anesthesiaType,
         diagnosis: diagnosisStr,
         indication: form.indication,
@@ -1252,60 +1395,105 @@ export default function SurgeryRequestPage() {
               </div>
             </div>
             <div className="border-t border-slate-200 pt-4">
-              <div className="text-sm font-medium text-slate-700 mb-3">手术信息</div>
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">手术名称 *</Label>
-                  <SurgerySelect
-                    value={selectedSurgeryId}
-                    onChange={handleSurgeryChange}
-                    placeholder="搜索手术名称/编码"
-                    enableModal={false}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-sm text-slate-600 mb-1 block">级别</Label>
-                    <Select
-                      value={form.surgeryLevel}
-                      onValueChange={(v) =>
-                        setForm({ ...form, surgeryLevel: v as HisSurgeryLevel })
-                      }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SURGERY_LEVELS.map((l) => (
-                          <SelectItem key={l.value} value={l.value}>
-                            {l.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-sm text-slate-600 mb-1 block">类型</Label>
-                    <Select
-                      value={form.surgeryType}
-                      onValueChange={(v) =>
-                        setForm({ ...form, surgeryType: v as HisSurgeryType })
-                      }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SURGERY_TYPES.map((t) => (
-                          <SelectItem key={t.value} value={t.value}>
-                            {t.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-sm font-medium text-slate-700">手术信息</div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={addSurgeryRow}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> 添加手术
+                </Button>
               </div>
+
+              {/* 手术行列表：一行一手术 */}
+              <div className="space-y-3 mb-3">
+                {surgeryRows.map((row, idx) => (
+                  <div key={row.id} className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-slate-500">手术 {idx + 1}</span>
+                      {surgeryRows.length > 1 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 px-2"
+                          onClick={() => removeSurgeryRow(row.id)}
+                        >
+                          <X className="w-3 h-3 mr-1" /> 移除
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="col-span-2">
+                        <SurgerySelect
+                          value={row.surgeryId}
+                          onChange={(s) => {
+                            const item = s as SurgeryItem;
+                            const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
+                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
+                            if (idx === 0) {
+                              setSelectedSurgeryId(item.id);
+                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                            }
+                          }}
+                          placeholder="搜索手术名称/编码"
+                          enableModal={false}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">级别</Label>
+                        <Select
+                          value={row.surgeryLevel}
+                          onValueChange={(v) => {
+                            const lv = v as HisSurgeryLevel;
+                            updateSurgeryRow(row.id, { surgeryLevel: lv });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryLevel: lv }));
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SURGERY_LEVELS.map((l) => (
+                              <SelectItem key={l.value} value={l.value}>
+                                {l.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">类型</Label>
+                        <Select
+                          value={row.surgeryType}
+                          onValueChange={(v) => {
+                            const tp = v as HisSurgeryType;
+                            updateSurgeryRow(row.id, { surgeryType: tp });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryType: tp }));
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SURGERY_TYPES.map((t) => (
+                              <SelectItem key={t.value} value={t.value}>
+                                {t.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
                 <Select
@@ -1355,6 +1543,7 @@ export default function SurgeryRequestPage() {
                 <DiagnosisSelect
                   multiple
                   value={selectedDiagnosisIds}
+                  selected={selectedDiagnosisItems}
                   onChange={handleDiagnosisChange}
                   placeholder="搜索诊断名称或ICD编码，可多选或回车新增自定义诊断"
                 />
@@ -1371,13 +1560,13 @@ export default function SurgeryRequestPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+            <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
               onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || !form.surgeryName}
+              disabled={createMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
             >
               {createMutation.isPending ? '创建中...' : '创建申请'}
             </Button>
@@ -1475,59 +1664,103 @@ export default function SurgeryRequestPage() {
               </div>
             </div>
             <div className="border-t border-slate-200 pt-4">
-              <div className="text-sm font-medium text-slate-700 mb-3">手术信息</div>
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">手术名称 *</Label>
-                  <SurgerySelect
-                    value={selectedSurgeryId}
-                    onChange={handleSurgeryChange}
-                    placeholder="搜索手术名称/编码"
-                    enableModal={false}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-sm text-slate-600 mb-1 block">级别</Label>
-                    <Select
-                      value={form.surgeryLevel}
-                      onValueChange={(v) =>
-                        setForm({ ...form, surgeryLevel: v as HisSurgeryLevel })
-                      }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SURGERY_LEVELS.map((l) => (
-                          <SelectItem key={l.value} value={l.value}>
-                            {l.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-sm font-medium text-slate-700">手术信息</div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={addSurgeryRow}
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> 添加手术
+                </Button>
+              </div>
+
+              {/* 手术行列表：一行一手术 */}
+              <div className="space-y-3 mb-3">
+                {surgeryRows.map((row, idx) => (
+                  <div key={row.id} className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-slate-500">手术 {idx + 1}</span>
+                      {surgeryRows.length > 1 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 px-2"
+                          onClick={() => removeSurgeryRow(row.id)}
+                        >
+                          <X className="w-3 h-3 mr-1" /> 移除
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="col-span-2">
+                        <SurgerySelect
+                          value={row.surgeryId}
+                          onChange={(s) => {
+                            const item = s as SurgeryItem;
+                            const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
+                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
+                            if (idx === 0) {
+                              setSelectedSurgeryId(item.id);
+                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                            }
+                          }}
+                          placeholder="搜索手术名称/编码"
+                          enableModal={false}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">级别</Label>
+                        <Select
+                          value={row.surgeryLevel}
+                          onValueChange={(v) => {
+                            const lv = v as HisSurgeryLevel;
+                            updateSurgeryRow(row.id, { surgeryLevel: lv });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryLevel: lv }));
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SURGERY_LEVELS.map((l) => (
+                              <SelectItem key={l.value} value={l.value}>
+                                {l.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">类型</Label>
+                        <Select
+                          value={row.surgeryType}
+                          onValueChange={(v) => {
+                            const tp = v as HisSurgeryType;
+                            updateSurgeryRow(row.id, { surgeryType: tp });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryType: tp }));
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SURGERY_TYPES.map((t) => (
+                              <SelectItem key={t.value} value={t.value}>
+                                {t.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-sm text-slate-600 mb-1 block">类型</Label>
-                    <Select
-                      value={form.surgeryType}
-                      onValueChange={(v) =>
-                        setForm({ ...form, surgeryType: v as HisSurgeryType })
-                      }
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SURGERY_TYPES.map((t) => (
-                          <SelectItem key={t.value} value={t.value}>
-                            {t.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                ))}
               </div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
@@ -1574,8 +1807,9 @@ export default function SurgeryRequestPage() {
                 <DiagnosisSelect
                   multiple
                   value={selectedDiagnosisIds}
+                  selected={selectedDiagnosisItems}
                   onChange={handleDiagnosisChange}
-                  placeholder="搜索诊断/ICD编码，可多选或回车新增自定义诊断"
+                  placeholder="搜索诊断名称或ICD编码，可多选或回车新增自定义诊断"
                 />
               </div>
               <div>
@@ -1596,7 +1830,7 @@ export default function SurgeryRequestPage() {
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
               onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || !form.surgeryName}
+              disabled={editMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
             >
               {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>

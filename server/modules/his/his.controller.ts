@@ -1046,6 +1046,36 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
 class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
+  @MaxLength(100)
+  patientName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  bedNo?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(200)
   surgeryName?: string;
 

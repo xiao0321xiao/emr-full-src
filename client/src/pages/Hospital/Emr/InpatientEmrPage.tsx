@@ -275,7 +275,7 @@ export default function InpatientEmrPage() {
                       className="text-xs text-slate-600 mt-0.5"
                       style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                     >
-                      Nailong First People&apos;s Hospital
+                       THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                     </div>
                   </div>
                 </div>

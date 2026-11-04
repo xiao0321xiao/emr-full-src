@@ -277,10 +277,13 @@ export function SearchableSelect<T extends object>({
     if (!el) return;
     const handleWheel = (e: WheelEvent) => {
       const { scrollTop, scrollHeight, clientHeight } = el;
+      // 没有滚动条时不拦截，让滚轮事件自然穿透到父级
+      if (scrollHeight <= clientHeight + 1) return;
       const goingDown = e.deltaY > 0;
       const goingUp = e.deltaY < 0;
       const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
       const atTop = scrollTop <= 0;
+      // 到达边界时才阻止默认行为，防止滚动连带到页面
       if ((goingDown && atBottom) || (goingUp && atTop)) {
         e.preventDefault();
         e.stopPropagation();
@@ -374,7 +377,7 @@ export function SearchableSelect<T extends object>({
         </Button>
       </PopoverTrigger>
        <PopoverContent
-          className="w-[var(--radix-popover-trigger-width)] p-2 overflow-hidden"
+          className="w-[var(--radix-popover-trigger-width)] p-2 z-[1000]"
           align={align}
           side="bottom"
           sideOffset={4}
@@ -414,7 +417,7 @@ export function SearchableSelect<T extends object>({
 
          <div
             ref={listRef}
-            className="overflow-y-auto max-h-[320px]"
+            className="overflow-y-auto overflow-x-hidden max-h-[320px] -mx-2 px-2"
              style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px - (headerExtra ? 40 : 0)), 320px)' }}
              >
           {filteredItems.length === 0 && !showCreateOption ? (
@@ -471,7 +474,7 @@ export function SearchableSelect<T extends object>({
               )}
               {hasMoreItems && !showCreateOption && (
                 <div className="px-3 py-2 text-center text-xs text-slate-400">
-                  共 {filteredItems.length} 条，仅显示前 {MAX_VISIBLE} 条，继续输入关键词缩小范围
+                  共 {filteredItems.length} 条，仅显示前 {maxVisible} 条，继续输入关键词缩小范围
                 </div>
               )}
             </>

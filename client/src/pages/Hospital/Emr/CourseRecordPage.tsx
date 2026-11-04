@@ -422,8 +422,9 @@ const COURSE_RECORD_STYLES = `
     font-size: 7.5px;
     color: #475569;
     letter-spacing: 1.5px;
-    text-orientation: mixed;
+    text-orientation: upright;
     line-height: 1.2;
+    white-space: nowrap;
   }
   .cr-doc-title {
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
@@ -528,25 +529,30 @@ const COURSE_RECORD_STYLES = `
   .cr-signer-item > div:first-child {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 2px;
+    min-width: 150px;
   }
   .cr-signer-name-left {
     font-family: "SimSun", "宋体", serif;
     font-size: 13px;
     color: #1a202c;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .cr-signer-sig-right {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 90px;
     height: 26px;
+    overflow: hidden;
+    flex-shrink: 0;
   }
   .cr-signer-sig-right img {
-    max-width: 100%;
-    max-height: 26px;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     background: transparent;
   }
@@ -647,7 +653,7 @@ function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string
 // ============== 页面组件 ==============
 
 const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
-const HOSPITAL_EN_DEFAULT = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_EN_DEFAULT = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();
@@ -706,6 +712,10 @@ export default function CourseRecordPage() {
 
   // 打印
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildCourseRecordHtml({
       notes,
       patient,
@@ -729,6 +739,10 @@ export default function CourseRecordPage() {
 
   // 导出图片
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildCourseRecordHtml({
       notes,
       patient,

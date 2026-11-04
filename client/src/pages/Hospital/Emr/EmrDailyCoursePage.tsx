@@ -355,13 +355,15 @@ export default function EmrDailyCoursePage() {
               </div>
               <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               <div class="print-note-sign-block">
-                <div class="print-note-sign-row">
-                  <span class="print-note-sign-name">${note.doctor}</span>
-                  <span class="print-note-sign-img">
-                    <img src="${sigUrl}" alt="医师签名" />
-                  </span>
+                <div class="print-note-sign-inner">
+                  <div class="print-note-sign-row">
+                    <span class="print-note-sign-name">${note.doctor}</span>
+                    <span class="print-note-sign-img">
+                      <img src="${sigUrl}" alt="医师签名" />
+                    </span>
+                  </div>
+                  <div class="print-note-sign-time">${note.signatureTime || note.date}</div>
                 </div>
-                <div class="print-note-sign-time">${note.signatureTime || note.date}</div>
               </div>
             </div>
           `;
@@ -404,18 +406,20 @@ export default function EmrDailyCoursePage() {
     font-weight: bold;
     color: #1a365d;
     letter-spacing: 3px;
-    line-height: 1.1;
+    line-height: 1.2;
     text-orientation: upright;
+    white-space: nowrap;
   }
   .print-hv-en {
     writing-mode: vertical-rl;
     -webkit-writing-mode: vertical-rl;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 7.5px;
+    font-size: 7px;
     color: #475569;
-    letter-spacing: 1.5px;
-    text-orientation: mixed;
+    letter-spacing: 1px;
+    text-orientation: upright;
     line-height: 1.2;
+    white-space: nowrap;
   }
   .print-title-main {
     text-align: center;
@@ -447,13 +451,14 @@ export default function EmrDailyCoursePage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: avoid; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  /* 签名区：姓名在左，签名图在右（并排），日期在下 */
-  .print-note-sign-block { display: flex; flex-direction: column; align-items: flex-end; margin-top: 10px; gap: 2px; }
-  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
-  .print-note-sign-img { display: flex; align-items: center; justify-content: center; height: 26px; }
-  .print-note-sign-img img { max-width: 100%; max-height: 26px; width: auto; height: auto; object-fit: contain; background: transparent; }
-  .print-note-sign-time { font-size: 12px; color: #64748b; text-align: right; }
+  /* 签名区：姓名在左，签名图在右（并排带下划线），日期在下 */
+  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .print-note-sign-inner { display: flex; flex-direction: column; align-items: flex-end; }
+  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 150px; }
+  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 26px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-note-sign-time { font-size: 12px; color: #64748b; text-align: right; margin-top: 2px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -480,6 +485,10 @@ export default function EmrDailyCoursePage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -493,6 +502,10 @@ export default function EmrDailyCoursePage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
@@ -597,12 +610,14 @@ export default function EmrDailyCoursePage() {
                   style={{
                     writingMode: 'vertical-rl',
                     WebkitWritingMode: 'vertical-rl',
+                    textOrientation: 'upright',
                     fontFamily: 'SimHei, 微软雅黑, sans-serif',
                     fontSize: '15px',
                     fontWeight: 'bold',
                     color: '#1a365d',
                     letterSpacing: '3px',
-                    lineHeight: 1.1,
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {hospitalName || HOSPITAL_NAME}
@@ -611,11 +626,13 @@ export default function EmrDailyCoursePage() {
                   style={{
                     writingMode: 'vertical-rl',
                     WebkitWritingMode: 'vertical-rl',
+                    textOrientation: 'upright',
                     fontFamily: 'Georgia, Times New Roman, serif',
-                    fontSize: '8px',
+                    fontSize: '7px',
                     color: '#475569',
                     letterSpacing: '1px',
                     lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {hospitalEnName || HOSPITAL_EN}
@@ -675,21 +692,25 @@ export default function EmrDailyCoursePage() {
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
                         {note.content}
                       </p>
-                      <div className="flex flex-col items-end mt-3 pt-2 border-t border-slate-100 gap-1">
-                        <div className="flex items-center justify-end gap-2">
-                          <span className="text-sm font-medium text-slate-700">
-                            {note.doctor}
+                      <div className="flex justify-end mt-3 pt-2 border-t border-slate-100">
+                        <div className="flex flex-col items-end">
+                          <div className="flex items-center gap-3 border-b border-slate-500 pb-0.5" style={{ minWidth: '180px' }}>
+                            <span className="text-sm font-medium text-slate-700 flex-shrink-0">
+                              {note.doctor}
+                            </span>
+                            <div className="overflow-hidden flex-shrink-0" style={{ width: '120px', height: '30px' }}>
+                              <Image
+                                src={getSignatureByName(note.doctor, 'doctor')}
+                                alt={`${note.doctor}签名`}
+                                className="w-full h-full object-contain opacity-85"
+                                style={{ backgroundColor: 'transparent' }}
+                              />
+                            </div>
+                          </div>
+                          <span className="text-xs text-slate-400 text-right mt-0.5">
+                            {note.signatureTime || note.date}
                           </span>
-                          <Image
-                            src={getSignatureByName(note.doctor, 'doctor')}
-                            alt={`${note.doctor}签名`}
-                            className="object-contain opacity-85"
-                            style={{ height: '30px', width: 'auto', backgroundColor: 'transparent', maxWidth: '120px' }}
-                          />
                         </div>
-                        <span className="text-xs text-slate-400 text-right w-full">
-                          {note.signatureTime || note.date}
-                        </span>
                       </div>
                     </CardContent>
                   </Card>

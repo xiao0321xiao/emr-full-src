@@ -313,7 +313,7 @@ export default function PatientSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[360px] p-2"
+        className="w-[360px] p-2 z-[1000]"
         align="start"
         side="bottom"
         sideOffset={4}
@@ -341,6 +341,12 @@ export default function PatientSelect({
             className="w-full"
           >
             <ToggleGroupItem
+              value="all"
+              className="flex-1 text-xs"
+            >
+              全部
+            </ToggleGroupItem>
+            <ToggleGroupItem
               value="inpatient"
               className="flex-1 gap-1 text-xs"
             >
@@ -354,17 +360,25 @@ export default function PatientSelect({
               <Stethoscope className="w-3.5 h-3.5" />
               门诊
             </ToggleGroupItem>
-            <ToggleGroupItem
-              value="all"
-              className="flex-1 text-xs"
-            >
-              全部
-            </ToggleGroupItem>
           </ToggleGroup>
         </div>
 
         {/* 患者列表 滚动区 */}
-        <div className="max-h-[320px] overflow-y-auto">
+        <div
+          className="max-h-[320px] overflow-y-auto overflow-x-hidden -mx-2 px-2 pt-1"
+          onWheel={(e) => {
+            const el = e.currentTarget;
+            const { scrollTop, scrollHeight, clientHeight } = el;
+            if (scrollHeight <= clientHeight + 1) return;
+            const goingDown = e.deltaY > 0;
+            const goingUp = e.deltaY < 0;
+            const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+            const atTop = scrollTop <= 0;
+            if ((goingDown && atBottom) || (goingUp && atTop)) {
+              e.stopPropagation();
+            }
+          }}
+        >
           {displayPatients.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
               {emptyText}

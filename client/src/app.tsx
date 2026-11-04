@@ -83,8 +83,23 @@ import TreatmentPage from './pages/His/BasicData/TreatmentPage';
 import BedDictPage from './pages/His/BasicData/BedDictPage';
 import TriagePage from './pages/His/Outpatient/TriagePage';
 import WarehousePage from './pages/His/Pharmacy/WarehousePage';
+import WarehouseHomePage from './pages/His/Pharmacy/WarehouseHomePage';
+import DrugInboundPage from './pages/His/Pharmacy/DrugInboundPage';
+import DrugOutboundPage from './pages/His/Pharmacy/DrugOutboundPage';
 import EmergencyTriagePage from './pages/His/Emergency/TriagePage';
 import FinanceDashboardPage from './pages/His/Finance/DashboardPage';
+import FinanceHomePage from './pages/His/Finance/FinanceHomePage';
+import ChargeManagementPage from './pages/His/Cashier/ChargeManagementPage';
+import HisRegistrationPage from './pages/His/Cashier/RegistrationPage';
+import IntegrationHomePage from './pages/His/Integration/IntegrationHomePage';
+import BasicDataHomePage from './pages/His/BasicData/BasicDataHomePage';
+import ExamHomePage from './pages/His/Exam/ExamHomePage';
+import EmergencyHomePage from './pages/His/Emergency/EmergencyHomePage';
+import OutpatientPrescriptionHisPage from './pages/His/Outpatient/OutpatientPrescriptionPage';
+import HisEmrEntryPage from './pages/His/EmrEntryPage';
+import BedManagementPage from './pages/His/Inpatient/BedManagementPage';
+import SurgeryManagementPage from './pages/His/SurgeryManagementPage';
+import HisSecurityPage from './pages/His/Platform/SecurityPage';
 import ApiDocPage from './pages/His/Integration/ApiDocPage';
 import InsuranceSettlePage from './pages/His/Integration/InsuranceSettlePage';
 import OperationLogPage from './pages/His/Integration/OperationLogPage';
@@ -109,6 +124,7 @@ import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
 import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
+import EmrReadmissionPage from './pages/Hospital/Emr/EmrReadmissionPage';
 import EmrInpatientRecordPage from './pages/Hospital/Emr/EmrInpatientRecordPage';
 import EmrFirstCoursePage from './pages/Hospital/Emr/EmrFirstCoursePage';
 import EmrPreopSummaryPage from './pages/Hospital/Emr/EmrPreopSummaryPage';
@@ -610,35 +626,44 @@ const RoutesComponent = () => {
           <Route path="technicians" element={<TechnicianManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
           {/* 平台安全 */}
+          <Route path="platform/security" element={<HisSecurityPage />} />
           <Route path="platform/users" element={<HisUserManagementPage />} />
           <Route path="platform/audit-log" element={<AuditLogPage />} />
           <Route path="platform/system-dict" element={<SystemDictPage />} />
           <Route path="platform/announcement" element={<AnnouncementPage />} />
           {/* 基础数据 */}
+          <Route path="basic-data" element={<BasicDataHomePage />} />
           <Route path="basic/departments" element={<DepartmentPage />} />
           <Route path="basic/drug-dict" element={<DrugDictPage />} />
           <Route path="basic/treatment" element={<TreatmentPage />} />
           <Route path="basic/bed-dict" element={<BedDictPage />} />
-          {/* 门诊分诊 */}
+          {/* 门诊 */}
           <Route path="outpatient/triage" element={<TriagePage />} />
+          <Route path="outpatient/prescription" element={<OutpatientPrescriptionHisPage />} />
+          {/* 挂号收费 */}
+          <Route path="registration" element={<HisRegistrationPage />} />
           {/* 药库管理 */}
-          <Route path="pharmacy/warehouse" element={<WarehousePage />} />
-          {/* 急诊 */}
+          <Route path="pharmacy/warehouse" element={<WarehouseHomePage />} />
+          <Route path="pharmacy/warehouse/inbound" element={<DrugInboundPage />} />
+          <Route path="pharmacy/warehouse/outbound" element={<DrugOutboundPage />} />
+          {/* 医技检查 */}
+          <Route path="exam" element={<ExamHomePage />} />
+          {/* 急诊管理 */}
+          <Route path="emergency" element={<EmergencyHomePage />} />
           <Route path="emergency/triage" element={<EmergencyTriagePage />} />
-          {/* 财务 */}
+          {/* 财务管理 */}
+          <Route path="finance" element={<FinanceHomePage />} />
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
-          {/* 电子病历 */}
-          <Route path="emr/inpatient" element={<UnderConstructionPage title="住院病历" />} />
-          <Route path="emr/discharge-summary" element={<UnderConstructionPage title="出院小结" />} />
-          <Route path="emr/prescription" element={<UnderConstructionPage title="处方管理" />} />
-          <Route path="emr/consent-surgery" element={<UnderConstructionPage title="手术知情同意书" />} />
-          <Route path="emr/consent-anesthesia" element={<UnderConstructionPage title="麻醉知情同意书" />} />
+          {/* 收费管理 */}
+          <Route path="charge-management" element={<ChargeManagementPage />} />
+          {/* 床位管理 */}
+          <Route path="bed-management" element={<BedManagementPage />} />
+          {/* HIS内电子病历入口 */}
+          <Route path="emr-entry" element={<HisEmrEntryPage />} />
           {/* 手术管理 */}
-          <Route path="surgery/schedule" element={<UnderConstructionPage title="手术排班" />} />
-          <Route path="surgery/request" element={<UnderConstructionPage title="手术申请" />} />
-          <Route path="surgery/record" element={<UnderConstructionPage title="手术记录" />} />
-          <Route path="surgery/preop-visit" element={<UnderConstructionPage title="术前访视" />} />
+          <Route path="surgery-management" element={<SurgeryManagementPage />} />
           {/* 接口运维 */}
+          <Route path="integration" element={<IntegrationHomePage />} />
           <Route path="integration/api-doc" element={<ApiDocPage />} />
           <Route path="integration/insurance" element={<InsuranceSettlePage />} />
           <Route path="integration/operation-log" element={<OperationLogPage />} />
@@ -654,6 +679,7 @@ const RoutesComponent = () => {
             <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
+            <Route path="inpatient/readmission" element={<EmrReadmissionPage />} />
             <Route path="inpatient/record" element={<EmrInpatientRecordPage />} />
             <Route path="inpatient/first-course" element={<EmrFirstCoursePage />} />
             <Route path="inpatient/preop-summary" element={<EmrPreopSummaryPage />} />

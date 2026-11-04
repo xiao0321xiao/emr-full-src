@@ -410,6 +410,8 @@ export class HisService implements OnModuleInit {
     void this.seedInpatients();
     // 预置门诊病历初始数据（MDT 多学科会诊示例）
     void this.seedClinicRecords();
+    // 预置诊断证明种子数据
+    void this.seedCertificates();
     // 预置系统日志一条启动记录
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
@@ -6235,7 +6237,7 @@ export class HisService implements OnModuleInit {
     try {
       const SEED_MARKER_KEY = 'seed_inpatients_v1';
 
-      const seedInpatientNos = ['ZY0978545449'];
+      const seedInpatientNos = ['ZY0978545449', 'ZY2206104954'];
       const [{ existingCount }] = await this.db
         .select({ existingCount: count() })
         .from(hisInpatients)
@@ -6280,10 +6282,22 @@ export class HisService implements OnModuleInit {
         ))
         .limit(1);
 
-      const diagnosis = '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐；反社会型人格障碍；恋童症；性受虐症；先天性阴茎发育不全；包皮龟头炎；痔疮；肛裂；近视；散光；性早熟';
+      const diagnosisLi = '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐；反社会型人格障碍；恋童症；性受虐症；先天性阴茎发育不全；包皮龟头炎；痔疮；肛裂；近视；散光；性早熟';
+
+      // 查找006号床（雷琪媛）
+      const [bed006] = await this.db
+        .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
+        .from(hisBeds)
+        .where(and(
+          eq(hisBeds.deptId, psyDept.id),
+          eq(hisBeds.bedNo, '006'),
+        ))
+        .limit(1);
+
+      const diagnosisLei = '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍';
 
       await this.db.transaction(async (tx) => {
-        const [inserted] = await tx.insert(hisInpatients).values({
+        const [insertedLi] = await tx.insert(hisInpatients).values({
           inpatientNo: 'ZY0978545449',
           patientName: '李仁杰',
           gender: '男',
@@ -6296,17 +6310,43 @@ export class HisService implements OnModuleInit {
           bedId: targetBed?.id,
           admissionDate: new Date('2026-11-03T08:30:00+08:00'),
           status: 'admitted',
-          diagnosis,
+          diagnosis: diagnosisLi,
           nursingGrade: '二级护理',
           dietType: '普通饮食',
           depositPaid: '5000',
         }).returning({ id: hisInpatients.id });
 
         // 占用床位
-        if (targetBed?.id && inserted?.id) {
+        if (targetBed?.id && insertedLi?.id) {
           await tx.update(hisBeds)
             .set({ status: 'occupied' })
             .where(eq(hisBeds.id, targetBed.id));
+        }
+
+        // 雷琪媛 - 妇科转精神心理科住院
+        const [insertedLei] = await tx.insert(hisInpatients).values({
+          inpatientNo: 'ZY2206104954',
+          patientName: '雷琪媛',
+          gender: '女',
+          age: '17岁',
+          phone: '13800138002',
+          address: '北京市海淀区中关村大街1号',
+          idCard: '110102200905151234',
+          admittingDeptId: psyDept.id,
+          currentDeptId: psyDept.id,
+          bedId: bed006?.id,
+          admissionDate: new Date('2026-10-25T09:15:00+08:00'),
+          status: 'admitted',
+          diagnosis: diagnosisLei,
+          nursingGrade: '二级护理',
+          dietType: '普通饮食',
+          depositPaid: '3000',
+        }).returning({ id: hisInpatients.id });
+
+        if (bed006?.id && insertedLei?.id) {
+          await tx.update(hisBeds)
+            .set({ status: 'occupied' })
+            .where(eq(hisBeds.id, bed006.id));
         }
       });
 
@@ -6314,9 +6354,77 @@ export class HisService implements OnModuleInit {
         settingKey: SEED_MARKER_KEY,
         settingValue: 'done',
       }).catch(() => undefined);
-      this.logger.log('HIS 住院患者种子数据已初始化：李仁杰 (ZY0978545449)');
+      this.logger.log('HIS 住院患者种子数据已初始化：李仁杰 (ZY0978545449)、雷琪媛 (ZY2206104954)');
     } catch (err) {
       this.logger.warn('HIS 住院患者初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+    }
+  }
+
+  // 预置诊断证明种子数据（确保文书记录搜索有结果）
+  private async seedCertificates(): Promise<void> {
+    try {
+      const SEED_MARKER_KEY = 'seed_certificates_v1';
+
+      const [marker] = await this.db
+        .select({ settingValue: appSettings.settingValue })
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+        .limit(1);
+      if (marker) return;
+
+      const seedRegNos = ['ZM202610240001', 'ZM202610250001'];
+      const [{ existingCount }] = await this.db
+        .select({ existingCount: count() })
+        .from(hospitalCertificates)
+        .where(inArray(hospitalCertificates.registrationNo, seedRegNos));
+
+      if (Number(existingCount) >= seedRegNos.length) {
+        await this.db.insert(appSettings).values({
+          settingKey: SEED_MARKER_KEY,
+          settingValue: 'done',
+        }).catch(() => undefined);
+        return;
+      }
+
+      // 李仁杰 - 诊断证明
+      await this.db.insert(hospitalCertificates).values({
+        registrationNo: 'ZM202610240001',
+        patientName: '李仁杰',
+        patientGender: '男',
+        patientAge: '15岁',
+        contactPhone: '13900139003',
+        preliminaryDiagnosis: '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐',
+        appointmentDepartment: '精神心理科',
+        applyDepartment: '精神心理科',
+        prescribingDoctorName: '乐可',
+        outpatientDate: '2026-10-24',
+        condition: 'normal',
+        createdAt: new Date('2026-10-24T10:30:00+08:00'),
+      }).onConflictDoNothing({ target: hospitalCertificates.registrationNo });
+
+      // 雷琪媛 - 诊断证明
+      await this.db.insert(hospitalCertificates).values({
+        registrationNo: 'ZM202610250001',
+        patientName: '雷琪媛',
+        patientGender: '女',
+        patientAge: '17岁',
+        contactPhone: '13800138002',
+        preliminaryDiagnosis: '多囊卵巢综合征待排查；寻常痤疮（中度）；月经失调',
+        appointmentDepartment: '妇科',
+        applyDepartment: '妇科',
+        prescribingDoctorName: '乐怡',
+        outpatientDate: '2026-10-25',
+        condition: 'normal',
+        createdAt: new Date('2026-10-25T14:20:00+08:00'),
+      }).onConflictDoNothing({ target: hospitalCertificates.registrationNo });
+
+      await this.db.insert(appSettings).values({
+        settingKey: SEED_MARKER_KEY,
+        settingValue: 'done',
+      }).catch(() => undefined);
+      this.logger.log('HIS 诊断证明种子数据已初始化：2 条');
+    } catch (err) {
+      this.logger.warn('HIS 诊断证明初始化失败，跳过: ' + (err as Error).message);
     }
   }
 
@@ -6893,6 +7001,12 @@ export class HisService implements OnModuleInit {
     }
 
     const patch: Record<string, unknown> = {};
+    if (dto.patientName !== undefined) patch.patientName = dto.patientName;
+    if (dto.patientGender !== undefined) patch.patientGender = dto.patientGender;
+    if (dto.patientAge !== undefined) patch.patientAge = dto.patientAge;
+    if (dto.department !== undefined) patch.department = dto.department;
+    if (dto.ward !== undefined) patch.ward = dto.ward;
+    if (dto.bedNo !== undefined) patch.bedNo = dto.bedNo;
     if (dto.surgeryName !== undefined) patch.surgeryName = dto.surgeryName;
     if (dto.surgeryLevel !== undefined) patch.surgeryLevel = dto.surgeryLevel;
     if (dto.surgeryType !== undefined) patch.surgeryType = dto.surgeryType;

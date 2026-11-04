@@ -44,7 +44,7 @@ interface DiscussionRecord {
 const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrDiscussionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -198,9 +198,11 @@ export default function EmrDiscussionPage() {
                 <pre class="print-pre">${record.conclusion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               </div>
               <div class="print-note-sign">
-                <span style="font-size:13px;color:#64748b;margin-right:12px;">${record.signatureTime || record.date}</span>
-                <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
-                <img src="${sigUrl}" alt="签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />
+                <span style="font-size:12px;color:#64748b;margin-right:12px;">${record.signatureTime || record.date}</span>
+                <div class="print-note-sign-row">
+                  <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+                  <span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>
+                </div>
               </div>
             </div>
           `;
@@ -224,7 +226,10 @@ export default function EmrDiscussionPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 14px; }
-  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
+  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; gap: 8px; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 200px; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -250,6 +255,10 @@ export default function EmrDiscussionPage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -263,6 +272,10 @@ export default function EmrDiscussionPage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
@@ -518,15 +531,19 @@ export default function EmrDiscussionPage() {
                 </p>
               </div>
             </div>
-            <div className="flex justify-end items-center gap-3 mt-4 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-end gap-3 mt-4 pt-3 border-t border-slate-100">
               <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
-              <span className="text-sm font-medium text-slate-700">主持人：{record.chairman}</span>
-              <Image
-                src={getSignatureByName(record.chairman, 'doctor')}
-                alt="签名"
-                style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}
-                className="object-contain opacity-85"
-              />
+              <div className="flex items-center gap-3 border-b border-slate-500 pb-0.5" style={{ minWidth: '200px' }}>
+                <span className="text-sm font-medium text-slate-700 flex-shrink-0">主持人：{record.chairman}</span>
+                <div className="overflow-hidden flex-shrink-0" style={{ width: '80px', height: '28px' }}>
+                  <Image
+                    src={getSignatureByName(record.chairman, 'doctor')}
+                    alt="签名"
+                    className="w-full h-full object-contain opacity-85"
+                    style={{ backgroundColor: 'transparent' }}
+                  />
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>

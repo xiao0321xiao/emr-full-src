@@ -40,7 +40,7 @@ interface ShiftRecord {
 const INITIAL_RECORDS: ShiftRecord[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrShiftPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -233,7 +233,7 @@ export default function EmrShiftPage() {
       <div class="print-signature-row">
         <div class="print-signature-label">交班医师签名：</div>
         <div class="print-signature-img">
-          ${outgoingSigningDoctor ? `<img src="${outgoingSigUrl}" alt="交班医师签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;" />` : ''}
+          ${outgoingSigningDoctor ? `<img src="${outgoingSigUrl}" alt="交班医师签名" style="width:100%;height:100%;object-fit:contain;background:transparent;" />` : ''}
         </div>
       </div>
     </div>
@@ -241,7 +241,7 @@ export default function EmrShiftPage() {
       <div class="print-signature-row">
         <div class="print-signature-label">接班医师签名：</div>
         <div class="print-signature-img">
-          ${incomingSigningDoctor ? `<img src="${incomingSigUrl}" alt="接班医师签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;" />` : ''}
+          ${incomingSigningDoctor ? `<img src="${incomingSigUrl}" alt="接班医师签名" style="width:100%;height:100%;object-fit:contain;background:transparent;" />` : ''}
         </div>
       </div>
     </div>
@@ -257,6 +257,10 @@ export default function EmrShiftPage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -270,6 +274,10 @@ export default function EmrShiftPage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';

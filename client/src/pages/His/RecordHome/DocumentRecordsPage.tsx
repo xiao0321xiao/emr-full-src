@@ -1,14 +1,16 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   Search,
   FileText,
   Eye,
   CalendarDays,
   X,
+  User,
+  BedDouble,
+  Stethoscope,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -16,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import { Input } from '@client/src/components/ui/input';
 import {
   Popover,
   PopoverContent,
@@ -23,6 +26,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { Calendar } from '@client/src/components/ui/calendar';
 import { Badge } from '@client/src/components/ui/badge';
+import { cn } from '@client/src/lib/utils';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   listDocumentRecords,
@@ -35,6 +39,9 @@ import {
   DOCUMENT_RECORD_TYPE_LABELS,
 } from '@shared/api.interface';
 import ListLoader from '@client/src/components/ListLoader';
+import type { Patient } from '@client/src/data/patients';
+import { SAMPLE_PATIENTS } from '@client/src/data/patients';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 
 const formatDate = (d: Date | undefined): string => {
   if (!d) return '';
@@ -65,7 +72,10 @@ export default function DocumentRecordsPage() {
   const [total, setTotal] = useState(0);
 
   const [docType, setDocType] = useState<string>('');
-  const [patientName, setPatientName] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [searchType, setSearchType] = useState<'name' | 'inpatient' | 'outpatient'>('name');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [showPatientList, setShowPatientList] = useState(false);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [startDateOpen, setStartDateOpen] = useState(false);
@@ -78,7 +88,7 @@ export default function DocumentRecordsPage() {
         page,
         pageSize,
         type: docType ? (docType as DocumentRecordType) : undefined,
-        patientName: patientName.trim() || undefined,
+        patientName: selectedPatient?.name || undefined,
         startDate: startDate ? formatDate(startDate) : undefined,
         endDate: endDate ? formatDate(endDate) : undefined,
       });
@@ -91,7 +101,7 @@ export default function DocumentRecordsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, docType, patientName, startDate, endDate]);
+  }, [page, pageSize, docType, selectedPatient, startDate, endDate]);
 
   useEffect(() => {
     void loadData();
@@ -99,12 +109,28 @@ export default function DocumentRecordsPage() {
 
   const handleSearch = () => {
     setPage(1);
+    // 按搜索类型匹配示例患者（兜底），找到则自动选中
+    const kw = searchKeyword.trim();
+    if (kw) {
+      const matched = SAMPLE_PATIENTS.find((p) => {
+        if (searchType === 'name') return p.name.includes(kw);
+        if (searchType === 'inpatient')
+          return p.inpatientNo?.toLowerCase().includes(kw.toLowerCase());
+        if (searchType === 'outpatient')
+          return p.outpatientNo?.toLowerCase().includes(kw.toLowerCase());
+        return false;
+      });
+      if (matched) setSelectedPatient(matched);
+    }
     void loadData();
   };
 
   const handleReset = () => {
     setDocType('');
-    setPatientName('');
+    setSelectedPatient(null);
+    setSearchKeyword('');
+    setSearchType('name');
+    setShowPatientList(false);
     setStartDate(undefined);
     setEndDate(undefined);
     setPage(1);
@@ -151,18 +177,119 @@ export default function DocumentRecordsPage() {
               </Select>
             </div>
 
-            <div className="flex-1 min-w-[200px]">
-              <label className="text-sm text-slate-600 mb-1 block">患者姓名</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  className="pl-9"
-                  placeholder="输入姓名搜索"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                />
+            <div className="flex-[2] min-w-[320px]">
+              <label className="text-sm text-slate-600 mb-1 block">患者检索</label>
+              <div className="flex gap-2">
+                <div className="w-24 flex-shrink-0">
+                  <Select
+                    value={searchType}
+                    onValueChange={(v) =>
+                      setSearchType(v as 'name' | 'inpatient' | 'outpatient')
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="name">患者姓名</SelectItem>
+                      <SelectItem value="inpatient">住院号</SelectItem>
+                      <SelectItem value="outpatient">门诊号</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input
+                      value={searchKeyword}
+                      onChange={(e) => setSearchKeyword(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSearch();
+                      }}
+                      placeholder={
+                        searchType === 'name'
+                          ? '请输入患者姓名，如 李仁杰'
+                          : searchType === 'inpatient'
+                          ? '请输入住院号，如 ZY0978545449'
+                          : '请输入门诊号，如 MZ202610242199'
+                      }
+                      className="pl-9 pr-20 h-10"
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 h-8"
+                      onClick={() => setShowPatientList(!showPatientList)}
+                    >
+                      <User className="w-4 h-4 mr-1" />
+                      选患者
+                    </Button>
+                  </div>
+                </div>
               </div>
+              {/* 示例患者快捷选择 */}
+              {showPatientList && (
+                <div className="mt-2 border border-slate-200 rounded-lg bg-slate-50 p-2 max-h-[200px] overflow-y-auto">
+                  <div className="text-xs text-slate-500 px-2 pb-1">
+                    示例患者（点击选择）
+                  </div>
+                  {SAMPLE_PATIENTS.map((p) => {
+                    const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
+                    return (
+                      <div
+                        key={p.id}
+                        className={cn(
+                          'px-2 py-2 rounded cursor-pointer hover:bg-white transition-colors flex items-center gap-2',
+                          selectedPatient?.id === p.id && 'bg-blue-50',
+                        )}
+                        onClick={() => {
+                          setSelectedPatient(p);
+                          setSearchKeyword(p.name);
+                          setSearchType('name');
+                          setShowPatientList(false);
+                        }}
+                      >
+                        <div
+                          className={cn(
+                            'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
+                            isIp ? 'bg-blue-100' : 'bg-emerald-100',
+                          )}
+                        >
+                          {isIp ? (
+                            <BedDouble className={cn('w-4 h-4 text-blue-600')} />
+                          ) : (
+                            <Stethoscope className={cn('w-4 h-4 text-emerald-600')} />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium flex items-center gap-1.5">
+                            {p.name}
+                            <Badge
+                              className={`border-0 h-5 px-1.5 text-[10px] font-semibold shrink-0 ${
+                                isIp
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-emerald-600 text-white'
+                              }`}
+                            >
+                              {isIp ? '住院' : '门诊'}
+                            </Badge>
+                            <span className="text-xs text-slate-500 font-normal">
+                              （{p.gender}，{p.age}岁）
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-2">
+                            <span className="font-mono">
+                              {getPatientNoLabel(p.inpatientNo || p.patientNo)}：
+                              {p.inpatientNo || p.patientNo}
+                            </span>
+                            {p.department && <span>· {p.department}</span>}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="w-full md:w-44">
@@ -178,27 +305,11 @@ export default function DocumentRecordsPage() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
-                  <div className="p-2 flex items-center justify-between border-b">
-                    <span className="text-sm font-medium text-slate-700">选择开始日期</span>
-                    {startDate && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setStartDate(undefined);
-                          setStartDateOpen(false);
-                        }}
-                      >
-                        <X className="w-3 h-3 mr-1" />
-                        清除
-                      </Button>
-                    )}
-                  </div>
                   <Calendar
                     mode="single"
                     selected={startDate}
                     onSelect={(d) => {
-                      setStartDate(d ?? undefined);
+                      setStartDate(d);
                       setStartDateOpen(false);
                     }}
                     initialFocus
@@ -220,27 +331,11 @@ export default function DocumentRecordsPage() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
-                  <div className="p-2 flex items-center justify-between border-b">
-                    <span className="text-sm font-medium text-slate-700">选择结束日期</span>
-                    {endDate && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setEndDate(undefined);
-                          setEndDateOpen(false);
-                        }}
-                      >
-                        <X className="w-3 h-3 mr-1" />
-                        清除
-                      </Button>
-                    )}
-                  </div>
                   <Calendar
                     mode="single"
                     selected={endDate}
                     onSelect={(d) => {
-                      setEndDate(d ?? undefined);
+                      setEndDate(d);
                       setEndDateOpen(false);
                     }}
                     initialFocus
@@ -249,61 +344,97 @@ export default function DocumentRecordsPage() {
               </Popover>
             </div>
 
-            <Button onClick={handleSearch}>
-              <Search className="w-4 h-4 mr-2" />
-              查询
-            </Button>
-            <Button variant="outline" onClick={handleReset}>
-              重置
-            </Button>
+            <div className="flex gap-2 ml-auto">
+              <Button variant="outline" onClick={handleReset}>
+                <X className="w-4 h-4 mr-1" />
+                重置
+              </Button>
+              <Button onClick={handleSearch}>
+                <Search className="w-4 h-4 mr-1" />
+                查询
+              </Button>
+            </div>
           </div>
+
+          {/* 已选患者信息 */}
+          {selectedPatient && (
+            <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                  <User className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                  <div className="font-medium text-slate-800">
+                    {selectedPatient.name}
+                    <Badge className="ml-2 bg-blue-600 text-white border-0 text-[10px]">
+                      {selectedPatient.patientType}
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-slate-500 flex gap-3">
+                    <span>
+                      {selectedPatient.gender} · {selectedPatient.age}岁
+                    </span>
+                    <span>
+                      {getPatientNoLabel(
+                        selectedPatient.inpatientNo || selectedPatient.patientNo,
+                      )}
+                      ：{selectedPatient.inpatientNo || selectedPatient.patientNo}
+                    </span>
+                    {selectedPatient.department && (
+                      <span>{selectedPatient.department}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedPatient(null)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 列表 */}
+      {/* 文书记录列表 */}
       <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              文书列表
-            </CardTitle>
-            <Badge className="bg-blue-50 text-blue-600">共 {total} 条</Badge>
-          </div>
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600" />
+            文书记录列表
+          </CardTitle>
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent className="p-0">
           {loading ? (
             <ListLoader />
           ) : items.length === 0 ? (
-            <div className="text-center py-12 text-slate-400">
+            <div className="py-16 text-center text-slate-400">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>暂无文书记录</p>
-              <p className="text-xs mt-1">调整筛选条件或稍后再试</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="text-left py-3 px-3 font-medium">文书编号</th>
-                    <th className="text-left py-3 px-3 font-medium">文书类型</th>
-                    <th className="text-left py-3 px-3 font-medium">患者姓名</th>
-                    <th className="text-left py-3 px-3 font-medium">科室</th>
-                    <th className="text-left py-3 px-3 font-medium">开具医生</th>
-                    <th className="text-left py-3 px-3 font-medium">诊断/摘要</th>
-                    <th className="text-left py-3 px-3 font-medium">开具时间</th>
-                    <th className="text-right py-3 px-3 font-medium">操作</th>
+                  <tr className="border-b border-slate-100 bg-slate-50 text-slate-500">
+                    <th className="py-3 px-3 text-left font-medium">类型</th>
+                    <th className="py-3 px-3 text-left font-medium">登记号</th>
+                    <th className="py-3 px-3 text-left font-medium">患者</th>
+                    <th className="py-3 px-3 text-left font-medium">科室</th>
+                    <th className="py-3 px-3 text-left font-medium">医师</th>
+                    <th className="py-3 px-3 text-left font-medium">诊断</th>
+                    <th className="py-3 px-3 text-left font-medium">开具时间</th>
+                    <th className="py-3 px-3 text-right font-medium">操作</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
                     <tr
                       key={item.id}
-                      className="border-b border-slate-100 bg-white hover:bg-slate-50 transition-colors"
+                      className="border-b border-slate-50 hover:bg-slate-50"
                     >
-                      <td className="py-3 px-3 font-mono text-blue-600">
-                        {item.registrationNo || '-'}
-                      </td>
                       <td className="py-3 px-3">
                         <Badge
                           variant="outline"
@@ -311,6 +442,9 @@ export default function DocumentRecordsPage() {
                         >
                           {item.typeName}
                         </Badge>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-blue-600">
+                        {item.registrationNo || '-'}
                       </td>
                       <td className="py-3 px-3 font-medium text-slate-800">
                         {item.patientName}
@@ -354,7 +488,7 @@ export default function DocumentRecordsPage() {
           )}
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100 px-4 pb-4">
               <p className="text-sm text-slate-500">
                 第 {page} / {totalPages} 页，共 {total} 条
               </p>

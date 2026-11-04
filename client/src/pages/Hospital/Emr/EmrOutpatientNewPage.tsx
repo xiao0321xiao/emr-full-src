@@ -137,7 +137,7 @@ export default function EmrOutpatientNewPage() {
   // ========== 打印病历：独立打印窗口 ==========
   const handlePrint = () => {
     if (!selectedPatient) {
-      toast.error('请先选择患者');
+      toast.info('请先选择患者');
       return;
     }
     const printWin = window.open('', '_blank', 'width=900,height=1200');
@@ -158,7 +158,7 @@ export default function EmrOutpatientNewPage() {
   // ========== 导出图片 ==========
   const handleExportImage = async () => {
     if (!selectedPatient) {
-      toast.error('请先选择患者');
+      toast.info('请先选择患者');
       return;
     }
     setExporting(true);

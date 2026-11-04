@@ -117,7 +117,7 @@ export async function getDocHistory(
     logger.warn('云端获取文书列表失败，降级到本地存储', error);
     // 降级：从 localStorage 读取并过滤
     return getAllLocalRecords().filter(
-      (r) => r.docId === docId && (!patientId || r.patientId === patientId)
+      (r) => r.docId === String(docId) && (!patientId || r.patientId === patientId)
     );
   }
 }
@@ -232,7 +232,7 @@ export function createNewRecord(docId: number, docName: string): DocRecord {
   const now = new Date().toISOString();
   return {
     id,
-    docId,
+    docId: String(docId),
     docName,
     patientId: '',
     patientName: '',

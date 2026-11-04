@@ -158,7 +158,11 @@ export default function NisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 p-3">
+        <div className="border-t border-slate-700 p-3 space-y-2">
+          <NavLink to="/his/dashboard" className="flex items-center text-sm text-slate-300 hover:text-white">
+            <LayoutDashboard size={16} className="mr-2" />
+            返回 HIS 系统
+          </NavLink>
           <NavLink to="/hospital" className="flex items-center text-sm text-slate-300 hover:text-white">
             <HomeIcon size={16} className="mr-2" />
             返回医院导航
@@ -243,7 +247,11 @@ export default function NisLayout() {
               </div>
             ))}
           </nav>
-          <div className="border-t border-slate-700 p-3">
+          <div className="border-t border-slate-700 p-3 space-y-2">
+            <NavLink to="/his/dashboard" onClick={() => setSidebarOpen(false)} className="flex items-center text-sm text-slate-300 hover:text-white">
+              <LayoutDashboard size={16} className="mr-2" />
+              返回 HIS 系统
+            </NavLink>
             <NavLink to="/hospital" onClick={() => setSidebarOpen(false)} className="flex items-center text-sm text-slate-300 hover:text-white">
               <HomeIcon size={16} className="mr-2" />
               返回医院导航

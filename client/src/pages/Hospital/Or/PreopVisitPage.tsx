@@ -35,8 +35,12 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Calendar } from '@client/src/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/ui/popover';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { format } from 'date-fns';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -99,7 +103,9 @@ interface PreopVisit {
   height?: string;
   weight?: string;
   heartFunction?: string;
+  lungFunction?: string;
   airway?: string;
+  bloodType?: string;
   allergy?: string;
   pastHistory?: string;
   medication?: string;
@@ -109,6 +115,7 @@ interface PreopVisit {
   bowelPrep?: string;
   surgeryConsent?: string;
   anesthesiaConsent?: string;
+  transfusionConsent?: string;
   bmi?: string;
 }
 
@@ -150,6 +157,9 @@ interface FormData {
   bowelPrep: string;
   surgeryConsent: string;
   anesthesiaConsent: string;
+  transfusionConsent: string;
+  lungFunction: string;
+  bloodType: string;
   bmi: string;
 }
 
@@ -189,6 +199,9 @@ const emptyForm: FormData = {
   bowelPrep: '',
   surgeryConsent: '',
   anesthesiaConsent: '',
+  transfusionConsent: '',
+  lungFunction: '',
+  bloodType: '',
   bmi: '',
 };
 
@@ -411,7 +424,9 @@ export default function PreopVisitPage() {
       height: v.height || '',
       weight: v.weight || '',
       heartFunction: v.heartFunction || '',
+      lungFunction: v.lungFunction || '',
       airway: v.airway || '',
+      bloodType: v.bloodType || '',
       allergy: v.allergy || '',
       pastHistory: v.pastHistory || '',
       medication: v.medication || '',
@@ -421,6 +436,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      transfusionConsent: v.transfusionConsent || '',
       bmi: v.bmi || '',
     });
     setShowViewDialog(true);
@@ -455,7 +471,9 @@ export default function PreopVisitPage() {
       height: v.height || '',
       weight: v.weight || '',
       heartFunction: v.heartFunction || '',
+      lungFunction: v.lungFunction || '',
       airway: v.airway || '',
+      bloodType: v.bloodType || '',
       allergy: v.allergy || '',
       pastHistory: v.pastHistory || '',
       medication: v.medication || '',
@@ -465,6 +483,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      transfusionConsent: v.transfusionConsent || '',
       bmi: v.bmi || '',
     });
     setSelectedPatientId('');
@@ -523,6 +542,9 @@ export default function PreopVisitPage() {
       bowelPrep: formData.bowelPrep,
       surgeryConsent: formData.surgeryConsent,
       anesthesiaConsent: formData.anesthesiaConsent,
+      transfusionConsent: formData.transfusionConsent,
+      lungFunction: formData.lungFunction,
+      bloodType: formData.bloodType,
       bmi: formData.bmi,
     };
     setVisits((prev) => [...prev, newVisit]);
@@ -573,6 +595,9 @@ export default function PreopVisitPage() {
           bowelPrep: formData.bowelPrep,
           surgeryConsent: formData.surgeryConsent,
           anesthesiaConsent: formData.anesthesiaConsent,
+          transfusionConsent: formData.transfusionConsent,
+          lungFunction: formData.lungFunction,
+          bloodType: formData.bloodType,
           bmi: formData.bmi,
             }
           : item,
@@ -621,6 +646,9 @@ export default function PreopVisitPage() {
     bowelPrep: f.bowelPrep,
   surgeryConsent: f.surgeryConsent,
   anesthesiaConsent: f.anesthesiaConsent,
+  transfusionConsent: f.transfusionConsent,
+  lungFunction: f.lungFunction,
+  bloodType: f.bloodType,
   bmi: f.bmi,
 });
 
@@ -635,7 +663,7 @@ export default function PreopVisitPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const HOSPITAL_EN = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
@@ -683,11 +711,18 @@ export default function PreopVisitPage() {
     font-size: 12px;
     color: #000;
   }
-  /* 表头 */
-  .header-wrap { text-align: center; margin-bottom: 4px; }
-  .header-inner { display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .header-emblem { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-  .header-text { text-align: center; }
+  .header-wrap { position: relative; margin-bottom: 4px; }
+  .header-emblem {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .header-text { text-align: center; padding: 0 60px; }
   .hospital-cn {
     font-family: "SimSun", "宋体", serif;
     font-size: 24px;
@@ -755,10 +790,12 @@ export default function PreopVisitPage() {
   .signature-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
   .signature-label { white-space: nowrap; }
   .signature-line-box {
-    width: 140px;
+    width: 160px;
     height: 40px;
     border-bottom: 1px solid #000;
     position: relative;
+    display: inline-block;
+    vertical-align: bottom;
   }
   .signature-img {
     position: absolute;
@@ -785,15 +822,13 @@ export default function PreopVisitPage() {
   .multi-line { white-space: pre-wrap; line-height: 1.7; }
 </style></head><body>
   <div class="page">
-    <!-- 表头：院徽 + 医院名 + 英文名 -->
+    <!-- 表头：院徽（左） + 医院名（中） + 英文名（院名下方） -->
     <div class="header-wrap">
-      <div class="header-inner">
-        <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
-        <div class="header-text">
-          <div class="hospital-cn" id="hospitalCn">${escapeHtml(hName)}</div>
-          <div class="hospital-en-wrap">
-            <span class="hospital-en" id="hospitalEn">${escapeHtml(hEn)}</span>
-          </div>
+      <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
+      <div class="header-text">
+        <div class="hospital-cn" id="hospitalCn">${escapeHtml(hName)}</div>
+        <div class="hospital-en-wrap">
+          <span class="hospital-en" id="hospitalEn">${escapeHtml(hEn)}</span>
         </div>
       </div>
     </div>
@@ -863,8 +898,8 @@ export default function PreopVisitPage() {
         <tr>
           <td class="label-col">SpO₂（%）</td>
           <td class="value-col">${escapeHtml(data.spo2 || '—')}</td>
-          <td class="label-col">身高（cm）</td>
-          <td class="value-col">${escapeHtml(data.height || '—')}</td>
+          <td class="label-col">血型</td>
+          <td class="value-col">${escapeHtml(data.bloodType || '—')}</td>
         </tr>
         <tr>
           <td class="label-col">体重（kg）</td>
@@ -875,8 +910,14 @@ export default function PreopVisitPage() {
         <tr>
           <td class="label-col">心功能</td>
           <td class="value-col">${escapeHtml(data.heartFunction || '—')}</td>
+          <td class="label-col">肺功能</td>
+          <td class="value-col">${escapeHtml(data.lungFunction || '—')}</td>
+        </tr>
+        <tr>
           <td class="label-col">气道评估</td>
           <td class="value-col">${escapeHtml(data.airway || '—')}</td>
+          <td class="label-col">&nbsp;</td>
+          <td class="value-col">&nbsp;</td>
         </tr>
         <tr>
           <td class="label-col">过敏史</td>
@@ -941,6 +982,12 @@ export default function PreopVisitPage() {
           <td class="value-col">${escapeHtml(data.surgeryConsent || '—')}</td>
           <td class="label-col">麻醉同意书</td>
           <td class="value-col">${escapeHtml(data.anesthesiaConsent || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">输血同意书</td>
+          <td class="value-col">${escapeHtml(data.transfusionConsent || '—')}</td>
+          <td class="label-col">&nbsp;</td>
+          <td class="value-col">&nbsp;</td>
         </tr>
       </tbody>
     </table>
@@ -1084,7 +1131,9 @@ export default function PreopVisitPage() {
       height: v.height || '',
       weight: v.weight || '',
       heartFunction: v.heartFunction || '',
+      lungFunction: v.lungFunction || '',
       airway: v.airway || '',
+      bloodType: v.bloodType || '',
       allergy: v.allergy || '',
       pastHistory: v.pastHistory || '',
       medication: v.medication || '',
@@ -1094,6 +1143,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      transfusionConsent: v.transfusionConsent || '',
       bmi: v.bmi || '',
     });
     setViewMode(true);
@@ -1314,12 +1364,32 @@ export default function PreopVisitPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">访视日期</Label>
-          <Input
-            type="date"
-            className="h-9 text-sm"
-            value={formData.date}
-            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className="h-9 w-full text-sm font-normal justify-start text-left"
+              >
+                <Calendar className="w-3.5 h-3.5 mr-2 text-slate-400" />
+                {formData.date || '请选择日期'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={formData.date ? new Date(formData.date) : undefined}
+                onSelect={(date) => {
+                  if (date) {
+                    setFormData({
+                      ...formData,
+                      date: format(date, 'yyyy-MM-dd'),
+                    });
+                  }
+                }}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">访视医师</Label>
@@ -1366,6 +1436,20 @@ export default function PreopVisitPage() {
           <div className="space-y-1">
             <Label className="text-xs">SpO₂ (%)</Label>
             <Input className="h-9 text-sm" value={formData.spo2} onChange={(e) => setFormData({ ...formData, spo2: e.target.value })} placeholder="如：98" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">血型</Label>
+            <Select value={formData.bloodType} onValueChange={(v) => setFormData({ ...formData, bloodType: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="A型">A型</SelectItem>
+                <SelectItem value="B型">B型</SelectItem>
+                <SelectItem value="AB型">AB型</SelectItem>
+                <SelectItem value="O型">O型</SelectItem>
+                <SelectItem value="Rh阴性">Rh阴性</SelectItem>
+                <SelectItem value="不详">不详</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1">
             <Label className="text-xs">身高 (cm)</Label>
@@ -1420,6 +1504,18 @@ export default function PreopVisitPage() {
             </Select>
           </div>
           <div className="space-y-1">
+            <Label className="text-xs">肺功能</Label>
+            <Select value={formData.lungFunction} onValueChange={(v) => setFormData({ ...formData, lungFunction: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="正常">正常</SelectItem>
+                <SelectItem value="轻度受损">轻度受损</SelectItem>
+                <SelectItem value="中度受损">中度受损</SelectItem>
+                <SelectItem value="重度受损">重度受损</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
             <Label className="text-xs">气道评估</Label>
             <Input className="h-9 text-sm" value={formData.airway} onChange={(e) => setFormData({ ...formData, airway: e.target.value })} placeholder="如：Mallampati I级" />
           </div>
@@ -1450,22 +1546,94 @@ export default function PreopVisitPage() {
       {/* 术前准备情况 */}
       <div className="space-y-2 pt-2 border-t border-slate-200">
         <div className="text-sm font-semibold text-slate-700">术前准备情况</div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label className="text-xs">禁食禁饮</Label>
-            <Input className="h-9 text-sm" value={formData.fasting} onChange={(e) => setFormData({ ...formData, fasting: e.target.value })} placeholder="如：禁食8小时，禁饮4小时" />
+        <div className="space-y-2">
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="prep-fasting"
+              checked={!!formData.fasting}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  fasting: checked ? '禁食8小时，禁饮4小时' : '',
+                });
+              }}
+            />
+            <div className="flex-1 space-y-1">
+              <Label htmlFor="prep-fasting" className="text-xs font-medium cursor-pointer">禁食禁饮</Label>
+              <Input
+                className="h-8 text-xs"
+                value={formData.fasting}
+                onChange={(e) => setFormData({ ...formData, fasting: e.target.value })}
+                placeholder="禁食禁饮详情"
+                disabled={!formData.fasting}
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">术前用药</Label>
-            <Input className="h-9 text-sm" value={formData.premedication} onChange={(e) => setFormData({ ...formData, premedication: e.target.value })} placeholder="如：苯巴比妥钠 0.1g im" />
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="prep-skin"
+              checked={!!formData.skinPrep}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  skinPrep: checked ? '已备皮' : '',
+                });
+              }}
+            />
+            <div className="flex-1 space-y-1">
+              <Label htmlFor="prep-skin" className="text-xs font-medium cursor-pointer">皮肤准备（备皮）</Label>
+              <Input
+                className="h-8 text-xs"
+                value={formData.skinPrep}
+                onChange={(e) => setFormData({ ...formData, skinPrep: e.target.value })}
+                placeholder="皮肤准备详情"
+                disabled={!formData.skinPrep}
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">皮肤准备</Label>
-            <Input className="h-9 text-sm" value={formData.skinPrep} onChange={(e) => setFormData({ ...formData, skinPrep: e.target.value })} placeholder="如：已备皮" />
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="prep-allergy"
+              checked={!!formData.allergy}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  allergy: checked ? '不详' : '',
+                });
+              }}
+            />
+            <div className="flex-1 space-y-1">
+              <Label htmlFor="prep-allergy" className="text-xs font-medium cursor-pointer">药物过敏史</Label>
+              <Input
+                className="h-8 text-xs"
+                value={formData.allergy}
+                onChange={(e) => setFormData({ ...formData, allergy: e.target.value })}
+                placeholder="过敏药物名称，无则填无"
+                disabled={!formData.allergy}
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">肠道准备</Label>
-            <Input className="h-9 text-sm" value={formData.bowelPrep} onChange={(e) => setFormData({ ...formData, bowelPrep: e.target.value })} placeholder="如：清洁灌肠" />
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="prep-premed"
+              checked={!!formData.premedication}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  premedication: checked ? '苯巴比妥钠 0.1g im' : '',
+                });
+              }}
+            />
+            <div className="flex-1 space-y-1">
+              <Label htmlFor="prep-premed" className="text-xs font-medium cursor-pointer">术前用药</Label>
+              <Input
+                className="h-8 text-xs"
+                value={formData.premedication}
+                onChange={(e) => setFormData({ ...formData, premedication: e.target.value })}
+                placeholder="术前用药详情"
+                disabled={!formData.premedication}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -1473,26 +1641,51 @@ export default function PreopVisitPage() {
       {/* 知情同意确认 */}
       <div className="space-y-2 pt-2 border-t border-slate-200">
         <div className="text-sm font-semibold text-slate-700">知情同意确认</div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label className="text-xs">手术同意书</Label>
-            <Select value={formData.surgeryConsent} onValueChange={(v) => setFormData({ ...formData, surgeryConsent: v })}>
-              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="未签署">未签署</SelectItem>
-                <SelectItem value="已签署">已签署</SelectItem>
-              </SelectContent>
-            </Select>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="consent-surgery"
+              checked={formData.surgeryConsent === '已签署'}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  surgeryConsent: checked ? '已签署' : '未签署',
+                });
+              }}
+            />
+            <Label htmlFor="consent-surgery" className="text-xs cursor-pointer">
+              手术同意书已签署，患者及家属已了解手术风险
+            </Label>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">麻醉同意书</Label>
-            <Select value={formData.anesthesiaConsent} onValueChange={(v) => setFormData({ ...formData, anesthesiaConsent: v })}>
-              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="未签署">未签署</SelectItem>
-                <SelectItem value="已签署">已签署</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="consent-anesthesia"
+              checked={formData.anesthesiaConsent === '已签署'}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  anesthesiaConsent: checked ? '已签署' : '未签署',
+                });
+              }}
+            />
+            <Label htmlFor="consent-anesthesia" className="text-xs cursor-pointer">
+              麻醉同意书已签署，患者及家属已了解麻醉风险
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="consent-transfusion"
+              checked={formData.transfusionConsent === '已签署'}
+              onCheckedChange={(checked) => {
+                setFormData({
+                  ...formData,
+                  transfusionConsent: checked ? '已签署' : '未签署',
+                });
+              }}
+            />
+            <Label htmlFor="consent-transfusion" className="text-xs cursor-pointer">
+              输血同意书已签署，患者及家属已了解输血风险
+            </Label>
           </div>
         </div>
       </div>
@@ -1729,6 +1922,20 @@ export default function PreopVisitPage() {
                       <Input className="h-8 text-xs" value={viewFormData.spo2} onChange={(e) => setViewFormData({ ...viewFormData, spo2: e.target.value })} placeholder="如：98" />
                     </div>
                     <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">血型</Label>
+                      <Select value={viewFormData.bloodType} onValueChange={(v) => setViewFormData({ ...viewFormData, bloodType: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="A型">A型</SelectItem>
+                          <SelectItem value="B型">B型</SelectItem>
+                          <SelectItem value="AB型">AB型</SelectItem>
+                          <SelectItem value="O型">O型</SelectItem>
+                          <SelectItem value="Rh阴性">Rh阴性</SelectItem>
+                          <SelectItem value="不详">不详</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">身高 (cm)</Label>
                       <Input className="h-8 text-xs" value={viewFormData.height} onChange={(e) => {
                         const h = e.target.value;
@@ -1777,6 +1984,18 @@ export default function PreopVisitPage() {
                           <SelectItem value="II级">II级</SelectItem>
                           <SelectItem value="III级">III级</SelectItem>
                           <SelectItem value="IV级">IV级</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">肺功能</Label>
+                      <Select value={viewFormData.lungFunction} onValueChange={(v) => setViewFormData({ ...viewFormData, lungFunction: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="正常">正常</SelectItem>
+                          <SelectItem value="轻度受损">轻度受损</SelectItem>
+                          <SelectItem value="中度受损">中度受损</SelectItem>
+                          <SelectItem value="重度受损">重度受损</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1843,6 +2062,16 @@ export default function PreopVisitPage() {
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">麻醉同意书</Label>
                       <Select value={viewFormData.anesthesiaConsent} onValueChange={(v) => setViewFormData({ ...viewFormData, anesthesiaConsent: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="未签署">未签署</SelectItem>
+                          <SelectItem value="已签署">已签署</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">输血同意书</Label>
+                      <Select value={viewFormData.transfusionConsent} onValueChange={(v) => setViewFormData({ ...viewFormData, transfusionConsent: v })}>
                         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="未签署">未签署</SelectItem>

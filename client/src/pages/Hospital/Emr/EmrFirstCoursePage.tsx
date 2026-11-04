@@ -198,13 +198,15 @@ export default function EmrFirstCoursePage() {
               </div>
               <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               <div class="print-note-sign-block">
-                <div class="print-note-sign-row">
-                  <span class="print-note-sign-name">${note.doctor}</span>
-                  <span class="print-note-sign-img">
-                    <img src="${sigUrl}" alt="医师签名" />
-                  </span>
+                <div class="print-note-sign-inner">
+                  <div class="print-note-sign-row">
+                    <span class="print-note-sign-name">${note.doctor}</span>
+                    <span class="print-note-sign-img">
+                      <img src="${sigUrl}" alt="医师签名" />
+                    </span>
+                  </div>
+                  <div class="print-note-sign-time">${note.signatureTime || note.date}</div>
                 </div>
-                <div class="print-note-sign-time">${note.signatureTime || note.date}</div>
               </div>
             </div>
           `;
@@ -233,13 +235,15 @@ export default function EmrFirstCoursePage() {
     writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl;
     font-family: "SimHei", "微软雅黑", sans-serif;
     font-size: 15px; font-weight: bold; color: #1a365d;
-    letter-spacing: 3px; line-height: 1.1; text-orientation: upright;
+    letter-spacing: 3px; line-height: 1.2; text-orientation: upright;
+    white-space: nowrap;
   }
   .print-hv-en {
     writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 7.5px; color: #475569;
-    letter-spacing: 1.5px; text-orientation: mixed; line-height: 1.2;
+    font-size: 7px; color: #475569;
+    letter-spacing: 1px; text-orientation: upright; line-height: 1.2;
+    white-space: nowrap;
   }
   .print-title-main {
     text-align: center;
@@ -258,12 +262,13 @@ export default function EmrFirstCoursePage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: avoid; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { display: flex; flex-direction: column; align-items: flex-end; margin-top: 10px; gap: 2px; }
-  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
-  .print-note-sign-img { display: flex; align-items: center; justify-content: center; height: 26px; }
-  .print-note-sign-img img { max-width: 100%; max-height: 26px; width: auto; height: auto; object-fit: contain; background: transparent; }
-  .print-note-sign-time { font-size: 12px; color: #64748b; text-align: right; }
+  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .print-note-sign-inner { display: flex; flex-direction: column; align-items: flex-end; }
+  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 150px; }
+  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 26px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-note-sign-time { font-size: 12px; color: #64748b; text-align: right; margin-top: 2px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -280,8 +285,8 @@ export default function EmrFirstCoursePage() {
     <div class="print-page-no">第 1 页</div>
     <h1 class="print-title-main">首 次 病 程 记 录</h1>
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</span>
-      <span>病区：${ward || ''}　床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}</span>
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}</span>
+      <span>床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}　入院日期：${patient?.admissionDate || ''}</span>
     </div>
   </div>
   <div class="print-body">${notesHtml}</div>
@@ -290,6 +295,10 @@ export default function EmrFirstCoursePage() {
   };
 
   const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -303,6 +312,10 @@ export default function EmrFirstCoursePage() {
   };
 
   const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
@@ -440,80 +453,31 @@ export default function EmrFirstCoursePage() {
         </Card>
       )}
 
-      {/* 病程记录时间线 */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">病程记录列表（{notes.length}条）</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="relative max-w-4xl mx-auto">
-            <div className="absolute left-4 top-2 bottom-2 w-0.5 bg-slate-200" />
-            <div className="space-y-4">
-              {notes.map((note, index) => (
-                <div key={note.id} className="relative pl-10">
-                  <div className="absolute left-2 top-3 w-5 h-5 rounded-full bg-blue-500 border-2 border-white" />
-                  <Card className="overflow-hidden">
-                    <CardHeader className="py-2 px-4 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="text-xs">{note.type}</Badge>
-                        <span className="text-sm font-medium text-slate-700">{note.doctor}</span>
-                      </div>
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {note.date}
-                      </span>
-                    </CardHeader>
-                    <CardContent className="py-4 px-5">
-                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                        {note.content}
-                      </p>
-                      <div className="flex flex-col items-end mt-4 pt-3 border-t border-slate-100 gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-slate-700">
-                            {note.doctor}
-                          </span>
-                          <Image
-                            src={getSignatureByName(note.doctor, 'doctor')}
-                            alt={`${note.doctor}签名`}
-                            className="object-contain opacity-85"
-                            style={{ height: '26px', width: 'auto', backgroundColor: 'transparent' }}
-                          />
-                        </div>
-                        <span className="text-xs text-slate-400">
-                          {note.signatureTime || note.date}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* A4 表头卡片 */}
+      {/* A4 文档视图：表头 + 内容 + 签名（单页紧凑排版，湘雅二范本） */}
       <Card className="print:hidden">
-        <CardContent className="py-4">
-          <div className="relative pl-12">
-            <div className="absolute left-0 top-0 bottom-0 flex items-start gap-2">
+        <CardContent className="p-4">
+          <div className="relative pl-10">
+            {/* 左侧竖排院名 + 院徽 */}
+            <div className="absolute left-0 top-0 flex items-start gap-1.5" style={{ height: 'auto' }}>
               <Image
                 src={nailongEmblem}
                 alt="院徽"
-                className="rounded-full object-cover"
-                style={{ width: '32px', height: '32px' }}
+                className="rounded-full object-cover shrink-0"
+                style={{ width: '28px', height: '28px', marginTop: '2px' }}
               />
-              <div className="flex items-start gap-1" style={{ height: '100%' }}>
+              <div className="flex items-start gap-0.5">
                 <span
                   style={{
                     writingMode: 'vertical-rl',
                     WebkitWritingMode: 'vertical-rl',
+                    textOrientation: 'upright',
                     fontFamily: 'SimHei, 微软雅黑, sans-serif',
                     fontSize: '15px',
                     fontWeight: 'bold',
                     color: '#1a365d',
                     letterSpacing: '3px',
-                    lineHeight: 1.1,
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {hospitalName || HOSPITAL_NAME}
@@ -522,24 +486,91 @@ export default function EmrFirstCoursePage() {
                   style={{
                     writingMode: 'vertical-rl',
                     WebkitWritingMode: 'vertical-rl',
-                    fontFamily: 'Georgia, Times New Roman, serif',
-                    fontSize: '8px',
+                    textOrientation: 'upright',
+                    fontFamily: 'Georgia, "Times New Roman", serif',
+                    fontSize: '7.5px',
                     color: '#475569',
                     letterSpacing: '1px',
                     lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {hospitalEnName || HOSPITAL_EN}
                 </span>
               </div>
             </div>
+
+            {/* 右上角页码 */}
             <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
-            <h1 className="text-center text-2xl font-bold text-slate-800 tracking-[0.3em] mb-3" style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}>
+
+            {/* 标题 */}
+            <h1
+              className="text-center text-lg font-bold text-slate-800 mt-0 mb-1"
+              style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '4px', lineHeight: 1.2 }}
+            >
               首 次 病 程 记 录
             </h1>
-            <div className="flex justify-between text-sm text-slate-700 border-t border-b border-slate-400 py-1.5">
-              <span>姓名：{patient?.name || '＿＿＿'}　性别：{patient?.gender || '＿＿＿'}　年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}</span>
-              <span>病区：{ward || '＿＿＿'}　床号：{bedNo || '＿＿＿'}　{patientNoLabel}：{patientNo || '＿＿＿'}</span>
+
+            {/* 患者信息行 */}
+            <div className="flex justify-between text-xs text-slate-700 border-t border-b border-slate-400 py-1 mb-2">
+              <span>姓名：{patient?.name || '＿＿＿'}　性别：{patient?.gender || '＿＿＿'}　年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}　科别：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{bedNo || '＿＿＿'}　{patientNoLabel}：{patientNo || '＿＿＿'}　入院日期：{patient?.admissionDate || '＿＿＿'}</span>
+            </div>
+
+            {/* 正文内容区：紧接表头，无大片空白 */}
+            <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
+              {notes.length === 0 ? (
+                <p className="text-center text-slate-400 py-4">暂无病程记录</p>
+              ) : (
+                <div className="space-y-2">
+                  {notes.map((note: CourseNote) => (
+                    <div key={note.id} className="pb-2 border-b border-dashed border-slate-200 last:border-b-0 last:pb-0">
+                      {/* 记录头部 */}
+                      <div className="flex items-center gap-4 text-xs text-slate-500 mb-1 pb-0.5 border-b border-slate-100">
+                        <span className="font-medium text-slate-600">{note.type}</span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {note.date}
+                        </span>
+                      </div>
+                      {/* 记录正文 */}
+                      <pre
+                        className="whitespace-pre-wrap m-0 my-1"
+                        style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
+                      >
+                        {note.content}
+                      </pre>
+                      {/* 签名区：左打印体姓名 + 右电子签名图 + 日期在下方（湘雅二范本） */}
+                      <div className="flex justify-end mt-2">
+                        <div className="flex flex-col items-end">
+                          <div className="flex items-center gap-3 border-b border-slate-500 pb-0.5" style={{ minWidth: '160px' }}>
+                            <span
+                              className="text-sm flex-shrink-0"
+                              style={{ fontFamily: 'SimSun, 宋体, serif', color: '#1a202c', whiteSpace: 'nowrap' }}
+                            >
+                              {note.doctor}
+                            </span>
+                            <div
+                              className="flex items-center justify-center overflow-hidden flex-shrink-0"
+                              style={{ width: '100px', height: '28px' }}
+                            >
+                              <Image
+                                src={getSignatureByName(note.doctor, 'doctor')}
+                                alt={`${note.doctor}签名`}
+                                className="w-full h-full object-contain"
+                                style={{ backgroundColor: 'transparent', opacity: 0.9 }}
+                              />
+                            </div>
+                          </div>
+                          <span className="text-xs text-slate-500 mt-0.5">
+                            {note.signatureTime || note.date}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </CardContent>

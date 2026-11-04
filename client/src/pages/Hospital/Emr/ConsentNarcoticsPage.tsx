@@ -164,8 +164,8 @@ export default function ConsentNarcoticsPage() {
         .signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
         .signature-col { flex: 1; display: flex; align-items: baseline; }
         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; margin-left: 6px; }
-        .signature-img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; }
+        .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; margin-left: 6px; overflow: hidden; }
+        .signature-img { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
       </style></head><body>
        <div class="print-header">
          <div class="print-emblem-row">
