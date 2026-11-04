@@ -405,6 +405,26 @@ export default function DocFormPage() {
     });
   };
 
+  const isLiRenjie = (patient: Patient): boolean => {
+    return (
+      patient.name === '李仁杰' ||
+      patient.patientNo === 'MZ202610242199'
+    );
+  };
+
+  const LI_RENJIE_INPATIENT_INFO: Record<string, string> = {
+    patientName: '李仁杰',
+    gender: '男',
+    age: '15',
+    inpatientNo: 'ZY0978545449',
+    bedNo: '005',
+    department: '精神心理科',
+    ward: '一病区',
+    admissionDate: '2026-11-03',
+    doctorName: '乐可',
+    attendingDoctor: '乐可',
+  };
+
   const handlePatientChange = (patient: Patient | null) => {
     setRecord((prev) => {
       if (!prev) return prev;
@@ -416,20 +436,32 @@ export default function DocFormPage() {
           formData: { ...prev.formData, patientName: '', idCard: '', patientNo: '' },
         };
       }
+      const baseFormData: Record<string, string> = {
+        ...prev.formData,
+        patientName: patient.name,
+        idCard: patient.idCard || '',
+        patientNo: patient.patientNo || '',
+        gender: patient.gender || '',
+        age: patient.age ? String(patient.age) : '',
+        phone: patient.phone || '',
+        address: patient.address || '',
+      };
+      // 新建草稿且患者为李仁杰时，自动预填充住院相关字段
+      const isNewDraft =
+        prev.status === 'draft' && Object.keys(prev.formData).length === 0;
+      if (isNewDraft && isLiRenjie(patient) && template) {
+        const templateKeys = new Set(template.fields.map((f: DocField) => f.key));
+        for (const [key, value] of Object.entries(LI_RENJIE_INPATIENT_INFO)) {
+          if (templateKeys.has(key)) {
+            baseFormData[key] = value;
+          }
+        }
+      }
       return {
         ...prev,
         patientId: patient.id,
         patientName: patient.name,
-        formData: {
-          ...prev.formData,
-          patientName: patient.name,
-          idCard: patient.idCard || '',
-          patientNo: patient.patientNo || '',
-          gender: patient.gender || '',
-          age: patient.age ? String(patient.age) : '',
-          phone: patient.phone || '',
-          address: patient.address || '',
-        },
+        formData: baseFormData,
       };
     });
   };

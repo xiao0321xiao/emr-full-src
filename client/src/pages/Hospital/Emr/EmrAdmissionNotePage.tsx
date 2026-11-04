@@ -51,6 +51,82 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
+const LIRENJIE_ADMISSION_CONTENT = `【主诉】
+情绪不稳、易激惹伴反复餐后呕吐3月余，外生殖器发育异常、性功能障碍1月余，持续存在性别烦躁及多种性心理异常，反复肛周疼痛便血，自幼视力下降。
+
+【现病史】
+患者自幼起性格异常，缺乏共情、无悔疚感，无视社会规范，间断出现妄想、多疑等精神病性症状；情绪波动明显，目前处于轻躁狂发作状态，表现为情感高涨、精力旺盛、话多易激惹、活动增多、睡眠需求减少，既往亦有抑郁发作史，符合双相情感障碍（目前为轻躁狂发作）表现。存在持续性别烦躁（青少年和成人期），对自身男性躯体强烈厌恶，渴望成为女性，体像困扰明显，影响社会功能。存在多种性心理及性偏好障碍：恋童障碍（性偏好障碍，男性指向）——反复出现对青春期前男性儿童的性兴趣及性幻想，主观无法自控；性受虐障碍——通过被羞辱、被殴打、被捆绑等受虐方式唤起性兴奋。同时存在男性性欲减退障碍，持续性兴趣下降、性唤起困难、勃起功能障碍（阳痿）及早泄（过早射精）。反复餐后恶心呕吐，多在进食后短时间内发生，平卧后易发，呕吐物为刚进食的胃内容物，无明显恶心前驱症状，体重无明显下降，符合神经性呕吐表现。泌尿外科情况：先天性阴茎发育不全（小阴茎），疲软下长度及周径显著低于同龄男性平均值；合并包皮过长、包茎，包皮口狭窄不能上翻暴露龟头，反复出现包皮龟头红肿、疼痛、瘙痒及炎性渗出，诊断包皮龟头炎。肛肠科情况：反复肛周疼痛、便后滴血，经追问本次出血主要为使用假阳具所致直肠肛门黏膜损伤；门诊查体同时见肛周外痔增生及肛管陈旧性裂口，大便干结时症状加重。眼科情况：自幼视力下降，验光提示双眼近视、不规则散光，远视力及近视力均受影响，拟行散光矫正手术。内分泌情况：存在性早熟，第二性征提前发育，较同龄青少年明显提前。患者睡眠尚可，饮食一般，大小便因肛肠、生殖器疾病时有不适。自知力极差，对自身人格、精神、性心理及躯体疾病均无正确认知，无主动求治意愿，由家属陪同就诊。
+
+【既往史】
+否认严重颅脑外伤史，否认肝炎、结核等传染病史，否认高血压、糖尿病等慢性病史。门诊诊断中"产后出血"一项记录存疑——患者为男性，生理上不可能发生产后出血，建议核实病史来源。否认其他手术、外伤史。否认食物、药物过敏史。预防接种史随当地。
+
+【个人史】
+胞X行X，幼年发育大致正常。学龄期学习成绩一般，与同学关系较差，常有冲动违纪行为。青春期起第二性征提前发育，符合性早熟表现。同时出现性别烦躁，对自身男性身份持续不满。初中起开始出现多种性偏好异常（恋童、性受虐），并逐渐固定化。自少年期起反复出现情绪波动，高涨与低落交替出现。吸烟饮酒史不详。冶游史不详。
+
+【家族史】
+父母体健，否认两系三代精神疾病史，否认遗传病史。家族中有无类似性格异常、性心理异常者不详。
+
+【体格检查】
+T 36.6℃  P 80次/分  R 18次/分  BP 120/74mmHg
+身高168cm，体重56kg，BMI 19.8kg/m²。发育提前（符合性早熟体征），营养中等，神志清楚，自主体位，查体合作。全身皮肤黏膜无黄染、皮疹及出血点，浅表淋巴结未触及肿大。头颅五官无畸形，眼睑无水肿，结膜无充血，巩膜无黄染。眼科专科查体：裸眼远视力右眼0.3、左眼0.25，近视力右眼0.4、左眼0.4，验光提示双眼近视（右眼-3.25DS、左眼-3.50DS）合并不规则散光（右眼-1.25DC、左眼-1.50DC）。耳鼻咽喉未见明显异常。颈软，气管居中，甲状腺未触及肿大。胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。心前区无隆起，心尖搏动位于第五肋间左锁骨中线内0.5cm，心界不大，心率80次/分，律齐，各瓣膜听诊区未闻及病理性杂音。腹部平软，未见胃肠型及蠕动波，全腹无压痛、反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常（4次/分），上腹部轻压痛（与神经性呕吐相关）。脊柱四肢无畸形，关节无肿胀，活动自如。第二性征发育较同龄青少年提前（符合性早熟表现）。泌尿外科专科查体：先天性阴茎发育偏小（疲软下长度约3.5cm，周径约5cm），显著低于同龄男性平均值，勃起功能受限；包皮过长、包茎，包皮口狭窄，不能上翻暴露龟头，包皮、龟头黏膜充血红肿，可见少量炎性渗出，局部触痛阳性，诊断包皮龟头炎。肛肠科专科查体（左侧卧位）：肛周外痔增生（截石位3、7、11点可见皮赘及静脉曲张团），肛管后正中见陈旧性裂口，基底较硬，边缘增厚，触痛阳性，少量渗血；肛门指检：肛门括约肌张力可，直肠黏膜光滑，未触及肿物，指套无血染。本次便血经追问为使用假阳具所致直肠肛门黏膜损伤。神经系统：生理反射存在，病理反射未引出。
+
+【神经精神检查】
+意识：清晰。定向力：时间、地点、人物定向力完整，接触被动，对答尚切题。感知觉：未引出持续性幻听、幻视。思维：存在妄想、思维逻辑性欠佳，片段性精神病性妄想；存在顽固异常性偏好思维（恋童障碍、性受虐障碍）及持续性别烦躁，反复出现恋童（男性指向）、性受虐相关执念及性幻想，主观无法自控；对自身男性躯体强烈排斥。情感：情感显著淡漠、共情能力缺失；心境偏高、易激惹、话多、活动增多、睡眠需求减少，符合双相情感障碍目前为轻躁狂发作表现；存在持续性欲减退，性唤起功能下降，勃起功能障碍。认知功能：自知力缺失，否认患病，对性别烦躁带来的体像痛苦有部分体察。意志行为：冲动控制障碍、行为脱抑制，冲动控制能力严重受损，行为无视社会规则、道德约束及他人权益，符合反社会型人格障碍表现。
+
+【辅助检查】
+1. 常规12导联心电图：窦性心律，正常心电图。
+2. 门诊已开待查：染色体核型分析、泌尿系B超（双肾输尿管膀胱前列腺）、阴囊彩超（彩色多普勒）、血常规、C反应蛋白、肝肾功能、电解质、性激素全套、睾酮、泌乳素、甲状腺功能、头颅核磁共振MRI、龟头分泌物涂片、细菌培养、肛门指检、医学验光检查。
+3. 待完成心理测评：抑郁自评量表（SDS）、焦虑自评量表（SAS）、贝克焦虑自评量表（BAI）、耶鲁-布朗强迫量表（Y-BOCS）、阳性与阴性症状量表中文版（PANSS-CN）、创伤后应激障碍检查表（PCL-5）、艾森克人格测验（EPQ）。
+
+【初步诊断】
+1. 双相情感障碍，目前为轻躁狂发作
+2. 性别烦躁（青少年和成人期）
+3. 神经性呕吐
+4. 反社会型人格障碍（B簇），重度伴精神病质特征
+5. 男性性欲减退障碍
+6. 恋童症（仅男性指向）
+7. 性受虐症
+8. 先天性阴茎发育不全（小阴茎）
+9. 勃起功能障碍（阳痿）
+10. 早泄（过早射精）
+11. 包皮过长
+12. 包茎
+13. 包皮龟头炎
+14. 痔疮
+15. 肛裂（本次便血主要为使用假阳具所致直肠肛门黏膜损伤）
+16. 近视
+17. 散光
+18. 性早熟
+
+【诊断依据】
+1. 患者青少年男性，情绪不稳、易激惹伴反复餐后呕吐3月余，外生殖器发育异常、性功能障碍1月余，伴持续性别烦躁及多种性心理异常，反复肛周疼痛便血，自幼视力下降入院。
+2. 精神检查：意识清晰，定向力完整；片段性精神病性妄想，思维逻辑性欠佳；顽固异常性偏好思维（恋童、性受虐）及持续性别烦躁；情感淡漠、共情缺失，心境偏高、易激惹、话多、活动增多、睡眠需求减少，符合轻躁狂发作；冲动控制障碍、行为脱抑制，无视社会规则，符合反社会型人格障碍；自知力缺失。
+3. 泌尿外科查体：先天性阴茎发育偏小（疲软长约3.5cm、周径约5cm），包皮过长包茎，包皮龟头黏膜充血红肿、炎性渗出、触痛阳性。
+4. 肛肠科查体：肛周外痔增生，肛管后正中陈旧性裂口；本次便血经追问为使用假阳具所致直肠肛门黏膜损伤。
+5. 眼科查体：双眼近视（右-3.25DS、左-3.50DS）合并不规则散光（右-1.25DC、左-1.50DC）。
+6. 第二性征发育提前，符合性早熟。
+7. 心电图示窦性心律，正常心电图。
+
+【鉴别诊断】
+1. 精神分裂症：患者虽有片段性精神病性妄想，但目前临床相以心境高涨、话多、活动增多、睡眠需求减少等躁狂症状为主，且既往有抑郁发作史，符合双相情感障碍诊断；妄想随情感症状波动，无持续进行性的思维破裂、幻觉妄想孤立发展，暂不支持精神分裂症，需住院观察鉴别。
+2. 品行障碍：患者青少年期即有冲动违纪、无视规则行为，但已超出儿童青少年品行障碍范畴，伴有人格层面的共情缺失、无悔疚感、行为脱抑制，符合反社会型人格障碍（B簇）重度表现。
+3. 抑郁障碍：患者既往有抑郁发作史，但目前为情感高涨、精力旺盛、话多易激惹、睡眠需求减少的轻躁狂相，故诊断双相情感障碍目前为轻躁狂发作，而非单相抑郁。
+4. 躯体疾病所致呕吐：患者餐后呕吐、平卧后易发，无明显器质性消化道病变证据，上腹部轻压痛，符合神经性呕吐；需待胃镜、腹部B超等结果排除器质性呕吐。
+5. 痔疮/肛裂所致便血：门诊查体虽见外痔及陈旧性肛裂，但本次便血经追问为使用假阳具所致直肠肛门黏膜损伤，需肛门镜/肠镜进一步明确黏膜损伤情况。
+
+【诊疗计划】
+1. 精神科护理常规，二级护理，加强监护。患者存在高危性偏好及反社会冲动特质，具有极高社会风险，全程严格监管，杜绝独处高危行为。
+2. 完善入院常规检查：血常规、尿常规、粪便常规+隐血、凝血功能、肝肾功能、电解质、血糖、血脂、心肌酶谱、血沉、CRP、血培养；完成门诊已开待查项目：染色体核型分析、泌尿系B超、阴囊彩超、性激素全套、睾酮、泌乳素、甲状腺功能、头颅MRI、龟头分泌物涂片+细菌培养、医学验光；完善肛门指检及必要时肛门镜/肠镜评估直肠肛门黏膜损伤。
+3. 药物治疗：利培酮片1mg 每日2次；丙戊酸镁缓释片0.25g 每日2次；盐酸舍曲林片50mg 每日1次；苯海索片2mg 每日2次。
+4. 对症治疗：高锰酸钾1:5000坐浴bid；莫匹罗星软膏外涂；十一酸睾酮40mg bid；马应龙麝香痔疮膏；乳果糖15ml qn；地奥司明0.45g bid。
+5. 神经性呕吐干预：少量多餐，餐后避免立刻平卧。
+6. 心理干预：认知行为治疗、情绪调节训练、性别肯定支持心理治疗；必要时MECT/rTMS。
+7. 手术安排：拟择期行阴茎延长术、阴茎增粗术、变性手术、双侧睾丸切除术、包皮环切术、不规则散光矫正术。
+8. 精神科药物严格遵医嘱规律服用，定期复查肝肾功能、血药浓度、激素水平。
+9. 若出现精神症状加重、冲动暴力行为、生殖器化脓感染、大量便血，立即急诊就诊。
+10. 向患者及家属交代病情、风险及注意事项。
+`;
+
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "Nailong First People's Hospital";
 
@@ -81,6 +157,21 @@ export default function EmrAdmissionNotePage() {
         setContent(data.content || BLANK_ADMISSION_TEMPLATE);
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
+      } else if (patient.patientNo === 'MZ202610242199') {
+        setContent(LIRENJIE_ADMISSION_CONTENT);
+        setSigningDoctor('乐可');
+        setStatus('completed');
+        // 自动保存到 localStorage
+        try {
+          const autoKey = `${STORAGE_KEY}_${patient.id}`;
+          localStorage.setItem(autoKey, JSON.stringify({
+            content: LIRENJIE_ADMISSION_CONTENT,
+            signingDoctor: '乐可',
+            status: 'completed',
+          }));
+        } catch {
+          // 静默失败
+        }
       } else {
         setContent(BLANK_ADMISSION_TEMPLATE);
         setSigningDoctor('');
@@ -136,12 +227,12 @@ export default function EmrAdmissionNotePage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 12px; }
   .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: center; }
+  .print-patient-info { text-align: center; font-size: 12px; color: #475569; line-height: 1.8; margin-top: 10px; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
@@ -283,12 +374,10 @@ export default function EmrAdmissionNotePage() {
                   placeholder="选择患者"
                 />
               </div>
-              {status === 'draft' && (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                  {isEditing ? '预览' : '编辑'}
-                </Button>
-              )}
+              <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                {isEditing ? '预览' : '编辑'}
+              </Button>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印
@@ -329,8 +418,8 @@ export default function EmrAdmissionNotePage() {
         <CardContent>
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
             {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
+            <div className="hidden print:block pb-4 mb-4 border-b-2 border-slate-800">
+              <div className="flex items-center justify-center gap-3">
                 <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
               <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
@@ -342,7 +431,7 @@ export default function EmrAdmissionNotePage() {
                    </div>
                 </div>
               </div>
-                <div className="text-right text-xs text-slate-600">
+                <div className="text-center text-xs text-slate-600 mt-3">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
                   <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>

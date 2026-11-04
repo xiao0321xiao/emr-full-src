@@ -369,7 +369,7 @@ export function SearchableSelect<T extends object>({
           collisionPadding={8}
           style={{
             width: 'var(--radix-popover-trigger-width)',
-            maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
+            maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
           }}
         >
          <div className="flex items-center border-b border-slate-200 pb-2 mb-2 flex-shrink-0">
@@ -395,9 +395,9 @@ export function SearchableSelect<T extends object>({
 
          <div
             ref={listRef}
-            className="overflow-y-auto max-h-80"
-             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 320px) - 60px), 20rem)' }}
-           >
+            className="overflow-y-auto max-h-[340px]"
+             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px), 340px)' }}
+            >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (
               <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">

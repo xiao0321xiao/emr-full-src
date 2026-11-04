@@ -2201,6 +2201,7 @@ export interface HisBloodRequest {
   id: string;
   requestNo: string;
   inpatientId?: string;
+  inpatientNo?: string;
   clinicRecordId?: string;
   patientName: string;
   patientGender?: string;
