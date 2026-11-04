@@ -316,6 +316,31 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [multiple]);
 
+  // 下拉列表滚动边界处理：滚到顶/底时阻止页面继续滚动
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current;
+    if (!el) return;
+    // 找到内部的滚动容器（max-h-80 overflow-y-auto 的 div）
+    const scrollEl = el.querySelector('.diag-scroll-area') as HTMLDivElement | null;
+    if (!scrollEl) return;
+    const handleWheel = (e: WheelEvent) => {
+      const { scrollTop, scrollHeight, clientHeight } = scrollEl;
+      const goingDown = e.deltaY > 0;
+      const goingUp = e.deltaY < 0;
+      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+      const atTop = scrollTop <= 0;
+      if ((goingDown && atBottom) || (goingUp && atTop)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    scrollEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      scrollEl.removeEventListener('wheel', handleWheel);
+    };
+  }, [open, results.length]);
+
   const handleConfirm = () => {
     const multiProps = props as DiagnosisSelectMultiProps;
     if (multiProps.onConfirm) {
@@ -389,7 +414,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           ref={listRef}
           className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden flex flex-col"
         >
-          <div className="max-h-80 overflow-y-auto">
+          <div className="diag-scroll-area max-h-[320px] overflow-y-auto">
             {results.length === 0 ? (
               isSearching ? (
                 <div className="p-4 text-center text-sm text-slate-400 flex items-center justify-center gap-2">

@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import { Label } from '@client/src/components/ui/label';
+import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
@@ -657,6 +658,10 @@ export default function CourseRecordPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
   const [editingContent, setEditingContent] = useState('');
+  const [editingType, setEditingType] = useState<UnifiedCourseNote['type']>('daily');
+  const [editingDatetime, setEditingDatetime] = useState('');
+  const [editingDoctor, setEditingDoctor] = useState('');
+  const [showNoteList, setShowNoteList] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const notes = useUnifiedCourseNotes(patient?.id, patient, refreshKey);
 
@@ -679,6 +684,25 @@ export default function CourseRecordPage() {
       pageNumber: 1,
     });
   }, [notes, patient, hName, hEn, emblemUrl]);
+
+  const handleEditNote = (note: UnifiedCourseNote) => {
+    setEditingNoteId(note.id);
+    setEditingContent(note.content || '');
+    setEditingType(note.type);
+    setEditingDatetime(note.datetime || '');
+    setEditingDoctor(note.signers?.[0]?.name || '');
+    setEditOpen(true);
+  };
+
+  const NOTE_TYPE_OPTIONS: Array<{ value: UnifiedCourseNote['type']; label: string }> = [
+    { value: 'first-course', label: '首次病程记录' },
+    { value: 'daily', label: '日常病程记录' },
+    { value: 'attending-rounds', label: '主治医师查房记录' },
+    { value: 'director-rounds', label: '主任医师查房记录' },
+    { value: 'postop', label: '术后病程记录' },
+    { value: 'preop', label: '术前小结' },
+    { value: 'discussion', label: '疑难病例讨论' },
+  ];
 
   // 打印
   const handlePrint = () => {
@@ -780,7 +804,7 @@ export default function CourseRecordPage() {
               value={patient?.id}
               onChange={setPatient}
               placeholder="选择患者"
-              patientType="inpatient"
+              patientType="all"
             />
           </div>
           <Button variant="outline" onClick={handlePrint}>
@@ -792,16 +816,65 @@ export default function CourseRecordPage() {
             导出图片
           </Button>
           {notes.length > 0 && (
-            <Button variant="outline" onClick={() => {
-              setEditingNoteId(notes[0].id);
-              setEditingContent(notes[0].content || '');
-              setEditOpen(true);
-            }}>
-              <Edit3 className="w-4 h-4 mr-1" /> 编辑病程
+            <Button variant="outline" onClick={() => setShowNoteList((v) => !v)}>
+              <Edit3 className="w-4 h-4 mr-1" />
+              {showNoteList ? '隐藏列表' : '编辑病程'}
             </Button>
           )}
         </div>
       </div>
+
+      {/* 病程记录列表（编辑模式） */}
+      {showNoteList && notes.length > 0 && (
+        <div className="max-w-4xl mx-auto space-y-3 print:hidden">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-slate-600 flex items-center gap-2">
+              <Edit3 className="w-4 h-4" />
+              病程记录列表（点击编辑修改单条记录）
+            </h3>
+            <span className="text-xs text-slate-400">共 {notes.length} 条 · 按时间正序排列</span>
+          </div>
+          <div className="space-y-2">
+            {notes.map((note, index) => (
+              <div
+                key={note.id}
+                className="bg-white border border-slate-200 rounded-lg overflow-hidden hover:border-blue-300 transition-colors"
+              >
+                <div className="flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-200">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs font-medium text-blue-600 w-5 text-center">
+                      {index + 1}
+                    </span>
+                    <span className="text-sm font-semibold text-slate-700">
+                      {note.typeLabel}
+                    </span>
+                    <span className="text-xs text-slate-500">{note.datetime}</span>
+                    {note.signers?.[0]?.name && (
+                      <span className="text-xs text-slate-400">
+                        · {note.signers[0].name}
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 shrink-0"
+                    onClick={() => handleEditNote(note)}
+                  >
+                    <Edit3 className="w-3.5 h-3.5 mr-1" />
+                    编辑
+                  </Button>
+                </div>
+                <div className="px-4 py-3">
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap line-clamp-3">
+                    {note.content || '（无内容）'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
       <div className="flex justify-center">
@@ -826,34 +899,52 @@ export default function CourseRecordPage() {
             <DialogTitle>编辑病程记录</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 flex-1 overflow-y-auto">
-            <div>
-              <Label className="text-sm text-slate-600 mb-1 block">选择病程记录</Label>
-              <Select
-                value={editingNoteId}
-                onValueChange={(v) => {
-                  setEditingNoteId(v);
-                  const note = notes.find((n) => n.id === v);
-                  if (note) setEditingContent(note.content || '');
-                }}
-              >
-                <SelectTrigger className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {notes.map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
-                      {n.typeLabel} - {n.datetime}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">记录类型</Label>
+                <Select
+                  value={editingType}
+                  onValueChange={(v) =>
+                    setEditingType(v as UnifiedCourseNote['type'])
+                  }
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NOTE_TYPE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">记录时间</Label>
+                <Input
+                  value={editingDatetime}
+                  onChange={(e) => setEditingDatetime(e.target.value)}
+                  className="h-9"
+                  placeholder="例如 2024-01-15 08:30"
+                />
+              </div>
             </div>
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">内容</Label>
+              <Label className="text-sm text-slate-600 mb-1 block">医师姓名</Label>
+              <Input
+                value={editingDoctor}
+                onChange={(e) => setEditingDoctor(e.target.value)}
+                className="h-9"
+                placeholder="请输入医师姓名"
+              />
+            </div>
+            <div>
+              <Label className="text-sm text-slate-600 mb-1 block">记录内容</Label>
               <Textarea
                 value={editingContent}
                 onChange={(e) => setEditingContent(e.target.value)}
-                rows={16}
+                rows={14}
                 className="font-mono text-sm leading-relaxed"
                 placeholder="请输入病程记录内容..."
               />
@@ -871,26 +962,74 @@ export default function CourseRecordPage() {
                 if (!note) return;
 
                 try {
-                  // 根据类型写入对应的 localStorage
+                  // 根据原类型找到并删除原记录
+                  const deleteFromStorage = (key: string) => {
+                    const raw = localStorage.getItem(key);
+                    if (!raw) return false;
+                    const list: any[] = JSON.parse(raw);
+                    const idx = list.findIndex((n) => n.id === editingNoteId);
+                    if (idx >= 0) {
+                      list.splice(idx, 1);
+                      localStorage.setItem(key, JSON.stringify(list));
+                      return true;
+                    }
+                    return false;
+                  };
+
+                  // 从原存储位置删除
                   if (note.type === 'first-course') {
+                    deleteFromStorage(`emr_first_course_${patient.id}`);
+                  } else if (
+                    note.type === 'daily' ||
+                    note.type === 'director-rounds' ||
+                    note.type === 'attending-rounds'
+                  ) {
+                    deleteFromStorage(`emr_daily_course_${patient.id}`);
+                  } else if (note.type === 'postop' || note.type === 'preop') {
+                    deleteFromStorage(`emr_daily_course_${patient.id}`);
+                  } else {
+                    deleteFromStorage(`emr_daily_course_${patient.id}`);
+                  }
+
+                  // 确定新类型对应的数据结构和存储位置
+                  const newTypeLabel =
+                    NOTE_TYPE_OPTIONS.find((o) => o.value === editingType)?.label ||
+                    '病程记录';
+
+                  if (editingType === 'first-course') {
                     const key = `emr_first_course_${patient.id}`;
                     const raw = localStorage.getItem(key);
                     const list: any[] = raw ? JSON.parse(raw) : [];
-                    const idx = list.findIndex((n) => n.id === editingNoteId);
-                    if (idx >= 0) {
-                      list[idx].content = editingContent;
-                      localStorage.setItem(key, JSON.stringify(list));
-                    }
-                  } else if (note.type === 'daily' || note.type === 'director-rounds' || note.type === 'attending-rounds') {
+                    list.push({
+                      id: editingNoteId,
+                      date: editingDatetime,
+                      doctor: editingDoctor,
+                      type: '首次病程记录',
+                      content: editingContent,
+                    });
+                    localStorage.setItem(key, JSON.stringify(list));
+                  } else {
+                    // 日常/查房类统一存 emr_daily_course
                     const key = `emr_daily_course_${patient.id}`;
                     const raw = localStorage.getItem(key);
                     const list: any[] = raw ? JSON.parse(raw) : [];
-                    const idx = list.findIndex((n) => n.id === editingNoteId);
-                    if (idx >= 0) {
-                      list[idx].content = editingContent;
-                      localStorage.setItem(key, JSON.stringify(list));
-                    }
+                    let storageType = '病程记录';
+                    if (editingType === 'director-rounds') storageType = '主任查房';
+                    else if (editingType === 'attending-rounds')
+                      storageType = '主治医师查房';
+                    else if (editingType === 'postop') storageType = '术后病程';
+                    else if (editingType === 'preop') storageType = '术前小结';
+                    else if (editingType === 'discussion') storageType = '疑难病例讨论';
+                    list.push({
+                      id: editingNoteId,
+                      date: editingDatetime,
+                      doctor: editingDoctor,
+                      type: storageType,
+                      content: editingContent,
+                    });
+                    localStorage.setItem(key, JSON.stringify(list));
                   }
+
                   toast.success('病程记录已保存');
                   setEditOpen(false);
                   setRefreshKey((k) => k + 1);

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -16,7 +16,8 @@ import {
   docTemplates,
   type DocTemplate,
 } from '@client/src/data/doc-templates';
-import { getDocHistory, getDocHistoryCount } from '@client/src/utils/doc-storage';
+import { getDocHistory } from '@client/src/utils/doc-storage';
+import type { DocRecord } from '@shared/api.interface';
 
 interface CategoryDocListProps {
   categories?: string[];
@@ -40,6 +41,27 @@ export default function CategoryDocList({
   const navigate = useNavigate();
   const [activeCat, setActiveCat] = useState<string>('全部');
   const [searchText, setSearchText] = useState('');
+  const [historyCounts, setHistoryCounts] = useState<Record<number, number>>({});
+
+  // 异步加载所有文书的历史记录数（云端优先，本地兜底）
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCounts() {
+      const counts: Record<number, number> = {};
+      for (const doc of visibleDocs) {
+        try {
+          const history = await getDocHistory(doc.id);
+          if (cancelled) return;
+          counts[doc.id] = history.length;
+        } catch {
+          counts[doc.id] = 0;
+        }
+      }
+      if (!cancelled) setHistoryCounts(counts);
+    }
+    loadCounts();
+    return () => { cancelled = true; };
+  }, [visibleDocs]);
 
   const visibleDocs = useMemo(() => {
     if (docIds && docIds.length > 0) {
@@ -173,16 +195,20 @@ export default function CategoryDocList({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {filteredDocs.map((doc: DocTemplate) => {
-                const historyCount = getDocHistoryCount(doc.id);
+                const historyCount = historyCounts[doc.id] ?? 0;
                 return (
                   <Card
                     key={doc.id}
                     className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
-                    onClick={() => {
-                      const history = getDocHistory(doc.id);
-                      if (history.length > 0) {
-                        navigate(`${basePath}/${doc.id}/${history[0].id}`);
-                      } else {
+                    onClick={async () => {
+                      try {
+                        const history: DocRecord[] = await getDocHistory(doc.id);
+                        if (history.length > 0) {
+                          navigate(`${basePath}/${doc.id}/${history[0].id}`);
+                        } else {
+                          navigate(`${basePath}/${doc.id}/new`);
+                        }
+                      } catch {
                         navigate(`${basePath}/${doc.id}/new`);
                       }
                     }}

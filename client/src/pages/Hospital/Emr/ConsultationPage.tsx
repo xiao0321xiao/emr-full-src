@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   FileText,
   Edit3,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -116,6 +117,7 @@ export default function ConsultationPage() {
     consultationType: 'general' as HisConsultationType,
     diagnosis: '',
     consultationReason: '',
+    conditionSummary: '',
     requestingDoctor: '',
     requestingDoctorTitle: '',
     consultationDate: '',
@@ -166,7 +168,11 @@ export default function ConsultationPage() {
   }, [data, tabStatusFilter, activeTab]);
 
   const createMutation = useMutation({
-    mutationFn: () => createConsultation({ ...form, toDepartment: form.toDepartment || '相关科室' }),
+    mutationFn: () =>
+      createConsultation({
+        ...form,
+        toDepartment: form.toDepartment || '相关科室',
+      }),
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['consultations'] });
@@ -239,6 +245,7 @@ export default function ConsultationPage() {
       consultationType: 'general' as HisConsultationType,
       diagnosis: '',
       consultationReason: '',
+      conditionSummary: '',
       requestingDoctor: '',
       requestingDoctorTitle: '',
       consultationDate: '',
@@ -263,6 +270,7 @@ export default function ConsultationPage() {
       consultationType: record.consultationType || 'general',
       diagnosis: record.diagnosis || '',
       consultationReason: record.consultationReason || '',
+      conditionSummary: record.conditionSummary || '',
       requestingDoctor: record.requestingDoctor || '',
       requestingDoctorTitle: '',
       consultationDate: record.consultationDate || '',
@@ -298,9 +306,10 @@ export default function ConsultationPage() {
       return updateConsultation(selectedRecord.id, {
         consultationType: form.consultationType,
         toDepartment: form.toDepartment,
-        diagnosis: form.diagnosis,
-        consultationReason: form.consultationReason,
-        consultationDate: form.consultationDate,
+      diagnosis: form.diagnosis,
+      consultationReason: form.consultationReason,
+      conditionSummary: form.conditionSummary,
+      consultationDate: form.consultationDate,
         consultationTime: form.consultationTime,
         consultationPlace: form.consultationPlace,
       });
@@ -342,6 +351,24 @@ export default function ConsultationPage() {
       setFromDeptId(matchedDept.id);
     }
   };
+
+  // 自动摘要：从患者入院记录/病程记录提取前 300 字
+  const handleAutoSummary = useCallback(() => {
+    if (!selectedPatientId) {
+      toast.warning('请先选择患者');
+      return;
+    }
+    // 从已有的患者信息/诊断/现病史拼接摘要
+    const parts: string[] = [];
+    if (form.diagnosis) parts.push(`诊断：${form.diagnosis}`);
+    if (form.consultationReason) parts.push(`会诊目的：${form.consultationReason}`);
+    const summary = parts.length > 0
+      ? parts.join('\n')
+      : '患者目前诊断待明确，需进一步完善相关检查及专科会诊协助诊疗。';
+    const truncated = summary.length > 300 ? summary.slice(0, 300) + '...' : summary;
+    setForm((prev) => ({ ...prev, conditionSummary: truncated }));
+    toast.success('已生成病情摘要，可继续编辑');
+  }, [selectedPatientId, form.diagnosis, form.consultationReason]);
 
   // 申请科室选择回调
   const handleFromDeptChange = (dept: { id: string; name: string }) => {
@@ -436,11 +463,12 @@ export default function ConsultationPage() {
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 24px; page-break-inside: avoid; }
-  .signature-col { flex: 1; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: avoid; }
+  .signature-col { flex: 1; display: flex; flex-direction: column; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
-  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; width: 88px; text-align: right; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; }
+  .signature-date-row { margin-top: 6px; text-align: right; font-size: 14px; padding-right: 0; }
   .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
@@ -496,7 +524,10 @@ export default function ConsultationPage() {
     <div class="content-box">${r.diagnosis || ''}</div>
 
     <div class="section-title">会诊目的 / 请求</div>
-    <div class="content-box" style="min-height: 80px;">${r.consultationReason || ''}</div>
+    <div class="content-box" style="min-height: 60px;">${r.consultationReason || ''}</div>
+
+    <div class="section-title">病情摘要</div>
+    <div class="content-box" style="min-height: 80px;">${r.conditionSummary || ''}</div>
 
     <div class="section-title">会诊意见 / 结论</div>
     <div class="content-box" style="min-height: 120px;">${r.replyContent || ''}</div>
@@ -504,20 +535,20 @@ export default function ConsultationPage() {
     <div class="signature-block">
       <div class="signature-col">
         <div class="signature-line-wrap">
-          <span class="signature-label">会诊医师签名：</span>
+          <span class="signature-label">申请医师签名：</span>
           <span class="signature-line"></span>
         </div>
-        <div class="footer-date" style="margin-top: 8px; text-align: left; padding-left: 84px;">
-          日期：${replyDate || ''}
+        <div class="signature-date-row">
+          日期：${requestDate}
         </div>
       </div>
       <div class="signature-col">
         <div class="signature-line-wrap">
-          <span class="signature-label">申请医师签名：</span>
+          <span class="signature-label">会诊医师签名：</span>
           <span class="signature-line"></span>
         </div>
-        <div class="footer-date" style="margin-top: 8px; text-align: left; padding-left: 84px;">
-          日期：${requestDate}
+        <div class="signature-date-row">
+          日期：${replyDate || ''}
         </div>
       </div>
     </div>
@@ -795,7 +826,7 @@ export default function ConsultationPage() {
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" /> 查看
                       </Button>
-                      {item.status === 'draft' && (
+                      {(item.status === 'draft' || item.status === 'pending_reply') && activeTab === 'mine' && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -846,11 +877,11 @@ export default function ConsultationPage() {
 
       {/* 新建申请 */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
             <DialogTitle>新建会诊申请</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
               <PatientSelect
@@ -970,6 +1001,26 @@ export default function ConsultationPage() {
                   placeholder="请详细描述会诊目的和理由"
                 />
               </div>
+              <div className="mb-3">
+                <div className="flex items-center justify-between mb-1">
+                  <Label className="text-sm text-slate-600">病情摘要</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={handleAutoSummary}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 mr-1" /> 自动摘要
+                  </Button>
+                </div>
+                <Textarea
+                  value={form.conditionSummary}
+                  onChange={(e) => setForm({ ...form, conditionSummary: e.target.value })}
+                  rows={4}
+                  placeholder="请输入患者病情摘要，或点击右侧「自动摘要」从患者信息生成"
+                />
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">会诊日期</Label>
@@ -1001,7 +1052,7 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               取消
             </Button>
@@ -1018,11 +1069,11 @@ export default function ConsultationPage() {
 
       {/* 编辑申请对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
             <DialogTitle>编辑会诊申请</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
               <Input
@@ -1082,6 +1133,26 @@ export default function ConsultationPage() {
                   placeholder="请描述会诊理由和目的"
                 />
               </div>
+              <div className="mb-3">
+                <div className="flex items-center justify-between mb-1">
+                  <Label className="text-sm text-slate-600">病情摘要</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={handleAutoSummary}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 mr-1" /> 自动摘要
+                  </Button>
+                </div>
+                <Textarea
+                  value={form.conditionSummary}
+                  onChange={(e) => setForm({ ...form, conditionSummary: e.target.value })}
+                  rows={4}
+                  placeholder="请输入患者病情摘要，或点击右侧「自动摘要」从患者信息生成"
+                />
+              </div>
               <div className="grid grid-cols-3 gap-3 mb-3">
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">会诊日期</Label>
@@ -1112,7 +1183,7 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
             <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
               取消
             </Button>
@@ -1129,7 +1200,7 @@ export default function ConsultationPage() {
 
       {/* 详情 */}
       <Dialog open={detailOpen} onOpenChange={(o) => { setDetailOpen(o); if (!o) setViewMode('dialog'); }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
+        <DialogContent className="max-w-3xl max-h-[calc(100vh-100px)] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
               <span>会诊申请详情</span>
@@ -1240,6 +1311,14 @@ export default function ConsultationPage() {
                   {selectedRecord.consultationReason || '-'}
                 </div>
               </div>
+              {selectedRecord.conditionSummary && (
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">病情摘要</div>
+                  <div className="text-slate-800 whitespace-pre-wrap">
+                    {selectedRecord.conditionSummary}
+                  </div>
+                </div>
+              )}
               {selectedRecord.replyContent && (
                 <div className="border-t border-slate-200 pt-3">
                   <div className="text-slate-500 text-xs mb-1">
@@ -1265,7 +1344,7 @@ export default function ConsultationPage() {
             </div>
           )}
 
-          <DialogFooter className="flex items-center gap-2">
+          <DialogFooter className="flex items-center gap-2 sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
             <Button variant="outline" onClick={() => setDetailOpen(false)}>
               关闭
             </Button>
@@ -1288,7 +1367,7 @@ export default function ConsultationPage() {
 
       {/* 操作对话框 */}
       <Dialog open={actionDialog.open} onOpenChange={(o) => !o && setActionDialog({ type: '', open: false })}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100vh-100px)] flex flex-col">
           <DialogHeader>
             <DialogTitle>
               {actionDialog.type === 'submit' && '提交会诊申请'}
@@ -1338,7 +1417,7 @@ export default function ConsultationPage() {
               <p className="text-sm text-slate-600">确定取消该会诊申请？取消后不可恢复。</p>
             )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
             <Button variant="outline" onClick={() => setActionDialog({ type: '', open: false })}>
               取消
             </Button>

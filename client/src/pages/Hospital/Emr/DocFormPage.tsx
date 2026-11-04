@@ -14,7 +14,13 @@ import {
   Calendar as CalendarIcon,
   RotateCcw,
   Search,
+  Eye,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
 import { Card, CardContent } from '@client/src/components/ui/card';
@@ -104,6 +110,22 @@ const formatDate = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
+const formatDateTime = (d: Date): string => {
+  const datePart = formatDate(d);
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${datePart} ${h}:${min}`;
+};
+
+const splitDateTime = (dtStr: string): { date: string; time: string } => {
+  if (!dtStr) return { date: '', time: '' };
+  const parts = dtStr.trim().split(/\s+/);
+  return {
+    date: parts[0] || '',
+    time: parts[1] || '00:00',
+  };
+};
+
 const splitDate = (dateStr: string) => {
   if (!dateStr) return { year: '____', month: '__', day: '__' };
   const parts = dateStr.split('-');
@@ -130,6 +152,15 @@ const formatChineseDate = (dateStr: string): string => {
     return `${m[1]}年${m[2].padStart(2, '0')}月${m[3].padStart(2, '0')}日`;
   }
   return dateStr;
+};
+
+const formatChineseDateTime = (dtStr: string): string => {
+  if (!dtStr) return '';
+  const { date, time } = splitDateTime(dtStr);
+  const cnDate = formatChineseDate(date);
+  if (!time || time === '00:00') return cnDate;
+  const [h, min] = time.split(':');
+  return `${cnDate} ${h}时${min || '00'}分`;
 };
 
 const parseChineseDate = (dateStr: string): Date | undefined => {
@@ -323,77 +354,276 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['生命体征', 'T:___℃  P:___次/分  R:___次/分  BP:___/___mmHg'],
 ];
 
-// 医院表头：英文名宽度 = 中文名宽度
+// 医院表头：湘雅二样式（左缘竖排院名+院徽）+ 中间大标题 + 右上页码
+// 知情同意书样式：院徽+院名居中+标题居中
 function HospitalHeader({
   hospitalName,
   hospitalEnName,
+  title,
+  titleColor = '#000',
+  layout = 'left-vertical',
+  pageNum = 1,
+  patientInfo,
 }: {
   hospitalName: string;
   hospitalEnName: string;
+  title: string;
+  titleColor?: string;
+  layout?: 'left-vertical' | 'center';
+  pageNum?: number;
+  patientInfo?: {
+    ward?: string;
+    bedNo?: string;
+    inpatientNo?: string;
+    patientName?: string;
+    gender?: string;
+    age?: string;
+  };
 }) {
   const chineseRef = useRef<HTMLDivElement>(null);
-  const [chineseWidth, setChineseWidth] = useState<number>(0);
+  const [chineseHeight, setChineseHeight] = useState<number>(0);
 
+  // 测量竖排中文名高度，用于让英文名等宽（竖排时 width 对应横排的 height）
   useEffect(() => {
     if (!chineseRef.current) return;
     const measure = () => {
-      const w = chineseRef.current?.offsetWidth || 0;
-      if (w > 0) setChineseWidth(w);
+      const el = chineseRef.current;
+      if (!el) return;
+      // 竖排时，中文名的 "宽度" 是 offsetHeight
+      const h = el.offsetHeight || 0;
+      if (h > 0) setChineseHeight(h);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(chineseRef.current);
     return () => ro.disconnect();
-  }, [hospitalName]);
+  }, [hospitalName, layout]);
 
+  if (layout === 'center') {
+    // 居中布局：知情同意书等
+    const enRef = useRef<HTMLDivElement>(null);
+    const [cnWidth, setCnWidth] = useState<number>(0);
+
+    useEffect(() => {
+      if (!chineseRef.current) return;
+      const measure = () => {
+        const w = chineseRef.current?.offsetWidth || 0;
+        if (w > 0) setCnWidth(w);
+      };
+      measure();
+      const ro = new ResizeObserver(measure);
+      ro.observe(chineseRef.current);
+      return () => ro.disconnect();
+    }, [hospitalName]);
+
+    return (
+      <div className="mb-4">
+        <div className="flex items-center justify-center gap-3">
+          <Image
+            src={nailongEmblem}
+            alt="医院院徽"
+            className="rounded-full object-cover flex-shrink-0"
+            style={{ height: '52px', width: '52px' }}
+          />
+          <div style={{ textAlign: 'center' }}>
+            <div
+              ref={chineseRef}
+              className="font-bold text-slate-800 inline-block"
+              style={{
+                fontSize: '22px',
+                letterSpacing: '3px',
+                lineHeight: 1.2,
+                whiteSpace: 'nowrap',
+                fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
+              }}
+            >
+              {hospitalName}
+            </div>
+            <div
+              className="text-slate-500 mx-auto"
+              ref={enRef}
+              style={{
+                fontSize: '11px',
+                marginTop: '5px',
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                whiteSpace: 'nowrap',
+                width: cnWidth > 0 ? `${cnWidth}px` : 'auto',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                letterSpacing: '0.5px',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: '100%',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                }}
+              >
+                {hospitalEnName}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // left-vertical 布局：湘雅二病程记录样式
+  // 左缘：院徽 + 竖排院名（中文在上，英文在下）
+  // 中间：大标题
+  // 右上：页码
+  // 标题下方：患者信息行（上下横线）
   return (
-    <div className="mb-6">
-      <div className="flex items-center justify-center gap-3 mb-1">
-        <Image
-          src={nailongEmblem}
-          alt="医院院徽"
-          className="rounded-full object-cover flex-shrink-0"
-          style={{ height: '48px', width: '48px' }}
-        />
-        <div style={{ textAlign: 'center' }}>
+    <div className="relative mb-2" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+      {/* 右上角页码 */}
+      <div
+        className="absolute top-0 right-0 text-slate-700"
+        style={{
+          fontSize: '13px',
+          fontFamily: 'SimSun, "宋体", serif',
+        }}
+      >
+        第 {pageNum} 页
+      </div>
+
+      {/* 左侧竖排院名 + 院徽 */}
+      <div
+        className="absolute left-0 top-0 flex flex-col items-center"
+        style={{ height: '90px', gap: '4px' }}
+      >
+        {/* 院徽 */}
+        <div className="flex-shrink-0" style={{ paddingTop: '4px' }}>
+          <Image
+            src={nailongEmblem}
+            alt="医院院徽"
+            className="rounded-full object-cover"
+            style={{ height: '36px', width: '36px' }}
+          />
+        </div>
+        {/* 竖排院名：中文 + 英文并列竖排，高度一致 */}
+        <div
+          className="flex items-start justify-center"
+          style={{ writingMode: 'vertical-rl', textOrientation: 'upright', height: chineseHeight > 0 ? `${chineseHeight}px` : '60px' }}
+        >
+          {/* 中文名（竖排） */}
           <div
             ref={chineseRef}
-            className="font-bold text-slate-800 inline-block"
+            className="font-bold text-slate-800"
             style={{
-              fontSize: '22px',
+              fontSize: '18px',
               letterSpacing: '3px',
               lineHeight: 1.2,
+              fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
               whiteSpace: 'nowrap',
+              height: 'auto',
             }}
           >
             {hospitalName}
           </div>
+          {/* 英文名（竖排，用 transform 拉伸使总高度 = 中文名高度） */}
           <div
-            className="text-slate-500 mx-auto"
+            className="text-slate-600"
             style={{
-              fontSize: '11px',
-              letterSpacing: '1.5px',
-              marginTop: '5px',
+              fontSize: '9px',
               fontFamily: 'Georgia, "Times New Roman", serif',
+              letterSpacing: '0.5px',
+              lineHeight: 1.15,
               whiteSpace: 'nowrap',
-              width: chineseWidth > 0 ? `${chineseWidth}px` : 'auto',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
+              // 用 transform scaleY 拉伸英文名使其高度匹配中文名
+              transformOrigin: 'top center',
+              transform: chineseHeight > 0
+                ? `scaleY(${chineseHeight / Math.max(12, hospitalEnName.length * 11)})`
+                : 'none',
+              marginRight: '4px',
             }}
           >
-            <span
-              style={{
-                display: 'inline-block',
-                width: '100%',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-              }}
-            >
-              {hospitalEnName}
-            </span>
+            {hospitalEnName}
           </div>
         </div>
       </div>
+
+      {/* 中间标题区 */}
+      <div
+        className="flex flex-col items-center justify-center"
+        style={{ minHeight: '90px', marginLeft: '80px', marginRight: '60px' }}
+      >
+        <div
+          className="font-bold text-center"
+          style={{
+            fontSize: '22px',
+            letterSpacing: '6px',
+            lineHeight: 1.3,
+            color: titleColor,
+            fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
+            paddingTop: '18px',
+            paddingBottom: '4px',
+          }}
+        >
+          {title}
+        </div>
+      </div>
+
+      {/* 患者信息行（上下横线） */}
+      {patientInfo && (
+        <div
+          className="mt-1"
+          style={{
+            borderTop: '1px solid #1a1a1a',
+            borderBottom: '1px solid #1a1a1a',
+            padding: '5px 0',
+            marginLeft: '80px',
+            marginRight: '0',
+          }}
+        >
+          <div
+            className="flex items-center justify-between flex-wrap"
+            style={{
+              fontSize: '12px',
+              fontFamily: 'SimSun, "宋体", serif',
+              color: '#1a1a1a',
+              gap: '6px 12px',
+            }}
+          >
+            {/* 左侧：姓名、性别、年龄 */}
+            <div className="flex items-center gap-3 flex-wrap">
+              <PatientInfoItem label="姓名" value={patientInfo.patientName} />
+              <PatientInfoItem label="性别" value={patientInfo.gender} />
+              <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
+            </div>
+            {/* 右侧：病区、床号、住院号 */}
+            <div className="flex items-center gap-3 flex-wrap">
+              <PatientInfoItem label="病区" value={patientInfo.ward} />
+              <PatientInfoItem label="床号" value={patientInfo.bedNo} />
+              <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PatientInfoItem({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="flex items-center" style={{ minWidth: 0 }}>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{label}：</span>
+      <span
+        style={{
+          minWidth: '3em',
+          borderBottom: '1px solid #1a1a1a',
+          padding: '0 2px',
+          lineHeight: '1.4',
+          textAlign: 'center',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          flexShrink: 1,
+        }}
+      >
+        {value || ''}
+      </span>
     </div>
   );
 }
@@ -407,6 +637,16 @@ function getFieldPlaceholder(label: string, section?: string): string {
   }
   // 3. 兜底
   return section ? `请输入${section}相关${label}内容` : `请输入${label}内容`;
+}
+
+function isConsentTemplate(template: DocTemplate): boolean {
+  if (template.cat && (template.cat.includes('知情') || template.cat.includes('同意'))) {
+    return true;
+  }
+  if (/知情|同意书|告知书/.test(template.name)) {
+    return true;
+  }
+  return false;
 }
 
 export default function DocFormPage() {
@@ -430,69 +670,103 @@ export default function DocFormPage() {
     return '/hospital/emr/center';
   })();
   const printRef = useRef<HTMLDivElement>(null);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const a4ContentRef = useRef<HTMLDivElement>(null);
+  const [a4Scale, setA4Scale] = useState(1);
+
+  useEffect(() => {
+    if (!showViewDialog) return;
+    // 计算 A4 缩放比例：使 A4 内容适配弹窗高度
+    const calcScale = () => {
+      const vh = window.innerHeight;
+      const maxHeight = vh - 80;
+      // A4 比例：210 × 297mm，按高度适配
+      const a4HeightPx = 1123; // 297mm @ 96dpi 近似值，用比例即可
+      const a4WidthPx = 794;  // 210mm
+      const scale = maxHeight / a4HeightPx;
+      setA4Scale(Math.min(scale, 1));
+    };
+    calcScale();
+    window.addEventListener('resize', calcScale);
+    return () => window.removeEventListener('resize', calcScale);
+  }, [showViewDialog]);
 
   const template = docTemplates.find(
     (t: DocTemplate) => t.id === Number(docId)
   );
 
   const [record, setRecord] = useState<DocRecord | null>(null);
+  const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState<DocRecord[]>([]);
   const [contextPatient, setContextPatient] = useEmrPatient();
 
   useEffect(() => {
     if (!template) return;
-    if (recordId && recordId !== 'new') {
-      const existing = getDocRecord(recordId);
-      if (existing) {
-        setRecord(existing);
-        // 如果记录有关联患者，同步到 context
-        if (existing.patientId && contextPatient?.id !== existing.patientId) {
-          // 尝试从搜索结果获取完整 Patient 对象比较麻烦，这里只在 context 为空时回填
-          if (!contextPatient) {
-            // 构造一个最小 Patient 对象用于回显
-            setContextPatient({
-              id: existing.patientId,
-              name: existing.patientName,
-              patientNo: String(existing.formData.patientNo || ''),
-              gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
-              age: existing.formData.age ? Number(existing.formData.age) : 0,
-              phone: String(existing.formData.phone || ''),
-              idCard: String(existing.formData.idCard || ''),
-              address: String(existing.formData.address || ''),
-              department: String(existing.formData.department || ''),
-              bedNo: String(existing.formData.bedNo || ''),
-              patientType: '',
-              diagnosis: '',
-            });
+    let cancelled = false;
+
+    async function loadRecord() {
+      if (recordId && recordId !== 'new') {
+        try {
+          const existing = await getDocRecord(recordId);
+          if (cancelled) return;
+          if (existing) {
+            setRecord(existing);
+            // 如果记录有关联患者，同步到 context
+            if (existing.patientId && contextPatient?.id !== existing.patientId) {
+              if (!contextPatient) {
+                setContextPatient({
+                  id: existing.patientId,
+                  name: existing.patientName || '',
+                  patientNo: String(existing.formData.patientNo || ''),
+                  gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
+                  age: existing.formData.age ? Number(existing.formData.age) : 0,
+                  phone: String(existing.formData.phone || ''),
+                  idCard: String(existing.formData.idCard || ''),
+                  address: String(existing.formData.address || ''),
+                  department: String(existing.formData.department || ''),
+                  bedNo: String(existing.formData.bedNo || ''),
+                  patientType: '',
+                  diagnosis: '',
+                });
+              }
+            }
+            setRecordLoading(false);
+            return;
           }
+        } catch {
+          // 加载失败，走新建流程
         }
-        return;
       }
-    }
-    const newRec = createNewRecord(template.id, template.name);
-    // 新建草稿时，自动填充所有日期字段为当前日期
-    const today = formatDate(new Date());
-    template.fields.forEach((f: DocField) => {
-      if (f.type === 'date' && !newRec.formData[f.key]) {
-        newRec.formData[f.key] = today;
+      // 新建记录
+      const newRec = createNewRecord(template.id, template.name);
+      const now = new Date();
+      const dateTimeNow = formatDateTime(now);
+      template.fields.forEach((f: DocField) => {
+        if (f.type === 'date' && !newRec.formData[f.key]) {
+          newRec.formData[f.key] = dateTimeNow;
+        }
+      });
+      if (contextPatient) {
+        newRec.patientId = contextPatient.id;
+        newRec.patientName = contextPatient.name;
+        newRec.formData = {
+          ...newRec.formData,
+          patientName: contextPatient.name,
+          idCard: contextPatient.idCard || '',
+          patientNo: contextPatient.patientNo || '',
+          gender: contextPatient.gender || '',
+          age: contextPatient.age ? String(contextPatient.age) : '',
+          phone: contextPatient.phone || '',
+          address: contextPatient.address || '',
+        };
       }
-    });
-    // 新建草稿时，从 context 预填充患者
-    if (contextPatient) {
-      newRec.patientId = contextPatient.id;
-      newRec.patientName = contextPatient.name;
-      newRec.formData = {
-        ...newRec.formData,
-        patientName: contextPatient.name,
-        idCard: contextPatient.idCard || '',
-        patientNo: contextPatient.patientNo || '',
-        gender: contextPatient.gender || '',
-        age: contextPatient.age ? String(contextPatient.age) : '',
-        phone: contextPatient.phone || '',
-        address: contextPatient.address || '',
-      };
+      setRecord(newRec);
+      setRecordLoading(false);
     }
-    setRecord(newRec);
+
+    loadRecord();
+    return () => { cancelled = true; };
   }, [template, recordId]);
 
   if (!template) {
@@ -597,15 +871,19 @@ export default function DocFormPage() {
     });
   };
 
-  const handleSave = (status: DocRecord['status'] = 'draft') => {
+  const handleSave = async (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
     // 只升级状态，不降级（draft < saved < pending_review < qc_pending < qc_done）
     const currentLevel = STATUS_LEVELS[record.status];
     const targetLevel = STATUS_LEVELS[status];
     const finalStatus = targetLevel > currentLevel ? status : record.status;
     const toSave = { ...record, status: finalStatus };
-    saveDocRecord(toSave);
-    setRecord(toSave);
+    try {
+      const saved = await saveDocRecord(toSave);
+      setRecord(saved);
+    } catch {
+      setRecord(toSave);
+    }
     const msgMap: Record<DocRecord['status'], string> = {
       draft: '已保存为草稿',
       saved: '已保存',
@@ -616,11 +894,15 @@ export default function DocFormPage() {
     toast.success(msgMap[finalStatus] || '已保存');
   };
 
-  const handleRevokeSubmit = () => {
+  const handleRevokeSubmit = async () => {
     if (!record) return;
     const toSave = { ...record, status: 'saved' as const };
-    saveDocRecord(toSave);
-    setRecord(toSave);
+    try {
+      const saved = await saveDocRecord(toSave);
+      setRecord(saved);
+    } catch {
+      setRecord(toSave);
+    }
     toast.success('已撤回，可重新编辑');
   };
 
@@ -851,7 +1133,21 @@ export default function DocFormPage() {
       });
   };
 
-  const history = getDocHistory(template.id, record.patientId);
+  // 加载历史记录列表（云端优先）
+  useEffect(() => {
+    if (!template || !record) return;
+    let cancelled = false;
+    async function loadHistory() {
+      try {
+        const list = await getDocHistory(template.id, record.patientId);
+        if (!cancelled) setHistory(list);
+      } catch {
+        if (!cancelled) setHistory([]);
+      }
+    }
+    loadHistory();
+    return () => { cancelled = true; };
+  }, [template, record?.patientId, record?.id]);
 
   return (
     <div className="space-y-4 pb-8">
@@ -879,6 +1175,10 @@ export default function DocFormPage() {
           >
             <History size={14} />
             历史记录 {history.length > 0 && `(${history.length})`}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowViewDialog(true)} className="gap-1">
+            <Eye size={14} />
+            查看
           </Button>
           <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
             <Printer size={14} />
@@ -992,22 +1292,34 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <HospitalHeader hospitalName={hospitalName} hospitalEnName={hospitalEnName} />
-              <div className={`font-bold text-center ${template.id === 54 ? 'text-red-700' : template.id === 55 ? 'text-pink-700' : 'text-slate-800'}`} style={{ fontSize: '20px', margin: '14px 0 4px', letterSpacing: '2px' }}>
-                {template.name}
-              </div>
+          <HospitalHeader
+            hospitalName={hospitalName}
+            hospitalEnName={hospitalEnName}
+            title={template.name}
+            titleColor={template.id === 54 ? '#b91c1c' : template.id === 55 ? '#be185d' : '#000'}
+            layout={isConsentTemplate(template) ? 'center' : 'left-vertical'}
+            pageNum={1}
+            patientInfo={{
+              ward: String(record.formData.ward || ''),
+              bedNo: String(record.formData.bedNo || ''),
+              inpatientNo: String(record.formData.inpatientNo || record.formData.patientNo || ''),
+              patientName: record.patientName || String(record.formData.patientName || ''),
+              gender: String(record.formData.gender || ''),
+              age: String(record.formData.age || ''),
+            }}
+          />
               {template.id === 54 && (
-                <div className="text-red-600 font-medium" style={{ fontSize: '12px' }}>
+                <div className="text-red-600 font-medium text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   麻醉药品专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
                 </div>
               )}
               {template.id === 55 && (
-                <div className="text-pink-600 font-medium" style={{ fontSize: '12px' }}>
+                <div className="text-pink-600 font-medium text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   {record.formData.psychotropicCategory || '精神药品'}专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
                 </div>
               )}
-              {template.id !== 54 && template.id !== 55 && (
-                <div className="text-slate-500 text-center" style={{ fontSize: '12px' }}>
+              {template.id !== 54 && template.id !== 55 && !isConsentTemplate(template) && (
+                <div className="text-slate-500 text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   {template.desc}
                 </div>
               )}
@@ -1045,6 +1357,80 @@ export default function DocFormPage() {
             </div>
         </div>
       </div>
+
+      {/* A4 查看弹窗 */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent
+          className="p-0 overflow-hidden bg-slate-100"
+          style={{
+            maxHeight: 'calc(100vh - 80px)',
+            maxWidth: 'none',
+            width: 'auto',
+            border: 'none',
+          }}
+          showCloseButton={false}
+        >
+          <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
+          {/* 工具栏 */}
+          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
+            <span className="text-sm font-medium text-slate-700">{template.name}</span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="gap-1 h-7 text-xs"
+              >
+                <Printer size={12} />
+                打印
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowViewDialog(false)}
+                className="gap-1 h-7 text-xs"
+                aria-label="关闭预览"
+              >
+                关闭
+              </Button>
+            </div>
+          </div>
+          {/* A4 内容区：transform scale 适配，禁止溢出滚动 */}
+          <div
+            className="flex items-center justify-center bg-slate-200 overflow-hidden"
+            style={{
+              height: 'calc(100vh - 130px)',
+              padding: '20px',
+            }}
+          >
+            <div
+              ref={a4ContentRef}
+              style={{
+                width: '210mm',
+                height: '297mm',
+                transform: `scale(${a4Scale})`,
+                transformOrigin: 'center center',
+                flexShrink: 0,
+                background: '#fff',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                overflow: 'hidden',
+              }}
+              dangerouslySetInnerHTML={{
+                __html: record
+                  ? buildViewDocumentHtml(
+                      template,
+                      record.formData,
+                      record.doctorName || '',
+                      record.doctorSigned || false,
+                      hospitalName,
+                      hospitalEnName,
+                    )
+                  : '',
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1390,33 +1776,60 @@ function renderFormSections(
       const renderSignatures = () => {
         if (names.length === 0) return null;
         return (
-          <div className="flex items-center gap-3 flex-wrap">
-            {names.map((name, idx) => (
-              <div key={name + idx} className="flex items-center gap-1.5">
-                {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
-                <span className="text-sm text-slate-700 whitespace-nowrap">{name}</span>
-                <span
-                  className="inline-flex items-center justify-center h-9 overflow-visible flex-shrink-0"
-                  style={{ minWidth: '60px' }}
-                >
-                  {getSignatureByName(name, 'doctor') ? (
-                    <Image
-                      src={getSignatureByName(name, 'doctor')!}
-                      alt={`${name}签名`}
-                      className="max-w-full max-h-full w-auto h-auto object-contain opacity-85"
-                      style={{ backgroundColor: 'transparent' }}
-                    />
-                  ) : (
-                    <span
-                      className="font-bold text-slate-700 text-base"
-                      style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                    >
-                      {name}
-                    </span>
-                  )}
-                </span>
+          <div className="w-full">
+            {/* 签名行：打印体姓名在左，签名图在右 */}
+            <div className="flex items-center justify-between w-full gap-4" style={{ minHeight: '48px' }}>
+              {/* 左侧：打印体姓名，多人用 / 分隔 */}
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {names.map((name: string, idx: number) => (
+                  <span key={name + '-name-' + idx} className="flex items-center gap-1">
+                    {idx > 0 && <span className="text-slate-500 text-sm">/</span>}
+                    <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
+                  </span>
+                ))}
               </div>
-            ))}
+              {/* 右侧：签名图并排，等比缩放不变形 */}
+              <div className="flex items-center gap-2 flex-1 justify-end flex-wrap">
+                {names.map((name: string, idx: number) => {
+                  const sigUrl = getSignatureByName(name, 'doctor');
+                  return (
+                    <span
+                      key={name + '-sig-' + idx}
+                      className="inline-flex items-center justify-center flex-shrink-0"
+                      style={{
+                        maxWidth: '140px',
+                        maxHeight: '48px',
+                        width: 'auto',
+                        height: 'auto',
+                      }}
+                    >
+                      {sigUrl ? (
+                        <img
+                          src={sigUrl}
+                          alt={`${name}签名`}
+                          style={{
+                            maxWidth: '100%',
+                            maxHeight: '48px',
+                            width: 'auto',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            opacity: 0.85,
+                            backgroundColor: 'transparent',
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className="font-bold text-slate-700 text-base"
+                          style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                        >
+                          {name}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         );
       };
@@ -1435,37 +1848,56 @@ function renderFormSections(
               width={160}
             />
           </div>
-          {/* 已选签名展示（独立展示行，多医生并排） */}
+          {/* 已选签名展示（独立展示行，多医生并排：左名右图） */}
           {names.length > 0 && (
             <div className="mt-1">
               {renderSignatures()}
             </div>
           )}
-          {/* 日期：在签名行下方（如果有配对日期字段） */}
+          {/* 日期时间：在签名区最底部（签名行下方） */}
           {dateField && (
-            <div className="mt-1.5 flex items-center gap-2">
+            <div className="mt-3 flex items-center gap-2" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
               <span className="text-xs text-slate-500 whitespace-nowrap flex-shrink-0">{dateField.label}：</span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className={`text-xs text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
-                    style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
-                  >
-                    {dateVal || '请选择日期'}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
-                  <Calendar
-                    mode="single"
-                    selected={dateVal ? new Date(dateVal) : undefined}
-                    onSelect={(d) => {
-                      if (d) updateField(dateField.key, formatDate(d));
-                    }}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <div className="flex items-center gap-2 flex-1">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={`text-xs text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
+                      style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
+                    >
+                      {splitDateTime(dateVal).date || '请选择日期'}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                    <Calendar
+                      mode="single"
+                      selected={dateVal ? new Date(splitDateTime(dateVal).date) : undefined}
+                      onSelect={(d) => {
+                        if (d) {
+                          const { time } = splitDateTime(dateVal);
+                          updateField(dateField.key, `${formatDate(d)} ${time || '00:00'}`);
+                        }
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                <input
+                  type="time"
+                  value={splitDateTime(dateVal).time || '00:00'}
+                  onChange={(e) => {
+                    const { date } = splitDateTime(dateVal);
+                    if (date) {
+                      updateField(dateField.key, `${date} ${e.target.value}`);
+                    } else {
+                      updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
+                    }
+                  }}
+                  className="text-xs px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -1577,33 +2009,50 @@ function renderFormSections(
     }
     if (field.type === 'date') {
       const val = getStr(field.key);
-      const dateObj = val ? new Date(val) : undefined;
+      const { date: datePart, time: timePart } = splitDateTime(val);
+      const dateObj = datePart ? new Date(datePart) : undefined;
       const displayText = val || '请选择日期';
       return (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={`flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-            >
-              <span className="inline-flex items-center gap-1 w-full">
-                <span className="flex-1 truncate">{displayText}</span>
-                <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
-              </span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
-            <Calendar
-              mode="single"
-              selected={dateObj}
-              onSelect={(d) => {
-                if (d) updateField(field.key, formatDate(d));
-              }}
-              initialFocus
-            />
-          </PopoverContent>
-        </Popover>
+        <div className="flex-1 w-full flex items-center gap-2 min-w-0">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
+                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
+              >
+                <span className="inline-flex items-center gap-1 w-full">
+                  <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
+                  <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
+                </span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+              <Calendar
+                mode="single"
+                selected={dateObj}
+                onSelect={(d) => {
+                  if (d) {
+                    const newDate = formatDate(d);
+                    const existingTime = timePart || '00:00';
+                    updateField(field.key, `${newDate} ${existingTime}`);
+                  }
+                }}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+          <input
+            type="time"
+            value={timePart || '00:00'}
+            onChange={(e) => {
+              const existingDate = datePart || formatDate(new Date());
+              updateField(field.key, `${existingDate} ${e.target.value}`);
+            }}
+            className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+          />
+        </div>
       );
     }
     if (field.type === 'textarea') {
@@ -1646,9 +2095,12 @@ function renderFormSections(
               key={field.key}
               className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
             >
-              <span className={`text-slate-700 ${stacked || field.fullWidth ? 'text-sm font-bold' : 'whitespace-nowrap flex-shrink-0'} ${field.fullWidth ? 'w-full block' : ''}`}>
-                {field.label}：
-              </span>
+              {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
+              {field.type !== 'doctor' && (
+                <span className={`text-slate-700 ${stacked || field.fullWidth ? 'text-sm font-bold' : 'whitespace-nowrap flex-shrink-0'} ${field.fullWidth ? 'w-full block' : ''}`}>
+                  {field.label}：
+                </span>
+              )}
               <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0'}>
                 {renderFieldInput(field, section.fields)}
               </div>
@@ -1796,27 +2248,46 @@ function renderSurgerySafetyForm(
                       </SelectContent>
                     </Select>
                   ) : field.type === 'date' ? (
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          className={`flex-1 ml-2 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                        >
-                          {String(formData[field.key] || '请选择日期')}
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
-                        <Calendar
-                          mode="single"
-                          selected={formData[field.key] ? new Date(String(formData[field.key])) : undefined}
-                          onSelect={(d) => {
-                            if (d) updateField(field.key, formatDate(d));
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <div className="flex-1 ml-2 flex items-center gap-2 min-w-0">
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
+                          >
+                            {splitDateTime(String(formData[field.key] || '')).date || '请选择日期'}
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                          <Calendar
+                            mode="single"
+                            selected={formData[field.key] ? new Date(splitDateTime(String(formData[field.key])).date) : undefined}
+                            onSelect={(d) => {
+                              if (d) {
+                                const { time } = splitDateTime(String(formData[field.key] || ''));
+                                updateField(field.key, `${formatDate(d)} ${time || '00:00'}`);
+                              }
+                            }}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <input
+                        type="time"
+                        value={splitDateTime(String(formData[field.key] || '')).time || '00:00'}
+                        onChange={(e) => {
+                          const { date } = splitDateTime(String(formData[field.key] || ''));
+                          if (date) {
+                            updateField(field.key, `${date} ${e.target.value}`);
+                          } else {
+                            updateField(field.key, `${formatDate(new Date())} ${e.target.value}`);
+                          }
+                        }}
+                        className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      />
+                    </div>
                   ) : (
                     <Input
                       type="text"
@@ -1903,7 +2374,7 @@ function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatChineseDate(dateVal || formatDate(new Date()));
+  const signDateStr = formatChineseDateTime(dateVal || formatDateTime(new Date()));
   const sections = buildPrintSections(template, formData);
 
   const isNarcotic = template.id === 54;
@@ -1932,6 +2403,23 @@ function buildViewDocumentHtml(
   const signatureImgUrl = doctorSigned && doctorName
     ? getSignatureByName(doctorName, 'doctor')
     : '';
+
+  // 判断是否为知情同意书类（居中布局）还是病程记录类（左缘竖排布局）
+  const isConsent = (() => {
+    if (template.cat && (template.cat.includes('知情') || template.cat.includes('同意'))) return true;
+    if (/知情|同意书|告知书/.test(template.name)) return true;
+    return false;
+  })();
+
+  const patientName = String(formData.patientName || '');
+  const patientGender = String(formData.gender || '');
+  const patientAge = formData.age
+    ? `${Array.isArray(formData.age) ? formData.age.join('') : formData.age}岁`
+    : '';
+  const patientWard = String(formData.ward || '');
+  const patientBedNo = String(formData.bedNo || '');
+  const patientInpatientNo = String(formData.inpatientNo || formData.patientNo || '');
+  const hasPatientInfo = !!(patientName || patientWard || patientInpatientNo);
 
   const viewStyles = `
     .section-title {
@@ -2053,8 +2541,9 @@ function buildViewDocumentHtml(
       bottom: 3px;
       left: 50%;
       transform: translateX(-50%);
-      height: 28px;
+      max-height: 28px;
       width: auto;
+      height: auto;
       max-width: 90%;
       object-fit: contain;
     }
@@ -2070,16 +2559,17 @@ function buildViewDocumentHtml(
       bottom: 3px;
       left: 50%;
       transform: translateX(-50%);
-      height: 28px;
+      max-height: 28px;
       width: auto;
+      height: auto;
       max-width: 90%;
       object-fit: contain;
     }
-    /* 新签名布局：姓名左 + 签名图右 + 日期在下 */
+    /* 新签名布局：姓名左 + 签名图右 + 日期在下（整行） */
     .sign-grid-new {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       margin-top: 36px;
       page-break-inside: avoid;
       break-inside: avoid;
@@ -2088,19 +2578,24 @@ function buildViewDocumentHtml(
       display: flex;
       flex-direction: column;
     }
+    .sign-item-new.sign-date-row {
+      border-top: 1px solid #1a1a1a;
+      padding-top: 6px;
+    }
     .sign-row-main {
       display: flex;
       align-items: center;
-      gap: 6px;
-      min-height: 42px;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 40px;
       border-bottom: 1px solid #1a1a1a;
     }
     .sign-doctors-row {
       display: flex;
       align-items: center;
       gap: 4px;
-      flex-wrap: wrap;
       flex: 1;
+      justify-content: flex-end;
     }
     .sign-doctor-group {
       display: inline-flex;
@@ -2118,18 +2613,21 @@ function buildViewDocumentHtml(
       color: #1a1a1a;
       white-space: nowrap;
       flex-shrink: 0;
+      font-weight: 500;
     }
     .sign-img-wrap {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 60px;
-      height: 36px;
+      max-width: 120px;
+      max-height: 28px;
+      width: auto;
+      height: auto;
       flex-shrink: 0;
     }
     .sign-img {
       max-width: 100%;
-      max-height: 100%;
+      max-height: 28px;
       width: auto;
       height: auto;
       object-fit: contain;
@@ -2163,34 +2661,30 @@ function buildViewDocumentHtml(
       const names: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 多医生签名水平并排：姓名+签名图为一组，用 / 分隔
-      const doctorsHtml = names.length > 0
-        ? names.map((name, idx) => {
+      // 打印体姓名（左） + 签名图（右），多医生用 / 分隔
+      const namesHtml = names.length > 0
+        ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
+        : '<span class="sign-placeholder">&nbsp;</span>';
+      const sigsHtml = names.length > 0
+        ? names.map((name) => {
             const imgUrl = getSignatureByName(name, 'doctor');
-            return `
-              <span class="sign-doctor-group">
-                ${idx > 0 ? '<span class="sign-sep">/</span>' : ''}
-                <span class="sign-name">${name}</span>
-                <span class="sign-img-wrap">
-                  ${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}
-                </span>
-              </span>
-            `;
+            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '<span class="sign-placeholder">&nbsp;</span>';
       return `<div class="sign-item-new">
         <div class="sign-row-main">
           <span class="sign-item-label">${f.label}：</span>
-          <div class="sign-doctors-row">
-            ${doctorsHtml}
+          <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:space-between;">
+            <span style="display:flex;align-items:center;gap:4px;">${namesHtml}</span>
+            <span class="sign-doctors-row">${sigsHtml}</span>
           </div>
         </div>
       </div>`;
     }).join('');
     signatureAreaHtml = `<div class="sign-grid-new">
         ${signItems}
-        <div class="sign-item-new">
-          <div class="sign-row-main">
+        <div class="sign-item-new sign-date-row">
+          <div style="display:flex;align-items:center;gap:6px;">
             <span class="sign-item-label">日期：</span>
             <span class="sign-date-val">${signDateStr}</span>
           </div>
@@ -2221,23 +2715,85 @@ function buildViewDocumentHtml(
       </div>`;
   }
 
-  return `
-    <style>${viewStyles}</style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
-      ${cornerBadge}
+  const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+
+  // 构建表头 HTML
+  let headerHtml: string;
+  if (isConsent) {
+    // 知情同意书：院徽+院名+英文水平居中排列
+    headerHtml = `
       <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
         <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
-          <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+          <img src="${emblemUrl}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
           <div style="text-align:center;display:inline-block;min-width:0;">
             <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;display:inline-block;">${hospitalName}</div>
-            <div style="font-size:11px;letter-spacing:1.5px;color:#333;margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-weight:500;white-space:nowrap;text-align:justify;text-align-last:justify;width:100%;">
-              <span style="display:inline-block;width:100%;text-align:justify;text-align-last:justify;">${hospitalEnName}</span>
+            <div style="font-size:11px;letter-spacing:1.5px;color:#333;margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-weight:500;margin-left:auto;margin-right:auto;text-align:justify;text-align-last:justify;">
+              <span style="display:inline-block;text-align:justify;text-align-last:justify;letter-spacing:normal;transform:scaleX(${Math.max(1, (hospitalName.length * 17) / Math.max(hospitalEnName.length * 6.5, 1))});transform-origin:center center;">${hospitalEnName}</span>
             </div>
           </div>
         </div>
       </div>
       <div style="font-size:22px;font-weight:700;margin:18px 0 14px;letter-spacing:4px;text-align:center;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;">${template.name}</div>
-      ${subtitleHtml}
+    `;
+  } else {
+    // 病程记录类：左缘竖排院名 + 右上页码 + 中间标题 + 患者信息行
+    const patientRowHtml = hasPatientInfo ? `
+      <div style="margin-top:8px;margin-left:90px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:6px 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;gap:8px 16px;">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+            <span>姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientName || ''}</span></span>
+            <span>性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || ''}</span></span>
+            <span>年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || ''}</span></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+            <span>病区：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || ''}</span></span>
+            <span>床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || ''}</span></span>
+            <span>住院号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || ''}</span></span>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    headerHtml = `
+      <div style="position:relative;margin-bottom:8px;min-height:90px;">
+        <!-- 右上角页码 -->
+        <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#333;">
+          第 1 页
+        </div>
+        <!-- 左侧竖排院名 + 院徽 -->
+        <div style="position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:8px;height:90px;">
+          <div style="flex-shrink:0;padding-top:8px;">
+            <img src="${emblemUrl}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;" alt="院徽" />
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:6px;writing-mode:vertical-rl;text-orientation:upright;">
+            <!-- 中文名（竖排，右列） -->
+            <div style="font-size:20px;font-weight:700;letter-spacing:4px;line-height:1.15;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">
+              ${hospitalName}
+            </div>
+            <!-- 英文名（竖排，等宽匹配中文名高度） -->
+            <div style="font-size:9px;font-family:Georgia,'Times New Roman',serif;color:#555;letter-spacing:0.5px;line-height:1.15;white-space:nowrap;writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:center;height:${Math.round(hospitalName.length * 22)}px;">
+              <span style="transform:scaleY(${Math.round(hospitalName.length * 22) / Math.max(12, hospitalEnName.length * 10)});transform-origin:top center;">${hospitalEnName}</span>
+            </div>
+          </div>
+        </div>
+        <!-- 中间标题区 -->
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:90px;margin-left:90px;margin-right:60px;">
+          <div style="font-size:24px;font-weight:700;letter-spacing:6px;line-height:1.3;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;padding-top:20px;padding-bottom:4px;text-align:center;">
+            ${template.name}
+          </div>
+        </div>
+        ${patientRowHtml}
+      </div>
+    `;
+  }
+
+  return `
+    <style>${viewStyles}</style>
+    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
+      * { background: transparent !important; }
+      ${cornerBadge}
+      ${headerHtml}
+      ${isConsent ? subtitleHtml : ''}
       ${sections}
       ${signatureAreaHtml}
     </div>
@@ -2271,12 +2827,12 @@ function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化为中文年月日
+  // 获取打印值：日期字段格式化为中文年月日时分
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
-      return formatChineseDate(val);
+      return formatChineseDateTime(val);
     }
     return val;
   };

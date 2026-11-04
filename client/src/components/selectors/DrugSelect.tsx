@@ -601,6 +601,30 @@ export function DrugSelect(props: DrugSelectProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // 下拉列表滚动边界处理：滚到顶/底时阻止页面继续滚动
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current;
+    if (!el) return;
+    const scrollEl = el.querySelector('.drug-scroll-area') as HTMLDivElement | null;
+    if (!scrollEl) return;
+    const handleWheel = (e: WheelEvent) => {
+      const { scrollTop, scrollHeight, clientHeight } = scrollEl;
+      const goingDown = e.deltaY > 0;
+      const goingUp = e.deltaY < 0;
+      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+      const atTop = scrollTop <= 0;
+      if ((goingDown && atBottom) || (goingUp && atTop)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    scrollEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      scrollEl.removeEventListener('wheel', handleWheel);
+    };
+  }, [open, mergedResults.length]);
+
   const getStockBadge = (stock: number) => {
     if (stock > 100) return <Badge variant="secondary" className="text-xs">库存充足</Badge>;
     if (stock > 20) return <Badge variant="default" className="text-xs bg-amber-50 text-amber-700 hover:bg-amber-50">库存一般</Badge>;
@@ -711,7 +735,7 @@ export function DrugSelect(props: DrugSelectProps) {
            </div>
 
           {/* 搜索结果区 */}
-          <div className="overflow-y-auto flex-1">
+          <div className="drug-scroll-area overflow-y-auto flex-1 max-h-[320px]">
             {mergedResults.length === 0 ? (
               <div className="p-4 text-center text-sm text-slate-400">
                 {keyword ? '未找到相关药品' : '请输入关键词搜索'}

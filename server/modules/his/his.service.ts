@@ -4692,19 +4692,25 @@ export class HisService implements OnModuleInit {
     keyword: string | undefined,
     page: number,
     pageSize: number,
+    patientType?: string,
   ): Promise<PatientSearchResponse> {
     const safePage = Math.max(1, page || 1);
     const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
     const offset = (safePage - 1) * safePageSize;
 
-    const whereCondition = keyword
-      ? or(
-          ilike(hisPatients.name, `%${keyword}%`),
-          ilike(hisPatients.phone, `%${keyword}%`),
-          ilike(hisPatients.patientNo, `%${keyword}%`),
-          ilike(hisPatients.idCard, `%${keyword}%`),
-        )
-      : undefined;
+    const conditions = [];
+    if (keyword) {
+      conditions.push(or(
+        ilike(hisPatients.name, `%${keyword}%`),
+        ilike(hisPatients.phone, `%${keyword}%`),
+        ilike(hisPatients.patientNo, `%${keyword}%`),
+        ilike(hisPatients.idCard, `%${keyword}%`),
+      ));
+    }
+    if (patientType && patientType !== 'all') {
+      conditions.push(eq(hisPatients.patientType, patientType));
+    }
+    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [countResult] = await this.db
       .select({ count: count() })
@@ -7327,6 +7333,7 @@ export class HisService implements OnModuleInit {
       toDepartment: row.toDepartment ?? undefined,
       diagnosis: row.diagnosis ?? undefined,
       consultationReason: row.consultationReason ?? undefined,
+      conditionSummary: row.conditionSummary ?? undefined,
       requestingDoctor: row.requestingDoctor ?? undefined,
       status: row.status as HisConsultation['status'],
       consultantDoctor: row.consultantDoctor ?? undefined,
@@ -7357,6 +7364,7 @@ export class HisService implements OnModuleInit {
       toDepartment: dto.toDepartment,
       diagnosis: dto.diagnosis,
       consultationReason: dto.consultationReason,
+      conditionSummary: dto.conditionSummary,
       requestingDoctor: dto.requestingDoctor,
       consultationDate: dto.consultationDate,
       consultationTime: dto.consultationTime,
@@ -7424,6 +7432,7 @@ export class HisService implements OnModuleInit {
     if (dto.toDepartment !== undefined) patch.toDepartment = dto.toDepartment;
     if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
     if (dto.consultationReason !== undefined) patch.consultationReason = dto.consultationReason;
+    if (dto.conditionSummary !== undefined) patch.conditionSummary = dto.conditionSummary;
     if (dto.consultationDate !== undefined) patch.consultationDate = dto.consultationDate;
     if (dto.consultationTime !== undefined) patch.consultationTime = dto.consultationTime;
     if (dto.consultationPlace !== undefined) patch.consultationPlace = dto.consultationPlace;

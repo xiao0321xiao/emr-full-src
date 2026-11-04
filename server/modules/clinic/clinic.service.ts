@@ -11,6 +11,8 @@ import type {
   BatchDeleteClinicRecordsResponse,
   ClinicSpecialtyExamItem,
   PatientSearchResponse,
+  SyncPatientRequest,
+  SyncPatientResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -46,6 +48,76 @@ export class ClinicService {
 
     // 门诊病历演示数据已移除（清理测试数据）
     // 原 MZ202611017329 张某某示例病历不再预置
+  }
+
+  /**
+   * 同步患者信息到 EMR 患者库（his_patients 表）—— 对外公开方法
+   * 使用 patientNo 作为匹配键，存在则更新，不存在则插入
+   * 返回同步结果（含是否新创建）
+   */
+  async syncPatient(dto: SyncPatientRequest): Promise<SyncPatientResponse> {
+    const patientNo = this.truncateVarchar(dto.patientNo, 30) ?? '';
+    const name = this.truncateVarchar(dto.name, 100) ?? '';
+    const gender = this.truncateVarchar(dto.gender, 10);
+    const age = this.truncateVarchar(dto.age, 20);
+    const phone = this.truncateVarchar(dto.phone, 20);
+    const idCard = this.truncateVarchar(dto.idCard, 30);
+    const department = this.truncateVarchar(dto.department, 100);
+    const occupation = this.truncateVarchar(dto.occupation, 50);
+    const patientType = dto.patientType ?? 'outpatient';
+
+    // 先查是否已存在
+    const existing = await this.db
+      .select({ id: hisPatients.id })
+      .from(hisPatients)
+      .where(eq(hisPatients.patientNo, patientNo))
+      .limit(1);
+
+    if (existing.length > 0) {
+      // 更新
+      const updateData: Partial<typeof hisPatients.$inferInsert> = {};
+      if (name) updateData.name = name;
+      if (gender !== undefined && gender !== '') updateData.gender = gender;
+      if (age !== undefined && age !== '') updateData.age = age;
+      if (phone !== undefined) updateData.phone = phone;
+      if (idCard !== undefined) updateData.idCard = idCard;
+      if (dto.address !== undefined) updateData.address = dto.address;
+      if (department !== undefined) updateData.department = department;
+      if (dto.diagnosis !== undefined) updateData.diagnosis = dto.diagnosis;
+      if (occupation !== undefined) updateData.occupation = occupation;
+      if (dto.pastHistory !== undefined) updateData.pastHistory = dto.pastHistory;
+
+      if (Object.keys(updateData).length > 0) {
+        await this.db
+          .update(hisPatients)
+          .set(updateData)
+          .where(eq(hisPatients.patientNo, patientNo));
+      }
+
+      return { id: existing[0].id, patientNo, created: false };
+    }
+
+    // 新建
+    const [result] = await this.db
+      .insert(hisPatients)
+      .values({
+        patientNo,
+        name,
+        gender: gender ?? '',
+        age: age ?? '',
+        phone,
+        idCard,
+        address: dto.address ?? '',
+        occupation,
+        pastHistory: dto.pastHistory ?? '',
+        patientType,
+        status: 'active',
+        department,
+        diagnosis: dto.diagnosis ?? '',
+      } as typeof hisPatients.$inferInsert)
+      .returning({ id: hisPatients.id });
+
+    return { id: result.id, patientNo, created: true };
   }
 
   /**

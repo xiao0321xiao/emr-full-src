@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Stethoscope } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -55,29 +55,120 @@ export function DoctorSelect({
     return map;
   }, [doctors]);
 
+  const [searchKeyword, setSearchKeyword] = useState('');
+
   const displayItems = useMemo(() => {
-    if (!deptFilter) return doctors;
-    const filtered = doctors.filter((d: Doctor) => {
-      if (d.isAllDepartments) return true;
-      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
-      return depts.includes(deptFilter);
-    });
-    if (multiple) {
-      const selIds = multiValue
-        .map((n) => nameToIdMap.get(n) ?? n);
-      const missing = doctors.filter((d: Doctor) =>
-        selIds.includes(d.id) && !filtered.find((f) => f.id === d.id)
-      );
-      return [...filtered, ...missing];
+    let baseDoctors = doctors;
+    if (deptFilter) {
+      baseDoctors = doctors.filter((d: Doctor) => {
+        if (d.isAllDepartments) return true;
+        const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+        return depts.includes(deptFilter);
+      });
     }
-    if (value && UUID_REGEX.test(value)) {
-      const found = doctors.find((d: Doctor) => d.id === value);
-      if (found && !filtered.find((f) => f.id === found.id)) {
-        return [...filtered, found];
+
+    // 确保已选项始终在列表中（避免回显原始 ID）
+    const selIds = multiple
+      ? multiValue.map((n) => nameToIdMap.get(n) ?? n)
+      : value && UUID_REGEX.test(value) ? [value] : [];
+
+    const missing = doctors.filter((d: Doctor) =>
+      selIds.includes(d.id) && !baseDoctors.find((f) => f.id === d.id)
+    );
+    return [...baseDoctors, ...missing];
+  }, [doctors, deptFilter, value, multiple, multiValue, nameToIdMap]);
+
+  // 搜索时展开多科室医生：每个科室显示为独立条目（带科室后缀）
+  // 无搜索时保持原有单条展示（避免列表过长）
+  // 全科室医生不展开（科室太多），直接显示为一条带「全科室」标记
+  const expandedItems = useMemo(() => {
+    const kw = searchKeyword.trim().toLowerCase();
+    if (!kw) return displayItems;
+
+    const expanded: Doctor[] = [];
+    const seen = new Set<string>();
+    const MAX_DEPT_EXPAND = 20; // 最多展开的科室数
+
+    for (const doc of displayItems) {
+      const depts = doc.departments && doc.departments.length > 0
+        ? doc.departments
+        : [doc.department];
+
+      const nameMatch = doc.name.toLowerCase().includes(kw);
+      const titleMatch = doc.title.toLowerCase().includes(kw);
+      const deptMatched = depts.filter((d) => d.toLowerCase().includes(kw));
+
+      // 全科室医生且名字/职称匹配：只显示一条，标记全科室
+      if (doc.isAllDepartments && (nameMatch || titleMatch)) {
+        const key = doc.id;
+        if (!seen.has(key)) {
+          seen.add(key);
+          expanded.push({
+            ...doc,
+            department: '全科室',
+            departments: depts.slice(0, 5),
+          });
+        }
+        continue;
+      }
+
+      // 全科室医生且仅科室匹配：显示匹配的科室（最多 20 个）
+      if (doc.isAllDepartments && deptMatched.length > 0) {
+        const showDepts = deptMatched.slice(0, MAX_DEPT_EXPAND);
+        for (const dept of showDepts) {
+          const key = `${doc.id}__${dept}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          expanded.push({
+            ...doc,
+            id: key,
+            department: dept,
+            departments: [dept],
+          });
+        }
+        continue;
+      }
+
+      // 普通多科室医生
+      if (nameMatch || titleMatch) {
+        // 名字/职称匹配 → 展开所有科室（最多 MAX_DEPT_EXPAND 个）
+        const showDepts = depts.slice(0, MAX_DEPT_EXPAND);
+        for (const dept of showDepts) {
+          const key = `${doc.id}__${dept}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          expanded.push({
+            ...doc,
+            id: key,
+            department: dept,
+            departments: [dept],
+          });
+        }
+      } else if (deptMatched.length > 0) {
+        // 仅科室匹配 → 只展开匹配的科室
+        for (const dept of deptMatched) {
+          const key = `${doc.id}__${dept}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          expanded.push({
+            ...doc,
+            id: key,
+            department: dept,
+            departments: [dept],
+          });
+        }
       }
     }
-    return filtered;
-  }, [doctors, deptFilter, value, multiple, multiValue, nameToIdMap]);
+    return expanded;
+  }, [displayItems, searchKeyword]);
+
+  // 展开模式下的 id → 原始 doctor 映射（选择时还原为原始医生）
+  const resolveDoctor = (item: Doctor): Doctor => {
+    if (!item.id.includes('__')) return item;
+    const realId = item.id.split('__')[0];
+    const found = doctors.find((d) => d.id === realId);
+    return found || item;
+  };
 
   const selectedIds = useMemo(() => {
     if (multiple) {
@@ -116,22 +207,34 @@ export function DoctorSelect({
         newDoc,
       ];
       onMultiChange(nextDocs);
-    } else {
+    } else if (onChange) {
       onChange(newDoc);
     }
   };
 
   const handleChange = (v: Doctor | Doctor[]) => {
+    const resolve = (d: Doctor) => resolveDoctor(d);
     if (multiple && onMultiChange) {
-      onMultiChange(Array.isArray(v) ? v : [v]);
-    } else {
-      onChange(Array.isArray(v) ? v[0] : v);
+      const arr = Array.isArray(v) ? v : [v];
+      // 去重：同一医生（按原始 id）只保留一个
+      const seen = new Set<string>();
+      const unique: Doctor[] = [];
+      for (const d of arr) {
+        const real = resolve(d);
+        if (seen.has(real.id)) continue;
+        seen.add(real.id);
+        unique.push(real);
+      }
+      onMultiChange(unique);
+    } else if (onChange) {
+      const item = Array.isArray(v) ? v[0] : v;
+      onChange(resolve(item));
     }
   };
 
   return (
     <SearchableSelect<Doctor>
-      items={displayItems}
+      items={expandedItems}
       value={selectValue}
       onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
@@ -147,6 +250,13 @@ export function DoctorSelect({
       loading={loading}
       createText={(kw) => `新建医生：${kw}`}
       showChips={multiple}
+      maxVisible={500}
+      onSearch={setSearchKeyword}
+      disableClientFilter
+      renderSelectedLabel={(item) => {
+        const real = resolveDoctor(item);
+        return <span className="truncate">{real.name}</span>;
+      }}
       renderItem={(item: Doctor) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
@@ -158,7 +268,9 @@ export function DoctorSelect({
               {item.isDirector && (
                 <span className="ml-1 text-xs text-amber-600 font-normal">（科主任）</span>
               )}
-              <span className="text-slate-400 font-normal">（{item.department}）</span>
+              {item.department && (
+                <span className="text-slate-400 font-normal">（{item.department}）</span>
+              )}
             </div>
           </div>
         </div>

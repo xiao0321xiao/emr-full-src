@@ -1,10 +1,13 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { User } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { Badge } from '@client/src/components/ui/badge';
+import { Button } from '@client/src/components/ui/button';
 import type { Patient } from '@client/src/data/patients';
 import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { cn } from '@client/src/lib/utils';
 
 interface PatientSelectBaseProps {
   allowCreate?: boolean;
@@ -86,6 +89,7 @@ export function PatientSelect(props: PatientSelectProps) {
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
+  const [filterType, setFilterType] = useState<'inpatient' | 'outpatient' | 'all'>('all');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
@@ -136,7 +140,7 @@ export function PatientSelect(props: PatientSelectProps) {
             const res = await api.searchPatients({
               keyword: kw,
               page: 1,
-              pageSize: 20,
+              pageSize: 50,
             });
             results.push(...res.items.map(searchItemToPatient));
           } catch (err) {
@@ -147,7 +151,7 @@ export function PatientSelect(props: PatientSelectProps) {
           try {
             const res = await api.listInpatients({
               page: 1,
-              pageSize: 20,
+              pageSize: 50,
               keyword: kw,
             });
             results.push(...res.items.map(inpatientToPatient));
@@ -172,7 +176,13 @@ export function PatientSelect(props: PatientSelectProps) {
 
   const allItems = useMemo(() => {
     const base = useStaticItems && items ? items : searchResults;
-    const result = [...base, ...customItems];
+    // 按筛选类型过滤
+    const filtered = base.filter((p: Patient) => {
+      if (filterType === 'all') return true;
+      const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
+      return filterType === 'inpatient' ? isIp : !isIp;
+    });
+    const result = [...filtered, ...customItems];
     // 确保已选项在列表中
     const existingIds = new Set(result.map((p) => p.id));
     const selectedProp = multiple
@@ -186,7 +196,7 @@ export function PatientSelect(props: PatientSelectProps) {
       }
     }
     return result;
-  }, [useStaticItems, items, searchResults, customItems, selectedPatient, multiple, props]);
+  }, [useStaticItems, items, searchResults, customItems, selectedPatient, multiple, props, filterType]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
@@ -259,19 +269,26 @@ export function PatientSelect(props: PatientSelectProps) {
       renderItem={(item, selected) => {
         const isIp = item.patientType === '住院' || item.patientType === 'inpatient';
         const typeLabel = isIp ? '住院' : '门诊';
-        const typeClass = isIp ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700';
+        const typeClass = isIp ? 'bg-blue-600 text-white' : 'bg-emerald-600 text-white';
+        const noPrefix = isIp ? 'ZY' : 'MZ';
+        const baseNo = isIp ? (item.inpatientNo || item.patientNo) : (item.outpatientNo || item.patientNo);
+        const displayNo = baseNo && !baseNo.startsWith(noPrefix) ? `${noPrefix}${baseNo}` : (baseNo || '—');
         const noLabel = isIp ? '住院号' : '门诊号';
+        const noTextClass = isIp ? 'text-blue-700' : 'text-emerald-700';
         return (
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-            <User className="w-4 h-4 text-blue-600" />
+          <div className={cn(
+            'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
+            isIp ? 'bg-blue-100' : 'bg-emerald-100',
+          )}>
+            <User className={cn('w-4 h-4', isIp ? 'text-blue-600' : 'text-emerald-600')} />
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium flex items-center gap-1.5">
               {item.name}
-              <span className={`text-[10px] px-1.5 py-0.5 rounded ${typeClass} flex-shrink-0`}>
+              <Badge className={`border-0 h-5 px-1.5 text-[10px] font-semibold shrink-0 ${typeClass}`}>
                 {typeLabel}
-              </span>
+              </Badge>
               <span className="text-xs text-slate-500 font-normal">
                 （{item.gender || '—'}，
                 {item.age != null && item.age !== undefined
@@ -280,14 +297,39 @@ export function PatientSelect(props: PatientSelectProps) {
                 ）
               </span>
             </div>
-            <div className="text-xs text-slate-500 truncate">
-              {item.department || '—'} · {isIp ? `${item.bedNo || '—'}床` : '床号 ×'} ·{' '}
-              {noLabel}：{item.patientNo || '—'}
+            <div className="text-xs text-slate-500 truncate flex items-center gap-1">
+              <span className={cn('font-mono font-medium', noTextClass)}>{noLabel}：{displayNo}</span>
+              {item.department ? <span className="text-slate-400">·</span> : ''}
+              {item.department ? <span className="truncate">{item.department}</span> : ''}
+              {isIp && item.bedNo ? <span className="text-slate-400">·</span> : ''}
+              {isIp && item.bedNo ? <span>{item.bedNo}床</span> : ''}
             </div>
           </div>
         </div>
         );
       }}
+      headerExtra={
+        <div className="flex gap-1">
+          {(['inpatient', 'outpatient', 'all'] as const).map((type) => {
+            const label = type === 'inpatient' ? '住院' : type === 'outpatient' ? '门诊' : '全部';
+            const active = filterType === type;
+            return (
+              <Button
+                key={type}
+                size="sm"
+                variant={active ? 'default' : 'outline'}
+                className={cn(
+                  'flex-1 h-7 text-xs font-normal',
+                  active ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'text-slate-600',
+                )}
+                onClick={() => setFilterType(type)}
+              >
+                {label}
+              </Button>
+            );
+          })}
+        </div>
+      }
       onSearch={handleSearch}
     />
   );

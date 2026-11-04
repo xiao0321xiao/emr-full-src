@@ -70,8 +70,8 @@ export default function DoctorSelect({
           ),
       );
     }
-    // 最多渲染 100 条，减少 DOM 数量
-    return results.slice(0, 100);
+    // 全量显示匹配结果，不截断
+    return results;
   }, [sourceDoctors, debouncedSearch]);
 
   const handleSelect = (doctor: Doctor) => {
@@ -142,7 +142,7 @@ export default function DoctorSelect({
             className="pl-8"
           />
         </div>
-        <div className="max-h-[320px] overflow-y-auto">
+        <div className="max-h-[360px] overflow-y-auto">
           {loading ? (
             <div className="py-8 text-center text-sm text-slate-400">
               加载中...
