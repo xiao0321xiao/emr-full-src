@@ -363,13 +363,16 @@ export default function EmrDailyCoursePage() {
               </div>
               <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               <div class="print-note-sign-block">
-                <div class="print-note-sign-row">
-                  <span class="print-note-sign-label">医师签名：</span>
-                  <span class="print-note-sign-name">${note.doctor}</span>
-                  <span class="print-note-sign-img">
-                    <img src="${sigUrl}" alt="医师签名" />
-                  </span>
-                  <span class="print-note-sign-date">日期：${sigDateFormatted.slice(0, 10)}</span>
+                <div class="print-note-sign-inner">
+                  <div class="print-note-sign-row">
+                    <span class="print-note-sign-label">医师签名：</span>
+                    <span class="print-note-sign-name">${note.doctor || '＿＿＿'}</span>
+                    ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
+                  </div>
+                  <div class="print-note-sign-date-row">
+                    <span>日　　期</span>
+                    <span>${sigDateFormatted}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -383,13 +386,13 @@ export default function EmrDailyCoursePage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.12em; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 10px; color: #475569; letter-spacing: 0.18em; line-height: 1.3; margin-top: 3px; }
+  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
+  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
   .print-title-main {
     text-align: center;
     font-family: "SimHei", "微软雅黑", sans-serif;
@@ -409,31 +412,25 @@ export default function EmrDailyCoursePage() {
     padding: 4px 0;
     line-height: 1.6;
   }
-  .print-patient-bar span { white-space: nowrap; }
-  .print-page-no {
-    position: absolute;
-    top: 0; right: 0;
-    font-size: 12px;
-    color: #475569;
-  }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 10px; }
-  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .print-note-sign-label { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
-  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
-  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 26px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; }
+  .print-note-sign-label { white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 24px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-note-sign-date { font-size: 12px; color: #64748b; white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    <div class="print-page-no">第 1 页</div>
     <div class="print-hospital-row">
       <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
       <div class="print-hospital-text">

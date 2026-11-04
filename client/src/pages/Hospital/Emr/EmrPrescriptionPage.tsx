@@ -166,6 +166,31 @@ export default function EmrPrescriptionPage() {
 
   const totalPrice = drugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
 
+  // 手动添加药品（用户直接输入名称，快速加入处方）
+  const handleAddManualDrug = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const newDrug: PrescriptionDrug = {
+      id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      brandName: '',
+      spec: '',
+      dosageForm: '片剂',
+      manufacturer: '',
+      dosage: '',
+      usage: '口服',
+      frequency: '每日3次(TID)',
+      days: 7,
+      quantity: 1,
+      unit: '盒',
+      price: 0,
+    };
+    setDrugs((prev) => [...prev, newDrug]);
+    setSearch('');
+    setShowResults(false);
+    toast.success(`已手动添加 ${trimmed}`);
+  };
+
   // 直接选择药品（混合搜索结果中直接点击）
   const handleSelectDrug = (drug: DrugSpecItem) => {
     setSelectedGenericName(drug.genericName);
@@ -512,8 +537,22 @@ export default function EmrPrescriptionPage() {
               </div>
               {showResults && (
                 <div className="mt-2 border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
-                  {mixedResults.length > 0 ? (
-                    mixedResults.map((r, idx) => {
+                  {mixedResults.length === 0 && !nhsaLoading && search.trim() ? (
+                    <div className="p-3 space-y-2">
+                      <div className="text-center text-sm text-slate-400">未找到匹配药品</div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full h-8 text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
+                        onClick={() => handleAddManualDrug(search.trim())}
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        手动添加：{search.trim()}
+                      </Button>
+                    </div>
+                  ) : mixedResults.length > 0 ? (
+                    <>
+                      {mixedResults.map((r, idx) => {
                       const d = r.drug;
                       return (
                         <div
@@ -540,13 +579,28 @@ export default function EmrPrescriptionPage() {
                           <Button size="sm" variant="default" className="h-7 text-xs flex-shrink-0">
                             选择
                           </Button>
+                          </div>
+                        );
+                      })}
+                      {search.trim() && (
+                        <div
+                          className="px-3 py-2 border-t border-slate-100 hover:bg-blue-50/60 cursor-pointer bg-slate-50/50"
+                          onClick={() => handleAddManualDrug(search.trim())}
+                        >
+                          <div className="text-sm text-blue-600 font-medium flex items-center gap-1.5">
+                            <Plus className="w-3.5 h-3.5" />
+                            手动添加：{search.trim()}
+                          </div>
+                          <div className="text-xs text-slate-400 mt-0.5">
+                            未在药品库中找到？直接手动录入药品信息
+                          </div>
                         </div>
-                      );
-                    })
+                      )}
+                    </>
                   ) : nhsaLoading ? (
                     <div className="py-6 text-center text-slate-400 text-sm">正在加载医保目录...</div>
                   ) : (
-                    <div className="py-6 text-center text-slate-400 text-sm">未找到匹配药品</div>
+                    <div className="py-6 text-center text-slate-400 text-sm">输入关键词搜索药品</div>
                   )}
                 </div>
               )}

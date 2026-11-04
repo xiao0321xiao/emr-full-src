@@ -278,34 +278,31 @@ export default function EmrAdmissionNotePage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
-  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 360px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.12em; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 10px; color: #475569; letter-spacing: 0.18em; line-height: 1.3; margin-top: 3px; }
+  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
+  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
   .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 6px; margin: 6px 0 8px 0; line-height: 1.3; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
-  .print-patient-bar span { white-space: nowrap; }
-  .print-page-no { position: absolute; top: 0; right: 0; font-size: 12px; color: #475569; }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-signature-block { margin-top: 30px; display: flex; justify-content: flex-end; }
-  .print-signature-inner { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
-  .print-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .print-sign-label { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
-  .print-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; flex-shrink: 0; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 26px; overflow: hidden; flex-shrink: 0; }
+  .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
+  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; }
+  .print-sign-name { white-space: nowrap; flex-shrink: 0; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 24px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-sign-date { font-size: 12px; color: #64748b; white-space: nowrap; flex-shrink: 0; }
+  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
   .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    <div class="print-page-no">第 1 页</div>
     <div class="print-hospital-row">
       <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
       <div class="print-hospital-text">
@@ -325,10 +322,13 @@ export default function EmrAdmissionNotePage() {
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
-        <span class="print-sign-label">医师签名：</span>
-        <span class="print-sign-name">${signingDoctor || ''}</span>
-        <span class="print-sign-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</span>
-        <span class="print-sign-date">日期：${today}</span>
+        <span>医师签名：</span>
+        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
+        ${signImgUrl ? `<span class="print-sign-img"><img src="${signImgUrl}" alt="医师签名" /></span>` : ''}
+      </div>
+      <div class="print-sign-date-row">
+        <span>日　　期</span>
+        <span>${today}</span>
       </div>
       ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>

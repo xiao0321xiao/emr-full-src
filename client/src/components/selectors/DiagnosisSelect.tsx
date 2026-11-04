@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Check, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -94,6 +95,8 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const [tempSelected, setTempSelected] = useState<DiagnosisItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // Portal 定位坐标
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
     void loadIcd10();
@@ -341,6 +344,33 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     };
   }, [open, results.length]);
 
+  // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
+  const updateDropdownPos = useCallback(() => {
+    if (!inputRef.current) return;
+    const rect = inputRef.current.getBoundingClientRect();
+    setDropdownPos({
+      top: rect.bottom + window.scrollY + 4,
+      left: rect.left + window.scrollX,
+      width: rect.width,
+    });
+  }, []);
+
+  // 打开时计算位置 + 监听滚动/resize
+  useEffect(() => {
+    if (!open) {
+      setDropdownPos(null);
+      return;
+    }
+    updateDropdownPos();
+    const handleScrollOrResize = () => updateDropdownPos();
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [open, updateDropdownPos]);
+
   const handleConfirm = () => {
     const multiProps = props as DiagnosisSelectMultiProps;
     if (multiProps.onConfirm) {
@@ -408,11 +438,16 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         )}
       </div>
 
-      {/* 下拉列表 */}
-      {open && (
+      {/* 下拉列表（Portal 渲染到 body，fixed 定位，避免被父容器裁剪） */}
+      {open && dropdownPos && typeof document !== 'undefined' && createPortal(
         <div
           ref={listRef}
-          className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden flex flex-col"
+          className="fixed z-[1000] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden flex flex-col"
+          style={{
+            top: dropdownPos.top,
+            left: dropdownPos.left,
+            width: dropdownPos.width,
+          }}
         >
           <div className="diag-scroll-area max-h-[320px] overflow-y-auto">
             {results.length === 0 ? (
@@ -525,7 +560,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
     </div>
   );
 }

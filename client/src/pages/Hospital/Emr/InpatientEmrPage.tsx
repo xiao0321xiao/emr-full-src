@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -37,6 +37,8 @@ import {
 } from '@client/src/components/ui/table';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
+import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
+import { useEmrPatientSafe } from './EmrPatientContext';
 
 interface InpatientRecord {
   id: string;
@@ -60,7 +62,50 @@ interface ProgressNote {
   content: string;
 }
 
-const INITIAL_INPATIENTS: InpatientRecord[] = [];
+/**
+ * 将共享 Patient 类型转换为页面使用的 InpatientRecord
+ */
+function patientToInpatientRecord(p: Patient): InpatientRecord {
+  return {
+    id: p.id,
+    name: p.name,
+    patientId: p.patientNo,
+    gender: p.gender,
+    age: Number(p.age) || 0,
+    dept: p.department,
+    ward: p.department,
+    bedNo: p.bedNo || '',
+    admitDate: p.admissionDate || '',
+    diagnosis: p.diagnosis,
+    status: (p.status === 'active' ? 'active' : 'draft') as 'active' | 'draft',
+    doctor: '乐可',
+  };
+}
+
+function buildInitialInpatients(): InpatientRecord[] {
+  // 优先从 localStorage 加载 HIS 在院患者，兜底用 SAMPLE_PATIENTS
+  try {
+    const raw = localStorage.getItem('his_inpatient_list');
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map((p: Patient) => patientToInpatientRecord(p));
+      }
+    }
+  } catch {
+    // ignore
+  }
+  // 兜底：从 SAMPLE_PATIENTS 中筛选住院患者
+  const inpatients = SAMPLE_PATIENTS.filter(
+    (p) => p.patientType === '住院' || p.inpatientNo,
+  );
+  if (inpatients.length > 0) {
+    return inpatients.map(patientToInpatientRecord);
+  }
+  return [];
+}
+
+const INITIAL_INPATIENTS: InpatientRecord[] = buildInitialInpatients();
 
 const MOCK_ADMISSION_NOTE = '';
 const MOCK_OPERATION_NOTE = '';
@@ -79,6 +124,88 @@ export default function InpatientEmrPage() {
   const [isAdmissionEditing, setIsAdmissionEditing] = useState(false);
   const [admissionNote, setAdmissionNote] = useState(MOCK_ADMISSION_NOTE);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setEmrPatient] = useEmrPatientSafe();
+
+  // 初始加载：URL 有 patientId 则选中对应患者，否则默认选中第一个
+  useEffect(() => {
+    if (inpatients.length === 0) return;
+    if (selectedId) return; // 已有选中项不覆盖
+
+    const urlPatientId = searchParams.get('patientId');
+    let targetId = '';
+
+    if (urlPatientId) {
+      const found = inpatients.find(
+        (p) => p.id === urlPatientId || p.patientId === urlPatientId,
+      );
+      if (found) {
+        targetId = found.id;
+      }
+    }
+
+    if (!targetId) {
+      targetId = inpatients[0].id;
+    }
+
+    if (targetId) {
+      setSelectedId(targetId);
+      // 同步加载入院记录内容
+      try {
+        const saved = localStorage.getItem(`emr_admission_note_${targetId}`);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+      } catch {
+        setAdmissionNote(MOCK_ADMISSION_NOTE);
+      }
+    }
+  }, [inpatients, searchParams, selectedId]);
+
+  // 选中患者变化时，同步到 EMR 全局 Context（供其他子页面使用）
+  useEffect(() => {
+    const selected = inpatients.find((p) => p.id === selectedId);
+    if (!selected) {
+      setEmrPatient(null);
+      return;
+    }
+    // 转换回 Patient 格式供 Context 使用
+    const patient: Patient = {
+      id: selected.id,
+      patientNo: selected.patientId,
+      inpatientNo: selected.patientId,
+      name: selected.name,
+      gender: selected.gender,
+      age: selected.age,
+      phone: '',
+      idCard: '',
+      address: '',
+      department: selected.dept,
+      bedNo: selected.bedNo,
+      patientType: '住院',
+      admissionDate: selected.admitDate,
+      diagnosis: selected.diagnosis,
+      status: selected.status,
+    };
+    setEmrPatient(patient);
+  }, [selectedId, inpatients, setEmrPatient]);
+
+  // URL patientId 变化时同步选中态（从其他页面跳转过来时）
+  useEffect(() => {
+    const urlPatientId = searchParams.get('patientId');
+    if (!urlPatientId || inpatients.length === 0) return;
+    const found = inpatients.find(
+      (p) => p.id === urlPatientId || p.patientId === urlPatientId,
+    );
+    if (found && found.id !== selectedId) {
+      setSelectedId(found.id);
+      try {
+        const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+      } catch {
+        setAdmissionNote(MOCK_ADMISSION_NOTE);
+      }
+      setIsAdmissionEditing(false);
+    }
+  }, [searchParams, inpatients, selectedId]);
 
   const handleSign = async (key: 'admission' | 'operation' | 'discharge', label: string) => {
     if (await showConfirm(`确认签署${label}吗？`)) {
@@ -164,6 +291,8 @@ export default function InpatientEmrPage() {
                 key={patient.id}
                 onClick={() => {
                   setSelectedId(patient.id);
+                  // 同步 URL 参数，便于刷新/分享时恢复选中态
+                  setSearchParams({ patientId: patient.id }, { replace: true });
                   // 从 localStorage 加载入院记录
                   try {
                     const saved = localStorage.getItem(`emr_admission_note_${patient.id}`);

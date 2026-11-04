@@ -26,7 +26,11 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { formatDateTime } from './components/EmrDocumentHeader';
+import {
+  EmrSignatureBlock,
+  formatDateTime,
+  getNowDateTimeString,
+} from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
@@ -258,6 +262,23 @@ export default function EmrDischargeSummaryPage() {
                   placeholder="选择患者"
                 />
               </div>
+              <div className="w-44">
+                <SignatureSelect
+                  role="doctor"
+                  value={signingDoctor || undefined}
+                  label="医师签名"
+                  editable
+                  variant="button"
+                  onSelect={(doc) => {
+                    setSigningDoctor(doc.name);
+                    toast.success('签名成功');
+                  }}
+                  onRevoke={() => {
+                    setSigningDoctor('');
+                    toast.info('已撤销签名');
+                  }}
+                />
+              </div>
               <Badge variant="outline" className="bg-emerald-100 text-emerald-700 border-0">
                 出院小结
               </Badge>
@@ -337,26 +358,16 @@ export default function EmrDischargeSummaryPage() {
                 {content}
               </pre>
             )}
-            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="医师签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
-              </div>
-            </div>
+            <EmrSignatureBlock
+              signingDoctor={signingDoctor}
+              signatureImgSrc={
+                signingDoctor
+                  ? getSignatureByName(signingDoctor, 'doctor')
+                  : undefined
+              }
+              dateValue={getNowDateTimeString()}
+              editable={!signingDoctor}
+            />
           </div>
         </CardContent>
       </Card>

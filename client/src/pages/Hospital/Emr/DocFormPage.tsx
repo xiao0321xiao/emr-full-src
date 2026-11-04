@@ -2477,42 +2477,40 @@ function buildViewDocumentHtml(
       max-width: 90%;
       object-fit: contain;
     }
-    /* 新签名布局：姓名+签名图紧挨（左），日期在下一行居右 */
-    .sign-grid-new {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    /* 两行签名布局：第1行 医师签名：姓名 + 签名图；第2行 日　　期 + 日期时间（到秒） */
+    .sign-block {
       margin-top: 36px;
-      page-break-inside: auto;
+      display: flex;
+      justify-content: flex-end;
+      page-break-inside: avoid;
       break-inside: avoid;
     }
-    .sign-item-new {
-      display: flex;
+    .sign-block-inner {
+      display: inline-flex;
       flex-direction: column;
+      align-items: flex-start;
+      min-width: 280px;
     }
-    .sign-item-new.sign-date-row {
-      margin-top: 4px;
-    }
-    .sign-row-main {
+    .sign-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      min-height: 40px;
-    }
-    .sign-doctors-row {
-      display: inline-flex;
-      align-items: center;
       gap: 4px;
-    }
-    .sign-doctor-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .sign-sep {
+      min-height: 36px;
       font-size: 14px;
-      color: #000;
-      margin: 0 4px;
+      font-family: SimSun, 'Songti SC', serif;
+      color: #1a1a1a;
+      width: 100%;
+    }
+    .sign-label {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-weight: 500;
+    }
+    .sign-names {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
     }
     .sign-name {
       font-size: 14px;
@@ -2522,14 +2520,20 @@ function buildViewDocumentHtml(
       flex-shrink: 0;
       font-weight: 500;
     }
+    .sign-sep {
+      font-size: 14px;
+      color: #1a1a1a;
+      margin: 0 2px;
+    }
     .sign-img-wrap {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 120px;
+      width: 110px;
       height: 28px;
       overflow: hidden;
       flex-shrink: 0;
+      margin-left: 2px;
     }
     .sign-img {
       width: 100%;
@@ -2543,11 +2547,26 @@ function buildViewDocumentHtml(
       font-size: 16px;
       color: #1a1a1a;
     }
-    .sign-date-val {
-      flex: 1;
+    .sign-date-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      padding: 0 4px;
+      color: #1a1a1a;
+      margin-top: 2px;
+    }
+    .sign-date-label {
+      white-space: nowrap;
+      flex-shrink: 0;
+      letter-spacing: 0;
+    }
+    .sign-date-val {
+      font-size: 14px;
+      font-family: SimSun, 'Songti SC', serif;
+      color: #1a1a1a;
+      text-align: right;
     }
     .sign-placeholder {
       flex: 1;
@@ -2560,12 +2579,12 @@ function buildViewDocumentHtml(
 
   let signatureAreaHtml: string;
   if (signFields.length > 0) {
-    const signItems = signFields.map((f: DocField) => {
+    const signBlocksHtml = signFields.map((f: DocField) => {
       const rawVal = formData[f.key];
       const names: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 打印体姓名 + 紧跟其后的签名图（紧挨，不留空白）
+      // 第1行：标签 + 打印体姓名 + 紧跟其后的签名图
       const namesHtml = names.length > 0
         ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
         : '<span class="sign-placeholder">&nbsp;</span>';
@@ -2575,39 +2594,39 @@ function buildViewDocumentHtml(
             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '';
-      return `<div class="sign-item-new">
-        <div class="sign-row-main">
-          <span class="sign-item-label">${f.label}：</span>
-          <span style="display:inline-flex;align-items:center;gap:4px;">${namesHtml}</span>
-          <span class="sign-doctors-row">${sigsHtml}</span>
-        </div>
-      </div>`;
-    }).join('');
-    signatureAreaHtml = `<div class="sign-grid-new">
-        ${signItems}
-        <div class="sign-item-new sign-date-row">
-          <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
-            <span class="sign-item-label">日期：</span>
+      return `<div class="sign-block">
+        <div class="sign-block-inner">
+          <div class="sign-row">
+            <span class="sign-label">${f.label}：</span>
+            <span class="sign-names">${namesHtml}</span>
+            ${sigsHtml}
+          </div>
+          <div class="sign-date-row">
+            <span class="sign-date-label">日　　期</span>
             <span class="sign-date-val">${signDateStr}</span>
           </div>
         </div>
       </div>`;
+    }).join('');
+    signatureAreaHtml = signBlocksHtml;
   } else {
-    signatureAreaHtml = `<div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
-        <div style="display:flex;align-items:center;gap:6px;min-height:42px;">
-          <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
-          <span style="font-size:14px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;white-space:nowrap;font-weight:500;">${doctorName || ''}</span>
-          <span class="sign-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:36px;">
-            ${signatureImgUrl
-              ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="width:100%;height:100%;object-fit:contain;opacity:0.85;" />`
-              : ''}
-          </span>
-        </div>
-        <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px;">
-          <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
-          <span style="font-size:14px;font-family:SimSun,'Songti SC',serif;">
-            ${signDateStr}
-          </span>
+    signatureAreaHtml = `<div class="sign-block">
+        <div class="sign-block-inner">
+          <div class="sign-row">
+            <span class="sign-label">医师签名：</span>
+            <span class="sign-names">
+              <span class="sign-name">${doctorName || ''}</span>
+            </span>
+            <span class="sign-img-wrap">
+              ${signatureImgUrl
+                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" />`
+                : ''}
+            </span>
+          </div>
+          <div class="sign-date-row">
+            <span class="sign-date-label">日　　期</span>
+            <span class="sign-date-val">${signDateStr}</span>
+          </div>
         </div>
       </div>`;
   }

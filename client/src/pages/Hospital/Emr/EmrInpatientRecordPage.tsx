@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -23,9 +23,13 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  EmrSignatureBlock,
+  getNowDateTimeString,
+} from './components/EmrDocumentHeader';
+import { useEmrPatient } from './EmrPatientContext';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -118,7 +122,7 @@ export default function EmrInpatientRecordPage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatient();
   const [showSeal, setShowSeal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
 
@@ -186,6 +190,12 @@ export default function EmrInpatientRecordPage() {
     const sigUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
+    const today = formatDateTime(new Date().toISOString());
+    const bedNo = patient?.bedNo || '';
+    const patientNo = patient?.patientNo || '';
+    const patientNoLabel = getPatientNoLabel(patientNo);
+    const admitDateStr = patient?.admissionDate || '';
+    const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
     const esc = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -198,59 +208,60 @@ export default function EmrInpatientRecordPage() {
 <html><head><meta charset="utf-8">
 <title>住院病历首页</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
+  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
+  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 6px; margin: 6px 0 8px 0; line-height: 1.3; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
-  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; position: relative; }
-  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; position: relative; z-index: 1; }
-  .print-seal-row { position: relative; overflow: visible; padding-right: 10mm; padding-bottom: 30mm; }
-  .print-seal-date-value { position: relative; z-index: 1; min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
-  .print-seal-stamp { position: absolute; right: 0; bottom: 0; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
+  .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
+  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; }
+  .print-sign-name { white-space: nowrap; flex-shrink: 0; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 24px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
+  .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
+    <div class="print-hospital-row">
+      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
+      <div class="print-hospital-text">
+        <div class="print-hospital-cn">${hName}</div>
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <h1 class="print-title-main">住 院 病 历 首 页</h1>
+    <div class="print-patient-bar">
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}</span>
+      <span>床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
-  <h1 class="print-title">住院病历首页</h1>
   <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
-    <div>
-      <div class="print-signature-row">
-        <span class="print-signature-label">医师签名：</span>
-        <span class="print-signature-img">
-          ${sigUrl ? `<img src="${sigUrl}" alt="签名" />` : ''}
-        </span>
+    <div class="print-signature-inner">
+      <div class="print-sign-row">
+        <span>医师签名：</span>
+        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
+        ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
       </div>
-      <div class="print-signature-row">
-        <span class="print-signature-label">日期：</span>
-        <span class="print-signature-value">${printDate}</span>
-        ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
+      <div class="print-sign-date-row">
+        <span>日　　期</span>
+        <span>${today}</span>
       </div>
+      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </body></html>
@@ -357,6 +368,23 @@ export default function EmrInpatientRecordPage() {
                 <Stamp className="w-4 h-4 mr-1" />
                 {showSeal ? '已盖章' : '盖章'}
               </Button>
+              <div className="w-44">
+                <SignatureSelect
+                  role="doctor"
+                  value={signingDoctor || undefined}
+                  label="医师签名"
+                  editable
+                  variant="button"
+                  onSelect={(doc) => {
+                    setSigningDoctor(doc.name);
+                    toast.success('医师签名成功');
+                  }}
+                  onRevoke={() => {
+                    setSigningDoctor('');
+                    toast.info('已撤销医师签名');
+                  }}
+                />
+              </div>
               <div className="w-px h-5 bg-slate-200" />
               <div className="w-56">
                 <PatientSelect
@@ -445,42 +473,18 @@ export default function EmrInpatientRecordPage() {
                 {content}
               </pre>
             )}
-            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right relative">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="医师签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('医师签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销医师签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
-                {showSeal && (
-                  <Image
-                    src={hospitalSeal}
-                    alt="医院公章"
-                    style={{
-                      position: 'absolute',
-                      right: '-20px',
-                      bottom: '-30px',
-                      width: '50mm',
-                      height: '50mm',
-                      zIndex: 0,
-                      pointerEvents: 'none',
-                      opacity: 0.85,
-                    }}
-                  />
-                )}
-              </div>
-            </div>
+            <EmrSignatureBlock
+              signingDoctor={signingDoctor}
+              signatureImgSrc={
+                signingDoctor
+                  ? getSignatureByName(signingDoctor, 'doctor')
+                  : undefined
+              }
+              dateValue={getNowDateTimeString()}
+              showSeal={showSeal}
+              sealImgSrc={hospitalSeal}
+              editable={!signingDoctor}
+            />
           </div>
         </CardContent>
       </Card>
