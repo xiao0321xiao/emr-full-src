@@ -428,53 +428,51 @@ function HospitalHeader({
         第 {pageNum} 页
       </div>
 
-      {/* 第一行：院徽 + 中英文院名（居中） */}
-      <div className="flex items-center justify-center gap-3">
+      {/* 第一行：院徽 + 中英文院名（院徽紧挨名字左侧，中英文视觉等宽，整体居中） */}
+      <div className="flex items-center justify-center gap-1">
         <Image
           src={nailongEmblem}
           alt="医院院徽"
           className="rounded-full object-cover flex-shrink-0"
-          style={{ height: '52px', width: '52px' }}
+          style={{ height: '84px', width: '84px' }}
         />
-        <div style={{ textAlign: 'center' }}>
+        <div
+          ref={cnRef}
+          style={{
+            textAlign: 'center',
+            width: '420px',
+            minWidth: '420px',
+          }}
+        >
           <div
-            ref={cnRef}
-            className="font-bold inline-block"
             style={{
               fontSize: '22px',
-              letterSpacing: '3px',
+              fontWeight: 700,
+              letterSpacing: '8px',
               lineHeight: 1.2,
-              whiteSpace: 'nowrap',
               fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
               color: '#000',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              paddingLeft: '4px',
             }}
           >
             {hospitalName}
           </div>
           <div
-            className="mx-auto"
             style={{
               fontSize: '11px',
-              marginTop: '5px',
+              marginTop: '6px',
               fontFamily: 'Georgia, "Times New Roman", serif',
-              whiteSpace: 'nowrap',
-              width: cnWidth > 0 ? `${cnWidth}px` : 'auto',
+              color: '#000',
               textAlign: 'justify',
               textAlignLast: 'justify',
               letterSpacing: '0.5px',
-              color: '#000',
+              width: '100%',
             }}
           >
-            <span
-              style={{
-                display: 'inline-block',
-                width: '100%',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-              }}
-            >
-              {hospitalEnName}
-            </span>
+            {hospitalEnName}
           </div>
         </div>
       </div>
@@ -517,13 +515,13 @@ function HospitalHeader({
             }}
           >
             {/* 左侧：姓名、性别、年龄 */}
-            <div className="flex items-center gap-3 flex-1 min-w-0" style={{ flexWrap: 'nowrap' }}>
+            <div className="flex items-center gap-5 flex-1 min-w-0" style={{ flexWrap: 'nowrap' }}>
               <PatientInfoItem label="姓名" value={patientInfo.patientName} />
               <PatientInfoItem label="性别" value={patientInfo.gender} />
               <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
             </div>
             {/* 右侧：病区、床号、住院号 */}
-            <div className="flex items-center gap-3 flex-1 justify-end min-w-0" style={{ flexWrap: 'nowrap' }}>
+            <div className="flex items-center gap-5 flex-1 justify-end min-w-0" style={{ flexWrap: 'nowrap' }}>
               <PatientInfoItem label="病区" value={patientInfo.ward} />
               <PatientInfoItem label="床号" value={patientInfo.bedNo} />
               <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
@@ -2096,14 +2094,18 @@ function renderFormSections(
     );
   };
 
-  return sections.map((section, si) => (
-    <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-      <div
-        className={`font-bold mb-2 pb-1 border-b ${titleClass}`}
-        style={{ fontSize: '15px' }}
-      >
-        {section.name}
-      </div>
+  return sections.map((section, si) => {
+    const isFirstSectionWithSameName = si === 0 && section.name === template.name;
+    return (
+      <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+        {!isFirstSectionWithSameName && (
+          <div
+            className={`font-bold mb-2 pb-1 border-b ${titleClass}`}
+            style={{ fontSize: '15px' }}
+          >
+            {section.name}
+          </div>
+        )}
       <div className={`grid grid-cols-2 gap-x-6 gap-y-3 ${cardBgClass}`}>
         {section.fields.map((field) => {
           const span = field.span || 1;
@@ -2127,7 +2129,8 @@ function renderFormSections(
         })}
       </div>
     </div>
-  ));
+  );
+});
 }
 
 function renderSurgerySafetyForm(
@@ -2689,7 +2692,7 @@ function buildViewDocumentHtml(
             ${sigsHtml}
           </div>
           <div class="sign-date-row">
-            <span class="sign-date-label">日　　期</span>
+            <span class="sign-date-label">日　　期：</span>
             <span class="sign-date-val">${signDateStr}</span>
           </div>
         </div>
@@ -2711,7 +2714,7 @@ function buildViewDocumentHtml(
             </span>
           </div>
           <div class="sign-date-row">
-            <span class="sign-date-label">日　　期</span>
+            <span class="sign-date-label">日　　期：</span>
             <span class="sign-date-val">${signDateStr}</span>
           </div>
         </div>
@@ -2725,12 +2728,12 @@ function buildViewDocumentHtml(
   const patientRowHtml = hasPatientInfo ? `
       <div style="margin-top:6px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:4px 0;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;overflow:hidden;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;gap:8px;">
-          <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;flex-wrap:nowrap;">
+          <div style="display:flex;align-items:center;gap:20px;flex:1;min-width:0;flex-wrap:nowrap;">
             <span style="display:flex;align-items:center;white-space:nowrap;">姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientName || ''}</span></span>
             <span style="display:flex;align-items:center;white-space:nowrap;">性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || ''}</span></span>
             <span style="display:flex;align-items:center;white-space:nowrap;">年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || ''}</span></span>
           </div>
-          <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;justify-content:flex-end;flex-wrap:nowrap;">
+          <div style="display:flex;align-items:center;gap:20px;flex:1;min-width:0;justify-content:flex-end;flex-wrap:nowrap;">
             <span style="display:flex;align-items:center;white-space:nowrap;">病区：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || ''}</span></span>
             <span style="display:flex;align-items:center;white-space:nowrap;">床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || ''}</span></span>
             <span style="display:flex;align-items:center;white-space:nowrap;">住院号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || ''}</span></span>
@@ -2739,22 +2742,19 @@ function buildViewDocumentHtml(
       </div>
     ` : '';
 
-  // 统一横排居中表头：院徽+中英文院名（居中） / 文书标题（居中） / 患者信息行+横线
-  const enScaleX = Math.max(1, (hospitalName.length * 17) / Math.max(hospitalEnName.length * 6.5, 1));
+  // 统一横排居中表头：院徽+中英文院名（院徽紧挨名字左侧，中英文视觉等宽，整体居中）
   headerHtml = `
       <div style="position:relative;margin-bottom:8px;">
         <!-- 右上角页码 -->
         <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#000;">
           第 1 页
         </div>
-        <!-- 第一行：院徽 + 中英文院名（院徽在名字左侧紧挨，整体居中） -->
-        <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
-          <img src="${emblemUrl}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
-          <div style="text-align:left;">
-            <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">${hospitalName}</div>
-            <div style="font-size:11px;margin-top:5px;font-family:Georgia,'Times New Roman',serif;white-space:nowrap;color:#000;display:inline-block;">
-              <span style="display:inline-block;transform:scaleX(${enScaleX});transform-origin:center center;">${hospitalEnName}</span>
-            </div>
+        <!-- 第一行：院徽 + 中英文院名（院徽紧挨名字左侧，中英文等宽420px，整体居中） -->
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+          <img src="${emblemUrl}" style="width:80px;height:80px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
+          <div style="width:420px;min-width:420px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;letter-spacing:8px;line-height:1.2;font-family:SimHei,'Microsoft YaHei',sans-serif;color:#000;text-align:justify;text-align-last:justify;padding-left:4px;">${hospitalName}</div>
+            <div style="font-size:11px;margin-top:6px;font-family:Georgia,'Times New Roman',serif;color:#000;text-align:justify;text-align-last:justify;letter-spacing:0.5px;">${hospitalEnName}</div>
           </div>
         </div>
         <!-- 第二行：文书标题 -->
@@ -2862,8 +2862,9 @@ function buildPrintSections(
         }
       }
 
+      const isFirstSameName = si === 0 && section.name === template.name;
       return `
-        <div class="section-title ${sectionBodyClass}">${section.name}</div>
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}

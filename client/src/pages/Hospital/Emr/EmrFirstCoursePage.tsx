@@ -200,7 +200,6 @@ export default function EmrFirstCoursePage() {
             <div class="print-note-item">
               <div class="print-note-meta">
                 <span>第 ${idx + 1} 次</span>
-                <span>${note.type}</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
               <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
@@ -212,7 +211,7 @@ export default function EmrFirstCoursePage() {
                     ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
                   </div>
                   <div class="print-note-sign-date-row">
-                    <span>日　　期</span>
+                    <span>日　　期：</span>
                     <span>${sigDateFormatted}</span>
                   </div>
                 </div>
@@ -230,11 +229,11 @@ export default function EmrFirstCoursePage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-emblem { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: center; }
   .print-hospital-cn, .print-hospital-en { display: inline-block; width: 420px; text-align: center; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 0.55em; }
-  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #475569; letter-spacing: 0.3em; line-height: 1.3; margin-top: 3px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #000; line-height: 1.3; letter-spacing: 8px; text-align: justify; text-align-last: justify; padding-left: 4px; }
+  .print-hospital-en { font-family: Georgia, "Times New Roman", serif; font-size: 11px; color: #000; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; text-align: justify; text-align-last: justify; }
   .print-title-main {
     text-align: center;
     font-family: "SimHei", "微软雅黑", sans-serif;
@@ -464,7 +463,6 @@ export default function EmrFirstCoursePage() {
                   <div key={note.id} className="pb-2 border-b border-dashed border-slate-200 last:border-b-0 last:pb-0">
                     {/* 记录头部 */}
                     <div className="flex items-center gap-4 text-xs text-slate-500 mb-1 pb-0.5 border-b border-slate-100">
-                      <span className="font-medium text-slate-600">{note.type}</span>
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {formatDateTime(note.date)}
