@@ -192,40 +192,41 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     label: string;
     name?: string;
     sigSrc?: string;
-    showNameText?: boolean;
-  }> = ({ label, name, sigSrc, showNameText = false }) => (
+  }> = ({ label, name, sigSrc }) => (
     <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
         {label}：
       </span>
-      {sigSrc && name ? (
-        <Image
-          src={sigSrc}
-          alt={`${name || ''}签名`}
-          style={{
-            maxHeight: 36,
-            height: 36,
-            width: 'auto',
-            objectFit: 'contain',
-            backgroundColor: 'transparent',
-            display: 'block',
-            flexShrink: 0,
-            marginLeft: '20px',
-          }}
-        />
-      ) : name && showNameText ? (
-        <span
-          style={{
-            fontFamily: '"KaiTi", "楷体", serif',
-            fontSize: 22,
-            color: '#000',
-            whiteSpace: 'nowrap',
-            marginLeft: '20px',
-          }}
-        >
-          {name}
-        </span>
-      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', gap: '8px' }}>
+        {name && (
+          <span
+            style={{
+              fontFamily: '"KaiTi", "楷体", serif',
+              fontSize: 18,
+              color: '#000',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            {name}
+          </span>
+        )}
+        {sigSrc && (
+          <Image
+            src={sigSrc}
+            alt={`${name || ''}签名`}
+            style={{
+              maxHeight: 36,
+              height: 36,
+              width: 'auto',
+              objectFit: 'contain',
+              backgroundColor: 'transparent',
+              display: 'block',
+              flexShrink: 0,
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 
@@ -270,111 +271,111 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>姓名</td>
+              <td style={labelStyle}>姓名：</td>
               <td style={valueStyle}>{data.patient || ''}</td>
-              <td style={labelStyle}>性别</td>
+              <td style={labelStyle}>性别：</td>
               <td style={valueStyle}>{data.gender || ''}</td>
-              <td style={labelStyle}>年龄</td>
+              <td style={labelStyle}>年龄：</td>
               <td style={valueStyle}>{data.age || ''}岁</td>
-              <td style={labelStyle}>科室</td>
+              <td style={labelStyle}>科室：</td>
               <td style={valueStyle}>{data.dept || ''}</td>
             </tr>
             {/* 第2行：床号 / 住院号 / 门诊号 / 病历号 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>床号</td>
+              <td style={labelStyle}>床号：</td>
               <td style={valueStyle}>{bedDisplay}</td>
-              <td style={labelStyle}>住院号</td>
+              <td style={labelStyle}>住院号：</td>
               <td style={valueStyle}>{inpatientNoDisplay}</td>
-              <td style={labelStyle}>门诊号</td>
+              <td style={labelStyle}>门诊号：</td>
               <td style={valueStyle}>{outpatientNoDisplay}</td>
-              <td style={labelStyle}>病历号</td>
+              <td style={labelStyle}>病历号：</td>
               <td style={valueStyle}>{data.medicalRecordNo || ''}</td>
             </tr>
             {/* 第3行：过敏史 / 既往史 / 既往手术史 / 合并症 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>过敏史</td>
+              <td style={labelStyle}>过敏史：</td>
               <td style={valueStyle}>{data.allergies || '无'}</td>
-              <td style={labelStyle}>既往史</td>
+              <td style={labelStyle}>既往史：</td>
               <td style={valueStyle}>{data.pastMedicalHistory || '无'}</td>
-              <td style={labelStyle}>既往手术史</td>
+              <td style={labelStyle}>既往手术史：</td>
               <td style={valueStyle}>{data.pastSurgeryHistory || '无'}</td>
-              <td style={labelStyle}>合并症</td>
+              <td style={labelStyle}>合并症：</td>
               <td style={valueStyle}>{data.comorbidities || '无'}</td>
             </tr>
             {/* 第4行：拟施手术 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>拟施手术</td>
+              <td style={labelStyle}>拟施手术：</td>
               <td style={{ ...valueStyle, minHeight: 40 }} colSpan={5}>
                 {surgeryNames}
               </td>
-              <td style={labelStyle}>手术编码</td>
+              <td style={labelStyle}>手术编码：</td>
               <td style={valueStyle}>{data.surgeryCode || ''}</td>
             </tr>
             {/* 第5行：手术部位 / 手术体位 / 切口类型 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>手术部位</td>
+              <td style={labelStyle}>手术部位：</td>
               <td style={valueStyle}>{data.surgerySite || ''}</td>
-              <td style={labelStyle}>手术体位</td>
+              <td style={labelStyle}>手术体位：</td>
               <td style={valueStyle}>{data.surgeryPosition || ''}</td>
-              <td style={labelStyle}>切口类型</td>
+              <td style={labelStyle}>切口类型：</td>
               <td style={valueStyle}>{data.incisionType || ''}</td>
-              <td style={labelStyle}>是否ICU</td>
+              <td style={labelStyle}>是否ICU：</td>
               <td style={valueStyle}>{data.needIcu || '否'}</td>
             </tr>
             {/* 第6行：手术科室 / 手术级别 / 急诊类型 / 麻醉方式 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>手术科室</td>
+              <td style={labelStyle}>手术科室：</td>
               <td style={valueStyle}>{data.dept || ''}</td>
-              <td style={labelStyle}>手术级别</td>
+              <td style={labelStyle}>手术级别：</td>
               <td style={valueStyle}>{data.level || ''}</td>
-              <td style={labelStyle}>急诊类型</td>
+              <td style={labelStyle}>急诊类型：</td>
               <td style={valueStyle}>{data.urgency || '择期'}</td>
-              <td style={labelStyle}>麻醉方式</td>
+              <td style={labelStyle}>麻醉方式：</td>
               <td style={valueStyle}>{data.anesthesiaType || ''}</td>
             </tr>
             {/* 第7行：手术医师 / 第一助手 / 第二助手 / 麻醉医师 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>手术医师</td>
+              <td style={labelStyle}>手术医师：</td>
               <td style={valueStyle}>{data.doctor || ''}</td>
-              <td style={labelStyle}>第一助手</td>
+              <td style={labelStyle}>第一助手：</td>
               <td style={valueStyle}>{data.firstAssistant || ''}</td>
-              <td style={labelStyle}>第二助手</td>
+              <td style={labelStyle}>第二助手：</td>
               <td style={valueStyle}>{data.secondAssistant || ''}</td>
-              <td style={labelStyle}>麻醉医师</td>
+              <td style={labelStyle}>麻醉医师：</td>
               <td style={valueStyle}>{data.anesthesiologist || ''}</td>
             </tr>
             {/* 第8行：洗手护士 / 巡回护士 / 手术间 / 手术日期 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>洗手护士</td>
+              <td style={labelStyle}>洗手护士：</td>
               <td style={valueStyle}>{data.scrubNurse || ''}</td>
-              <td style={labelStyle}>巡回护士</td>
+              <td style={labelStyle}>巡回护士：</td>
               <td style={valueStyle}>{data.circulatingNurse || ''}</td>
-              <td style={labelStyle}>手术间</td>
+              <td style={labelStyle}>手术间：</td>
               <td style={valueStyle}>{data.operatingRoom || ''}</td>
-              <td style={labelStyle}>手术日期</td>
+              <td style={labelStyle}>手术日期：</td>
               <td style={{ ...valueStyle, fontFamily: DATE_FONT }}>{data.date || ''}</td>
             </tr>
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>预计时长</td>
+              <td style={labelStyle}>预计时长：</td>
               <td style={valueStyle}>{data.estimatedDuration || ''}</td>
-              <td style={labelStyle}>是否备血</td>
+              <td style={labelStyle}>是否备血：</td>
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
-              <td style={labelStyle}>备血量</td>
+              <td style={labelStyle}>备血量：</td>
               <td style={valueStyle}>{data.bloodAmount || ''}</td>
-              <td style={labelStyle}>是否皮试</td>
+              <td style={labelStyle}>是否皮试：</td>
               <td style={valueStyle}>{data.skinTest || '否'}</td>
             </tr>
             {/* 第10行：植入物/器材 / 术前用药 */}
             <tr className="no-break-inside">
-              <td style={labelStyle}>植入物/器材</td>
+              <td style={labelStyle}>植入物/器材：</td>
               <td style={valueStyle} colSpan={3}>{data.implants || '无'}</td>
-              <td style={labelStyle}>术前用药</td>
+              <td style={labelStyle}>术前用药：</td>
               <td style={valueStyle} colSpan={3}>{data.preoperativeMeds || '无'}</td>
             </tr>
             {/* 第11行：手术指征 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>手术指征</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>手术指征：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -389,7 +390,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第12行：手术目的 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>手术目的</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>手术目的：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -404,7 +405,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第13行：术前诊断 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -419,7 +420,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第14行：术前准备 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前准备</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前准备：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -434,7 +435,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第15行：麻醉要求 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>麻醉要求</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>麻醉要求：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -449,7 +450,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第16行：术中特殊要求 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术中特殊要求</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术中特殊要求：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -464,7 +465,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第17行：术后注意事项 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后注意事项</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后注意事项：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -479,7 +480,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第18行：特殊注意 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>特殊注意</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>特殊注意：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -494,7 +495,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第19行：科主任意见 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>科主任意见</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>科主任意见：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -510,7 +511,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第20行：麻醉科意见 */}
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>麻醉科意见</td>
+              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 8 }}>麻醉科意见：</td>
               <td
                 style={{
                   ...valueStyle,
@@ -541,7 +542,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           className="no-break-inside"
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} showNameText={false} />
+            <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} />
             <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4, paddingLeft: 0 }}>
               职称：{data.applicantTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
             </div>
@@ -551,7 +552,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               label="科主任审批"
               name={data.directorSignName}
               sigSrc={directorSigSrc}
-              showNameText={false}
             />
             <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
               职称：{data.directorTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || ''}</span>
@@ -562,7 +562,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               label="麻醉科审批"
               name={data.anesthesiologistSignName}
               sigSrc={anesSigSrc}
-              showNameText={false}
             />
             <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
               <span style={{ fontFamily: DATE_FONT }}>日期：{data.anesDate || ''}</span>
