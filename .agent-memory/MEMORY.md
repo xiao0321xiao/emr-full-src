@@ -35,3 +35,4 @@
 - EMR 病历数据：后端 `api/clinic/records/mine` 为主，localStorage 为兜底
 - DocFormPage 文书保存默认用 localStorage，后端接口另建
 - 打印/导出图片/查看 三态使用同一套 A4 文档版式（buildViewDocumentHtml）
+- 通用文书签名字段（type='doctor' 或 label 含"签名"）在打印模式下从 section body 移出，集中到底部 sign-grid 签名区渲染为电子签名图，无签名字段的模板保留固定医师签名兜底
