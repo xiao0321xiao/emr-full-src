@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { Phone, HelpCircle, Clock, Building2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import '../hospital-tables.css';
 
 export default function KioskLayout() {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -19,7 +20,7 @@ export default function KioskLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-800 to-slate-900 flex items-center justify-center p-6">
+    <div className="hospital-layout min-h-screen bg-gradient-to-b from-slate-800 to-slate-900 flex items-center justify-center p-6">
       {/* 设备外壳 */}
       <div className="relative">
         {/* 外壳边框 */}

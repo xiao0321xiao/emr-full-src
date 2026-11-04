@@ -114,7 +114,28 @@ const formatDateTime = (d: Date): string => {
   const datePart = formatDate(d);
   const h = String(d.getHours()).padStart(2, '0');
   const min = String(d.getMinutes()).padStart(2, '0');
-  return `${datePart} ${h}:${min}`;
+  const s = String(d.getSeconds()).padStart(2, '0');
+  return `${datePart} ${h}:${min}:${s}`;
+};
+
+const formatDateTimeFull = (dtStr: string): string => {
+  if (!dtStr) return '';
+  const d = new Date(dtStr);
+  if (isNaN(d.getTime())) {
+    // 尝试直接解析 yyyy-MM-dd HH:mm:ss 格式
+    const m = dtStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+    if (m) {
+      const y = m[1];
+      const mo = String(m[2]).padStart(2, '0');
+      const day = String(m[3]).padStart(2, '0');
+      const h = String(m[4]).padStart(2, '0');
+      const mi = String(m[5]).padStart(2, '0');
+      const se = m[6] !== undefined ? String(m[6]).padStart(2, '0') : '00';
+      return `${y}-${mo}-${day} ${h}:${mi}:${se}`;
+    }
+    return dtStr;
+  }
+  return formatDateTime(d);
 };
 
 const splitDateTime = (dtStr: string): { date: string; time: string } => {
@@ -155,12 +176,8 @@ const formatChineseDate = (dateStr: string): string => {
 };
 
 const formatChineseDateTime = (dtStr: string): string => {
-  if (!dtStr) return '';
-  const { date, time } = splitDateTime(dtStr);
-  const cnDate = formatChineseDate(date);
-  if (!time || time === '00:00') return cnDate;
-  const [h, min] = time.split(':');
-  return `${cnDate} ${h}时${min || '00'}分`;
+  // 统一改为 yyyy-MM-dd HH:mm:ss 格式
+  return formatDateTimeFull(dtStr);
 };
 
 const parseChineseDate = (dateStr: string): Date | undefined => {
@@ -354,14 +371,16 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['生命体征', 'T:___℃  P:___次/分  R:___次/分  BP:___/___mmHg'],
 ];
 
-// 医院表头：湘雅二样式（左缘竖排院名+院徽）+ 中间大标题 + 右上页码
-// 知情同意书样式：院徽+院名居中+标题居中
+// 医院表头：横排居中布局（全站统一）
+// 第一行：院徽 + 中文院名 + 英文院名（中文在上英文在下，整体居中）
+// 第二行：文书标题，居中
+// 第三行：患者信息行（左右分布）+ 上下横线
+// 右上角：页码
 function HospitalHeader({
   hospitalName,
   hospitalEnName,
   title,
   titleColor = '#000',
-  layout = 'left-vertical',
   pageNum = 1,
   patientInfo,
 }: {
@@ -369,7 +388,6 @@ function HospitalHeader({
   hospitalEnName: string;
   title: string;
   titleColor?: string;
-  layout?: 'left-vertical' | 'center';
   pageNum?: number;
   patientInfo?: {
     ward?: string;
@@ -380,101 +398,22 @@ function HospitalHeader({
     age?: string;
   };
 }) {
-  const chineseRef = useRef<HTMLDivElement>(null);
-  const [chineseHeight, setChineseHeight] = useState<number>(0);
+  const cnRef = useRef<HTMLDivElement>(null);
+  const [cnWidth, setCnWidth] = useState<number>(0);
 
-  // 测量竖排中文名高度，用于让英文名等宽（竖排时 width 对应横排的 height）
+  // 测量中文名宽度，用于让英文名视觉等宽
   useEffect(() => {
-    if (!chineseRef.current) return;
+    if (!cnRef.current) return;
     const measure = () => {
-      const el = chineseRef.current;
-      if (!el) return;
-      // 竖排时，中文名的 "宽度" 是 offsetHeight
-      const h = el.offsetHeight || 0;
-      if (h > 0) setChineseHeight(h);
+      const w = cnRef.current?.offsetWidth || 0;
+      if (w > 0) setCnWidth(w);
     };
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(chineseRef.current);
+    ro.observe(cnRef.current);
     return () => ro.disconnect();
-  }, [hospitalName, layout]);
+  }, [hospitalName]);
 
-  if (layout === 'center') {
-    // 居中布局：知情同意书等
-    const enRef = useRef<HTMLDivElement>(null);
-    const [cnWidth, setCnWidth] = useState<number>(0);
-
-    useEffect(() => {
-      if (!chineseRef.current) return;
-      const measure = () => {
-        const w = chineseRef.current?.offsetWidth || 0;
-        if (w > 0) setCnWidth(w);
-      };
-      measure();
-      const ro = new ResizeObserver(measure);
-      ro.observe(chineseRef.current);
-      return () => ro.disconnect();
-    }, [hospitalName]);
-
-    return (
-      <div className="mb-4">
-        <div className="flex items-center justify-center gap-3">
-          <Image
-            src={nailongEmblem}
-            alt="医院院徽"
-            className="rounded-full object-cover flex-shrink-0"
-            style={{ height: '52px', width: '52px' }}
-          />
-          <div style={{ textAlign: 'center' }}>
-            <div
-              ref={chineseRef}
-              className="font-bold text-slate-800 inline-block"
-              style={{
-                fontSize: '22px',
-                letterSpacing: '3px',
-                lineHeight: 1.2,
-                whiteSpace: 'nowrap',
-                fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
-              }}
-            >
-              {hospitalName}
-            </div>
-            <div
-              className="text-slate-500 mx-auto"
-              ref={enRef}
-              style={{
-                fontSize: '11px',
-                marginTop: '5px',
-                fontFamily: 'Georgia, "Times New Roman", serif',
-                whiteSpace: 'nowrap',
-                width: cnWidth > 0 ? `${cnWidth}px` : 'auto',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                letterSpacing: '0.5px',
-              }}
-            >
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '100%',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                }}
-              >
-                {hospitalEnName}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // left-vertical 布局：湘雅二病程记录样式
-  // 左缘：院徽 + 竖排院名（中文在上，英文在下）
-  // 中间：大标题
-  // 右上：页码
-  // 标题下方：患者信息行（上下横线）
   return (
     <div className="relative mb-2" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
       {/* 右上角页码 */}
@@ -488,112 +427,100 @@ function HospitalHeader({
         第 {pageNum} 页
       </div>
 
-      {/* 左侧竖排院名 + 院徽 */}
-      <div
-        className="absolute left-0 top-0 flex flex-col items-center"
-        style={{ height: '90px', gap: '4px' }}
-      >
-        {/* 院徽 */}
-        <div className="flex-shrink-0" style={{ paddingTop: '4px' }}>
-          <Image
-            src={nailongEmblem}
-            alt="医院院徽"
-            className="rounded-full object-cover"
-            style={{ height: '36px', width: '36px' }}
-          />
-        </div>
-        {/* 竖排院名：中文 + 英文并列竖排，高度一致 */}
-        <div
-          className="flex items-start justify-center"
-          style={{ writingMode: 'vertical-rl', textOrientation: 'upright', height: chineseHeight > 0 ? `${chineseHeight}px` : '60px' }}
-        >
-          {/* 中文名（竖排） */}
+      {/* 第一行：院徽 + 中英文院名（居中） */}
+      <div className="flex items-center justify-center gap-3">
+        <Image
+          src={nailongEmblem}
+          alt="医院院徽"
+          className="rounded-full object-cover flex-shrink-0"
+          style={{ height: '52px', width: '52px' }}
+        />
+        <div style={{ textAlign: 'center' }}>
           <div
-            ref={chineseRef}
-            className="font-bold text-slate-800"
+            ref={cnRef}
+            className="font-bold text-slate-800 inline-block"
             style={{
-              fontSize: '18px',
+              fontSize: '22px',
               letterSpacing: '3px',
               lineHeight: 1.2,
-              fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
               whiteSpace: 'nowrap',
-              height: 'auto',
+              fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
             }}
           >
             {hospitalName}
           </div>
-          {/* 英文名（竖排，用 transform 拉伸使总高度 = 中文名高度） */}
           <div
-            className="text-slate-600"
+            className="text-slate-500 mx-auto"
             style={{
-              fontSize: '9px',
+              fontSize: '11px',
+              marginTop: '5px',
               fontFamily: 'Georgia, "Times New Roman", serif',
-              letterSpacing: '0.5px',
-              lineHeight: 1.15,
               whiteSpace: 'nowrap',
-              // 用 transform scaleY 拉伸英文名使其高度匹配中文名
-              transformOrigin: 'top center',
-              transform: chineseHeight > 0
-                ? `scaleY(${chineseHeight / Math.max(12, hospitalEnName.length * 11)})`
-                : 'none',
-              marginRight: '4px',
+              width: cnWidth > 0 ? `${cnWidth}px` : 'auto',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              letterSpacing: '0.5px',
             }}
           >
-            {hospitalEnName}
+            <span
+              style={{
+                display: 'inline-block',
+                width: '100%',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+              }}
+            >
+              {hospitalEnName}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* 中间标题区 */}
+      {/* 第二行：文书标题 */}
       <div
-        className="flex flex-col items-center justify-center"
-        style={{ minHeight: '90px', marginLeft: '80px', marginRight: '60px' }}
+        className="font-bold text-center mx-auto"
+        style={{
+          fontSize: '20px',
+          letterSpacing: '5px',
+          lineHeight: 1.3,
+          color: titleColor,
+          fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
+          paddingTop: '10px',
+          paddingBottom: '2px',
+        }}
       >
-        <div
-          className="font-bold text-center"
-          style={{
-            fontSize: '22px',
-            letterSpacing: '6px',
-            lineHeight: 1.3,
-            color: titleColor,
-            fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
-            paddingTop: '18px',
-            paddingBottom: '4px',
-          }}
-        >
-          {title}
-        </div>
+        {title}
       </div>
 
-      {/* 患者信息行（上下横线） */}
+      {/* 第三行：患者信息行（上下横线） */}
       {patientInfo && (
         <div
           className="mt-1"
           style={{
             borderTop: '1px solid #1a1a1a',
             borderBottom: '1px solid #1a1a1a',
-            padding: '5px 0',
-            marginLeft: '80px',
-            marginRight: '0',
+            padding: '4px 0',
           }}
         >
           <div
-            className="flex items-center justify-between flex-wrap"
+            className="flex items-center justify-between"
             style={{
               fontSize: '12px',
               fontFamily: 'SimSun, "宋体", serif',
               color: '#1a1a1a',
               gap: '6px 12px',
+              flexWrap: 'nowrap',
+              overflow: 'hidden',
             }}
           >
             {/* 左侧：姓名、性别、年龄 */}
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-3 flex-1 min-w-0" style={{ flexWrap: 'nowrap' }}>
               <PatientInfoItem label="姓名" value={patientInfo.patientName} />
               <PatientInfoItem label="性别" value={patientInfo.gender} />
               <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
             </div>
             {/* 右侧：病区、床号、住院号 */}
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-3 flex-1 justify-end min-w-0" style={{ flexWrap: 'nowrap' }}>
               <PatientInfoItem label="病区" value={patientInfo.ward} />
               <PatientInfoItem label="床号" value={patientInfo.bedNo} />
               <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
@@ -1148,7 +1075,17 @@ export default function DocFormPage() {
     async function loadHistory() {
       try {
         const list = await getDocHistory(template.id, record.patientId);
-        if (!cancelled) setHistory(list);
+        if (cancelled) return;
+        // 按 id 去重，保险层
+        const seen = new Set<string>();
+        const deduped: DocRecord[] = [];
+        for (const item of list) {
+          if (item.id && !seen.has(item.id)) {
+            seen.add(item.id);
+            deduped.push(item);
+          }
+        }
+        setHistory(deduped);
       } catch {
         if (!cancelled) setHistory([]);
       }
@@ -1251,7 +1188,7 @@ export default function DocFormPage() {
                   >
                     <span className="truncate">{h.patientName || '未关联患者'}</span>
                     <span className="text-xs text-slate-400 flex items-center gap-2 flex-shrink-0 ml-2">
-                      {new Date(h.updatedAt).toLocaleString('zh-CN')}
+                      {h.updatedAt ? formatDateTime(new Date(h.updatedAt)) : ''}
                       <span className={getStatusBadgeClass(h.status)}>
                         {getStatusLabel(h.status)}
                       </span>
@@ -1273,19 +1210,23 @@ export default function DocFormPage() {
         </Card>
       )}
 
-      <div className="max-w-[210mm] mx-auto w-full px-2">
+      <div className="bg-slate-100 rounded-lg p-4" style={{ backgroundColor: '#f1f5f9' }}>
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg relative w-full"
+          className="bg-white shadow-lg relative mx-auto"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
+            width: '210mm',
             minHeight: '297mm',
             padding: '48px 52px',
             fontSize: '14px',
             lineHeight: '1.8',
             color: '#1a1a1a',
             boxSizing: 'border-box',
+            border: '1px solid #cbd5e1',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+            flexShrink: 0,
           }}
         >
           {template.id === 54 && (
@@ -1305,7 +1246,6 @@ export default function DocFormPage() {
             hospitalEnName={hospitalEnName}
             title={template.name}
             titleColor={template.id === 54 ? '#b91c1c' : template.id === 55 ? '#be185d' : '#000'}
-            layout={isConsentTemplate(template) ? 'center' : 'left-vertical'}
             pageNum={1}
             patientInfo={{
               ward: String(record.formData.ward || ''),
@@ -1359,7 +1299,7 @@ export default function DocFormPage() {
                   {getStatusLabel(record.status)}
                 </span>
                 <span className="ml-4">
-                  更新时间：{new Date(record.updatedAt).toLocaleString('zh-CN')}
+                  更新时间：{record.updatedAt ? formatDateTime(new Date(record.updatedAt)) : ''}
                 </span>
               </div>
             </div>
@@ -1785,8 +1725,8 @@ function renderFormSections(
         if (names.length === 0) return null;
         return (
           <div className="w-full">
-            {/* 签名行：打印体姓名在左，签名图在右 */}
-            <div className="flex items-center justify-between w-full gap-4" style={{ minHeight: '48px' }}>
+            {/* 签名行：打印体姓名 + 紧跟其后的签名图（紧挨，不留空白） */}
+            <div className="flex items-center gap-2 w-full" style={{ minHeight: '48px' }}>
               {/* 左侧：打印体姓名，多人用 / 分隔 */}
               <div className="flex items-center gap-1 flex-shrink-0">
                 {names.map((name: string, idx: number) => (
@@ -1796,8 +1736,8 @@ function renderFormSections(
                   </span>
                 ))}
               </div>
-              {/* 右侧：签名图并排，等比缩放不变形 */}
-              <div className="flex items-center gap-2 flex-1 justify-end flex-wrap">
+              {/* 签名图紧挨姓名右侧 */}
+              <div className="flex items-center gap-2 flex-wrap">
                 {names.map((name: string, idx: number) => {
                   const sigUrl = getSignatureByName(name, 'doctor');
                   return (
@@ -1864,7 +1804,7 @@ function renderFormSections(
           )}
           {/* 日期时间：在签名区最底部（签名行下方） */}
           {dateField && (
-            <div className="mt-3 flex items-center gap-2" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '8px' }}>
+            <div className="mt-2 flex items-center gap-2 justify-end">
               <span className="text-xs text-slate-500 whitespace-nowrap flex-shrink-0">{dateField.label}：</span>
               <div className="flex items-center gap-2 flex-1">
                 <Popover>
@@ -2382,7 +2322,7 @@ function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatChineseDateTime(dateVal || formatDateTime(new Date()));
+  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date()));
   const sections = buildPrintSections(template, formData);
 
   const isNarcotic = template.id === 54;
@@ -2495,12 +2435,10 @@ function buildViewDocumentHtml(
     .grid-2 { grid-template-columns: 1fr 1fr; }
     .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
     .sign-line {
-      position: relative;
-      border-bottom: 1px solid #1a1a1a;
       min-height: 42px;
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
     }
     .sign-line img {
       max-height: 34px;
@@ -2508,10 +2446,6 @@ function buildViewDocumentHtml(
       width: auto;
       height: auto;
       object-fit: contain;
-      position: absolute;
-      bottom: 2px;
-      left: 50%;
-      transform: translateX(-50%);
     }
     .date-inline {
       line-height: 26px;
@@ -2540,44 +2474,22 @@ function buildViewDocumentHtml(
     .sign-item-line {
       flex: 1;
       margin-left: 6px;
-      border-bottom: 1px solid #1a1a1a;
       min-height: 42px;
-      position: relative;
+      display: flex;
+      align-items: center;
     }
     .sign-item-line img {
-      position: absolute;
-      bottom: 3px;
-      left: 50%;
-      transform: translateX(-50%);
       max-height: 28px;
       width: auto;
       height: auto;
       max-width: 90%;
       object-fit: contain;
     }
-    .sign-line {
-      flex: 1;
-      margin-left: 6px;
-      border-bottom: 1px solid #1a1a1a;
-      min-height: 36px;
-      position: relative;
-    }
-    .sign-line img {
-      position: absolute;
-      bottom: 3px;
-      left: 50%;
-      transform: translateX(-50%);
-      max-height: 28px;
-      width: auto;
-      height: auto;
-      max-width: 90%;
-      object-fit: contain;
-    }
-    /* 新签名布局：姓名左 + 签名图右 + 日期在下（整行） */
+    /* 新签名布局：姓名+签名图紧挨（左），日期在下一行居右 */
     .sign-grid-new {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       margin-top: 36px;
       page-break-inside: avoid;
       break-inside: avoid;
@@ -2587,23 +2499,18 @@ function buildViewDocumentHtml(
       flex-direction: column;
     }
     .sign-item-new.sign-date-row {
-      border-top: 1px solid #1a1a1a;
-      padding-top: 6px;
+      margin-top: 4px;
     }
     .sign-row-main {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 6px;
       min-height: 40px;
-      border-bottom: 1px solid #1a1a1a;
     }
     .sign-doctors-row {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      flex: 1;
-      justify-content: flex-end;
     }
     .sign-doctor-group {
       display: inline-flex;
@@ -2666,7 +2573,7 @@ function buildViewDocumentHtml(
       const names: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 打印体姓名（左） + 签名图（右），多医生用 / 分隔
+      // 打印体姓名 + 紧跟其后的签名图（紧挨，不留空白）
       const namesHtml = names.length > 0
         ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
         : '<span class="sign-placeholder">&nbsp;</span>';
@@ -2675,21 +2582,19 @@ function buildViewDocumentHtml(
             const imgUrl = getSignatureByName(name, 'doctor');
             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
-        : '<span class="sign-placeholder">&nbsp;</span>';
+        : '';
       return `<div class="sign-item-new">
         <div class="sign-row-main">
           <span class="sign-item-label">${f.label}：</span>
-          <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:space-between;">
-            <span style="display:flex;align-items:center;gap:4px;">${namesHtml}</span>
-            <span class="sign-doctors-row">${sigsHtml}</span>
-          </div>
+          <span style="display:inline-flex;align-items:center;gap:4px;">${namesHtml}</span>
+          <span class="sign-doctors-row">${sigsHtml}</span>
         </div>
       </div>`;
     }).join('');
     signatureAreaHtml = `<div class="sign-grid-new">
         ${signItems}
         <div class="sign-item-new sign-date-row">
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
             <span class="sign-item-label">日期：</span>
             <span class="sign-date-val">${signDateStr}</span>
           </div>
@@ -2697,25 +2602,20 @@ function buildViewDocumentHtml(
       </div>`;
   } else {
     signatureAreaHtml = `<div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
-        <div style="display:flex;justify-content:space-between;gap:32px;align-items:flex-end;">
-          <div style="flex:1;">
-            <div style="display:flex;align-items:center;gap:6px;min-height:42px;border-bottom:1px solid #1a1a1a;">
-              <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
-              <span class="sign-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:36px;">
-                ${signatureImgUrl
-                  ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="width:100%;height:100%;object-fit:contain;opacity:0.85;" />`
-                  : ''}
-              </span>
-            </div>
-          </div>
-          <div style="flex:1;">
-            <div style="display:flex;align-items:center;gap:6px;min-height:42px;border-bottom:1px solid #1a1a1a;">
-              <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
-              <span style="flex:1;font-size:14px;font-family:SimSun,'Songti SC',serif;padding:0 4px;">
-                ${signDateStr}
-              </span>
-            </div>
-          </div>
+        <div style="display:flex;align-items:center;gap:6px;min-height:42px;">
+          <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
+          <span style="font-size:14px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;white-space:nowrap;font-weight:500;">${doctorName || ''}</span>
+          <span class="sign-img-wrap" style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:36px;">
+            ${signatureImgUrl
+              ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" style="width:100%;height:100%;object-fit:contain;opacity:0.85;" />`
+              : ''}
+          </span>
+        </div>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px;">
+          <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">日期：</span>
+          <span style="font-size:14px;font-family:SimSun,'Songti SC',serif;">
+            ${signDateStr}
+          </span>
         </div>
       </div>`;
   }
@@ -2724,73 +2624,49 @@ function buildViewDocumentHtml(
 
   // 构建表头 HTML
   let headerHtml: string;
-  if (isConsent) {
-    // 知情同意书：院徽+院名+英文水平居中排列
-    headerHtml = `
-      <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
-        <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
-          <img src="${emblemUrl}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;display:inline-block;min-width:0;">
-            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;display:inline-block;">${hospitalName}</div>
-            <div style="font-size:11px;letter-spacing:1.5px;color:#333;margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-weight:500;margin-left:auto;margin-right:auto;text-align:justify;text-align-last:justify;">
-              <span style="display:inline-block;text-align:justify;text-align-last:justify;letter-spacing:normal;transform:scaleX(${Math.max(1, (hospitalName.length * 17) / Math.max(hospitalEnName.length * 6.5, 1))});transform-origin:center center;">${hospitalEnName}</span>
-            </div>
+  const patientRowHtml = hasPatientInfo ? `
+      <div style="margin-top:6px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:4px 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;overflow:hidden;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;gap:8px;">
+          <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;flex-wrap:nowrap;">
+            <span style="display:flex;align-items:center;white-space:nowrap;">姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientName || ''}</span></span>
+            <span style="display:flex;align-items:center;white-space:nowrap;">性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || ''}</span></span>
+            <span style="display:flex;align-items:center;white-space:nowrap;">年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || ''}</span></span>
           </div>
-        </div>
-      </div>
-      <div style="font-size:22px;font-weight:700;margin:18px 0 14px;letter-spacing:4px;text-align:center;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;">${template.name}</div>
-    `;
-  } else {
-    // 病程记录类：左缘竖排院名 + 右上页码 + 中间标题 + 患者信息行
-    const patientRowHtml = hasPatientInfo ? `
-      <div style="margin-top:8px;margin-left:90px;border-top:1px solid #1a1a1a;border-bottom:1px solid #1a1a1a;padding:6px 0;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;gap:8px 16px;">
-          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-            <span>姓名：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientName || ''}</span></span>
-            <span>性别：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientGender || ''}</span></span>
-            <span>年龄：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientAge || ''}</span></span>
-          </div>
-          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-            <span>病区：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || ''}</span></span>
-            <span>床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || ''}</span></span>
-            <span>住院号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || ''}</span></span>
+          <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;justify-content:flex-end;flex-wrap:nowrap;">
+            <span style="display:flex;align-items:center;white-space:nowrap;">病区：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientWard || ''}</span></span>
+            <span style="display:flex;align-items:center;white-space:nowrap;">床号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientBedNo || ''}</span></span>
+            <span style="display:flex;align-items:center;white-space:nowrap;">住院号：<span style="display:inline-block;min-width:3em;border-bottom:1px solid #1a1a1a;padding:0 2px;line-height:1.4;text-align:center;">${patientInpatientNo || ''}</span></span>
           </div>
         </div>
       </div>
     ` : '';
 
-    headerHtml = `
-      <div style="position:relative;margin-bottom:8px;min-height:90px;">
+  // 统一横排居中表头：院徽+中英文院名（居中） / 文书标题（居中） / 患者信息行+横线
+  const enScaleX = Math.max(1, (hospitalName.length * 17) / Math.max(hospitalEnName.length * 6.5, 1));
+  headerHtml = `
+      <div style="position:relative;margin-bottom:8px;">
         <!-- 右上角页码 -->
         <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#333;">
           第 1 页
         </div>
-        <!-- 左侧竖排院名 + 院徽 -->
-        <div style="position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:8px;height:90px;">
-          <div style="flex-shrink:0;padding-top:8px;">
-            <img src="${emblemUrl}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;" alt="院徽" />
-          </div>
-          <div style="display:flex;align-items:flex-start;gap:6px;writing-mode:vertical-rl;text-orientation:upright;">
-            <!-- 中文名（竖排，右列） -->
-            <div style="font-size:20px;font-weight:700;letter-spacing:4px;line-height:1.15;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">
-              ${hospitalName}
-            </div>
-            <!-- 英文名（竖排，等宽匹配中文名高度） -->
-            <div style="font-size:9px;font-family:Georgia,'Times New Roman',serif;color:#555;letter-spacing:0.5px;line-height:1.15;white-space:nowrap;writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:center;height:${Math.round(hospitalName.length * 22)}px;">
-              <span style="transform:scaleY(${Math.round(hospitalName.length * 22) / Math.max(12, hospitalEnName.length * 10)});transform-origin:top center;">${hospitalEnName}</span>
+        <!-- 第一行：院徽 + 中英文院名（居中） -->
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;">
+          <img src="${emblemUrl}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+          <div style="text-align:center;">
+            <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">${hospitalName}</div>
+            <div style="font-size:11px;margin-top:5px;font-family:Georgia,'Times New Roman',serif;white-space:nowrap;color:#555;display:inline-block;">
+              <span style="display:inline-block;transform:scaleX(${enScaleX});transform-origin:center center;">${hospitalEnName}</span>
             </div>
           </div>
         </div>
-        <!-- 中间标题区 -->
-        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:90px;margin-left:90px;margin-right:60px;">
-          <div style="font-size:24px;font-weight:700;letter-spacing:6px;line-height:1.3;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;padding-top:20px;padding-bottom:4px;text-align:center;">
-            ${template.name}
-          </div>
+        <!-- 第二行：文书标题 -->
+        <div style="font-size:20px;font-weight:700;letter-spacing:5px;line-height:1.3;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;padding-top:10px;padding-bottom:2px;text-align:center;">
+          ${template.name}
         </div>
+        <!-- 第三行：患者信息行（上下横线） -->
         ${patientRowHtml}
       </div>
     `;
-  }
 
   return `
     <style>${viewStyles}</style>
@@ -2832,12 +2708,12 @@ function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化为中文年月日时分
+  // 获取打印值：日期字段格式化为 yyyy-MM-dd HH:mm:ss
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
-      return formatChineseDateTime(val);
+      return formatDateTimeFull(val);
     }
     return val;
   };

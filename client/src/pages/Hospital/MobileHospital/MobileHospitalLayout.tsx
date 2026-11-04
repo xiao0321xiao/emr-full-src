@@ -1,5 +1,6 @@
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import { Home, MessageCircle, User, Stethoscope } from 'lucide-react';
+import '../hospital-tables.css';
 
 const tabs = [
   { key: 'home', label: '首页', icon: <Home size={20} />, path: '/hospital/mobile/home' },
@@ -33,7 +34,7 @@ export default function MobileHospitalLayout() {
           </div>
 
           {/* 内容区 */}
-          <div className="flex-1 overflow-hidden bg-slate-50">
+          <div className="hospital-layout flex-1 overflow-hidden bg-slate-50">
             <Outlet />
           </div>
 
