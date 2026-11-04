@@ -1749,8 +1749,8 @@ function buildViewDocumentHtml(
     .print-section-psychotropic .section-title { color: #be185d; border-bottom-color: #db2777; }
     .section-body {
       padding: 4px 0 12px;
-      page-break-inside: avoid;
-      break-inside: avoid;
+      page-break-inside: auto;
+      break-inside: auto;
     }
     .form-row {
       display: flex;
@@ -1822,27 +1822,72 @@ function buildViewDocumentHtml(
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
     }
+    .sign-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 32px;
+      margin-top: 36px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .sign-item {
+      display: flex;
+      align-items: flex-end;
+    }
+    .sign-item-label {
+      font-size: 14px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 28px;
+      font-family: SimSun, 'Songti SC', serif;
+    }
+    .sign-item-line {
+      flex: 1;
+      margin-left: 6px;
+      border-bottom: 1px solid #1a1a1a;
+      min-height: 42px;
+      position: relative;
+    }
+    .sign-item-line img {
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-height: 34px;
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
   `;
 
-  const enNameWidth = hospitalName.length * 22;
+  const signFields = template.fields.filter(
+    (f: DocField) => f.type === 'doctor' || f.label.includes('签名')
+  );
 
-  return `
-    <style>${viewStyles}</style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
-      ${cornerBadge}
-      <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
-        <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
-          <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;">${hospitalName}</div>
-            <div style="font-size:11px;letter-spacing:2px;color:#333;margin-top:6px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:500;width:${enNameWidth}px;text-align:justify;text-align-last:justify;">${hospitalEnName}</div>
-          </div>
+  let signatureAreaHtml: string;
+  if (signFields.length > 0) {
+    const signItems = signFields.map((f: DocField) => {
+      const doctorVal = formData[f.key] || '';
+      const imgUrl = doctorVal ? getSignatureByName(doctorVal, 'doctor') : '';
+      return `<div class="sign-item">
+        <span class="sign-item-label">${f.label}：</span>
+        <span class="sign-item-line">
+          ${imgUrl ? `<img src="${imgUrl}" alt="${f.label}" />` : ''}
+        </span>
+      </div>`;
+    }).join('');
+    signatureAreaHtml = `<div class="sign-grid">
+        ${signItems}
+        <div class="sign-item">
+          <span class="sign-item-label">日期：</span>
+          <span style="flex:1;margin-left:6px;border-bottom:1px solid #1a1a1a;line-height:28px;padding:0 4px;font-size:14px;font-family:SimSun,'Songti SC',serif;">
+            ${signDateStr}
+          </span>
         </div>
-      </div>
-      <div style="font-size:22px;font-weight:700;margin:18px 0 14px;letter-spacing:4px;text-align:center;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;">${template.name}</div>
-      ${subtitleHtml}
-      ${sections}
-      <div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
+      </div>`;
+  } else {
+    signatureAreaHtml = `<div style="margin-top:36px;page-break-inside:avoid;break-inside:avoid;">
         <div style="display:flex;justify-content:space-between;gap:32px;align-items:flex-end;">
           <div style="flex:1;display:flex;align-items:flex-end;">
             <span style="font-size:14px;white-space:nowrap;flex-shrink:0;line-height:28px;font-family:SimSun,'Songti SC',serif;">医师签名：</span>
@@ -1859,7 +1904,26 @@ function buildViewDocumentHtml(
             </span>
           </div>
         </div>
+      </div>`;
+  }
+
+  return `
+    <style>${viewStyles}</style>
+    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
+      ${cornerBadge}
+      <div style="text-align:center;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1a1a1a;">
+        <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:2px;">
+          <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+          <div style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div style="font-size:24px;font-weight:700;letter-spacing:4px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;">${hospitalName}</div>
+            <div style="font-size:11px;letter-spacing:2px;color:#333;margin-top:6px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-weight:500;">${hospitalEnName}</div>
+          </div>
+        </div>
       </div>
+      <div style="font-size:22px;font-weight:700;margin:18px 0 14px;letter-spacing:4px;text-align:center;color:${titleColor};font-family:SimHei,'Microsoft YaHei',sans-serif;">${template.name}</div>
+      ${subtitleHtml}
+      ${sections}
+      ${signatureAreaHtml}
     </div>
   `;
 }
@@ -1900,9 +1964,14 @@ function buildPrintSections(
     return val;
   };
 
+  const isSignField = (f: DocField): boolean =>
+    f.type === 'doctor' || f.label.includes('签名');
+
   return sections
     .map((section) => {
-      const rows = section.fields.map((field) => {
+      const rows = section.fields
+        .filter((f) => !isSignField(f))
+        .map((field) => {
         const span = field.span || 1;
         const value = getPrintValue(field);
         const isLong = field.type === 'textarea' || span === 2 || field.fullWidth;
@@ -1916,7 +1985,7 @@ function buildPrintSections(
       }).filter(Boolean);
 
       const shortFields = section.fields.filter(
-        (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth
+        (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isSignField(f)
       );
       const shortRows: string[] = [];
       for (let i = 0; i < shortFields.length; i += 2) {
