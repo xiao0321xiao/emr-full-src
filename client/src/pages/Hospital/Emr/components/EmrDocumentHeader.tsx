@@ -1,0 +1,220 @@
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import type { Patient } from '@client/src/data/patients';
+
+const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
+export function formatDateTime(dateStr: string | undefined | null): string {
+  if (!dateStr) return '＿＿＿';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+export function formatDate(dateStr: string | undefined | null): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function getTodayDateString(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+interface EmrDocumentHeaderProps {
+  title: string;
+  patient: Patient | null;
+  showPageNo?: boolean;
+  extraRightInfo?: string;
+  admissionDateLabel?: string;
+  admissionDateValue?: string;
+}
+
+export function EmrDocumentHeader({
+  title,
+  patient,
+  showPageNo = true,
+  extraRightInfo = '',
+  admissionDateLabel = '入院日期',
+  admissionDateValue,
+}: EmrDocumentHeaderProps) {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
+  const hEn = hospitalEnName || DEFAULT_HOSPITAL_EN;
+
+  const bedNo = patient?.bedNo || '＿＿＿';
+  const patientNo = patient?.patientNo || '＿＿＿';
+  const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
+  const dept = patient?.department || '＿＿＿';
+  const admitDate = admissionDateValue
+    ? formatDateTime(admissionDateValue)
+    : formatDateTime(patient?.admissionDate);
+
+  const titleChars = title.split('').join(' ');
+
+  return (
+    <div className="relative pb-3 mb-4 border-b border-slate-700">
+      {showPageNo && (
+        <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
+      )}
+      <div className="flex items-center justify-center gap-3 mb-1">
+        <Image
+          src={nailongEmblem}
+          alt="院徽"
+          className="rounded-full object-cover shrink-0"
+          style={{ width: '36px', height: '36px' }}
+        />
+        <div className="text-center">
+          <div
+            className="text-xl font-bold text-slate-900 leading-tight"
+            style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}
+          >
+            {hName}
+          </div>
+          <div
+            className="text-[10px] text-slate-600 tracking-[0.25em] leading-tight mt-0.5"
+            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+          >
+            {hEn}
+          </div>
+        </div>
+      </div>
+      <h2
+        className="text-center text-2xl font-bold text-slate-800 mt-2 mb-2"
+        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.3em' }}
+      >
+        {titleChars}
+      </h2>
+      <div
+        className="flex justify-between text-xs text-slate-700 whitespace-nowrap"
+        style={{ lineHeight: '1.6' }}
+      >
+        <span className="overflow-hidden text-ellipsis">
+          姓名：{patient?.name || '＿＿＿'}　
+          性别：{patient?.gender || '＿＿＿'}　
+          年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}　
+          科别：{dept}
+        </span>
+        <span className="overflow-hidden text-ellipsis text-right">
+          床号：{bedNo}　
+          {patientNoLabel}：{patientNo}　
+          {extraRightInfo ? `${extraRightInfo}　` : ''}
+          {admissionDateLabel}：{admitDate}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+interface EmrA4ContainerProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps) {
+  return (
+    <div
+      className={`mx-auto bg-white border border-slate-300 rounded-lg shadow-sm print:border-0 print:shadow-none ${className}`}
+      style={{
+        width: '210mm',
+        maxWidth: '100%',
+        minHeight: '297mm',
+        padding: '20mm 18mm',
+        boxSizing: 'border-box',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+interface EmrSignatureBlockProps {
+  signingDoctor: string;
+  signatureImgSrc?: string;
+  dateLabel?: string;
+  dateValue?: string;
+  showSeal?: boolean;
+  sealImgSrc?: string;
+  editable?: boolean;
+  onSelectDoctor?: (name: string) => void;
+  onRevoke?: () => void;
+}
+
+export function EmrSignatureBlock({
+  signingDoctor,
+  signatureImgSrc,
+  dateLabel = '日期',
+  dateValue,
+  showSeal = false,
+  sealImgSrc,
+  editable = false,
+  onSelectDoctor,
+  onRevoke,
+}: EmrSignatureBlockProps) {
+  const today = dateValue || getTodayDateString();
+
+  return (
+    <div className="flex justify-end mt-8">
+      <div className="flex flex-col items-end relative pr-4 pb-[30mm]">
+        <div className="flex items-center gap-6 text-sm text-slate-700">
+          <div className="flex items-center gap-2">
+            <span className="font-medium flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+              医师签名：
+            </span>
+            {signingDoctor ? (
+              <>
+                <span className="flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+                  {signingDoctor}
+                </span>
+                {signatureImgSrc && (
+                  <div
+                    className="overflow-hidden flex-shrink-0"
+                    style={{ width: '100px', height: '26px' }}
+                  >
+                    <Image
+                      src={signatureImgSrc}
+                      alt="电子签名"
+                      className="w-full h-full object-contain opacity-90"
+                      style={{ backgroundColor: 'transparent' }}
+                    />
+                  </div>
+                )}
+              </>
+            ) : editable ? (
+              <span className="text-slate-400">（未签名）</span>
+            ) : (
+              <span className="inline-block w-20 border-b border-slate-400" />
+            )}
+          </div>
+          <span className="flex-shrink-0" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+            {dateLabel}：{today}
+          </span>
+        </div>
+        {showSeal && sealImgSrc && (
+          <Image
+            src={sealImgSrc}
+            alt="医院公章"
+            style={{
+              position: 'absolute',
+              right: 0,
+              bottom: 0,
+              width: '50mm',
+              height: '50mm',
+              zIndex: 0,
+              pointerEvents: 'none',
+              opacity: 0.85,
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -25,6 +25,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
+import { formatDateTime } from './components/EmrDocumentHeader';
 
 const BLANK_PREOP_SUMMARY_TEMPLATE = `【一般项目】
 姓名：   性别：   年龄：   科别：   床号：
@@ -77,7 +79,7 @@ export default function EmrPreopSummaryPage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [showSeal, setShowSeal] = useState(false);
 
   const STORAGE_KEY = 'emr_preop_summary';
@@ -279,12 +281,12 @@ export default function EmrPreopSummaryPage() {
               </div>
               <div>
                 <div className="font-bold text-slate-800 text-lg">
-                  {patient?.name || '未选择'}
+                  {patient?.name || ''}
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate)}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
               </div>

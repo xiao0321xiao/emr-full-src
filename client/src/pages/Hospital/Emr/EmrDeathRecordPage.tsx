@@ -26,13 +26,15 @@ import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatientSafe } from './EmrPatientContext';
+import { formatDateTime } from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrDeathRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [patientName, setPatientName] = useState('');
   const [patientGender, setPatientGender] = useState<string>('');
   const [patientAge, setPatientAge] = useState('');
@@ -60,9 +62,22 @@ export default function EmrDeathRecordPage() {
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
+      setPatientName('');
+      setPatientGender('');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
       setIsEditing(false);
       return;
     }
+    // 同步患者基础信息到本地表单字段（Context 侧变更时也能刷新）
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo || '');
+    setPatientNo(patient.patientNo || '');
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
@@ -326,6 +341,7 @@ export default function EmrDeathRecordPage() {
         {patient && (
           <div className="flex items-center gap-4 text-sm text-slate-500">
             <span><span className="text-slate-400">科室：</span><span className="text-slate-700">{patient.department}</span></span>
+            <span><span className="text-slate-400">入院：</span><span className="text-slate-700">{formatDateTime(patient.admissionDate)}</span></span>
             <span><span className="text-slate-400">床号：</span><span className="text-slate-700">{patient.bedNo}</span></span>
             <span><span className="text-slate-400">{getPatientNoLabel(patient.patientNo)}：</span><span className="text-slate-700">{patient.patientNo}</span></span>
           </div>
