@@ -38,6 +38,15 @@ import { Switch } from '@client/src/components/ui/switch';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
+  getDispenseQueue,
+  updateDispenseStatus,
+  subscribePatientStore,
+  searchGlobalPatients,
+  upsertGlobalPatient,
+  type GlobalPatient,
+  type DispenseQueueItem,
+} from '@client/src/utils/patient-store';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
@@ -443,6 +452,36 @@ export default function DispensePage() {
     return result;
   }, [backendPatients, patientOptions]);
 
+  // 发药队列版本号（用于触发刷新）
+  const [queueVersion, setQueueVersion] = useState(0);
+
+  // 订阅全局存储变化（收费完成后实时更新待发药列表）
+  useEffect(() => {
+    const unsubscribe = subscribePatientStore(() => {
+      setQueueVersion((v) => v + 1);
+      void loadData();
+    });
+    return unsubscribe;
+  }, []);
+
+  // 将发药队列项转换为 HisPharmacyDispense 格式
+  const queueItemToDispense = (item: DispenseQueueItem): HisPharmacyDispense => ({
+    id: item.id,
+    dispenseType: item.patientType === '住院' ? 'inpatient' : 'outpatient',
+    patientName: item.patientName,
+    department: item.department,
+    bedNo: item.bedNo,
+    drugName: item.drugs.map((d) => d.name).join('、'),
+    specLabel: item.drugs.length > 0 ? item.drugs[0].spec : '',
+    quantity: item.drugs.reduce((sum, d) => sum + d.quantity, 0),
+    unit: item.drugs.length > 0 ? item.drugs[0].unit : '盒',
+    status: item.status === 'pending' ? 'pending' : 'dispensed',
+    orderingDoctor: item.doctor,
+    pharmacistName: item.pharmacistName,
+    createdAt: item.paidAt,
+    dispensedAt: item.dispensedAt,
+  });
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -496,6 +535,33 @@ export default function DispensePage() {
       setPendingList([...pending, ...newInpatientDispenses]);
       setHistoryList(all);
       setDrugInventory(drugs);
+
+      // 从全局发药队列读取（收费自动流转的处方）
+      try {
+        const queuePending = getDispenseQueue('pending');
+        const queueDispensed = getDispenseQueue('dispensed');
+
+        // 待发药：合并队列项（已有的不重复）
+        const existingPendingIds = new Set(pending.map((p) => p.id));
+        const queuePendingDispenses = queuePending
+          .filter((item) => !existingPendingIds.has(item.id))
+          .map(queueItemToDispense);
+
+        // 已发药：合并队列已发药项
+        const existingHistoryIds = new Set(all.map((h) => h.id));
+        const queueDispensedItems = queueDispensed
+          .filter((item) => !existingHistoryIds.has(item.id))
+          .map(queueItemToDispense);
+
+        if (queuePendingDispenses.length > 0) {
+          setPendingList((prev) => [...queuePendingDispenses, ...prev]);
+        }
+        if (queueDispensedItems.length > 0) {
+          setHistoryList((prev) => [...queueDispensedItems, ...prev]);
+        }
+      } catch (err) {
+        logger.error('读取发药队列失败', err);
+      }
     } catch (error) {
       logger.error('加载发药数据失败', error);
     } finally {
@@ -541,6 +607,18 @@ export default function DispensePage() {
   const handleConfirmDispense = async () => {
     if (!dispenseDialog.id) return;
     try {
+      // 发药队列中的处方（收费自动流转）
+      if (dispenseDialog.id.startsWith('dispense_')) {
+        updateDispenseStatus(
+          dispenseDialog.id,
+          'dispensed',
+          dispenseDialog.pharmacistName || '值班药师',
+        );
+        setPendingList((prev) => prev.filter((p) => p.id !== dispenseDialog.id));
+        setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' });
+        toast('发药成功');
+        return;
+      }
       if (dispenseDialog.id.startsWith('inpatient_')) {
         const orderId = dispenseDialog.id.replace('inpatient_', '');
         try {

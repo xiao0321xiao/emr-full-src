@@ -418,10 +418,11 @@ function HospitalHeader({
     <div className="relative mb-2" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
       {/* 右上角页码 */}
       <div
-        className="absolute top-0 right-0 text-slate-700"
+        className="absolute top-0 right-0"
         style={{
           fontSize: '13px',
           fontFamily: 'SimSun, "宋体", serif',
+          color: '#000',
         }}
       >
         第 {pageNum} 页
@@ -438,19 +439,20 @@ function HospitalHeader({
         <div style={{ textAlign: 'center' }}>
           <div
             ref={cnRef}
-            className="font-bold text-slate-800 inline-block"
+            className="font-bold inline-block"
             style={{
               fontSize: '22px',
               letterSpacing: '3px',
               lineHeight: 1.2,
               whiteSpace: 'nowrap',
               fontFamily: 'SimHei, "Microsoft YaHei", sans-serif',
+              color: '#000',
             }}
           >
             {hospitalName}
           </div>
           <div
-            className="text-slate-500 mx-auto"
+            className="mx-auto"
             style={{
               fontSize: '11px',
               marginTop: '5px',
@@ -460,6 +462,7 @@ function HospitalHeader({
               textAlign: 'justify',
               textAlignLast: 'justify',
               letterSpacing: '0.5px',
+              color: '#000',
             }}
           >
             <span
@@ -599,6 +602,21 @@ export default function DocFormPage() {
   const printRef = useRef<HTMLDivElement>(null);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const exportAbortRef = useRef<{ cancelled: boolean } | null>(null);
+
+  // 组件挂载/卸载标记，防止异步操作中对已卸载组件 setState
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      // 取消进行中的导出操作
+      if (exportAbortRef.current) {
+        exportAbortRef.current.cancelled = true;
+        exportAbortRef.current = null;
+      }
+    };
+  }, []);
 
   const template = docTemplates.find(
     (t: DocTemplate) => t.id === Number(docId)
@@ -655,6 +673,10 @@ export default function DocFormPage() {
         if (f.type === 'date' && !newRec.formData[f.key]) {
           newRec.formData[f.key] = dateTimeNow;
         }
+        // 入院次数默认为第1次
+        if (f.key === 'admissionCount' && !newRec.formData[f.key]) {
+          newRec.formData[f.key] = '1';
+        }
       });
       if (contextPatient) {
         newRec.patientId = contextPatient.id;
@@ -668,6 +690,10 @@ export default function DocFormPage() {
           age: contextPatient.age ? String(contextPatient.age) : '',
           phone: contextPatient.phone || '',
           address: contextPatient.address || '',
+          department: contextPatient.department || '',
+          bedNo: contextPatient.bedNo || '',
+          ward: (contextPatient as { ward?: string })?.ward || '',
+          inpatientNo: (contextPatient as { inpatientNo?: string })?.inpatientNo || '',
         };
       }
       setRecord(newRec);
@@ -741,6 +767,10 @@ export default function DocFormPage() {
         age: patient.age ? String(patient.age) : '',
         phone: patient.phone || '',
         address: patient.address || '',
+        department: patient.department || '',
+        bedNo: patient.bedNo || '',
+        ward: (patient as { ward?: string })?.ward || '',
+        inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
       };
       // 新建草稿且患者为李仁杰时，自动预填充住院相关字段
       const isNewDraft =
@@ -771,10 +801,13 @@ export default function DocFormPage() {
     const toSave = { ...record, status: finalStatus };
     try {
       const saved = await saveDocRecord(toSave);
+      if (!isMountedRef.current) return;
       setRecord(saved);
     } catch {
+      if (!isMountedRef.current) return;
       setRecord(toSave);
     }
+    if (!isMountedRef.current) return;
     const msgMap: Record<DocRecord['status'], string> = {
       draft: '已保存为草稿',
       saved: '已保存',
@@ -790,10 +823,13 @@ export default function DocFormPage() {
     const toSave = { ...record, status: 'saved' as const };
     try {
       const saved = await saveDocRecord(toSave);
+      if (!isMountedRef.current) return;
       setRecord(saved);
     } catch {
+      if (!isMountedRef.current) return;
       setRecord(toSave);
     }
+    if (!isMountedRef.current) return;
     toast.success('已撤回，可重新编辑');
   };
 
@@ -985,18 +1021,38 @@ export default function DocFormPage() {
     );
     document.body.appendChild(exportContainer);
 
+    // 导出取消令牌：组件卸载时中止后续操作
+    const abortToken = { cancelled: false };
+    exportAbortRef.current = abortToken;
+
     import('@client/src/utils/export-a4-image')
       .then(({ exportA4PagedImages }) => {
+        if (abortToken.cancelled) {
+          if (exportContainer.parentNode) {
+            document.body.removeChild(exportContainer);
+          }
+          return;
+        }
         exportA4PagedImages(exportContainer, {
           fileName: template.name,
         })
           .catch(() => {})
           .finally(() => {
-            document.body.removeChild(exportContainer);
+            if (exportContainer.parentNode) {
+              document.body.removeChild(exportContainer);
+            }
+            if (exportAbortRef.current === abortToken) {
+              exportAbortRef.current = null;
+            }
           });
       })
       .catch(() => {
-        document.body.removeChild(exportContainer);
+        if (exportContainer.parentNode) {
+          document.body.removeChild(exportContainer);
+        }
+        if (exportAbortRef.current === abortToken) {
+          exportAbortRef.current = null;
+        }
       });
   };
 
@@ -1029,18 +1085,37 @@ export default function DocFormPage() {
     );
     document.body.appendChild(exportContainer);
 
+    const abortToken = { cancelled: false };
+    exportAbortRef.current = abortToken;
+
     import('@client/src/utils/export-a4-image')
       .then(({ exportA4PagedImages }) => {
+        if (abortToken.cancelled) {
+          if (exportContainer.parentNode) {
+            document.body.removeChild(exportContainer);
+          }
+          return;
+        }
         exportA4PagedImages(exportContainer, {
           fileName: `${template.name}-模板`,
         })
           .catch(() => {})
           .finally(() => {
-            document.body.removeChild(exportContainer);
+            if (exportContainer.parentNode) {
+              document.body.removeChild(exportContainer);
+            }
+            if (exportAbortRef.current === abortToken) {
+              exportAbortRef.current = null;
+            }
           });
       })
       .catch(() => {
-        document.body.removeChild(exportContainer);
+        if (exportContainer.parentNode) {
+          document.body.removeChild(exportContainer);
+        }
+        if (exportAbortRef.current === abortToken) {
+          exportAbortRef.current = null;
+        }
       });
   };
 
@@ -1340,20 +1415,23 @@ export default function DocFormPage() {
             </div>
           </div>
             <div
-              className="flex justify-center bg-slate-200 overflow-auto"
+              className="flex justify-center overflow-auto"
               style={{
                 height: 'calc(100vh - 130px)',
                 padding: '24px',
+                background: '#f0f2f5',
               }}
             >
               <div
                 ref={a4ContentRef}
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
+                  width: '794px',
+                  minHeight: '1123px',
                   flexShrink: 0,
                   background: '#fff',
+                  border: '1px solid #2563eb',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                  boxSizing: 'border-box',
                 }}
               dangerouslySetInnerHTML={{
                 __html: record
@@ -2433,11 +2511,13 @@ function buildViewDocumentHtml(
       justify-content: flex-start;
     }
     .sign-line img {
-      max-height: 34px;
-      max-width: 100%;
+      max-height: 40px;
+      max-width: 120px;
       width: auto;
       height: auto;
       object-fit: contain;
+      background: transparent;
+      display: block;
     }
     .date-inline {
       line-height: 26px;
@@ -2471,11 +2551,13 @@ function buildViewDocumentHtml(
       align-items: center;
     }
     .sign-item-line img {
-      max-height: 28px;
+      max-height: 40px;
+      max-width: 120px;
       width: auto;
       height: auto;
-      max-width: 90%;
       object-fit: contain;
+      background: transparent;
+      display: block;
     }
     /* 两行签名布局：第1行 医师签名：姓名 + 签名图；第2行 日　　期 + 日期时间（到秒） */
     .sign-block {
@@ -2529,17 +2611,22 @@ function buildViewDocumentHtml(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 110px;
-      height: 28px;
+      width: 120px;
+      height: 40px;
       overflow: hidden;
       flex-shrink: 0;
       margin-left: 2px;
+      background: transparent;
     }
     .sign-img {
-      width: 100%;
-      height: 100%;
+      max-width: 120px;
+      max-height: 40px;
+      width: auto;
+      height: auto;
       object-fit: contain;
-      opacity: 0.85;
+      opacity: 0.9;
+      display: block;
+      background: transparent;
     }
     .sign-text {
       font-family: 'Ma Shan Zheng', KaiTi, 楷体, cursive;
@@ -2591,7 +2678,7 @@ function buildViewDocumentHtml(
       const sigsHtml = names.length > 0
         ? names.map((name) => {
             const imgUrl = getSignatureByName(name, 'doctor');
-            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" />` : `<span class="sign-text">${name}</span>`}</span>`;
+            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none'" />` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '';
       return `<div class="sign-block">
@@ -2619,7 +2706,7 @@ function buildViewDocumentHtml(
             </span>
             <span class="sign-img-wrap">
               ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" />`
+                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none'" />`
                 : ''}
             </span>
           </div>
@@ -2660,10 +2747,10 @@ function buildViewDocumentHtml(
         <div style="position:absolute;top:0;right:0;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#000;">
           第 1 页
         </div>
-        <!-- 第一行：院徽 + 中英文院名（居中） -->
-        <div style="display:flex;align-items:center;justify-content:center;gap:12px;">
-          <img src="${emblemUrl}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-          <div style="text-align:center;">
+        <!-- 第一行：院徽 + 中英文院名（院徽在名字左侧紧挨，整体居中） -->
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
+          <img src="${emblemUrl}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" alt="院徽" />
+          <div style="text-align:left;">
             <div style="font-size:22px;font-weight:700;letter-spacing:3px;line-height:1.2;text-align:center;font-family:SimHei,'Microsoft YaHei',sans-serif;white-space:nowrap;color:#1a1a1a;">${hospitalName}</div>
             <div style="font-size:11px;margin-top:5px;font-family:Georgia,'Times New Roman',serif;white-space:nowrap;color:#000;display:inline-block;">
               <span style="display:inline-block;transform:scaleX(${enScaleX});transform-origin:center center;">${hospitalEnName}</span>
@@ -2681,8 +2768,8 @@ function buildViewDocumentHtml(
 
   return `
     <style>${viewStyles}</style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#1a1a1a;">
-      * { background: transparent !important; }
+    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
+      * { background: #fff !important; color: #000 !important; }
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}

@@ -71,6 +71,13 @@ import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import * as hisApi from '@client/src/api/his';
 import type { PatientSearchItem } from '@shared/api.interface';
+import {
+  upsertGlobalPatient,
+  addDispenseOrder,
+  addExamOrder,
+  notifyPatientStoreChanged,
+  type GlobalPatient,
+} from '@client/src/utils/patient-store';
 
 function formatCurrency(value: number): string {
   if (isNaN(value) || !isFinite(value)) return '0.00';
@@ -364,6 +371,16 @@ export default function OutpatientPage() {
     triggerNhsaSearch(itemSearch);
   }, [itemTab, itemSearch]);
 
+  // 组件卸载时清理定时器，避免内存泄漏和路由切换卡死
+  useEffect(() => {
+    return () => {
+      if (nhsaSearchTimerRef.current) {
+        clearTimeout(nhsaSearchTimerRef.current);
+        nhsaSearchTimerRef.current = null;
+      }
+    };
+  }, []);
+
   // 合并结果：常用药在前，医保在后，按 id 去重，最多 50 条
   const filteredDrugItems = useMemo(() => {
     const seen = new Set<string>();
@@ -565,6 +582,7 @@ export default function OutpatientPage() {
       }
 
       // 保存明细到 localStorage（按组聚合）
+      const nowIso = new Date().toISOString();
       const detail: FeeDetailRecord = {
         id: detailId,
         items: [...feeItems],
@@ -572,9 +590,106 @@ export default function OutpatientPage() {
         paymentMethod,
         cashierName: cashierName.trim(),
         totalAmount: Number(totalAmount.toFixed(2)),
-        paidAt: new Date().toISOString(),
+        paidAt: nowIso,
       };
       saveDetailRecord(detail);
+
+      // ===== 收费完成后自动流转 =====
+
+      // 1. 同步患者到全局存储
+      if (selectedPatient) {
+        try {
+          const gp: GlobalPatient = {
+            ...selectedPatient,
+            source: 'his',
+            visitDate: nowIso.slice(0, 10),
+            doctor: doctorId || undefined,
+          };
+          upsertGlobalPatient(gp);
+        } catch (err) {
+          logger.warn('同步患者到全局存储失败', err);
+        }
+      }
+
+      // 2. 自动生成发药单（药品费项目）
+      const drugItems = feeItems.filter((item) =>
+        item.category === 'drug' || item.categoryLabel === '药品费'
+      );
+      if (drugItems.length > 0 && selectedPatient) {
+        try {
+          const patientType = selectedPatient.patientType === '住院' || selectedPatient.patientType === 'inpatient'
+            ? '住院' as const
+            : '门诊' as const;
+          addDispenseOrder({
+            feeRecordId: detailId,
+            patientId: selectedPatient.id,
+            patientName: selectedPatient.name,
+            gender: selectedPatient.gender,
+            age: selectedPatient.age,
+            department: selectedPatient.department || '',
+            bedNo: selectedPatient.bedNo || '',
+            patientType,
+            doctor: doctorId || undefined,
+            paidAt: nowIso,
+            drugs: drugItems.map((item) => ({
+              id: item.id,
+              name: item.itemName,
+              spec: '',
+              quantity: item.quantity,
+              unit: item.unit || '盒',
+              usage: '遵医嘱服用',
+              price: item.price,
+            })),
+          });
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('自动生成发药单失败', err);
+        }
+      }
+
+      // 3. 自动生成检查申请单（检查类项目）
+      const examCategoryMap: Record<string, string> = {
+        '检验费': '检验科',
+        '检查费': '功能科',
+        '放射费': '放射科',
+        '超声费': '超声科',
+        '治疗费': '治疗室',
+      };
+      const examItems = feeItems.filter((item) =>
+        examCategoryMap[item.categoryLabel] ||
+        item.categoryLabel.includes('检验') ||
+        item.categoryLabel.includes('检查') ||
+        item.categoryLabel.includes('放射') ||
+        item.categoryLabel.includes('超声')
+      );
+      if (examItems.length > 0 && selectedPatient) {
+        try {
+          const patientType = selectedPatient.patientType === '住院' || selectedPatient.patientType === 'inpatient'
+            ? '住院' as const
+            : '门诊' as const;
+          for (const item of examItems) {
+            const examDept = examCategoryMap[item.categoryLabel] ||
+              (item.categoryLabel.includes('检验') ? '检验科' :
+               item.categoryLabel.includes('放射') ? '放射科' :
+               item.categoryLabel.includes('超声') ? '超声科' : '功能科');
+            addExamOrder({
+              patientId: selectedPatient.id,
+              patientName: selectedPatient.name,
+              gender: selectedPatient.gender,
+              age: selectedPatient.age,
+              department: selectedPatient.department || '',
+              patientType,
+              examDept,
+              examItem: item.itemName,
+              doctor: doctorId || undefined,
+              feeRecordId: detailId,
+            });
+          }
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('自动生成检查申请单失败', err);
+        }
+      }
 
       toast(`收费成功！合计 ¥${totalAmount.toFixed(2)}`);
       setSelectedPatient(null);

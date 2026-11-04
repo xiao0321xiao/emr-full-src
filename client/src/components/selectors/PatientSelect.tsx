@@ -8,6 +8,13 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { cn } from '@client/src/lib/utils';
+import {
+  searchGlobalPatients,
+  upsertGlobalPatient,
+  subscribePatientStore,
+  notifyPatientStoreChanged,
+  type GlobalPatient,
+} from '@client/src/utils/patient-store';
 
 interface PatientSelectBaseProps {
   allowCreate?: boolean;
@@ -95,8 +102,18 @@ export function PatientSelect(props: PatientSelectProps) {
   const hasSearchedRef = useRef(false);
   const [customItems, setCustomItems] = useState<Patient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  // 全局患者存储版本号（用于触发重新搜索）
+  const [globalStoreVersion, setGlobalStoreVersion] = useState(0);
 
   const useStaticItems = items !== undefined;
+
+  // 订阅全局患者存储变化（跨页面实时同步）
+  useEffect(() => {
+    const unsubscribe = subscribePatientStore(() => {
+      setGlobalStoreVersion((v) => v + 1);
+    });
+    return unsubscribe;
+  }, []);
 
   const valueArr = useMemo(() => {
     if (!multiple) return props.value ? [props.value] : [];
@@ -134,7 +151,23 @@ export function PatientSelect(props: PatientSelectProps) {
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
+      const seenIds = new Set<string>();
+
+      // 1. 先加入全局患者存储的搜索结果（前端离线兜底，确保一定有结果）
       try {
+        const globalResults = searchGlobalPatients(kw);
+        for (const gp of globalResults) {
+          if (!seenIds.has(gp.id)) {
+            seenIds.add(gp.id);
+            results.push(gp as Patient);
+          }
+        }
+      } catch (err) {
+        logger.warn('全局患者搜索失败', err);
+      }
+
+      try {
+        // 2. 门诊接口（有则补充）
         if (patientType === 'all' || patientType === 'outpatient') {
           try {
             const res = await api.searchPatients({
@@ -142,11 +175,25 @@ export function PatientSelect(props: PatientSelectProps) {
               page: 1,
               pageSize: 50,
             });
-            results.push(...res.items.map(searchItemToPatient));
+            for (const item of res.items) {
+              const p = searchItemToPatient(item);
+              if (!seenIds.has(p.id)) {
+                seenIds.add(p.id);
+                results.push(p);
+                // 同步到全局存储
+                try {
+                  upsertGlobalPatient({
+                    ...p,
+                    source: 'his',
+                  } as GlobalPatient);
+                } catch { /* ignore */ }
+              }
+            }
           } catch (err) {
             logger.warn('搜索门诊患者失败', err);
           }
         }
+        // 3. 住院接口
         if (patientType === 'all' || patientType === 'inpatient') {
           try {
             const res = await api.listInpatients({
@@ -154,7 +201,19 @@ export function PatientSelect(props: PatientSelectProps) {
               pageSize: 50,
               keyword: kw,
             });
-            results.push(...res.items.map(inpatientToPatient));
+            for (const item of res.items) {
+              const p = inpatientToPatient(item);
+              if (!seenIds.has(p.id)) {
+                seenIds.add(p.id);
+                results.push(p);
+                try {
+                  upsertGlobalPatient({
+                    ...p,
+                    source: 'his',
+                  } as GlobalPatient);
+                } catch { /* ignore */ }
+              }
+            }
           } catch (err) {
             logger.warn('搜索住院患者失败', err);
           }
@@ -162,7 +221,8 @@ export function PatientSelect(props: PatientSelectProps) {
         setSearchResults(results);
       } catch (err) {
         logger.error('搜索患者失败', err);
-        setSearchResults([]);
+        // 即使 API 全失败，至少保留全局存储结果
+        setSearchResults(results);
       } finally {
         setLoading(false);
         setHasSearched(true);
@@ -172,7 +232,7 @@ export function PatientSelect(props: PatientSelectProps) {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [keyword, patientType, useStaticItems]);
+  }, [keyword, patientType, useStaticItems, globalStoreVersion]);
 
   const allItems = useMemo(() => {
     const base = useStaticItems && items ? items : searchResults;
@@ -219,6 +279,15 @@ export function PatientSelect(props: PatientSelectProps) {
       diagnosis: '',
     };
     setCustomItems((prev) => [...prev, newPatient]);
+    // 同步到全局患者存储
+    try {
+      upsertGlobalPatient({
+        ...newPatient,
+        source: 'manual',
+        visitDate: new Date().toISOString().slice(0, 10),
+      } as GlobalPatient);
+      notifyPatientStoreChanged();
+    } catch { /* ignore */ }
     if (multiple) {
       const current = allItems.filter((p) => valueArr.includes(p.id));
       (props as PatientSelectMultiProps).onChange([...current, newPatient]);
@@ -310,7 +379,7 @@ export function PatientSelect(props: PatientSelectProps) {
       }}
       headerExtra={
         <div className="flex gap-1">
-          {(['inpatient', 'outpatient', 'all'] as const).map((type) => {
+          {(['all', 'inpatient', 'outpatient'] as const).map((type) => {
             const label = type === 'inpatient' ? '住院' : type === 'outpatient' ? '门诊' : '全部';
             const active = filterType === type;
             return (

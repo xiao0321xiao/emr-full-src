@@ -48,6 +48,7 @@ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSel
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
+import { INITIAL_ROOMS } from './constants';
 
 const TIME_SLOTS = [
   '08:00', '09:00', '10:00', '11:00', '12:00',
@@ -59,15 +60,11 @@ interface OperatingRoomOption {
   name: string;
 }
 
-const OPERATING_ROOMS: OperatingRoomOption[] = [
-  { id: '第一手术室', name: '第一手术室' },
-  { id: '第二手术室', name: '第二手术室' },
-  { id: '第三手术室', name: '第三手术室' },
-  { id: '第四手术室', name: '第四手术室' },
-  { id: '第五手术室', name: '第五手术室' },
-  { id: '急诊手术室', name: '急诊手术室' },
-  { id: '门诊手术室', name: '门诊手术室' },
-];
+// 完整115间手术室选项
+const OPERATING_ROOMS: OperatingRoomOption[] = INITIAL_ROOMS.map((r) => ({
+  id: `${r.code} ${r.name}`,
+  name: `${r.code} ${r.name}（${r.type}）`,
+}));
 
 const formatDate = (date: Date | undefined): string => {
   if (!date) return '';

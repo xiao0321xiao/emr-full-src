@@ -711,18 +711,17 @@ export default function PreopVisitPage() {
     font-size: 12px;
     color: #000;
   }
-  .header-wrap { position: relative; margin-bottom: 4px; }
+  .header-wrap { position: relative; margin-bottom: 4px; text-align: center; }
   .header-emblem {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 50px;
-    height: 50px;
+    display: inline-block;
+    vertical-align: middle;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     object-fit: cover;
+    margin-right: 10px;
   }
-  .header-text { text-align: center; padding: 0 60px; }
+  .header-text { display: inline-block; vertical-align: middle; text-align: left; }
   .hospital-cn {
     font-family: "SimSun", "宋体", serif;
     font-size: 24px;
@@ -803,11 +802,12 @@ export default function PreopVisitPage() {
     bottom: 2px;
     transform: translateX(-50%);
     max-width: 120px;
-    max-height: 36px;
+    max-height: 40px;
     width: auto;
-    height: 36px;
+    height: auto;
     object-fit: contain;
     background: transparent;
+    display: block;
   }
   .signature-date { margin-top: 6px; font-size: 12px; text-align: right; }
   /* 页码 */
@@ -998,7 +998,7 @@ export default function PreopVisitPage() {
         <div class="signature-row">
           <span class="signature-label">访视医师签名：</span>
           <div class="signature-line-box">
-            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" />` : ''}
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
           </div>
         </div>
         <div class="signature-date">日期：${data.date || ''}</div>
@@ -1840,7 +1840,7 @@ export default function PreopVisitPage() {
             <div
               ref={containerRef}
               className="overflow-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              style={{ backgroundColor: '#f0f2f5' }}
             >
               <div
                 ref={previewRef}
@@ -1850,7 +1850,7 @@ export default function PreopVisitPage() {
                   boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #2563eb',
                   transformOrigin: 'top center',
                   boxSizing: 'border-box',
                 }}
@@ -2149,7 +2149,7 @@ export default function PreopVisitPage() {
             <div
               ref={containerRef}
               className="overflow-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              style={{ backgroundColor: '#f0f2f5' }}
             >
               <div
                 ref={previewRef}
@@ -2159,7 +2159,7 @@ export default function PreopVisitPage() {
                   boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #2563eb',
                   transformOrigin: 'top center',
                   boxSizing: 'border-box',
                 }}

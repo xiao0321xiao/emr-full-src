@@ -78,8 +78,12 @@ import type {
   HisSurgeryLevel,
   HisSurgeryType,
 } from '@shared/api.interface';
+import { INITIAL_ROOMS } from './constants';
 
 type SurgeryTab = 'mine' | 'pending_approval' | 'scheduled' | 'all';
+
+// 完整115间手术室：100间普通 + 10间门诊 + 5间急诊
+const OPERATING_ROOMS = INITIAL_ROOMS.map((r) => `${r.code} ${r.name}`);
 
 const STATUS_LABELS: Record<HisSurgeryStatus, string> = {
   draft: '草稿',
@@ -125,12 +129,6 @@ const ANESTHESIA_TYPES = [
   '静脉麻醉',
   '吸入麻醉',
   '复合麻醉',
-];
-
-const OPERATING_ROOMS = [
-  '第一手术室', '第二手术室', '第三手术室', '第四手术室', '第五手术室',
-  '第六手术室', '第七手术室', '第八手术室', '第九手术室', '第十手术室',
-  '腔镜手术室', '介入手术室', '急诊手术室', '门诊手术室',
 ];
 
 export default function SurgeryRequestPage() {
@@ -792,7 +790,7 @@ export default function SurgeryRequestPage() {
   const buildSignatureLineHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
     if (!name) return '';
     const sigUrl = getSignatureByName(name, role);
-    return `<img src="${sigUrl}" class="signature-img" alt="${name}签名" />`;
+    return `<img src="${sigUrl}" class="signature-img" alt="${name}签名" onerror="this.style.display='none'" />`;
   };
 
   // ===== A4 文档版式 =====
@@ -800,7 +798,7 @@ export default function SurgeryRequestPage() {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
-    const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('zh-CN') : '';
+    const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
 
     return `
@@ -813,7 +811,7 @@ export default function SurgeryRequestPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; position: relative; }
+  .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; position: relative; display: flex; align-items: center; justify-content: center; }
   .header-left { display: inline-flex; align-items: center; gap: 10px; }
   .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
   .hospital-name { font-size: 18px; font-weight: bold; letter-spacing: 2px; white-space: nowrap; }
@@ -822,7 +820,7 @@ export default function SurgeryRequestPage() {
   .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 8px; margin: 16px 0 20px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
   .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
-  .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
+  .info-label { width: 90px; background: #fff; text-align: center; font-weight: bold; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
@@ -830,7 +828,7 @@ export default function SurgeryRequestPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
-  .signature-img { max-width: 90%; max-height: 34px; width: auto; height: auto; object-fit: contain; opacity: 0.85; margin-bottom: 2px; }
+  .signature-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; margin-bottom: 2px; background: transparent; display: block; }
   .signature-name { display: none; }
   .footer-date { margin-top: 24px; text-align: right; font-size: 14px; }
 </style></head><body>
@@ -1897,60 +1895,60 @@ export default function SurgeryRequestPage() {
               </div>
               <div className="border-t border-slate-200 pt-3">
                 <div className="text-sm font-medium text-slate-700 mb-2">患者信息</div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">姓名</div>
-                    <div className="text-slate-800">{selectedRecord.patientName}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">性别</div>
-                    <div className="text-slate-800">
-                      {selectedRecord.patientGender === 'male' ? '男' : '女'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">年龄</div>
-                    <div className="text-slate-800">{selectedRecord.patientAge || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">科室</div>
-                    <div className="text-slate-800">{selectedRecord.department || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">病房</div>
-                    <div className="text-slate-800">{selectedRecord.ward || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">床号</div>
-                    <div className="text-slate-800">{selectedRecord.bedNo || '-'}</div>
-                  </div>
-                </div>
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">姓名</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[15%]">{selectedRecord.patientName}</td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[12%] font-medium text-center">性别</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[10%]">{selectedRecord.patientGender === 'male' ? '男' : '女'}</td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[12%] font-medium text-center">年龄</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.patientAge || '-'}</td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">科室</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.department || '-'}</td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">病房</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.ward || '-'}</td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">床号</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.bedNo || '-'}</td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">住院号</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={5}>{selectedRecord.inpatientNo || '-'}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
               <div className="border-t border-slate-200 pt-3">
                 <div className="text-sm font-medium text-slate-700 mb-2">手术信息</div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">手术名称</div>
-                    <div className="text-slate-800">{selectedRecord.surgeryName}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">手术类型</div>
-                    <div className="text-slate-800">
-                      {SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">麻醉方式</div>
-                    <div className="text-slate-800">{selectedRecord.anesthesiaType || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">术者</div>
-                    <div className="text-slate-800">{selectedRecord.surgeonName || '-'}</div>
-                  </div>
-                </div>
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">手术名称</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={3}>{selectedRecord.surgeryName}</td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">手术类型</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[32%]">
+                        {SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label}
+                      </td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">手术级别</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">
+                        {SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">麻醉方式</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.anesthesiaType || '-'}</td>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">术者</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.surgeonName || '-'}</td>
+                    </tr>
+                  </tbody>
+                </table>
                 {selectedRecord.scheduledDate && (
                   <div className="mt-3 p-3 bg-blue-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-blue-700 font-medium mb-1">
+                    <div className="flex items-center gap-2 text-blue-700 font-medium mb-2">
                       <Calendar className="w-4 h-4" />
                       手术排程
                     </div>
@@ -1964,28 +1962,32 @@ export default function SurgeryRequestPage() {
                 )}
               </div>
               <div className="border-t border-slate-200 pt-3">
-                <div className="text-slate-500 text-xs mb-1">诊断</div>
-                <div className="text-slate-800">{selectedRecord.diagnosis || '-'}</div>
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center align-top">诊断</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.diagnosis || '-'}</td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center align-top">手术指征</td>
+                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.indication || '-'}</td>
+                    </tr>
+                    {selectedRecord.surgerySummary && (
+                      <tr>
+                        <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center align-top">手术小结</td>
+                        <td className="border border-slate-300 px-3 py-2 text-slate-800 whitespace-pre-wrap">{selectedRecord.surgerySummary}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-              <div>
-                <div className="text-slate-500 text-xs mb-1">手术指征</div>
-                <div className="text-slate-800">{selectedRecord.indication || '-'}</div>
-              </div>
-              {selectedRecord.surgerySummary && (
-                <div className="border-t border-slate-200 pt-3">
-                  <div className="text-slate-500 text-xs mb-1">手术小结</div>
-                  <div className="text-slate-800 whitespace-pre-wrap">
-                    {selectedRecord.surgerySummary}
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
           {selectedRecord && viewMode === 'a4' && (
             <div
               className="flex-1 min-h-0 rounded-md overflow-auto p-4"
-              style={{ minHeight: 500, backgroundColor: '#f1f5f9' }}
+              style={{ minHeight: 500, backgroundColor: '#f0f2f5' }}
             >
               <div
                 style={{
@@ -1993,7 +1995,7 @@ export default function SurgeryRequestPage() {
                   minHeight: '297mm',
                   margin: '0 auto',
                   background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #2563eb',
                   boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   boxSizing: 'border-box',
                 }}

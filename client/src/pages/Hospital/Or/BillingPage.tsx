@@ -46,8 +46,6 @@ interface BillingItem {
   operator: string;
 }
 
-const BILLING_ITEMS: BillingItem[] = [];
-
 // 手术级别价格配置
 const SURGERY_LEVEL_PRICES: Record<string, { surgery: number; supplies: number; drugBonus: number }> = {
   '一级': { surgery: 2000, supplies: 500, drugBonus: 300 },
@@ -71,6 +69,102 @@ const ANESTHESIA_PRICES: Record<string, number> = {
 const BASE_DRUG_PRICE = 500;
 const MONITORING_PRICE = 200;
 
+// 常用麻醉药品价格（用于从麻醉记录计算费用）
+const DRUG_PRICES: Record<string, number> = {
+  '丙泊酚': 120,
+  '瑞芬太尼': 180,
+  '舒芬太尼': 150,
+  '罗库溴铵': 95,
+  '顺阿曲库铵': 110,
+  '阿托品': 15,
+  '麻黄碱': 20,
+  '乌拉地尔': 45,
+  '硝酸甘油': 30,
+  '新斯的明': 25,
+  '地塞米松': 18,
+  '托烷司琼': 65,
+  '氟比洛芬酯': 58,
+  '右美托咪定': 85,
+  '咪达唑仑': 28,
+  '依托咪酯': 75,
+  '七氟烷': 200,
+  '异氟烷': 120,
+  '芬太尼': 80,
+  '吗啡': 45,
+  '布比卡因': 35,
+  '利多卡因': 12,
+  '罗哌卡因': 55,
+  '左布比卡因': 60,
+  '葡萄糖': 10,
+  '生理盐水': 8,
+  '乳酸林格液': 15,
+  '羟乙基淀粉': 65,
+  '甘露醇': 28,
+  '呋塞米': 18,
+};
+
+// 常用耗材价格（用于从手术/麻醉记录计算费用）
+const SUPPLY_PRICES: Record<string, number> = {
+  '可吸收缝线': 85,
+  '丝线': 45,
+  '尼龙线': 128,
+  '一次性注射器': 28,
+  '一次性输液器': 42,
+  '静脉留置针': 168,
+  '动脉留置针': 245,
+  '无菌手术手套': 120,
+  '一次性手术衣': 480,
+  '无菌纱布块': 56,
+  '脱脂棉球': 28,
+  '无菌手术巾': 95,
+  '一次性气管导管': 320,
+  '麻醉呼吸回路': 560,
+  '人工鼻': 180,
+  '麻醉面罩': 95,
+  '呼吸囊': 48,
+  '一次性电刀笔': 240,
+  '腹腔镜穿刺鞘': 680,
+  '吸引器头': 65,
+  '手术刀片': 45,
+  '超声刀头': 3800,
+  '引流管': 120,
+  '中心静脉导管': 420,
+  '加温毯': 580,
+};
+
+// 检查项目价格
+const EXAM_PRICES: Record<string, number> = {
+  '血常规': 25,
+  '尿常规': 18,
+  '肝功能': 45,
+  '肾功能': 35,
+  '凝血功能': 80,
+  '心电图': 30,
+  '胸部CT': 280,
+  '胸部X光': 80,
+  '腹部B超': 120,
+  '心脏超声': 200,
+  '血气分析': 65,
+  '电解质': 25,
+  '血型': 30,
+  '交叉配血': 80,
+  '感染筛查': 180,
+  '血糖': 10,
+};
+
+// 手术级别中文别名（用于匹配）
+const LEVEL_ALIAS: Record<string, string> = {
+  '一级': '一级', '1级': '一级', 'level_1': '一级',
+  '二级': '二级', '2级': '二级', 'level_2': '二级',
+  '三级': '三级', '3级': '三级', 'level_3': '三级',
+  '四级': '四级', '4级': '四级', 'level_4': '四级',
+};
+
+function normalizeLevel(level: string): string {
+  if (!level) return '二级';
+  return LEVEL_ALIAS[level] || level;
+}
+
 // 从麻醉方式全名中提取类型
 const extractAnesthesiaType = (fullType: string): string => {
   if (fullType.startsWith('全身麻醉')) return '全身麻醉';
@@ -80,18 +174,41 @@ const extractAnesthesiaType = (fullType: string): string => {
   return fullType;
 };
 
-// 根据手术申请自动核算费用明细
-const calculateBillItems = (level: string, anesthesiaType: string): BillDetailItem[] => {
+interface CalculateBillOptions {
+  level: string;
+  anesthesiaType: string;
+  duration?: string | number; // 手术时长（小时）
+  surgeryRecord?: {
+    supplies?: Array<{ name: string; qty: number; spec?: string }>;
+    drugs?: Array<{ name: string; dose?: string; qty?: number }>;
+  };
+  anesthesiaRecord?: {
+    drugRecords?: Array<{ name: string; dose?: string; route?: string }>;
+    monitoringItems?: string[];
+  };
+  examItems?: string[];
+}
+
+/**
+ * 增强版费用计算：根据手术级别、麻醉方式、手术时长、药品、耗材、检查项目
+ * 自动生成完整费用明细
+ */
+const calculateBillItems = (options: CalculateBillOptions): BillDetailItem[] => {
+  const level = normalizeLevel(options.level);
   const levelCfg = SURGERY_LEVEL_PRICES[level] || SURGERY_LEVEL_PRICES['二级'];
-  const anesthesiaFee = ANESTHESIA_PRICES[anesthesiaType] ?? ANESTHESIA_PRICES['全身麻醉（气管插管全麻）'] ?? 3000;
-  const anesType = extractAnesthesiaType(anesthesiaType);
+  const anesthesiaFee = ANESTHESIA_PRICES[options.anesthesiaType]
+    ?? ANESTHESIA_PRICES['全身麻醉（气管插管全麻）'] ?? 3000;
+  const anesType = extractAnesthesiaType(options.anesthesiaType);
 
   const items: BillDetailItem[] = [];
   let idx = 1;
+  const ts = Date.now();
 
-  // 手术费
+  const mkId = (): string => `BILL_${ts}_${idx++}`;
+
+  // ===== 1. 手术费 =====
   items.push({
-    id: `BILL_${Date.now()}_${idx++}`,
+    id: mkId(),
     category: '手术费',
     name: `${level}手术费`,
     spec: level,
@@ -101,54 +218,179 @@ const calculateBillItems = (level: string, anesthesiaType: string): BillDetailIt
     amount: levelCfg.surgery,
   });
 
-  // 麻醉费
+  // ===== 2. 麻醉费 =====
   items.push({
-    id: `BILL_${Date.now()}_${idx++}`,
+    id: mkId(),
     category: '麻醉费',
-    name: `${anesType}`,
-    spec: anesType,
+    name: anesType,
+    spec: options.anesthesiaType || anesType,
     qty: 1,
     unit: '次',
     price: anesthesiaFee,
     amount: anesthesiaFee,
   });
 
-  // 耗材费
-  items.push({
-    id: `BILL_${Date.now()}_${idx++}`,
-    category: '耗材费',
-    name: '手术耗材费',
-    spec: `${level}标准`,
-    qty: 1,
-    unit: '套',
-    price: levelCfg.supplies,
-    amount: levelCfg.supplies,
-  });
+  // 麻醉时间延长费（超过2小时每小时加费）
+  const durationHours = Number(options.duration) || 0;
+  if (durationHours > 2) {
+    const extraHours = Math.floor(durationHours - 2);
+    if (extraHours > 0) {
+      const extraFee = extraHours * 500; // 每延长1小时加500元
+      items.push({
+        id: mkId(),
+        category: '麻醉费',
+        name: '麻醉时间延长费',
+        spec: `延长${extraHours}小时`,
+        qty: extraHours,
+        unit: '小时',
+        price: 500,
+        amount: extraFee,
+      });
+    }
+  }
 
-  // 药品费
-  const drugTotal = BASE_DRUG_PRICE + levelCfg.drugBonus;
-  items.push({
-    id: `BILL_${Date.now()}_${idx++}`,
-    category: '药品费',
-    name: '手术用药',
-    spec: `基础+${level}加成`,
-    qty: 1,
-    unit: '份',
-    price: drugTotal,
-    amount: drugTotal,
-  });
+  // ===== 3. 耗材费 =====
+  // 从手术记录中读取耗材
+  const surgerySupplies = options.surgeryRecord?.supplies || [];
+  if (surgerySupplies.length > 0) {
+    for (const s of surgerySupplies) {
+      const price = SUPPLY_PRICES[s.name] ?? 50;
+      const qty = s.qty || 1;
+      items.push({
+        id: mkId(),
+        category: '耗材费',
+        name: s.name,
+        spec: s.spec || '标准',
+        qty,
+        unit: '个',
+        price,
+        amount: price * qty,
+      });
+    }
+  } else {
+    // 没有具体耗材数据时，按级别计算标准耗材包
+    items.push({
+      id: mkId(),
+      category: '耗材费',
+      name: '手术耗材包',
+      spec: `${level}标准`,
+      qty: 1,
+      unit: '套',
+      price: levelCfg.supplies,
+      amount: levelCfg.supplies,
+    });
+  }
 
-  // 监测费
-  items.push({
-    id: `BILL_${Date.now()}_${idx++}`,
-    category: '监测费',
-    name: '术中生命体征监测',
-    spec: '标准监测',
-    qty: 1,
-    unit: '次',
-    price: MONITORING_PRICE,
-    amount: MONITORING_PRICE,
-  });
+  // ===== 4. 药品费 =====
+  // 从麻醉记录中读取药品
+  const anesDrugs = options.anesthesiaRecord?.drugRecords || [];
+  const surgeryDrugs = options.surgeryRecord?.drugs || [];
+  const allDrugs = [...anesDrugs, ...surgeryDrugs];
+
+  if (allDrugs.length > 0) {
+    // 按名称分组统计
+    const drugMap = new Map<string, { name: string; qty: number; dose?: string }>();
+    for (const d of allDrugs) {
+      const existing = drugMap.get(d.name);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        drugMap.set(d.name, { name: d.name, qty: 1, dose: (d as { dose?: string }).dose });
+      }
+    }
+    for (const d of drugMap.values()) {
+      const price = DRUG_PRICES[d.name] ?? 50;
+      items.push({
+        id: mkId(),
+        category: '药品费',
+        name: d.name,
+        spec: d.dose || '标准剂量',
+        qty: d.qty,
+        unit: '支',
+        price,
+        amount: price * d.qty,
+      });
+    }
+  } else {
+    // 没有具体药品时，按级别计算标准药品费
+    const drugTotal = BASE_DRUG_PRICE + levelCfg.drugBonus;
+    items.push({
+      id: mkId(),
+      category: '药品费',
+      name: '手术用药',
+      spec: `基础+${level}加成`,
+      qty: 1,
+      unit: '份',
+      price: drugTotal,
+      amount: drugTotal,
+    });
+  }
+
+  // ===== 5. 监测费 =====
+  const monitoringItems = options.anesthesiaRecord?.monitoringItems || [];
+  if (monitoringItems.length > 0) {
+    for (const m of monitoringItems) {
+      items.push({
+        id: mkId(),
+        category: '监测费',
+        name: m,
+        spec: '术中监测',
+        qty: 1,
+        unit: '次',
+        price: MONITORING_PRICE,
+        amount: MONITORING_PRICE,
+      });
+    }
+  } else {
+    items.push({
+      id: mkId(),
+      category: '监测费',
+      name: '术中生命体征监测',
+      spec: '标准监测',
+      qty: 1,
+      unit: '次',
+      price: MONITORING_PRICE,
+      amount: MONITORING_PRICE,
+    });
+  }
+
+  // ===== 6. 检查费 =====
+  const exams = options.examItems || [];
+  if (exams.length > 0) {
+    for (const exam of exams) {
+      const price = EXAM_PRICES[exam] ?? 50;
+      items.push({
+        id: mkId(),
+        category: '检查费',
+        name: exam,
+        spec: '术前',
+        qty: 1,
+        unit: '项',
+        price,
+        amount: price,
+      });
+    }
+  } else {
+    // 默认检查项目（术前常规检查）
+    const defaultExams = [
+      { name: '血常规', price: EXAM_PRICES['血常规'] },
+      { name: '凝血功能', price: EXAM_PRICES['凝血功能'] },
+      { name: '心电图', price: EXAM_PRICES['心电图'] },
+      { name: '胸部CT', price: EXAM_PRICES['胸部CT'] },
+    ];
+    for (const ex of defaultExams) {
+      items.push({
+        id: mkId(),
+        category: '检查费',
+        name: ex.name,
+        spec: '术前常规',
+        qty: 1,
+        unit: '项',
+        price: ex.price,
+        amount: ex.price,
+      });
+    }
+  }
 
   return items;
 };
@@ -170,7 +412,7 @@ interface SurgeryRequestLite {
 }
 
 export default function BillingPage() {
-  const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', BILLING_ITEMS);
+  const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', []);
   const [bills, setBills] = useLocalStorage<SurgeryBillData[]>('or_surgery_bills', []);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -195,6 +437,62 @@ export default function BillingPage() {
     price: '',
     time: new Date().toISOString().slice(0, 16),
   });
+
+  // 初始化示例费用数据（仅在 bills 和 items 都为空时执行一次）
+  useEffect(() => {
+    const initKey = 'or_billing_demo_initialized_v1';
+    if (window.localStorage.getItem(initKey)) return;
+
+    const billsRaw = window.localStorage.getItem('or_surgery_bills');
+    const itemsRaw = window.localStorage.getItem('or_billing_items');
+    const hasBills = billsRaw && JSON.parse(billsRaw)?.length > 0;
+    const hasItems = itemsRaw && JSON.parse(itemsRaw)?.length > 0;
+    if (hasBills || hasItems) {
+      window.localStorage.setItem(initKey, '1');
+      return;
+    }
+
+    // 生成一笔示例手术费用账单
+    const demoLevel = '三级';
+    const demoAnesthesia = '全身麻醉（气管插管全麻）';
+    const demoItems = calculateBillItems({
+      level: demoLevel,
+      anesthesiaType: demoAnesthesia,
+      duration: 3.5,
+      examItems: ['血常规', '凝血功能', '心电图', '胸部CT', '肝功能', '肾功能'],
+    });
+    const demoTotal = demoItems.reduce((s, it) => s + it.amount, 0);
+
+    const demoBill: SurgeryBillData = {
+      id: 'BILL_DEMO_001',
+      billNo: 'SF20251115001',
+      patient: '张大山',
+      gender: '男',
+      age: 56,
+      dept: '普通外科',
+      bedNo: '03-15',
+      patientNo: 'ZY20251115001',
+      surgeryName: '腹腔镜胆囊切除术',
+      surgeryDate: '2025-11-15',
+      surgeryLevel: demoLevel,
+      anesthesiaType: demoAnesthesia,
+      items: demoItems,
+      total: Number(demoTotal.toFixed(2)),
+      status: 'pending',
+      cashier: '系统演示',
+      createdAt: new Date().toISOString(),
+    };
+
+    setBills([demoBill]);
+    const demoBillingItems: BillingItem[] = demoItems.map((bi) => ({
+      ...bi,
+      time: '2025-11-15T09:00',
+      operator: '系统演示',
+    }));
+    setItems(demoBillingItems);
+    window.localStorage.setItem(initKey, '1');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const CATEGORIES = ['手术费', '麻醉费', '药品费', '耗材费', '检查费', '化验费', '床位费', '护理费', '监测费', '其他'];
   const UNITS = ['次', '项', '个', '支', '瓶', '盒', '小时', '日', '份'];
@@ -323,7 +621,78 @@ export default function BillingPage() {
       return;
     }
 
-    const billItems = calculateBillItems(req.level, req.anesthesiaType);
+    // 尝试从手术记录和麻醉记录中读取更多数据
+    let surgeryDuration = '';
+    let surgerySupplies: Array<{ name: string; qty: number; spec?: string }> = [];
+    let surgeryDrugs: Array<{ name: string; dose?: string; qty?: number }> = [];
+    let anesDrugRecords: Array<{ name: string; dose?: string; route?: string }> = [];
+
+    try {
+      // 从共享手术记录读取
+      const srRaw = window.localStorage.getItem('shared_surgery_records');
+      if (srRaw) {
+        const srList = JSON.parse(srRaw) as Array<Record<string, unknown>>;
+        const matched = srList.find((r) =>
+          (r.requestId === req.id) || (r.patient === req.patient)
+        );
+        if (matched) {
+          surgeryDuration = String(matched.duration || '');
+          // 如果有 consumables/supplies 字段，解析为耗材列表
+          const supplies = matched.consumables || matched.supplies;
+          if (Array.isArray(supplies)) {
+            surgerySupplies = supplies.map((s: Record<string, unknown>) => ({
+              name: String(s.name || ''),
+              qty: Number(s.qty || s.quantity || 1),
+              spec: String(s.spec || ''),
+            }));
+          }
+          const drugs = matched.drugs || matched.medicines;
+          if (Array.isArray(drugs)) {
+            surgeryDrugs = drugs.map((d: Record<string, unknown>) => ({
+              name: String(d.name || ''),
+              dose: String(d.dose || ''),
+              qty: Number(d.qty || 1),
+            }));
+          }
+        }
+      }
+
+      // 从共享麻醉记录读取
+      const arRaw = window.localStorage.getItem('shared_anesthesia_records');
+      if (arRaw) {
+        const arList = JSON.parse(arRaw) as Array<Record<string, unknown>>;
+        const matched = arList.find((r) =>
+          (r.requestId === req.id) || (r.patient === req.patient)
+        );
+        if (matched && Array.isArray(matched.drugRecords)) {
+          anesDrugRecords = (matched.drugRecords as Array<Record<string, unknown>>).map(
+            (d) => ({
+              name: String(d.name || ''),
+              dose: String(d.dose || ''),
+              route: String(d.route || ''),
+            }),
+          );
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+
+    const billItems = calculateBillItems({
+      level: req.level,
+      anesthesiaType: req.anesthesiaType,
+      duration: surgeryDuration || undefined,
+      surgeryRecord: {
+        supplies: surgerySupplies.length > 0 ? surgerySupplies : undefined,
+        drugs: surgeryDrugs.length > 0 ? surgeryDrugs : undefined,
+      },
+      anesthesiaRecord: {
+        drugRecords: anesDrugRecords.length > 0 ? anesDrugRecords : undefined,
+      },
+      // 默认术前检查项目
+      examItems: ['血常规', '凝血功能', '心电图', '胸部CT'],
+    });
+
     const billTotal = billItems.reduce((s, it) => s + it.amount, 0);
     const billNo = `SF${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(bills.length + 1).padStart(3, '0')}`;
 
@@ -365,6 +734,23 @@ export default function BillingPage() {
   const handleViewBill = (bill: SurgeryBillData) => {
     setViewBill(bill);
     setViewMode(true);
+  };
+
+  // 费用结算（收费）
+  const handleSettleBill = (bill: SurgeryBillData) => {
+    setBills((prev) =>
+      prev.map((b) =>
+        b.id === bill.id
+          ? {
+              ...b,
+              status: 'paid',
+              cashier: '当前操作员',
+              paidAt: new Date().toISOString(),
+            } as SurgeryBillData & { paidAt?: string }
+          : b
+      )
+    );
+    toast.success(`${bill.patient} 的手术费用已结算，合计 ¥${bill.total.toFixed(2)}`);
   };
 
   // 删除费用单
@@ -771,6 +1157,17 @@ export default function BillingPage() {
                         >
                           <Eye size={14} className="text-blue-500" />
                         </Button>
+                        {bill.status === 'pending' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-emerald-600 hover:text-emerald-700"
+                            onClick={() => handleSettleBill(bill)}
+                          >
+                            <Receipt size={14} className="mr-1" />
+                            收费
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -1016,7 +1413,11 @@ export default function BillingPage() {
             {selectedRequestId && (() => {
               const req = surgeryRequests.find((r) => r.id === selectedRequestId);
               if (!req) return null;
-              const previewItems = calculateBillItems(req.level, req.anesthesiaType);
+              const previewItems = calculateBillItems({
+                level: req.level,
+                anesthesiaType: req.anesthesiaType,
+                examItems: ['血常规', '凝血功能', '心电图', '胸部CT'],
+              });
               const previewTotal = previewItems.reduce((s, it) => s + it.amount, 0);
               return (
                 <div className="space-y-2">

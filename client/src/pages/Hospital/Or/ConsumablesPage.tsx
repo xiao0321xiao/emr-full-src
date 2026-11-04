@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
+import { INITIAL_CONSUMABLES } from './constants';
 import {
   Package,
   Plus,
@@ -50,6 +51,7 @@ import {
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import type { Doctor } from '@client/src/data/doctors';
+
 interface Consumable {
   id: string;
   code: string;
@@ -87,26 +89,20 @@ interface MaterialNameOption {
   name: string;
 }
 
-const CONSUMABLES: Consumable[] = [];
-const PURCHASE_ORDERS: PurchaseOrder[] = [];
+// 默认耗材：35种手术麻醉常用耗材，每种库存10000
+const DEFAULT_CONSUMABLES: Consumable[] = INITIAL_CONSUMABLES.map((c) => ({
+  id: c.id,
+  code: c.code,
+  name: c.name,
+  spec: c.spec,
+  unit: c.unit,
+  stock: c.stock,
+  safety: c.safety,
+  price: c.price,
+  batchNo: 'INIT-2025',
+}));
 
-// 可选的耗材名称种子列表（供搜索 + 自定义）
-const SEED_MATERIAL_NAMES = [
-  { id: 'n1', name: '一次性手术衣' },
-  { id: 'n2', name: '无菌手术巾' },
-  { id: 'n3', name: '一次性注射器' },
-  { id: 'n4', name: '无菌手套' },
-  { id: 'n5', name: '心脏缝线' },
-  { id: 'n6', name: '腹腔镜穿刺鞘' },
-  { id: 'n7', name: '电刀笔' },
-  { id: 'n8', name: '吸引器头' },
-  { id: 'n9', name: '纱布敷料' },
-  { id: 'n10', name: '引流管' },
-  { id: 'n11', name: '麻醉呼吸回路' },
-  { id: 'n12', name: '动脉留置针' },
-  { id: 'n13', name: '人工髋关节假体' },
-  { id: 'n14', name: '人工心肺机耗材套装' },
-];
+const PURCHASE_ORDERS: PurchaseOrder[] = [];
 
 function getStatus(stock: number, safety: number): 'normal' | 'insufficient' | 'shortage' | 'critical' {
   if (stock === 0) return 'critical';
@@ -127,15 +123,40 @@ export default function ConsumablesPage() {
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', CONSUMABLES);
+  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', DEFAULT_CONSUMABLES);
+
+  // 一次性迁移：如果旧数据为空或种类太少，自动补充为完整35种初始耗材
+  useEffect(() => {
+    const raw = window.localStorage.getItem('or_consumables');
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw) as Consumable[];
+      // 如果现有数据少于20种，且没有初始化标记，补充完整初始耗材
+      const initKey = 'or_consumables_initialized_v1';
+      if (Array.isArray(parsed) && parsed.length < 20 && !window.localStorage.getItem(initKey)) {
+        // 合并：已有数据保留（按 name+spec 去重），缺失的补充进去
+        const existingKeys = new Set(parsed.map((c) => `${c.name}|${c.spec}`));
+        const toAdd = DEFAULT_CONSUMABLES.filter(
+          (c) => !existingKeys.has(`${c.name}|${c.spec}`),
+        );
+        if (toAdd.length > 0) {
+          setConsumables((prev) => [...prev, ...toAdd]);
+        }
+        window.localStorage.setItem(initKey, '1');
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [purchaseOrders, setPurchaseOrders] = useLocalStorage<PurchaseOrder[]>('or_purchase_orders', PURCHASE_ORDERS);
   const [outboundRecords, setOutboundRecords] = useLocalStorage<OutboundRecord[]>('or_outbound_records', []);
 
-  // 耗材名称候选列表（种子 + 已入库的耗材名称）
+  // 耗材名称候选列表（已入库 + 采购单中的耗材名称）
   const materialNameOptions = useMemo(() => {
     const fromStock = consumables.map((c) => ({ id: c.id, name: c.name }));
     const fromOrders = purchaseOrders.map((o, i) => ({ id: `po-${i}`, name: o.material }));
-    const all = [...fromStock, ...fromOrders, ...SEED_MATERIAL_NAMES];
+    const all = [...fromStock, ...fromOrders];
     const seen = new Set<string>();
     return all.filter((item) => {
       if (seen.has(item.name)) return false;

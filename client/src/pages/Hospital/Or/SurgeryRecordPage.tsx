@@ -52,6 +52,7 @@ import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { INITIAL_ROOMS } from './constants';
 
 interface DiagnosisItem {
   key: string;
@@ -136,7 +137,8 @@ const emptyForm: FormData = {
   scrubNurseSign: '',
 };
 
-const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
+// 完整115间手术室
+const ROOMS = INITIAL_ROOMS.map((r) => r.code);
 
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');

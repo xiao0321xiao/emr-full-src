@@ -6,8 +6,11 @@ import { Button } from '@client/src/components/ui/button';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { checkAndClearOldData } from './utils/clear-stale-data';
+import { getAllGlobalPatients } from './utils/patient-store';
 
 checkAndClearOldData();
+// 初始化全局患者存储（预设患者 + 从LEKE门诊迁移）
+void getAllGlobalPatients();
 
 import SiteGuard from './components/SiteGuard';
 import AdminAuthGuard from './components/AdminAuthGuard';
