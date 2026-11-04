@@ -440,14 +440,16 @@ export default function SurgeryRecordPage() {
 <html><head><meta charset="utf-8">
 <title>手术记录 - ${r.patient}</title>
 <style>
-  @page { size: A4; margin: 15mm; }
+  @page { size: A4; margin: 15mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
-  .print-page { width: 210mm; padding: 15mm 15mm 12mm 15mm; box-sizing: border-box; background: #fff; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  .print-page { width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
   .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
   .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 4px; }
   .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
-  .print-subtitle { font-size: 12px; color: #666; }
+  .print-subtitle { font-size: 12px; color: #333; letter-spacing: 0.1em; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
   .info-row { margin: 4px 0; }
   .info-label { font-weight: bold; display: inline-block; vertical-align: top; }
@@ -456,10 +458,10 @@ export default function SurgeryRecordPage() {
   .surgery-num { flex-shrink: 0; min-width: 20px; text-align: right; display: inline-block; }
   .surgery-name { flex: 1; }
   .section-group { page-break-inside: auto; break-inside: auto; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; page-break-after: avoid; break-after: avoid; }
-  .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
-  .signature-col { flex: 1; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #000; padding-bottom: 4px; page-break-after: avoid; break-after: avoid; }
+  .content-box { border: 1px solid #000; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fff; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
+  .signature-col { min-width: 200px; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
@@ -1169,16 +1171,22 @@ export default function SurgeryRecordPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 - 可滚动 */}
-            <div ref={containerRef} className="overflow-y-auto bg-slate-300 p-2 flex items-start justify-center">
+            <div
+              ref={containerRef}
+              className="overflow-y-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f1f5f9' }}
+            >
               <div
                 ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
+                  border: '1px solid #cbd5e1',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
                 className="a4-preview-paper"
               >
@@ -1226,8 +1234,8 @@ export default function SurgeryRecordPage() {
               )}
             </DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto bg-slate-100 p-6 flex-1 min-h-0">
-            {viewItem && (
+          <div className="overflow-y-auto p-6 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
+             {viewItem && (
               <div
                 style={{
                   width: '210mm',
@@ -1236,7 +1244,8 @@ export default function SurgeryRecordPage() {
                   padding: '15mm 18mm',
                   margin: '0 auto',
                   background: '#fff',
-                  boxShadow: '0 2px 16px rgba(0,0,0,0.12)',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   boxSizing: 'border-box',
                   fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
                   color: '#000',
@@ -1430,16 +1439,22 @@ export default function SurgeryRecordPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 - 可滚动 */}
-            <div ref={containerRef} className="overflow-y-auto bg-slate-300 p-2 flex items-start justify-center">
+            <div
+              ref={containerRef}
+              className="overflow-y-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f1f5f9' }}
+            >
               <div
                 ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
+                  border: '1px solid #cbd5e1',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
                 className="a4-preview-paper"
               >

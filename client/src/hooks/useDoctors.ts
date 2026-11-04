@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { listUsers } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
 
@@ -23,15 +24,22 @@ function fetchDoctorsCached(): Promise<Doctor[]> {
   _cachePromise = listUsers({ role: 'doctor' })
     .then((res) => {
       const users: HisUser[] = res.items || [];
-      const active = users.filter((u: HisUser) => u.isActive);
-      _cachedDoctors = active.map(hisUserToDoctor);
+      if (users.length > 0) {
+        const active = users.filter((u: HisUser) => u.isActive);
+        _cachedDoctors = active.map(hisUserToDoctor);
+      } else {
+        // API 返回为空时 fallback 到本地默认医生数据
+        _cachedDoctors = [...DEFAULT_DOCTORS];
+      }
       _cacheExpiry = Date.now() + CACHE_TTL;
       return _cachedDoctors;
     })
-    .catch((err) => {
-      _cachePromise = null;
-      _cachedDoctors = null;
-      throw err;
+    .catch(() => {
+      // API 失败时 fallback 到本地默认医生数据，保证前端可用
+      _cachedDoctors = [...DEFAULT_DOCTORS];
+      _cacheExpiry = Date.now() + CACHE_TTL;
+      _cachePromise = Promise.resolve(_cachedDoctors);
+      return _cachedDoctors;
     });
   return _cachePromise;
 }

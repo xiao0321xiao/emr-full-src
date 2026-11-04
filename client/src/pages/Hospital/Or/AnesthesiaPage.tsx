@@ -346,7 +346,7 @@ export default function AnesthesiaPage() {
 <html><head><meta charset="utf-8">
 <title>麻醉记录单 - ${escapeHtml(patient.name)}</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm; }
+  @page { size: A4 portrait; margin: 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -363,7 +363,7 @@ export default function AnesthesiaPage() {
   .info-label { font-weight: bold; }
   .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
   .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .data-table th { border: 1px solid #333; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
+  .data-table th { border: 1px solid #000; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
   .signature-block { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { min-width: 200px; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
@@ -851,16 +851,19 @@ export default function AnesthesiaPage() {
           </DialogHeader>
           {patient && (
             <div
-              className="flex justify-center py-6 bg-slate-200 rounded-md overflow-x-auto"
+              className="flex justify-center py-6 rounded-md overflow-auto p-4"
+              style={{ backgroundColor: '#f1f5f9' }}
               id="anesthesia-print-area"
             >
               <div
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
-                  flexShrink: 0,
+                  margin: '0 auto',
                   background: '#fff',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                  boxSizing: 'border-box',
                 }}
               >
                 <iframe

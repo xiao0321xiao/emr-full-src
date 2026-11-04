@@ -109,6 +109,7 @@ interface PreopVisit {
   bowelPrep?: string;
   surgeryConsent?: string;
   anesthesiaConsent?: string;
+  bmi?: string;
 }
 
 const MOCK_VISITS: PreopVisit[] = [];
@@ -149,6 +150,7 @@ interface FormData {
   bowelPrep: string;
   surgeryConsent: string;
   anesthesiaConsent: string;
+  bmi: string;
 }
 
 const emptyForm: FormData = {
@@ -187,6 +189,7 @@ const emptyForm: FormData = {
   bowelPrep: '',
   surgeryConsent: '',
   anesthesiaConsent: '',
+  bmi: '',
 };
 
 export default function PreopVisitPage() {
@@ -268,6 +271,13 @@ export default function PreopVisitPage() {
       setApprovedRequests([]);
     }
   }, [showAddDialog, showEditDialog]);
+
+  const calcBmi = (h: string, w: string): string => {
+    const hNum = Number(h);
+    const wNum = Number(w);
+    if (!hNum || !wNum || hNum <= 0) return '';
+    return (wNum / Math.pow(hNum / 100, 2)).toFixed(1);
+  };
 
   const handleSelectPatient = (p: Patient) => {
     setSelectedPatientId(p.id);
@@ -411,6 +421,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      bmi: v.bmi || '',
     });
     setShowViewDialog(true);
   };
@@ -454,6 +465,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      bmi: v.bmi || '',
     });
     setSelectedPatientId('');
     setShowEditDialog(true);
@@ -511,6 +523,7 @@ export default function PreopVisitPage() {
       bowelPrep: formData.bowelPrep,
       surgeryConsent: formData.surgeryConsent,
       anesthesiaConsent: formData.anesthesiaConsent,
+      bmi: formData.bmi,
     };
     setVisits((prev) => [...prev, newVisit]);
     setShowAddDialog(false);
@@ -560,6 +573,7 @@ export default function PreopVisitPage() {
           bowelPrep: formData.bowelPrep,
           surgeryConsent: formData.surgeryConsent,
           anesthesiaConsent: formData.anesthesiaConsent,
+          bmi: formData.bmi,
             }
           : item,
       ),
@@ -605,9 +619,10 @@ export default function PreopVisitPage() {
     premedication: f.premedication,
     skinPrep: f.skinPrep,
     bowelPrep: f.bowelPrep,
-    surgeryConsent: f.surgeryConsent,
-    anesthesiaConsent: f.anesthesiaConsent,
-  });
+  surgeryConsent: f.surgeryConsent,
+  anesthesiaConsent: f.anesthesiaConsent,
+  bmi: f.bmi,
+});
 
   const handleSaveView = () => {
     if (!viewItem) return;
@@ -633,11 +648,8 @@ export default function PreopVisitPage() {
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
     const sigUrl = data.anesthetist
-      ? getSignatureByName(data.anesthetist, 'doctor')
+      ? getSignatureByName(data.anesthetist, 'anesthesia')
       : '';
-    const statusText = data.status === 'completed' ? '已完成'
-      : data.status === 'pending' ? '待访视'
-      : '进行中';
 
     const surgeriesHtml = data.surgeries && data.surgeries.filter((s) => s && s.trim()).length > 0
       ? data.surgeries.filter((s) => s && s.trim()).map((s, i) =>
@@ -654,127 +666,316 @@ export default function PreopVisitPage() {
 <html><head><meta charset="utf-8">
 <title>术前访视记录单 - ${escapeHtml(data.patient)}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm 16mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.7; color: #000; margin: 0; padding: 0; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.3em; }
-  .info-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-  .info-table td { border: 1px solid #333; padding: 5px 10px; font-size: 12.5px; }
-  .info-table .label-col { background: #e2e8f0; font-weight: bold; width: 14%; text-align: center; }
-  .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 4px; border-bottom: 1px solid #999; padding-bottom: 3px; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 4px 0; }
-  .item-row { font-size: 12.5px; }
-  .item-label { font-weight: bold; }
-  .content-box { border: 1px solid #ddd; padding: 8px 10px; min-height: 50px; white-space: pre-wrap; background: #fafafa; line-height: 1.7; font-size: 12.5px; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
-  .signature-col { min-width: 220px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
-  .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "SimSun", "宋体", serif; font-size: 12px; line-height: 1.5; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; display: block; }
+  .page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 12mm 15mm;
+    margin: 0 auto;
+    background: #fff;
+    position: relative;
+    box-sizing: border-box;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 12px;
+    color: #000;
+  }
+  /* 表头 */
+  .header-wrap { text-align: center; margin-bottom: 4px; }
+  .header-inner { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .header-emblem { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+  .header-text { text-align: center; }
+  .hospital-cn {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.15em;
+    line-height: 1.2;
+    white-space: nowrap;
+    display: inline-block;
+  }
+  .hospital-en-wrap { margin-top: 2px; }
+  .hospital-en {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-size: 10px;
+    color: #000;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    white-space: nowrap;
+    display: inline-block;
+    transform-origin: center top;
+  }
+  /* 患者信息行 */
+  .patient-line {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 12px;
+    color: #000;
+    padding: 4px 0;
+    border-bottom: 1px solid #000;
+    margin-top: 4px;
+  }
+  /* 标题 */
+  .doc-title {
+    text-align: center;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.5em;
+    padding-left: 0.5em;
+    line-height: 1.5;
+    margin: 8px 0 6px 0;
+  }
+  /* 信息表格 */
+  .info-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: "SimSun", "宋体", serif; color: #000; table-layout: fixed; }
+  .info-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; height: 28px; font-size: 12px; }
+  .info-table .label-col { width: 14%; text-align: center; font-weight: normal; background: #fff; white-space: nowrap; }
+  .info-table .value-col { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info-table .value-wrap { white-space: normal; }
+  .info-table .value-top { vertical-align: top; padding-top: 6px; white-space: normal; }
+  .section-title {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 14px;
+    font-weight: bold;
+    color: #000;
+    margin: 10px 0 4px 0;
+    line-height: 1.4;
+  }
+  /* 签名区 */
+  .signature-block { margin-top: 28px; display: flex; justify-content: flex-end; }
+  .signature-col { min-width: 260px; font-family: "SimSun", "宋体", serif; font-size: 12px; color: #000; text-align: right; }
+  .signature-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .signature-label { white-space: nowrap; }
+  .signature-line-box {
+    width: 140px;
+    height: 40px;
+    border-bottom: 1px solid #000;
+    position: relative;
+  }
+  .signature-img {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    max-width: 120px;
+    max-height: 36px;
+    width: auto;
+    height: 36px;
+    object-fit: contain;
+    background: transparent;
+  }
+  .signature-date { margin-top: 6px; font-size: 12px; text-align: right; }
+  /* 页码 */
+  .page-num {
+    position: absolute;
+    right: 15mm;
+    bottom: 10mm;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 11px;
+    color: #000;
+  }
+  .multi-line { white-space: pre-wrap; line-height: 1.7; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+  <div class="page">
+    <!-- 表头：院徽 + 医院名 + 英文名 -->
+    <div class="header-wrap">
+      <div class="header-inner">
+        <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
+        <div class="header-text">
+          <div class="hospital-cn" id="hospitalCn">${escapeHtml(hName)}</div>
+          <div class="hospital-en-wrap">
+            <span class="hospital-en" id="hospitalEn">${escapeHtml(hEn)}</span>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(data.patient)} &nbsp; 性别：${escapeHtml(data.gender)} &nbsp; 年龄：${data.age || ''}岁</div>
-      <div>${formatPatientLine({ department: data.dept, bedNo: data.bedNo || '', patientNo: data.patientNo || '' })}</div>
+
+    <!-- 患者信息行 -->
+    <div class="patient-line">
+      <span>姓名：${escapeHtml(data.patient)}</span>
+      <span>性别：${escapeHtml(data.gender)}</span>
+      <span>年龄：${data.age || ''}岁</span>
+      <span>科室：${escapeHtml(data.dept)}</span>
+      <span>病区：—</span>
+      <span>床号：${escapeHtml(data.bedNo || '')}</span>
+      <span>住院号：${escapeHtml(data.patientNo || '')}</span>
     </div>
-  </div>
-  <h1 class="print-title">术 前 访 视 记 录 单</h1>
-  <div style="text-align:right;font-size:12px;color:#64748b;margin-top:-14px;margin-bottom:10px;">状态：${statusText}</div>
 
-  <table class="info-table">
-    <tbody>
-      <tr>
-        <td class="label-col">访视单号</td>
-        <td style="width:36%;">${escapeHtml(data.id)}</td>
-        <td class="label-col">访视日期</td>
-        <td>${escapeHtml(data.date || '—')}</td>
-      </tr>
-      <tr>
-        <td class="label-col">手术名称</td>
-        <td colspan="3">${surgeriesHtml}</td>
-      </tr>
-      <tr>
-        <td class="label-col">手术级别</td>
-        <td>${escapeHtml(data.surgeryLevel || '—')}</td>
-        <td class="label-col">麻醉方式</td>
-        <td>${escapeHtml(data.anesthesiaType || '—')}</td>
-      </tr>
-      <tr>
-        <td class="label-col">术前诊断</td>
-        <td colspan="3">${diagnosisText}</td>
-      </tr>
-      <tr>
-        <td class="label-col">ASA分级</td>
-        <td>${escapeHtml(data.asa || '—')}</td>
-        <td class="label-col">风险等级</td>
-        <td>${escapeHtml(data.risk || '—')}</td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- 标题 -->
+    <div class="doc-title">术 前 访 视 记 录 单</div>
 
-  <div class="section-title">一般情况</div>
-  <div class="two-col">
-    <div class="item-row"><span class="item-label">体温：</span>${escapeHtml(data.temperature || '')} ℃</div>
-    <div class="item-row"><span class="item-label">脉搏：</span>${escapeHtml(data.pulse || '')} 次/分</div>
-    <div class="item-row"><span class="item-label">呼吸：</span>${escapeHtml(data.respiration || '')} 次/分</div>
-    <div class="item-row"><span class="item-label">血压：</span>${escapeHtml(data.bloodPressure || '')} mmHg</div>
-    <div class="item-row"><span class="item-label">SpO₂：</span>${escapeHtml(data.spo2 || '')}%</div>
-    <div class="item-row"><span class="item-label">身高：</span>${escapeHtml(data.height || '')} cm</div>
-    <div class="item-row"><span class="item-label">体重：</span>${escapeHtml(data.weight || '')} kg</div>
-    <div class="item-row"><span class="item-label">心功能：</span>${escapeHtml(data.heartFunction || '—')}</div>
-    <div class="item-row"><span class="item-label">气道评估：</span>${escapeHtml(data.airway || '—')}</div>
-    <div class="item-row"><span class="item-label">过敏史：</span>${escapeHtml(data.allergy || '无')}</div>
-  </div>
+    <!-- 信息表格 -->
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="label-col">访视单号</td>
+          <td class="value-col" style="width:36%;">${escapeHtml(data.id)}</td>
+          <td class="label-col">访视日期</td>
+          <td class="value-col">${escapeHtml(data.date || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">手术名称</td>
+          <td class="value-col value-wrap" colspan="3">${surgeriesHtml}</td>
+        </tr>
+        <tr>
+          <td class="label-col">手术级别</td>
+          <td class="value-col">${escapeHtml(data.surgeryLevel || '—')}</td>
+          <td class="label-col">麻醉方式</td>
+          <td class="value-col">${escapeHtml(data.anesthesiaType || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col" style="vertical-align:top;padding-top:6px;">术前诊断</td>
+          <td class="value-top" colspan="3">${diagnosisText}</td>
+        </tr>
+        <tr>
+          <td class="label-col">ASA分级</td>
+          <td class="value-col">${escapeHtml(data.asa || '—')}</td>
+          <td class="label-col">风险等级</td>
+          <td class="value-col">${escapeHtml(data.risk === 'low' ? '低风险' : data.risk === 'medium' ? '中风险' : data.risk === 'high' ? '高风险' : '—')}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <div class="section-title">既往史与用药史</div>
-  <div style="margin-bottom:6px;font-size:12.5px;"><span style="font-weight:bold;">既往病史：</span>${data.pastHistory ? escapeHtml(data.pastHistory) : '无'}</div>
-  <div style="font-size:12.5px;"><span style="font-weight:bold;">当前用药：</span>${data.medication ? escapeHtml(data.medication) : '无'}</div>
+    <!-- 一、一般情况（生命体征） -->
+    <div class="section-title">一、一般情况</div>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="label-col" style="width:15%;">体温（℃）</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.temperature || '—')}</td>
+          <td class="label-col" style="width:15%;">脉搏（次/分）</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.pulse || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">呼吸（次/分）</td>
+          <td class="value-col">${escapeHtml(data.respiration || '—')}</td>
+          <td class="label-col">血压（mmHg）</td>
+          <td class="value-col">${escapeHtml(data.bloodPressure || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">SpO₂（%）</td>
+          <td class="value-col">${escapeHtml(data.spo2 || '—')}</td>
+          <td class="label-col">身高（cm）</td>
+          <td class="value-col">${escapeHtml(data.height || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">体重（kg）</td>
+          <td class="value-col">${escapeHtml(data.weight || '—')}</td>
+          <td class="label-col">BMI</td>
+          <td class="value-col">${data.bmi ? escapeHtml(data.bmi) : (data.weight && data.height && Number(data.height) > 0 ? (Number(data.weight) / Math.pow(Number(data.height) / 100, 2)).toFixed(1) : '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">心功能</td>
+          <td class="value-col">${escapeHtml(data.heartFunction || '—')}</td>
+          <td class="label-col">气道评估</td>
+          <td class="value-col">${escapeHtml(data.airway || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">过敏史</td>
+          <td class="value-col value-wrap" colspan="3">${escapeHtml(data.allergy || '—')}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <div class="section-title">麻醉前评估</div>
-  <div class="content-box">${data.evaluation ? escapeHtml(data.evaluation) : '—'}</div>
+    <!-- 二、既往史与用药史 -->
+    <div class="section-title">二、既往史与用药史</div>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="label-col" style="width:12%;vertical-align:top;padding-top:6px;">既往病史</td>
+          <td class="value-col value-top multi-line" style="min-height:40px;">${data.pastHistory ? escapeHtml(data.pastHistory) : '—'}</td>
+        </tr>
+        <tr>
+          <td class="label-col" style="vertical-align:top;padding-top:6px;">用药史</td>
+          <td class="value-col value-top multi-line" style="min-height:40px;">${data.medication ? escapeHtml(data.medication) : '—'}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <div class="section-title">麻醉计划与注意事项</div>
-  <div class="content-box">${data.advice ? escapeHtml(data.advice) : '—'}</div>
+    <!-- 三、麻醉前评估 -->
+    <div class="section-title">三、麻醉前评估</div>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="value-col value-top multi-line" style="min-height:80px;padding:8px 10px;">${data.evaluation ? escapeHtml(data.evaluation) : '—'}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <div class="section-title">术前准备</div>
-  <div class="two-col">
-    <div class="item-row"><span class="item-label">禁食情况：</span>${escapeHtml(data.fasting || '—')}</div>
-    <div class="item-row"><span class="item-label">术前用药：</span>${escapeHtml(data.premedication || '无')}</div>
-    <div class="item-row"><span class="item-label">皮肤准备：</span>${escapeHtml(data.skinPrep || '—')}</div>
-    <div class="item-row"><span class="item-label">肠道准备：</span>${escapeHtml(data.bowelPrep || '—')}</div>
-    <div class="item-row"><span class="item-label">手术知情同意：</span>${escapeHtml(data.surgeryConsent || '—')}</div>
-    <div class="item-row"><span class="item-label">麻醉知情同意：</span>${escapeHtml(data.anesthesiaConsent || '—')}</div>
-  </div>
+    <!-- 四、麻醉计划与注意事项 -->
+    <div class="section-title">四、麻醉计划与注意事项</div>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="value-col value-top multi-line" style="min-height:80px;padding:8px 10px;">${data.advice ? escapeHtml(data.advice) : '—'}</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <div class="signature-block">
-    <div class="signature-col">
-      <div class="signature-line-wrap">
-        <span class="signature-label">麻醉医师签名：</span>
-        <span class="signature-line">
-          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
-        </span>
-      </div>
-      <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
-        日期：${data.date || new Date().toLocaleDateString('zh-CN')}
+    <!-- 五、术前准备 -->
+    <div class="section-title">五、术前准备</div>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <td class="label-col" style="width:15%;">禁食禁饮</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.fasting || '—')}</td>
+          <td class="label-col" style="width:15%;">术前用药</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.premedication || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">皮肤准备</td>
+          <td class="value-col">${escapeHtml(data.skinPrep || '—')}</td>
+          <td class="label-col">肠道准备</td>
+          <td class="value-col">${escapeHtml(data.bowelPrep || '—')}</td>
+        </tr>
+        <tr>
+          <td class="label-col">手术同意书</td>
+          <td class="value-col">${escapeHtml(data.surgeryConsent || '—')}</td>
+          <td class="label-col">麻醉同意书</td>
+          <td class="value-col">${escapeHtml(data.anesthesiaConsent || '—')}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- 签名区：右下角 -->
+    <div class="signature-block">
+      <div class="signature-col">
+        <div class="signature-row">
+          <span class="signature-label">访视医师签名：</span>
+          <div class="signature-line-box">
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" />` : ''}
+          </div>
+        </div>
+        <div class="signature-date">日期：${data.date || ''}</div>
       </div>
     </div>
+
+    <!-- 页码：右下角 -->
+    <div class="page-num">第 1 页 / 共 1 页</div>
   </div>
+  <script>
+    (function() {
+      try {
+        var cn = document.getElementById('hospitalCn');
+        var en = document.getElementById('hospitalEn');
+        if (cn && en) {
+          var cnW = cn.offsetWidth;
+          var enW = en.offsetWidth;
+          if (cnW > 0 && enW > 0) {
+            en.style.transform = 'scaleX(' + (cnW / enW) + ')';
+          }
+        }
+      } catch(e) {}
+    })();
+  </script>
 </body></html>
 `;
   };
@@ -893,6 +1094,7 @@ export default function PreopVisitPage() {
       bowelPrep: v.bowelPrep || '',
       surgeryConsent: v.surgeryConsent || '',
       anesthesiaConsent: v.anesthesiaConsent || '',
+      bmi: v.bmi || '',
     });
     setViewMode(true);
   };
@@ -1100,19 +1302,6 @@ export default function PreopVisitPage() {
           <p className="text-xs text-slate-400">搜索后点击选择，输入自定义诊断名回车新增</p>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">ASA分级</Label>
-          <Select value={formData.asa} onValueChange={(v) => setFormData({ ...formData, asa: v })}>
-            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ASA I级">ASA I级</SelectItem>
-              <SelectItem value="ASA II级">ASA II级</SelectItem>
-              <SelectItem value="ASA III级">ASA III级</SelectItem>
-              <SelectItem value="ASA IV级">ASA IV级</SelectItem>
-              <SelectItem value="ASA V级">ASA V级</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
           <Label className="text-xs">风险等级</Label>
           <Select value={formData.risk} onValueChange={(v) => setFormData({ ...formData, risk: v })}>
             <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
@@ -1133,11 +1322,11 @@ export default function PreopVisitPage() {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">麻醉医师</Label>
+          <Label className="text-xs">访视医师</Label>
           <AnesthesiologistSelect
             value={formData.anesthetist}
             onChange={(d) => setFormData({ ...formData, anesthetist: d.name })}
-            placeholder="搜索或输入麻醉医师姓名"
+            placeholder="搜索或选择访视医师"
             allowCreate
           />
         </div>
@@ -1154,22 +1343,167 @@ export default function PreopVisitPage() {
         </div>
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">麻醉评估</Label>
-        <Textarea
-          className="min-h-[60px] text-sm"
-          value={formData.evaluation}
-          onChange={(e) => setFormData({ ...formData, evaluation: e.target.value })}
-          placeholder="请输入麻醉评估意见..."
-        />
+      {/* 生命体征 */}
+      <div className="space-y-2 pt-2 border-t border-slate-200">
+        <div className="text-sm font-semibold text-slate-700">生命体征</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs">体温 (℃)</Label>
+            <Input className="h-9 text-sm" value={formData.temperature} onChange={(e) => setFormData({ ...formData, temperature: e.target.value })} placeholder="如：36.5" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">脉搏 (次/分)</Label>
+            <Input className="h-9 text-sm" value={formData.pulse} onChange={(e) => setFormData({ ...formData, pulse: e.target.value })} placeholder="如：78" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">呼吸 (次/分)</Label>
+            <Input className="h-9 text-sm" value={formData.respiration} onChange={(e) => setFormData({ ...formData, respiration: e.target.value })} placeholder="如：18" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">血压 (mmHg)</Label>
+            <Input className="h-9 text-sm" value={formData.bloodPressure} onChange={(e) => setFormData({ ...formData, bloodPressure: e.target.value })} placeholder="如：120/80" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">SpO₂ (%)</Label>
+            <Input className="h-9 text-sm" value={formData.spo2} onChange={(e) => setFormData({ ...formData, spo2: e.target.value })} placeholder="如：98" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">身高 (cm)</Label>
+            <Input className="h-9 text-sm" value={formData.height} onChange={(e) => {
+              const h = e.target.value;
+              const bmi = calcBmi(h, formData.weight);
+              setFormData({ ...formData, height: h, bmi });
+            }} placeholder="如：170" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">体重 (kg)</Label>
+            <Input className="h-9 text-sm" value={formData.weight} onChange={(e) => {
+              const w = e.target.value;
+              const bmi = calcBmi(formData.height, w);
+              setFormData({ ...formData, weight: w, bmi });
+            }} placeholder="如：65" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">BMI</Label>
+            <Input className="h-9 text-sm" value={formData.bmi} onChange={(e) => setFormData({ ...formData, bmi: e.target.value })} placeholder="自动计算，可修改" />
+          </div>
+        </div>
       </div>
-      <div className="space-y-1">
+
+      {/* 麻醉评估 */}
+      <div className="space-y-2 pt-2 border-t border-slate-200">
+        <div className="text-sm font-semibold text-slate-700">麻醉评估</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs">ASA分级</Label>
+            <Select value={formData.asa} onValueChange={(v) => setFormData({ ...formData, asa: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ASA I级">ASA I级</SelectItem>
+                <SelectItem value="ASA II级">ASA II级</SelectItem>
+                <SelectItem value="ASA III级">ASA III级</SelectItem>
+                <SelectItem value="ASA IV级">ASA IV级</SelectItem>
+                <SelectItem value="ASA V级">ASA V级</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">心功能分级</Label>
+            <Select value={formData.heartFunction} onValueChange={(v) => setFormData({ ...formData, heartFunction: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="I级">I级</SelectItem>
+                <SelectItem value="II级">II级</SelectItem>
+                <SelectItem value="III级">III级</SelectItem>
+                <SelectItem value="IV级">IV级</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">气道评估</Label>
+            <Input className="h-9 text-sm" value={formData.airway} onChange={(e) => setFormData({ ...formData, airway: e.target.value })} placeholder="如：Mallampati I级" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">过敏史</Label>
+            <Input className="h-9 text-sm" value={formData.allergy} onChange={(e) => setFormData({ ...formData, allergy: e.target.value })} placeholder="如：青霉素" />
+          </div>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">既往病史</Label>
+          <Textarea className="min-h-[60px] text-sm" value={formData.pastHistory} onChange={(e) => setFormData({ ...formData, pastHistory: e.target.value })} placeholder="请输入既往病史..." />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">用药史</Label>
+          <Textarea className="min-h-[60px] text-sm" value={formData.medication} onChange={(e) => setFormData({ ...formData, medication: e.target.value })} placeholder="请输入用药史..." />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">麻醉评估意见</Label>
+          <Textarea
+            className="min-h-[80px] text-sm"
+            value={formData.evaluation}
+            onChange={(e) => setFormData({ ...formData, evaluation: e.target.value })}
+            placeholder="请输入麻醉评估意见..."
+          />
+        </div>
+      </div>
+
+      {/* 术前准备情况 */}
+      <div className="space-y-2 pt-2 border-t border-slate-200">
+        <div className="text-sm font-semibold text-slate-700">术前准备情况</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs">禁食禁饮</Label>
+            <Input className="h-9 text-sm" value={formData.fasting} onChange={(e) => setFormData({ ...formData, fasting: e.target.value })} placeholder="如：禁食8小时，禁饮4小时" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">术前用药</Label>
+            <Input className="h-9 text-sm" value={formData.premedication} onChange={(e) => setFormData({ ...formData, premedication: e.target.value })} placeholder="如：苯巴比妥钠 0.1g im" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">皮肤准备</Label>
+            <Input className="h-9 text-sm" value={formData.skinPrep} onChange={(e) => setFormData({ ...formData, skinPrep: e.target.value })} placeholder="如：已备皮" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">肠道准备</Label>
+            <Input className="h-9 text-sm" value={formData.bowelPrep} onChange={(e) => setFormData({ ...formData, bowelPrep: e.target.value })} placeholder="如：清洁灌肠" />
+          </div>
+        </div>
+      </div>
+
+      {/* 知情同意确认 */}
+      <div className="space-y-2 pt-2 border-t border-slate-200">
+        <div className="text-sm font-semibold text-slate-700">知情同意确认</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs">手术同意书</Label>
+            <Select value={formData.surgeryConsent} onValueChange={(v) => setFormData({ ...formData, surgeryConsent: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="未签署">未签署</SelectItem>
+                <SelectItem value="已签署">已签署</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">麻醉同意书</Label>
+            <Select value={formData.anesthesiaConsent} onValueChange={(v) => setFormData({ ...formData, anesthesiaConsent: v })}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="未签署">未签署</SelectItem>
+                <SelectItem value="已签署">已签署</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-1 pt-2 border-t border-slate-200">
         <Label className="text-xs">访视建议</Label>
         <Textarea
           className="min-h-[60px] text-sm"
           value={formData.advice}
           onChange={(e) => setFormData({ ...formData, advice: e.target.value })}
-          placeholder="请输入访视建议..."
+          placeholder="请输入访视建议（麻醉计划与注意事项）..."
         />
       </div>
     </div>
@@ -1310,16 +1644,22 @@ export default function PreopVisitPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
+            <div
+              ref={containerRef}
+              className="overflow-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f1f5f9' }}
+            >
               <div
                 ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
+                  border: '1px solid #cbd5e1',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
                 className="a4-preview-paper"
               >
@@ -1390,11 +1730,23 @@ export default function PreopVisitPage() {
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">身高 (cm)</Label>
-                      <Input className="h-8 text-xs" value={viewFormData.height} onChange={(e) => setViewFormData({ ...viewFormData, height: e.target.value })} placeholder="如：170" />
+                      <Input className="h-8 text-xs" value={viewFormData.height} onChange={(e) => {
+                        const h = e.target.value;
+                        const bmi = calcBmi(h, viewFormData.weight);
+                        setViewFormData({ ...viewFormData, height: h, bmi });
+                      }} placeholder="如：170" />
                     </div>
-                    <div className="space-y-0.5 col-span-2">
+                    <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">体重 (kg)</Label>
-                      <Input className="h-8 text-xs" value={viewFormData.weight} onChange={(e) => setViewFormData({ ...viewFormData, weight: e.target.value })} placeholder="如：65" />
+                      <Input className="h-8 text-xs" value={viewFormData.weight} onChange={(e) => {
+                        const w = e.target.value;
+                        const bmi = calcBmi(viewFormData.height, w);
+                        setViewFormData({ ...viewFormData, weight: w, bmi });
+                      }} placeholder="如：65" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <Label className="text-[11px] text-slate-600">BMI</Label>
+                      <Input className="h-8 text-xs" value={viewFormData.bmi} onChange={(e) => setViewFormData({ ...viewFormData, bmi: e.target.value })} placeholder="自动计算，可手动修改" />
                     </div>
                   </div>
                 </div>
@@ -1418,7 +1770,15 @@ export default function PreopVisitPage() {
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">心功能分级</Label>
-                      <Input className="h-8 text-xs" value={viewFormData.heartFunction} onChange={(e) => setViewFormData({ ...viewFormData, heartFunction: e.target.value })} placeholder="如：I级" />
+                      <Select value={viewFormData.heartFunction} onValueChange={(v) => setViewFormData({ ...viewFormData, heartFunction: v })}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="I级">I级</SelectItem>
+                          <SelectItem value="II级">II级</SelectItem>
+                          <SelectItem value="III级">III级</SelectItem>
+                          <SelectItem value="IV级">IV级</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">气道评估</Label>
@@ -1449,13 +1809,7 @@ export default function PreopVisitPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">禁食禁饮</Label>
-                      <Select value={viewFormData.fasting} onValueChange={(v) => setViewFormData({ ...viewFormData, fasting: v })}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="未禁食">未禁食</SelectItem>
-                          <SelectItem value="已禁食">已禁食</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input className="h-8 text-xs" value={viewFormData.fasting} onChange={(e) => setViewFormData({ ...viewFormData, fasting: e.target.value })} placeholder="如：禁食8小时，禁饮4小时" />
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">术前用药</Label>
@@ -1463,23 +1817,11 @@ export default function PreopVisitPage() {
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">皮肤准备</Label>
-                      <Select value={viewFormData.skinPrep} onValueChange={(v) => setViewFormData({ ...viewFormData, skinPrep: v })}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="未准备">未准备</SelectItem>
-                          <SelectItem value="已准备">已准备</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input className="h-8 text-xs" value={viewFormData.skinPrep} onChange={(e) => setViewFormData({ ...viewFormData, skinPrep: e.target.value })} placeholder="如：已备皮" />
                     </div>
                     <div className="space-y-0.5">
                       <Label className="text-[11px] text-slate-600">肠道准备</Label>
-                      <Select value={viewFormData.bowelPrep} onValueChange={(v) => setViewFormData({ ...viewFormData, bowelPrep: v })}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="请选择" /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="未准备">未准备</SelectItem>
-                          <SelectItem value="已准备">已准备</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input className="h-8 text-xs" value={viewFormData.bowelPrep} onChange={(e) => setViewFormData({ ...viewFormData, bowelPrep: e.target.value })} placeholder="如：清洁灌肠" />
                     </div>
                   </div>
                 </div>
@@ -1528,17 +1870,23 @@ export default function PreopVisitPage() {
               </div>
 
               {/* 右侧A4实时预览 */}
-              <div ref={viewContainerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center order-1">
+              <div
+                ref={viewContainerRef}
+                className="overflow-auto p-4 flex items-start justify-center order-1"
+                style={{ backgroundColor: '#f1f5f9' }}
+              >
                 <div
                   ref={viewPreviewRef}
                   id="preop-visit-print-area"
                   style={{
                     width: '210mm',
                     minHeight: '297mm',
-                    boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                    boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                     flexShrink: 0,
                     background: '#fff',
+                    border: '1px solid #cbd5e1',
                     transformOrigin: 'center center',
+                    boxSizing: 'border-box',
                   }}
                 >
                   <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
@@ -1569,16 +1917,22 @@ export default function PreopVisitPage() {
           </DialogHeader>
           <div className="grid grid-cols-1 lg:grid-cols-[52%_48%] flex-1 min-h-0">
             {/* 左侧A4实时预览 */}
-            <div ref={containerRef} className="overflow-hidden bg-slate-300 p-2 flex items-center justify-center">
+            <div
+              ref={containerRef}
+              className="overflow-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f1f5f9' }}
+            >
               <div
                 ref={previewRef}
                 style={{
                   width: '210mm',
                   minHeight: '297mm',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
                   flexShrink: 0,
                   background: '#fff',
+                  border: '1px solid #cbd5e1',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
                 className="a4-preview-paper"
               >
