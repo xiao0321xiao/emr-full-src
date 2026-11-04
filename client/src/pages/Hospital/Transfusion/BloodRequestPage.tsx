@@ -604,6 +604,18 @@ export default function BloodRequestPage() {
 
     <div class="footer-date">日期：${mode === 'issue' ? issueDate : requestDate}</div>
   </div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body></html>
 `;
   };
@@ -612,32 +624,13 @@ export default function BloodRequestPage() {
     toast.info('正在准备打印...');
     const printWin = window.open('', '_blank', 'width=900,height=1200');
     if (!printWin) {
-      window.print();
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
     const htmlContent = buildPrintHtml(r, printMode);
     printWin.document.open();
     printWin.document.write(htmlContent);
     printWin.document.close();
-
-    const tryPrint = (): void => {
-      if (printWin.closed) return;
-      try {
-        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) return;
-      } catch (_e) { return; }
-      try { printWin.focus(); printWin.print(); } catch (e) { logger.warn('输血申请单打印失败', e); }
-    };
-
-    let hasPrinted = false;
-    const closeAfterPrint = (): void => {
-      if (hasPrinted) return;
-      hasPrinted = true;
-      try { printWin.close(); } catch (_e) { /* ignore */ }
-    };
-    printWin.addEventListener('afterprint', closeAfterPrint);
-    setTimeout(tryPrint, 0);
-    printWin.onload = () => { setTimeout(tryPrint, 500); };
-    setTimeout(() => { if (!printWin.closed) tryPrint(); }, 2000);
   };
 
   const handleExportImage = async () => {

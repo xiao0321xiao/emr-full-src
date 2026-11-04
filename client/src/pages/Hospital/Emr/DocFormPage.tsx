@@ -983,7 +983,7 @@ export default function DocFormPage() {
             window.addEventListener('load', function() { setTimeout(doPrint, 150); });
           }
         })();
-      </script>
+      <\/script>
       </body></html>
     `);
     win.document.close();

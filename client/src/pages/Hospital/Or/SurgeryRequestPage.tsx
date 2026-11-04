@@ -933,40 +933,34 @@ export default function SurgeryRequestPage() {
 
     <div class="footer-date">申请日期：${requestDate}</div>
   </div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body></html>
 `;
   };
 
   const handlePrint = (r: HisSurgeryRequest) => {
-    toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    const printWin = window.open('', '_blank');
     if (!printWin) {
-      window.print();
+      import('sonner').then(({ toast }) => {
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      });
       return;
     }
     const htmlContent = buildPrintHtml(r);
     printWin.document.open();
     printWin.document.write(htmlContent);
     printWin.document.close();
-
-    const tryPrint = (): void => {
-      if (printWin.closed) return;
-      try {
-        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) return;
-      } catch (_e) { return; }
-      try { printWin.focus(); printWin.print(); } catch (e) { logger.warn('手术申请单打印失败', e); }
-    };
-
-    let hasPrinted = false;
-    const closeAfterPrint = (): void => {
-      if (hasPrinted) return;
-      hasPrinted = true;
-      try { printWin.close(); } catch (_e) { /* ignore */ }
-    };
-    printWin.addEventListener('afterprint', closeAfterPrint);
-    setTimeout(tryPrint, 0);
-    printWin.onload = () => { setTimeout(tryPrint, 500); };
-    setTimeout(() => { if (!printWin.closed) tryPrint(); }, 2000);
   };
 
   const handleExportImage = async () => {

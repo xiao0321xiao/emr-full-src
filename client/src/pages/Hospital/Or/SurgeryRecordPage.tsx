@@ -577,6 +577,18 @@ export default function SurgeryRecordPage() {
     </div>
   </div>
   </div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body></html>
 `;
   };
@@ -585,7 +597,7 @@ export default function SurgeryRecordPage() {
     toast.info('正在准备打印...');
     const printWin = window.open('', '_blank', 'width=900,height=1200');
     if (!printWin) {
-      window.print();
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
 
@@ -594,63 +606,6 @@ export default function SurgeryRecordPage() {
     printWin.document.open();
     printWin.document.write(htmlContent);
     printWin.document.close();
-
-    const tryPrint = (): void => {
-      if (printWin.closed) return;
-      try {
-        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
-          return;
-        }
-      } catch (_e) {
-        return;
-      }
-      try {
-        printWin.focus();
-        printWin.print();
-      } catch (e) {
-        logger.warn('手术记录打印失败', e);
-      }
-    };
-
-    let onloadTimer: ReturnType<typeof setTimeout> | null = null;
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    let hasPrinted = false;
-
-    const cleanupAndClose = (): void => {
-      if (onloadTimer) {
-        clearTimeout(onloadTimer);
-        onloadTimer = null;
-      }
-      if (fallbackTimer) {
-        clearTimeout(fallbackTimer);
-        fallbackTimer = null;
-      }
-      try {
-        printWin.removeEventListener('afterprint', closeAfterPrint);
-      } catch (_e) { /* ignore */ }
-      try {
-        printWin.close();
-      } catch (_e) { /* ignore */ }
-    };
-
-    const closeAfterPrint = (): void => {
-      if (hasPrinted) return;
-      hasPrinted = true;
-      cleanupAndClose();
-    };
-
-    printWin.addEventListener('afterprint', closeAfterPrint);
-
-    setTimeout(tryPrint, 0);
-
-    printWin.onload = () => {
-      onloadTimer = setTimeout(tryPrint, 500);
-    };
-    fallbackTimer = setTimeout(() => {
-      if (!printWin.closed) {
-        tryPrint();
-      }
-    }, 2000);
   };
 
   const handleExportImage = async () => {

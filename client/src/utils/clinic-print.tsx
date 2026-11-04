@@ -3,7 +3,6 @@
  * 用于在后台列表等地方直接打开打印预览
  * 逻辑与 ClinicRecordPage.tsx 中的 handlePrint 保持一致
  */
-import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -1097,6 +1096,18 @@ export function buildPrintHtml(
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
   </body>
  </html>
   `;
@@ -1112,8 +1123,9 @@ export function printClinicRecord(
 ): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
-    logger.warn('打印窗口被浏览器拦截');
-    window.print();
+    import('sonner').then(({ toast }) => {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    });
     return;
   }
 
@@ -1122,105 +1134,6 @@ export function printClinicRecord(
   printWin.document.open();
   printWin.document.write(htmlContent);
   printWin.document.close();
-
-  let onloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let hasPrinted = false;
-
-  const tryPrint = (): void => {
-    if (printWin.closed) return;
-    if (hasPrinted) return;
-    // 内容未写入完成时不打印（防止空白页）
-    try {
-      if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
-        return;
-      }
-    } catch (_e) {
-      return;
-    }
-    hasPrinted = true;
-    try {
-      printWin.focus();
-      printWin.print();
-    } catch (e) {
-      logger.warn('打印窗口打印失败', e);
-    }
-  };
-
-  const cleanupAndClose = (): void => {
-    if (onloadTimer) {
-      clearTimeout(onloadTimer);
-      onloadTimer = null;
-    }
-    if (fallbackTimer) {
-      clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-    try {
-      printWin.removeEventListener('afterprint', closeAfterPrint);
-    } catch (_e) {
-      // ignore
-    }
-    try {
-      printWin.close();
-    } catch (_e) {
-      // ignore
-    }
-  };
-
-  const closeAfterPrint = (): void => {
-    if (hasPrinted) return;
-    hasPrinted = true;
-    cleanupAndClose();
-  };
-
-  printWin.addEventListener('afterprint', closeAfterPrint);
-
-  // 等待所有图片（含签名图、公章）加载完成后再打印
-  const waitForImagesAndPrint = (): void => {
-    if (hasPrinted) return;
-    const imgs = printWin.document.querySelectorAll('img');
-    let pending = imgs.length;
-    if (pending === 0) {
-      tryPrint();
-      return;
-    }
-    let settled = false;
-    const checkDone = (): void => {
-      if (settled) return;
-      pending -= 1;
-      if (pending <= 0) {
-        settled = true;
-        tryPrint();
-      }
-    };
-    imgs.forEach((img: HTMLImageElement) => {
-      if (img.complete && img.naturalWidth !== 0) {
-        checkDone();
-      } else if (img.complete) {
-        // 已加载但加载失败（naturalWidth 为 0），也算完成
-        checkDone();
-      } else {
-        img.onload = checkDone;
-        img.onerror = checkDone;
-      }
-    });
-  };
-
-  printWin.onload = () => {
-    waitForImagesAndPrint();
-    // onload 内部兜底：3 秒后强制打印，避免某张图卡住
-    onloadTimer = setTimeout(() => {
-      if (!hasPrinted) tryPrint();
-    }, 3000);
-  };
-
-  // 全局兜底：onload 可能因资源问题不触发，5 秒后强制打印
-  fallbackTimer = setTimeout(() => {
-    if (!printWin.closed && !hasPrinted) {
-      tryPrint();
-    }
-  }, 5000);
 }
 
 /**

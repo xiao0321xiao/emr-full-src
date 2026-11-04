@@ -2032,8 +2032,7 @@ export default function ClinicWorkstationPage() {
 
     const printWin = window.open('', '_blank', 'width=900,height=1200');
     if (!printWin) {
-      logger.warn('打印窗口被浏览器拦截');
-      toast.error('打印窗口被浏览器拦截，请允许弹出窗口');
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
 
@@ -2041,17 +2040,6 @@ export default function ClinicWorkstationPage() {
     printWin.document.open();
     printWin.document.write(printHtml);
     printWin.document.close();
-
-    printWin.onload = () => {
-      setTimeout(() => {
-        try {
-          printWin.focus();
-          printWin.print();
-        } catch (e) {
-          logger.warn('打印窗口打印失败', e);
-        }
-      }, 500);
-    };
   };
 
   // ========== 导出空白模板 ==========
@@ -2477,6 +2465,18 @@ export default function ClinicWorkstationPage() {
   ${treatmentHtml}
   ${prescriptionHtml}
   ${signaturesHtml}
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body>
 </html>
     `;

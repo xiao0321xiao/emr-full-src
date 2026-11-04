@@ -20,6 +20,7 @@ import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
@@ -2041,6 +2042,18 @@ const ClinicRecordPage = () => {
   ${prescriptionHtml}
 
   ${signaturesHtml}
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
    </body>
   </html>
      `;
@@ -2054,24 +2067,13 @@ const ClinicRecordPage = () => {
 
     const printWin = window.open('', '_blank', 'width=900,height=1200');
     if (!printWin) {
-      logger.warn('打印窗口被浏览器拦截');
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
 
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-
-    printWin.onload = () => {
-      setTimeout(() => {
-        try {
-          printWin.focus();
-          printWin.print();
-        } catch (e) {
-          logger.warn('打印窗口打印失败', e);
-        }
-      }, 300);
-    };
   };
 
    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {

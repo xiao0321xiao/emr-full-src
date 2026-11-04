@@ -1417,32 +1417,25 @@ export default function ClinicRecordsPage() {
       );
       const printWin = window.open('', '_blank', 'width=900,height=700');
       if (printWin) {
+        const autoPrintScript = `
+          <script>
+          (function() {
+            function doPrint() {
+              try { window.focus(); window.print(); } catch(e) {}
+            }
+            if (document.readyState === 'complete') {
+              setTimeout(doPrint, 150);
+            } else {
+              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+            }
+          })();
+          <\/script>`;
+        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
         printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.write(fullHtml);
         printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          const imgs = printWin.document.querySelectorAll('img');
-          let loaded = 0;
-          const total = imgs.length;
-          const tryPrint = () => {
-            if (loaded >= total) printWin.print();
-          };
-          if (total === 0) {
-            printWin.print();
-          } else {
-            imgs.forEach((img) => {
-              if (img.complete) { loaded += 1; tryPrint(); }
-              else {
-                img.onload = () => { loaded += 1; tryPrint(); };
-                img.onerror = () => { loaded += 1; tryPrint(); };
-              }
-            });
-            setTimeout(() => { if (loaded < total) printWin.print(); }, 3000);
-          }
-        };
       } else {
-        toast.error('请允许弹出窗口以打印住院证');
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       }
     } catch (err) {
       logger.error('打印住院证失败', err);
@@ -1460,23 +1453,12 @@ export default function ClinicRecordsPage() {
       );
       const printWin = window.open('', '_blank', 'width=900,height=1200');
       if (!printWin) {
-        logger.warn('打印窗口被浏览器拦截');
         toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
         return;
       }
       printWin.document.open();
       printWin.document.write(html);
       printWin.document.close();
-      printWin.onload = () => {
-        setTimeout(() => {
-          try {
-            printWin.focus();
-            printWin.print();
-          } catch (e) {
-            logger.warn('打印失败', e);
-          }
-        }, 300);
-      };
     } catch (err: unknown) {
       logger.error('打印病历失败', err);
       toast.error('打印失败');
