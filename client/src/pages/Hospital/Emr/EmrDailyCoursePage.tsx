@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { formatPatientLine } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -16,11 +16,13 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useEmrPatient } from './EmrPatientContext';
+import * as hisApi from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DailyCourseNote {
   id: string;
@@ -34,7 +36,14 @@ interface DailyCourseNote {
 const INITIAL_NOTES: DailyCourseNote[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "Nailong First People's Hospital";
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
+function noteTypeFromTitle(title: string): DailyCourseNote['type'] | null {
+  if (title.includes('主任查房')) return '主任查房';
+  if (title.includes('主治医师查房')) return '主治医师查房';
+  if (title.includes('病程记录')) return '病程记录';
+  return null;
+}
 
 export default function EmrDailyCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -44,11 +53,12 @@ export default function EmrDailyCoursePage() {
   const [newContent, setNewContent] = useState('');
   const [newNoteDoctor, setNewNoteDoctor] = useState('');
   const [noteType, setNoteType] = useState<DailyCourseNote['type']>('病程记录');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [loadingBackend, setLoadingBackend] = useState(false);
+  const [patient, setPatient] = useEmrPatient();
 
   const STORAGE_KEY = 'emr_daily_course';
 
-  // 切换患者时加载对应病程记录
+  // 切换患者时加载对应病程记录（优先 localStorage，空时从后端加载）
   useEffect(() => {
     if (!patient) {
       setNotes([]);
@@ -56,33 +66,77 @@ export default function EmrDailyCoursePage() {
       setNewContent('');
       return;
     }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setNotes(parsed);
-          setSigningDoctor('');
-        } else {
-          setNotes(parsed.notes || []);
-          setSigningDoctor(parsed.signingDoctor || '');
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      // 1. 先从 localStorage 读取
+      let localNotes: DailyCourseNote[] = [];
+      let localSigningDoctor = '';
+      try {
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            localNotes = parsed;
+          } else {
+            localNotes = parsed.notes || [];
+            localSigningDoctor = parsed.signingDoctor || '';
+          }
         }
-      } else {
-        setNotes([]);
-        setSigningDoctor('');
+      } catch {
+        localNotes = [];
+        localSigningDoctor = '';
       }
-      setShowNew(false);
-      setNewContent('');
-      setNewNoteDoctor('');
-    } catch {
-      setNotes([]);
-      setSigningDoctor('');
-      setNewNoteDoctor('');
-    }
+
+      if (!cancelled) {
+        setNotes(localNotes);
+        setSigningDoctor(localSigningDoctor);
+      }
+
+      // 2. 如果 localStorage 为空且是住院患者，从后端加载
+      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+        setLoadingBackend(true);
+        try {
+          const allNotes = await hisApi.listProgressNotes(patient.id);
+          const dailyNotes: DailyCourseNote[] = allNotes
+            .filter((n) => n.noteType === 'daily')
+            .map((n) => ({
+              id: n.id,
+              date: n.noteTime,
+              doctor: n.doctorName || '',
+              type: noteTypeFromTitle(n.title) || '病程记录',
+              content: n.content,
+              signatureTime: n.noteTime,
+            }));
+          // 后端 daily 按时间倒序展示（最新在前）
+          dailyNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          if (!cancelled) {
+            setNotes(dailyNotes);
+          }
+        } catch (err) {
+          logger.warn('从后端加载日常病程记录失败', err);
+        } finally {
+          if (!cancelled) setLoadingBackend(false);
+        }
+      }
+
+      if (!cancelled) {
+        setShowNew(false);
+        setNewContent('');
+        setNewNoteDoctor('');
+      }
+    };
+
+    loadData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [patient]);
 
-  // 保存到 localStorage
+  // 保存到 localStorage（仅用户新增的本地病程）
   useEffect(() => {
     if (!patient) return;
     try {
@@ -128,6 +182,10 @@ export default function EmrDailyCoursePage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
+    const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+    const bedNo = patient?.bedNo || '';
+    const patientNo = patient?.patientNo || '';
+    const patientNoLabel = getPatientNoLabel(patientNo);
 
     const notesHtml = notes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
@@ -139,14 +197,15 @@ export default function EmrDailyCoursePage() {
                 <span>第 ${idx + 1} 条</span>
                 <span>${note.type}</span>
                 <span>${note.date}</span>
-                <span>医师：${note.doctor}</span>
               </div>
               <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               <div class="print-note-sign-block">
-                <div class="print-note-sign-img">
-                  <img src="${sigUrl}" alt="医师签名" />
+                <div class="print-note-sign-row">
+                  <span class="print-note-sign-name">${note.doctor}</span>
+                  <span class="print-note-sign-img">
+                    <img src="${sigUrl}" alt="医师签名" />
+                  </span>
                 </div>
-                <div class="print-note-sign-name">${note.doctor}</div>
                 <div class="print-note-sign-time">${note.signatureTime || note.date}</div>
               </div>
             </div>
@@ -158,43 +217,108 @@ export default function EmrDailyCoursePage() {
 <html><head><meta charset="utf-8">
 <title>日常病程记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
-  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
-  .print-note-item { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #cbd5e1; }
-  .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { display: flex; flex-direction: column; align-items: flex-end; margin-top: 12px; gap: 2px; }
-  .print-note-sign-img { height: 28px; display: flex; align-items: flex-end; justify-content: flex-end; }
-  .print-note-sign-img img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; }
-  .print-note-sign-name { font-size: 13px; color: #1a202c; }
-  .print-note-sign-time { font-size: 12px; color: #64748b; }
+  /* 页眉：左侧竖排院名 + 院徽，中间标题，右侧患者信息+页码 */
+  .print-header { position: relative; padding-left: 38px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; min-height: 72px; }
+  .print-vertical-hospital {
+    position: absolute;
+    left: 0; top: 0;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .print-hospital-emblem {
+    width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+    writing-mode: horizontal-tb;
+    margin-top: 2px;
+  }
+  .print-hospital-vertical-text {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .print-hv-cn {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    color: #1a365d;
+    letter-spacing: 3px;
+    line-height: 1.1;
+    text-orientation: upright;
+  }
+  .print-hv-en {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 7.5px;
+    color: #475569;
+    letter-spacing: 1.5px;
+    text-orientation: mixed;
+    line-height: 1.2;
+  }
+  .print-title-main {
+    text-align: center;
+    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #1e293b;
+    letter-spacing: 6px;
+    margin: 4px 0 6px 0;
+    line-height: 1.3;
+  }
+  .print-patient-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    color: #1e293b;
+    padding: 4px 0;
+    line-height: 1.6;
+  }
+  .print-patient-bar span { white-space: nowrap; }
+  .print-page-no {
+    position: absolute;
+    top: 0; right: 0;
+    font-size: 12px;
+    color: #475569;
+  }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; padding-left: 38px; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: avoid; }
+  .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
+  /* 签名区：姓名在左，签名图在右（并排），日期在下 */
+  .print-note-sign-block { display: flex; flex-direction: column; align-items: flex-end; margin-top: 10px; gap: 2px; }
+  .print-note-sign-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .print-note-sign-name { font-size: 13px; color: #1a202c; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; height: 26px; }
+  .print-note-sign-img img { max-width: 100%; max-height: 26px; width: auto; height: auto; object-fit: contain; background: transparent; }
+  .print-note-sign-time { font-size: 12px; color: #64748b; text-align: right; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
+    <div class="print-vertical-hospital">
+      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
+      <div class="print-hospital-vertical-text">
+        <div class="print-hv-cn">${hName}</div>
+        <div class="print-hv-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <div class="print-page-no">第 1 页</div>
+    <h1 class="print-title-main">日 常 病 程 记 录</h1>
+    <div class="print-patient-bar">
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</span>
+      <span>病区：${ward || ''}　床号：${bedNo || ''}　${patientNoLabel}：${patientNo || ''}</span>
     </div>
   </div>
-  <h1 class="print-title">日 常 病 程 记 录</h1>
   <div class="print-body">${notesHtml}</div>
 </body></html>
     `;
@@ -255,9 +379,15 @@ export default function EmrDailyCoursePage() {
     '主任查房': 'bg-purple-100 text-purple-700',
   };
 
+  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+  const bedNo = patient?.bedNo || '';
+  const patientNo = patient?.patientNo || '';
+  const patientNoLabel = getPatientNoLabel(patientNo);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      {/* 顶部操作栏 */}
+      <div className="flex items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-white" />
@@ -266,6 +396,7 @@ export default function EmrDailyCoursePage() {
             <h2 className="text-xl font-bold text-slate-800">日常病程记录</h2>
             <p className="text-sm text-slate-500">
               {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · 共 {notes.length} 条
+              {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
         </div>
@@ -275,6 +406,7 @@ export default function EmrDailyCoursePage() {
               value={patient?.id}
               onChange={setPatient}
               placeholder="选择患者"
+              patientType="inpatient"
             />
           </div>
           <Button variant="outline" onClick={handlePrint}>
@@ -294,6 +426,64 @@ export default function EmrDailyCoursePage() {
           </Button>
         </div>
       </div>
+
+      {/* A4 表头：左侧竖排院名 + 中间标题 + 右侧患者信息+页码 */}
+      <div className="hidden print:block" />
+      <Card className="print:hidden">
+        <CardContent className="py-4">
+          <div className="relative pl-12">
+            {/* 左侧竖排院名 + 院徽 */}
+            <div className="absolute left-0 top-0 bottom-0 flex items-start gap-2">
+              <Image
+                src={nailongEmblem}
+                alt="院徽"
+                className="rounded-full object-cover"
+                style={{ width: '32px', height: '32px' }}
+              />
+              <div className="flex items-start gap-1" style={{ height: '100%' }}>
+                <span
+                  style={{
+                    writingMode: 'vertical-rl',
+                    WebkitWritingMode: 'vertical-rl',
+                    fontFamily: 'SimHei, 微软雅黑, sans-serif',
+                    fontSize: '15px',
+                    fontWeight: 'bold',
+                    color: '#1a365d',
+                    letterSpacing: '3px',
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {hospitalName || HOSPITAL_NAME}
+                </span>
+                <span
+                  style={{
+                    writingMode: 'vertical-rl',
+                    WebkitWritingMode: 'vertical-rl',
+                    fontFamily: 'Georgia, Times New Roman, serif',
+                    fontSize: '8px',
+                    color: '#475569',
+                    letterSpacing: '1px',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {hospitalEnName || HOSPITAL_EN}
+                </span>
+              </div>
+            </div>
+            {/* 右上页码 */}
+            <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
+            {/* 中间标题 */}
+            <h1 className="text-center text-2xl font-bold text-slate-800 tracking-[0.3em] mb-3" style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}>
+              日 常 病 程 记 录
+            </h1>
+            {/* 患者信息行 */}
+            <div className="flex justify-between text-sm text-slate-700 border-t border-b border-slate-400 py-1.5">
+              <span>姓名：{patient?.name || '＿＿＿'}　性别：{patient?.gender || '＿＿＿'}　年龄：{patient?.age ? `${patient.age}岁` : '＿＿＿'}</span>
+              <span>病区：{ward || '＿＿＿'}　床号：{bedNo || '＿＿＿'}　{patientNoLabel}：{patientNo || '＿＿＿'}</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 新增病程 */}
       {showNew && (
@@ -379,48 +569,27 @@ export default function EmrDailyCoursePage() {
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
                         {note.content}
                       </p>
-                      <div className="flex justify-end items-center mt-3 pt-2 border-t border-slate-100 gap-3">
+                      <div className="flex flex-col items-end mt-3 pt-2 border-t border-slate-100 gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-slate-700">
+                            {note.doctor}
+                          </span>
+                          <Image
+                            src={getSignatureByName(note.doctor, 'doctor')}
+                            alt={`${note.doctor}签名`}
+                            className="object-contain opacity-85"
+                            style={{ height: '26px', width: 'auto', backgroundColor: 'transparent' }}
+                          />
+                        </div>
                         <span className="text-xs text-slate-400">
                           {note.signatureTime || note.date}
                         </span>
-                        <span className="text-sm font-medium text-slate-700">
-                          {note.doctor}
-                        </span>
-                        <Image
-                          src={getSignatureByName(note.doctor, 'doctor')}
-                          alt={`${note.doctor}签名`}
-                          className="object-contain opacity-85"
-                          style={{ width: 80, height: 'auto', backgroundColor: 'transparent' }}
-                        />
                       </div>
                     </CardContent>
                   </Card>
                 </div>
               ))}
             </div>
-           </div>
-         </CardContent>
-       </Card>
-       {/* 默认签名医生设置 */}
-       <Card className="print:hidden">
-         <CardContent className="py-4">
-           <div className="flex items-center justify-end gap-3">
-             <span className="text-sm text-slate-500">默认签名医生：</span>
-             <SignatureSelect
-                role="doctor"
-                value={signingDoctor || undefined}
-                label=""
-                editable
-                variant="button"
-                onSelect={(doc) => {
-                  setSigningDoctor(doc.name);
-                  toast.success('已设置默认签名医生');
-                }}
-                onRevoke={() => {
-                  setSigningDoctor('');
-                  toast.info('已清除默认签名医生');
-                }}
-              />
            </div>
          </CardContent>
        </Card>

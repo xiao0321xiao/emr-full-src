@@ -244,7 +244,17 @@ export default function PatientSelect({
                     {patient.gender} · {patient.age}岁
                   </span>
                   <span>{patient.department}</span>
-                  <span>{patient.patientType}</span>
+                  {patientType !== 'all' && <span>{patient.patientType}</span>}
+                  {patientType === 'all' && (
+                    <span className={cn(
+                      'ml-auto px-1.5 py-0.5 rounded text-[10px] font-medium',
+                      patient.patientType === '住院'
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'bg-emerald-100 text-emerald-700'
+                    )}>
+                      {patient.patientType}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-400">
                   {patient.diagnosis}
