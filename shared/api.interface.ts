@@ -592,7 +592,7 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
-  visitMethod?: string;
+  visitMethod: string;
   cooperation?: string;
   occupation?: string;
   education?: string;
@@ -633,7 +633,7 @@ export interface CreateClinicRecordRequest {
   gender: string;
   age: string;
   phone: string;
-  visitMethod?: string;
+  visitMethod: string;
   cooperation?: string;
   occupation?: string;
   education?: string;
@@ -668,7 +668,7 @@ export interface UpdateClinicRecordRequest {
   gender?: string;
   age?: string;
   phone?: string;
-  visitMethod?: string;
+  visitMethod: string;
   cooperation?: string;
   occupation?: string;
   education?: string;

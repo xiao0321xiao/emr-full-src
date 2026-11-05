@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
@@ -42,15 +43,179 @@ const SERVER_FETCH_PAGE_SIZE = 50;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const UPLOADED_KEY = 'clinic_uploaded_records';
+const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
+
 type MergedRecord = ClinicRecord & { _isLocal?: boolean };
+
+/**
+ * 同步读取本地 localStorage 中的病历（上传记录 + LEKE 本地病历），
+ * 用于组件首屏同步初始化，避免 useEffect 异步导致的白屏/转圈。
+ */
+function readLocalRecordsSync(): { items: MergedRecord[]; total: number } {
+  let uploadedRecords: MergedRecord[] = [];
+  try {
+    const raw = localStorage.getItem(UPLOADED_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Array<{
+        id: string;
+        recordName: string;
+        visitDate: string;
+        department: string;
+        diagnosis: string;
+        content: string;
+        createdAt: number;
+      }>;
+      uploadedRecords = parsed.map((r): MergedRecord & { _isUploaded: boolean } => ({
+        id: r.id,
+        recordNo: r.recordName,
+        patientName: '我',
+        gender: '',
+        age: '',
+        phone: '',
+        department: r.department,
+        departments: [r.department],
+        visitDate: r.visitDate,
+        chiefComplaint: r.content.slice(0, 50),
+        presentIllness: r.content,
+        pastHistory: '',
+        personalHistory: '',
+        familyHistory: '',
+        physicalExam: {
+          consciousness: [],
+          orientation: [],
+          perception: [],
+          thinking: [],
+          emotion: [],
+          cognition: [],
+          behavior: [],
+          general: '',
+          notes: '',
+        },
+        auxiliaryExam: '',
+        diagnoses: r.diagnosis
+          ? [{ diseaseKey: r.diagnosis, displayName: r.diagnosis } as unknown as import('@shared/api.interface').ClinicRecord['diagnoses'][number]]
+          : [],
+        nonDrugTreatment: '',
+        healthEducation: '',
+        prescriptions: [],
+        treatmentPlan: [],
+        doctorName: '',
+        signatureHidden: [],
+        userId: '',
+        createdAt: new Date(r.createdAt).toISOString(),
+        updatedAt: new Date(r.createdAt).toISOString(),
+        _isLocal: true,
+        _isUploaded: true,
+      }));
+    }
+  } catch {
+    uploadedRecords = [];
+  }
+
+  const localRecords: LocalClinicRecord[] = getLocalRecords();
+  const localMerged: MergedRecord[] = localRecords.map((r) => ({
+    id: r.id,
+    recordNo: r.recordNo,
+    patientName: r.patientName,
+    gender: r.gender,
+    age: r.age,
+    phone: r.phone,
+    department: r.department,
+    departments: r.departments || [],
+    visitDate: r.visitDate,
+    chiefComplaint: r.chiefComplaint,
+    presentIllness: r.presentIllness,
+    pastHistory: r.pastHistory,
+    personalHistory: r.personalHistory,
+    familyHistory: r.familyHistory,
+    physicalExam: {
+      consciousness: r.physicalExam?.consciousness ?? [],
+      orientation: r.physicalExam?.orientation ?? [],
+      perception: r.physicalExam?.perception ?? [],
+      thinking: r.physicalExam?.thinking ?? [],
+      emotion: r.physicalExam?.emotion ?? [],
+      cognition: r.physicalExam?.cognition ?? [],
+      behavior: r.physicalExam?.behavior ?? [],
+      general: r.physicalExam?.general ?? '',
+      notes: r.physicalExam?.notes ?? '',
+    },
+    auxiliaryExam: r.auxiliaryExam ?? '',
+    diagnoses: (r.diagnoses ?? []).map((d) => ({
+      diseaseKey: d.diseaseKey || '',
+      displayName: d.customName || d.diseaseKey || '',
+      severity: d.severity,
+      subtype: d.subtype,
+      course: d.course,
+      isSuspected: d.isSuspected,
+    })),
+    nonDrugTreatment: r.nonDrugTreatment,
+    healthEducation: r.healthEducation,
+    prescriptions: (r.prescriptions ?? []).map((p) => ({
+      drugKey: p.drugKey || '',
+      drugName: p.customName || p.drugKey || '',
+      form: p.form || '',
+      specLabel: p.specLabel || '',
+      manufacturer: p.manufacturer || '',
+      dosage: p.dosageAmount || p.dosage || '',
+      frequency: p.frequency || '',
+      timeOfDay: p.timing || '',
+      route: p.route || '',
+      usage: p.usage || '',
+      durationDays: p.durationDays ? Number(p.durationDays) : undefined,
+      quantity: p.quantity ? Number(p.quantity) : undefined,
+      dosageMode: p.dosageMode,
+      morningDosage: p.morningDosage,
+      noonDosage: p.noonDosage,
+      eveningDosage: p.eveningDosage,
+      bedtimeDosage: p.bedtimeDosage,
+      frequencyPreset: p.frequencyPreset,
+    })),
+    treatmentPlan: r.treatmentPlan || [],
+    doctorName: '',
+    signatureHidden: r.signatureHidden || [],
+    userId: '',
+    createdAt: new Date(r.createdAt).toISOString(),
+    updatedAt: new Date(r.createdAt).toISOString(),
+    _isLocal: true,
+  }));
+
+  const allLocal = [...uploadedRecords, ...localMerged];
+  const seen = new Set<string>();
+  const deduped = allLocal.filter((r) => {
+    if (seen.has(r.id)) return false;
+    seen.add(r.id);
+    return true;
+  });
+  deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const startIdx = 0;
+  const endIdx = PAGE_SIZE;
+  return {
+    items: deduped.slice(startIdx, endIdx),
+    total: deduped.length,
+  };
+}
 
 const ClinicListPage = () => {
   const navigate = useNavigate();
-  const [records, setRecords] = useState<MergedRecord[]>([]);
-  const [total, setTotal] = useState(0);
+
+  // 首屏同步读取本地数据，实现「打开即有内容」，避免白屏转圈
+  const initialLocalState = useMemo(() => {
+    try {
+      return readLocalRecordsSync();
+    } catch (e) {
+      logger.warn('读取本地病历缓存失败', e);
+      return { items: [] as MergedRecord[], total: 0 };
+    }
+  }, []);
+
+  const [records, setRecords] = useState<MergedRecord[]>(initialLocalState.items);
+  const [total, setTotal] = useState<number>(initialLocalState.total);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [serverLoading, setServerLoading] = useState(false);
+  // 有本地数据时直接展示，无需 loading；服务端数据后台拉取
+  const [loading, setLoading] = useState<boolean>(initialLocalState.items.length === 0);
+  const [serverLoading, setServerLoading] = useState<boolean>(initialLocalState.items.length > 0);
   const [error, setError] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -78,10 +243,7 @@ const ClinicListPage = () => {
     content: '',
   });
 
-  const UPLOADED_KEY = 'clinic_uploaded_records';
   const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
-
-  const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 
   const loadLocalOnly = (currentPage: number): { items: MergedRecord[]; total: number } => {
     const localRecords: LocalClinicRecord[] = getLocalRecords();
@@ -234,37 +396,68 @@ const ClinicListPage = () => {
     setError(null);
     setIsUnauthorized(false);
 
+    // HIS 增量同步（同步操作，会写入 localStorage）
+    let hisSynced = 0;
     try {
-      const synced = syncHisOutpatientToClinicRecords();
-      if (synced > 0) {
-        logger.info(`已从 HIS 增量同步 ${synced} 条病历到 LEKE 列表`);
+      hisSynced = syncHisOutpatientToClinicRecords();
+      if (hisSynced > 0) {
+        logger.info(`已从 HIS 增量同步 ${hisSynced} 条病历到 LEKE 列表`);
       }
     } catch (e) {
       logger.warn('HIS 病历同步失败', e);
     }
 
+    // 如果 HIS 同步了新数据，或者当前页靠本地数据就能填满，重新读本地数据并渲染
     const localResult = loadLocalOnly(page);
     const localCount = localResult.total;
     const localOnPage = localResult.items;
 
-    if (localCount >= page * PAGE_SIZE) {
+    if (hisSynced > 0 || localOnPage.length > 0) {
       setRecords(localOnPage);
       setTotal(localCount);
       setLoading(false);
-      return;
     }
 
-    if (localOnPage.length > 0) {
-      setRecords(localOnPage);
-      setTotal(localCount);
-      setLoading(false);
+    // 本地数据已够当前页 → 仍后台拉取服务端数据以更新 total，但不阻塞 UI
+    // 本地数据不够当前页 → 需要服务端数据补全
+    const needServerData = localCount < page * PAGE_SIZE;
+    if (!needServerData && page === 1) {
+      // 首页本地数据已够，后台静默拉取服务端数据用于 total 计数和后续翻页
+      setServerLoading(true);
+      try {
+        const result = await Promise.race([
+          listMyClinicRecords({ page: 1, pageSize: PAGE_SIZE }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('请求超时')), 10000),
+          ),
+        ]);
+        const serverTotal = result.total ?? 0;
+        setTotal(localCount + serverTotal);
+        if (result.items && result.items.length > 0) {
+          const serverIds = new Set(result.items.map((r) => r.id));
+          cleanupOrphanServerRecords(serverIds);
+        }
+      } catch (err: unknown) {
+        const axiosErr = err as {
+          response?: { status?: number; data?: { error?: { message?: string } } };
+          message?: string;
+        };
+        if (axiosErr.response?.status === 401) {
+          setIsUnauthorized(true);
+        } else {
+          // 后台静默拉取失败不打断用户，只记录日志
+          logger.warn('后台拉取云端病历失败', err);
+        }
+      } finally {
+        setServerLoading(false);
+      }
+      return;
     }
 
     setServerLoading(true);
 
     try {
       const serverPage = Math.max(1, page - Math.ceil(localCount / PAGE_SIZE) + 1);
-      const serverTake = localOnPage.length < PAGE_SIZE ? PAGE_SIZE - localOnPage.length : PAGE_SIZE;
       const result = await Promise.race([
         listMyClinicRecords({
           page: serverPage,
@@ -317,8 +510,26 @@ const ClinicListPage = () => {
     }
   };
 
+  // 防止 Strict Mode 下 mount 重复触发网络请求
+  const fetchAbortRef = useRef<number>(0);
+
   useEffect(() => {
-    loadRecords();
+    const seq = (fetchAbortRef.current += 1);
+    let cancelled = false;
+
+    // 翻页时：如果当前页已经有本地数据填充，不让 loading 再出现，直接后台拉
+    if (records.length > 0 && page > 1) {
+      setServerLoading(true);
+    }
+
+    loadRecords().finally(() => {
+      if (cancelled) return;
+      if (seq !== fetchAbortRef.current) return;
+    });
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
@@ -1154,19 +1365,38 @@ const ClinicListPage = () => {
         ) : null}
 
         {loading ? (
-          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 text-center">
-             <Loader2
-               className="w-8 h-8 animate-spin mx-auto mb-3"
-               style={{ color: '#3182ce' }}
-             />
-             <p
-               className="text-[#718096]"
-               style={{ fontFamily: '"SimSun", "宋体", serif' }}
-             >
-              加载中...
-            </p>
+          <div className="space-y-3" data-testid="skeleton-list">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm overflow-hidden"
+              >
+                <div className="flex">
+                  <div className="flex items-center justify-center px-3 border-r border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
+                    <Skeleton className="w-4 h-4 rounded" />
+                  </div>
+                  <div className="flex-1 p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-3 w-40" />
+                      </div>
+                      <Skeleton className="h-5 w-12" />
+                    </div>
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                    <div className="flex gap-4 pt-2 border-t border-[#e2e8f0] mt-1">
+                      <Skeleton className="h-3 w-16" />
+                      <Skeleton className="h-3 w-16" />
+                      <Skeleton className="h-3 w-16" />
+                      <Skeleton className="h-3 w-12 ml-auto" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-          ) : (
+        ) : (
             <>
           {/* 上传提示 */}
           <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">

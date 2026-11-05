@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
    Search,
    ChevronLeft,
@@ -94,6 +94,15 @@ import {
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { buildLekePrintHtml } from '@client/src/utils/clinic-print-html';
+import {
+  OutpatientRecordA4,
+  type OutpatientRecordA4Props,
+  type PrintDiagnosisItem,
+  type PrintPrescriptionItem,
+  type PrintAuxExamItem,
+  type PrintDoctor,
+  type NeuroExamItem,
+} from '@client/src/components/a4-outpatient/OutpatientRecordA4';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -303,6 +312,7 @@ const getDiagnosisDisplay = (record: ClinicRecord): string => {
 
 export default function ClinicRecordsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [records, setRecords] = useState<ClinicRecord[]>([]);
@@ -593,6 +603,12 @@ export default function ClinicRecordsPage() {
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [fetchRecords, isAuthenticated, authLoading]);
+
+  // 路由 key 变化时刷新列表：从 LEKE 编辑页返回列表时数据自动刷新
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    fetchRecords();
+  }, [location.key]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 加载列表病历的测评结果
   useEffect(() => {
@@ -1607,6 +1623,161 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  // 将 ClinicRecord 转换为 OutpatientRecordA4 所需的 content 结构
+  const buildA4ContentFromRecord = (record: ClinicRecord): OutpatientRecordA4Props['content'] => {
+    const exam = record.physicalExam;
+    // 神经精神检查子项
+    const neuroExam: NeuroExamItem[] = [];
+    if (exam.consciousness?.length) {
+      neuroExam.push({
+        label: '意识',
+        content: exam.consciousness.join('、') + (exam.consciousnessNotes ? `（${exam.consciousnessNotes}）` : ''),
+      });
+    }
+    if (exam.orientation?.length) {
+      neuroExam.push({
+        label: '定向力',
+        content: exam.orientation.join('、') + (exam.orientationNotes ? `（${exam.orientationNotes}）` : ''),
+      });
+    }
+    if (exam.perception?.length) {
+      neuroExam.push({
+        label: '感知觉',
+        content: exam.perception.join('、') + (exam.perceptionNotes ? `（${exam.perceptionNotes}）` : ''),
+      });
+    }
+    if (exam.thinking?.length) {
+      neuroExam.push({
+        label: '思维',
+        content: exam.thinking.join('、') + (exam.thinkingNotes ? `（${exam.thinkingNotes}）` : ''),
+      });
+    }
+    if (exam.emotion?.length) {
+      neuroExam.push({
+        label: '情感',
+        content: exam.emotion.join('、') + (exam.emotionNotes ? `（${exam.emotionNotes}）` : ''),
+      });
+    }
+    if (exam.cognition?.length) {
+      neuroExam.push({
+        label: '认知',
+        content: exam.cognition.join('、') + (exam.cognitionNotes ? `（${exam.cognitionNotes}）` : ''),
+      });
+    }
+    if (exam.behavior?.length) {
+      neuroExam.push({
+        label: '行为',
+        content: exam.behavior.join('、') + (exam.behaviorNotes ? `（${exam.behaviorNotes}）` : ''),
+      });
+    }
+
+    // 专科检查
+    const specialtyExam: { name: string; result: string }[] = [];
+    const customExams = exam.customSpecialtyExams || [];
+    for (const item of customExams) {
+      if (item.name) {
+        specialtyExam.push({ name: item.name, result: item.result || '' });
+      }
+    }
+
+    // 辅助检查（结构化 + 文本合并）
+    const auxExamItems: PrintAuxExamItem[] = [];
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
+      for (const scaleKey of record.auxiliaryExamScales) {
+        auxExamItems.push({
+          name: scaleKey,
+          result: '待测评',
+          isPending: true,
+        });
+      }
+    }
+    const auxExamText = normalizeAuxExamText(record.auxiliaryExam || '');
+
+    // 诊断
+    const diagnoses: PrintDiagnosisItem[] = (record.diagnoses || [])
+      .filter((d: ClinicDiagnosisItem) => d.diseaseKey || d.displayName)
+      .map((d: ClinicDiagnosisItem) => ({
+        name: getDiagnosisWithIcdDisplay(d),
+        icd10: d.icd10 || undefined,
+        isSuspected: d.isSuspected || false,
+      }));
+
+    // 治疗计划（结构化）
+    const structuredTreatment: {
+      treatmentPlan: string[];
+      surgery: string[];
+      psychologicalAssessment: string[];
+    } = {
+      treatmentPlan: [],
+      surgery: [],
+      psychologicalAssessment: [],
+    };
+    const treatmentItems = record.treatmentPlan || [];
+    for (const item of treatmentItems) {
+      if (!item.name) continue;
+      if (item.type === 'surgery') {
+        const line = item.details
+          ? `${item.name}（${item.details}）`
+          : item.name;
+        structuredTreatment.surgery.push(line);
+      } else if (item.type?.startsWith('scale') || item.key?.startsWith('scale:')) {
+        structuredTreatment.psychologicalAssessment.push(item.name);
+      } else {
+        const line = item.details
+          ? `${item.name}（${item.details}）`
+          : item.name;
+        structuredTreatment.treatmentPlan.push(line);
+      }
+    }
+    if (record.nonDrugTreatment) {
+      structuredTreatment.treatmentPlan.push(`非药物治疗：${record.nonDrugTreatment}`);
+    }
+    if (record.healthEducation) {
+      structuredTreatment.treatmentPlan.push(`健康教育：${record.healthEducation}`);
+    }
+
+    // 处方
+    const prescriptions: PrintPrescriptionItem[] = (record.prescriptions || [])
+      .filter((p: ClinicPrescriptionItem) => p.drugKey || p.drugName)
+      .map((p: ClinicPrescriptionItem) => ({
+        drugName: getDrugDisplayName(p.drugName || p.drugKey),
+        spec: p.specLabel || '',
+        dosageForm: p.form || '',
+        quantity: p.dosage ? `${p.dosage}${p.frequency?.match(/日|天/) ? '' : ''}` : '',
+        usage: p.usage || '',
+        frequency: p.frequency || '',
+        days: p.durationDays || undefined,
+      }));
+
+    return {
+      chiefComplaint: record.chiefComplaint || undefined,
+      presentIllness: record.presentIllness || undefined,
+      pastHistory: record.pastHistory || undefined,
+      personalHistory: record.personalHistory || undefined,
+      familyHistory: record.familyHistory || undefined,
+      physicalExam: exam.general || undefined,
+      neuroExam: neuroExam.length > 0 ? neuroExam : undefined,
+      specialtyExam: specialtyExam.length > 0 ? specialtyExam : undefined,
+      auxiliaryExam: auxExamItems.length > 0 ? auxExamItems : undefined,
+      auxiliaryExamText: auxExamText || undefined,
+      diagnoses: diagnoses.length > 0 ? diagnoses : undefined,
+      prescriptions: prescriptions.length > 0 ? prescriptions : undefined,
+      structuredTreatment,
+    };
+  };
+
+  // 构建签名医生列表
+  const buildSignDoctors = (doctorNameStr: string): PrintDoctor[] => {
+    const names = (doctorNameStr || '')
+      .split(/[,，、]/)
+      .filter((n: string) => n && n !== '未设置');
+    if (names.length === 0) return [{ name: '' }];
+    return names.map((name: string): PrintDoctor => ({
+      name,
+      signatureUrl: getDoctorSignature(name) || undefined,
+    }));
+  };
+
   const renderField = (label: string, value: string) => (
     <div className="space-y-1">
       <Label className="text-xs text-slate-500">{label}</Label>
@@ -2196,11 +2367,11 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[900px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[880px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
                <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
-                 {editing ? '编辑病历' : '病历详情'}
+                 {editing ? '编辑病历' : 'LEKE 门诊病历 - 查看'}
                </DialogTitle>
                {!editing && detailRecord && (
                  <Button variant="outline" size="sm" onClick={handleEdit}>
@@ -2228,20 +2399,11 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
-                width: '210mm',
-                maxWidth: '100%',
-                minHeight: '297mm',
-                padding: '15mm 18mm',
+              <div className={editing ? 'space-y-5 pb-4' : ''} style={!editing ? {
+                width: '100%',
+                padding: '0',
                 margin: '0 auto',
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                boxSizing: 'border-box',
-                fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
-                color: '#000',
-                fontSize: 12.5,
-                lineHeight: 1.6,
+                background: 'transparent',
               } : undefined}>
                 {editing ? (
                   <>
@@ -3587,17 +3749,31 @@ export default function ClinicRecordsPage() {
                      )}
                     </div>
                   </>
-                ) : (
-                  <div style={{ width: '100%', minHeight: '1123px', background: '#fff' }}>
-                    <iframe
-                      title="LEKE门诊病历预览"
-                      srcDoc={buildLekePrintHtml(detailRecord, { showPrintScript: false })}
-                      style={{
-                        width: '100%',
-                        minHeight: '1123px',
-                        border: 'none',
-                        display: 'block',
+                 ) : (
+                  <div style={{ width: '100%', background: 'transparent', padding: '8px 0' }}>
+                    <OutpatientRecordA4
+                      hospital={{
+                        name: '奶龙国第一人民医院',
+                        enName: "NAILONG FIRST PEOPLE'S HOSPITAL",
+                        emblem: nailongEmblem,
+                        stamp: recordStamped ? hospitalStampImg : undefined,
                       }}
+                      patient={{
+                        name: detailRecord.patientName,
+                        gender: detailRecord.gender,
+                        age: detailRecord.age ? `${detailRecord.age}岁` : '',
+                        department: getDepartmentDisplayName(detailRecord.department),
+                        recordNo: detailRecord.recordNo,
+                        visitDate: formatDate(detailRecord.visitDate),
+                        phone: detailRecord.phone,
+                      }}
+                      content={buildA4ContentFromRecord(detailRecord)}
+                      signature={{
+                        doctors: buildSignDoctors(detailRecord.doctorName),
+                        stamped: recordStamped,
+                        date: formatDate(detailRecord.visitDate),
+                      }}
+                      mode="screen"
                     />
                   </div>
                 )}
