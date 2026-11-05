@@ -465,7 +465,7 @@ export default function SurgeryRequestPage() {
     setSelectedSurgeryId('');
   };
 
-  // 科室选择联动：清空病区和床号，不自动选中病区
+  // 科室选择联动：清空病区、床号和医生，不自动选中病区
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
@@ -473,6 +473,12 @@ export default function SurgeryRequestPage() {
       department: dept.name,
       ward: '',
       bedNo: '',
+      surgeonName: '',
+      surgeonTitle: '',
+      assistantName: '',
+      assistantTitle: '',
+      anesthesiologistName: '',
+      anesthesiologistTitle: '',
     }));
     setSelectedBedId('');
   };

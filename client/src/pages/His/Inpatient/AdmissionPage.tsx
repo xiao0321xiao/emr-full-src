@@ -2318,7 +2318,11 @@ export default function AdmissionPage() {
                 {/* 使用可搜索科室下拉组件替代原生 select */}
                 <SearchableDeptSelect
                   value={selectedDeptId}
-                  onChange={(deptId) => setSelectedDeptId(deptId)}
+                  onChange={(deptId) => {
+                    setSelectedDeptId(deptId);
+                    // 科室切换时清空已选医生和床位
+                    setSelectedDoctor(null);
+                  }}
                   placeholder="请选择科室"
                   source={departments}
                   allowCreate
@@ -2401,7 +2405,7 @@ export default function AdmissionPage() {
                   <DoctorSelect
                     value={selectedDoctor?.id || ''}
                     onChange={setSelectedDoctor}
-                    deptFilter={selectedDeptId || undefined}
+                    deptFilter={departments.find((d) => d.id === selectedDeptId)?.name || undefined}
                     placeholder={selectedDeptId ? '搜索并选择主治医生' : '请先选择科室'}
                     disabled={!selectedDeptId}
                     allowCreate

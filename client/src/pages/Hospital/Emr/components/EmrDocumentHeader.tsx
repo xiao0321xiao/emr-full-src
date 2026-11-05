@@ -88,68 +88,57 @@ export function EmrDocumentHeader({
       />
       <div
         style={{
-          lineHeight: '1.8',
-          fontSize: '13px',
+          width: '100%',
+          fontSize: '12pt',
           fontFamily: 'SimSun, 宋体, serif',
           color: '#000',
           marginTop: '2px',
         }}
       >
-        {/* 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 —— 两端对齐 */}
-        <div
+        <table
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '2px',
+            width: '100%',
+            borderCollapse: 'collapse',
+            tableLayout: 'fixed',
+            lineHeight: 1.8,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            姓名：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.name || dash}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            性别：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.gender || dash}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? `${patient.age}岁` : dash}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
-            科别：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dept}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
-            病区：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wardDisplay}</span>
-          </div>
-        </div>
-        {/* 第二行：床号 / 住院号 / 入院日期 —— 两端对齐 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{bedNo}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
-            {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
-          </div>
-          {extraRightInfo && (
-            <>
-              <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>{extraRightInfo}</div>
-            </>
-          )}
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
-            {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
-          </div>
-        </div>
+          <tbody>
+            <tr>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                姓名：<span style={{ display: 'inline-block', minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4' }}>{patient?.name || dash}</span>
+              </td>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                性别：<span style={{ display: 'inline-block', minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4' }}>{patient?.gender || dash}</span>
+              </td>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                年龄：<span style={{ display: 'inline-block', minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4' }}>{patient?.age ? `${patient.age}岁` : dash}</span>
+              </td>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                科别：<span style={{ display: 'inline-block', minWidth: '5em', width: '100%', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dept}</span>
+              </td>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                病区：<span style={{ display: 'inline-block', minWidth: '5em', width: '100%', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wardDisplay}</span>
+              </td>
+            </tr>
+            <tr>
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                床号：<span style={{ display: 'inline-block', minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4' }}>{bedNo}</span>
+              </td>
+              <td colSpan={2} style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                {patientNoLabel}：<span style={{ display: 'inline-block', minWidth: '8em', width: '60%', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{patientNo}</span>
+              </td>
+              {extraRightInfo ? (
+                <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>{extraRightInfo}</td>
+              ) : (
+                <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}></td>
+              )}
+              <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '2px 4px', border: 'none' }}>
+                {admissionDateLabel}：<span style={{ display: 'inline-block', minWidth: '10em', width: '70%', borderBottom: '1px solid #000', padding: '0 2px', lineHeight: '1.4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{admitDate}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -168,7 +157,7 @@ export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps
         width: '210mm',
         maxWidth: '100%',
         minHeight: '297mm',
-        padding: '20mm 18mm',
+        padding: '20mm 25mm',
         boxSizing: 'border-box',
       }}
     >

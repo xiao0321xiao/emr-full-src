@@ -16,9 +16,9 @@ export function printDocument(bodyHtml: string, title = '打印'): void {
 <meta charset="utf-8">
 <title>${title}</title>
 <style>
-@page { size: A4 portrait; margin: 0; }
-html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
-body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; }
+@page { size: A4 portrait; margin: 20mm 25mm; }
+html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; }
+body { font-family: "SimSun", "宋体", serif; font-size: 12pt; line-height: 1.5; color: #000; background: #fff; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
 </style>
@@ -104,10 +104,10 @@ export function getPrintHeaderCss(): string {
     width: 100%;
     text-align: justify;
     text-align-last: justify;
-    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-family: "SimSun", "宋体", serif;
     font-size: 22px;
     font-weight: bold;
-    color: #1a365d;
+    color: #000;
     line-height: 1.3;
     letter-spacing: 2px;
   }
@@ -145,9 +145,13 @@ export function getPrintHeaderCss(): string {
 
 export function getPrintA4Css(): string {
   return `
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  @page { size: A4 portrait; margin: 20mm 25mm; }
+  body { font-family: "SimSun", "宋体", serif; font-size: 12pt; line-height: 1.5; color: #000; margin: 0; padding: 0; }
   body, * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #000; padding: 4px 8px; text-align: center; vertical-align: middle; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
   img { max-width: 100%; }
   `;
 }

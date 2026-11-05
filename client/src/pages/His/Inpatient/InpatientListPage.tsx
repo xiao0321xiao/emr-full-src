@@ -1084,7 +1084,12 @@ export default function InpatientListPage() {
                 <Label htmlFor="new-patient-dept">科室 <span className="text-red-500">*</span></Label>
                 <DepartmentSelect
                   value={newDeptId}
-                  onChange={(dept) => setNewDeptId(dept.id)}
+                  onChange={(dept) => {
+                    setNewDeptId(dept.id);
+                    // 科室切换时清空已选医生和床位
+                    setNewDoctor(null);
+                    setNewBedId('');
+                  }}
                   departments={departments}
                   placeholder="请选择科室"
                   allowCreate
@@ -1117,7 +1122,7 @@ export default function InpatientListPage() {
                 <DoctorSelect
                   value={newDoctor?.id || ''}
                   onChange={(doc) => setNewDoctor(doc)}
-                  deptFilter={newDeptId || undefined}
+                  deptFilter={departments.find((d) => d.id === newDeptId)?.name || undefined}
                   placeholder={newDeptId ? '搜索并选择主治医生' : '请先选择科室'}
                   disabled={!newDeptId}
                   allowCreate

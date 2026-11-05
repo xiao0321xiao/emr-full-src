@@ -609,8 +609,10 @@ export interface ClinicRecord {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  auxiliaryExamScales?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
+  preliminaryDiagnoses?: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
   nonDrugTreatment: string;
@@ -648,8 +650,10 @@ export interface CreateClinicRecordRequest {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  auxiliaryExamScales?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
+  preliminaryDiagnoses?: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
   nonDrugTreatment: string;

@@ -25,6 +25,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -611,9 +612,12 @@ export default function DocFormPage() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [stamped, setStamped] = useState(false);
   const [viewStamped, setViewStamped] = useState(false);
+  const [printLoading, setPrintLoading] = useState(false);
+  const [exportImageLoading, setExportImageLoading] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef<boolean>(true);
   const exportAbortRef = useRef<{ cancelled: boolean } | null>(null);
+  const printCooldownRef = useRef<boolean>(false);
 
   // 组件挂载/卸载标记，防止异步操作中对已卸载组件 setState
   useEffect(() => {
@@ -1170,11 +1174,16 @@ export default function DocFormPage() {
       toast.info('请先选择患者');
       return;
     }
+    if (printCooldownRef.current) return;
     if (!printRef.current || !record) return;
+    printCooldownRef.current = true;
+    setPrintLoading(true);
     const title = template.name;
     const win = window.open('', '_blank');
     if (!win) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      setPrintLoading(false);
+      printCooldownRef.current = false;
       return;
     }
     win.document.open();
@@ -1226,6 +1235,13 @@ export default function DocFormPage() {
       </body></html>
     `);
     win.document.close();
+    // 2 秒内重复点击忽略，防止打印窗口被触发多次
+    setTimeout(() => {
+      printCooldownRef.current = false;
+      if (isMountedRef.current) {
+        setPrintLoading(false);
+      }
+    }, 2000);
   };
 
   const handleExportImage = () => {
@@ -1234,6 +1250,8 @@ export default function DocFormPage() {
       toast.info('请先选择患者');
       return;
     }
+    if (exportImageLoading) return;
+    setExportImageLoading(true);
     const exportContainer = document.createElement('div');
     exportContainer.style.cssText = `
       position: fixed;
@@ -1282,6 +1300,7 @@ export default function DocFormPage() {
           if (exportContainer.parentNode) {
             document.body.removeChild(exportContainer);
           }
+          if (isMountedRef.current) setExportImageLoading(false);
           return;
         }
         const patientName = record.patientName || String(record.formData?.patientName || '');
@@ -1300,6 +1319,9 @@ export default function DocFormPage() {
             if (exportAbortRef.current === abortToken) {
               exportAbortRef.current = null;
             }
+            if (isMountedRef.current) {
+              setExportImageLoading(false);
+            }
           });
       })
       .catch(() => {
@@ -1308,6 +1330,9 @@ export default function DocFormPage() {
         }
         if (exportAbortRef.current === abortToken) {
           exportAbortRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setExportImageLoading(false);
         }
       });
   };
@@ -1484,13 +1509,13 @@ export default function DocFormPage() {
             <FileText size={14} />
             页码{pageNumberEnabled ? '开' : '关'}
           </Button>
-          <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
+          <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1" disabled={printLoading}>
             <Printer size={14} />
-            打印
+            {printLoading ? '处理中...' : '打印'}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1">
+          <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1" disabled={exportImageLoading}>
             <ImageIcon size={14} />
-            导出图片
+            {exportImageLoading ? '处理中...' : '导出图片'}
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportTemplate} className="gap-1">
             <FileText size={14} />
@@ -1814,13 +1839,13 @@ export default function DocFormPage() {
             状态：<span className={getStatusBadgeClass(record.status)}>{getStatusLabel(record.status)}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs">
+            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs" disabled={printLoading}>
               <Printer size={12} />
-              打印
+              {printLoading ? '处理中...' : '打印'}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1 h-7 text-xs">
+            <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1 h-7 text-xs" disabled={exportImageLoading}>
               <ImageIcon size={12} />
-              导出图片
+              {exportImageLoading ? '处理中...' : '导出图片'}
             </Button>
             <Button size="sm" onClick={() => handleSave('draft')} className="gap-1 h-7 text-xs">
               <Save size={12} />
@@ -1849,18 +1874,19 @@ export default function DocFormPage() {
       {/* A4 查看弹窗 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
         <DialogContent
-          className="p-0 overflow-hidden bg-slate-100"
+          className="p-0 flex flex-col bg-slate-100"
           style={{
-            maxHeight: 'calc(100vh - 80px)',
-            maxWidth: 'none',
-            width: 'auto',
+            maxHeight: '92vh',
+            maxWidth: '900px',
+            width: '90vw',
+            height: 'auto',
             border: 'none',
           }}
           showCloseButton={false}
         >
           <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
-          {/* 工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
+          {/* 顶部工具栏 */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 flex-shrink-0">
             <span className="text-sm font-medium text-slate-700">{template.name}</span>
             <div className="flex items-center gap-2">
               {isStampEnabled && (
@@ -1891,34 +1917,17 @@ export default function DocFormPage() {
                 <Pencil size={12} />
                 重新编辑
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePrint}
-                className="gap-1 h-7 text-xs"
-              >
-                <Printer size={12} />
-                打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                aria-label="关闭预览"
-              >
-                关闭
-              </Button>
             </div>
           </div>
-            <div
-              className="flex justify-center overflow-x-hidden overflow-y-auto"
-              style={{
-                height: 'calc(100vh - 130px)',
-                padding: '24px',
-                background: '#f0f2f5',
-              }}
-            >
+          {/* 内容区：可滚动 */}
+          <div
+            className="flex-1 flex justify-center overflow-x-hidden overflow-y-auto"
+            style={{
+              minHeight: 0,
+              padding: '24px',
+              background: '#f0f2f5',
+            }}
+          >
               {record && useRichMode && richHtml ? (
                 <div style={{ width: '210mm', flexShrink: 0 }}>
                   <RichTextEditor
@@ -1950,7 +1959,38 @@ export default function DocFormPage() {
                   }}
                 />
               )}
-            </div>
+          </div>
+          {/* 底部操作栏：固定底部，不随内容滚动 */}
+          <DialogFooter className="flex items-center justify-end gap-2 px-4 py-3 bg-white border-t border-slate-200 flex-shrink-0 m-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePrint}
+              className="gap-1 h-8 text-xs"
+              disabled={printLoading}
+            >
+              <Printer size={14} />
+              {printLoading ? '处理中...' : '打印'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportImage}
+              className="gap-1 h-8 text-xs"
+              disabled={exportImageLoading}
+            >
+              <ImageIcon size={14} />
+              {exportImageLoading ? '处理中...' : '导出图片'}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-8 text-xs"
+              style={{ backgroundColor: '#2b6cb0' }}
+            >
+              关闭
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

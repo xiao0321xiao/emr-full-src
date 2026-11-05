@@ -304,15 +304,18 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动：清空病区和床位，逐级选择
+  // 科室选择联动：清空病区、床位和申请医生，逐级选择
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
       ward: '',
+      requestingDoctor: '',
+      requestingDoctorTitle: '',
     }));
     setSelectedBedId('');
+    setRequestingDoctorId('');
   };
 
   // 床位选择

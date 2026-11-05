@@ -154,6 +154,8 @@ function SelectContent({
         )}
         position={position}
         align={align}
+        sideOffset={4}
+        collisionPadding={8}
         onCloseAutoFocus={handleCloseAutoFocus}
         {...props}
       >
