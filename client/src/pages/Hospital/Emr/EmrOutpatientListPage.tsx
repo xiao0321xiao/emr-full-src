@@ -23,7 +23,7 @@ import {
   DialogFooter,
   DialogClose,
 } from '@client/src/components/ui/dialog';
-import { X, Printer } from 'lucide-react';
+import { X, Printer, Download } from 'lucide-react';
 import {
   Select,
   SelectTrigger,
@@ -52,7 +52,7 @@ import {
   getClinicRecord,
 } from '@client/src/api/clinic';
 import { getRecordById } from '@client/src/data/clinic';
-import { buildPrintHtml } from '@client/src/utils/clinic-print';
+import { buildPrintHtml, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -240,6 +240,32 @@ export default function EmrOutpatientListPage() {
     const iframe = document.getElementById('emr-view-iframe') as HTMLIFrameElement | null;
     if (iframe?.contentWindow) {
       iframe.contentWindow.print();
+    }
+  };
+
+  const handleExportDialog = async () => {
+    if (!currentViewRecord) return;
+    try {
+      // 优先后端接口，失败用本地数据
+      let record: ClinicRecord | null = null;
+      try {
+        record = await getClinicRecord(currentViewRecord.id);
+      } catch {
+        record = null;
+      }
+      if (!record) {
+        const local = getRecordById(currentViewRecord.id);
+        if (local) record = local as ClinicRecord;
+      }
+      if (record) {
+        await exportClinicRecordImage(record);
+        toast.success('图片已导出');
+      } else {
+        toast.error('暂无病历数据，无法导出');
+      }
+    } catch (err) {
+      logger.error('导出病历图片失败', err);
+      toast.error('导出失败，请稍后重试');
     }
   };
 
@@ -476,6 +502,9 @@ export default function EmrOutpatientListPage() {
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={handlePrintDialog} disabled={viewLoading}>
               <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={handleExportDialog} disabled={viewLoading}>
+              <Download className="w-4 h-4 mr-1" /> 导出图片
             </Button>
             <Button variant="outline" onClick={() => setViewOpen(false)}>
               <X className="w-4 h-4 mr-1" /> 关闭

@@ -843,7 +843,6 @@ ${PRINT_HEADER_CSS}
       font-size: 10pt;
       line-height: 1.6;
       padding: 3px 2px;
-      border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
       box-sizing: border-box;
       width: 100%;
@@ -852,6 +851,9 @@ ${PRINT_HEADER_CSS}
     }
     .patient-row.second {
       border-top: none;
+    }
+    .patient-row.first {
+      margin-top: 6px;
     }
     .patient-row span {
       line-height: 1.8;
@@ -1170,7 +1172,7 @@ ${PRINT_HEADER_CSS}
  <body style="visibility: visible !important; display: block !important;">
    ${buildPrintHeaderHtml({
     emblemUrl: nailongEmblem as unknown as string,
-    title: '门（急）诊病历',
+    title: '门诊病历',
     cnFontSize: 26,
     enFontSize: 13,
     titleFontSize: 24,
@@ -1178,7 +1180,7 @@ ${PRINT_HEADER_CSS}
     titleLetterSpacing: '0.3em',
     hospitalBlockWidth: 340,
     titleMarginBottom: 6,
-    showDivider: false,
+    showDivider: true,
   })}
 
   <div class="patient-row">
