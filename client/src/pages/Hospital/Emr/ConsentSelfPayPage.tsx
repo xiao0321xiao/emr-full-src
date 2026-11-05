@@ -12,9 +12,12 @@ import {
   Trash2,
   Image as ImageIcon,
   FileText,
+  Eye,
+  Edit3,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -104,6 +107,8 @@ export default function ConsentSelfPayPage() {
     }
     return initialState;
   });
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -413,20 +418,14 @@ export default function ConsentSelfPayPage() {
           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
-          <Button variant="outline" onClick={handlePrint}>
-             <Printer className="w-4 h-4 mr-1" />打印
-           </Button>
-           <Button variant="outline" onClick={handleExportImage}>
-             <ImageIcon className="w-4 h-4 mr-1" />导出图片
-           </Button>
-           <Button variant="outline" onClick={handleExportTemplate}>
-             <FileText className="w-4 h-4 mr-1" />导出模板
-           </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />保存
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" />提交
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit3 className="w-4 h-4 mr-1" /> 编辑
+          </Button>
+          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
+            <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
         </div>
       </div>
@@ -442,7 +441,26 @@ export default function ConsentSelfPayPage() {
         </div>
       </div>
 
-       <div className="max-w-4xl mx-auto" data-print-content>
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="自费项目知情同意书"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setViewOpen(true)}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      >
+        <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center gap-3">
              <Image
@@ -711,7 +729,51 @@ export default function ConsentSelfPayPage() {
              </div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </A4DocumentDialog>
+
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title="自费项目知情同意书"
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify(form)}
+          srcDoc={buildPrintHtml()}
+          title="自费项目知情同意书预览"
+          style={{
+            width: '100%',
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
 
       <style>{`
         @media print {

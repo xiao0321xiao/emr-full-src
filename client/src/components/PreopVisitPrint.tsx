@@ -204,36 +204,36 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           }}
           className="no-break-inside"
         >
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            姓名：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.patient || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">姓名：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center' }}>{data.patient || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            性别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.gender || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">性别：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.gender || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            年龄：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.age || DASH}岁</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.age || DASH}岁</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            科别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 50, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.dept || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">科别：</span><span className="print-value" style={{ minWidth: 50, textAlign: 'center' }}>{data.dept || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            病区：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">病区：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center' }}>{DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            床号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.bedNo || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">床号：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.bedNo || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            住院号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 60, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.patientNo || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">住院号：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center' }}>{data.patientNo || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline', color: '#000' }}>
-            入院日期：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 80, display: 'inline-block', textAlign: 'center', wordBreak: 'break-all' }}>{data.date || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">入院日期：</span><span className="print-value" style={{ minWidth: 80, textAlign: 'center' }}>{data.date || DASH}</span>
           </span>
         </div>
 
@@ -468,7 +468,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           <div style={{ minWidth: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
             {/* 签名行 */}
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-              <span style={{ color: '#000', fontWeight: 500, flexShrink: 0, whiteSpace: 'nowrap' }}>访视医师签名：</span>
+              <span className="print-label" style={{ color: '#000', fontWeight: 500, textAlign: 'left' }}>访视医师签名：</span>
               <div style={{
                 flex: 1,
                 minHeight: 36,
@@ -504,11 +504,11 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               </div>
             </div>
             {/* 日期行：左对齐签名标签 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-              <span style={{ color: '#000', fontWeight: 500, flexShrink: 0, whiteSpace: 'nowrap', visibility: 'hidden' }}>访视医师签名：</span>
+            <div className="print-label-row" style={{ alignItems: 'flex-end', marginTop: 6 }}>
+              <span className="print-label" style={{ color: '#000', fontWeight: 500, visibility: 'hidden' }}>访视医师签名：</span>
               <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-                <span style={{ color: '#000', fontWeight: 400, flexShrink: 0, whiteSpace: 'nowrap' }}>日　　期：</span>
-                <span style={{ flex: 1, borderBottom: '1px solid #000', paddingLeft: 4 }}>
+                <span className="print-label" style={{ color: '#000', fontWeight: 400 }}>日　　期：</span>
+                <span className="print-value" style={{ paddingLeft: 4, borderBottomColor: '#000' }}>
                   {formatDate(data.date)}
                 </span>
               </div>

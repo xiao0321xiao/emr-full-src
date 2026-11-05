@@ -348,7 +348,6 @@ export default function ConsultationPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
-  const [a4ViewOpen, setA4ViewOpen] = useState(false);
 
   const [form, setForm] = useState({
     patientName: '',
@@ -1106,12 +1105,27 @@ export default function ConsultationPage() {
       </Card>
 
       {/* 新建申请 */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-            <DialogTitle>新建会诊申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
+      <A4DocumentDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="新建会诊申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => createMutation.mutate()}
+              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+            >
+              {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
               <PatientSelect
@@ -1282,28 +1296,30 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+      </A4DocumentDialog>
+
+      {/* 编辑申请对话框 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
+        title="编辑会诊申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
             >
-              {createMutation.isPending ? '创建中...' : '创建申请'}
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 编辑申请对话框 */}
-      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
-        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-            <DialogTitle>编辑会诊申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
               <Input
@@ -1413,171 +1429,12 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
-              取消
-            </Button>
-            <Button
-              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
-            >
-              {editMutation.isPending ? '保存中...' : '保存修改'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </A4DocumentDialog>
 
-      {/* 详情 */}
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-3xl max-h-[calc(100vh-100px)] flex flex-col overflow-hidden p-0">
-          <DialogHeader className="px-6 pt-6 pb-3 border-b border-slate-200 flex-shrink-0">
-            <DialogTitle className="flex items-center justify-between text-base font-medium">
-              <span className="flex items-center gap-2">
-                会诊申请详情
-                {selectedRecord && (
-                  <Badge
-                    variant="secondary"
-                    className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
-                  >
-                    {STATUS_LABELS[selectedRecord.status]}
-                  </Badge>
-                )}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => setA4ViewOpen(true)}
-              >
-                <Eye className="w-3.5 h-3.5 mr-1" /> A4 查看
-              </Button>
-            </DialogTitle>
-          </DialogHeader>
-
-          {selectedRecord && (
-            <div className="px-6 space-y-4 text-sm overflow-y-auto flex-1 min-h-0 py-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请单号</div>
-                  <div className="font-mono text-slate-800">{selectedRecord.requestNo}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请时间</div>
-                  <div className="text-slate-800">
-                    {new Date(selectedRecord.createdAt).toLocaleString('zh-CN')}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">会诊类型</div>
-                  <div className="text-slate-800">
-                    {CONSULTATION_TYPES.find((t) => t.value === selectedRecord.consultationType)?.label}
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">患者信息</div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">姓名</div>
-                    <div className="text-slate-800">{selectedRecord.patientName}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">性别</div>
-                    <div className="text-slate-800">
-                      {selectedRecord.patientGender === 'male' ? '男' : '女'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">年龄</div>
-                    <div className="text-slate-800">{selectedRecord.patientAge || '-'}</div>
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">会诊信息</div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">申请科室</div>
-                    <div className="text-slate-800">{selectedRecord.fromDepartment || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">被邀科室</div>
-                    <div className="text-slate-800">{selectedRecord.toDepartment || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">申请医生</div>
-                    <div className="text-slate-800">{selectedRecord.requestingDoctor || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">会诊时间</div>
-                    <div className="text-slate-800">
-                      {selectedRecord.consultationDate || '-'} {selectedRecord.consultationTime || ''}
-                    </div>
-                  </div>
-                  <div className="col-span-2">
-                    <div className="text-slate-500 text-xs mb-1">会诊地点</div>
-                    <div className="text-slate-800">{selectedRecord.consultationPlace || '-'}</div>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-xs mb-1">诊断</div>
-                <div className="text-slate-800">{selectedRecord.diagnosis || '-'}</div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-xs mb-1">会诊理由</div>
-                <div className="text-slate-800 whitespace-pre-wrap">
-                  {selectedRecord.consultationReason || '-'}
-                </div>
-              </div>
-              {selectedRecord.conditionSummary && (
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">病情摘要</div>
-                  <div className="text-slate-800 whitespace-pre-wrap">
-                    {selectedRecord.conditionSummary}
-                  </div>
-                </div>
-              )}
-              {selectedRecord.replyContent && (
-                <div className="border-t border-slate-200 pt-3">
-                  <div className="text-slate-500 text-xs mb-1">
-                    会诊回复（{selectedRecord.consultantDoctor || '会诊医师'}，
-                    {selectedRecord.repliedAt ? new Date(selectedRecord.repliedAt).toLocaleString('zh-CN') : ''}）
-                  </div>
-                  <div className="text-slate-800 whitespace-pre-wrap mt-1 p-3 bg-emerald-50 rounded-lg">
-                    {selectedRecord.replyContent}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <DialogFooter className="flex items-center gap-2 sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => setDetailOpen(false)}>
-              关闭
-            </Button>
-            {selectedRecord && (
-              <>
-                <Button variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-                </Button>
-                <Button variant="outline" onClick={handleExportTemplate}>
-                  <FileText className="w-4 h-4 mr-1" /> 导出模板
-                </Button>
-                <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
-                  <Printer className="w-4 h-4 mr-1" /> 打印
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* A4 查看弹窗 */}
+      {/* 详情 - A4 样式 */}
       <A4DocumentDialog
-        open={a4ViewOpen}
-        onOpenChange={setA4ViewOpen}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
         title="会诊申请详情"
         titleBadge={
           selectedRecord && (
@@ -1596,7 +1453,7 @@ export default function ConsultationPage() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setA4ViewOpen(false);
+                  setDetailOpen(false);
                   setTimeout(() => selectedRecord && openEdit(selectedRecord), 50);
                 }}
               >
@@ -1605,6 +1462,9 @@ export default function ConsultationPage() {
             )}
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={handleExportTemplate}>
+              <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
             <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
               <Printer className="w-4 h-4 mr-1" /> 打印

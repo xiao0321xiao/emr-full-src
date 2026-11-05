@@ -190,35 +190,61 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
   const medications = data.medications?.length ? data.medications : [];
 
+  const signatureDate = (() => {
+    const dateStr = data.outTime || data.inTime;
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr.split(' ')[0] || dateStr;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const SignLine: React.FC<{
     label: string;
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left', paddingRight: 0, marginBottom: 4 }}>
         {label}：
       </span>
-      {sigSrc ? (
-        <Image
-          src={sigSrc}
-          alt={`${name || ''}签名`}
-          style={{
-            maxHeight: '36px',
-            height: '36px',
-            width: 'auto',
-            objectFit: 'contain',
-            backgroundColor: 'transparent',
-            display: 'block',
+      <div style={{
+        flex: 1,
+        borderBottom: '1px solid #000',
+        minHeight: 40,
+        display: 'flex',
+        alignItems: 'flex-end',
+        gap: 6,
+        paddingBottom: 2,
+      }}>
+        {name && (
+          <span style={{
+            fontFamily: FONT,
+            fontSize: FONT_SIZE,
+            color: '#000',
+            lineHeight: 1.3,
             flexShrink: 0,
-            marginLeft: '20px',
-          }}
-        />
-      ) : name ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', marginLeft: '20px' }}>
-          {name}
-        </span>
-      ) : null}
+            whiteSpace: 'nowrap',
+          }}>
+            {name}
+          </span>
+        )}
+        {sigSrc && (
+          <Image
+            src={sigSrc}
+            alt={`${name || ''}签名`}
+            style={{
+              height: '36px',
+              width: 'auto',
+              maxWidth: 140,
+              objectFit: 'contain',
+              flexShrink: 0,
+              opacity: 0.9,
+              display: 'block',
+              backgroundColor: 'transparent',
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 
@@ -559,7 +585,6 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
           style={{
             marginTop: 28,
             display: 'flex',
-            justifyContent: 'space-between',
             gap: 24,
           }}
           className="no-break-inside"
@@ -574,6 +599,29 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
             name={data.nurseName}
             sigSrc={nurseSigSrc}
           />
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              日　　期：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              paddingBottom: 2,
+            }}>
+              <span style={{
+                fontFamily: FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+              }}>
+                {signatureDate || ''}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* 出室时间 */}
@@ -585,14 +633,15 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
           }}
           className="no-break-inside"
         >
-          <div style={{ display: 'flex', alignItems: 'flex-end', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
-            <span>出室时间：</span>
+          <div className="print-label-row" style={{ alignItems: 'flex-end', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+            <span className="print-label" style={{ color: '#000', textAlign: 'left' }}>出室时间：</span>
             <span
+              className="print-value"
               style={{
-                borderBottom: '1px solid #000',
                 minWidth: 180,
                 textAlign: 'center',
                 paddingBottom: 2,
+                borderBottomColor: '#000',
               }}
             >
               {get(data.outTime)}

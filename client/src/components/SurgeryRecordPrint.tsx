@@ -102,41 +102,39 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         gap: 4,
         color: '#000',
       }}>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          记录编号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 70, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.id}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">记录编号：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{data.id}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          状态：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{statusText}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">状态：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center', fontSize: 12 }}>{statusText}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          患者：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 50, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.patient || '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">患者：</span><span className="print-value" style={{ minWidth: 50, textAlign: 'center', fontSize: 12 }}>{data.patient || '—'}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          科室：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 70, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">科室：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          麻醉：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 60, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.anesthesiaType || '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">麻醉：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center', fontSize: 12 }}>{data.anesthesiaType || '—'}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          主刀：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 45, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.surgeon || '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">主刀：</span><span className="print-value" style={{ minWidth: 45, textAlign: 'center', fontSize: 12 }}>{data.surgeon || '—'}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          日期：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 75, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.date || '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">日期：</span><span className="print-value" style={{ minWidth: 75, textAlign: 'center', fontSize: 12 }}>{data.date || '—'}</span>
         </span>
-        <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-          时长：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center', fontSize: 12 }}>{data.duration || '—'}</span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">时长：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center', fontSize: 12 }}>{data.duration || '—'}</span>
         </span>
       </div>
       {/* 手术名称单独一行 */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'baseline',
+      <div className="print-label-row" style={{
         fontSize: 12.5,
         marginBottom: 6,
         color: '#000',
       }}>
-        <span style={{ flexShrink: 0 }}>手术名称：</span>
-        <span style={{ borderBottom: '1px solid #94a3b8', flex: 1, textAlign: 'left', wordBreak: 'break-all', lineHeight: 1.6, fontSize: 12 }}>
+        <span className="print-label">手术名称：</span>
+        <span className="print-value" style={{ textAlign: 'left', wordBreak: 'break-all', fontSize: 12 }}>
           {data.surgeries && data.surgeries.length > 0 ? (
             data.surgeries.map((s: string, i: number) => (
               <span key={i} style={{ display: 'inline' }}>
@@ -155,9 +153,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           margin: '12px 0 6px',
           color: '#000',
         }}>术前诊断</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',
@@ -174,9 +170,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           margin: '12px 0 6px',
           color: '#000',
         }}>术后诊断</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',
@@ -193,9 +187,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           margin: '12px 0 6px',
           color: '#000',
         }}>手术过程</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',

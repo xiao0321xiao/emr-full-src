@@ -193,8 +193,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
+    <div className="print-label-row no-break-inside" style={{ flex: '1 1 0', minWidth: 0, alignItems: 'center' }}>
+      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left' }}>
         {label}：
       </span>
       <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', gap: '8px' }}>

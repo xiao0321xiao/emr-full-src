@@ -392,9 +392,8 @@ export const ExamRequestPrint = forwardRef<
           临床诊断：
         </div>
         <div
+          className="print-input"
           style={{
-            border: '1px solid #000',
-            padding: '8px 12px',
             minHeight: '48px',
             backgroundColor: '#fff',
             whiteSpace: 'pre-wrap',
@@ -602,6 +601,44 @@ function buildPrintHtml(
       padding: 20mm 18mm;
       box-sizing: border-box;
       background: #fff;
+    }
+    .print-input {
+      border: 1px solid #1a202c;
+      background: transparent;
+      box-shadow: none;
+      outline: none;
+      color: #1a202c;
+      padding: 6px 8px;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      border-radius: 0;
+      box-sizing: border-box;
+      width: 100%;
+      vertical-align: middle;
+      resize: none;
+    }
+    .print-label {
+      white-space: nowrap;
+      font-weight: normal;
+      color: #1a202c;
+      text-align: right;
+      vertical-align: middle;
+      padding-right: 4px;
+      flex-shrink: 0;
+    }
+    .print-label-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+    .print-value {
+      flex: 1;
+      min-width: 0;
+      border-bottom: 1px solid #94a3b8;
+      line-height: 1.5;
+      word-break: break-word;
+      text-align: left;
     }
     @media print {
       body {

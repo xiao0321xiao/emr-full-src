@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Pill, Save, Printer, Send, Image as ImageIcon, FileText } from 'lucide-react';
+import { Pill, Save, Printer, Send, Image as ImageIcon, FileText, Eye, Edit3 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import {
   Select,
@@ -92,6 +93,8 @@ export default function ConsentNarcoticsPage() {
     }
     return initialState;
   });
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -422,7 +425,7 @@ export default function ConsentNarcoticsPage() {
           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
-          <Button variant="outline" onClick={handlePrint}>
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
             <Printer className="w-4 h-4 mr-1" />
             打印
           </Button>
@@ -434,13 +437,13 @@ export default function ConsentNarcoticsPage() {
             <FileText className="w-4 h-4 mr-1" />
             导出模板
           </Button>
-          <Button variant="outline" onClick={handleSave}>
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit3 className="w-4 h-4 mr-1" />
+            编辑
+          </Button>
+          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
             <Save className="w-4 h-4 mr-1" />
             保存
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" />
-            签发
           </Button>
         </div>
       </div>
@@ -457,8 +460,26 @@ export default function ConsentNarcoticsPage() {
         </div>
       </div>
 
-      {/* 打印内容区 */}
-      <div className="max-w-4xl mx-auto" data-print-content>
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="麻精药品院外使用知情同意书"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setViewOpen(true)}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 签发
+            </Button>
+          </>
+        }
+      >
+        <div className="w-full" data-print-content>
         <Card className="border-slate-200 overflow-hidden">
           <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
@@ -649,7 +670,51 @@ export default function ConsentNarcoticsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </A4DocumentDialog>
+
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title="麻精药品院外使用知情同意书"
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify(form)}
+          srcDoc={buildPrintHtml()}
+          title="麻精药品院外使用知情同意书预览"
+          style={{
+            width: '100%',
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
 
       <style>{`
         @media print {

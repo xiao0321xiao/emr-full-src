@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -164,7 +165,8 @@ export default function ConsentSurgeryPage() {
   const [department, setDepartment] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
-  const [isEditing, setIsEditing] = useState(true);
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
@@ -806,8 +808,11 @@ export default function ConsentSurgeryPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-            {isEditing ? (<><Eye className="w-4 h-4 mr-1" /> 预览</>) : (<><Edit3 className="w-4 h-4 mr-1" /> 编辑</>)}
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 预览
+          </Button>
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
           <Button variant="outline" onClick={handleSave}>
              <Save className="w-4 h-4 mr-1" />
@@ -832,40 +837,52 @@ export default function ConsentSurgeryPage() {
         </div>
       </div>
 
-      {/* 同意书主体 */}
-      <div className="max-w-4xl mx-auto" data-print-content>
-        {/* 打印抬头 */}
-        <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center gap-3">
-            <Image
-              src={nailongEmblem}
-              alt="医院logo"
-              className="print-header-logo rounded-full object-cover"
-              style={{ height: '44px', width: '44px' }}
-            />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-               <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                 {hospitalName}
-               </div>
-               <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                 {hospitalEnName}
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="手术知情同意书"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setViewOpen(true)}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      >
+        <div className="w-full" data-print-content>
+          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+            <div className="flex items-center gap-3">
+              <Image
+                src={nailongEmblem}
+                alt="医院logo"
+                className="print-header-logo rounded-full object-cover"
+                style={{ height: '44px', width: '44px' }}
+              />
+               <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                 <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                   {hospitalName}
+                 </div>
+                 <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                   {hospitalEnName}
+                 </div>
                </div>
              </div>
-           </div>
-           <div className="print-header-right text-right mt-2 w-full">
-            <div
-              className="print-header-qr inline-flex items-center justify-center border border-slate-300"
-              style={{ width: '44px', height: '44px', fontSize: '9px', color: '#94a3b8' }}
-            >
-              二维码
-            </div>
+             <div className="text-right text-xs text-slate-600 mt-2 w-full">
+               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+               <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
+             </div>
             <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
               扫码查看病历
             </div>
           </div>
-        </div>
 
-        {isEditing && (
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="bg-white p-8">
@@ -1303,8 +1320,73 @@ export default function ConsentSurgeryPage() {
             </div>
           </CardContent>
         </Card>
-        )}
-      </div>
+        </div>
+      </A4DocumentDialog>
+
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title="手术知情同意书"
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify({
+            name: patientName,
+            gender: patientGender,
+            age: patientAge,
+            dept: department,
+            bed: bedNo,
+            no: patientNo,
+            diagLen: preDiagnosisItems.length,
+            surg: surgeryDisplayText,
+            grade: surgeryGrade,
+            anes: anesthesia,
+            risks: selectedRisks.join(','),
+            other: otherRisks,
+            alt: alternative,
+            opinion: consentOpinion,
+            famRel: familyRelation,
+            famDate: familySignDate,
+            surgeon: surgeonName,
+            surgeonSigned: doctorSigned,
+            senior: seniorDoctorName,
+            seniorSigned: seniorDoctorSigned,
+            date: consentDate,
+          })}
+          srcDoc={buildPrintHtml()}
+          title="手术知情同意书预览"
+          style={{
+            width: '100%',
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
       <SurgeryPicker
         open={surgeryPickerOpen}
         onClose={() => setSurgeryPickerOpen(false)}
@@ -1728,70 +1810,6 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
       </div>
-
-      {!isEditing && (
-      <Card className="print:hidden">
-        <CardContent className="p-4">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
-          </h3>
-          <div style={{
-            width: '100%',
-            maxHeight: '800px',
-            overflow: 'auto',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            background: '#f1f5f9',
-            padding: '12px',
-          }}>
-            <iframe
-              key={JSON.stringify({
-                name: patientName,
-                gender: patientGender,
-                age: patientAge,
-                dept: department,
-                bed: bedNo,
-                no: patientNo,
-                diagLen: preDiagnosisItems.length,
-                surg: surgeryDisplayText,
-                grade: surgeryGrade,
-                anes: anesthesia,
-                risks: selectedRisks.join(','),
-                other: otherRisks,
-                alt: alternative,
-                opinion: consentOpinion,
-                famRel: familyRelation,
-                famDate: familySignDate,
-                surgeon: surgeonName,
-                surgeonSigned: doctorSigned,
-                senior: seniorDoctorName,
-                seniorSigned: seniorDoctorSigned,
-                date: consentDate,
-              })}
-              srcDoc={buildPrintHtml()}
-              title="手术知情同意书预览"
-              style={{
-                width: '100%',
-                minHeight: '600px',
-                border: 'none',
-                background: '#fff',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              }}
-              onLoad={(e) => {
-                const iframe = e.currentTarget;
-                try {
-                  const doc = iframe.contentDocument;
-                  if (doc && doc.body) {
-                    const height = doc.body.scrollHeight + 40;
-                    iframe.style.height = `${height}px`;
-                  }
-                } catch { /* ignore */ }
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-      )}
     </div>
   );
 }

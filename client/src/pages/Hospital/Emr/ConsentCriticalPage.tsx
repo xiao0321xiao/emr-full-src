@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
@@ -124,7 +125,8 @@ export default function ConsentCriticalPage() {
     }
     return initialState;
   });
-  const [isEditing, setIsEditing] = useState(true);
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -352,16 +354,14 @@ export default function ConsentCriticalPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-            {isEditing ? (<><Eye className="w-4 h-4 mr-1" /> 预览</>) : (<><Edit3 className="w-4 h-4 mr-1" /> 编辑</>)}
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />
-            保存
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" />
-            签发
+          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
+            <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
         </div>
       </div>
@@ -378,8 +378,31 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
-       {isEditing && (
-       <div className="max-w-4xl mx-auto" data-print-content>
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={levelText}
+        titleBadge={
+          <Badge variant="destructive" className="ml-2">
+            {form.level === 'critical' ? '病危' : '病重'}
+          </Badge>
+        }
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setViewOpen(true)}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 签发
+            </Button>
+          </>
+        }
+      >
+        <div data-print-content className="w-full">
          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center gap-3">
              <Image
@@ -402,17 +425,15 @@ export default function ConsentCriticalPage() {
            </div>
          </div>
 
-        <Card className="border-red-200 overflow-hidden">
-          <CardContent className="p-8">
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 mb-3">
                 <AlertOctagon className="w-5 h-5" />
-              <span className="font-bold">{levelText}</span>
+               <span className="font-bold">{levelText}</span>
                  <AlertOctagon className="w-5 h-5" />
                </div>
             </div>
 
-            <div className="mb-4 flex justify-end print:hidden">
+            <div className="mb-4 flex justify-end">
               <Select
                 value={form.level}
                 onValueChange={(v) => updateField('level', v as 'critical' | 'serious')}
@@ -425,11 +446,6 @@ export default function ConsentCriticalPage() {
                   <SelectItem value="serious">病重</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-
-            {/* 打印时显示级别 */}
-            <div className="hidden print:flex justify-end mb-4">
-              <Badge variant="destructive">{form.level === 'critical' ? '病危' : '病重'}</Badge>
             </div>
 
             <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30">
@@ -657,10 +673,8 @@ export default function ConsentCriticalPage() {
                 本通知书仅为病情告知之用，并非治疗无望的表示。
               </p>
             </div>
-          </CardContent>
-        </Card>
-       </div>
-       )}
+        </div>
+      </A4DocumentDialog>
 
       <style>{`
         @media print {
@@ -732,46 +746,53 @@ export default function ConsentCriticalPage() {
         }
       `}</style>
 
-      {/* 正式文书预览 iframe */}
-      <Card className="print:hidden">
-        <CardContent className="p-4">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
-          </h3>
-          <div style={{
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title={levelText}
+        titleBadge={
+          <Badge variant="destructive" className="ml-2">
+            {form.level === 'critical' ? '病危' : '病重'}
+          </Badge>
+        }
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify(form)}
+          srcDoc={buildPrintHtml()}
+          title="病危病重通知书预览"
+          style={{
             width: '100%',
-            maxHeight: '800px',
-            overflow: 'auto',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            background: '#f1f5f9',
-            padding: '12px',
-          }}>
-            <iframe
-              key={JSON.stringify(form)}
-              srcDoc={buildPrintHtml()}
-              title="病危病重通知书预览"
-              style={{
-                width: '100%',
-                minHeight: '600px',
-                border: 'none',
-                background: '#fff',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              }}
-              onLoad={(e) => {
-                const iframe = e.currentTarget;
-                try {
-                  const doc = iframe.contentDocument;
-                  if (doc && doc.body) {
-                    const height = doc.body.scrollHeight + 40;
-                    iframe.style.height = `${height}px`;
-                  }
-                } catch { /* ignore */ }
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

@@ -90,6 +90,8 @@ export function PrintDocumentHeader({
     display: 'block',
     height: cnHeight,
     whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'clip',
     flexShrink: 0,
   };
 
@@ -112,7 +114,8 @@ export function PrintDocumentHeader({
     display: 'block',
     height: enHeight,
     whiteSpace: 'nowrap',
-    overflow: 'visible',
+    overflow: 'hidden',
+    textOverflow: 'clip',
     flexShrink: 0,
   };
 
@@ -159,7 +162,7 @@ export function PrintDocumentHeader({
             minWidth: resolvedBlockWidth,
             maxWidth: resolvedBlockWidth,
             flexShrink: 0,
-            overflow: 'visible',
+            overflow: 'hidden',
           }}
         >
           <div style={cnFontStyle}>
@@ -225,6 +228,7 @@ export function PrintDocumentHeader({
             padding: '0 2px',
             boxSizing: 'border-box',
             marginBottom: 12,
+            overflow: 'hidden',
           }}
         >
           {info}

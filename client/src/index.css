@@ -978,3 +978,60 @@ img[alt*="sig"] {
 [class*="signature-box"] {
   overflow: visible;
 }
+
+/* ============================================================
+ * 打印组件通用样式（全局，屏幕与打印均生效）
+ * 用于 SurgeryRecordPrint / AnesthesiaPrint / PacuPrint 等
+ * 独立打印文档组件（不在 #print-content 内）
+ * ============================================================ */
+
+/* 输入框 / 填充框：统一边框、内边距、字号 */
+.print-input {
+  border: 1px solid #1a202c;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: #1a202c;
+  padding: 6px 8px;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  border-radius: 0;
+  box-sizing: border-box;
+  width: 100%;
+  vertical-align: middle;
+  resize: none;
+}
+
+/* 同类多行输入框等高（搭配 print-input-group 使用） */
+.print-input-group .print-input-textarea {
+  height: 80px;
+}
+
+/* 标签：不折行、正常字重、右对齐 */
+.print-label {
+  white-space: nowrap;
+  font-weight: normal;
+  color: #1a202c;
+  text-align: right;
+  vertical-align: middle;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+/* 标签+值同行排列：基线对齐 */
+.print-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+/* 下划线式填空值 */
+.print-value {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid #94a3b8;
+  line-height: 1.5;
+  word-break: break-word;
+  text-align: left;
+}

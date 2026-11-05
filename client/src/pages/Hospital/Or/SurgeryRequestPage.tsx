@@ -13,7 +13,6 @@ import {
   Search,
   Eye,
   X,
-  Calendar,
   Check,
   Clock,
   Printer,
@@ -37,6 +36,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -143,7 +143,7 @@ export default function SurgeryRequestPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisSurgeryRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
-  const [a4ViewOpen, setA4ViewOpen] = useState(false);
+
 
   // 表单状态
   const [form, setForm] = useState({
@@ -1332,12 +1332,27 @@ ${autoPrint ? `<script>
       </Card>
 
       {/* 新建申请对话框 */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>新建手术申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
+      <A4DocumentDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="新建手术申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => createMutation.mutate()}
+              disabled={createMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
+            >
+              {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
               <PatientSelect
@@ -1587,28 +1602,30 @@ ${autoPrint ? `<script>
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
+      </A4DocumentDialog>
+
+      {/* 编辑申请对话框 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
+        title="编辑手术申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
             >
-              {createMutation.isPending ? '创建中...' : '创建申请'}
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 编辑申请对话框 */}
-      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>编辑手术申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
               <Input
@@ -1851,193 +1868,23 @@ ${autoPrint ? `<script>
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
-              取消
-            </Button>
-            <Button
-              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
-            >
-              {editMutation.isPending ? '保存中...' : '保存修改'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </A4DocumentDialog>
 
-      {/* 详情对话框 */}
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>手术申请详情</span>
-              {selectedRecord && (
-                <Badge
-                  variant="secondary"
-                  className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
-                >
-                  {STATUS_LABELS[selectedRecord.status]}
-                </Badge>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex gap-1 border-b border-slate-200 pb-2 mb-3">
-            <Button
-              size="sm"
-              variant="default"
-              className="h-7 text-xs"
-              style={{ backgroundColor: '#2b6cb0' }}
-            >
-              <FileText className="w-3.5 h-3.5 mr-1" /> 详情
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 text-xs"
-              onClick={() => setA4ViewOpen(true)}
-            >
-              <Eye className="w-3.5 h-3.5 mr-1" /> A4 查看
-            </Button>
-          </div>
-
-          {selectedRecord && (
-            <div className="space-y-4 text-sm overflow-y-auto flex-1 min-h-0">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-500 text-xs whitespace-nowrap">申请单号</span>
-                  <span className="font-mono text-slate-800 truncate">{selectedRecord.requestNo}</span>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请时间</div>
-                  <div className="text-slate-800">
-                    {new Date(selectedRecord.createdAt).toLocaleString('zh-CN')}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">手术级别</div>
-                  <div className="text-slate-800">
-                    {SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label}
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">患者信息</div>
-                <table className="w-full border-collapse text-sm">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">姓名</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[15%]">{selectedRecord.patientName}</td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[12%] font-medium text-center">性别</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[10%]">{selectedRecord.patientGender === 'male' ? '男' : '女'}</td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[12%] font-medium text-center">年龄</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.patientAge || '-'}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">科室</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.department || '-'}</td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">病房</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.ward || '-'}</td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">床号</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.bedNo || '-'}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">住院号</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={5}>{selectedRecord.inpatientId || '-'}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">手术信息</div>
-                <table className="w-full border-collapse text-sm">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">手术名称</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800" colSpan={3}>{selectedRecord.surgeryName}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">手术类型</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800 w-[32%]">
-                        {SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label}
-                      </td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center">手术级别</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">
-                        {SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">麻醉方式</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.anesthesiaType || '-'}</td>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center">术者</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.surgeonName || '-'}</td>
-                    </tr>
-                  </tbody>
-                </table>
-                {selectedRecord.scheduledDate && (
-                  <div className="mt-3 p-3 bg-blue-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-blue-700 font-medium mb-2">
-                      <Calendar className="w-4 h-4" />
-                      手术排程
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 text-blue-800 text-xs">
-                      <div>日期：{selectedRecord.scheduledDate}</div>
-                      <div>时间：{selectedRecord.scheduledTime || '-'}</div>
-                      <div>手术室：{selectedRecord.operatingRoom || '-'}</div>
-                      <div>麻醉师：{selectedRecord.anesthesiologistName || '-'}</div>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <table className="w-full border-collapse text-sm">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 w-[18%] font-medium text-center align-top">诊断</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.diagnosis || '-'}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center align-top">手术指征</td>
-                      <td className="border border-slate-300 px-3 py-2 text-slate-800">{selectedRecord.indication || '-'}</td>
-                    </tr>
-                    {selectedRecord.surgerySummary && (
-                      <tr>
-                        <td className="border border-slate-300 bg-slate-50 px-3 py-2 text-slate-600 font-medium text-center align-top">手术小结</td>
-                        <td className="border border-slate-300 px-3 py-2 text-slate-800 whitespace-pre-wrap">{selectedRecord.surgerySummary}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setDetailOpen(false)}>
-              关闭
-            </Button>
-            {selectedRecord && (
-              <>
-                <Button variant="outline" onClick={handleExportTemplate}>
-                  <FileText className="w-4 h-4 mr-1" /> 导出模板
-                </Button>
-                <Button variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-                </Button>
-                <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
-                  <Printer className="w-4 h-4 mr-1" /> 打印
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* A4 预览弹窗 */}
+      {/* 详情对话框 - A4 样式 */}
       <A4DocumentDialog
-        open={a4ViewOpen}
-        onOpenChange={setA4ViewOpen}
-        title={`手术申请单 - ${selectedRecord?.patientName || ''}`}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        title={`手术申请详情 - ${selectedRecord?.patientName || ''}`}
+        titleBadge={
+          selectedRecord && (
+            <Badge
+              variant="secondary"
+              className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
+            >
+              {STATUS_LABELS[selectedRecord.status]}
+            </Badge>
+          )
+        }
         paperPadding="0"
         footerActions={
           <>
@@ -2045,7 +1892,7 @@ ${autoPrint ? `<script>
               <Button
                 variant="outline"
                 onClick={() => {
-                  setA4ViewOpen(false);
+                  setDetailOpen(false);
                   setTimeout(() => selectedRecord && openEdit(selectedRecord), 50);
                 }}
               >
@@ -2064,16 +1911,35 @@ ${autoPrint ? `<script>
           </>
         }
       >
-        {selectedRecord && a4ViewOpen && (
-          <iframe
-            title="手术申请单 A4 预览"
-            srcDoc={buildPrintHtml(selectedRecord, false)}
-            style={{
-              width: '210mm',
-              height: '297mm',
-              border: 'none',
-              display: 'block',
+        {selectedRecord && (
+          <SurgeryRequestPrint
+            data={{
+              id: selectedRecord.id,
+              patient: selectedRecord.patientName,
+              gender: selectedRecord.patientGender === 'male' ? '男' : selectedRecord.patientGender === 'female' ? '女' : '',
+              age: selectedRecord.patientAge || '',
+              dept: selectedRecord.department || '',
+              bedNo: selectedRecord.bedNo || '',
+              patientNo: selectedRecord.inpatientId || '',
+              surgeries: [selectedRecord.surgeryName || ''],
+              level: SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label || '',
+              date: selectedRecord.scheduledDate || '',
+              doctor: selectedRecord.surgeonName || '',
+              firstAssistant: selectedRecord.assistantName || '',
+              anesthesiologist: selectedRecord.anesthesiologistName || '',
+              operatingRoom: selectedRecord.operatingRoom || '',
+              urgency: SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label || '择期',
+              anesthesiaType: selectedRecord.anesthesiaType || '',
+              diagnosis: selectedRecord.diagnosis
+                ? [{ key: 'd1', name: selectedRecord.diagnosis, code: '' }]
+                : [],
+              surgeryIndication: selectedRecord.indication || '',
+              createdAt: selectedRecord.createdAt,
+              directorSignName: selectedRecord.deptApprover || '',
+              anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
+              anesDate: selectedRecord.anesthesiaApprovedAt || '',
             }}
+            embedded
           />
         )}
       </A4DocumentDialog>
