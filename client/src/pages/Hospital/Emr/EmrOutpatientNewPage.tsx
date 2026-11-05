@@ -61,7 +61,7 @@ import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import {
   AUXILIARY_EXAM_CATEGORIES,
@@ -141,7 +141,7 @@ export default function EmrOutpatientNewPage() {
       toast.info('请先选择患者');
       return;
     }
-    printDocument(buildPrintHtml(), '门诊病历');
+    printFullHtml(buildPrintHtml(), '门诊病历');
   };
 
   // ========== 导出图片 ==========
@@ -314,17 +314,17 @@ export default function EmrOutpatientNewPage() {
     }
     p { margin: 0; padding: 0; orphans: 3; widows: 2; }
     .record-header { page-break-after: avoid; margin-bottom: 3mm; }
-    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+    .header-top { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
     .hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: 380px; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; line-height: 1.3; letter-spacing: 2px; white-space: normal; text-align: justify; text-align-last: justify; width: 100%; color: #000; }
-    .hospital-name-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #000; line-height: 1.3; margin-top: 6px; letter-spacing: 0.5px; font-style: italic; font-weight: 500; text-align: center; width: 100%; }
-    .record-title-block { text-align: right; flex-shrink: 0; }
-    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
-    .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
-    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 24px; font-weight: bold; line-height: 1.25; letter-spacing: 3px; white-space: nowrap; text-align: justify; text-align-last: justify; width: 100%; color: #000; height: 30px; }
+    .hospital-name-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: italic; font-weight: 600; text-align: justify; text-align-last: justify; width: 100%; }
+    .record-title-block { text-align: center; margin-top: 4px; }
+    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.3; }
+    .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
+    .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; }
+    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-top: 6px; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
     .patient-info-table .label { color: #4a5568; white-space: nowrap; }
     .patient-info-table .value { color: #1a202c; font-weight: 500; }
@@ -335,17 +335,15 @@ export default function EmrOutpatientNewPage() {
 <body>
   <div class="record-header">
     <div class="header-top">
-      <div class="emblem-block">
-        <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
-        <div class="hospital-names">
-          <div class="hospital-name-cn">奶龙国第一人民医院</div>
-          <div class="hospital-name-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
-        </div>
+      <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
+      <div class="hospital-names">
+        <div class="hospital-name-cn">奶龙国第一人民医院</div>
+        <div class="hospital-name-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
       </div>
-      <div class="record-title-block">
-        <div class="record-title-cn">门 诊 病 历</div>
-        <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
-      </div>
+    </div>
+    <div class="record-title-block">
+      <div class="record-title-cn">门 诊 病 历</div>
+      <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
     </div>
     <div class="header-divider"></div>
     <table class="patient-info-table">

@@ -872,14 +872,27 @@ textarea.print-input {
  * 内容：边框统一、标签对齐、同类框等高同宽、统一内边距、打印一致
  * ============================================================ */
 
-/* --- 分节标题：与下方第一个框保持足够间距，框不压线 --- */
+/* --- 分节标题：无框、无底线、加粗，靠留白分隔 --- */
 [data-print-content] > div > div.mb-5 > div.font-bold,
 [data-print-content] .section-title {
   margin-top: 16px !important;
-  margin-bottom: 10px !important;
-  padding-bottom: 4px !important;
-  border-bottom-width: 1.5px !important;
+  margin-bottom: 8px !important;
+  padding-bottom: 0 !important;
+  border-bottom: none !important;
   line-height: 1.6;
+  font-weight: 700 !important;
+}
+
+/* 分节标题类（编辑态+查看态通用） */
+.doc-section-title {
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-bottom: none;
 }
 
 /* --- 字段行（非 stacked）：标签与框基线对齐，框顶不高于标签 --- */
@@ -974,7 +987,6 @@ textarea.print-input {
   }
   [data-print-content] .section-title,
   [data-print-content] > div > div.mb-5 > div.font-bold {
-    border-bottom-color: #1a202c !important;
     color: #1a202c !important;
   }
 }

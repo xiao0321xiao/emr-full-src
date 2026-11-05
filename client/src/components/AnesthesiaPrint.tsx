@@ -1,6 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { Image } from '@client/src/components/ui/image';
 
 interface VitalRecord {
   id: string;
@@ -396,7 +397,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
                 </span>
               )}
               {anesthesiologistSigSrc && (
-                <img
+                <Image
                   src={anesthesiologistSigSrc}
                   alt="麻醉医师签名"
                   style={{
@@ -441,7 +442,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
                 </span>
               )}
               {surgeonSigSrc && (
-                <img
+                <Image
                   src={surgeonSigSrc}
                   alt="手术医师签名"
                   style={{

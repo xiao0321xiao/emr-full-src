@@ -92,6 +92,7 @@ import {
   searchDrugSpecs,
 } from '@client/src/data/drugs';
 import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -805,8 +806,8 @@ export default function ClinicWorkstationPage() {
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   // 待执行的加载操作（确认放弃后执行的回调）
   const [pendingLoadAction, setPendingLoadAction] = useState<(() => void) | null>(null);
-  const [admissionSigned, setAdmissionSigned] = useState(false);
-  const [transferSigned, setTransferSigned] = useState(false);
+  const [admissionSignDoctor, setAdmissionSignDoctor] = useState('');
+  const [transferSignDoctor, setTransferSignDoctor] = useState('');
   const [recordStamped, setRecordStamped] = useState(false);
 
   // 当前登录医生姓名：优先 useHisAuth，其次 useDoctorProfile，最后 localStorage his_user
@@ -839,17 +840,6 @@ export default function ClinicWorkstationPage() {
       if (prev.length <= 1) return prev; // 至少保留一位医生
       return prev.filter((d) => d.name !== name);
     });
-  };
-
-  const toggleDoctorSign = (name: string) => {
-    setSignDoctors((prev) =>
-      prev.map((d) => (d.name === name ? { ...d, signed: !d.signed } : d))
-    );
-  };
-
-  const signAllDoctors = () => {
-    setSignDoctors((prev) => prev.map((d) => ({ ...d, signed: true })));
-    toast.success('全部医生签名成功');
   };
 
   // 从 doctorName 字符串解析医生列表
@@ -4157,47 +4147,16 @@ export default function ClinicWorkstationPage() {
 
               {/* 医师签名 */}
                <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-                 {admissionSigned ? (
-                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
-                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
-                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
-                       <span
-                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
-                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                       >
-                         {currentDoctorName}
-                       </span>
-                       <Image
-                         src={getDoctorSignature(currentDoctorName)}
-                         alt={`${currentDoctorName}签名`}
-                         className="opacity-85 absolute right-0 bottom-0"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                       />
-                     </span>
-                     <Button
-                       type="button"
-                       variant="ghost"
-                       size="sm"
-                       className="h-7 text-xs text-slate-500 hover:text-red-500"
-                       onClick={() => setAdmissionSigned(false)}
-                    >
-                      取消签名
-                    </Button>
-                  </div>
-                ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => {
-                     setAdmissionSigned(true);
-                     toast.success('签名成功');
-                   }}
-                   className="h-8"
-                 >
-                   签署（当前医生：{currentDoctorName}）
-                 </Button>
-               )}
+                 <SignatureSelect
+                   role="doctor"
+                   value={admissionSignDoctor}
+                   editable={true}
+                   variant="button"
+                   label="医师签名"
+                   onSelect={(person) => setAdmissionSignDoctor(person.name)}
+                   onRevoke={() => setAdmissionSignDoctor('')}
+                   width={180}
+                 />
              </div>
            </div>
 
@@ -6161,32 +6120,22 @@ export default function ClinicWorkstationPage() {
                      ) : null}
                      <div className="flex items-center gap-2 print:hidden">
                        {signDoctors.some((d) => !d.signed) && (
-                         <Button
-                           type="button"
-                           variant="outline"
-                           size="sm"
-                           className="h-8"
-                           onClick={signAllDoctors}
-                         >
-                           全部签署
-                         </Button>
-                       )}
-                       {signDoctors.filter((d) => !d.signed).length === 1 && (
-                         <Button
-                           type="button"
-                           variant="outline"
-                           size="sm"
-                           className="h-8"
-                           onClick={() => {
-                             const unsigned = signDoctors.find((d) => !d.signed);
-                             if (unsigned) {
-                               toggleDoctorSign(unsigned.name);
-                               toast.success(`${unsigned.name} 签名成功`);
-                             }
+                         <SignatureSelect
+                           role="doctor"
+                           values={signDoctors.filter((d) => d.signed).map((d) => d.name)}
+                           editable={true}
+                           variant="button"
+                           label="选择签署医生"
+                           multiple={true}
+                           onChange={(names) => {
+                             setSignDoctors((prev) =>
+                               prev.map((d) => ({
+                                 ...d,
+                                 signed: names.includes(d.name),
+                               }))
+                             );
                            }}
-                         >
-                           签署（{signDoctors.find((d) => !d.signed)?.name}）
-                         </Button>
+                         />
                        )}
                      </div>
                    </div>
@@ -6708,47 +6657,16 @@ export default function ClinicWorkstationPage() {
 
               {/* 医师签名 */}
                <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-                 {transferSigned ? (
-                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
-                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
-                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
-                       <span
-                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
-                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                       >
-                         {currentDoctorName}
-                       </span>
-                       <Image
-                         src={getDoctorSignature(currentDoctorName)}
-                         alt={`${currentDoctorName}签名`}
-                         className="opacity-85 absolute right-0 bottom-0"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                       />
-                     </span>
-                     <Button
-                       type="button"
-                       variant="ghost"
-                       size="sm"
-                       className="h-7 text-xs text-slate-500 hover:text-red-500"
-                       onClick={() => setTransferSigned(false)}
-                    >
-                      取消签名
-                    </Button>
-                  </div>
-                ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => {
-                     setTransferSigned(true);
-                     toast.success('签名成功');
-                   }}
-                   className="h-8"
-                 >
-                   签署（当前医生：{currentDoctorName}）
-                 </Button>
-               )}
+                 <SignatureSelect
+                   role="doctor"
+                   value={transferSignDoctor}
+                   editable={true}
+                   variant="button"
+                   label="医师签名"
+                   onSelect={(person) => setTransferSignDoctor(person.name)}
+                   onRevoke={() => setTransferSignDoctor('')}
+                   width={180}
+                 />
              </div>
            </div>
 

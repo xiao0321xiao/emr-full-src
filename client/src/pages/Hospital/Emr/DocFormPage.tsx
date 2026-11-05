@@ -722,26 +722,6 @@ export default function DocFormPage() {
     });
   };
 
-  const isLiRenjie = (patient: Patient): boolean => {
-    return (
-      patient.name === '李仁杰' ||
-      patient.patientNo === 'MZ202610242199'
-    );
-  };
-
-  const LI_RENJIE_INPATIENT_INFO: Record<string, string> = {
-    patientName: '李仁杰',
-    gender: '男',
-    age: '15',
-    inpatientNo: 'ZY0978545449',
-    bedNo: '005',
-    department: '精神心理科',
-    ward: '一病区',
-    admissionDate: '2026-11-03',
-    doctorName: '乐可',
-    attendingDoctor: '乐可',
-  };
-
   const handlePatientChange = (patient: Patient | null) => {
     setContextPatient(patient);
     setRecord((prev) => {
@@ -768,17 +748,6 @@ export default function DocFormPage() {
         ward: (patient as { ward?: string })?.ward || '',
         inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
       };
-      // 新建草稿且患者为李仁杰时，自动预填充住院相关字段
-      const isNewDraft =
-        prev.status === 'draft' && Object.keys(prev.formData).length === 0;
-      if (isNewDraft && isLiRenjie(patient) && template) {
-        const templateKeys = new Set(template.fields.map((f: DocField) => f.key));
-        for (const [key, value] of Object.entries(LI_RENJIE_INPATIENT_INFO)) {
-          if (templateKeys.has(key)) {
-            baseFormData[key] = value;
-          }
-        }
-      }
       return {
         ...prev,
         patientId: patient.id,
@@ -1315,7 +1284,6 @@ export default function DocFormPage() {
             lineHeight: '1.8',
             color: '#000',
             boxSizing: 'border-box',
-            border: '1px solid #cbd5e1',
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
             flexShrink: 0,
           }}
@@ -1542,7 +1510,6 @@ export default function DocFormPage() {
                   minHeight: '1123px',
                   flexShrink: 0,
                   background: '#fff',
-                  border: '1px solid #cbd5e1',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
                   boxSizing: 'border-box',
                 }}
@@ -1851,14 +1818,14 @@ function renderFormSections(
   const isNarcotic = templateId === 54;
   const isPsychotropic = templateId === 55;
   const titleClass = isNarcotic
-    ? 'text-red-700 border-red-400 bg-red-100/40 px-2 rounded-t'
+    ? 'text-red-700 bg-red-50/60 pl-3 border-l-4 border-red-500'
     : isPsychotropic
-    ? 'text-pink-700 border-pink-400 bg-pink-100/40 px-2 rounded-t'
-    : 'text-slate-800 border-slate-300';
+    ? 'text-pink-700 bg-pink-50/60 pl-3 border-l-4 border-pink-500'
+    : 'text-slate-800';
   const cardBgClass = isNarcotic
-    ? 'bg-red-50/50 border border-red-200 rounded-md p-3'
+    ? 'bg-red-50/30 px-3 py-2 rounded-sm'
     : isPsychotropic
-    ? 'bg-pink-50/50 border border-pink-200 rounded-md p-3'
+    ? 'bg-pink-50/30 px-3 py-2 rounded-sm'
     : '';
 
   const getStr = (key: string): string => {
@@ -2256,13 +2223,13 @@ function renderFormSections(
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border rounded-md bg-white focus-visible:ring-1 focus-visible:ring-blue-500 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          className="w-full text-sm border-0 border-b border-slate-400 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             lineHeight: '1.7',
             minHeight: '80px',
-            padding: '6px 8px',
-            borderColor: '#64748b',
+            padding: '6px 0',
+            borderBottomColor: '#64748b',
             boxSizing: 'border-box',
           }}
         />
@@ -2287,17 +2254,40 @@ function renderFormSections(
     );
   };
 
+  // 计算可见分节标题的序号（跳过与模板同名的第一节）
+  const visibleSectionIndex = (si: number): number => {
+    let count = 0;
+    for (let i = 0; i <= si; i++) {
+      const isFirstSame = i === 0 && sections[i].name === templateName;
+      if (!isFirstSame) count++;
+    }
+    return count;
+  };
+  const numberToChinese = (n: number): string => {
+    const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    if (n <= 10) return digits[n];
+    if (n < 20) return '十' + digits[n - 10];
+    if (n < 100) {
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      return digits[tens] + '十' + digits[ones];
+    }
+    return String(n);
+  };
+
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
+    const secNum = visibleSectionIndex(si);
+    const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
           <div
-            className={`font-bold pb-1 border-b ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px' }}
+            className={`font-bold doc-section-title ${titleClass}`}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '8px' }}
           >
-            {section.name}
+            {secNumberPrefix}{section.name}
           </div>
         )}
         {showPatientInfoInSection && (
@@ -2305,7 +2295,7 @@ function renderFormSections(
             {patientInfoBar}
           </div>
         )}
-      <div className={`grid grid-cols-2 gap-x-6 gap-y-3 ${cardBgClass}`}>
+      <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
         {section.fields.map((field) => {
           const span = field.span || 1;
           const stacked = isStackedField(field);
@@ -2316,11 +2306,14 @@ function renderFormSections(
             >
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && (
-                <span className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}>
+                <span
+                  className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: '100px', textAlign: 'right', paddingRight: '8px' } : undefined}
+                >
                   {field.label}：
                 </span>
               )}
-              <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0 flex items-baseline'}>
+              <div className={stacked ? 'w-full' : 'flex-1 min-w-0 flex items-baseline'}>
                 {renderFieldInput(field, section.fields)}
               </div>
             </div>
@@ -2381,8 +2374,8 @@ function renderSurgerySafetyForm(
   const renderPhaseColumn = (phase: { name: string; fields: DocField[] } | undefined, accent: string) => {
     if (!phase) return null;
     return (
-      <div className="border border-slate-300 rounded-md overflow-hidden flex flex-col">
-        <div className={`text-center font-bold text-white py-2 text-sm ${accent}`}>
+      <div className="flex flex-col overflow-hidden rounded-sm bg-slate-50/50">
+        <div className={`text-center font-bold text-white py-2 text-sm rounded-t-sm ${accent}`}>
           {phase.name}
         </div>
         <div className="p-2 flex-1">
@@ -2541,13 +2534,13 @@ function renderSurgerySafetyForm(
           <div className="font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300" style={{ fontSize: '15px' }}>
             {signSection.name}
           </div>
-          <table className="w-full text-sm border-collapse border border-slate-300">
+          <table className="w-full text-sm border-collapse">
             <thead>
               <tr>
-                <th className="border border-slate-300 bg-slate-100 py-2 px-2 text-xs font-medium text-slate-700 w-[18%]">签名人员</th>
-                <th className="border border-slate-300 bg-blue-50 py-2 px-2 text-xs font-medium text-blue-700">麻醉实施前</th>
-                <th className="border border-slate-300 bg-amber-50 py-2 px-2 text-xs font-medium text-amber-700">切皮前</th>
-                <th className="border border-slate-300 bg-green-50 py-2 px-2 text-xs font-medium text-green-700">离室前</th>
+                <th className="py-2 px-2 text-xs font-medium text-slate-700 w-[18%] text-center border-b-2 border-slate-400">签名人员</th>
+                <th className="py-2 px-2 text-xs font-medium text-blue-700 text-center border-b-2 border-blue-400">麻醉实施前</th>
+                <th className="py-2 px-2 text-xs font-medium text-amber-700 text-center border-b-2 border-amber-400">切皮前</th>
+                <th className="py-2 px-2 text-xs font-medium text-green-700 text-center border-b-2 border-green-400">离室前</th>
               </tr>
             </thead>
             <tbody>
@@ -2556,12 +2549,12 @@ function renderSurgerySafetyForm(
                 { label: '麻醉医师', keys: ['preanesthAnesthSign', 'preincisionAnesthSign', 'leaveroomAnesthSign'] },
                 { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
               ].map((row) => (
-                <tr key={row.label}>
-                  <td className="border border-slate-300 bg-slate-50 py-2 px-2 text-xs text-slate-700 font-medium text-center">
+                <tr key={row.label} className="border-b border-slate-200 last:border-0">
+                  <td className="py-2 px-2 text-xs text-slate-700 font-medium text-center">
                     {row.label}
                   </td>
                   {row.keys.map((key) => (
-                    <td key={key} className="border border-slate-300 py-1 px-2">
+                    <td key={key} className="py-1 px-2">
                       <Input
                         value={formData[key] || ''}
                         onChange={(e) => updateField(key, e.target.value)}
@@ -2643,12 +2636,6 @@ function buildViewDocumentHtml(
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
 
-  const bodyBorder = isNarcotic
-    ? 'border: 3px solid #dc2626;'
-    : isPsychotropic
-    ? 'border: 3px solid #ec4899;'
-    : 'border: 1px solid #e2e8f0;';
-
   const titleColor = isNarcotic ? '#b91c1c' : isPsychotropic ? '#be185d' : '#000';
 
   const subtitleHtml = isNarcotic
@@ -2702,17 +2689,17 @@ function buildViewDocumentHtml(
     ${PRINT_HEADER_CSS}
     .section-title {
       font-weight: 700;
-      font-size: 14px;
+      font-size: 16px;
       margin: 16px 0 8px;
-      padding-bottom: 4px;
-      border-bottom: 1.5px solid #000;
+      padding: 0;
+      border: none;
       page-break-after: avoid;
       break-after: avoid;
       color: #000;
       letter-spacing: 1px;
     }
-    .print-section-narcotic .section-title { color: #000; border-bottom-color: #000; }
-    .print-section-psychotropic .section-title { color: #000; border-bottom-color: #000; }
+    .print-section-narcotic .section-title { color: #000; }
+    .print-section-psychotropic .section-title { color: #000; }
     .section-body {
       padding: 4px 0 12px;
       page-break-inside: auto;
@@ -2751,12 +2738,13 @@ function buildViewDocumentHtml(
     }
     .form-value:empty::after { content: ''; }
     .form-row.full .form-value {
-      border-bottom: none;
-      border: 1px solid #000;
-      border-radius: 0;
-      padding: 8px 12px;
+      border-bottom: 1px solid #000;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      padding: 4px 2px 8px;
       background: #fff;
-      min-height: 80px;
+      min-height: 60px;
       line-height: 1.8;
       white-space: pre-wrap;
       display: block;
@@ -3071,6 +3059,28 @@ function buildPrintSections(
   const isSignField = (f: DocField): boolean =>
     f.type === 'doctor' || f.label.includes('签名');
 
+  const numToCn = (n: number): string => {
+    const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    if (n <= 10) return digits[n];
+    if (n < 20) return '十' + digits[n - 10];
+    if (n < 100) {
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      return digits[tens] + '十' + digits[ones];
+    }
+    return String(n);
+  };
+
+  // 计算可见分节标题序号（跳过与模板同名的第一节）
+  const getVisibleSecIndex = (si: number): number => {
+    let count = 0;
+    for (let i = 0; i <= si; i++) {
+      const isFirstSame = i === 0 && sections[i].name === template.name;
+      if (!isFirstSame) count++;
+    }
+    return count;
+  };
+
   return sections
     .map((section, si) => {
       const rows = section.fields
@@ -3116,8 +3126,10 @@ function buildPrintSections(
 
       const isFirstSameName = si === 0 && section.name === template.name;
       const firstSectionPatientHtml = si === 0 && section.name === '基本信息' ? patientInfoHtml : '';
+      const secIdx = getVisibleSecIndex(si);
+      const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${secPrefix}${section.name}</div>`}
         ${firstSectionPatientHtml}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
@@ -3182,8 +3194,8 @@ function buildSurgerySafetyPrint(
         <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '-'}</span>
       </div>`;
     }).join('');
-    return `<div style="border:1px solid #000;overflow:hidden;display:flex;flex-direction:column;page-break-inside:avoid;">
-      <div style="background:#fff;color:#000;border:1px solid #000;text-align:center;padding:6px;font-weight:bold;font-size:13px;">${phase.name}</div>
+    return `<div style="background:#fafafa;display:flex;flex-direction:column;page-break-inside:avoid;">
+      <div style="color:#000;text-align:center;padding:6px 8px;font-weight:bold;font-size:13px;border-bottom:2px solid #000;">${phase.name}</div>
       <div style="padding:6px 8px;">${rows}</div>
     </div>`;
   };
@@ -3192,19 +3204,19 @@ function buildSurgerySafetyPrint(
     { label: '手术医师', keys: ['preanesthSurgeonSign', 'preincisionSurgeonSign', 'leaveroomSurgeonSign'] },
     { label: '麻醉医师', keys: ['preanesthAnesthSign', 'preincisionAnesthSign', 'leaveroomAnesthSign'] },
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
-  ].map((row) => `<tr>
-    <td style="border:1px solid #000;background:#fff;padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="border:1px solid #000;padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
+  ].map((row) => `<tr style="border-bottom:1px solid #000;">
+    <td style="padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
+    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
   </tr>`).join('');
 
   const signTable = `<div class="section-title">三方签名</div>
   <table style="width:100%;border-collapse:collapse;margin-top:6px;">
     <thead>
-      <tr>
-        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;width:18%;">签名人员</th>
-        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">麻醉实施前</th>
-        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">切皮前</th>
-        <th style="border:1px solid #000;background:#fff;padding:6px;font-size:12px;color:#000;">离室前</th>
+      <tr style="border-bottom:2px solid #000;">
+        <th style="padding:6px;font-size:12px;color:#000;width:18%;font-weight:bold;text-align:center;">签名人员</th>
+        <th style="padding:6px;font-size:12px;color:#000;font-weight:bold;text-align:center;">麻醉实施前</th>
+        <th style="padding:6px;font-size:12px;color:#000;font-weight:bold;text-align:center;">切皮前</th>
+        <th style="padding:6px;font-size:12px;color:#000;font-weight:bold;text-align:center;">离室前</th>
       </tr>
     </thead>
     <tbody>${signRows}</tbody>

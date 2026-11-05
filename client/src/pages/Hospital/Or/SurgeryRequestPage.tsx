@@ -1433,7 +1433,8 @@ ${autoPrint ? `<script>
                   onChange={handleBedChange}
                   department={form.department || undefined}
                   ward={form.ward || undefined}
-                  placeholder="请选择床位"
+                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
+                  disabled={!form.ward}
                 />
               </div>
             </div>
@@ -1561,8 +1562,9 @@ ${autoPrint ? `<script>
                   <DoctorSelect
                     value={form.surgeonName}
                     onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
-                    placeholder="请选择术者"
+                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
                     deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                   {form.surgeonTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.surgeonTitle}</div>
@@ -1573,8 +1575,9 @@ ${autoPrint ? `<script>
                   <DoctorSelect
                     value={form.assistantName}
                     onChange={(d) => setForm({ ...form, assistantName: d.name, assistantTitle: d.title })}
-                    placeholder="请选择助手"
+                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
                     deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                   {form.assistantTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.assistantTitle}</div>
@@ -1704,7 +1707,8 @@ ${autoPrint ? `<script>
                   onChange={handleBedChange}
                   department={form.department || undefined}
                   ward={form.ward || undefined}
-                  placeholder="请选择床位"
+                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
+                  disabled={!form.ward}
                 />
               </div>
             </div>
@@ -1833,7 +1837,9 @@ ${autoPrint ? `<script>
                     onChange={(d) =>
                       setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
                     }
-                    placeholder="请选择术者"
+                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
+                    deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                 </div>
                 <div>
@@ -1843,7 +1849,9 @@ ${autoPrint ? `<script>
                     onChange={(d) =>
                       setForm({ ...form, assistantName: d.name, assistantTitle: d.title })
                     }
-                    placeholder="请选择助手"
+                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
+                    deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                 </div>
               </div>

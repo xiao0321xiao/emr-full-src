@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon } from 'lucide-react';
+import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -29,30 +29,129 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { getAllRecords, saveRecord } from '@client/src/data/clinic';
+import type { ClinicRecord } from '@client/src/data/clinic';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface QualityRecord {
   id: string;
+  recordNo?: string;
   patientName: string;
   department: string;
   score: number;
   doctor: string;
   time: string;
-  status: '已完成' | '待复核' | '质控中' | '已退回';
+  status: '待质控' | '质控中' | '已完成' | '已退回' | '待复核';
   content?: string;
   issues?: string;
   suggestions?: string;
+  qcLevel?: '甲级' | '乙级' | '丙级';
+  qcOpinion?: string;
+  qcDoctor?: string;
+  qcTime?: string;
+  source?: 'clinic' | 'manual';
+  gender?: string;
+  age?: string | number;
+  diagnosis?: string;
+  visitDate?: string;
 }
 
-const INITIAL_DATA: QualityRecord[] = [];
+const QC_STORAGE_KEY = 'emr_quality_records';
+
+function loadQualityRecords(): QualityRecord[] {
+  const results: QualityRecord[] = [];
+  const seen = new Set<string>();
+
+  // 1. 从 localStorage 质控记录读取
+  try {
+    const raw = localStorage.getItem(QC_STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as QualityRecord[];
+      if (Array.isArray(saved)) {
+        for (const r of saved) {
+          seen.add(r.id);
+          results.push(r);
+        }
+      }
+    }
+  } catch (e) {
+    logger.warn('读取质控记录失败', e);
+  }
+
+  // 2. 从 clinic_records 读取待质控病历
+  try {
+    const clinicRecords = getAllRecords();
+    for (const rec of clinicRecords) {
+      if (seen.has(rec.id)) continue;
+      // 状态为待质控 或 qcStatus 为 pending
+      const isPending = rec.status === '待质控' || rec.qcStatus === 'pending';
+      const isRejected = rec.qcStatus === 'rejected';
+      if (!isPending && !isRejected) continue;
+      const diagnosisText = rec.diagnoses?.[0]?.displayName
+        || rec.diagnoses?.[0]?.diseaseKey
+        || '';
+      results.push({
+        id: rec.id,
+        recordNo: rec.recordNo,
+        patientName: rec.patientName || '未知患者',
+        department: rec.departments?.[0] || rec.department || '未填科室',
+        score: 0,
+        doctor: rec.doctorName || '',
+        time: rec.visitDate || String(rec.createdAt ?? '').slice(0, 10) || '',
+        status: isRejected ? '已退回' : '待质控',
+        content: rec.chiefComplaint || '',
+        source: 'clinic',
+        gender: rec.gender,
+        age: rec.age,
+        diagnosis: diagnosisText,
+        visitDate: rec.visitDate,
+      });
+      seen.add(rec.id);
+    }
+  } catch (e) {
+    logger.warn('从门诊病历加载待质控记录失败', e);
+  }
+
+  // 按时间倒序
+  results.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+  return results;
+}
+
+function saveQualityRecords(records: QualityRecord[]): void {
+  try {
+    // 只保存手动质控/有结果的记录到独立存储
+    const toSave = records.filter((r) => r.qcLevel || r.score > 0 || r.qcOpinion);
+    localStorage.setItem(QC_STORAGE_KEY, JSON.stringify(toSave));
+  } catch (e) {
+    logger.error('保存质控记录失败', e);
+  }
+}
+
+function setClinicQcStatus(id: string, status: 'pending' | 'approved' | 'rejected', opinion?: string): void {
+  try {
+    const rec = getAllRecords().find((r) => r.id === id);
+    if (rec) {
+      const updated: ClinicRecord = {
+        ...rec,
+        qcStatus: status,
+        qcComment: opinion || rec.qcComment || '',
+      };
+      saveRecord(updated);
+    }
+  } catch (e) {
+    logger.warn('更新病历质控状态失败', e);
+  }
+}
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const statusVariant: Record<QualityRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',
-  '待复核': 'secondary',
+  '待质控': 'secondary',
   '质控中': 'outline',
   '已退回': 'destructive',
+  '待复核': 'outline',
 };
 
 function scoreColor(score: number): string {
@@ -63,7 +162,12 @@ function scoreColor(score: number): string {
 
 export default function QualityListPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [records, setRecords] = useState<QualityRecord[]>(INITIAL_DATA);
+  const [records, setRecords] = useState<QualityRecord[]>([]);
+  const [qcDialogOpen, setQcDialogOpen] = useState(false);
+  const [currentQcId, setCurrentQcId] = useState<string | null>(null);
+  const [qcLevel, setQcLevel] = useState<'甲级' | '乙级' | '丙级'>('甲级');
+  const [qcOpinion, setQcOpinion] = useState('');
+  const [qcScore, setQcScore] = useState(95);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [currentRejectId, setCurrentRejectId] = useState<string | null>(null);
@@ -79,11 +183,66 @@ export default function QualityListPage() {
   const [editSuggestions, setEditSuggestions] = useState('');
   const [viewMode, setViewMode] = useState(false);
 
+  // 初始化加载质控记录
+  useEffect(() => {
+    setRecords(loadQualityRecords());
+  }, []);
+
   const handleApprove = (id: string) => {
-    setRecords((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: '已完成' as const } : r))
-    );
+    setRecords((prev) => {
+      const updated = prev.map((r) => (r.id === id ? { ...r, status: '已完成' as const } : r));
+      saveQualityRecords(updated);
+      return updated;
+    });
+    setClinicQcStatus(id, 'approved');
     toast.success('质控审核已通过');
+  };
+
+  const openQcDialog = (id: string) => {
+    const record = records.find((r) => r.id === id);
+    if (!record) return;
+    setCurrentQcId(id);
+    setQcLevel('甲级');
+    setQcOpinion('');
+    setQcScore(record.score > 0 ? record.score : 95);
+    setQcDialogOpen(true);
+  };
+
+  const handleQcSubmit = () => {
+    if (!currentQcId) return;
+    const now = new Date().toISOString().slice(0, 10);
+    const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
+      : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
+      : (qcScore < 75 ? qcScore : 70);
+
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
+        r.id === currentQcId
+          ? {
+              ...r,
+              status: '已完成' as const,
+              qcLevel,
+              qcOpinion,
+              qcDoctor: '质控医师',
+              qcTime: now,
+              score,
+              content: qcOpinion || r.content,
+              suggestions: qcLevel === '甲级'
+                ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
+                : qcLevel === '乙级'
+                  ? '病历存在一定缺陷，建议补充完善相关内容。'
+                  : '病历存在较严重缺陷，需重新书写并再次提交质控。',
+            }
+          : r
+      );
+      saveQualityRecords(updated);
+      return updated;
+    });
+
+    setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    setQcDialogOpen(false);
+    setCurrentQcId(null);
+    toast.success(`质控完成，评定为${qcLevel}`);
   };
 
   const handleSubmitReview = (id: string) => {
@@ -98,9 +257,14 @@ export default function QualityListPage() {
       toast.error('请填写退回原因');
       return;
     }
-    setRecords((prev) =>
-      prev.map((r) => (r.id === currentRejectId ? { ...r, status: '已退回' as const } : r))
-    );
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
+        r.id === currentRejectId ? { ...r, status: '已退回' as const, issues: rejectReason } : r
+      );
+      saveQualityRecords(updated);
+      return updated;
+    });
+    setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
     toast.success(`已退回，原因：${rejectReason}`);
     setRejectOpen(false);
     setRejectReason('');
@@ -403,6 +567,17 @@ export default function QualityListPage() {
                         <Eye className="w-3.5 h-3.5 mr-1" />
                         查看
                       </Button>
+                      {(row.status === '待质控' || row.status === '已退回' || row.status === '质控中') && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          onClick={() => openQcDialog(row.id)}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+                          质控完成
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -568,6 +743,70 @@ export default function QualityListPage() {
             <Button variant="default" onClick={handleSaveEdit}>
               <Save className="w-4 h-4 mr-1" />
               保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 质控完成 Dialog */}
+      <Dialog open={qcDialogOpen} onOpenChange={setQcDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>病历质控评定</DialogTitle>
+            <DialogDescription>请选择质控等级并填写质控意见</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>质控等级</Label>
+              <div className="flex gap-3">
+                {(['甲级', '乙级', '丙级'] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setQcLevel(level)}
+                    className={`flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors ${
+                      qcLevel === level
+                        ? level === '甲级'
+                          ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
+                          : level === '乙级'
+                            ? 'bg-amber-50 border-amber-400 text-amber-700'
+                            : 'bg-red-50 border-red-400 text-red-700'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="qc-score">质控评分</Label>
+              <Input
+                id="qc-score"
+                type="number"
+                value={qcScore}
+                onChange={(e) => setQcScore(Number(e.target.value))}
+                min={0}
+                max={100}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="qc-opinion">质控意见</Label>
+              <Textarea
+                id="qc-opinion"
+                value={qcOpinion}
+                onChange={(e) => setQcOpinion(e.target.value)}
+                placeholder="请输入质控意见..."
+                className="min-h-[120px] text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setQcDialogOpen(false); setCurrentQcId(null); }}>
+              <X className="w-4 h-4 mr-1" /> 取消
+            </Button>
+            <Button variant="default" onClick={handleQcSubmit}>
+              <CheckCircle className="w-4 h-4 mr-1" /> 确认质控
             </Button>
           </DialogFooter>
         </DialogContent>

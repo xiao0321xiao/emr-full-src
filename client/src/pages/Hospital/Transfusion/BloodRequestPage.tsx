@@ -296,7 +296,7 @@ export default function BloodRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
-      ward: patient.department ? `${patient.department}一病区` : '',
+      ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
     }));
@@ -304,13 +304,13 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动
+  // 科室选择联动：清空病区和床位，逐级选择
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
-      ward: dept.name ? `${dept.name}一病区` : '',
+      ward: '',
     }));
     setSelectedBedId('');
   };
@@ -958,7 +958,8 @@ export default function BloodRequestPage() {
                   value={form.ward}
                   onChange={(e) => setForm({ ...form, ward: e.target.value })}
                   className="h-9"
-                  placeholder="选择科室后自动带出"
+                  placeholder={form.department ? '请输入病区名称' : '请先选择科室'}
+                  disabled={!form.department}
                 />
               </div>
               <div>
@@ -967,7 +968,9 @@ export default function BloodRequestPage() {
                   value={selectedBedId}
                   onChange={handleBedChange}
                   department={form.department || undefined}
-                  placeholder="请选择床位"
+                  ward={form.ward || undefined}
+                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
+                  disabled={!form.ward}
                 />
               </div>
             </div>

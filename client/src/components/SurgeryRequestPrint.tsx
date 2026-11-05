@@ -126,14 +126,32 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
       };
 
   const labelStyle: React.CSSProperties = {
-    width: '12%',
+    width: '10%',
+    fontWeight: 700,
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    whiteSpace: 'nowrap',
+    backgroundColor: '#f8fafc',
   };
 
   const valueStyle: React.CSSProperties = {
-    textAlign: 'left',
+    textAlign: 'center',
+    verticalAlign: 'middle',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+    padding: '6px 8px',
+  };
+
+  const longValueStyle: React.CSSProperties = {
+    textAlign: 'left',
+    verticalAlign: 'top',
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    overflowWrap: 'break-word',
+    lineHeight: 1.6,
+    padding: '8px 10px',
+    minHeight: '60px',
   };
 
   const diagnosisNames = data.diagnosis?.length
@@ -167,57 +185,166 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return `SQ-${year}-${raw.slice(-6).padStart(6, '0')}`;
   };
 
-  const SignLine: React.FC<{
-    label: string;
+  const SignatureColumn: React.FC<{
+    signLabel: string;
     name?: string;
     sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
-    <div className="print-label-row no-break-inside" style={{ flex: '1 1 0', minWidth: 0, alignItems: 'center' }}>
-      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left' }}>
-        {label}：
-      </span>
-      <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', gap: '8px' }}>
-        {name && (
+    dateValue?: string;
+    titleLabel?: string;
+    titleValue?: string;
+  }> = ({ signLabel, name, sigSrc, dateValue, titleLabel, titleValue }) => {
+    const labelWidth = '7.5em';
+    return (
+      <div
+        className="print-label-row no-break-inside"
+        style={{ flex: '1 1 0', minWidth: 0 }}
+      >
+        {/* 上行：签名标签 + 姓名 + 签名图（内容在下划线上方居中） */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            minHeight: '40px',
+            whiteSpace: 'nowrap',
+          }}
+        >
           <span
             style={{
-              fontFamily: '"KaiTi", "楷体", serif',
-              fontSize: 18,
-              color: '#000',
-              whiteSpace: 'nowrap',
               flexShrink: 0,
+              width: labelWidth,
+              fontFamily: FONT,
+              fontSize: FONT_SIZE,
+              color: '#000',
+              fontWeight: 500,
+              textAlign: 'left',
+              paddingRight: '4px',
             }}
           >
-            {name}
+            {signLabel}：
           </span>
-        )}
-        {sigSrc && (
-          <Image
-            src={sigSrc}
-            alt={`${name || ''}签名`}
+          <div
             style={{
-              maxHeight: 36,
-              height: 36,
-              width: 'auto',
-              objectFit: 'contain',
-              backgroundColor: 'transparent',
-              display: 'block',
-              flexShrink: 0,
+              flex: '1 1 auto',
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 36,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              gap: '10px',
+              paddingBottom: 2,
+              overflow: 'visible',
             }}
-          />
-        )}
+          >
+            {name && (
+              <span
+                style={{
+                  fontFamily: '"KaiTi", "楷体", serif',
+                  fontSize: 18,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  lineHeight: 1.2,
+                }}
+              >
+                {name}
+              </span>
+            )}
+            {sigSrc && (
+              <Image
+                src={sigSrc}
+                alt={`${name || ''}签名`}
+                style={{
+                  maxHeight: 34,
+                  height: 34,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  backgroundColor: 'transparent',
+                  display: 'block',
+                  flexShrink: 0,
+                }}
+              />
+            )}
+            {titleLabel && titleValue && (
+              <span
+                style={{
+                  fontFamily: FONT,
+                  fontSize: 11,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  alignSelf: 'flex-end',
+                  marginLeft: 'auto',
+                  paddingRight: '4px',
+                }}
+              >
+                {titleLabel}：{titleValue}
+              </span>
+            )}
+          </div>
+        </div>
+        {/* 下行：日期标签 + 日期值（标签左端与签名标签对齐，内容在下划线上方居中） */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            marginTop: '6px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span
+            style={{
+              flexShrink: 0,
+              width: labelWidth,
+              fontFamily: FONT,
+              fontSize: FONT_SIZE,
+              color: '#000',
+              fontWeight: 500,
+              textAlign: 'left',
+              paddingRight: '4px',
+            }}
+          >
+            日{'　　　　'}期：
+          </span>
+          <div
+            style={{
+              flex: '1 1 auto',
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 22,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: DATE_FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                whiteSpace: 'nowrap',
+                textAlign: 'center',
+              }}
+            >
+              {dateValue || ''}
+            </span>
+          </div>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
           hospitalName="奶龙国第一人民医院中心院区"
+          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
           title="手术申请单"
           cnFontSize={24}
           cnLetterSpacing="3px"
-          enFontSize={13}
+          enFontSize={12}
           enLetterSpacing="0.5px"
           titleFontSize={20}
           titleLetterSpacing="0.15em"
@@ -237,9 +364,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               }}
               className="no-break-inside"
             >
-              <span>申请单编号：{formatRequestNo(data.id)}</span>
-              <span>申请科室：{data.dept || ''}</span>
-              <span style={{ fontFamily: DATE_FONT }}>申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
+              <span>申请单编号：{formatRequestNo(data.id)}{'　'}</span>
+              <span>{'　'}申请科室：{data.dept || ''}{'　'}</span>
+              <span style={{ fontFamily: DATE_FONT }}>{'　'}申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
             </div>
           }
           className="no-break-inside"
@@ -256,8 +383,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.gender || ''}</td>
               <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{data.age || ''}岁</td>
-              <th style={labelStyle}>科室</th>
-              <td style={valueStyle}>{data.dept || ''}</td>
+              <th style={{ ...labelStyle, width: '10%' }}>科室</th>
+              <td style={{ ...valueStyle, fontSize: '9pt', whiteSpace: 'normal', wordBreak: 'break-all' }}>{data.dept || ''}</td>
             </tr>
             {/* 第2行：床号 / 住院号 / 门诊号 / 病历号 */}
             <tr className="no-break-inside">
@@ -284,7 +411,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             {/* 第4行：拟施手术 */}
             <tr className="no-break-inside">
               <th style={labelStyle}>拟施手术</th>
-              <td style={{ ...valueStyle, minHeight: 40, whiteSpace: 'normal' }} colSpan={5}>
+              <td style={longValueStyle} colSpan={5}>
                 {surgeryNames}
               </td>
               <th style={labelStyle}>手术编码</th>
@@ -331,8 +458,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.circulatingNurse || ''}</td>
               <th style={labelStyle}>手术间</th>
               <td style={valueStyle}>{data.operatingRoom || ''}</td>
-              <th style={labelStyle}>手术日期</th>
-              <td style={{ ...valueStyle, fontFamily: DATE_FONT }}>{data.date || ''}</td>
+              <th style={{ ...labelStyle, width: '12%' }}>手术日期</th>
+              <td style={{ ...valueStyle, fontFamily: DATE_FONT, whiteSpace: 'normal', wordBreak: 'break-word', fontSize: '9pt' }}>{data.date || ''}</td>
             </tr>
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
@@ -347,150 +474,78 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第10行：植入物/器材 / 术前用药 */}
             <tr className="no-break-inside">
-              <th style={labelStyle}>植入物/器材</th>
-              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>{data.implants || '无'}</td>
-              <th style={labelStyle}>术前用药</th>
-              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>{data.preoperativeMeds || '无'}</td>
+              <th style={{ ...labelStyle, verticalAlign: 'top' }}>植入物/器材</th>
+              <td style={longValueStyle} colSpan={3}>{data.implants || '无'}</td>
+              <th style={{ ...labelStyle, verticalAlign: 'top' }}>术前用药</th>
+              <td style={longValueStyle} colSpan={3}>{data.preoperativeMeds || '无'}</td>
             </tr>
             {/* 第11行：手术指征 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>手术指征</th>
-              <td
-                style={{
-                  minHeight: 44,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.surgeryIndication || '\u00A0'}
               </td>
             </tr>
             {/* 第12行：手术目的 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>手术目的</th>
-              <td
-                style={{
-                  minHeight: 40,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.surgeryPurpose || '\u00A0'}
               </td>
             </tr>
             {/* 第13行：术前诊断 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>术前诊断</th>
-              <td
-                style={{
-                  minHeight: 50,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {diagnosisNames || '\u00A0'}
               </td>
             </tr>
             {/* 第14行：术前准备 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>术前准备</th>
-              <td
-                style={{
-                  minHeight: 46,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.preoperativePrep || '\u00A0'}
               </td>
             </tr>
             {/* 第15行：麻醉要求 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>麻醉要求</th>
-              <td
-                style={{
-                  minHeight: 40,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.anesthesiaRequirements || '\u00A0'}
               </td>
             </tr>
             {/* 第16行：术中特殊要求 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>术中特殊要求</th>
-              <td
-                style={{
-                  minHeight: 40,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.intraoperativeRequirements || '\u00A0'}
               </td>
             </tr>
             {/* 第17行：术后注意事项 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>术后注意事项</th>
-              <td
-                style={{
-                  minHeight: 44,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={longValueStyle} colSpan={7}>
                 {data.postoperativeNotes || '\u00A0'}
               </td>
             </tr>
             {/* 第18行：特殊注意 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>特殊注意</th>
-              <td
-                style={{
-                  minHeight: 36,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                }}
-                colSpan={7}
-              >
+              <td style={{ ...longValueStyle, minHeight: '48px' }} colSpan={7}>
                 {data.specialNotes || '\u00A0'}
               </td>
             </tr>
             {/* 第19行：科主任意见 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>科主任意见</th>
-              <td
-                style={{
-                  minHeight: 40,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                  fontFamily: DATE_FONT,
-                }}
-                colSpan={7}
-              >
+              <td style={{ ...longValueStyle, fontFamily: DATE_FONT }} colSpan={7}>
                 {data.directorOpinion || '\u00A0'}
               </td>
             </tr>
             {/* 第20行：麻醉科意见 */}
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, verticalAlign: 'top' }}>麻醉科意见</th>
-              <td
-                style={{
-                  minHeight: 40,
-                  verticalAlign: 'top',
-                  whiteSpace: 'normal',
-                  fontFamily: DATE_FONT,
-                }}
-                colSpan={7}
-              >
+              <td style={{ ...longValueStyle, fontFamily: DATE_FONT }} colSpan={7}>
                 {data.anesthesiaOpinion || '\u00A0'}
               </td>
             </tr>
@@ -504,37 +559,39 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             display: 'flex',
             flexDirection: 'row',
             flexWrap: 'nowrap',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             alignItems: 'flex-start',
-            gap: 20,
+            gap: 24,
           }}
           className="no-break-inside"
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4, paddingLeft: 0 }}>
-              职称：{data.applicantTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
-            </div>
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="申请医师"
+              name={data.doctor}
+              sigSrc={doctorSigSrc}
+              dateValue={formatDate(data.createdAt) || formatDate(data.date)}
+              titleLabel="职称"
+              titleValue={data.applicantTitle || ''}
+            />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine
-              label="科主任审批"
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="科主任审批"
               name={data.directorSignName}
               sigSrc={directorSigSrc}
+              dateValue={formatDate(data.createdAt) || ''}
+              titleLabel="职称"
+              titleValue={data.directorTitle || ''}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
-              职称：{data.directorTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || ''}</span>
-            </div>
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine
-              label="麻醉科审批"
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="麻醉科审批"
               name={data.anesthesiologistSignName}
               sigSrc={anesSigSrc}
+              dateValue={data.anesDate || ''}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
-              <span style={{ fontFamily: DATE_FONT }}>日期：{data.anesDate || ''}</span>
-            </div>
           </div>
         </div>
 

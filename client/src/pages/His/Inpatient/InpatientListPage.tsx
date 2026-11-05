@@ -951,8 +951,8 @@ export default function InpatientListPage() {
                       price: 0,
                     }))}
                     onlyEmpty={false}
-                    placeholder="请选择床位"
-                    disabled={!assignDeptId}
+                    placeholder={assignWard ? '请选择床位' : '请先选择病区'}
+                    disabled={!assignWard}
                   />
                 )}
                 {assignDeptId && !assignBedsLoading && assignBeds.length === 0 && (
@@ -1117,7 +1117,9 @@ export default function InpatientListPage() {
                 <DoctorSelect
                   value={newDoctor?.id || ''}
                   onChange={(doc) => setNewDoctor(doc)}
-                  placeholder="搜索并选择主治医生"
+                  deptFilter={newDeptId || undefined}
+                  placeholder={newDeptId ? '搜索并选择主治医生' : '请先选择科室'}
+                  disabled={!newDeptId}
                   allowCreate
                 />
               </div>
