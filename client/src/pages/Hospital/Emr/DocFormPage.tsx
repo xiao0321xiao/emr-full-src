@@ -17,6 +17,8 @@ import {
   Eye,
   Pencil,
   Stamp,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   Dialog,
@@ -77,6 +79,7 @@ import {
   getDocHistory,
   type DocRecord,
 } from '@client/src/utils/doc-storage';
+import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -632,6 +635,8 @@ export default function DocFormPage() {
   const hasRichTemplate = !!(template && resolveRichTemplate(template.id));
 
   const [record, setRecord] = useState<DocRecord | null>(null);
+  const [richHtml, setRichHtml] = useState<string>('');
+  const [useRichMode, setUseRichMode] = useState<boolean>(false);
 
   useEffect(() => {
     if (showViewDialog && record) {
@@ -708,8 +713,6 @@ export default function DocFormPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
-  const [richHtml, setRichHtml] = useState<string>('');
-  const [useRichMode, setUseRichMode] = useState<boolean>(false);
 
   useEffect(() => {
     if (!template) return;
@@ -788,7 +791,8 @@ export default function DocFormPage() {
   useEffect(() => {
     if (!record || !template) return;
     const tpl = resolveRichTemplate(template.id);
-    const isRich = !!tpl;
+    const LEKE_RICH_TEMPLATE_IDS = ['300', '301', '416'];
+    const isRich = !!tpl && !LEKE_RICH_TEMPLATE_IDS.includes(String(template.id));
     setUseRichMode(isRich);
     if (isRich && tpl) {
       const savedRich = typeof record.formData.richContent === 'string' ? record.formData.richContent : '';
@@ -1096,6 +1100,17 @@ export default function DocFormPage() {
     result = result.replace(/background:#fef3c7;?/g, 'background:transparent;');
     result = result.replace(/color:#d97706;?/g, 'color:inherit;');
     result = result.replace(/border.*?border-radius:2px;?/g, '');
+    result = result.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) => {
+      const value = formData[key];
+      let displayValue = '';
+      if (Array.isArray(value)) {
+        displayValue = value.join('');
+      } else if (value !== undefined && value !== null && String(value).trim() !== '') {
+        displayValue = String(value);
+      }
+      if (displayValue) return displayValue;
+      return '<span style="display:inline-block;min-width:6em;border-bottom:1px solid #000;padding:0 4px;text-align:center;font-size:inherit;">　</span>';
+    });
     return result;
   };
 
@@ -1385,6 +1400,20 @@ export default function DocFormPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {record.qcStatus && record.qcStatus !== 'pending' && (
+            <Badge
+              variant="outline"
+              className={
+                record.qcStatus === 'approved' ? 'border-green-400 bg-green-50 text-green-700 gap-1 px-2 py-1 text-xs' :
+                record.qcStatus === 'rejected' ? 'border-red-400 bg-red-50 text-red-700 gap-1 px-2 py-1 text-xs' :
+                record.qcStatus === 'reviewing' ? 'border-amber-400 bg-amber-50 text-amber-700 gap-1 px-2 py-1 text-xs' :
+                'gap-1 px-2 py-1 text-xs'
+              }
+            >
+              <ShieldCheck size={12} />
+              {QC_DOC_STATUS_LABELS[record.qcStatus] || '质控中'}
+            </Badge>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -1511,6 +1540,23 @@ export default function DocFormPage() {
         )}
       </div>
 
+      {record.qcStatus === 'rejected' && record.qcComment && (
+        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 print:hidden">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={18} className="text-red-500 flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-red-700 mb-1">质控退回意见</div>
+              <div className="text-sm text-red-600 whitespace-pre-wrap">{record.qcComment}</div>
+              {record.qcReviewer && (
+                <div className="text-xs text-red-400 mt-1">
+                  — {record.qcReviewer} · {record.qcReviewedAt ? new Date(record.qcReviewedAt).toLocaleString('zh-CN') : ''}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* A4 编辑区容器：限高 + 内部滚动，整体A4纸风格 */}
       <div
         className="bg-slate-100 rounded-lg overflow-hidden print:bg-transparent print:rounded-none print:overflow-visible"
@@ -1632,7 +1678,8 @@ export default function DocFormPage() {
                           </span>
                         </div>
                       </div>
-                    ) : undefined
+                    ) : undefined,
+                    isConsentTemplate(template)
                   )}
             </div>
 
@@ -2099,7 +2146,8 @@ function renderFormSections(
   updateFieldArray: (key: string, values: string[]) => void,
   templateId?: number,
   templateName?: string,
-  patientInfoBar?: React.ReactNode
+  patientInfoBar?: React.ReactNode,
+  isConsent = false,
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2587,7 +2635,7 @@ function renderFormSections(
         {!isFirstSectionWithSameName && (
           <div
             className={`font-bold doc-section-title ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px' }}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px', textAlign: isConsent ? 'center' : 'left', letterSpacing: isConsent ? '2px' : '1px' }}
           >
             {secNumberPrefix}{section.name}
           </div>
@@ -3018,7 +3066,11 @@ function buildViewDocumentHtml(
       break-after: avoid;
       color: #000;
       letter-spacing: 1px;
+      text-align: left;
     }
+    .consent-doc .section-title { text-align: center; font-size: 15px; letter-spacing: 2px; }
+    .consent-doc .sign-grid th,
+    .consent-doc .sign-grid td { text-align: center; vertical-align: middle; }
     .print-section-narcotic .section-title { color: #000; }
     .print-section-psychotropic .section-title { color: #000; }
     .section-body {
@@ -3349,7 +3401,7 @@ function buildViewDocumentHtml(
       ${viewStyles}
       * { background: #fff !important; color: #000 !important; }
     </style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
+    <div class="a4-doc-content${isConsent ? ' consent-doc' : ''}" style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
