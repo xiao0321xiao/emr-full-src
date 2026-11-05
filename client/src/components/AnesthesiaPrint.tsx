@@ -119,6 +119,8 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     fontSize: FONT_SIZE,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    maxWidth: 0,
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -222,26 +224,26 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         <table style={tableStyle}>
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>姓名</td>
+              <td style={labelStyle}>姓名：</td>
               <td style={valueStyle}>{data.patient || DASH}</td>
-              <td style={labelStyle}>性别</td>
+              <td style={labelStyle}>性别：</td>
               <td style={valueStyle}>{data.gender || DASH}</td>
-              <td style={labelStyle}>年龄</td>
+              <td style={labelStyle}>年龄：</td>
               <td style={valueStyle}>{data.age || DASH}岁</td>
-              <td style={labelStyle}>科室</td>
+              <td style={labelStyle}>科室：</td>
               <td style={valueStyle}>{data.dept || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>床号</td>
+              <td style={labelStyle}>床号：</td>
               <td style={valueStyle}>{get(data.bedNo)}</td>
-              <td style={labelStyle}>住院号</td>
+              <td style={labelStyle}>住院号：</td>
               <td style={valueStyle}>{get(data.patientNo)}</td>
-              <td style={labelStyle}>手术日期</td>
+              <td style={labelStyle}>手术日期：</td>
               <td style={valueStyle} colSpan={3}>{data.surgeryDate || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>手术名称</td>
-              <td style={{ ...valueStyle, minHeight: 32 }} colSpan={7}>{surgeryNames}</td>
+              <td style={labelStyle}>手术名称：</td>
+              <td style={{ ...valueStyle, minHeight: 32, whiteSpace: 'normal', lineHeight: 1.5 }} colSpan={7}>{surgeryNames}</td>
             </tr>
           </tbody>
         </table>
@@ -251,15 +253,15 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         <table style={tableStyle}>
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉方式</td>
+              <td style={labelStyle}>麻醉方式：</td>
               <td style={valueStyle}>{data.anesthesiaType || DASH}</td>
-              <td style={labelStyle}>麻醉医师</td>
+              <td style={labelStyle}>麻醉医师：</td>
               <td style={valueStyle}>{data.anesthetist || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉开始</td>
+              <td style={labelStyle}>麻醉开始：</td>
               <td style={valueStyle}>{get(data.anesthesiaStartTime)}</td>
-              <td style={labelStyle}>麻醉结束</td>
+              <td style={labelStyle}>麻醉结束：</td>
               <td style={valueStyle}>{get(data.anesthesiaEndTime)}</td>
             </tr>
           </tbody>
@@ -270,10 +272,10 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         <table style={tableStyle}>
           <tbody>
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, width: '15%' }}>药物名称</td>
-              <td style={{ ...labelStyle, width: '15%' }}>剂量</td>
-              <td style={{ ...labelStyle, width: '15%' }}>时间</td>
-              <td style={{ ...labelStyle, width: '15%' }}>途径</td>
+              <td style={{ ...labelStyle, width: '15%' }}>药物名称：</td>
+              <td style={{ ...labelStyle, width: '15%' }}>剂量：</td>
+              <td style={{ ...labelStyle, width: '15%' }}>时间：</td>
+              <td style={{ ...labelStyle, width: '15%' }}>途径：</td>
               <td style={valueStyle}>
                 {data.premedication || DASH}
               </td>
@@ -353,19 +355,19 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         <table style={tableStyle}>
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉效果</td>
+              <td style={labelStyle}>麻醉效果：</td>
               <td style={valueStyle}>{get(data.anesthesiaEffect)}</td>
-              <td style={labelStyle}>术中出血量</td>
+              <td style={labelStyle}>术中出血量：</td>
               <td style={valueStyle}>{get(data.bloodLoss)} ml</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>输液量</td>
+              <td style={labelStyle}>输液量：</td>
               <td style={valueStyle}>{get(data.infusionVolume)} ml</td>
-              <td style={labelStyle}>输血量</td>
+              <td style={labelStyle}>输血量：</td>
               <td style={valueStyle}>{get(data.transfusionVolume)} ml</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>尿量</td>
+              <td style={labelStyle}>尿量：</td>
               <td style={valueStyle} colSpan={3}>{get(data.urineVolume)} ml</td>
             </tr>
           </tbody>
@@ -376,13 +378,13 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         <table style={tableStyle}>
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>苏醒时间</td>
+              <td style={labelStyle}>苏醒时间：</td>
               <td style={valueStyle}>{get(data.awakeningTime)}</td>
-              <td style={labelStyle}>拔管时间</td>
+              <td style={labelStyle}>拔管时间：</td>
               <td style={valueStyle}>{get(data.extubationTime)}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>苏醒质量评分</td>
+              <td style={labelStyle}>苏醒质量评分：</td>
               <td style={valueStyle} colSpan={3}>{get(data.awakeningScore)}</td>
             </tr>
           </tbody>

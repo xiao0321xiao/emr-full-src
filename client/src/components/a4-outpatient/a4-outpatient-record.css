@@ -362,6 +362,72 @@
   line-height: 1.2;
 }
 
+/* ---------- 诊疗意见子分区 ---------- */
+.a4-record-print .treatment-subsections {
+  padding-left: 2em;
+  text-indent: 0;
+}
+
+.a4-record-print .treatment-subsection {
+  margin-bottom: 1mm;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.a4-record-print .treatment-subtitle {
+  font-weight: bold;
+  font-size: 10.5pt;
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-top: 0.5mm;
+  margin-bottom: 0.3mm;
+}
+
+.a4-record-print .treatment-assessment-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4mm;
+}
+
+.a4-record-print .treatment-assessment-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.a4-record-print .treatment-qr-box {
+  flex-shrink: 0;
+  width: 24mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .treatment-qr-box svg,
+.a4-record-print .treatment-qr-box canvas,
+.a4-record-print .treatment-qr-box img {
+  width: 22mm;
+  height: 22mm;
+  display: block;
+}
+
+.a4-record-print .treatment-qr-label {
+  font-size: 8pt;
+  color: #000;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.a4-record-print .treatment-qr-sublabel {
+  font-size: 7pt;
+  color: #000;
+  text-align: center;
+  line-height: 1.2;
+}
+
 /* ---------- 处方 Rx ---------- */
 .a4-record-print .rx-section {
   page-break-inside: auto;

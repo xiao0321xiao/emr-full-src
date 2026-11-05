@@ -716,8 +716,8 @@ export default function PacuPage() {
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
                           <Eye size={14} className="text-blue-600" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
-                          <Edit size={14} className="text-amber-600" />
+                        <Button variant="ghost" size="sm" className="h-7 text-xs text-amber-600" onClick={() => handleEdit(r)}>
+                          <Edit size={14} className="mr-1" /> 重新编辑
                         </Button>
                         {r.status !== 'discharged' && (
                           <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-600" onClick={() => handleDischarge(r)}>
@@ -745,6 +745,17 @@ export default function PacuPage() {
         paperPadding="0"
         footerActions={
           <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (viewItem) {
+                  setShowViewA4Dialog(false);
+                  handleEdit(viewItem);
+                }
+              }}
+            >
+              <Edit className="w-4 h-4 mr-1" /> 重新编辑
+            </Button>
             <Button variant="outline" onClick={handleExportImage}>
               <Image className="w-4 h-4 mr-1" /> 导出图片
             </Button>

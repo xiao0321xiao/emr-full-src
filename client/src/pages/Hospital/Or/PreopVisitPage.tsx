@@ -1830,8 +1830,8 @@ export default function PreopVisitPage() {
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenViewMode(v)} aria-label="查看">
                           <Eye size={14} className="text-blue-600" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(v)} aria-label="编辑">
-                          <Edit size={14} className="text-amber-600" />
+                        <Button variant="ghost" size="sm" className="h-7 text-xs text-amber-600" onClick={() => handleEdit(v)}>
+                          <Edit size={14} className="mr-1" /> 重新编辑
                         </Button>
                         {v.risk === 'high' && (
                           <Badge className="text-xs bg-red-50 text-red-600 border border-red-200">
@@ -1896,7 +1896,22 @@ export default function PreopVisitPage() {
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
         <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
           <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
-            <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => {
+                  if (viewItem) {
+                    setShowViewDialog(false);
+                    setTimeout(() => handleEdit(viewItem), 50);
+                  }
+                }}
+              >
+                <Edit size={14} className="mr-1" /> 重新编辑
+              </Button>
+            </div>
           </DialogHeader>
           {viewItem && (
             <div className="grid grid-cols-[1fr_380px] gap-0 flex-1 min-h-0">

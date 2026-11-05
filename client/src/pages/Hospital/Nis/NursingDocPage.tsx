@@ -46,10 +46,9 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { Image } from '@client/src/components/ui/image';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 
 interface DocItem {
   id: string;
@@ -89,9 +88,7 @@ export default function NursingDocPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [activeTab, setActiveTab] = useState('records');
   const [showEditor, setShowEditor] = useState(false);
-  const [showViewer, setShowViewer] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const [stamped, setStamped] = useState(false);
   const [selectedType, setSelectedType] = useState('一般护理记录单');
   const [docContent, setDocContent] = useState('');
   const [selectedPatient, setSelectedPatient] = useState('');
@@ -128,7 +125,7 @@ export default function NursingDocPage() {
 
   const openViewDialog = (doc: DocItem) => {
     setViewDoc(doc);
-    setShowViewer(true);
+    setViewMode(true);
   };
 
   const openEditDialog = (doc: DocItem) => {
@@ -515,125 +512,50 @@ export default function NursingDocPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 文书查看弹窗 */}
-      <Dialog open={showViewer} onOpenChange={setShowViewer}>
-        <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
-          <DialogHeader className="border-b border-slate-200 pb-3">
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-blue-600" />
-              <DialogTitle>{viewDoc?.type} - {viewDoc?.patient}</DialogTitle>
-            </div>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto space-y-4 py-2">
-            <div className="grid grid-cols-4 gap-4 bg-slate-50 p-3 rounded-lg text-sm">
-              <div>
-                <Label className="text-xs text-slate-400">患者</Label>
-                <div className="text-slate-700 font-medium mt-0.5">{viewDoc?.patient}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">床号</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.bed}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">记录时间</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.time}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">责任护士</Label>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-slate-700">{viewDoc?.nurse}</span>
-                  {viewDoc?.nurse && (() => {
-                    const sigSrc = getSignatureByName(viewDoc.nurse, 'nurse');
-                    return sigSrc ? (
-                      <Image
-                        src={sigSrc}
-                        alt="签名"
-                        style={{
-                          maxHeight: 28,
-                          maxWidth: 120,
-                          width: 'auto',
-                          height: 'auto',
-                          objectFit: 'contain',
-                          opacity: 0.85,
-                          background: 'transparent',
-                        }}
-                      />
-                    ) : null;
-                  })()}
-                </div>
-              </div>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-700 mb-2 border-l-4 border-blue-500 pl-2">护理记录内容</h4>
-              <div className="p-3 bg-slate-50 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap min-h-[200px]">
-                {viewDoc?.content || (
-                  <span className="text-slate-400 italic">暂无记录内容</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-slate-200">
-            <Button variant="outline" size="sm" onClick={() => setStamped((prev) => !prev)}>
-              {stamped ? '取消盖章' : '盖章'}
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" />
-              导出图片
-            </Button>
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" />
-              打印
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
-              <Eye className="w-4 h-4 mr-1" />
-              查看
-            </Button>
-          </div>
-          <DialogFooter className="border-t border-slate-200 pt-3">
-            <Button variant="outline" onClick={() => setShowViewer(false)}>
-              关闭
-            </Button>
-            {viewDoc && (
-              <Button
-                onClick={() => {
-                  setShowViewer(false);
+      {/* A4 预览弹窗 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={(open) => {
+          setViewMode(open);
+          if (!open) setViewDoc(null);
+        }}
+        title={viewDoc ? `${viewDoc.type} - ${viewDoc.patient}` : '护理文书'}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (viewDoc) {
+                  setViewMode(false);
                   openEditDialog(viewDoc);
-                }}
-              >
-                <Edit className="w-4 h-4 mr-1" />
-                编辑
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* A4 预览全屏覆盖 */}
-      {viewMode && viewDoc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
-          <div className="relative w-full max-w-4xl h-full flex flex-col">
-            <div className="flex items-center justify-between mb-3 text-white">
-              <span className="text-sm">A4 文档预览</span>
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-white/10 text-white border-white/30 hover:bg-white/20"
-                onClick={() => setViewMode(false)}
-              >
-                <X className="w-4 h-4 mr-1" /> 关闭
-              </Button>
-            </div>
-            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
-              <iframe
-                title="A4 预览"
-                srcDoc={buildPrintHtml()}
-                className="w-full h-full border-0"
-                style={{ minHeight: '70vh' }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+                }
+              }}
+            >
+              <Edit className="w-4 h-4 mr-1" /> 重新编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        {viewDoc && (
+          <iframe
+            title="护理文书预览"
+            srcDoc={buildPrintHtml()}
+            style={{
+              width: '100%',
+              height: '297mm',
+              border: 'none',
+              display: 'block',
+            }}
+          />
+        )}
+      </A4DocumentDialog>
     </div>
   );
 
@@ -649,11 +571,6 @@ export default function NursingDocPage() {
       typeof window !== 'undefined'
         ? new URL(nailongEmblem, window.location.href).href
         : nailongEmblem;
-    const stampUrl =
-      typeof window !== 'undefined'
-        ? new URL(hospitalStampImg, window.location.href).href
-        : hospitalStampImg;
-
     const docType = escapeHtml(viewDoc.type || '护理记录单');
     const patient = escapeHtml(viewDoc.patient || '—');
     const bed = escapeHtml(viewDoc.bed || '—');
@@ -706,7 +623,6 @@ export default function NursingDocPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
     <div class="print-header">
       <div class="print-logo-wrap">
         <img src="${emblemUrl}" class="print-logo" alt="院徽" />

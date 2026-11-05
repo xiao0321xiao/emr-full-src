@@ -1249,7 +1249,7 @@ ${autoPrint ? `<script>
                           className="h-7 text-xs text-[#2b6cb0]"
                           onClick={() => openEdit(item)}
                         >
-                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 重新编辑
                         </Button>
                       )}
                       {item.status === 'draft' && (
@@ -2041,6 +2041,17 @@ ${autoPrint ? `<script>
         paperPadding="0"
         footerActions={
           <>
+            {selectedRecord && selectedRecord.status !== 'completed' && selectedRecord.status !== 'cancelled' && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setA4ViewOpen(false);
+                  setTimeout(() => selectedRecord && openEdit(selectedRecord), 50);
+                }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
+              </Button>
+            )}
             <Button variant="outline" onClick={handleExportTemplate}>
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>

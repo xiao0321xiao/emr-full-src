@@ -844,6 +844,119 @@ textarea.print-input {
 }
 
 /* ============================================================
+ * DocFormPage 文书表单渲染层统一规范
+ * 作用范围：[data-print-content] 内 renderFormSections 渲染的所有字段
+ * 内容：边框统一、标签对齐、同类框等高同宽、统一内边距、打印一致
+ * ============================================================ */
+
+/* --- 分节标题：与下方第一个框保持足够间距，框不压线 --- */
+[data-print-content] > div > div.mb-5 > div.font-bold,
+[data-print-content] .section-title {
+  margin-top: 16px !important;
+  margin-bottom: 10px !important;
+  padding-bottom: 4px !important;
+  border-bottom-width: 1.5px !important;
+  line-height: 1.6;
+}
+
+/* --- 字段行（非 stacked）：标签与框基线对齐，框顶不高于标签 --- */
+[data-print-content] .grid > div.items-baseline {
+  min-height: 28px;
+  align-items: baseline !important;
+}
+
+/* --- 字段行（stacked / textarea / 长标签）：标签独占一行，输入框通栏 --- */
+[data-print-content] .grid > div.flex-col {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+[data-print-content] .grid > div.flex-col > span {
+  margin-bottom: 2px;
+  line-height: 1.5;
+}
+
+/* --- 所有 textarea：统一边框 1px、统一内边距 6px 8px、行高一致 --- */
+[data-print-content] textarea {
+  border: 1px solid #64748b !important;
+  border-radius: 3px !important;
+  padding: 6px 8px !important;
+  font-size: 14px !important;
+  line-height: 1.7 !important;
+  background: #fff !important;
+  color: #1a202c !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 80px !important;
+  resize: vertical !important;
+}
+
+/* --- 所有 input[type="text"][data-print-input] 及文字输入框：统一底部边框样式 --- */
+/* 注意：DocFormPage 中单行输入使用底部下划线式（border-0 border-b），保持底框 1px */
+[data-print-content] input[type="text"],
+[data-print-content] input[type="number"] {
+  border-bottom: 1px solid #64748b !important;
+  padding: 2px 4px !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  min-height: 26px !important;
+  box-sizing: border-box !important;
+  color: #1a202c !important;
+  background: transparent !important;
+}
+
+/* --- 所有下拉选择器：与文本输入框高度、边框一致 --- */
+[data-print-content] [data-radix-select-trigger],
+[data-print-content] [role="combobox"] {
+  border-bottom: 1px solid #64748b !important;
+  min-height: 26px !important;
+  font-size: 14px !important;
+  padding: 2px 4px !important;
+  line-height: 1.5 !important;
+  box-sizing: border-box !important;
+}
+
+/* --- 标签文字：基线与框内首行文字对齐，不上飘 --- */
+[data-print-content] .grid > div > span:first-child,
+[data-print-content] .grid > div > span.text-slate-700 {
+  padding-top: 2px;
+  line-height: 24px;
+  font-size: 14px;
+  color: #334155 !important;
+  flex-shrink: 0;
+}
+
+/* --- 同类 textarea 等高：同一 section 内的 textarea 强制相同高度 --- */
+/* 使用 CSS 变量 + min-height 约束；配合 JS 侧相同的 min-height 默认值 */
+[data-print-content] .grid textarea {
+  min-height: 80px !important;
+}
+
+/* --- 打印时：边框统一为 0.5pt（约 1px 屏幕显示），保持一致 --- */
+@media print {
+  [data-print-content] textarea {
+    border: 1px solid #1a202c !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a202c !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  [data-print-content] input[type="text"],
+  [data-print-content] input[type="number"] {
+    border-bottom: 1px solid #1a202c !important;
+    color: #1a202c !important;
+    background: transparent !important;
+  }
+  [data-print-content] .section-title,
+  [data-print-content] > div > div.mb-5 > div.font-bold {
+    border-bottom-color: #1a202c !important;
+    color: #1a202c !important;
+  }
+}
+
+/* ============================================================
  * 全站签名图统一缩放规范
  * 所有签名图片保持比例 contain，不溢出容器，不拉伸变形
  * ============================================================ */

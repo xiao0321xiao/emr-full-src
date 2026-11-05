@@ -1063,7 +1063,7 @@ export default function ConsultationPage() {
                           className="h-7 text-xs text-[#2b6cb0]"
                           onClick={() => openEdit(item)}
                         >
-                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 重新编辑
                         </Button>
                       )}
                       {item.status === 'draft' && (
@@ -1592,6 +1592,17 @@ export default function ConsultationPage() {
         paperPadding="15mm 18mm"
         footerActions={
           <>
+            {selectedRecord && (selectedRecord.status === 'draft' || selectedRecord.status === 'pending_reply') && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setA4ViewOpen(false);
+                  setTimeout(() => selectedRecord && openEdit(selectedRecord), 50);
+                }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
+              </Button>
+            )}
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>

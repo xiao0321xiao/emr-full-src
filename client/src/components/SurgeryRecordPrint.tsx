@@ -303,7 +303,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         {/* 第3格：记录日期 */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            日　　期：
+            日　　　　期：
           </span>
           <div style={{
             flex: 1,

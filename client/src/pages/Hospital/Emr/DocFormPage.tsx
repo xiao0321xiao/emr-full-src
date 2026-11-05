@@ -98,6 +98,9 @@ const STATUS_LEVELS: Record<DocRecord['status'], number> = {
   qc_done: 4,
 };
 
+// 保留盖章功能的门诊病历模板白名单
+const STAMP_ENABLED_TEMPLATE_IDS = [1, 2, 3];
+
 function getStatusLabel(status: DocRecord['status']): string {
   return STATUS_LABELS[status] || status;
 }
@@ -615,6 +618,7 @@ export default function DocFormPage() {
   const template = docTemplates.find(
     (t: DocTemplate) => t.id === Number(docId)
   );
+  const isStampEnabled = template ? STAMP_ENABLED_TEMPLATE_IDS.includes(template.id) : false;
 
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
@@ -954,8 +958,8 @@ export default function DocFormPage() {
       record.doctorSigned || false,
       hospitalName,
       hospitalEnName,
-      stamped,
-      new URL(hospitalStampImg, window.location.href).href,
+      isStampEnabled && stamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
     );
 
     win.document.write(`
@@ -1011,8 +1015,8 @@ export default function DocFormPage() {
       record.doctorSigned || false,
       hospitalName,
       hospitalEnName,
-      stamped,
-      new URL(hospitalStampImg, window.location.href).href,
+      isStampEnabled && stamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
     );
     document.body.appendChild(exportContainer);
 
@@ -1077,8 +1081,8 @@ export default function DocFormPage() {
       false,
       hospitalName,
       hospitalEnName,
-      stamped,
-      new URL(hospitalStampImg, window.location.href).href,
+      isStampEnabled && stamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
     );
     document.body.appendChild(exportContainer);
 
@@ -1193,9 +1197,11 @@ export default function DocFormPage() {
             <Eye size={14} />
             查看
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setStamped((prev) => !prev)} className="gap-1">
-            {stamped ? '取消盖章' : '盖章'}
-          </Button>
+          {isStampEnabled && (
+            <Button variant="outline" size="sm" onClick={() => setStamped((prev) => !prev)} className="gap-1">
+              {stamped ? '取消盖章' : '盖章'}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
             <Printer size={14} />
             打印
@@ -1549,8 +1555,8 @@ export default function DocFormPage() {
                       record.doctorSigned || false,
                       hospitalName,
                       hospitalEnName,
-                      stamped,
-                      new URL(hospitalStampImg, window.location.href).href,
+                      isStampEnabled && stamped,
+                      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
                     )
                   : '',
               }}
@@ -2174,8 +2180,15 @@ function renderFormSections(
           onValueChange={(v) => updateField(field.key, v)}
         >
           <SelectTrigger
-            className="flex-1 w-full h-9 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus:ring-0"
-            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus:ring-0 doc-field-select"
+            style={{
+              fontFamily: '"SimSun", "宋体", serif',
+              height: '26px',
+              padding: '2px 4px',
+              lineHeight: '22px',
+              borderBottomColor: '#64748b',
+              boxSizing: 'border-box',
+            }}
           >
             <SelectValue placeholder="请选择" />
           </SelectTrigger>
@@ -2243,8 +2256,15 @@ function renderFormSections(
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full min-h-[80px] text-sm border border-slate-300 rounded-md px-2 py-1.5 bg-white focus-visible:ring-1 focus-visible:ring-blue-500 focus-visible:border-blue-500 resize-y"
-          style={{ fontFamily: '"SimSun", "宋体", serif', lineHeight: '1.8' }}
+          className="w-full text-sm border rounded-md bg-white focus-visible:ring-1 focus-visible:ring-blue-500 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            lineHeight: '1.7',
+            minHeight: '80px',
+            padding: '6px 8px',
+            borderColor: '#64748b',
+            boxSizing: 'border-box',
+          }}
         />
       );
     }
@@ -2254,8 +2274,15 @@ function renderFormSections(
         value={formData[field.key] || ''}
         onChange={(e) => updateField(field.key, e.target.value)}
         placeholder={field.placeholder || '请输入'}
-        className="flex-1 w-full h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+        className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
+        style={{
+          fontFamily: '"SimSun", "宋体", serif',
+          height: '26px',
+          padding: '2px 4px',
+          lineHeight: '22px',
+          borderBottomColor: '#64748b',
+          boxSizing: 'border-box',
+        }}
       />
     );
   };
@@ -2267,8 +2294,8 @@ function renderFormSections(
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
           <div
-            className={`font-bold mb-2 pb-1 border-b ${titleClass}`}
-            style={{ fontSize: '15px' }}
+            className={`font-bold pb-1 border-b ${titleClass}`}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px' }}
           >
             {section.name}
           </div>
@@ -2293,7 +2320,7 @@ function renderFormSections(
                   {field.label}：
                 </span>
               )}
-              <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0'}>
+              <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0 flex items-baseline'}>
                 {renderFieldInput(field, section.fields)}
               </div>
             </div>

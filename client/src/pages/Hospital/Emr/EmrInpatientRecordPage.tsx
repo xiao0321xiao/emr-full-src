@@ -12,7 +12,6 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
-  Stamp,
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -21,7 +20,6 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -126,7 +124,6 @@ export default function EmrInpatientRecordPage() {
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatient();
-  const [showSeal, setShowSeal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
 
   const STORAGE_KEY = 'emr_inpatient_record';
@@ -187,9 +184,6 @@ export default function EmrInpatientRecordPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const sealUrl = typeof window !== 'undefined'
-      ? new URL(hospitalSeal, window.location.href).href
-      : hospitalSeal;
     const sigUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -228,7 +222,6 @@ export default function EmrInpatientRecordPage() {
   .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
-  .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -265,7 +258,6 @@ export default function EmrInpatientRecordPage() {
         <span>日　　期</span>
         <span>${today}</span>
       </div>
-      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </body></html>
@@ -346,15 +338,6 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant={showSeal ? 'default' : 'outline'}
-                onClick={() => setShowSeal(!showSeal)}
-                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
-                aria-label={showSeal ? '取消盖章' : '加盖院章'}
-              >
-                <Stamp className="w-4 h-4 mr-1" />
-                {showSeal ? '已盖章' : '盖章'}
-              </Button>
               <div className="w-44">
                 <SignatureSelect
                   role="doctor"
@@ -468,8 +451,6 @@ export default function EmrInpatientRecordPage() {
                   : undefined
               }
               dateValue={getNowDateTimeString()}
-              showSeal={showSeal}
-              sealImgSrc={hospitalSeal}
               editable={!signingDoctor}
             />
           </div>
@@ -519,13 +500,6 @@ export default function EmrInpatientRecordPage() {
             <div className="print-signature-row print-seal-row">
               <div className="print-signature-label">日期：</div>
               <div className="print-signature-value print-seal-date-value">{printDate}</div>
-              {showSeal && (
-                <Image
-                  src={hospitalSeal}
-                  alt="医院公章"
-                  className="print-seal-stamp"
-                />
-              )}
             </div>
           </div>
         </div>

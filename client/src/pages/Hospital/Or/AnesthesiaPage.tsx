@@ -26,6 +26,8 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -151,7 +153,7 @@ export default function AnesthesiaPage() {
   const [editDrugs, setEditDrugs] = useState<DrugRecord[]>([]);
   const [viewMode, setViewMode] = useState(false);
 
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+  const a4ViewRef = useRef<HTMLDivElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
@@ -631,6 +633,7 @@ export default function AnesthesiaPage() {
     }
     setEditPatient({ ...patient, surgeries: [...patient.surgeries] });
     setEditDrugs(drugRecords.map((d) => ({ ...d })));
+    setViewMode(false);
     setShowEditDialog(true);
   };
 
@@ -652,16 +655,7 @@ export default function AnesthesiaPage() {
     setEditDrugs((prev) => prev.filter((d) => d.id !== id));
   };
 
-  useEffect(() => {
-    if (!viewMode) return;
-    const iframe = viewIframeRef.current;
-    if (!iframe) return;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-  }, [viewMode, buildPrintHtml]);
+
 
   return (
     <div className="space-y-4">
@@ -695,7 +689,7 @@ export default function AnesthesiaPage() {
             disabled={!patient}
           >
             <Pencil className="w-4 h-4 mr-1" />
-            编辑
+            重新编辑
           </Button>
         </div>
       </div>
@@ -1022,83 +1016,57 @@ export default function AnesthesiaPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式 - 全屏 A4 文档 */}
-      {viewMode && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6"
-          onClick={() => setViewMode(false)}
-        >
-          <div
-            className="relative w-full h-full max-w-4xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Button
-              variant="outline"
-              size="icon"
-              className="absolute -top-3 -right-3 z-10 bg-white rounded-full shadow-lg w-9 h-9"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4" />
+      {/* 查看模式 - A4 文档弹窗 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title={`麻醉记录单 - ${patient?.name || ''}`}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handleOpenEdit}>
+              <Pencil className="w-4 h-4 mr-1" /> 重新编辑
             </Button>
-            <div className="absolute top-3 left-3 z-10 flex gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setViewMode(false);
-                  setShowEditDialog(true);
-                }}
-                className="gap-1 h-8 text-xs shadow-lg"
-                style={{ backgroundColor: '#2b6cb0' }}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                重新编辑
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePrint}
-                className="gap-1 h-8 text-xs shadow-lg bg-white"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportImage}
-                className="gap-1 h-8 text-xs shadow-lg bg-white"
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-                导出图片
-              </Button>
-            </div>
-            <iframe
-              ref={viewIframeRef}
-              title="麻醉记录单查看"
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                borderRadius: '8px',
-                background: '#fff',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <div ref={a4ViewRef}>
+          {patient && (
+            <AnesthesiaPrint
+              data={{
+                patient: patient.name,
+                gender: patient.gender,
+                age: patient.age,
+                dept: patient.dept,
+                surgeries: patient.surgeries,
+                surgeon: patient.surgeon,
+                anesthesiaType: patient.anesthesiaType,
+                anesthetist: patient.anesthetist,
+                vitalRecords,
+                drugRecords,
+                signatureDate: new Date().toISOString().slice(0, 10),
               }}
             />
-          </div>
+          )}
         </div>
-      )}
+      </A4DocumentDialog>
 
       {/* 编辑麻醉记录弹窗 */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-lg flex items-center gap-2">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
+            <DialogTitle className="text-base font-medium flex items-center gap-2">
               <Pencil className="w-5 h-5 text-purple-600" />
               编辑麻醉记录
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-5 py-2">
+          <div className="space-y-5 py-4 px-5 overflow-y-auto flex-1 min-h-0">
             {/* 患者基本信息 */}
             <div>
               <div className="text-sm font-medium text-slate-800 mb-3 pb-2 border-b border-slate-100">
@@ -1300,7 +1268,7 @@ export default function AnesthesiaPage() {
               )}
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
             <Button onClick={handleEditSave}>保存修改</Button>
           </DialogFooter>

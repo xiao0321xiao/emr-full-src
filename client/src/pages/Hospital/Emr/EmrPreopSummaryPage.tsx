@@ -12,7 +12,6 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
-  Stamp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,7 +19,6 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -81,7 +79,6 @@ export default function EmrPreopSummaryPage() {
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
-  const [showSeal, setShowSeal] = useState(false);
 
   const STORAGE_KEY = 'emr_preop_summary';
 
@@ -142,9 +139,6 @@ export default function EmrPreopSummaryPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const sealUrl = typeof window !== 'undefined'
-      ? new URL(hospitalSeal, window.location.href).href
-      : hospitalSeal;
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -173,7 +167,6 @@ export default function EmrPreopSummaryPage() {
   .print-signature-value { min-width: 180px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
   .print-seal-row { position: relative; overflow: visible; padding-right: 10mm; padding-bottom: 30mm; }
   .print-seal-date-value { position: relative; z-index: 1; }
-  .print-seal-stamp { position: absolute; right: 0; bottom: 0; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -204,7 +197,6 @@ export default function EmrPreopSummaryPage() {
       <div class="print-signature-row print-seal-row">
         <div class="print-signature-label">日期：</div>
         <div class="print-signature-value print-seal-date-value">${today}</div>
-        ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
       </div>
     </div>
   </div>
@@ -284,16 +276,6 @@ export default function EmrPreopSummaryPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant={showSeal ? 'default' : 'outline'}
-                onClick={() => setShowSeal(!showSeal)}
-                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
-                aria-label={showSeal ? '取消盖章' : '加盖院章'}
-              >
-                <Stamp className="w-4 h-4 mr-1" />
-                {showSeal ? '已盖章' : '盖章'}
-              </Button>
-              <div className="w-px h-5 bg-slate-200" />
               <div className="w-56">
                 <PatientSelect
                   value={patient?.id}
@@ -395,22 +377,6 @@ export default function EmrPreopSummaryPage() {
                   }}
                 />
                 <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
-                {showSeal && (
-                  <Image
-                    src={hospitalSeal}
-                    alt="医院公章"
-                    style={{
-                      position: 'absolute',
-                      right: 0,
-                      bottom: 0,
-                      width: '50mm',
-                      height: '50mm',
-                      zIndex: 0,
-                      pointerEvents: 'none',
-                      opacity: 0.85,
-                    }}
-                  />
-                )}
               </div>
             </div>
           </div>

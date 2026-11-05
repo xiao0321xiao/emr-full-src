@@ -77,6 +77,21 @@ export interface OutpatientRecordA4Props {
     treatmentPlan?: string;
     treatmentItems?: string[];
     prescriptions?: PrintPrescriptionItem[];
+    /** 疾病知识宣教编号 */
+    healthEducationNumber?: string;
+    /** 治疗-心理测评小节下的待测评二维码 */
+    treatmentAssessmentQr?: {
+      svgString?: string;
+      imageUrl?: string;
+      label?: string;
+      subLabel?: string;
+    };
+    /** 结构化诊疗意见子项 */
+    structuredTreatment?: {
+      treatmentPlan?: string[];
+      surgery?: string[];
+      psychologicalAssessment?: string[];
+    };
   };
   /** 签名区 */
   signature: {
@@ -335,8 +350,18 @@ export function OutpatientRecordA4({
         </div>
       )}
 
-      {/* 诊疗意见（编号列表） */}
+      {/* 诊疗意见（分小节） */}
       {renderTreatmentSection(content)}
+
+      {/* 疾病知识宣教 */}
+      {content.healthEducationNumber && (
+        <div className="record-section section-inline keep-together">
+          <span className="section-label">疾病知识宣教：</span>
+          <span className="section-content">
+            第 {content.healthEducationNumber} 号
+          </span>
+        </div>
+      )}
 
       {/* 处方（Rx 表格） */}
       {content.prescriptions && content.prescriptions.length > 0 && (
@@ -345,16 +370,20 @@ export function OutpatientRecordA4({
           <table className="rx-table">
             <thead>
               <tr>
-                <th style={{ width: '30%' }}>药品名称</th>
-                <th style={{ width: '15%' }}>规格</th>
+                <th style={{ width: '5%' }}></th>
+                <th style={{ width: '28%' }}>药品名称</th>
+                <th style={{ width: '14%' }}>规格</th>
                 <th style={{ width: '10%' }}>数量</th>
-                <th style={{ width: '30%' }}>用法用量</th>
+                <th style={{ width: '28%' }}>用法用量</th>
                 <th style={{ width: '15%' }}>备注</th>
               </tr>
             </thead>
             <tbody>
               {content.prescriptions.map((p: PrintPrescriptionItem, idx: number) => (
                 <tr key={idx}>
+                  <td style={{ width: '5%', textAlign: 'center' }}>
+                    <strong>{idx + 1}.</strong>
+                  </td>
                   <td>
                     <strong>{p.drugName}</strong>
                   </td>
@@ -465,7 +494,98 @@ function renderAuxExamLines(content: OutpatientRecordA4Props['content']): ReactN
 }
 
 function renderTreatmentSection(content: OutpatientRecordA4Props['content']): ReactNode {
-  // 编号列表形式
+  // 结构化诊疗意见：分治疗计划、手术、心理测评三小节
+  if (content.structuredTreatment) {
+    const { treatmentPlan = [], surgery = [], psychologicalAssessment = [] } = content.structuredTreatment;
+    const hasQr = content.treatmentAssessmentQr &&
+      (content.treatmentAssessmentQr.svgString || content.treatmentAssessmentQr.imageUrl);
+    const hasAny = treatmentPlan.length > 0 || surgery.length > 0
+      || psychologicalAssessment.length > 0 || hasQr;
+
+    if (!hasAny) return null;
+
+    return (
+      <div className="record-section">
+        <span className="section-label">诊 疗 意 见：</span>
+        <div className="treatment-subsections">
+          {treatmentPlan.length > 0 && (
+            <div className="treatment-subsection">
+              <div className="treatment-subtitle">治疗计划：</div>
+              <ol className="numbered-list">
+                {treatmentPlan.map((item: string, idx: number) => (
+                  <li key={idx}>
+                    <span className="item-main whitespace-pre-wrap">{item}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {surgery.length > 0 && (
+            <div className="treatment-subsection">
+              <div className="treatment-subtitle">手术：</div>
+              <ol className="numbered-list">
+                {surgery.map((item: string, idx: number) => (
+                  <li key={idx}>
+                    <span className="item-main whitespace-pre-wrap">{item}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {(psychologicalAssessment.length > 0 || hasQr) && (
+            <div className="treatment-subsection">
+              <div className="treatment-subtitle">心理测评：</div>
+              <div className="treatment-assessment-body">
+                <div className="treatment-assessment-lines">
+                  {psychologicalAssessment.length > 0 ? (
+                    <ol className="numbered-list">
+                      {psychologicalAssessment.map((item: string, idx: number) => (
+                        <li key={idx}>
+                          <span className="item-main whitespace-pre-wrap">{item}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <div className="indent-text">—</div>
+                  )}
+                </div>
+                {hasQr && (
+                  <div className="treatment-qr-box" aria-label="待测评二维码">
+                    {content.treatmentAssessmentQr!.svgString && (
+                      <div
+                        dangerouslySetInnerHTML={{ __html: content.treatmentAssessmentQr!.svgString }}
+                        style={{ width: '22mm', height: '22mm', lineHeight: 0 }}
+                      />
+                    )}
+                    {content.treatmentAssessmentQr!.imageUrl && !content.treatmentAssessmentQr!.svgString && (
+                      <Image
+                        src={content.treatmentAssessmentQr!.imageUrl}
+                        alt={content.treatmentAssessmentQr!.label || '待测评二维码'}
+                        style={{ width: '22mm', height: '22mm', objectFit: 'contain' }}
+                      />
+                    )}
+                    {content.treatmentAssessmentQr!.label && (
+                      <div className="treatment-qr-label">{content.treatmentAssessmentQr!.label}</div>
+                    )}
+                    {content.treatmentAssessmentQr!.subLabel && (
+                      <div className="treatment-qr-sublabel">{content.treatmentAssessmentQr!.subLabel}</div>
+                    )}
+                    {!content.treatmentAssessmentQr!.label && !content.treatmentAssessmentQr!.subLabel && (
+                      <div className="treatment-qr-label">扫码完成全部测评</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 编号列表形式（向后兼容）
   if (content.treatmentItems && content.treatmentItems.length > 0) {
     return (
       <div className="record-section">
