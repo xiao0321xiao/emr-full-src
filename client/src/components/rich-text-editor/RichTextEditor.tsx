@@ -23,6 +23,7 @@ import {
   IndentIncrease,
   IndentDecrease,
   RemoveFormatting,
+  Paintbrush,
   FileText,
   ChevronDown,
   Search,
@@ -159,6 +160,8 @@ interface RichTextEditorProps {
   pageMargin?: { top: string; right: string; bottom: string; left: string };
   showRuler?: boolean;
   showGrid?: boolean;
+  /** 是否多页堆叠显示（仅 readOnly 模式下按分页符拆分多页） */
+  multiPage?: boolean;
 }
 
 /* ========= 工具函数 ========= */
@@ -254,6 +257,7 @@ export default function RichTextEditor({
   pageMargin = { top: '2.54cm', right: '3.17cm', bottom: '2.54cm', left: '3.17cm' },
   showRuler: initialShowRuler = true,
   showGrid: initialShowGrid = false,
+  multiPage = false,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const [showRuler, setShowRuler] = useState(initialShowRuler);
@@ -448,6 +452,71 @@ export default function RichTextEditor({
   const handleRemoveFormat = () => { focusEditor(); execCommand('removeFormat'); handleInput(); };
 
   const handleSelectAll = () => { focusEditor(); execCommand('selectAll'); };
+
+  const [formatBrushActive, setFormatBrushActive] = useState(false);
+  const formatBrushStyles = useRef<{ color?: string; bgColor?: string; bold?: boolean; italic?: boolean; underline?: boolean; fontFamily?: string; fontSize?: string } | null>(null);
+
+  const handleFormatBrush = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer.nodeType === Node.TEXT_NODE
+      ? range.startContainer.parentElement
+      : (range.startContainer as HTMLElement);
+    if (!node) return;
+    const computed = window.getComputedStyle(node);
+    formatBrushStyles.current = {
+      color: computed.color,
+      bgColor: computed.backgroundColor,
+      bold: computed.fontWeight === '700' || computed.fontWeight === 'bold',
+      italic: computed.fontStyle === 'italic',
+      underline: computed.textDecorationLine?.includes('underline'),
+      fontFamily: computed.fontFamily,
+      fontSize: computed.fontSize,
+    };
+    setFormatBrushActive(true);
+  };
+
+  const applyFormatBrush = () => {
+    if (!formatBrushActive || !formatBrushStyles.current) return;
+    const s = formatBrushStyles.current;
+    if (s.color) execCommand('foreColor', s.color);
+    if (s.bgColor && s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent') {
+      execCommand('hiliteColor', s.bgColor);
+    }
+    if (s.bold) execCommand('bold');
+    if (s.italic) execCommand('italic');
+    if (s.underline) execCommand('underline');
+    if (s.fontFamily) execCommand('fontName', s.fontFamily);
+    handleInput();
+    setFormatBrushActive(false);
+    formatBrushStyles.current = null;
+  };
+
+  const insertDate = () => {
+    focusEditor();
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    execCommand('insertHTML', `<span>${dateStr}</span>`);
+    handleInput();
+  };
+
+  /* ==== 多页拆分（按分页符） ==== */
+  const splitIntoPages = useCallback((html: string): string[] => {
+    if (!html) return [''];
+    const pageBreakRe = /<div[^>]*page-break-after\s*:\s*always[^>]*>[\s\S]*?<\/div>/gi;
+    const parts: string[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pageBreakRe.exec(html)) !== null) {
+      parts.push(html.slice(lastIndex, match.index));
+      lastIndex = match.index + match[0].length;
+    }
+    parts.push(html.slice(lastIndex));
+    return parts.filter((p) => p.trim().length > 0 || parts.length === 1);
+  }, []);
+
+  const pages = readOnly && multiPage ? splitIntoPages(value) : null;
 
   /* ==== 表格操作 ==== */
 
@@ -712,13 +781,13 @@ export default function RichTextEditor({
             color: #000;
             margin: 0;
           }
-          table { border-collapse: collapse; }
-          table td, table th { border: 1px solid #000; padding: 6px; }
+          table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+          table td, table th { border: 1px solid #000; padding: 6px; text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; }
           .field-placeholder {
-            color: #d97706;
-            background: #fef3c7;
-            padding: 1px 4px;
-            border-radius: 2px;
+            background: transparent !important;
+            border: none !important;
+            color: inherit !important;
+            padding: 0 !important;
           }
         </style>
       </head>
@@ -889,6 +958,13 @@ export default function RichTextEditor({
 
   return (
     <div className="rich-editor-wrapper flex flex-col" ref={menuBarRef}>
+      <style>{`
+        .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+        .rich-editor-wrapper [contenteditable] th,
+        .rich-editor-wrapper [contenteditable] td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+        .rich-editor-wrapper [contenteditable] .patient-info-bar table { table-layout: fixed; width: 100%; }
+        .rich-editor-wrapper [contenteditable] .patient-info-bar td { padding: 3px 6px; font-size: 12px; white-space: nowrap; vertical-align: bottom; }
+      `}</style>
       {/* 菜单栏 */}
       {!readOnly && (
         <div className="flex items-center border-b border-slate-200 bg-slate-50 px-2 py-1 text-sm">
@@ -1090,6 +1166,11 @@ export default function RichTextEditor({
             <span className="text-[10px]">分页</span>
           </ToolbarButton>
 
+          {/* 日期 */}
+          <ToolbarButton onClick={insertDate} title="插入日期">
+            <span className="text-[10px]">日期</span>
+          </ToolbarButton>
+
           {/* 字段 */}
           <ToolbarButton onClick={() => setFieldPanelOpen(true)} title="插入字段">
             <div className="flex items-center gap-0.5 text-xs">
@@ -1106,6 +1187,15 @@ export default function RichTextEditor({
 
           {/* 清除格式 */}
           <ToolbarButton onClick={handleRemoveFormat} title="清除格式"><RemoveFormatting size={14} /></ToolbarButton>
+
+          {/* 格式刷 */}
+          <ToolbarButton
+            onClick={handleFormatBrush}
+            title="格式刷"
+            className={formatBrushActive ? 'bg-yellow-100 text-yellow-700' : ''}
+          >
+            <Paintbrush size={14} />
+          </ToolbarButton>
 
           <ToolbarDivider />
 
@@ -1182,9 +1272,9 @@ export default function RichTextEditor({
         </div>
       )}
 
-      {/* 编辑区（A4 纸张） */}
+      {/* 编辑区（A4 纸张容器） */}
       <div
-        className={`flex-1 overflow-auto bg-slate-100 p-4 ${showGrid ? 'bg-slate-100' : ''}`}
+        className={`flex-1 overflow-x-hidden overflow-y-auto bg-slate-100 p-4 ${showGrid ? 'bg-slate-100' : ''}`}
         style={{
           minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
           backgroundImage: showGrid
@@ -1193,26 +1283,53 @@ export default function RichTextEditor({
           backgroundSize: showGrid ? '20px 20px' : 'auto',
         }}
       >
-        <div
-          ref={editorRef}
-          contentEditable={!readOnly}
-          suppressContentEditableWarning
-          onInput={handleInput}
-          onBlur={handleInput}
-          data-placeholder={placeholder}
-          className="mx-auto bg-white shadow-lg outline-none"
-          style={{
-            width: `${paperWidth}mm`,
-            minHeight: `${paperHeight}mm`,
-            padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
-            fontSize: '14px',
-            lineHeight: '1.8',
-            fontFamily: '"SimSun", "宋体", serif',
-            color: '#000',
-            boxSizing: 'border-box',
-            caretColor: '#000',
-          }}
-        />
+        {readOnly && multiPage && pages ? (
+          <div
+            className="flex flex-col items-center mx-auto"
+            style={{ gap: '20px' }}
+          >
+            {pages.map((pageHtml, idx) => (
+              <div
+                key={idx}
+                className="bg-white shadow-lg relative"
+                style={{
+                  width: `${paperWidth}mm`,
+                  minHeight: `${paperHeight}mm`,
+                  padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                  fontSize: '14px',
+                  lineHeight: '1.8',
+                  fontFamily: '"SimSun", "宋体", serif',
+                  color: '#000',
+                  boxSizing: 'border-box',
+                  flexShrink: 0,
+                  pageBreakAfter: 'always',
+                }}
+                dangerouslySetInnerHTML={{ __html: pageHtml }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div
+            ref={editorRef}
+            contentEditable={!readOnly}
+            suppressContentEditableWarning
+            onInput={handleInput}
+            onBlur={handleInput}
+            data-placeholder={placeholder}
+            className="mx-auto bg-white shadow-lg outline-none"
+            style={{
+              width: `${paperWidth}mm`,
+              minHeight: `${paperHeight}mm`,
+              padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+              fontSize: '14px',
+              lineHeight: '1.8',
+              fontFamily: '"SimSun", "宋体", serif',
+              color: '#000',
+              boxSizing: 'border-box',
+              caretColor: '#000',
+            }}
+          />
+        )}
       </div>
 
       {/* 底部状态栏 */}

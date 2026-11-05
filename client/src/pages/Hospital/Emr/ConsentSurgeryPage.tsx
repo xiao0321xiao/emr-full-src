@@ -793,28 +793,6 @@ export default function ConsentSurgeryPage() {
              margin-bottom: 16px !important;
              padding-bottom: 12px !important;
              border-bottom: 2px solid #334155 !important;
-             display: block !important;
-             justify-content: normal !important;
-           }
-           .print-header-left {
-             display: inline-flex !important;
-             align-items: center;
-             gap: 12px;
-           }
-           .print-header-logo {
-             height: 44px !important;
-             width: 44px !important;
-             border-radius: 50% !important;
-             object-fit: cover !important;
-           }
-            .print-header-hospital {
-              font-size: 26px !important;
-              font-weight: bold !important;
-              color: #1a365d !important;
-              line-height: 1.2 !important;
-            }
-            .print-header-right {
-             display: none !important;
            }
         }
       `}</style>
@@ -896,29 +874,60 @@ export default function ConsentSurgeryPage() {
         }
       >
         <div className="w-full" data-print-content>
-          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
-            <div className="flex items-center gap-3">
+          <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
+            <div className="flex items-center justify-center gap-[6px] w-full relative">
               <Image
                 src={nailongEmblem}
-                alt="医院logo"
-                className="print-header-logo rounded-full object-cover"
-                style={{ height: '44px', width: '44px' }}
+                alt="院徽"
+                className="rounded-full object-cover flex-shrink-0 block"
+                style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
               />
-               <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                 <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                   {hospitalName}
-                 </div>
-                 <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                   {hospitalEnName}
-                 </div>
-               </div>
-             </div>
-             <div className="text-right text-xs text-slate-600 mt-2 w-full">
-               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
-               <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
-             </div>
-            <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
-              扫码查看病历
+              <div
+                className="flex flex-col items-stretch justify-center flex-shrink-0"
+                style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+              >
+                <div
+                  className="font-bold text-black"
+                  style={{
+                    fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+                    fontSize: '24px',
+                    letterSpacing: '2px',
+                    lineHeight: 1.25,
+                    textAlign: 'justify',
+                    textAlignLast: 'justify',
+                    width: '100%',
+                    whiteSpace: 'nowrap',
+                    height: '30px',
+                  }}
+                >
+                  {hospitalName}
+                </div>
+                <div
+                  className="text-black"
+                  style={{
+                    fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    fontStyle: 'italic',
+                    letterSpacing: '1.5px',
+                    wordSpacing: '0.18em',
+                    lineHeight: 1.25,
+                    marginTop: '1px',
+                    textAlign: 'justify',
+                    textAlignLast: 'justify',
+                    textJustify: 'inter-word',
+                    width: '100%',
+                    whiteSpace: 'nowrap',
+                    height: '18px',
+                  }}
+                >
+                  {hospitalEnName}
+                </div>
+              </div>
+            </div>
+            <div className="text-right text-xs text-slate-600 mt-2 w-full">
+              <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+              <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
             </div>
           </div>
 

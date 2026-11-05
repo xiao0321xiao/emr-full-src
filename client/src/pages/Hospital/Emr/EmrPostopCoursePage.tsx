@@ -163,7 +163,7 @@ export default function EmrPostopCoursePage() {
       targetLevel > currentLevel ? targetStatus : (record?.status ?? 'draft');
 
     const base: DocRecord = record ?? createNewRecord(POSTOP_DOC_ID, POSTOP_DOC_NAME);
-    return {
+    const toSave: DocRecord = {
       ...base,
       docName: POSTOP_DOC_NAME,
       patientId: patient?.id ?? '',
@@ -176,6 +176,11 @@ export default function EmrPostopCoursePage() {
       doctorSigned: !!signingDoctor,
       status: finalStatus,
     };
+    // 提交审核/质控时，同步设置 qcStatus 为 pending
+    if (finalStatus === 'pending_review' || finalStatus === 'qc_pending') {
+      toSave.qcStatus = 'pending';
+    }
+    return toSave;
   };
 
   const handleSave = async (targetStatus: DocRecordStatus = 'saved') => {

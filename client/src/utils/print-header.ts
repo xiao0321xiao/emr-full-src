@@ -40,6 +40,7 @@ export interface BuildPrintHeaderOptions {
   titleMarginBottom?: number;
   titleMarginTop?: number;
   cnEnGap?: number;
+  bottomInfoHtml?: string;
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -215,6 +216,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     titleMarginBottom = 6,
     titleMarginTop = 3,
     cnEnGap = 1,
+    bottomInfoHtml = '',
   } = opts;
 
   const blockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
@@ -237,6 +239,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   </div>
   <div class="print-title" style="font-size:${titleFontSize}px;letter-spacing:${titleLetterSpacing};font-family:${titleFontFamily};margin-top:${titleMarginTop}px;margin-bottom:${titleMarginBottom}px;">${title}</div>
   ${subtitleHtml}
+  ${bottomInfoHtml ? `<div class="print-header-bottom-info" style="margin-top:2px;margin-bottom:8px;">${bottomInfoHtml}</div>` : ''}
   ${dividerHtml}
 </div>`;
 }

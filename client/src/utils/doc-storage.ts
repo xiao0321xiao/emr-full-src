@@ -6,7 +6,7 @@ import {
   updateDocRecord as apiUpdateDocRecord,
   deleteDocRecord as apiDeleteDocRecord,
 } from '@client/src/api/emr-docs';
-import type { DocRecord, DocRecordStatus } from '@shared/api.interface';
+import type { DocRecord, DocRecordStatus, QcDocStatus } from '@shared/api.interface';
 
 // 兼容旧导入：从 shared 重新导出 DocRecord 类型
 export type { DocRecord, DocRecordStatus };
@@ -176,7 +176,7 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
   if (isCloudId(record.id)) {
     // 已有云端记录：尝试更新
     try {
-      await apiUpdateDocRecord(record.id, {
+      const updateBody: Parameters<typeof apiUpdateDocRecord>[1] = {
         docName: toSave.docName,
         patientId: toSave.patientId,
         patientName: toSave.patientName,
@@ -184,14 +184,19 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorName: toSave.doctorName,
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
-      });
+      };
+      if (toSave.qcStatus !== undefined) updateBody.qcStatus = toSave.qcStatus as QcDocStatus;
+      if (toSave.qcComment !== undefined) updateBody.qcComment = toSave.qcComment;
+      if (toSave.qcReviewer !== undefined) updateBody.qcReviewer = toSave.qcReviewer;
+      if (toSave.qcReviewedAt !== undefined) updateBody.qcReviewedAt = toSave.qcReviewedAt;
+      await apiUpdateDocRecord(record.id, updateBody);
     } catch (error) {
       logger.warn(`云端更新文书失败 id=${record.id}，仅保存到本地`, error);
     }
   } else {
     // 本地记录：尝试创建云端记录
     try {
-      const res = await createDocRecord({
+      const createBody: Parameters<typeof createDocRecord>[0] = {
         docId: toSave.docId,
         docName: toSave.docName,
         patientId: toSave.patientId,
@@ -200,7 +205,9 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorName: toSave.doctorName,
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
-      });
+      };
+      if (toSave.qcStatus !== undefined) createBody.qcStatus = toSave.qcStatus as QcDocStatus;
+      const res = await createDocRecord(createBody);
       // 删除旧的本地记录（旧 id）
       deleteLocal(record.id);
       // 更新为云端 id
@@ -259,6 +266,7 @@ export function createNewRecord(docId: number, docName: string): DocRecord {
     doctorName: '乐可',
     doctorSigned: false,
     status: 'draft',
+    qcStatus: 'pending',
     createdAt: now,
     updatedAt: now,
   };

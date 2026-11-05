@@ -33,6 +33,7 @@ import {
   announcements,
   adminSessions,
   clinicRecords,
+  docRecords,
   assessmentTasks,
   assessmentTaskRecords,
   hisPatients,
@@ -4708,6 +4709,163 @@ export class HisService implements OnModuleInit {
       targetId: id,
       detail: '质控驳回：' + comment,
     });
+  }
+
+  // 统一质控列表：合并门诊病历 + EMR住院病历
+  async listUnifiedQcRecords(
+    page: number,
+    pageSize: number,
+    status?: string,
+    keyword?: string,
+    recordType?: 'clinic' | 'emr',
+  ): Promise<{ items: Array<{
+    id: string;
+    recordType: 'clinic' | 'emr';
+    recordNo?: string;
+    docName?: string;
+    patientName: string;
+    gender?: string;
+    age?: string;
+    department?: string;
+    doctorName?: string;
+    qcStatus: string;
+    qcComment?: string;
+    qcReviewer?: string;
+    qcReviewedAt?: string;
+    submitTime: string;
+  }>; total: number; page: number; pageSize: number }> {
+    const safePage = Math.max(1, page || 1);
+    const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const clinicItems: any[] = [];
+    const emrItems: any[] = [];
+    let clinicTotal = 0;
+    let emrTotal = 0;
+
+    if (recordType !== 'emr') {
+      const clinicConditions = [];
+      if (status) clinicConditions.push(eq(clinicRecords.qcStatus, status));
+      if (keyword) {
+        const pattern = `%${keyword}%`;
+        clinicConditions.push(
+          or(
+            ilike(clinicRecords.patientName, pattern),
+            ilike(clinicRecords.department, pattern),
+          ),
+        );
+      }
+      const clinicWhere = clinicConditions.length > 0 ? and(...clinicConditions) : undefined;
+
+      const [{ count: cCount }] = await this.db
+        .select({ count: count() })
+        .from(clinicRecords)
+        .where(clinicWhere);
+      clinicTotal = Number(cCount);
+
+      const clinicRows = await this.db
+        .select({
+          id: clinicRecords.id,
+          recordNo: clinicRecords.recordNo,
+          patientName: clinicRecords.patientName,
+          gender: clinicRecords.gender,
+          age: clinicRecords.age,
+          department: clinicRecords.department,
+          doctorName: clinicRecords.doctorName,
+          qcStatus: clinicRecords.qcStatus,
+          qcComment: clinicRecords.qcComment,
+          createdAt: clinicRecords.createdAt,
+        })
+        .from(clinicRecords)
+        .where(clinicWhere)
+        .orderBy(desc(clinicRecords.createdAt))
+        .limit(safePageSize + offset)
+        .execute();
+
+      for (const row of clinicRows) {
+        clinicItems.push({
+          id: row.id,
+          recordType: 'clinic' as const,
+          recordNo: row.recordNo ?? undefined,
+          docName: undefined,
+          patientName: row.patientName,
+          gender: row.gender ?? undefined,
+          age: row.age ?? undefined,
+          department: row.department ?? undefined,
+          doctorName: row.doctorName ?? undefined,
+          qcStatus: row.qcStatus || 'pending',
+          qcComment: row.qcComment ?? undefined,
+          qcReviewer: undefined,
+          qcReviewedAt: undefined,
+          submitTime: row.createdAt.toISOString(),
+        });
+      }
+    }
+
+    if (recordType !== 'clinic') {
+      const emrConditions = [];
+      if (status) emrConditions.push(eq((docRecords as any).qcStatus, status));
+      if (keyword) {
+        const pattern = `%${keyword}%`;
+        emrConditions.push(
+          or(
+            ilike((docRecords as any).patientName, pattern),
+            ilike((docRecords as any).docName, pattern),
+          ),
+        );
+      }
+      const emrWhere = emrConditions.length > 0 ? and(...emrConditions) : undefined;
+
+      const [{ count: eCount }] = await this.db
+        .select({ count: count() })
+        .from(docRecords)
+        .where(emrWhere);
+      emrTotal = Number(eCount);
+
+      const emrRows = await this.db
+        .select({
+          id: (docRecords as any).id,
+          docName: (docRecords as any).docName,
+          patientName: (docRecords as any).patientName,
+          doctorName: (docRecords as any).doctorName,
+          qcStatus: (docRecords as any).qcStatus,
+          qcComment: (docRecords as any).qcComment,
+          qcReviewer: (docRecords as any).qcReviewer,
+          qcReviewedAt: (docRecords as any).qcReviewedAt,
+          createdAt: (docRecords as any).createdAt,
+        })
+        .from(docRecords)
+        .where(emrWhere)
+        .orderBy(desc((docRecords as any).createdAt))
+        .limit(safePageSize + offset)
+        .execute();
+
+      for (const row of emrRows) {
+        emrItems.push({
+          id: row.id,
+          recordType: 'emr' as const,
+          recordNo: undefined,
+          docName: row.docName ?? undefined,
+          patientName: row.patientName || '',
+          gender: undefined,
+          age: undefined,
+          department: undefined,
+          doctorName: row.doctorName ?? undefined,
+          qcStatus: row.qcStatus || 'pending',
+          qcComment: row.qcComment ?? undefined,
+          qcReviewer: row.qcReviewer ?? undefined,
+          qcReviewedAt: row.qcReviewedAt ? row.qcReviewedAt.toISOString() : undefined,
+          submitTime: row.createdAt.toISOString(),
+        });
+      }
+    }
+
+    const total = clinicTotal + emrTotal;
+    const allItems = [...clinicItems, ...emrItems]
+      .sort((a, b) => new Date(b.submitTime).getTime() - new Date(a.submitTime).getTime())
+      .slice(offset, offset + safePageSize);
+
+    return { items: allItems, total, page: safePage, pageSize: safePageSize };
   }
 
   // 全局患者搜索

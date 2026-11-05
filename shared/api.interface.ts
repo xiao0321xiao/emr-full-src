@@ -109,11 +109,26 @@ export interface DocRecord {
   doctorName?: string;
   doctorSigned: boolean;
   status: DocRecordStatus;
+  qcStatus: QcDocStatus;
+  qcComment?: string;
+  qcReviewer?: string;
+  qcReviewedAt?: string;
   createdAt: string;
   updatedAt: string;
   createdBy?: string;
   updatedBy?: string;
 }
+
+export const QC_DOC_STATUSES = ['pending', 'reviewing', 'approved', 'rejected'] as const;
+export type QcDocStatus = (typeof QC_DOC_STATUSES)[number];
+export const isQcDocStatus = (v: string): v is QcDocStatus =>
+  (QC_DOC_STATUSES as readonly string[]).includes(v);
+export const QC_DOC_STATUS_LABELS: Record<QcDocStatus, string> = {
+  pending: '待质控',
+  reviewing: '质控中',
+  approved: '已通过',
+  rejected: '已退回',
+};
 
 export interface ListDocRecordsParams {
   patientId?: string;
@@ -133,6 +148,7 @@ export interface CreateDocRecordRequest {
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;
+  qcStatus?: QcDocStatus;
 }
 
 export interface CreateDocRecordResponse {
@@ -147,6 +163,33 @@ export interface UpdateDocRecordRequest {
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;
+  qcStatus?: QcDocStatus;
+  qcComment?: string;
+  qcReviewer?: string;
+  qcReviewedAt?: string;
+}
+
+export interface EmrQcListParams {
+  page: number;
+  pageSize: number;
+  status?: QcDocStatus;
+  keyword?: string;
+  doctorName?: string;
+}
+
+export interface EmrQcListResponse {
+  items: DocRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface EmrQcApproveRequest {
+  comment?: string;
+}
+
+export interface EmrQcRejectRequest {
+  comment: string;
 }
 
 export interface ClinicAssessmentResult {
@@ -652,6 +695,30 @@ export interface UpdateClinicRecordRequest {
 
 export interface ClinicRecordListResponse {
   items: ClinicRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface UnifiedQcRecord {
+  id: string;
+  recordType: 'clinic' | 'emr';
+  recordNo?: string;
+  docName?: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  department?: string;
+  doctorName?: string;
+  qcStatus: string;
+  qcComment?: string;
+  qcReviewer?: string;
+  qcReviewedAt?: string;
+  submitTime: string;
+}
+
+export interface UnifiedQcListResponse {
+  items: UnifiedQcRecord[];
   total: number;
   page: number;
   pageSize: number;

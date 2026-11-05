@@ -522,24 +522,52 @@ export default function ConsentNarcoticsPage() {
         <Card className="border-slate-200 overflow-hidden">
           <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
-            <div className="mb-5">
-              <div className="flex items-center justify-center gap-3">
+            <div className="print-header relative mb-5 pb-3 border-b-2 border-slate-700">
+              <div className="flex items-center justify-center gap-[6px] w-full relative">
                 <Image
                   src={nailongEmblem}
-                  alt="医院院徽"
-                  className="rounded-full object-cover flex-shrink-0"
-                  style={{ height: '52px', width: '52px' }}
+                  alt="院徽"
+                  className="rounded-full object-cover flex-shrink-0 block"
+                  style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
                 />
-                <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                <div
+                  className="flex flex-col items-stretch justify-center flex-shrink-0"
+                  style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+                >
                   <div
-                    className="font-bold text-slate-800"
-                    style={{ fontSize: '26px', lineHeight: 1.2, letterSpacing: '3px', textAlign: 'center' }}
+                    className="font-bold text-black"
+                    style={{
+                      fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+                      fontSize: '24px',
+                      letterSpacing: '2px',
+                      lineHeight: 1.25,
+                      textAlign: 'justify',
+                      textAlignLast: 'justify',
+                      width: '100%',
+                      whiteSpace: 'nowrap',
+                      height: '30px',
+                    }}
                   >
                     {hospitalName}
                   </div>
                   <div
-                    className="text-slate-500"
-                    style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}
+                    className="text-black"
+                    style={{
+                      fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      fontStyle: 'italic',
+                      letterSpacing: '1.5px',
+                      wordSpacing: '0.18em',
+                      lineHeight: 1.25,
+                      marginTop: '1px',
+                      textAlign: 'justify',
+                      textAlignLast: 'justify',
+                      textJustify: 'inter-word',
+                      width: '100%',
+                      whiteSpace: 'nowrap',
+                      height: '18px',
+                    }}
                   >
                     {hospitalEnName}
                   </div>
