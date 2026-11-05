@@ -35,6 +35,7 @@ import {
   ChevronRight,
   Printer,
   Download,
+  Quote,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -162,6 +163,10 @@ interface RichTextEditorProps {
   showGrid?: boolean;
   /** 是否多页堆叠显示（仅 readOnly 模式下按分页符拆分多页） */
   multiPage?: boolean;
+  /** 页码开关（受控） */
+  pageNumberEnabled?: boolean;
+  /** 页码开关变化回调 */
+  onPageNumberChange?: (enabled: boolean) => void;
 }
 
 /* ========= 工具函数 ========= */
@@ -258,10 +263,23 @@ export default function RichTextEditor({
   showRuler: initialShowRuler = true,
   showGrid: initialShowGrid = false,
   multiPage = false,
+  pageNumberEnabled: pageNumberEnabledProp,
+  onPageNumberChange,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const [showRuler, setShowRuler] = useState(initialShowRuler);
   const [showGrid, setShowGrid] = useState(initialShowGrid);
+  const [pageNumberEnabledInternal, setPageNumberEnabledInternal] = useState(true);
+  const isPageNumberControlled = pageNumberEnabledProp !== undefined;
+  const pageNumberEnabled = isPageNumberControlled ? pageNumberEnabledProp! : pageNumberEnabledInternal;
+  const togglePageNumber = () => {
+    const next = !pageNumberEnabled;
+    if (isPageNumberControlled) {
+      onPageNumberChange?.(next);
+    } else {
+      setPageNumberEnabledInternal(next);
+    }
+  };
   const [wordCount, setWordCount] = useState(0);
   const [charCount, setCharCount] = useState(0);
 
@@ -445,6 +463,11 @@ export default function RichTextEditor({
 
   const handleBulletedList = () => { focusEditor(); execCommand('insertUnorderedList'); handleInput(); };
   const handleNumberedList = () => { focusEditor(); execCommand('insertOrderedList'); handleInput(); };
+  const handleBlockquote = () => {
+    focusEditor();
+    execCommand('formatBlock', 'BLOCKQUOTE');
+    handleInput();
+  };
 
   const handleUndo = () => { focusEditor(); execCommand('undo'); handleInput(); };
   const handleRedo = () => { focusEditor(); execCommand('redo'); handleInput(); };
@@ -773,7 +796,7 @@ export default function RichTextEditor({
       <head>
         <title>文档打印</title>
         <style>
-          @page { size: A4; margin: 2.54cm 3.17cm; }
+          @page { size: A4; margin: 2.54cm 3.17cm; ${pageNumberEnabled ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }' : ''} }
           body {
             font-family: 'SimSun', '宋体', serif;
             font-size: 14px;
@@ -964,6 +987,7 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
         .rich-editor-wrapper [contenteditable] .patient-info-bar table { table-layout: fixed; width: 100%; }
         .rich-editor-wrapper [contenteditable] .patient-info-bar td { padding: 3px 6px; font-size: 12px; white-space: nowrap; vertical-align: bottom; }
+        .rich-editor-wrapper [contenteditable] blockquote { margin: 8px 0; padding: 8px 12px 8px 16px; border-left: 3px solid #cbd5e1; background: #f8fafc; color: #475569; font-style: normal; }
       `}</style>
       {/* 菜单栏 */}
       {!readOnly && (
@@ -1149,6 +1173,7 @@ export default function RichTextEditor({
           {/* 列表 */}
           <ToolbarButton onClick={handleBulletedList} title="项目符号"><List size={14} /></ToolbarButton>
           <ToolbarButton onClick={handleNumberedList} title="编号列表"><ListOrdered size={14} /></ToolbarButton>
+          <ToolbarButton onClick={handleBlockquote} title="引用块"><Quote size={14} /></ToolbarButton>
 
           <ToolbarDivider />
 
@@ -1198,6 +1223,18 @@ export default function RichTextEditor({
           </ToolbarButton>
 
           <ToolbarDivider />
+
+          {/* 页码开关 */}
+          <ToolbarButton
+            onClick={togglePageNumber}
+            title={pageNumberEnabled ? '关闭页码' : '开启页码'}
+            className={pageNumberEnabled ? 'bg-blue-50 text-blue-600' : ''}
+          >
+            <div className="flex flex-col items-center gap-0.5">
+              <FileText size={12} />
+              <span className="text-[8px]">{pageNumberEnabled ? '页码开' : '页码关'}</span>
+            </div>
+          </ToolbarButton>
 
           {/* 打印 */}
           <ToolbarButton onClick={handlePrint} title="打印"><Printer size={14} /></ToolbarButton>

@@ -10,15 +10,16 @@ import {
   Send,
   FileText,
   History,
-  Quote,
-  Calendar as CalendarIcon,
   RotateCcw,
+  ExternalLink,
   Search,
   Eye,
   Pencil,
   Stamp,
   ShieldCheck,
   AlertTriangle,
+  Quote,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import {
   Dialog,
@@ -662,6 +663,7 @@ export default function DocFormPage() {
       hospitalEnName,
       isStampEnabled && viewStamped,
       isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
     );
 
     const measureWrap = document.createElement('div');
@@ -692,7 +694,9 @@ export default function DocFormPage() {
           60,
           1123,
         );
-        addPageFooters(pages);
+        if (pageNumberEnabled) {
+          addPageFooters(pages);
+        }
         pages.forEach((page) => {
           page.style.cssText += ';box-shadow:0 4px 20px rgba(0,0,0,0.12);flex-shrink:0;';
           container.appendChild(page);
@@ -713,6 +717,41 @@ export default function DocFormPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
+  const [firstCourseRecord, setFirstCourseRecord] = useState<DocRecord | null>(null);
+  const [firstCourseLoading, setFirstCourseLoading] = useState<boolean>(false);
+  const [pageNumberEnabled, setPageNumberEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!template || template.id !== 17 || !record?.patientId) {
+      setFirstCourseRecord(null);
+      return;
+    }
+    let cancelled = false;
+    setFirstCourseLoading(true);
+    getDocHistory(16, record.patientId)
+      .then((list: DocRecord[]) => {
+        if (cancelled) return;
+        const inpatientNo = record.formData?.inpatientNo || record.formData?.patientNo;
+        let matched: DocRecord | null = null;
+        if (inpatientNo && String(inpatientNo).trim()) {
+          matched = list.find((r: DocRecord) => {
+            const ri = r.formData?.inpatientNo || r.formData?.patientNo;
+            return ri && String(ri).trim() === String(inpatientNo).trim();
+          }) || null;
+        }
+        if (!matched && list.length > 0) {
+          matched = list[0];
+        }
+        setFirstCourseRecord(matched);
+      })
+      .catch(() => {
+        if (!cancelled) setFirstCourseRecord(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFirstCourseLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [template, record?.patientId, record?.formData?.inpatientNo, record?.formData?.patientNo]);
 
   useEffect(() => {
     if (!template) return;
@@ -1157,6 +1196,7 @@ export default function DocFormPage() {
         hospitalEnName,
         isStampEnabled && stamped,
         isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+        firstCourseRecord,
       );
     }
 
@@ -1165,7 +1205,7 @@ export default function DocFormPage() {
       <html><head><meta charset="utf-8">
       <title>${title}</title>
       <style>
-        @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; @bottom-center { content: "第 " counter(page) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; } }
+        @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; ${pageNumberEnabled ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }' : ''} }
         html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; }
         * { box-sizing: border-box; }
@@ -1226,8 +1266,10 @@ export default function DocFormPage() {
         hospitalEnName,
         isStampEnabled && stamped,
         isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+        firstCourseRecord,
       );
     }
+
     document.body.appendChild(exportContainer);
 
     // 导出取消令牌：组件卸载时中止后续操作
@@ -1299,6 +1341,7 @@ export default function DocFormPage() {
       hospitalEnName,
       isStampEnabled && stamped,
       isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
     );
     document.body.appendChild(exportContainer);
 
@@ -1432,6 +1475,15 @@ export default function DocFormPage() {
               {stamped ? '取消盖章' : '盖章'}
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPageNumberEnabled(!pageNumberEnabled)}
+            className={`gap-1 ${pageNumberEnabled ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
+          >
+            <FileText size={14} />
+            页码{pageNumberEnabled ? '开' : '关'}
+          </Button>
           <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
             <Printer size={14} />
             打印
@@ -1640,10 +1692,56 @@ export default function DocFormPage() {
                   value={richHtml.replace(/__EMBLEM_URL__/g, emblemUrl)}
                   onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}
                   minHeight="800px"
+                  pageNumberEnabled={pageNumberEnabled}
+                  onPageNumberChange={setPageNumberEnabled}
                 />
               ) : template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
-                : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
+                : (
+                  <>
+                    {template.id === 17 && (
+                      <div className="mb-4 p-3 border border-blue-200 rounded-lg bg-blue-50/50" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                            <FileText size={14} className="text-blue-500" />
+                            首次病程记录（引用）
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-xs gap-1"
+                            onClick={() => {
+                              if (firstCourseRecord) {
+                                navigate(`/hospital/emr/center/16/${firstCourseRecord.id}`);
+                              } else {
+                                navigate('/hospital/emr/center/16/new');
+                              }
+                            }}
+                          >
+                            <ExternalLink size={12} />
+                            {firstCourseRecord ? '打开原文' : '去书写'}
+                          </Button>
+                        </div>
+                        {firstCourseLoading ? (
+                          <div className="text-xs text-slate-400 py-2">加载中...</div>
+                        ) : firstCourseRecord ? (
+                          <div className="text-xs text-slate-600 space-y-1">
+                            <div>记录时间：{firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+                            <div className="text-slate-500 text-xs">
+                              {firstCourseRecord.formData?.caseFeature
+                                ? String(firstCourseRecord.formData.caseFeature).slice(0, 100) + (String(firstCourseRecord.formData.caseFeature).length > 100 ? '...' : '')
+                                : '点击「打开原文」查看完整首次病程记录内容'}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-amber-600 flex items-center gap-1 py-1">
+                            <AlertTriangle size={12} />
+                            首次病程记录未完成，请先书写首次病程记录
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
                     template.id === 9 ? (
                       <div style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
@@ -1680,6 +1778,8 @@ export default function DocFormPage() {
                       </div>
                     ) : undefined,
                     isConsentTemplate(template)
+                  )}
+                    </>
                   )}
             </div>
 
@@ -1834,6 +1934,8 @@ export default function DocFormPage() {
                     multiPage
                     showRuler={false}
                     showGrid={false}
+                    pageNumberEnabled={pageNumberEnabled}
+                    onPageNumberChange={setPageNumberEnabled}
                   />
                 </div>
               ) : (
@@ -2983,6 +3085,7 @@ function buildViewDocumentHtml(
   hospitalEnName: string,
   stamped = false,
   stampUrl = '',
+  firstCourseRecord: DocRecord | null = null,
 ): string {
   const dateField = template.fields.find(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
@@ -3406,6 +3509,13 @@ function buildViewDocumentHtml(
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}
+      ${firstCourseRecord ? `<div style="margin: 8px 0 16px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; page-break-inside: avoid; break-inside: avoid;">
+        <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #334155;">首次病程记录</div>
+        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+        <div style="font-size: 13px; color: #1e293b; line-height: 1.6; white-space: pre-wrap;">${(firstCourseRecord.formData?.caseFeature || '').toString().slice(0, 500)}${(firstCourseRecord.formData?.caseFeature || '').toString().length > 500 ? '...' : ''}</div>
+      </div>` : (template.id === 17 ? `<div style="margin: 8px 0 16px; padding: 12px 14px; border: 1px dashed #f59e0b; border-radius: 4px; background: #fffbeb; page-break-inside: avoid;">
+        <div style="font-size: 13px; color: #b45309; font-weight: 500;">首次病程记录未完成</div>
+      </div>` : '')}
       ${sections}
       ${signatureAreaHtml}
     </div>
