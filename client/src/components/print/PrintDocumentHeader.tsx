@@ -126,7 +126,7 @@ export function PrintDocumentHeader({
           position: 'relative',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-start',
+          justifyContent: 'center',
           gap: 6,
           width: '100%',
         }}

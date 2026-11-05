@@ -41,27 +41,7 @@ export type GenderOption = (typeof GENDER_OPTIONS)[number];
  * 用于离线演示、测试和兜底展示
  * 当后端搜索不可用或搜索结果为空时作为 fallback
  */
-export const SAMPLE_PATIENTS: Patient[] = [
-  {
-    id: 'patient_lirenjie',
-    patientNo: 'MZ202610242199',
-    inpatientNo: 'ZY0978545449',
-    outpatientNo: 'MZ202610242199',
-    name: '李仁杰',
-    gender: '男',
-    age: 15,
-    phone: '13800138000',
-    idCard: '431024201001011234',
-    address: '湖南省郴州市嘉禾县天平苑小区',
-    department: '精神心理科',
-    ward: '一病区',
-    bedNo: '016',
-    patientType: '住院',
-    admissionDate: '2026-10-24',
-    diagnosis: '双相情感障碍、性别烦躁、神经性呕吐、反社会型人格障碍',
-    status: 'active',
-  },
-];
+export const SAMPLE_PATIENTS: Patient[] = [];
 
 /**
  * 按关键词搜索示例患者（前端兜底用）

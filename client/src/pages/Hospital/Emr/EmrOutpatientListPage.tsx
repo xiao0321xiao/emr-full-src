@@ -23,6 +23,7 @@ import {
   DialogFooter,
   DialogClose,
 } from '@client/src/components/ui/dialog';
+import { X, Printer } from 'lucide-react';
 import {
   Select,
   SelectTrigger,
@@ -48,7 +49,10 @@ import {
 import {
   listMyClinicRecords,
   deleteClinicRecord,
+  getClinicRecord,
 } from '@client/src/api/clinic';
+import { getRecordById } from '@client/src/data/clinic';
+import { buildPrintHtml } from '@client/src/utils/clinic-print';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -128,6 +132,10 @@ export default function EmrOutpatientListPage() {
   const [deptFilter, setDeptFilter] = useState('all');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [currentViewRecord, setCurrentViewRecord] = useState<EmrRecord | null>(null);
+  const [viewHtml, setViewHtml] = useState<string>('');
+  const [viewLoading, setViewLoading] = useState(false);
 
   // 加载所有门诊病历：仅从后端 API 获取
   const loadRecords = async () => {
@@ -198,8 +206,41 @@ export default function EmrOutpatientListPage() {
     return matchKeyword && matchStatus && matchDept;
   });
 
-  const handleView = (row: EmrRecord) => {
-    navigate(`/clinic/record/${row.id}`);
+  const handleView = async (row: EmrRecord) => {
+    setCurrentViewRecord(row);
+    setViewOpen(true);
+    setViewLoading(true);
+    try {
+      // 优先后端接口，失败或为本地记录时从 localStorage 读取
+      let record: ClinicRecord | null = null;
+      try {
+        record = await getClinicRecord(row.id);
+      } catch {
+        record = null;
+      }
+      if (!record) {
+        const local = getRecordById(row.id);
+        if (local) record = local as ClinicRecord;
+      }
+      if (record) {
+        const html = buildPrintHtml(record);
+        setViewHtml(html);
+      } else {
+        setViewHtml('<div style="padding:40px;text-align:center;color:#94a3b8;">暂无病历详情数据</div>');
+      }
+    } catch (err) {
+      logger.error('加载病历详情失败', err);
+      setViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载病历详情失败</div>');
+    } finally {
+      setViewLoading(false);
+    }
+  };
+
+  const handlePrintDialog = () => {
+    const iframe = document.getElementById('emr-view-iframe') as HTMLIFrameElement | null;
+    if (iframe?.contentWindow) {
+      iframe.contentWindow.print();
+    }
   };
 
   const handleEdit = (row: EmrRecord) => {
@@ -389,6 +430,59 @@ export default function EmrOutpatientListPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 查看病历 A4 弹窗 */}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <DialogContent className="max-w-[900px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
+            <DialogTitle className="text-base font-medium flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              门诊病历详情
+              {currentViewRecord && (
+                <Badge variant="outline" className="ml-2 text-xs">
+                  {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription className="sr-only">门诊病历 A4 查看</DialogDescription>
+          </DialogHeader>
+          <div
+            className="overflow-y-auto flex-1 min-h-0"
+            style={{ backgroundColor: '#f1f5f9', padding: '24px' }}
+          >
+            {viewLoading ? (
+              <div className="h-96 flex items-center justify-center">
+                <div className="animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
+              </div>
+            ) : (
+              <div style={{ width: '210mm', maxWidth: '100%', margin: '0 auto' }}>
+                <iframe
+                  id="emr-view-iframe"
+                  title="门诊病历预览"
+                  srcDoc={viewHtml}
+                  style={{
+                    width: '100%',
+                    minHeight: '297mm',
+                    height: '297mm',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '4px',
+                    background: '#fff',
+                    boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={handlePrintDialog} disabled={viewLoading}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={() => setViewOpen(false)}>
+              <X className="w-4 h-4 mr-1" /> 关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 删除确认 Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

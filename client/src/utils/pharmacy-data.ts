@@ -129,7 +129,7 @@ export const STATUS_COLORS: Record<PharmacyOrderStatus, string> = {
 
 const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'createdAt'>[] = [
   {
-    patient: '张伟', patientNo: 'P202611001', dept: '心内科', doctor: '李医生', doctorId: 'doc_li',
+    patient: '', patientNo: '', dept: '心内科', doctor: '', doctorId: '',
     drugs: '阿莫西林胶囊 0.25g*24粒 1盒 / 布洛芬缓释胶囊 0.3g*20粒 1盒',
     drugItems: [
       { id: 'd1', drugName: '阿莫西林胶囊', spec: '0.25g*24粒', dosage: '0.5g/次', usage: '口服 tid', quantity: 1, unit: '盒', price: 18.5, days: 6 },
@@ -140,7 +140,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     tips: ['患者有青霉素过敏史，阿莫西林为青霉素类药物，需谨慎使用', '布洛芬可能影响肾功能，患者肾功能正常可使用'],
   },
   {
-    patient: '王芳', patientNo: 'P202611002', dept: '呼吸内科', doctor: '赵医生', doctorId: 'doc_zhao',
+    patient: '', patientNo: '', dept: '呼吸内科', doctor: '', doctorId: '',
     drugs: '头孢呋辛酯片 0.25g*12片 2盒 / 氨溴索口服溶液 100ml 2瓶',
     drugItems: [
       { id: 'd1', drugName: '头孢呋辛酯片', spec: '0.25g*12片', dosage: '0.25g/次', usage: '口服 bid', quantity: 2, unit: '盒', price: 45.0, days: 12 },
@@ -151,7 +151,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     tips: ['头孢呋辛与氨溴索联用无明确相互作用'],
   },
   {
-    patient: '刘洋', patientNo: 'P202611003', dept: '内分泌科', doctor: '孙医生', doctorId: 'doc_sun',
+    patient: '', patientNo: '', dept: '内分泌科', doctor: '', doctorId: '',
     drugs: '二甲双胍片 0.5g*20片 3盒',
     drugItems: [
       { id: 'd1', drugName: '二甲双胍片', spec: '0.5g*20片', dosage: '0.5g/次', usage: '口服 tid', quantity: 3, unit: '盒', price: 32.0, days: 20 },
@@ -161,7 +161,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     reviewerName: '张药师', reviewedAt: new Date(Date.now() - 3600000).toISOString(),
   },
   {
-    patient: '陈明', patientNo: 'P202611004', dept: '心血管内科', doctor: '周医生', doctorId: 'doc_zhou',
+    patient: '', patientNo: '', dept: '心血管内科', doctor: '', doctorId: '',
     drugs: '氨氯地平片 5mg*7片 4盒 / 阿司匹林肠溶片 100mg*30片 2盒 / 辛伐他汀片 20mg*10片 3盒',
     drugItems: [
       { id: 'd1', drugName: '氨氯地平片', spec: '5mg*7片', dosage: '5mg/次', usage: '口服 qd', quantity: 4, unit: '盒', price: 42.0, days: 28 },
@@ -173,7 +173,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     tips: ['三种药物联用需注意监测血压和肝功能', '阿司匹林建议与食物同服减少胃肠道刺激'],
   },
   {
-    patient: '赵丽', patientNo: 'P202611005', dept: '消化内科', doctor: '吴医生', doctorId: 'doc_wu',
+    patient: '', patientNo: '', dept: '消化内科', doctor: '', doctorId: '',
     drugs: '奥美拉唑肠溶胶囊 20mg*14粒 2盒 / 蒙脱石散 3g*10袋 1盒',
     drugItems: [
       { id: 'd1', drugName: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', dosage: '20mg/次', usage: '口服 qd', quantity: 2, unit: '盒', price: 38.0, days: 28 },
@@ -185,7 +185,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     reviewedAt: new Date(Date.now() - 7200000).toISOString(),
   },
   {
-    patient: '孙强', patientNo: 'P202611006', dept: '皮肤科', doctor: '郑医生', doctorId: 'doc_zheng',
+    patient: '', patientNo: '', dept: '皮肤科', doctor: '', doctorId: '',
     drugs: '氯雷他定片 10mg*6片 2盒',
     drugItems: [
       { id: 'd1', drugName: '氯雷他定片', spec: '10mg*6片', dosage: '10mg/次', usage: '口服 qd', quantity: 2, unit: '盒', price: 28.0, days: 12 },
@@ -194,7 +194,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     diagnosis: '荨麻疹', allergy: '',
   },
   {
-    patient: '周美玲', patientNo: 'P202611007', dept: '肾内科', doctor: '钱医生', doctorId: 'doc_qian',
+    patient: '', patientNo: '', dept: '肾内科', doctor: '', doctorId: '',
     drugs: '左氧氟沙星片 0.5g*5片 1盒',
     drugItems: [
       { id: 'd1', drugName: '左氧氟沙星片', spec: '0.5g*5片', dosage: '0.5g/次', usage: '口服 qd', quantity: 1, unit: '盒', price: 58.0, days: 5 },
@@ -205,7 +205,7 @@ const SEED_PRESCRIPTIONS: Omit<PharmacyOrder, 'id' | 'prescriptionNo' | 'created
     reviewerName: '王药师', reviewedAt: new Date(Date.now() - 1800000).toISOString(),
   },
   {
-    patient: '吴建军', patientNo: 'P202611008', dept: '神经内科', doctor: '冯医生', doctorId: 'doc_feng',
+    patient: '', patientNo: '', dept: '神经内科', doctor: '', doctorId: '',
     drugs: '硝苯地平控释片 30mg*7片 4盒',
     drugItems: [
       { id: 'd1', drugName: '硝苯地平控释片', spec: '30mg*7片', dosage: '30mg/次', usage: '口服 qd', quantity: 4, unit: '盒', price: 36.0, days: 28 },

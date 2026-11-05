@@ -35,7 +35,7 @@ export const PRINT_HEADER_CSS = `
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 6px;
     width: 100%;
   }

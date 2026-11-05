@@ -91,50 +91,64 @@ export function EmrDocumentHeader({
           fontSize: '13px',
           fontFamily: 'SimSun, 宋体, serif',
           color: '#000',
-          display: 'flex',
-          flexWrap: 'wrap',
-          rowGap: '2px',
-          columnGap: '0',
           marginTop: '2px',
         }}
       >
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          姓名：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.name || dash}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          性别：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.gender || dash}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          年龄：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.age ? `${patient.age}岁` : dash}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          科别：<span style={{ display: 'inline-block', minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{dept}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          病区：<span style={{ display: 'inline-block', minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{wardDisplay}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          床号：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{bedNo}</span>
-        </span>
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          {patientNoLabel}：<span style={{ display: 'inline-block', minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patientNo}</span>
-        </span>
-        {extraRightInfo && (
-          <>
-            <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-            <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>{extraRightInfo}</span>
-          </>
-        )}
-        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
-        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
-          {admissionDateLabel}：<span style={{ display: 'inline-block', minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0, wordBreak: 'break-all' }}>{admitDate}</span>
-        </span>
+        {/* 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 —— 两端对齐 */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '2px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
+            姓名：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.name || dash}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
+            性别：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.gender || dash}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
+            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? `${patient.age}岁` : dash}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
+            科别：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dept}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
+            病区：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wardDisplay}</span>
+          </div>
+        </div>
+        {/* 第二行：床号 / 住院号 / 入院日期 —— 两端对齐 */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
+            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{bedNo}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
+            {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
+          </div>
+          {extraRightInfo && (
+            <>
+              <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>{extraRightInfo}</div>
+            </>
+          )}
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
+            {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -179,7 +193,7 @@ export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
   signLabel = '医师签名',
-  dateLabel = '日　　期',
+  dateLabel = '日　　　　期',
   dateValue,
   showSeal = false,
   sealImgSrc,
@@ -202,7 +216,7 @@ export function EmrSignatureBlock({
             fontSize: '14px',
           }}
         >
-          {/* 签名行：标签 + 下划线区（打印体名字 + 电子签名图，从左到右） */}
+          {/* 签名行：标签 + 下划线区（打印体名字 + 电子签名图，居中显示） */}
           <div
             style={{
               display: 'flex',
@@ -217,12 +231,14 @@ export function EmrSignatureBlock({
               {signLabel}：
             </span>
             <div style={{
-              flex: 1,
+              width: '280px',
+              flexShrink: 0,
               borderBottom: '1px solid #000',
               minHeight: 36,
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '6px',
+              justifyContent: 'center',
+              gap: '10px',
               paddingBottom: 2,
               overflow: 'visible',
             }}>
@@ -235,7 +251,6 @@ export function EmrSignatureBlock({
                     color: '#000',
                     fontWeight: 400,
                     fontSize: 14,
-                    paddingLeft: 4,
                     lineHeight: 1.3,
                   }}
                 >
@@ -285,7 +300,7 @@ export function EmrSignatureBlock({
             )}
             </div>
           </div>
-          {/* 日期行：占位标签（透明）+ 日期标签 + 日期值下划线，宽度与签名行等宽 */}
+          {/* 日期行：日期标签 + 日期值下划线（横线与签名行等长对齐，内容居中） */}
           <div
             style={{
               display: 'flex',
@@ -302,17 +317,16 @@ export function EmrSignatureBlock({
               {signLabel}：
             </span>
             <div style={{
-              flex: 1,
+              width: '280px',
+              flexShrink: 0,
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '4px',
+              justifyContent: 'center',
+              position: 'relative',
             }}>
-              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14 }}>
-                {dateLabel}：
-              </span>
               <span
                 style={{
-                  flex: 1,
+                  width: '100%',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
@@ -322,9 +336,24 @@ export function EmrSignatureBlock({
                   borderBottom: '1px solid #000',
                   padding: '0 4px',
                   minHeight: 22,
+                  textAlign: 'center',
                 }}
               >
                 {dateTimeStr}
+              </span>
+              {/* 日期标签：叠放在横线左侧上方，与横线左对齐 */}
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  bottom: 2,
+                  whiteSpace: 'nowrap',
+                  color: '#000',
+                  fontSize: 14,
+                  pointerEvents: 'none',
+                }}
+              >
+                {dateLabel}：
               </span>
             </div>
           </div>

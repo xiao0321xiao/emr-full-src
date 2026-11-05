@@ -6,14 +6,9 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { Search, User, X, Loader2, Hospital, Stethoscope } from 'lucide-react';
+import { Search, User, X, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Patient } from '@client/src/data/patients';
-import { Badge } from '@client/src/components/ui/badge';
 import { cn } from '@client/src/lib/utils';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@client/src/components/ui/toggle-group';
 import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -29,6 +24,8 @@ interface PatientSelectProps {
   /** 是否与全局患者上下文同步（默认 true） */
   useGlobal?: boolean;
 }
+
+const PAGE_SIZE = 20;
 
 function searchItemToPatient(item: PatientSearchItem): Patient {
   return {
@@ -71,7 +68,7 @@ function inpatientToPatient(ip: HisInpatient): Patient {
 export default function PatientSelect({
   value,
   onChange,
-  placeholder = '搜索患者（姓名/病案号/手机号）',
+  placeholder = '请选择患者',
   width,
   disabled,
   patientType = 'all',
@@ -86,8 +83,8 @@ export default function PatientSelect({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
-  const hasSearchedRef = useRef(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [page, setPage] = useState(1);
 
   // 全局患者上下文（EMR 内生效，EMR 外为 [null, noop]）
   const [globalPatient, setGlobalPatient] = useEmrPatientSafe();
@@ -107,60 +104,72 @@ export default function PatientSelect({
       setSelectedPatient(null);
       return;
     }
-    // 先从搜索结果找
     const fromResults = searchResults.find((p) => p.id === targetId);
     if (fromResults) {
       setSelectedPatient(fromResults);
       return;
     }
-    // 再从全局上下文找（页面刚加载时搜索结果可能为空）
     if (useGlobal && globalPatient && globalPatient.id === targetId) {
       setSelectedPatient(globalPatient);
       return;
     }
   }, [effectiveValue, searchResults, useGlobal, globalPatient]);
 
+  // 打开选择器时加载全部患者（不输入也显示）
   useEffect(() => {
+    if (!open) return;
+    // 如果已有结果，不重复加载
+    if (searchResults.length > 0) return;
+    loadPatients('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // 搜索防抖
+  useEffect(() => {
+    if (!open) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const kw = search.trim();
-    setLoading(true);
-    debounceRef.current = setTimeout(async () => {
-      const results: Patient[] = [];
-      try {
-        // 后端搜索始终拉全量，前端按 filterType 筛选展示
-        try {
-          const res = await api.searchPatients({
-            keyword: kw,
-            page: 1,
-            pageSize: 50,
-          });
-          results.push(...res.items.map(searchItemToPatient));
-        } catch (err) {
-          logger.warn('搜索门诊患者失败', err);
-        }
-        try {
-          const res = await api.listInpatients({
-            page: 1,
-            pageSize: 50,
-            keyword: kw,
-          });
-          results.push(...res.items.map(inpatientToPatient));
-        } catch (err) {
-          logger.warn('搜索住院患者失败', err);
-        }
-        setSearchResults(results);
-        hasSearchedRef.current = true;
-      } catch (err) {
-        logger.error('搜索患者失败', err);
-        setSearchResults([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 300);
+    debounceRef.current = setTimeout(() => {
+      loadPatients(kw);
+    }, 200);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, open]);
+
+  const loadPatients = async (kw: string) => {
+    setLoading(true);
+    const results: Patient[] = [];
+    try {
+      try {
+        const res = await api.searchPatients({
+          keyword: kw,
+          page: 1,
+          pageSize: 50,
+        });
+        results.push(...res.items.map(searchItemToPatient));
+      } catch (err) {
+        logger.warn('搜索门诊患者失败', err);
+      }
+      try {
+        const res = await api.listInpatients({
+          page: 1,
+          pageSize: 50,
+          keyword: kw,
+        });
+        results.push(...res.items.map(inpatientToPatient));
+      } catch (err) {
+        logger.warn('搜索住院患者失败', err);
+      }
+      setSearchResults(results);
+    } catch (err) {
+      logger.error('搜索患者失败', err);
+      setSearchResults([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const isInpatient = (p: Patient): boolean =>
     p.patientType === '住院' || p.patientType === 'inpatient';
@@ -172,14 +181,18 @@ export default function PatientSelect({
     return searchResults.filter((p) => !isInpatient(p));
   }, [searchResults, filterType]);
 
-  const inpatientList = useMemo(
-    () => displayPatients.filter((p) => isInpatient(p)),
-    [displayPatients],
-  );
-  const outpatientList = useMemo(
-    () => displayPatients.filter((p) => !isInpatient(p)),
-    [displayPatients],
-  );
+  // 分页
+  const totalPages = Math.max(1, Math.ceil(displayPatients.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedPatients = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return displayPatients.slice(start, start + PAGE_SIZE);
+  }, [displayPatients, currentPage]);
+
+  // 筛选变化时回到第一页
+  useEffect(() => {
+    setPage(1);
+  }, [filterType, search]);
 
   const handleSelect = (patient: Patient) => {
     setSelectedPatient(patient);
@@ -198,86 +211,30 @@ export default function PatientSelect({
   };
 
   useEffect(() => {
-     if (open && inputRef.current) {
-       inputRef.current.focus();
-     }
-   }, [open]);
-
-
-  const emptyText = loading
-    ? '加载中...'
-    : searchResults.length === 0
-    ? '未找到匹配的患者'
-    : '';
-
-  const formatPatientNo = (patient: Patient, type: 'inpatient' | 'outpatient'): string => {
-    if (type === 'inpatient') {
-      const no = patient.inpatientNo || patient.patientNo || '';
-      if (no && !no.startsWith('ZY')) return `ZY${no}`;
-      return no || '—';
+    if (open && inputRef.current) {
+      inputRef.current.focus();
     }
-    const no = patient.outpatientNo || patient.patientNo || '';
-    if (no && !no.startsWith('MZ')) return `MZ${no}`;
-    return no || '—';
+  }, [open]);
+
+  const getVisitDate = (patient: Patient): string => {
+    return patient.admissionDate || (patient as { visitDate?: string }).visitDate || '';
   };
 
-  const renderPatientItem = (
-    patient: Patient,
-    type: 'inpatient' | 'outpatient',
-  ) => (
-    <div
-      key={patient.id}
-      className={cn(
-        'px-3 py-2 rounded-md cursor-pointer hover:bg-slate-100 transition-colors',
-        selectedPatient?.id === patient.id && 'bg-blue-50',
-      )}
-      onClick={() => handleSelect(patient)}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-slate-800 flex items-center gap-1.5 min-w-0">
-          {patient.name}
-          {type === 'inpatient' ? (
-            <Badge className="bg-blue-600 text-white border-0 h-5 px-1.5 text-[10px] font-semibold shrink-0">
-              住院
-            </Badge>
-          ) : (
-            <Badge className="bg-emerald-600 text-white border-0 h-5 px-1.5 text-[10px] font-semibold shrink-0">
-              门诊
-            </Badge>
-          )}
-        </span>
-        <span className={cn(
-          'text-xs font-mono font-medium shrink-0',
-          type === 'inpatient' ? 'text-blue-700' : 'text-emerald-700',
-        )}>
-          {formatPatientNo(patient, type)}
-        </span>
-      </div>
-      <div className="mt-0.5 text-xs text-slate-500 flex items-center gap-2 pl-0.5">
-        <span>
-          {patient.gender} · {patient.age}岁
-        </span>
-        {type === 'inpatient' && patient.department && (
-          <span className="truncate flex items-center gap-1">
-            <Hospital className="w-3 h-3 text-slate-400" />
-            {patient.department}
-            {patient.bedNo ? ` · ${patient.bedNo}床` : ''}
-          </span>
-        )}
-        {type === 'outpatient' && patient.department && (
-          <span className="truncate flex items-center gap-1">
-            <Stethoscope className="w-3 h-3 text-slate-400" />
-            {patient.department}
-          </span>
-        )}
-      </div>
-      {patient.diagnosis && (
-        <div className="mt-0.5 text-xs text-slate-400 pl-0.5 truncate">
-          {patient.diagnosis}
-        </div>
-      )}
-    </div>
-  );
+  const formatDate = (dateStr: string): string => {
+    if (!dateStr) return '—';
+    return dateStr.slice(0, 10);
+  };
+
+  const getPatientNo = (patient: Patient): string => {
+    if (isInpatient(patient)) return patient.inpatientNo || patient.patientNo || '—';
+    return patient.outpatientNo || patient.patientNo || '—';
+  };
+
+  const categoryButtons: { value: 'all' | 'inpatient' | 'outpatient'; label: string }[] = [
+    { value: 'all', label: '全部' },
+    { value: 'outpatient', label: '门诊' },
+    { value: 'inpatient', label: '住院' },
+  ];
 
   return (
     <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
@@ -313,111 +270,150 @@ export default function PatientSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[360px] p-2 z-[1000]"
+        className="w-[520px] p-0 z-[1000]"
         align="start"
         side="bottom"
         sideOffset={4}
       >
-        {/* 搜索框 + 筛选按钮 固定区 */}
-        <div className="sticky top-0 z-10 bg-popover pb-2 space-y-2">
+        {/* 顶部搜索框 */}
+        <div className="px-4 pt-3 pb-2 border-b border-slate-100">
           <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
               ref={inputRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="输入姓名、病案号或手机号搜索"
-              className="pl-8"
+              placeholder="搜索患者姓名/病历号/科室"
+              className="pl-9 h-9 text-sm"
             />
             {loading && (
-              <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
             )}
           </div>
-          <ToggleGroup
-            type="single"
-            value={filterType}
-            onValueChange={(v) => v && setFilterType(v as typeof filterType)}
-            variant="outline"
-            className="w-full"
-          >
-            <ToggleGroupItem
-              value="all"
-              className="flex-1 text-xs"
-            >
-              全部
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="inpatient"
-              className="flex-1 gap-1 text-xs"
-            >
-              <Hospital className="w-3.5 h-3.5" />
-              住院
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="outpatient"
-              className="flex-1 gap-1 text-xs"
-            >
-              <Stethoscope className="w-3.5 h-3.5" />
-              门诊
-            </ToggleGroupItem>
-          </ToggleGroup>
         </div>
 
-        {/* 患者列表 滚动区 */}
-        <div
-          className="max-h-[320px] overflow-y-auto overflow-x-hidden -mx-2 px-2 py-1"
-          onWheel={(e) => {
-            const el = e.currentTarget;
-            const { scrollTop, scrollHeight, clientHeight } = el;
-            if (scrollHeight <= clientHeight + 1) return;
-            const goingDown = e.deltaY > 0;
-            const goingUp = e.deltaY < 0;
-            const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-            const atTop = scrollTop <= 0;
-            if ((goingDown && atBottom) || (goingUp && atTop)) {
-              e.stopPropagation();
-            }
-          }}
-        >
-          {displayPatients.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-400">
-              {emptyText}
+        {/* 分类按钮 */}
+        <div className="px-4 py-2 flex gap-1 border-b border-slate-100">
+          {categoryButtons.map((btn) => {
+            const active = filterType === btn.value;
+            return (
+              <button
+                key={btn.value}
+                type="button"
+                onClick={() => setFilterType(btn.value)}
+                className={cn(
+                  'px-3 py-1 text-xs font-medium rounded-md transition-colors',
+                  active
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100',
+                )}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 表格区 */}
+        <div className="max-h-[360px] overflow-y-auto">
+          {loading && displayPatients.length === 0 ? (
+            <div className="py-12 text-center text-sm text-slate-400">
+              加载中...
             </div>
-          ) : filterType === 'all' ? (
-            <>
-              {inpatientList.length > 0 && (
-                <div>
-                  <div className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-50 sticky top-0">
-                    <span className="flex items-center gap-1">
-                      <Hospital className="w-3 h-3" />
-                      住院患者
-                    </span>
-                  </div>
-                  {inpatientList.map((patient) =>
-                    renderPatientItem(patient, 'inpatient'),
-                  )}
-                </div>
-              )}
-              {outpatientList.length > 0 && (
-                <div>
-                  <div className="px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-50 sticky top-0">
-                    <span className="flex items-center gap-1">
-                      <Stethoscope className="w-3 h-3" />
-                      门诊患者
-                    </span>
-                  </div>
-                  {outpatientList.map((patient) =>
-                    renderPatientItem(patient, 'outpatient'),
-                  )}
-                </div>
-              )}
-            </>
+          ) : displayPatients.length === 0 ? (
+            <div className="py-12 text-center text-sm text-slate-400">
+              未找到匹配的患者
+            </div>
           ) : (
-            displayPatients.map((patient) =>
-              renderPatientItem(patient, filterType),
-            )
+            <>
+              {/* 表头 */}
+              <div className="px-4 py-2 sticky top-0 bg-white z-10 border-b border-slate-200">
+                <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-slate-600">
+                  <div className="col-span-2 truncate">病历号</div>
+                  <div className="col-span-2 truncate">姓名</div>
+                  <div className="col-span-1 truncate">性别</div>
+                  <div className="col-span-1 truncate">年龄</div>
+                  <div className="col-span-3 truncate">科室</div>
+                  <div className="col-span-3 truncate">就诊日期</div>
+                </div>
+              </div>
+              {/* 数据行 */}
+              <div>
+                {pagedPatients.map((patient) => (
+                  <div
+                    key={patient.id}
+                    className={cn(
+                      'px-4 py-2 cursor-pointer transition-colors',
+                      selectedPatient?.id === patient.id
+                        ? 'bg-blue-50'
+                        : 'hover:bg-slate-50',
+                    )}
+                    onClick={() => handleSelect(patient)}
+                  >
+                    <div className="grid grid-cols-12 gap-2 text-sm text-slate-700 items-center">
+                      <div className="col-span-2 truncate font-mono text-xs text-slate-500">
+                        {getPatientNo(patient)}
+                      </div>
+                      <div className="col-span-2 truncate font-medium text-slate-800">
+                        {patient.name}
+                      </div>
+                      <div className="col-span-1 truncate">{patient.gender || '—'}</div>
+                      <div className="col-span-1 truncate">
+                        {patient.age ? `${patient.age}岁` : '—'}
+                      </div>
+                      <div className="col-span-3 truncate text-slate-600">
+                        {patient.department || '—'}
+                      </div>
+                      <div className="col-span-3 truncate text-slate-500 text-xs">
+                        {formatDate(getVisitDate(patient))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
+
+        {/* 分页 */}
+        {displayPatients.length > PAGE_SIZE && (
+          <div className="px-4 py-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              共 {displayPatients.length} 位患者
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className={cn(
+                  'w-7 h-7 flex items-center justify-center rounded border transition-colors',
+                  currentPage === 1
+                    ? 'border-slate-200 text-slate-300 cursor-not-allowed'
+                    : 'border-slate-200 hover:border-blue-400 hover:text-blue-600',
+                )}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2 min-w-[40px] text-center">
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className={cn(
+                  'w-7 h-7 flex items-center justify-center rounded border transition-colors',
+                  currentPage === totalPages
+                    ? 'border-slate-200 text-slate-300 cursor-not-allowed'
+                    : 'border-slate-200 hover:border-blue-400 hover:text-blue-600',
+                )}
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

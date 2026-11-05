@@ -722,26 +722,6 @@ export default function DocFormPage() {
     });
   };
 
-  const isLiRenjie = (patient: Patient): boolean => {
-    return (
-      patient.name === '李仁杰' ||
-      patient.patientNo === 'MZ202610242199'
-    );
-  };
-
-  const LI_RENJIE_INPATIENT_INFO: Record<string, string> = {
-    patientName: '李仁杰',
-    gender: '男',
-    age: '15',
-    inpatientNo: 'ZY0978545449',
-    bedNo: '005',
-    department: '精神心理科',
-    ward: '一病区',
-    admissionDate: '2026-11-03',
-    doctorName: '乐可',
-    attendingDoctor: '乐可',
-  };
-
   const handlePatientChange = (patient: Patient | null) => {
     setContextPatient(patient);
     setRecord((prev) => {
@@ -768,17 +748,6 @@ export default function DocFormPage() {
         ward: (patient as { ward?: string })?.ward || '',
         inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
       };
-      // 新建草稿且患者为李仁杰时，自动预填充住院相关字段
-      const isNewDraft =
-        prev.status === 'draft' && Object.keys(prev.formData).length === 0;
-      if (isNewDraft && isLiRenjie(patient) && template) {
-        const templateKeys = new Set(template.fields.map((f: DocField) => f.key));
-        for (const [key, value] of Object.entries(LI_RENJIE_INPATIENT_INFO)) {
-          if (templateKeys.has(key)) {
-            baseFormData[key] = value;
-          }
-        }
-      }
       return {
         ...prev,
         patientId: patient.id,
@@ -2256,13 +2225,13 @@ function renderFormSections(
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border rounded-md bg-white focus-visible:ring-1 focus-visible:ring-blue-500 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          className="w-full text-sm border-0 border-b border-slate-400 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             lineHeight: '1.7',
             minHeight: '80px',
-            padding: '6px 8px',
-            borderColor: '#64748b',
+            padding: '6px 0',
+            borderBottomColor: '#64748b',
             boxSizing: 'border-box',
           }}
         />
@@ -2287,17 +2256,40 @@ function renderFormSections(
     );
   };
 
+  // 计算可见分节标题的序号（跳过与模板同名的第一节）
+  const visibleSectionIndex = (si: number): number => {
+    let count = 0;
+    for (let i = 0; i <= si; i++) {
+      const isFirstSame = i === 0 && sections[i].name === templateName;
+      if (!isFirstSame) count++;
+    }
+    return count;
+  };
+  const numberToChinese = (n: number): string => {
+    const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    if (n <= 10) return digits[n];
+    if (n < 20) return '十' + digits[n - 10];
+    if (n < 100) {
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      return digits[tens] + '十' + digits[ones];
+    }
+    return String(n);
+  };
+
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
+    const secNum = visibleSectionIndex(si);
+    const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
           <div
-            className={`font-bold pb-1 border-b ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px' }}
+            className={`font-bold doc-section-title ${titleClass}`}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '8px' }}
           >
-            {section.name}
+            {secNumberPrefix}{section.name}
           </div>
         )}
         {showPatientInfoInSection && (
@@ -2305,7 +2297,7 @@ function renderFormSections(
             {patientInfoBar}
           </div>
         )}
-      <div className={`grid grid-cols-2 gap-x-6 gap-y-3 ${cardBgClass}`}>
+      <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
         {section.fields.map((field) => {
           const span = field.span || 1;
           const stacked = isStackedField(field);
@@ -2316,11 +2308,14 @@ function renderFormSections(
             >
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && (
-                <span className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}>
+                <span
+                  className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: '100px', textAlign: 'right', paddingRight: '8px' } : undefined}
+                >
                   {field.label}：
                 </span>
               )}
-              <div className={stacked ? 'w-full' : 'flex-1 ml-2 min-w-0 flex items-baseline'}>
+              <div className={stacked ? 'w-full' : 'flex-1 min-w-0 flex items-baseline'}>
                 {renderFieldInput(field, section.fields)}
               </div>
             </div>
@@ -2704,8 +2699,8 @@ function buildViewDocumentHtml(
       font-weight: 700;
       font-size: 14px;
       margin: 16px 0 8px;
-      padding-bottom: 4px;
-      border-bottom: 1.5px solid #000;
+      padding: 0;
+      border: none;
       page-break-after: avoid;
       break-after: avoid;
       color: #000;
@@ -3071,6 +3066,28 @@ function buildPrintSections(
   const isSignField = (f: DocField): boolean =>
     f.type === 'doctor' || f.label.includes('签名');
 
+  const numToCn = (n: number): string => {
+    const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    if (n <= 10) return digits[n];
+    if (n < 20) return '十' + digits[n - 10];
+    if (n < 100) {
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      return digits[tens] + '十' + digits[ones];
+    }
+    return String(n);
+  };
+
+  // 计算可见分节标题序号（跳过与模板同名的第一节）
+  const getVisibleSecIndex = (si: number): number => {
+    let count = 0;
+    for (let i = 0; i <= si; i++) {
+      const isFirstSame = i === 0 && sections[i].name === template.name;
+      if (!isFirstSame) count++;
+    }
+    return count;
+  };
+
   return sections
     .map((section, si) => {
       const rows = section.fields
@@ -3116,8 +3133,10 @@ function buildPrintSections(
 
       const isFirstSameName = si === 0 && section.name === template.name;
       const firstSectionPatientHtml = si === 0 && section.name === '基本信息' ? patientInfoHtml : '';
+      const secIdx = getVisibleSecIndex(si);
+      const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${secPrefix}${section.name}</div>`}
         ${firstSectionPatientHtml}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
