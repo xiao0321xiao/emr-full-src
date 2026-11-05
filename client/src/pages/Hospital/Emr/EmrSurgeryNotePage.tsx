@@ -261,50 +261,145 @@ export default function EmrSurgeryNotePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-.print-emblem-col { display: flex; align-items: center; gap: 12px; }
-.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
-.print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
-.print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-.print-signature-img { min-width: 120px; border-bottom: none; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
-.print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
-.print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
-* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
+.print-header { position: relative; margin-bottom: 12px; }
+.print-header-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+}
+.print-emblem {
+  width: 67px;
+  height: 67px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+  background: transparent;
+}
+.hospital-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 340px;
+  min-width: 340px;
+}
+.hospital-cn {
+  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+  font-size: 24px;
+  font-weight: bold;
+  color: #000;
+  letter-spacing: 3px;
+  line-height: 1.25;
+  text-align: justify;
+  text-align-last: justify;
+  width: 100%;
+  display: block;
+  height: 30px;
+  white-space: nowrap !important;
+  flex-shrink: 0;
+}
+.hospital-en {
+  font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive;
+  font-size: 13px;
+  font-weight: 600;
+  color: #000;
+  font-style: italic;
+  letter-spacing: 1.5px;
+  word-spacing: 0.18em;
+  line-height: 1.25;
+  margin-top: 2px;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-word;
+  width: 100%;
+  display: block;
+  height: 18px;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  flex-shrink: 0;
+}
+.print-patient-info {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  font-size: 13px;
+  color: #000;
+  text-align: right;
+  line-height: 1.8;
+  font-family: "SimSun", "宋体", serif;
+}
+.print-title {
+  font-size: 22px;
+  font-weight: bold;
+  text-align: center;
+  letter-spacing: 0.15em;
+  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+  color: #000;
+  margin-top: 3px;
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+.print-header-divider {
+  border-bottom: 2px solid #000;
+  margin-bottom: 12px;
+}
+.print-body { font-size: 14px; line-height: 1.8; color: #000; }
+.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
+.print-signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
+.print-signature-col { min-width: 240px; }
+.print-sig-row { display: flex; align-items: flex-end; gap: 4px; }
+.print-sig-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #000; }
+.print-sig-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
+.print-sig-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
+.print-sig-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
+.print-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+.print-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; color: #000; }
+.print-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
+.print-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; }
+.print-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
 </style></head><body>
 <div class="a4-page">
   <div class="print-header">
-    <div class="print-emblem-col">
+    <div class="print-header-row">
       <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hospitalName}</div>
-        <div class="print-hospital-en">${hospitalEnName}</div>
+      <div class="hospital-block">
+        <div class="hospital-cn">${hospitalName}</div>
+        <div class="hospital-en">${hospitalEnName}</div>
+      </div>
+      <div class="print-patient-info">
+        <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+        <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
-    </div>
+    <div class="print-title">手 术 记 录</div>
+    <div class="print-header-divider"></div>
   </div>
-  <h1 class="print-title">手 术 记 录</h1>
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
   <div class="print-signature-block">
-    <div class="print-signature-row">
-      <span class="print-signature-label">术者签名：</span>
-      <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="术者签名" />` : ''}</span>
-    </div>
-    <div class="print-signature-row">
-      <span class="print-signature-label">日期：</span>
-      <span class="print-signature-value">${dateStr}</span>
+    <div class="print-signature-col">
+      <div class="print-sig-row">
+        <span class="print-sig-label">术者签名：</span>
+        <span class="print-sig-line">
+          ${signingDoctor ? `<span class="print-sig-name">${signingDoctor}</span>` : ''}
+          ${signImg ? `<img src="${signImg}" class="print-sig-img" alt="术者签名" />` : ''}
+        </span>
+      </div>
+      <div class="print-date-row">
+        <span class="print-date-placeholder">术者签名：</span>
+        <span class="print-date-inner">
+          <span class="print-date-label">日　　期：</span>
+          <span class="print-date-value">${dateStr}</span>
+        </span>
+      </div>
     </div>
   </div>
 </div>
@@ -561,9 +656,9 @@ img { max-width: 100%; }
       <div id="print-content" className="hidden">
         <div className="print-page">
           <div className="print-header">
-            <div className="flex items-center gap-3">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
-              <div>
+            <div className="print-header-row">
+              <Image src={nailongEmblem} alt="医院院徽" className="print-emblem" />
+              <div className="print-hospital-block">
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
                  <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
@@ -574,25 +669,32 @@ img { max-width: 100%; }
             </div>
           </div>
           <h1 className="print-title">手 术 记 录</h1>
+          <div className="print-header-divider"></div>
           <div className="print-body">
             <pre className="print-pre">{content}</pre>
           </div>
           <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">术者签名：</div>
-              <div className="print-signature-img">
-               {signingDoctor && (
-                 <Image
-                    src={getSignatureByName(signingDoctor, 'doctor')}
-                   alt="术者签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
-               )}
+            <div className="print-signature-col">
+              <div className="print-sig-row">
+                <span className="print-sig-label">术者签名：</span>
+                <span className="print-sig-line">
+                  {signingDoctor && <span className="print-sig-name">{signingDoctor}</span>}
+                  {signingDoctor && (
+                    <Image
+                      src={getSignatureByName(signingDoctor, 'doctor')}
+                      alt="术者签名"
+                      className="print-sig-img"
+                    />
+                  )}
+                </span>
               </div>
-            </div>
-            <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
+              <div className="print-date-row">
+                <span className="print-date-placeholder">术者签名：</span>
+                <span className="print-date-inner">
+                  <span className="print-date-label">日　　期：</span>
+                  <span className="print-date-value">{printDate}</span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -626,47 +728,94 @@ img { max-width: 100%; }
             color: #1a202c;
           }
           .print-header {
+            position: relative !important;
+            display: block !important;
+            padding-bottom: 0 !important;
+            margin-bottom: 12px !important;
+            border-bottom: none !important;
+          }
+          .print-header-row {
+            position: relative !important;
             display: flex !important;
             align-items: center !important;
-            justify-content: space-between !important;
-            padding-bottom: 12px !important;
-            margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
+            justify-content: flex-start !important;
+            gap: 6px !important;
+            width: 100% !important;
           }
-          .print-logo {
-            width: 48px !important;
-            height: 48px !important;
+          .print-emblem {
+            width: 67px !important;
+            height: 67px !important;
             border-radius: 50% !important;
             object-fit: cover !important;
+            flex-shrink: 0 !important;
+            display: block !important;
+            background: transparent !important;
+          }
+          .print-hospital-block {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            justify-content: center !important;
+            flex-shrink: 0 !important;
+            width: 340px !important;
+            min-width: 340px !important;
           }
            .print-hospital-name {
-             font-size: 26px !important;
+             font-family: "SimHei", "微软雅黑", "黑体", sans-serif !important;
+             font-size: 24px !important;
              font-weight: bold !important;
-             color: #1a365d !important;
-             line-height: 1.2 !important;
-           }
-           .print-hospital-en {
-             font-size: 10px !important;
-             color: #64748b !important;
-             letter-spacing: 0.22em !important;
-             margin-top: 2px !important;
-             font-family: Georgia, serif !important;
+             color: #000 !important;
+             letter-spacing: 3px !important;
+             line-height: 1.25 !important;
              text-align: justify !important;
              text-align-last: justify !important;
+             width: 100% !important;
+             height: 30px !important;
+             white-space: nowrap !important;
+             flex-shrink: 0 !important;
+           }
+           .print-hospital-en {
+             font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", cursive !important;
+             font-size: 13px !important;
+             font-weight: 600 !important;
+             color: #000 !important;
+             font-style: italic !important;
+             letter-spacing: 1.5px !important;
+             word-spacing: 0.18em !important;
+             line-height: 1.25 !important;
+             margin-top: 2px !important;
+             text-align: justify !important;
+             text-align-last: justify !important;
+             text-justify: inter-word !important;
+             width: 100% !important;
+             height: 18px !important;
+             white-space: nowrap !important;
+             overflow: visible !important;
+             flex-shrink: 0 !important;
            }
           .print-patient-info {
+            position: absolute !important;
+            right: 0 !important;
+            bottom: 4px !important;
             text-align: right !important;
-            font-size: 12px !important;
-            color: #475569 !important;
+            font-size: 13px !important;
+            color: #000 !important;
             line-height: 1.8 !important;
+            font-family: "SimSun", "宋体", serif !important;
           }
           .print-title {
             text-align: center !important;
             font-size: 22px !important;
             font-weight: bold !important;
-            color: #1e293b !important;
-            margin: 10px 0 24px 0 !important;
-            letter-spacing: 0.2em !important;
+            color: #000 !important;
+            margin-top: 3px !important;
+            margin-bottom: 6px !important;
+            letter-spacing: 0.15em !important;
+            font-family: "SimHei", "微软雅黑", "黑体", sans-serif !important;
+          }
+          .print-header-divider {
+            border-bottom: 2px solid #000 !important;
+            margin-bottom: 12px !important;
           }
           .print-body {
             font-size: 14px !important;
@@ -684,38 +833,86 @@ img { max-width: 100%; }
           }
           .print-signature-block {
             margin-top: 40px !important;
-            padding-top: 16px !important;
             display: flex !important;
             justify-content: flex-end !important;
-            gap: 40px !important;
+            gap: 20px !important;
           }
-          .print-signature-row {
+          .print-signature-col {
+            min-width: 240px !important;
+          }
+          .print-sig-row {
             display: flex !important;
             align-items: flex-end !important;
-            gap: 8px !important;
-            margin-bottom: 8px !important;
+            gap: 4px !important;
           }
-          .print-signature-label {
+          .print-sig-label {
             font-size: 14px !important;
-            color: #475569 !important;
+            color: #000 !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+          }
+          .print-sig-line {
+            flex: 1 !important;
+            display: flex !important;
+            align-items: flex-end !important;
+            gap: 6px !important;
+            min-height: 40px !important;
+            border-bottom: 1px solid #000 !important;
+            padding-bottom: 2px !important;
+            overflow: visible !important;
+          }
+          .print-sig-name {
+            display: inline-block !important;
+            font-family: "SimSun", "宋体", serif !important;
+            font-size: 14px !important;
+            color: #000 !important;
+            padding-left: 4px !important;
+            line-height: 1.3 !important;
+            flex-shrink: 0 !important;
             white-space: nowrap !important;
           }
-          .print-signature-img {
-            min-width: 100px !important;
-            border-bottom: none !important;
-            padding-bottom: 4px !important;
-            display: flex !important;
-            justify-content: flex-end !important;
-            height: 44px !important;
-            align-items: flex-end !important;
-            overflow: hidden !important;
+          .print-sig-img {
+            max-width: 140px !important;
+            max-height: 40px !important;
+            width: auto !important;
+            height: auto !important;
+            object-fit: contain !important;
+            opacity: 0.9 !important;
+            background: transparent !important;
+            flex-shrink: 0 !important;
           }
-          .print-signature-value {
-            min-width: 120px !important;
-            border-bottom: none !important;
-            padding-bottom: 4px !important;
+          .print-date-row {
+            display: flex !important;
+            align-items: flex-end !important;
+            gap: 4px !important;
+            margin-top: 6px !important;
+          }
+          .print-date-placeholder {
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            visibility: hidden !important;
             font-size: 14px !important;
-            text-align: right !important;
+            color: #000 !important;
+          }
+          .print-date-inner {
+            flex: 1 !important;
+            display: flex !important;
+            align-items: flex-end !important;
+            gap: 4px !important;
+          }
+          .print-date-label {
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            font-size: 14px !important;
+            color: #000 !important;
+          }
+          .print-date-value {
+            flex: 1 !important;
+            border-bottom: 1px solid #000 !important;
+            padding: 0 4px !important;
+            font-size: 14px !important;
+            min-height: 22px !important;
+            text-align: left !important;
           }
           body {
             overflow: visible !important;

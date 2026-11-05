@@ -1,6 +1,5 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -37,6 +36,7 @@ import { AnesthesiologistSelect } from '@client/src/components/selectors/Anesthe
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -143,9 +143,7 @@ export default function SurgeryRequestPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisSurgeryRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
-  const [viewMode, setViewMode] = useState<'dialog' | 'a4'>('dialog');
-  const [stamped, setStamped] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [a4ViewOpen, setA4ViewOpen] = useState(false);
 
   // 表单状态
   const [form, setForm] = useState({
@@ -789,21 +787,20 @@ export default function SurgeryRequestPage() {
     completeMutation.isPending ||
     cancelMutation.isPending;
 
-  // 签名图 HTML 辅助：水平居中于横线
-  const buildSignatureLineHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
+  // 签名图 HTML 辅助
+  const buildSignatureImgHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
     if (!name) return '';
     const sigUrl = getSignatureByName(name, role);
     return `<img src="${sigUrl}" class="signature-img" alt="${name}签名" onerror="this.style.display='none'" />`;
   };
 
   // ===== A4 文档版式 =====
-  const buildPrintHtml = (r: HisSurgeryRequest): string => {
+  const buildPrintHtml = (r: HisSurgeryRequest, autoPrint = true): string => {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
     const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
-    const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     return `
 <!DOCTYPE html>
@@ -820,21 +817,24 @@ export default function SurgeryRequestPage() {
   .print-header-divider { margin-bottom: 16px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
   .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
-  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 8px; }
+  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 8px; white-space: nowrap; }
   .info-label::after { content: "："; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
-  .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; }
+  .signature-col { flex: 1; min-width: 0; }
+  .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 40px; position: relative; overflow: visible; }
-  .signature-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; margin-bottom: 2px; background: transparent; display: block; }
-  .signature-name { display: none; }
-  .footer-date { margin-top: 24px; text-align: right; font-size: 14px; }
+  .signature-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
+  .signature-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
+  .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
+  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+  .signature-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; }
+  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
+  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; }
+  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
 </style></head><body>
   <div class="print-page">
-    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '手 术 申 请 单',
@@ -898,23 +898,50 @@ export default function SurgeryRequestPage() {
       <div class="signature-col">
         <div class="signature-line-wrap">
           <span class="signature-label">手术医师签名：</span>
-          <span class="signature-line">${buildSignatureLineHtml(r.surgeonName || '', 'doctor')}</span>
+          <span class="signature-line">
+            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
+            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
+          </span>
         </div>
-        <div class="signature-name">${r.surgeonName || ''}</div>
+        <div class="signature-date-wrap">
+          <span class="signature-date-placeholder">手术医师签名：</span>
+          <span class="signature-date-inner">
+            <span class="signature-date-label">日　　期：</span>
+            <span class="signature-date-value">${requestDate}</span>
+          </span>
+        </div>
       </div>
       <div class="signature-col">
         <div class="signature-line-wrap">
           <span class="signature-label">助手签名：</span>
-          <span class="signature-line">${buildSignatureLineHtml(r.assistantName || '', 'doctor')}</span>
+          <span class="signature-line">
+            ${r.assistantName ? `<span class="signature-name">${r.assistantName}</span>` : ''}
+            ${buildSignatureImgHtml(r.assistantName || '', 'doctor')}
+          </span>
         </div>
-        <div class="signature-name">${r.assistantName || ''}</div>
+        <div class="signature-date-wrap">
+          <span class="signature-date-placeholder">助手签名：</span>
+          <span class="signature-date-inner">
+            <span class="signature-date-label">日　　期：</span>
+            <span class="signature-date-value">${requestDate}</span>
+          </span>
+        </div>
       </div>
       <div class="signature-col">
         <div class="signature-line-wrap">
           <span class="signature-label">麻醉医师签名：</span>
-          <span class="signature-line">${buildSignatureLineHtml(r.anesthesiologistName || '', 'anesthesia')}</span>
+          <span class="signature-line">
+            ${r.anesthesiologistName ? `<span class="signature-name">${r.anesthesiologistName}</span>` : ''}
+            ${buildSignatureImgHtml(r.anesthesiologistName || '', 'anesthesia')}
+          </span>
         </div>
-        <div class="signature-name">${r.anesthesiologistName || ''}</div>
+        <div class="signature-date-wrap">
+          <span class="signature-date-placeholder">麻醉医师签名：</span>
+          <span class="signature-date-inner">
+            <span class="signature-date-label">日　　期：</span>
+            <span class="signature-date-value">${requestDate}</span>
+          </span>
+        </div>
       </div>
     </div>
 
@@ -922,22 +949,39 @@ export default function SurgeryRequestPage() {
       <div class="signature-col">
         <div class="signature-line-wrap">
           <span class="signature-label">科主任签名：</span>
-          <span class="signature-line">${buildSignatureLineHtml(r.deptApprover || '', 'doctor')}</span>
+          <span class="signature-line">
+            ${r.deptApprover ? `<span class="signature-name">${r.deptApprover}</span>` : ''}
+            ${buildSignatureImgHtml(r.deptApprover || '', 'doctor')}
+          </span>
         </div>
-        <div class="signature-name">${r.deptApprover || ''}</div>
+        <div class="signature-date-wrap">
+          <span class="signature-date-placeholder">科主任签名：</span>
+          <span class="signature-date-inner">
+            <span class="signature-date-label">日　　期：</span>
+            <span class="signature-date-value">${requestDate}</span>
+          </span>
+        </div>
       </div>
       <div class="signature-col">
         <div class="signature-line-wrap">
           <span class="signature-label">申请医师签名：</span>
-          <span class="signature-line">${buildSignatureLineHtml(r.surgeonName || '', 'doctor')}</span>
+          <span class="signature-line">
+            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
+            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
+          </span>
         </div>
-        <div class="signature-name">${r.surgeonName || ''}</div>
+        <div class="signature-date-wrap">
+          <span class="signature-date-placeholder">申请医师签名：</span>
+          <span class="signature-date-inner">
+            <span class="signature-date-label">日　　期：</span>
+            <span class="signature-date-value">${requestDate}</span>
+          </span>
+        </div>
       </div>
+      <div class="signature-col"></div>
     </div>
-
-    <div class="footer-date">申请日期：${requestDate}</div>
   </div>
-<script>
+${autoPrint ? `<script>
 (function() {
   function doPrint() {
     try { window.focus(); window.print(); } catch(e) {}
@@ -948,7 +992,7 @@ export default function SurgeryRequestPage() {
     window.addEventListener('load', function() { setTimeout(doPrint, 150); });
   }
 })();
-<\/script>
+<\/script>` : ''}
 </body></html>
 `;
   };
@@ -1057,18 +1101,6 @@ export default function SurgeryRequestPage() {
       toast.error('导出模板失败，请稍后重试');
     }
   };
-
-  // iframe 预览渲染
-  useEffect(() => {
-    if (viewMode !== 'a4' || !detailOpen || !selectedRecord || !iframeRef.current) return;
-    const iframe = iframeRef.current;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    const html = buildPrintHtml(selectedRecord);
-    doc.open();
-    doc.write(html);
-    doc.close();
-  }, [viewMode, detailOpen, selectedRecord]);
 
   const tabs: { key: SurgeryTab; label: string }[] = [
     { key: 'mine', label: '我的申请' },
@@ -1835,7 +1867,7 @@ export default function SurgeryRequestPage() {
       </Dialog>
 
       {/* 详情对话框 */}
-      <Dialog open={detailOpen} onOpenChange={(o) => { setDetailOpen(o); if (!o) setViewMode('dialog'); }}>
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
@@ -1853,25 +1885,23 @@ export default function SurgeryRequestPage() {
           <div className="flex gap-1 border-b border-slate-200 pb-2 mb-3">
             <Button
               size="sm"
-              variant={viewMode === 'dialog' ? 'default' : 'ghost'}
+              variant="default"
               className="h-7 text-xs"
-              style={viewMode === 'dialog' ? { backgroundColor: '#2b6cb0' } : undefined}
-              onClick={() => setViewMode('dialog')}
+              style={{ backgroundColor: '#2b6cb0' }}
             >
               <FileText className="w-3.5 h-3.5 mr-1" /> 详情
             </Button>
             <Button
               size="sm"
-              variant={viewMode === 'a4' ? 'default' : 'ghost'}
+              variant="ghost"
               className="h-7 text-xs"
-              style={viewMode === 'a4' ? { backgroundColor: '#2b6cb0' } : undefined}
-              onClick={() => setViewMode('a4')}
+              onClick={() => setA4ViewOpen(true)}
             >
               <Eye className="w-3.5 h-3.5 mr-1" /> A4 查看
             </Button>
           </div>
 
-          {selectedRecord && viewMode === 'dialog' && (
+          {selectedRecord && (
             <div className="space-y-4 text-sm overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-3 gap-4">
                 <div className="flex items-center gap-2">
@@ -1982,41 +2012,12 @@ export default function SurgeryRequestPage() {
             </div>
           )}
 
-          {selectedRecord && viewMode === 'a4' && (
-            <div
-              className="flex-1 min-h-0 rounded-md overflow-auto p-4"
-              style={{ minHeight: 500, backgroundColor: '#f0f2f5' }}
-            >
-              <div
-                style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  margin: '0 auto',
-                  background: '#fff',
-                  border: '1px solid #2563eb',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <iframe
-                  ref={iframeRef}
-                  title="手术申请单 A4 预览"
-                  style={{ width: '100%', height: '297mm', border: 'none', display: 'block' }}
-                  srcDoc={buildPrintHtml(selectedRecord)}
-                />
-              </div>
-            </div>
-          )}
-
           <DialogFooter className="flex items-center gap-2">
             <Button variant="outline" onClick={() => setDetailOpen(false)}>
               关闭
             </Button>
             {selectedRecord && (
               <>
-                <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
-                  {stamped ? '取消盖章' : '盖章'}
-                </Button>
                 <Button variant="outline" onClick={handleExportTemplate}>
                   <FileText className="w-4 h-4 mr-1" /> 导出模板
                 </Button>
@@ -2031,6 +2032,40 @@ export default function SurgeryRequestPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* A4 预览弹窗 */}
+      <A4DocumentDialog
+        open={a4ViewOpen}
+        onOpenChange={setA4ViewOpen}
+        title={`手术申请单 - ${selectedRecord?.patientName || ''}`}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handleExportTemplate}>
+              <FileText className="w-4 h-4 mr-1" /> 导出模板
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        {selectedRecord && a4ViewOpen && (
+          <iframe
+            title="手术申请单 A4 预览"
+            srcDoc={buildPrintHtml(selectedRecord, false)}
+            style={{
+              width: '210mm',
+              height: '297mm',
+              border: 'none',
+              display: 'block',
+            }}
+          />
+        )}
+      </A4DocumentDialog>
 
       {/* 操作对话框 */}
       <Dialog open={actionDialog.open} onOpenChange={(o) => !o && setActionDialog({ type: '', open: false })}>

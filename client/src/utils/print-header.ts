@@ -24,7 +24,7 @@ export interface BuildPrintHeaderOptions {
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 const DEFAULT_CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive';
 const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
@@ -32,15 +32,20 @@ const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 export const PRINT_HEADER_CSS = `
   .print-header { position: relative; margin-bottom: 12px; }
   .print-header-row {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: 6px;
     width: 100%;
   }
   .print-emblem {
-    width: 67px;
-    height: 67px;
+    width: 67px !important;
+    height: 67px !important;
+    max-width: 67px !important;
+    max-height: 67px !important;
+    min-width: 67px !important;
+    min-height: 67px !important;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
@@ -52,6 +57,7 @@ export const PRINT_HEADER_CSS = `
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
+    flex-shrink: 0;
   }
   .hospital-cn {
     font-family: ${DEFAULT_CN_FONT};
@@ -63,8 +69,11 @@ export const PRINT_HEADER_CSS = `
     text-align: justify;
     text-align-last: justify;
     width: 100%;
+    min-width: 100%;
     display: block;
     height: 30px;
+    white-space: nowrap !important;
+    flex-shrink: 0;
   }
   .hospital-en {
     font-family: ${DEFAULT_EN_FONT};
@@ -82,6 +91,9 @@ export const PRINT_HEADER_CSS = `
     width: 100%;
     display: block;
     height: 18px;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    flex-shrink: 0;
   }
   .print-header-right {
     position: absolute;
@@ -130,12 +142,12 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     enFontFamily = DEFAULT_EN_FONT,
     titleFontFamily = DEFAULT_TITLE_FONT,
     hospitalBlockWidth,
-    titleMarginBottom = 3,
-    titleMarginTop = 2,
-    cnEnGap = 0,
+    titleMarginBottom = 6,
+    titleMarginTop = 3,
+    cnEnGap = 1,
   } = opts;
 
-  const blockWidth = hospitalBlockWidth ?? cnFontSize * 10 + 20;
+  const blockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
@@ -143,20 +155,16 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  const rightHtml = rightContentHtml
-    ? `<div class="print-header-right">${rightContentHtml}</div>`
-    : '';
-
   return `
 <div class="print-header">
   <div class="print-header-row">
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${emblemSize}px;height:${emblemSize}px;" />
     <div class="hospital-block" style="width:${blockWidth}px;min-width:${blockWidth}px;">
-      <div class="hospital-cn" style="font-size:${cnFontSize}px;letter-spacing:${cnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};margin-top:${cnEnGap}px;height:${enHeight}px;">${hospitalEn}</div>
+      <div class="hospital-cn" style="font-size:${cnFontSize}px;letter-spacing:${cnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;min-width:${blockWidth}px;">${hospitalName}</div>
+      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
     </div>
+    ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>
-  ${rightHtml}
   <div class="print-title" style="font-size:${titleFontSize}px;letter-spacing:${titleLetterSpacing};font-family:${titleFontFamily};margin-top:${titleMarginTop}px;margin-bottom:${titleMarginBottom}px;">${title}</div>
   ${subtitleHtml}
   ${dividerHtml}

@@ -1,6 +1,5 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 interface VitalRecord {
@@ -37,6 +36,7 @@ interface AnesthesiaPrintProps {
     bedNo?: string;
     patientNo?: string;
     surgeries: string[];
+    surgeon?: string;
     surgeryDate?: string;
     anesthesiaType: string;
     anesthetist: string;
@@ -152,47 +152,16 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
   const anesthesiologistSigSrc = data.anesthetist
     ? getSignatureByName(data.anesthetist, 'anesthesia')
     : '';
+  const surgeonSigSrc = data.surgeon
+    ? getSignatureByName(data.surgeon, 'doctor')
+    : '';
 
   const get = (v: string | number | undefined): string => {
     if (v === undefined || v === null || v === '') return DASH;
     return String(v);
   };
 
-  const SignLine: React.FC<{
-    label: string;
-    name?: string;
-    sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
-        {label}：
-      </span>
-      {sigSrc && name ? (
-        <Image
-          src={sigSrc}
-          alt={`${name || ''}签名`}
-          style={{
-            maxHeight: 36,
-            height: 36,
-            width: 'auto',
-            maxWidth: 200,
-            objectFit: 'contain',
-            backgroundColor: 'transparent',
-            backgroundImage: 'none',
-            display: 'block',
-            flexShrink: 0,
-            marginLeft: '20px',
-          }}
-        />
-      ) : name ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 400, marginLeft: '20px' }}>
-          {name}
-        </span>
-      ) : null}
-    </div>
-  );
-
-  // 默认5个时间点：诱导前、诱导后、切皮时、术中30min、术毕
+  // 默认5个时间点
   const defaultVitalPoints = [
     { label: '诱导前', hr: 75, sbp: 120, dbp: 80, spo2: 98, etco2: 38, temp: '36.5' },
     { label: '诱导后', hr: 68, sbp: 105, dbp: 65, spo2: 100, etco2: 35, temp: '36.4' },
@@ -218,11 +187,12 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
+          hospitalEn="NAILONG FIRST PEOPLE'S HOSPITAL"
           title="麻醉记录单"
           cnFontSize={24}
           cnLetterSpacing="3px"
           enFontSize={13}
-          enLetterSpacing="0.5px"
+          enLetterSpacing="1.5px"
           titleFontSize={20}
           titleLetterSpacing="0.15em"
           showDivider={true}
@@ -418,25 +388,129 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 麻醉医师签名 + 日期 */}
+        {/* 签名区 - 三等分布局 */}
         <div
           style={{
             marginTop: 28,
             display: 'flex',
-            justifyContent: 'space-between',
-            gap: 32,
+            gap: 24,
           }}
           className="no-break-inside"
         >
-          <SignLine
-            label="麻醉医师签名"
-            name={data.anesthetist}
-            sigSrc={anesthesiologistSigSrc}
-          />
-          <SignLine
-            label="日　　　　期"
-            name={data.signatureDate || formatDate(data.surgeryDate) || ''}
-          />
+          {/* 第1格：麻醉医师签名 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              麻醉医师签名：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 6,
+              paddingBottom: 2,
+            }}>
+              {data.anesthetist && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {data.anesthetist}
+                </span>
+              )}
+              {anesthesiologistSigSrc && (
+                <img
+                  src={anesthesiologistSigSrc}
+                  alt="麻醉医师签名"
+                  style={{
+                    height: 36,
+                    width: 'auto',
+                    maxWidth: 140,
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                    opacity: 0.9,
+                    display: 'block',
+                    background: 'transparent',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 第2格：手术医师签名 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              手术医师签名：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 6,
+              paddingBottom: 2,
+            }}>
+              {data.surgeon && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {data.surgeon}
+                </span>
+              )}
+              {surgeonSigSrc && (
+                <img
+                  src={surgeonSigSrc}
+                  alt="手术医师签名"
+                  style={{
+                    height: 36,
+                    width: 'auto',
+                    maxWidth: 140,
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                    opacity: 0.9,
+                    display: 'block',
+                    background: 'transparent',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 第3格：记录日期 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              日　　期：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              paddingBottom: 2,
+            }}>
+              <span style={{
+                fontFamily: FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+              }}>
+                {data.signatureDate || formatDate(data.surgeryDate) || ''}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* 底部粗黑横线 */}

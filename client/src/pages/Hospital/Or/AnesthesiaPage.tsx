@@ -27,10 +27,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   Dialog,
   DialogContent,
@@ -40,6 +40,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -149,7 +150,7 @@ export default function AnesthesiaPage() {
   const [editPatient, setEditPatient] = useState<PatientInfo | null>(null);
   const [editDrugs, setEditDrugs] = useState<DrugRecord[]>([]);
   const [viewMode, setViewMode] = useState(false);
-  const [stamped, setStamped] = useState(false);
+
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
@@ -355,7 +356,7 @@ export default function AnesthesiaPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -368,9 +369,6 @@ export default function AnesthesiaPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const stampUrl = typeof window !== 'undefined'
-      ? new URL(hospitalStampImg, window.location.href).href
-      : hospitalStampImg;
 
     const surgeriesText = patient.surgeries.length > 0
       ? patient.surgeries.map((s, i) =>
@@ -431,17 +429,16 @@ export default function AnesthesiaPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
-  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; text-align: justify; text-align-last: justify; width: 100%; display: block; letter-spacing: 3px; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.08em; margin-top: 2px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-  .print-patient-info { text-align: right; font-size: 11px; color: #334155; line-height: 1.7; }
+  img { max-width: 100%; height: auto; }
+  img.print-emblem { width: 67px !important; height: 67px !important; max-width: 67px !important; max-height: 67px !important; min-width: 67px !important; min-height: 67px !important; flex-shrink: 0; object-fit: cover; }
+  ${PRINT_HEADER_CSS}
+  .print-patient-info { text-align: right; font-size: 11px; color: #334155; line-height: 1.6; max-width: 260px; word-break: break-all; }
+  .print-patient-info > div { white-space: normal; word-break: break-all; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 6px 0 14px 0; letter-spacing: 0.3em; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 8px 0 12px; }
-  .info-row { font-size: 12.5px; margin: 2px 0; }
-  .info-label { font-weight: bold; }
+  .info-row { font-size: 12.5px; margin: 2px 0; display: flex; align-items: baseline; line-height: 1.5; }
+  .info-label { font-weight: bold; white-space: nowrap; flex-shrink: 0; }
+  .info-row > span:last-child { flex: 1; word-break: break-all; min-width: 0; }
   .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
   .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .data-table th { border: 1px solid #000; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
@@ -450,27 +447,28 @@ export default function AnesthesiaPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
-  .signature-img { display: inline-block; max-width: 180px; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
+  .signature-img { display: inline-block; max-width: 200px; max-height: 38px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
   .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 16px; color: #000; vertical-align: middle; }
   .signature-line-inner { position: absolute; bottom: 2px; left: 8px; white-space: nowrap; }
   .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
 </style></head><body>
   <div class="print-page-wrap">
-  ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:40px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div>
-    </div>
-  </div>
-  <h1 class="print-title">麻 醉 记 录 单</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '麻 醉 记 录 单',
+    emblemSize: 67,
+    cnFontSize: 24,
+    enFontSize: 12,
+    titleFontSize: 22,
+    titleLetterSpacing: '0.3em',
+    hospitalBlockWidth: 320,
+    rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div><div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div></div>`,
+    showDivider: true,
+    titleMarginTop: 6,
+    titleMarginBottom: 14,
+  })}
 
   <div class="info-grid">
     <div class="info-row"><span class="info-label">科室：</span>${escapeHtml(patient.dept)}</div>
@@ -544,7 +542,7 @@ export default function AnesthesiaPage() {
   </div>
 </body></html>
 `;
-  }, [patient, vitalRecords, drugRecords, hospitalName, hospitalEnName, stamped]);
+  }, [patient, vitalRecords, drugRecords, hospitalName, hospitalEnName]);
 
   const handlePrint = useCallback((): void => {
     if (!patient) {
@@ -1014,9 +1012,6 @@ export default function AnesthesiaPage() {
           )}
           <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowPrintDialog(false)}>关闭</Button>
-            <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
-              {stamped ? '取消盖章' : '盖章'}
-            </Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
             </Button>
@@ -1046,6 +1041,38 @@ export default function AnesthesiaPage() {
             >
               <X className="w-4 h-4" />
             </Button>
+            <div className="absolute top-3 left-3 z-10 flex gap-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setViewMode(false);
+                  setShowEditDialog(true);
+                }}
+                className="gap-1 h-8 text-xs shadow-lg"
+                style={{ backgroundColor: '#2b6cb0' }}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                重新编辑
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="gap-1 h-8 text-xs shadow-lg bg-white"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                打印
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportImage}
+                className="gap-1 h-8 text-xs shadow-lg bg-white"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                导出图片
+              </Button>
+            </div>
             <iframe
               ref={viewIframeRef}
               title="麻醉记录单查看"
@@ -1132,6 +1159,18 @@ export default function AnesthesiaPage() {
                     onChange={(e) =>
                       setEditPatient((prev) => (prev ? { ...prev, room: e.target.value } : null))
                     }
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label className="text-xs">手术名称（每行一个手术）</Label>
+                  <Textarea
+                    className="text-sm min-h-[60px] resize-y"
+                    value={editPatient?.surgeries?.join('\n') || ''}
+                    onChange={(e) => {
+                      const lines = e.target.value.split('\n').filter((s) => s.trim());
+                      setEditPatient((prev) => (prev ? { ...prev, surgeries: lines } : null));
+                    }}
+                    placeholder="每行输入一个手术名称"
                   />
                 </div>
                 <div className="space-y-1">

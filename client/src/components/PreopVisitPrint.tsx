@@ -3,7 +3,6 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
@@ -82,10 +81,9 @@ const riskLabel = (risk?: string): string => {
   return map[risk] || DASH;
 };
 
-export const PreopVisitPrint: React.FC<PreopVisitPrintProps & { stamped?: boolean }> = ({
+export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   data,
   className = '',
-  stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
   const FONT_SIZE = 12;
@@ -177,24 +175,6 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps & { stamped?: boolea
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {stamped && (
-          <img
-            src={hospitalStampImg}
-            alt="医院公章"
-            style={{
-              position: 'absolute',
-              right: '40px',
-              top: '60px',
-              width: '110px',
-              height: '110px',
-              zIndex: 10,
-              opacity: 0.85,
-              pointerEvents: 'none',
-              objectFit: 'contain',
-              transform: 'rotate(-15deg)',
-            }}
-          />
-        )}
         <PrintDocumentHeader
           title="术前访视记录单"
           cnFontSize={24}
@@ -486,27 +466,52 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps & { stamped?: boolea
           className="no-break-inside"
         >
           <div style={{ minWidth: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-              <span style={{ color: '#000', fontWeight: 500 }}>访视医师签名：</span>
-              {visitorSigSrc ? (
-                <Image
-                  src={visitorSigSrc}
-                  alt="访视医师签名"
-                  style={{
-                    maxHeight: 36,
-                    height: 36,
-                    width: 'auto',
-                    objectFit: 'contain',
-                    backgroundColor: 'transparent',
-                    display: 'block',
-                    flexShrink: 0,
-                    marginLeft: '20px',
-                  }}
-                />
-              ) : null}
+            {/* 签名行 */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+              <span style={{ color: '#000', fontWeight: 500, flexShrink: 0, whiteSpace: 'nowrap' }}>访视医师签名：</span>
+              <div style={{
+                flex: 1,
+                minHeight: 36,
+                borderBottom: '1px solid #000',
+                position: 'relative',
+                paddingBottom: 2,
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: 6,
+                overflow: 'visible',
+              }}>
+                {data.anesthetist && (
+                  <span style={{ paddingLeft: 4, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    {data.anesthetist}
+                  </span>
+                )}
+                {visitorSigSrc ? (
+                  <Image
+                    src={visitorSigSrc}
+                    alt="访视医师签名"
+                    style={{
+                      maxHeight: 36,
+                      height: 36,
+                      width: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                      flexShrink: 0,
+                      opacity: 0.9,
+                    }}
+                  />
+                ) : null}
+              </div>
             </div>
-            <div style={{ textAlign: 'right', marginTop: 6, fontSize: 12, color: '#000', fontWeight: 400 }}>
-              日期：{formatDate(data.date)}
+            {/* 日期行：左对齐签名标签 */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
+              <span style={{ color: '#000', fontWeight: 500, flexShrink: 0, whiteSpace: 'nowrap', visibility: 'hidden' }}>访视医师签名：</span>
+              <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+                <span style={{ color: '#000', fontWeight: 400, flexShrink: 0, whiteSpace: 'nowrap' }}>日　　期：</span>
+                <span style={{ flex: 1, borderBottom: '1px solid #000', paddingLeft: 4 }}>
+                  {formatDate(data.date)}
+                </span>
+              </div>
             </div>
           </div>
         </div>

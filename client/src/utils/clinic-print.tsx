@@ -173,21 +173,21 @@ export function buildPrintHtml(
 
   const visitDateStr = formatVisitDate(record.visitDate);
 
-  // 初步印象 HTML
+  // 初步印象 HTML（数字编号，与诊断一致）
   const preliminaryDiagnosesHtml =
     record.preliminaryImpressions && record.preliminaryImpressions.length > 0
       ? `<div class="section">
            <div class="section-label">初步印象：</div>
-           <div class="section-body indent-list">
+           <div class="section-body indent-list number-list">
               ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem) => {
+                .map((item: ClinicPreliminaryImpressionItem, idx: number) => {
                   const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
                   const name = itemExt.diseaseName ||
                     getDiseaseName({
                       diseaseKey: item.diseaseKey,
                       displayName: itemExt.displayName,
                     });
-                  return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
+                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${name}${itemExt.suspected ? '？' : ''}</span></div>`;
                 })
                .join('')}
            </div>
@@ -680,7 +680,7 @@ export function buildPrintHtml(
               <span class="sig-name">${name}</span>
               ${showSig
                 ? `<span class="sig-image-box">
-                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';var sib=this.nextElementSibling;sib&&(sib.style.display='inline')"/><span class="sig-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>
                    </span>`
                 : `<span class="signature-blank"></span>`
               }

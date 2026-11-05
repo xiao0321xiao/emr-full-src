@@ -615,6 +615,88 @@ textarea {
     margin-top: 8mm;
   }
 
+  /* ========== 打印表格统一规范 ========== */
+  #print-content .print-table,
+  #print-content table.print-table {
+    border-collapse: collapse !important;
+    border: 1px solid #1a202c !important;
+    width: 100% !important;
+    font-size: 10.5pt !important;
+    color: #1a202c !important;
+    page-break-inside: auto;
+  }
+  #print-content .print-table th,
+  #print-content .print-table td {
+    border: 1px solid #1a202c !important;
+    padding: 6px 8px !important;
+    vertical-align: middle !important;
+    text-align: left;
+    word-break: break-word;
+  }
+  #print-content .print-table th {
+    background: #f7fafc !important;
+    font-weight: 600 !important;
+    text-align: center;
+    white-space: nowrap;
+  }
+  #print-content .print-table tr {
+    height: auto;
+    page-break-inside: avoid;
+  }
+
+  /* ========== 打印输入框统一规范 ========== */
+  #print-content .print-input,
+  #print-content input.print-input,
+  #print-content textarea.print-input,
+  #print-content select.print-input {
+    border: 1px solid #1a202c !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a202c !important;
+    padding: 6px 8px !important;
+    font-size: 10.5pt !important;
+    line-height: 1.5 !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+    width: 100%;
+    vertical-align: middle;
+    resize: none;
+  }
+  /* 同类多行输入框等高（搭配 print-input-group 使用） */
+  #print-content .print-input-group .print-input-textarea {
+    height: 80px !important;
+  }
+
+  /* ========== 打印标签统一规范（单行不折行 + 中文冒号） ========== */
+  #print-content .print-label,
+  #print-content label.print-label,
+  #print-content .print-table th.label-cell {
+    white-space: nowrap !important;
+    font-weight: normal !important;
+    color: #1a202c !important;
+    text-align: right;
+    vertical-align: middle;
+    padding-right: 4px;
+  }
+  /* 信息栏标签与值基线对齐 */
+  #print-content .print-label-row {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  #print-content .print-label-row .print-label {
+    flex-shrink: 0;
+  }
+  #print-content .print-label-row .print-value {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 1px solid #94a3b8;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
   /* ========== 住院证打印专用 ========== */
   /* 打印住院证时隐藏 Dialog 遮罩和头部/底部，只显示内容区 */
   body:has(#hospital-cert-print-area) [data-radix-dialog-overlay],
@@ -654,6 +736,111 @@ textarea {
     width: 100% !important;
     page-break-inside: avoid;
   }
+} /* 关闭 @media print */
+
+/* ============================================================
+ * 打印共享组件样式（屏幕预览 + 打印通用）
+ * A4Preview 内的文书使用这些类名即可获得与打印一致的
+ * 表格/输入框/标签规范
+ * ============================================================ */
+
+/* 统一表格：1px 边框、列宽按比例、行高一致、表头居中 */
+.print-table {
+  border-collapse: collapse;
+  border: 1px solid #1a202c;
+  width: 100%;
+  font-size: 14px;
+  color: #1a202c;
+  table-layout: fixed;
+}
+.print-table th,
+.print-table td {
+  border: 1px solid #1a202c;
+  padding: 6px 8px;
+  vertical-align: middle;
+  text-align: left;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+.print-table th {
+  background: #f7fafc;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 统一输入框：1px 边框、统一内边距、文字垂直居中、不压线 */
+.print-input {
+  border: 1px solid #1a202c;
+  background: transparent;
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 0;
+  box-sizing: border-box;
+  width: 100%;
+  vertical-align: middle;
+  color: #1a202c;
+  outline: none;
+}
+.print-input:focus {
+  outline: none;
+  border-color: #2b6cb0;
+}
+textarea.print-input {
+  resize: vertical;
+  min-height: 60px;
+}
+
+/* 同类多行输入框等高容器：组内所有 textarea 统一高度 */
+.print-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.print-input-group .print-input-textarea {
+  height: 80px;
+  resize: none;
+}
+
+/* 统一标签：单行不折行、带中文冒号、基线对齐
+ * 使用示例：<span class="print-label">姓 名：</span>
+ * 注意：冒号用中文全角「：」，不要用半角「:」
+ */
+.print-label {
+  white-space: nowrap;
+  color: #1a202c;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* 标签+值 行：标签基线对齐值文本，框不高于标签 */
+.print-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.print-label-row .print-label {
+  flex-shrink: 0;
+  text-align: right;
+}
+.print-label-row .print-value {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* 信息栏标签值带下划线样式 */
+.print-value-underline {
+  border-bottom: 1px solid #94a3b8;
+  padding: 0 4px 2px 4px;
+  min-height: 1.5em;
+  display: inline-block;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* ============================================================

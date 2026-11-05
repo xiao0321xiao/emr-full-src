@@ -49,6 +49,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { Image } from '@client/src/components/ui/image';
 
 interface DocItem {
   id: string;
@@ -544,7 +545,7 @@ export default function NursingDocPage() {
                   {viewDoc?.nurse && (() => {
                     const sigSrc = getSignatureByName(viewDoc.nurse, 'nurse');
                     return sigSrc ? (
-                      <img
+                      <Image
                         src={sigSrc}
                         alt="签名"
                         style={{
