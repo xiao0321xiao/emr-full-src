@@ -2,6 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { Image } from '@client/src/components/ui/image';
 
 interface PacuPrintProps {
   data: {
@@ -219,7 +220,7 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
           )}
           {sigSrc ? (
             <>
-              <img
+              <Image
                 src={sigSrc}
                 alt={`${label}签名`}
                 style={{

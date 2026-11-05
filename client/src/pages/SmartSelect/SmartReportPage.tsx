@@ -17,6 +17,7 @@ import { scales, type ScaleConfig } from '@client/src/data/scales';
 import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { SmartScaleResult } from './SmartAssessPage';
+import { Image } from '@client/src/components/ui/image';
 
 const RESULTS_KEY = 'smart_assessment_results';
 
@@ -992,7 +993,7 @@ const SmartReportPage: React.FC = () => {
                  {sigError ? (
                    <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
                  ) : (
-                   <img
+                   <Image
                      src={getDoctorSignature('乐可')}
                      alt="签名"
                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
@@ -1018,7 +1019,7 @@ const SmartReportPage: React.FC = () => {
                  {sigError ? (
                    <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
                  ) : (
-                   <img
+                   <Image
                      src={getDoctorSignature('乐可')}
                      alt="签名"
                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}

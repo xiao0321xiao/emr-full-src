@@ -1,6 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { Image } from '@client/src/components/ui/image';
 
 
 interface DiagnosisItem {
@@ -247,7 +248,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               )}
               {surgeonSigSrc ? (
                 <>
-                  <img
+                  <Image
                     src={surgeonSigSrc}
                     alt="术者签名"
                     style={{
@@ -345,7 +346,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               )}
               {anesthetistSigSrc ? (
                 <>
-                  <img
+                  <Image
                     src={anesthetistSigSrc}
                     alt="麻醉医师签名"
                     style={{

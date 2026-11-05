@@ -28,6 +28,7 @@ import type {
   GetAssessmentResponse,
   PublicSettingsResponse,
 } from '@shared/api.interface';
+import { Image } from '@client/src/components/ui/image';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -1432,7 +1433,7 @@ const TaskReportPage: React.FC = () => {
                    {sigError ? (
                      <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
                    ) : (
-                     <img
+                     <Image
                        src={getDoctorSignature('乐可')}
                        alt="签名"
                        style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}

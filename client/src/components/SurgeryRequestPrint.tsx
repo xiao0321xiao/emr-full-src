@@ -4,6 +4,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { Image } from '@client/src/components/ui/image';
 
 
 interface DiagnosisItem {
@@ -257,7 +258,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             )}
             {sigSrc ? (
               <>
-                <img
+                <Image
                   src={sigSrc}
                   alt={`${name || ''}签名`}
                   style={{

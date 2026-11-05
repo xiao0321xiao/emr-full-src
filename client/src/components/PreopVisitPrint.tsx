@@ -4,6 +4,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { Image } from '@client/src/components/ui/image';
 
 interface DiagnosisItem {
   key: string;
@@ -479,7 +480,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
                   </span>
                 )}
                 {visitorSigSrc ? (
-                  <img
+                  <Image
                     src={visitorSigSrc}
                     alt="访视医师签名"
                     style={{

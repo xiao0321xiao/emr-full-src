@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   FileText,
   Pill,
@@ -45,6 +45,7 @@ import { Label } from '@client/src/components/ui/label';
 import { DoctorSelect, PatientSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import type { Patient } from '@client/src/data/patients';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { useIcuStorage } from './hooks/useIcuStorage';
 
 interface Order {
@@ -93,6 +94,7 @@ export default function IcuOrdersPage() {
   const [patients, setPatients] = useIcuStorage<OrderPatient[]>('order_patients', []);
   const [activeCategory, setActiveCategory] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
   const [showAddPatientDialog, setShowAddPatientDialog] = useState(false);
   const [showStopDialog, setShowStopDialog] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -102,16 +104,12 @@ export default function IcuOrdersPage() {
   const [filterStatus, setFilterStatus] = useState('全部');
   const [patientFilter, setPatientFilter] = useState('all');
 
-  // 新增医嘱表单
-  const [form, setForm] = useState({
+  const [icuForm, setIcuForm] = useState({
     patientId: '',
     patientName: '',
     patientBed: '',
     type: '长期医嘱',
     category: 'drug' as Order['category'],
-    content: '',
-    dosage: '静滴',
-    frequency: 'qd',
     startTime: '',
     doctorId: '',
     doctorName: '',
@@ -152,54 +150,69 @@ export default function IcuOrdersPage() {
     toast.success('患者已添加');
   };
 
-  const handleSubmitOrder = () => {
-    if (!form.patientId) {
-      toast.error('请选择患者');
+  const categoryCnMap: Record<Order['category'], string> = {
+    drug: '药物治疗', treatment: '治疗', exam: '检查化验', nursing: '护理', diet: '饮食',
+  };
+
+  const openOrderDialog = () => {
+    if (!icuForm.patientId) {
+      toast.error('请先选择患者');
       return;
     }
-    if (!form.content) {
-      toast.error('请填写医嘱内容');
+    if (!icuForm.doctorId) {
+      toast.error('请先选择开嘱医生');
       return;
     }
-    if (!form.doctorId) {
-      toast.error('请选择开嘱医生');
-      return;
-    }
+    setOrderDialogOpen(true);
+  };
+
+  const handleOrderConfirm = (data: OrderFormData) => {
     const now = new Date();
     const mo = String(now.getMonth() + 1).padStart(2, '0');
     const da = String(now.getDate()).padStart(2, '0');
     const ho = String(now.getHours()).padStart(2, '0');
     const mi = String(now.getMinutes()).padStart(2, '0');
-    const startTimeStr = form.startTime
-      ? form.startTime.replace('T', ' ')
+    const startTimeStr = icuForm.startTime
+      ? icuForm.startTime.replace('T', ' ')
       : `${mo}-${da} ${ho}:${mi}`;
-
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
     const newOrder: Order = {
       id: `ORD${Date.now()}`,
-      patientId: form.patientId,
-      patientName: form.patientName,
-      patientBed: form.patientBed,
-      type: form.type,
-      content: form.content,
-      dosage: form.dosage,
-      frequency: form.frequency,
+      patientId: icuForm.patientId,
+      patientName: icuForm.patientName,
+      patientBed: icuForm.patientBed,
+      type: icuForm.type,
+      content: data.contentText,
+      dosage: dosageText,
+      frequency: data.frequency,
       startTime: startTimeStr,
-      doctorId: form.doctorId,
-      doctorName: form.doctorName,
+      doctorId: icuForm.doctorId,
+      doctorName: icuForm.doctorName,
       status: 'pending',
-      category: form.category,
-      remark: form.remark,
+      category: icuForm.category,
+      remark: icuForm.remark || data.remark || '',
     };
     setOrders((prev) => [newOrder, ...prev]);
-    setForm({
+    setIcuForm({
       patientId: '', patientName: '', patientBed: '',
-      type: '长期医嘱', category: 'drug', content: '',
-      dosage: '静滴', frequency: 'qd', startTime: '',
+      type: '长期医嘱', category: 'drug', startTime: '',
       doctorId: '', doctorName: '', remark: '',
     });
+    setOrderDialogOpen(false);
     setShowAddDialog(false);
     toast.success('医嘱已提交');
   };
+
+  const orderDialogType = icuForm.type === '长期医嘱' ? 'long_term' : 'temp';
+
+  const orderCategoryOptions = useMemo(() => [
+    categoryCnMap[icuForm.category] || '药物治疗',
+  ], [icuForm.category]);
 
   const handleExecute = (orderId: string) => {
     setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: 'executing' } : o));
@@ -601,7 +614,7 @@ export default function IcuOrdersPage() {
                       </Badge>
                       <span className="text-xs text-slate-400 ml-auto">{order.startTime}</span>
                     </div>
-                    <div className="text-sm font-medium text-slate-800 mt-1">
+                    <div className="text-sm font-medium text-slate-800 mt-1 whitespace-pre-wrap leading-relaxed">
                       {order.content}
                     </div>
                     <div className="flex items-center gap-4 mt-1 text-xs text-slate-500 flex-wrap">
@@ -687,53 +700,64 @@ export default function IcuOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 新增医嘱弹窗 */}
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>新开医嘱</DialogTitle>
+      {/* 新增医嘱弹窗 - ICU 特有字段 + OrderDialog 药品配置 */}
+      <Dialog open={showAddDialog} onOpenChange={(open) => {
+        setShowAddDialog(open);
+        if (!open) {
+          setOrderDialogOpen(false);
+          setIcuForm({
+            patientId: '', patientName: '', patientBed: '',
+            type: '长期医嘱', category: 'drug', startTime: '',
+            doctorId: '', doctorName: '', remark: '',
+          });
+        }
+      }}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b">
+            <DialogTitle className="text-lg font-semibold text-[#1a202c]">新开 ICU 医嘱</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">患者</Label>
-              {patients.length > 0 ? (
-                <PatientSelect
-                  value={form.patientId}
-                  onChange={(patient: Patient) => {
-                    const op: OrderPatient = { id: patient.id, name: patient.name, bed: patient.bedNo || '' };
-                    // 如果不在patients列表，加进去
-                    if (!patients.find((p) => p.id === patient.id)) {
-                      setPatients((prev) => [...prev, op]);
-                    }
-                    setForm({ ...form, patientId: patient.id, patientName: patient.name, patientBed: patient.bedNo || '' });
+          <div className="px-6 py-4 border-b bg-slate-50 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">患者 *</Label>
+                {patients.length > 0 ? (
+                  <PatientSelect
+                    value={icuForm.patientId}
+                    onChange={(patient: Patient) => {
+                      const op: OrderPatient = { id: patient.id, name: patient.name, bed: patient.bedNo || '' };
+                      if (!patients.find((p) => p.id === patient.id)) {
+                        setPatients((prev) => [...prev, op]);
+                      }
+                      setIcuForm({ ...icuForm, patientId: patient.id, patientName: patient.name, patientBed: patient.bedNo || '' });
+                    }}
+                    items={patients.map((p) => ({
+                      id: p.id, patientNo: p.id, name: p.name,
+                      gender: '男', age: 0, phone: '', idCard: '', address: '',
+                      department: 'ICU', bedNo: p.bed, patientType: '住院', diagnosis: '',
+                    }))}
+                    placeholder="搜索并选择患者"
+                    allowCreate={true}
+                  />
+                ) : (
+                  <div className="text-xs text-slate-400 p-2 bg-slate-50 rounded">暂无患者，请先添加患者</div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">开嘱医生 *</Label>
+                <DoctorSelect
+                  value={icuForm.doctorId}
+                  onChange={(doctor: Doctor) => {
+                    setIcuForm({ ...icuForm, doctorId: doctor.id, doctorName: doctor.name });
                   }}
-                  items={patients.map((p) => ({
-                    id: p.id,
-                    patientNo: p.id,
-                    name: p.name,
-                    gender: '男',
-                    age: 0,
-                    phone: '',
-                    idCard: '',
-                    address: '',
-                    department: 'ICU',
-                    bedNo: p.bed,
-                    patientType: '住院',
-                    diagnosis: '',
-                  }))}
-                  placeholder="搜索并选择患者"
+                  placeholder="请选择开嘱医生"
                   allowCreate={true}
                 />
-              ) : (
-                <div className="text-xs text-slate-400 p-3 bg-slate-50 rounded">
-                  暂无患者，请先点击"添加患者"按钮
-                </div>
-              )}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
                 <Label className="text-xs">医嘱类型</Label>
-                <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
+                <Select value={icuForm.type} onValueChange={(v) => setIcuForm({ ...icuForm, type: v })}>
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue />
                   </SelectTrigger>
@@ -743,9 +767,9 @@ export default function IcuOrdersPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label className="text-xs">医嘱类别</Label>
-                <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v as Order['category'] })}>
+                <Select value={icuForm.category} onValueChange={(v) => setIcuForm({ ...icuForm, category: v as Order['category'] })}>
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue />
                   </SelectTrigger>
@@ -758,91 +782,57 @@ export default function IcuOrdersPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">医嘱内容</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                placeholder="请输入医嘱内容..."
-                value={form.content}
-                onChange={(e) => setForm({ ...form, content: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">用法</Label>
-                <Select value={form.dosage} onValueChange={(v) => setForm({ ...form, dosage: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="口服">口服</SelectItem>
-                    <SelectItem value="静滴">静滴</SelectItem>
-                    <SelectItem value="静推">静推</SelectItem>
-                    <SelectItem value="静脉泵入">静脉泵入</SelectItem>
-                    <SelectItem value="肌注">肌注</SelectItem>
-                    <SelectItem value="皮下注射">皮下注射</SelectItem>
-                    <SelectItem value="管饲">管饲</SelectItem>
-                    <SelectItem value="-">-</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">频次</Label>
-                <Select value={form.frequency} onValueChange={(v) => setForm({ ...form, frequency: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="qd">每日一次（qd）</SelectItem>
-                    <SelectItem value="bid">每日二次（bid）</SelectItem>
-                    <SelectItem value="tid">每日三次（tid）</SelectItem>
-                    <SelectItem value="q8h">每8小时（q8h）</SelectItem>
-                    <SelectItem value="q6h">每6小时（q6h）</SelectItem>
-                    <SelectItem value="q4h">每4小时（q4h）</SelectItem>
-                    <SelectItem value="q2h">每2小时（q2h）</SelectItem>
-                    <SelectItem value="持续">持续</SelectItem>
-                    <SelectItem value="st">立即（st）</SelectItem>
-                    <SelectItem value="一次">一次</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="space-y-1.5">
+                <Label className="text-xs">开始时间</Label>
+                <Input
+                  className="h-9 text-sm"
+                  type="datetime-local"
+                  value={icuForm.startTime}
+                  onChange={(e) => setIcuForm({ ...icuForm, startTime: e.target.value })}
+                />
               </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">开嘱医生</Label>
-              <DoctorSelect
-                value={form.doctorId}
-                onChange={(doctor: Doctor) => {
-                  setForm({ ...form, doctorId: doctor.id, doctorName: doctor.name });
-                }}
-                placeholder="请选择开嘱医生"
-                allowCreate={true}
-              />
+            <div className="flex items-center gap-3">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-xs">备注</Label>
+                <Input
+                  className="h-9 text-sm"
+                  placeholder="特殊说明..."
+                  value={icuForm.remark}
+                  onChange={(e) => setIcuForm({ ...icuForm, remark: e.target.value })}
+                />
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">开始时间</Label>
-              <Input
-                className="h-9 text-sm"
-                type="datetime-local"
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">备注</Label>
-              <Input
-                className="h-9 text-sm"
-                placeholder="特殊说明..."
-                value={form.remark}
-                onChange={(e) => setForm({ ...form, remark: e.target.value })}
-              />
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                onClick={openOrderDialog}
+                disabled={!icuForm.patientId || !icuForm.doctorId}
+              >
+                <Plus className="w-4 h-4 mr-1" />
+                配置药品
+              </Button>
             </div>
           </div>
-          <DialogFooter>
+          <div className="px-6 py-4 flex-1 overflow-y-auto">
+            <div className="text-xs text-slate-400 text-center py-8">
+              点击上方「配置药品」按钮，使用 OrderDialog 录入药品明细
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-3 border-t">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
-            <Button onClick={handleSubmitOrder}>提交医嘱</Button>
           </DialogFooter>
         </DialogContent>
+
+        {/* OrderDialog 药品配置子弹窗 */}
+        <OrderDialog
+          open={orderDialogOpen}
+          onOpenChange={setOrderDialogOpen}
+          title="配置药品"
+          orderType={orderDialogType}
+          categoryOptions={orderCategoryOptions}
+          onConfirm={handleOrderConfirm}
+        />
       </Dialog>
 
       {/* 停止医嘱弹窗 */}

@@ -54,6 +54,8 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 /* ========= 配置常量 ========= */
 
@@ -1218,8 +1220,8 @@ export default function RichTextEditor({
     {
       name: '文件',
       items: [
-        { label: '新建', icon: FileText, onClick: () => {
-          if (window.confirm('确定新建文档？当前内容将被清空。')) {
+        { label: '新建', icon: FileText, onClick: async () => {
+          if (await showConfirm('确定新建文档？当前内容将被清空。')) {
             onChange('');
             if (editorRef.current) editorRef.current.innerHTML = '<p><br></p>';
           }
@@ -1333,7 +1335,7 @@ export default function RichTextEditor({
     {
       name: '工具',
       items: [
-        { label: '字数统计', icon: Hash, onClick: () => window.alert(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
+        { label: '字数统计', icon: Hash, onClick: () => toast(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
         { label: '查找替换', icon: Search, onClick: () => setFindDialogOpen(true) },
         { type: 'divider' },
         { label: '格式刷', icon: Paintbrush, onClick: handleFormatBrush },
@@ -1342,8 +1344,8 @@ export default function RichTextEditor({
     {
       name: '帮助',
       items: [
-        { label: '关于', onClick: () => window.alert('专业富文本编辑器\n基于 contentEditable 实现') },
-        { label: '快捷键', onClick: () => window.alert('Ctrl+B 加粗\nCtrl+I 斜体\nCtrl+U 下划线\nCtrl+Z 撤销\nCtrl+Y 重做\nCtrl+S 保存\nCtrl+F 查找\nCtrl+H 替换\nCtrl+A 全选') },
+        { label: '关于', onClick: () => toast('专业富文本编辑器\n基于 contentEditable 实现') },
+        { label: '快捷键', onClick: () => toast('Ctrl+B 加粗\nCtrl+I 斜体\nCtrl+U 下划线\nCtrl+Z 撤销\nCtrl+Y 重做\nCtrl+S 保存\nCtrl+F 查找\nCtrl+H 替换\nCtrl+A 全选') },
       ] as any[],
     },
   ];

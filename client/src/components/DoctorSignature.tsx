@@ -71,7 +71,7 @@ const SignatureContent: React.FC<{
         className="inline-flex items-center justify-center overflow-visible"
         style={{ minWidth: '40px', minHeight: maxHeight }}
       >
-        <img
+        <Image
           src={url}
           alt={`${name}签名`}
           onError={handleError}

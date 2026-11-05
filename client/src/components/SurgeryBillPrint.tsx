@@ -2,6 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { Image } from '@client/src/components/ui/image';
 
 export interface BillDetailItem {
   id: string;
@@ -392,7 +393,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               </span>
               {cashierSigSrc ? (
                 <>
-                  <img
+                  <Image
                     src={cashierSigSrc}
                     alt="收费员签名"
                     style={{

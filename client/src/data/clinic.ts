@@ -1158,7 +1158,7 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
-  visitMethod: string;
+  visitMethod?: string;
   cooperation: string;
   occupation: string;
   education: string;
