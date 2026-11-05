@@ -165,6 +165,8 @@ import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
 import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
 import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
 import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
+import TemplateListPage from './pages/Hospital/Emr/TemplateListPage';
+import TemplateEditorPage from './pages/Hospital/Emr/TemplateEditorPage';
 import ConsultationPage from './pages/Hospital/Emr/ConsultationPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
@@ -743,7 +745,9 @@ const RoutesComponent = () => {
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
-            <Route path="templates" element={<EmrTemplatesPage />} />
+            <Route path="templates" element={<TemplateListPage />} />
+            <Route path="templates/new" element={<TemplateEditorPage />} />
+            <Route path="templates/:templateId" element={<TemplateEditorPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />
