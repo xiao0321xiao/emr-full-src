@@ -20,6 +20,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const STORAGE_KEY = 'consent_narcotics_data';
 
@@ -151,13 +152,8 @@ export default function ConsentNarcoticsPage() {
       <style>
         @page { size: A4 portrait; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
-        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; min-width: 340px; }
-        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
-        .print-hospital-en { font-size: 11px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
+        ${PRINT_HEADER_CSS}
+        .print-title { color: #b91c1c; }
         /* 统一标签行：print-label-row + print-label + print-value */
         .print-label-row {
           display: flex;
@@ -211,16 +207,14 @@ export default function ConsentNarcoticsPage() {
         .print-signature-date { position: absolute; bottom: 2px; left: 6px; font-size: 13px; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; color: #333; padding-left: 80px; }
       </style></head><body>
-       <div class="print-header">
-         <div class="print-emblem-row">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-           <div class="print-hospital-col">
-             <div class="print-hospital-name">${hospitalName}</div>
-             <div class="print-hospital-en">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
-       </div>
+       ${buildPrintHeaderHtml({
+         emblemUrl: new URL(nailongEmblem, window.location.href).href,
+         hospitalName,
+         hospitalEn: hospitalEnName,
+         title: '麻醉药品和精神药品院外使用知情同意书',
+         titleFontSize: 22,
+         titleLetterSpacing: '0.15em',
+       })}
 
        <div class="print-label-row">
          <div style="display:flex;align-items:baseline;flex:1;">

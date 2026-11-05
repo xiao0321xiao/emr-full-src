@@ -34,6 +34,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_selfpay_data';
@@ -240,10 +241,9 @@ export default function ConsentSelfPayPage() {
       <style>
         @page { size: A4; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
-        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
+        ${PRINT_HEADER_CSS}
+        .print-header { margin-bottom: 10px; }
+        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; text-align: center; }
         .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
         .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
         /* 患者基本信息栏：print-label-row + print-label + print-value */
@@ -340,17 +340,19 @@ export default function ConsentSelfPayPage() {
         .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
-       <div class="print-header">
-         <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;min-width:340px;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
-              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">自费项目知情同意书</div>
-         <div class="print-divider"></div>
-       </div>
+       ${buildPrintHeaderHtml({
+         emblemUrl: new URL(nailongEmblem, window.location.href).href,
+         hospitalName,
+         hospitalEn: hospitalEnName,
+         title: '自费项目知情同意书',
+         titleFontSize: 22,
+         titleLetterSpacing: '0.15em',
+         titleMarginTop: 10,
+         titleMarginBottom: 5,
+         showDivider: true,
+         dividerWidth: '2px',
+       })}
+       <div class="print-divider"></div>
       <div class="patient-info">
         <div class="patient-info-title">患者基本信息</div>
         <div class="patient-info-grid">

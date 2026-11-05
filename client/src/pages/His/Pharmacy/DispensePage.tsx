@@ -38,6 +38,7 @@ import { Switch } from '@client/src/components/ui/switch';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   getDispenseQueue,
   updateDispenseStatus,
@@ -173,12 +174,9 @@ export default function DispensePage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; position: relative; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-header-meta { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  ${PRINT_HEADER_CSS}
+  .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-header-meta { position: absolute; right: 0; top: 50%; transform: translateY(-50%); text-align: right; font-size: 12px; color: #475569; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 20px 0; letter-spacing: 0.3em; }
   .print-patient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin-bottom: 20px; padding: 12px 16px; background: #f8fafc; border-radius: 4px; font-size: 13px; }
   .print-info-item { display: flex; gap: 4px; }
@@ -204,20 +202,21 @@ export default function DispensePage() {
 </style></head><body>
   ${stampHtml}
   <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-header-meta">
-      <div>处方号：${escapeHtml(data.prescriptionNo || '')}</div>
-      <div>发药类型：${data.dispenseType === 'inpatient' ? '住院' : '门诊'}</div>
-      <div>发药时间：${escapeHtml(dispenseDateStr)}</div>
-    </div>
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: '发药核对单',
+      titleFontSize: 22,
+      titleLetterSpacing: '0.3em',
+      rightContentHtml: `
+        <div class="print-header-meta">
+          <div>处方号：${escapeHtml(data.prescriptionNo || '')}</div>
+          <div>发药类型：${data.dispenseType === 'inpatient' ? '住院' : '门诊'}</div>
+          <div>发药时间：${escapeHtml(dispenseDateStr)}</div>
+        </div>`,
+    })}
   </div>
-  <h1 class="print-title">发药核对单</h1>
 
   <div class="print-patient-grid">
     <div class="print-info-item"><span class="print-info-label">患者姓名：</span><span class="print-info-value">${escapeHtml(data.patientName || '')}</span></div>

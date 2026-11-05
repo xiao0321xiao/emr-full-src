@@ -43,14 +43,26 @@ export interface BuildPrintHeaderOptions {
   bottomInfoHtml?: string;
 }
 
-const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_NAME = '中南大学湘雅二医院';
+const DEFAULT_HOSPITAL_EN = 'THE SECOND XIANGYA HOSPITAL OF CENTRAL SOUTH UNIVERSITY';
 const DEFAULT_CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
-const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
+const DEFAULT_EN_FONT = "Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 
+/** 英文院名 / 英文副标题字体（Palatino 斜体） */
+export const XIANGYA_EN_FONT = DEFAULT_EN_FONT;
+
+/** 页眉中英文块默认宽度（英文名两端对齐撑到与中文同宽） */
+export const XIANGYA_HEADER_BLOCK_WIDTH = 320;
+
+/** 湘雅二院名字色（深蓝） */
+export const XIANGYA_CN_COLOR = '#1a365d';
+
+/** 湘雅二英文院名 / 副标题色（灰蓝） */
+export const XIANGYA_EN_COLOR = '#4a5568';
+
 export const PRINT_HEADER_CSS = `
-  .print-header { position: relative; margin-bottom: 12px; }
+  .print-header { position: relative; margin-bottom: 14px; }
   .print-header-row {
     position: relative;
     display: flex;
@@ -81,9 +93,9 @@ export const PRINT_HEADER_CSS = `
   }
   .hospital-cn {
     font-family: ${DEFAULT_CN_FONT};
-    font-size: 24px;
+    font-size: 22px;
     font-weight: bold;
-    color: #000;
+    color: ${XIANGYA_CN_COLOR};
     letter-spacing: 2px;
     line-height: 1.25;
     text-align: justify;
@@ -91,26 +103,26 @@ export const PRINT_HEADER_CSS = `
     width: 100%;
     min-width: 100%;
     display: block;
-    height: 30px;
+    height: 28px;
     white-space: nowrap !important;
     flex-shrink: 0;
   }
   .hospital-en {
     font-family: ${DEFAULT_EN_FONT};
-    font-size: 13px;
-    font-weight: 600;
-    color: #000;
+    font-size: 11px;
+    font-weight: 500;
+    color: ${XIANGYA_EN_COLOR};
     font-style: italic;
     letter-spacing: 1.5px;
     word-spacing: 0.18em;
     line-height: 1.25;
-    margin-top: 2px;
+    margin-top: 1px;
     text-align: justify;
     text-align-last: justify;
     text-justify: inter-word;
     width: 100%;
     display: block;
-    height: 18px;
+    height: 16px;
     white-space: nowrap !important;
     overflow: visible !important;
     flex-shrink: 0;
@@ -125,18 +137,18 @@ export const PRINT_HEADER_CSS = `
     text-align: right;
   }
   .print-title {
-    font-size: 22px;
+    font-size: 24px;
     font-weight: bold;
     text-align: center;
-    letter-spacing: 0.15em;
+    letter-spacing: 6px;
     font-family: ${DEFAULT_TITLE_FONT};
     color: #000;
-    margin-top: 4px;
-    margin-bottom: 6px;
+    margin-top: 3px;
+    margin-bottom: 8px;
     line-height: 1.3;
   }
   .print-header-divider {
-    border-bottom: 2px solid #000;
+    border-bottom: 2px solid #1a365d;
     margin-bottom: 12px;
   }
   /* ===== 信息栏等宽分散对齐标签 ===== */
@@ -199,27 +211,27 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     hospitalEn = DEFAULT_HOSPITAL_EN,
     title,
     emblemSize = 67,
-    cnFontSize = 24,
-    enFontSize = 13,
-    titleFontSize = 22,
+    cnFontSize = 22,
+    enFontSize = 11,
+    titleFontSize = 24,
     cnLetterSpacing = '2px',
     enLetterSpacing = '1.5px',
-    showDivider = true,
+    showDivider = false,
     dividerWidth = '2px',
-    titleLetterSpacing = '0.15em',
+    titleLetterSpacing = '6px',
     rightContentHtml = '',
     subtitleHtml = '',
     cnFontFamily = DEFAULT_CN_FONT,
     enFontFamily = DEFAULT_EN_FONT,
     titleFontFamily = DEFAULT_TITLE_FONT,
-    hospitalBlockWidth,
-    titleMarginBottom = 6,
+    hospitalBlockWidth = XIANGYA_HEADER_BLOCK_WIDTH,
+    titleMarginBottom = 8,
     titleMarginTop = 3,
     cnEnGap = 1,
     bottomInfoHtml = '',
   } = opts;
 
-  const blockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
+  const blockWidth = hospitalBlockWidth;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
@@ -242,6 +254,83 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   ${bottomInfoHtml ? `<div class="print-header-bottom-info" style="margin-top:2px;margin-bottom:8px;">${bottomInfoHtml}</div>` : ''}
   ${dividerHtml}
 </div>`;
+}
+
+/**
+ * 湘雅二风格统一正文打印基础样式（A4 页边距 + 宋体正文 + 行距 1.5 + 表格居中）
+ *
+ * 调用方可以按需叠加到自己的打印样式中，获得与 xiangya-print 一致的湘雅二正文风格。
+ * 纯额外导出，不影响原有调用。
+ */
+export function getPrintBaseStyles(): string {
+  return `
+    @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #000;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* 表格：边框合并，文字水平 + 垂直居中 */
+    table {
+      border-collapse: collapse;
+    }
+    table th,
+    table td {
+      text-align: center;
+      vertical-align: middle;
+    }
+    /* 页码：底部居中 "第 N 页 / 共 M 页" 格式 */
+    .xy-page-number {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 12px;
+      font-family: "SimSun", "宋体", serif;
+      color: #333;
+    }
+  `;
+}
+
+/**
+ * 页脚页码脚本：按 A4 内容区高度分页，注入 "第 N 页 / 共 M 页"
+ * 与 @page margin 18mm 16mm 18mm 配套（内容区高 261mm ≈ 987px）
+ *
+ * 纯额外导出，不影响原有调用。
+ */
+export function pageNumberScript(): string {
+  return `<script>
+(function () {
+  function build() {
+    try {
+      var PAGE_CONTENT_HEIGHT = 987;
+      var body = document.body;
+      if (!body || body.querySelector('.xy-page-number')) return;
+      var pages = Math.max(1, Math.ceil((body.scrollHeight || 0) / PAGE_CONTENT_HEIGHT));
+      for (var i = 0; i < pages; i++) {
+        var el = document.createElement('div');
+        el.className = 'xy-page-number';
+        el.style.top = (i * PAGE_CONTENT_HEIGHT + PAGE_CONTENT_HEIGHT - 26) + 'px';
+        el.textContent = '\u7b2c ' + (i + 1) + ' \u9875 / \u5171 ' + pages + ' \u9875';
+        body.appendChild(el);
+      }
+    } catch (e) {
+      /* 页码注入失败不影响打印 */
+    }
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(build, 0);
+  } else {
+    window.addEventListener('load', function () { setTimeout(build, 0); });
+  }
+})();
+<\/script>`;
 }
 
 export default buildPrintHeaderHtml;

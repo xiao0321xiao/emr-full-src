@@ -16,6 +16,12 @@
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 
+/** 英文副标题 / 英文院名字体：Palatino 斜体 */
+export const XIANGYA_EN_FONT = "Palatino, 'Palatino Linotype', 'Book Antiqua', serif";
+
+/** 页眉中英文块宽度（英文名两端对齐撑到与中文同宽） */
+const XIANGYA_HEADER_BLOCK_WIDTH = 320;
+
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
   return `
@@ -342,11 +348,11 @@ export function xiangyaHeaderHtml(
     titleFontSize: 24,
     cnLetterSpacing: '2px',
     titleLetterSpacing: '6px',
-    hospitalBlockWidth: 320,
+    hospitalBlockWidth: XIANGYA_HEADER_BLOCK_WIDTH,
     titleMarginBottom: subtitleEn ? 4 : 8,
     showDivider: false,
     subtitleHtml: subtitleEn
-      ? `<div style="font-size:11px;letter-spacing:3px;color:#555;text-align:center;margin-bottom:6px;font-family:'Times New Roman',Georgia,serif;">${subtitleEn}</div>`
+      ? `<div class="print-header-subtitle" style="width:${XIANGYA_HEADER_BLOCK_WIDTH}px;margin:0 auto 6px;font-size:11px;letter-spacing:3px;color:#555;text-align:justify;text-align-last:justify;text-justify:inter-word;font-family:${XIANGYA_EN_FONT};font-style:italic;">${subtitleEn}</div>`
       : '',
   });
 }
@@ -476,6 +482,156 @@ ${styles}
 </style></head><body>
 ${bodyContent}
 </body></html>`;
+}
+
+/** 页眉基础 CSS（院徽 + 中英文院名 + 标题），供沿用 print-* 类体系的文书复用 */
+export function xiangyaHeaderStyles(): string {
+  return PRINT_HEADER_CSS;
+}
+
+/**
+ * 住院文书统一覆盖样式（湘雅二风格）
+ *
+ * 追加在调用方样式之后使用：@page 边距、页眉字体、正文字体行距、表格居中。
+ * 页眉中英文名由调用方内联写入，需要 !important 才能覆盖。
+ */
+export function xiangyaEmrOverrideStyles(): string {
+  return `
+    @page { size: A4 portrait; margin: 18mm 16mm 18mm !important; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #000;
+      background: #fff;
+    }
+    body, * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    /* 页眉：院名黑体居中、英文名 Palatino 斜体两端对齐 */
+    .hospital-cn {
+      font-family: "SimHei", "黑体", sans-serif !important;
+      letter-spacing: 2px !important;
+      color: #1a365d !important;
+      text-align: justify;
+      text-align-last: justify;
+    }
+    .hospital-en {
+      font-family: ${XIANGYA_EN_FONT} !important;
+      font-style: italic !important;
+      letter-spacing: 1.5px !important;
+      color: #4a5568 !important;
+      text-align: justify;
+      text-align-last: justify;
+      text-justify: inter-word;
+    }
+    .print-header-subtitle {
+      font-family: ${XIANGYA_EN_FONT} !important;
+      font-style: italic !important;
+      text-align: justify;
+      text-align-last: justify;
+      text-justify: inter-word;
+    }
+    .print-title {
+      font-family: "SimHei", "黑体", sans-serif !important;
+      letter-spacing: 6px !important;
+      color: #000 !important;
+      text-align: center;
+    }
+    .print-patient-bar {
+      border-bottom: 1px solid #334155;
+      font-family: "SimSun", "宋体", serif;
+      line-height: 1.5;
+    }
+
+    /* 正文：宋体 14px，行距 1.5 */
+    .print-body,
+    .print-pre,
+    .xy-paragraph,
+    .xy-clause-item {
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #000;
+    }
+
+    /* 表格：边框合并，文字水平 + 垂直居中 */
+    table {
+      border-collapse: collapse;
+    }
+    table th,
+    table td {
+      text-align: center !important;
+      vertical-align: middle !important;
+    }
+
+    /* 页脚页码（由 xiangyaPageNumberScript 按页注入） */
+    .xy-page-number {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 12px;
+      font-family: "SimSun", "宋体", serif;
+      color: #333;
+    }
+  `;
+}
+
+/**
+ * 页脚页码脚本：按 A4 内容区高度分页，注入 "第 N 页 / 共 M 页"
+ * 与 @page margin 18mm 16mm 18mm 配套（内容区高 261mm ≈ 987px）
+ */
+export function xiangyaPageNumberScript(): string {
+  return `<script>
+(function () {
+  function build() {
+    try {
+      var PAGE_CONTENT_HEIGHT = 987;
+      var body = document.body;
+      if (!body || body.querySelector('.xy-page-number')) return;
+      var pages = Math.max(1, Math.ceil((body.scrollHeight || 0) / PAGE_CONTENT_HEIGHT));
+      for (var i = 0; i < pages; i++) {
+        var el = document.createElement('div');
+        el.className = 'xy-page-number';
+        el.style.top = (i * PAGE_CONTENT_HEIGHT + PAGE_CONTENT_HEIGHT - 26) + 'px';
+        el.textContent = '\u7b2c ' + (i + 1) + ' \u9875 / \u5171 ' + pages + ' \u9875';
+        body.appendChild(el);
+      }
+    } catch (e) {
+      /* 页码注入失败不影响打印 */
+    }
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(build, 0);
+  } else {
+    window.addEventListener('load', function () { setTimeout(build, 0); });
+  }
+})();
+<\/script>`;
+}
+
+/**
+ * 给已生成的完整 HTML 文档套上湘雅二统一打印样式与页脚页码
+ * 不改变原有正文内容，仅追加 <style> 与页脚脚本
+ */
+export function applyXiangyaStyleToEmrHtml(fullHtml: string): string {
+  const styleBlock = `<style>\n${xiangyaEmrOverrideStyles()}\n</style>`;
+  const footerScript = xiangyaPageNumberScript();
+  let result = fullHtml;
+  if (/<\/head>/i.test(result)) {
+    result = result.replace(/<\/head>/i, `${styleBlock}</head>`);
+  } else if (/<body[^>]*>/i.test(result)) {
+    result = result.replace(/<body[^>]*>/i, (matched) => `${matched}${styleBlock}`);
+  } else {
+    result = `${styleBlock}${result}`;
+  }
+  if (/<\/body>/i.test(result)) {
+    result = result.replace(/<\/body>/i, `${footerScript}</body>`);
+  } else {
+    result = `${result}${footerScript}`;
+  }
+  return result;
 }
 
 /**

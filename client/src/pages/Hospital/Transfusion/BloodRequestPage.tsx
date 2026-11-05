@@ -1071,8 +1071,9 @@ export default function BloodRequestPage() {
                   <DoctorSelect
                     value={requestingDoctorId}
                     onChange={handleRequestingDoctorChange}
-                    placeholder="请选择申请医生"
+                    placeholder={form.department ? '请选择申请医生' : '请先选择科室'}
                     deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                   {form.requestingDoctorTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.requestingDoctorTitle}</div>

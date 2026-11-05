@@ -905,7 +905,12 @@ export default function InpatientListPage() {
                   <Label className="mb-1 block">科室 <span className="text-red-500">*</span></Label>
                   <DepartmentSelect
                     value={assignDeptId}
-                    onChange={(dept) => setAssignDeptId(typeof dept === 'string' ? dept : dept.id)}
+                    onChange={(dept) => {
+                      setAssignDeptId(typeof dept === 'string' ? dept : dept.id);
+                      // 切换科室时清空病区和床位（下级联动清空）
+                      setAssignWard('');
+                      setAssignBedId('');
+                    }}
                     departments={departments}
                     placeholder="请选择科室"
                   />
