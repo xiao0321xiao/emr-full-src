@@ -55,6 +55,7 @@ import {
   verifyOrder,
   sendOrderToPharmacy,
 } from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
@@ -383,7 +384,7 @@ export default function EmrLongTermOrdersPage() {
 <style>
   @page { size: A4 landscape; margin: 12mm 10mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
@@ -411,7 +412,7 @@ export default function EmrLongTermOrdersPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
+    <div class="print-patient-info" style="position:absolute;right:0;bottom:10px;">
       <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
@@ -490,14 +491,18 @@ export default function EmrLongTermOrdersPage() {
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${patient?.name || '患者'}_长期医嘱单_${dateStr}`;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '长期医嘱单',
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
     };
 
     iframe.onload = () => {

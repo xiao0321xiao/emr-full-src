@@ -55,16 +55,25 @@ function saveLocal(record: DocRecord): void {
     formData: { ...record.formData },
   };
   if (!toSave.createdAt) toSave.createdAt = now;
+  const key = STORAGE_PREFIX + record.id;
   try {
     const serialized = JSON.stringify(toSave);
-    localStorage.setItem(STORAGE_PREFIX + record.id, serialized);
-  } catch (err) {
+    localStorage.setItem(key, serialized);
+    return;
+  } catch (firstErr) {
+    logger.warn(`首次保存到 localStorage 失败，尝试降级格式 id=${record.id}`, firstErr);
+  }
+  // 降级：将数组字段转为字符串以减少体积后重试
+  try {
     const safeFormData: Record<string, string> = {};
     for (const [k, v] of Object.entries(record.formData)) {
       safeFormData[k] = Array.isArray(v) ? v.join(',') : v;
     }
     const fallback = { ...toSave, formData: safeFormData };
-    localStorage.setItem(STORAGE_PREFIX + record.id, JSON.stringify(fallback));
+    localStorage.setItem(key, JSON.stringify(fallback));
+  } catch (secondErr) {
+    logger.error(`保存到 localStorage 完全失败 id=${record.id}`, secondErr);
+    throw new Error('本地存储写入失败，可能是存储空间已满或浏览器禁用了 localStorage');
   }
 }
 
@@ -202,7 +211,17 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
   }
 
   // 始终写入 localStorage（无论云端成功与否，作为缓存/兜底）
-  saveLocal(toSave);
+  try {
+    saveLocal(toSave);
+  } catch (localErr) {
+    // 云端已成功的情况下，本地失败不阻断，仅记录日志
+    if (isCloudId(toSave.id)) {
+      logger.warn(`云端保存成功但本地缓存失败 id=${toSave.id}`, localErr);
+    } else {
+      // 云端失败 + 本地失败 = 完全保存失败，向上抛出
+      throw new Error('保存失败：云端和本地存储均不可用，请检查网络或浏览器存储设置');
+    }
+  }
   return toSave;
 }
 

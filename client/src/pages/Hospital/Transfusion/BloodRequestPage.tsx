@@ -602,7 +602,7 @@ export default function BloodRequestPage() {
       `}
     </div>
 
-    <div class="footer-date">日期：${mode === 'issue' ? issueDate : requestDate}</div>
+    <div class="footer-date">日　　期：${mode === 'issue' ? issueDate : requestDate}</div>
   </div>
 <script>
 (function() {

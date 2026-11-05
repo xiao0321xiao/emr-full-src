@@ -458,6 +458,7 @@ export default function ConsentSurgeryPage() {
       surgeonName: '',
       seniorDoctorSigned: false,
       seniorDoctorName: '',
+      ward: '',
       consentDate: '',
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '手术知情同意书-模板')
@@ -470,6 +471,7 @@ export default function ConsentSurgeryPage() {
     patientGender: string;
     patientAge: string;
     department: string;
+    ward: string;
     bedNo: string;
     patientNo: string;
     diagnosisItems: DiagnosisOption[];
@@ -1867,7 +1869,7 @@ export default function ConsentSurgeryPage() {
               }}
             />
             <div style={{ position: 'relative', zIndex: 1, fontSize: '14px', lineHeight: 1.4 }}>
-              日期：{consentDate || new Date().toLocaleDateString('zh-CN')}
+              日　　期：{consentDate || new Date().toLocaleDateString('zh-CN')}
             </div>
           </div>
         </div>

@@ -369,7 +369,7 @@ export default function PacuPage() {
         </span>
       </div>
       <div style="font-size:12px;color:#64748b;text-align:right;margin-top:4px;">
-        日期：${new Date().toLocaleDateString('zh-CN')}
+        日　　期：${new Date().toLocaleDateString('zh-CN')}
       </div>
     </div>
   </div>

@@ -1,3 +1,4 @@
+import { useState, useCallback } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -5,7 +6,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export function formatDateTime(dateStr: string | undefined | null): string {
   if (!dateStr) return '—';
@@ -76,7 +77,7 @@ export function EmrDocumentHeader({
         title={title}
         cnFontSize={24}
         enFontSize={13}
-        cnLetterSpacing="3px"
+        cnLetterSpacing="2px"
         enLetterSpacing="0.5px"
         titleFontSize={24}
         titleLetterSpacing="0.15em"
@@ -193,7 +194,7 @@ export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
   signLabel = '医师签名',
-  dateLabel = '日　　　　期',
+  dateLabel = '日　　期',
   dateValue,
   showSeal = false,
   sealImgSrc,
@@ -201,13 +202,18 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
+  const [imgError, setImgError] = useState(false);
+  const handleImgError = useCallback(() => setImgError(true), []);
   const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
   const dash = '—';
+
+  // 标签宽度：容纳最宽的"日　　期："（5 个全角字宽 + 余量），两行标签左对齐
+  const LABEL_WIDTH = '84px';
 
   return (
     <div className="flex justify-end mt-8">
       <div className="relative pr-4 pb-[30mm]">
-        {/* 签名+日期容器：宽度由第一行（签名行）撑开，日期行通过 width:0+minWidth:100% 跟随且不撑宽 */}
+        {/* 签名+日期容器：固定宽度，标签左对齐，横线等长 */}
         <div
           style={{
             display: 'inline-block',
@@ -216,7 +222,7 @@ export function EmrSignatureBlock({
             fontSize: '14px',
           }}
         >
-          {/* 签名行：标签 + 下划线区（打印体名字 + 电子签名图，居中显示） */}
+          {/* 签名行：标签（固定宽，左对齐） + 下划线区（打印体名字 + 电子签名图，居中显示） */}
           <div
             style={{
               display: 'flex',
@@ -227,12 +233,12 @@ export function EmrSignatureBlock({
               gap: '4px',
             }}
           >
-            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14 }}>
+            <span style={{ width: LABEL_WIDTH, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'left' }}>
               {signLabel}：
             </span>
             <div style={{
-              width: '280px',
-              flexShrink: 0,
+              flex: 1,
+              minWidth: '200px',
               borderBottom: '1px solid #000',
               minHeight: 36,
               display: 'flex',
@@ -256,7 +262,7 @@ export function EmrSignatureBlock({
                 >
                   {signingDoctor}
                 </span>
-                {signatureImgSrc && (
+                {signatureImgSrc && !imgError && (
                   <div
                     style={{
                       display: 'flex',
@@ -268,6 +274,7 @@ export function EmrSignatureBlock({
                     <Image
                       src={signatureImgSrc}
                       alt="电子签名"
+                      onError={handleImgError}
                       style={{
                         height: '36px',
                         width: 'auto',
@@ -279,6 +286,20 @@ export function EmrSignatureBlock({
                       }}
                     />
                   </div>
+                )}
+                {imgError && signingDoctor && (
+                  <span
+                    style={{
+                      fontFamily: 'cursive',
+                      fontStyle: 'italic',
+                      color: '#666',
+                      fontSize: '18px',
+                      lineHeight: 1,
+                      paddingBottom: '2px',
+                    }}
+                  >
+                    {signingDoctor}
+                  </span>
                 )}
               </>
             ) : editable ? (
@@ -300,29 +321,26 @@ export function EmrSignatureBlock({
             )}
             </div>
           </div>
-          {/* 日期行：日期标签 + 日期值下划线（横线与签名行等长对齐，内容居中） */}
+          {/* 日期行：标签（与签名行同宽，左对齐） + 下划线区（与签名行横线等长，日期值居中） */}
           <div
             style={{
               display: 'flex',
               marginTop: '6px',
               whiteSpace: 'nowrap',
               color: '#000',
-              width: '0',
-              minWidth: '100%',
               alignItems: 'flex-end',
               gap: '4px',
             }}
           >
-            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, visibility: 'hidden' }}>
-              {signLabel}：
+            <span style={{ width: LABEL_WIDTH, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'left' }}>
+              {dateLabel}：
             </span>
             <div style={{
-              width: '280px',
-              flexShrink: 0,
+              flex: 1,
+              minWidth: '200px',
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'center',
-              position: 'relative',
             }}>
               <span
                 style={{
@@ -340,20 +358,6 @@ export function EmrSignatureBlock({
                 }}
               >
                 {dateTimeStr}
-              </span>
-              {/* 日期标签：叠放在横线左侧上方，与横线左对齐 */}
-              <span
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  bottom: 2,
-                  whiteSpace: 'nowrap',
-                  color: '#000',
-                  fontSize: 14,
-                  pointerEvents: 'none',
-                }}
-              >
-                {dateLabel}：
               </span>
             </div>
           </div>

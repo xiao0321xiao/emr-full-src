@@ -35,8 +35,8 @@ export interface PrintHeaderProps {
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
-const DEFAULT_HOSPITAL_EN_NAME = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_CN_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 const DEFAULT_TITLE_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
@@ -51,7 +51,7 @@ export function PrintDocumentHeader({
   cnFontSize = 24,
   enFontSize = 13,
   titleFontSize = 22,
-  cnLetterSpacing = '3px',
+  cnLetterSpacing = '2px',
   enLetterSpacing = '1px',
   showDivider = true,
   dividerWidth = '2px',

@@ -233,7 +233,7 @@ export default function StocktakePage() {
       <div style="font-size:13px;color:#94a3b8;">____________</div>
     </div>
     <div class="print-sign-item">
-      <div class="print-sign-label">日期：</div>
+      <div class="print-sign-label">日　　期：</div>
       <div style="height:32px;"></div>
       <div style="font-size:13px;color:#334155;">${order.completedAt ? new Date(order.completedAt).toLocaleDateString('zh-CN') : new Date().toLocaleDateString('zh-CN')}</div>
     </div>

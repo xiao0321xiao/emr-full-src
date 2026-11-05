@@ -270,7 +270,7 @@ export default function EmrOutpatientListPage() {
   };
 
   const handleEdit = (row: EmrRecord) => {
-    navigate(`/clinic/consult/${row.id}`);
+    navigate(`/hospital/emr/outpatient/new?editId=${row.id}`);
   };
 
   const openDeleteDialog = (id: string) => {

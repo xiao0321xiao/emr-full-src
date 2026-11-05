@@ -17,13 +17,14 @@ import { Card } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import {
-  getTemplateCategories,
+  getAllCategories,
   getTemplatesByCategory,
   getTemplateVersions,
   deleteTemplate,
-  type EmrTemplate,
-  type TemplateCategory,
-} from '@client/src/data/emr-templates';
+  createTemplate,
+  type UnifiedTemplate,
+  type UnifiedCategory,
+} from '@client/src/data/unified-templates';
 import TemplateCreateDialog from './TemplateCreateDialog';
 
 function formatDate(ts: number): string {
@@ -35,7 +36,7 @@ function formatDate(ts: number): string {
 }
 
 interface CategoryNodeProps {
-  category: TemplateCategory;
+  category: UnifiedCategory;
   level: number;
   selectedId: string;
   expanded: Set<string>;
@@ -116,7 +117,7 @@ function CategoryNode({
 
 export default function TemplateListPage() {
   const navigate = useNavigate();
-  const categories = getTemplateCategories();
+  const categories = getAllCategories();
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const ids = new Set<string>();
     categories.forEach((c) => ids.add(c.id));
@@ -125,9 +126,9 @@ export default function TemplateListPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
     categories[0]?.id ?? ''
   );
-  const [templates, setTemplates] = useState<EmrTemplate[]>([]);
+  const [templates, setTemplates] = useState<UnifiedTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [versions, setVersions] = useState<EmrTemplate[]>([]);
+  const [versions, setVersions] = useState<UnifiedTemplate[]>([]);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
 
   useEffect(() => {
@@ -144,6 +145,11 @@ export default function TemplateListPage() {
       setVersions([]);
     }
   }, [selectedTemplateId]);
+
+  const selectedTemplate = templates.find(
+    (t: UnifiedTemplate) => t.id === selectedTemplateId
+  );
+  const isOfficialTemplate = selectedTemplate?.source === 'doc';
 
   const handleToggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -176,7 +182,11 @@ export default function TemplateListPage() {
 
   const handleDelete = () => {
     if (!selectedTemplateId) return;
-    if (!window.confirm('确定要删除该模板及其所有版本吗？')) return;
+    if (isOfficialTemplate) {
+      toast.error('正式模板不可删除');
+      return;
+    }
+    if (!window.confirm('确定要删除该模板吗？')) return;
     const ok = deleteTemplate(selectedTemplateId);
     if (ok) {
       toast.success('模板已删除');
@@ -203,12 +213,15 @@ export default function TemplateListPage() {
 
   const handleCreated = (templateId: string) => {
     setShowCreateDialog(false);
-    const list = getTemplatesByCategory(selectedCategoryId);
+    // Switch to custom category since new templates go there
+    setSelectedCategoryId('cat_custom');
+    const list = getTemplatesByCategory('cat_custom');
     setTemplates(list);
     navigate(`/hospital/emr/templates/${templateId}`);
   };
 
   const hasSelection = !!selectedTemplateId;
+  const canDelete = hasSelection && !isOfficialTemplate;
 
   return (
     <div className="h-[calc(100vh-120px)] flex gap-4">
@@ -254,9 +267,9 @@ export default function TemplateListPage() {
             <Button
               size="sm"
               variant="outline"
-              disabled={!hasSelection}
+              disabled={!canDelete}
               onClick={handleDelete}
-              className="text-red-600 border-red-200 hover:bg-red-50"
+              className="text-red-600 border-red-200 hover:bg-red-50 disabled:opacity-50"
             >
               <Trash2 className="w-4 h-4" />
               删除模板
@@ -282,7 +295,7 @@ export default function TemplateListPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-600 sticky top-0 z-10">
                 <tr>
-                  <th className="text-left py-2.5 px-4 font-medium w-32">模板编码</th>
+                  <th className="text-left py-2.5 px-4 font-medium w-20">来源</th>
                   <th className="text-left py-2.5 px-4 font-medium">模板名称</th>
                   <th className="text-left py-2.5 px-4 font-medium w-32">模板分类</th>
                   <th className="text-left py-2.5 px-4 font-medium w-24">模板版本</th>
@@ -300,13 +313,27 @@ export default function TemplateListPage() {
                     onClick={() => handleSelectTemplate(t.id)}
                     onDoubleClick={() => handleDoubleClick(t.id)}
                   >
-                    <td className="py-2.5 px-4 text-slate-600 font-mono text-xs">
-                      {t.code}
+                    <td className="py-2.5 px-4">
+                      <Badge
+                        variant="outline"
+                        className={`text-xs border-0 ${
+                          t.source === 'doc'
+                            ? 'bg-blue-50 text-blue-600'
+                            : 'bg-amber-50 text-amber-600'
+                        }`}
+                      >
+                        {t.source === 'doc' ? '正式' : '自定义'}
+                      </Badge>
                     </td>
                     <td className="py-2.5 px-4">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-blue-500" />
                         <span className="font-medium text-slate-800">{t.name}</span>
+                        {t.isSpecial && (
+                          <Badge variant="outline" className="bg-red-50 text-red-600 border-0 text-xs">
+                            特殊版式
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="py-2.5 px-4">
@@ -335,12 +362,17 @@ export default function TemplateListPage() {
             <h3 className="font-semibold text-slate-800 text-sm">模板版本历史</h3>
           </div>
           <div className="flex-1 overflow-auto">
-            {versions.length > 0 ? (
+            {selectedTemplate && selectedTemplate.source === 'doc' ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm gap-2">
+                <FileText className="w-10 h-10 text-slate-300" />
+                <p>正式模板无历史版本</p>
+                <p className="text-xs">当前版本：{selectedTemplate.version}</p>
+              </div>
+            ) : versions.length > 0 ? (
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600 sticky top-0 z-10">
                   <tr>
                     <th className="text-left py-2 px-4 font-medium">模板名称</th>
-                    <th className="text-left py-2 px-4 font-medium w-28">编号</th>
                     <th className="text-left py-2 px-4 font-medium w-20">创建人</th>
                     <th className="text-left py-2 px-4 font-medium w-28">创建日期</th>
                     <th className="text-left py-2 px-4 font-medium w-28">最后修改时间</th>
@@ -362,7 +394,6 @@ export default function TemplateListPage() {
                           </Badge>
                         </div>
                       </td>
-                      <td className="py-2 px-4 text-slate-600 font-mono text-xs">{v.code}</td>
                       <td className="py-2 px-4 text-slate-600">{v.createdBy}</td>
                       <td className="py-2 px-4 text-slate-500 text-xs">
                         {formatDate(v.createdAt)}

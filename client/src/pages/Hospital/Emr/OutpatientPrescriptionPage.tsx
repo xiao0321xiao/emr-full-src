@@ -517,7 +517,7 @@ export default function OutpatientPrescriptionPage() {
     </div>
   </div>
   <div class="print-footer">
-    <span>日期：${printDate}</span>
+    <span>日　　期：${printDate}</span>
   </div>
   </div>
 </body></html>

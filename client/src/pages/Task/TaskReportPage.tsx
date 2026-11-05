@@ -28,7 +28,6 @@ import type {
   GetAssessmentResponse,
   PublicSettingsResponse,
 } from '@shared/api.interface';
-import { Image } from '@client/src/components/ui/image';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -471,7 +470,8 @@ const TaskReportPage: React.FC = () => {
       <div class="rpt-sign-line">
         <span class="rpt-sign-label">主试人：</span>
         <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
+        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span class="rpt-sign-fallback" style="display:none;font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:18px;font-weight:bold;color:#1a202c;">乐可</span>
       </div>
       <div class="rpt-date">报告日期：${escapeHtml(formatDateTime(new Date().toISOString()))}</div>
     </div>
@@ -537,6 +537,7 @@ const TaskReportPage: React.FC = () => {
   }, [userName, testDateTime]);
 
   const [viewMode, setViewMode] = useState(false);
+  const [sigError, setSigError] = useState(false);
 
   // 设置加载中：显示 loading 而非报告内容
   if (settingsLoading) {
@@ -1428,7 +1429,16 @@ const TaskReportPage: React.FC = () => {
                 <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
                 <span style={{ flex: 1, minHeight: '40px' }} />
                  <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                   <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                   {sigError ? (
+                     <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
+                   ) : (
+                     <img
+                       src={getDoctorSignature('乐可')}
+                       alt="签名"
+                       style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                       onError={() => setSigError(true)}
+                     />
+                   )}
                  </div>
               </div>
               <div style={{ marginTop: '12px' }}>报告日期：{formatDateTime(new Date().toISOString())}</div>

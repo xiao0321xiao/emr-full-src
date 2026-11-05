@@ -420,12 +420,15 @@ export function xiangyaSignatureLineHtml(
   dateText?: string,
   printedName?: string
 ): string {
+  const sigImgHtml = signatureUrl
+    ? `<img src="${signatureUrl}" class="xy-signature-img print-signature-img" alt="${label}" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sig-fallback-text" style="display:none;font-family:cursive;font-style:italic;color:#666;font-size:28px;line-height:1;vertical-align:middle;">${printedName || label.replace(/[：:]/g, '')}</span>`
+    : '';
   return `
     <div class="xy-signature-col print-signature-col">
       <span class="xy-signature-label print-signature-label">${label}：</span>
       <span class="xy-signature-line print-signature-line">
         ${printedName ? `<span class="xy-signature-name print-signature-name">${printedName}</span>` : ''}
-        ${signatureUrl ? `<img src="${signatureUrl}" class="xy-signature-img print-signature-img" alt="${label}" />` : ''}
+        ${sigImgHtml}
         ${dateText ? `<span class="xy-date-inline print-date-inline">${dateText}</span>` : ''}
       </span>
     </div>

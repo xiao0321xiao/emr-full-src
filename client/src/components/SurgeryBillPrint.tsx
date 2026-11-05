@@ -1,6 +1,6 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { Image } from '@client/src/components/ui/image';
+
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface BillDetailItem {
@@ -226,7 +226,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           title="手术费用清单"
           cnFontSize={24}
           enFontSize={13}
-          cnLetterSpacing="3px"
+          cnLetterSpacing="2px"
           enLetterSpacing="0.5px"
           titleFontSize={20}
           titleLetterSpacing="0.15em"
@@ -391,28 +391,49 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                 收费员签名：
               </span>
               {cashierSigSrc ? (
-                <Image
-                  src={cashierSigSrc}
-                  alt="收费员签名"
-                  style={{
-                    maxHeight: '32px',
-                    height: '32px',
-                    width: 'auto',
-                    objectFit: 'contain',
-                    backgroundColor: 'transparent',
-                    display: 'block',
-                    flexShrink: 0,
-                    marginLeft: '20px',
-                  }}
-                />
+                <>
+                  <img
+                    src={cashierSigSrc}
+                    alt="收费员签名"
+                    style={{
+                      maxHeight: 32,
+                      height: 32,
+                      width: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                      flexShrink: 0,
+                      marginLeft: 20,
+                    }}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      img.style.display = 'none';
+                      const fb = img.nextElementSibling as HTMLElement | null;
+                      if (fb) fb.style.display = 'inline-block';
+                    }}
+                  />
+                  <span
+                    style={{
+                      display: 'none',
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 22,
+                      color: '#000',
+                      lineHeight: 1.1,
+                      whiteSpace: 'nowrap',
+                      marginLeft: 20,
+                    }}
+                  >
+                    {data.cashier}
+                  </span>
+                </>
               ) : data.cashier ? (
                 <span
                   style={{
-                    fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
                     fontSize: 22,
                     color: '#000',
                     whiteSpace: 'nowrap',
-                    marginLeft: '20px',
+                    marginLeft: 20,
                   }}
                 >
                   {data.cashier}

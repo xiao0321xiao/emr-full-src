@@ -31,6 +31,7 @@ import {
   getNowDateTimeString,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -216,12 +217,16 @@ export default function EmrInpatientRecordPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
-  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
+  .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
+  .print-sign-label { width: 84px; flex-shrink: 0; white-space: nowrap; padding-bottom: 2px; }
+  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; padding-bottom: 2px; }
+  .print-sign-line { flex: 1; min-width: 120px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-sign-date-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 6px; }
+  .print-date-label { width: 84px; flex-shrink: 0; white-space: nowrap; padding-bottom: 2px; }
+  .print-date-val { flex: 1; min-width: 120px; border-bottom: 1px solid #1e293b; padding: 0 4px; padding-bottom: 2px; text-align: center; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -250,13 +255,15 @@ export default function EmrInpatientRecordPage() {
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
-        <span>医师签名：</span>
-        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
-        ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-line">
+          <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
+          ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
+        </span>
       </div>
       <div class="print-sign-date-row">
-        <span>日　　期</span>
-        <span>${today}</span>
+        <span class="print-date-label">日　　期：</span>
+        <span class="print-date-val">${today}</span>
       </div>
     </div>
   </div>
@@ -291,17 +298,22 @@ export default function EmrInpatientRecordPage() {
     doc.write(html);
     doc.close();
 
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${patient?.name || '患者'}_住院病历_${dateStr}`;
+
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '住院病历',
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
     };
 
     iframe.onload = () => {
@@ -462,9 +474,9 @@ export default function EmrInpatientRecordPage() {
         <div className="print-page">
           {/* 医院抬头 */}
           <div className="print-header">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
-              <div>
+              <div className="text-center">
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
                  <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
@@ -498,7 +510,7 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="print-signature-row print-seal-row">
-              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-label">日　　期：</div>
               <div className="print-signature-value print-seal-date-value">{printDate}</div>
             </div>
           </div>

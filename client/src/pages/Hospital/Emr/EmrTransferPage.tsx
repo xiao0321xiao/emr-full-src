@@ -260,7 +260,7 @@ export default function EmrTransferPage() {
     </div>
     <div>
       <div class="print-signature-row">
-        <div class="print-signature-label">日期：</div>
+        <div class="print-signature-label">日　　期：</div>
         <div class="print-signature-value">${printDate}</div>
       </div>
     </div>

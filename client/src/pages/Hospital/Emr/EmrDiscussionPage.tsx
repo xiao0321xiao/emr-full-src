@@ -28,6 +28,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DiscussionRecord {
   id: string;
@@ -200,10 +201,18 @@ export default function EmrDiscussionPage() {
                 <pre class="print-pre">${record.conclusion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               </div>
               <div class="print-note-sign">
-                <span style="font-size:12px;color:#64748b;margin-right:12px;">${record.signatureTime || record.date}</span>
-                <div class="print-note-sign-row">
-                  <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
-                  <span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>
+                <div class="print-note-sign-inner" style="margin-left: auto;">
+                  <div class="print-note-sign-row">
+                    <span class="print-note-sign-label">主持人：</span>
+                    <span class="print-note-sign-line">
+                      <span style="font-size:13px;color:#334155;padding-left:4px;flex-shrink:0;white-space:nowrap;">${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+                      <span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>
+                    </span>
+                  </div>
+                  <div class="print-note-date-row">
+                    <span class="print-note-date-label">日　　期：</span>
+                    <span class="print-note-date-val">${record.signatureTime || record.date}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -217,7 +226,7 @@ export default function EmrDiscussionPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -228,10 +237,16 @@ export default function EmrDiscussionPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 14px; }
-  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; gap: 8px; }
-  .print-note-sign-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 200px; }
+  .print-note-sign { margin-top: 14px; }
+  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 240px; margin-left: auto; }
+  .print-note-sign-row { display: flex; align-items: flex-end; gap: 4px; min-height: 28px; }
+  .print-note-sign-label { width: 84px; flex-shrink: 0; white-space: nowrap; font-size: 14px; color: #1e293b; padding-bottom: 2px; text-align: left; }
+  .print-note-sign-line { flex: 1; min-width: 140px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; border-bottom: 1px solid #334155; padding-bottom: 2px; }
   .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
   .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-note-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+  .print-note-date-label { width: 84px; flex-shrink: 0; white-space: nowrap; font-size: 14px; color: #1e293b; padding-bottom: 2px; text-align: left; }
+  .print-note-date-val { flex: 1; min-width: 140px; border-bottom: 1px solid #334155; padding: 0 4px; padding-bottom: 2px; font-size: 14px; color: #475569; text-align: center; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -245,7 +260,7 @@ export default function EmrDiscussionPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
+    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;">
       <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
@@ -286,14 +301,18 @@ export default function EmrDiscussionPage() {
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${patient?.name || '患者'}_疑难病例讨论_${dateStr}`;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '疑难病例讨论',
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
     };
 
     iframe.onload = () => {

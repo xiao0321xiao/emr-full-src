@@ -292,7 +292,7 @@ img { max-width: 100%; }
       <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="麻醉医师签名" />` : ''}</span>
     </div>
     <div class="print-signature-row">
-      <span class="print-signature-label">日期：</span>
+      <span class="print-signature-label">日　　期：</span>
       <span class="print-signature-value">${dateStr}</span>
     </div>
   </div>
@@ -584,7 +584,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-label">日　　期：</div>
               <div className="print-signature-value">{printDate}</div>
             </div>
           </div>

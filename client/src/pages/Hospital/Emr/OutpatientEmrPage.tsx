@@ -783,7 +783,7 @@ export default function OutpatientEmrPage() {
                     <Textarea
                       value={formData.chiefComplaint}
                       onChange={(e) => handleInputChange('chiefComplaint', e.target.value)}
-                      className="min-h-[60px] text-sm"
+                      className="min-h-[60px] text-sm doc-emr-textarea doc-body-text"
                       placeholder="请输入主诉..."
                     />
                   </div>
@@ -795,7 +795,7 @@ export default function OutpatientEmrPage() {
                     <Textarea
                       value={formData.presentIllness}
                       onChange={(e) => handleInputChange('presentIllness', e.target.value)}
-                      className="min-h-[120px] text-sm"
+                      className="min-h-[120px] text-sm doc-emr-textarea doc-body-text"
                       placeholder="请输入现病史..."
                     />
                   </div>
@@ -808,7 +808,7 @@ export default function OutpatientEmrPage() {
                       <Textarea
                         value={formData.pastHistory}
                         onChange={(e) => handleInputChange('pastHistory', e.target.value)}
-                        className="min-h-[100px] text-sm"
+                        className="min-h-[100px] text-sm doc-emr-textarea"
                         placeholder="请输入既往史..."
                       />
                     </div>
@@ -819,7 +819,7 @@ export default function OutpatientEmrPage() {
                       <Textarea
                         value={formData.personalHistory}
                         onChange={(e) => handleInputChange('personalHistory', e.target.value)}
-                        className="min-h-[100px] text-sm"
+                        className="min-h-[100px] text-sm doc-emr-textarea"
                         placeholder="请输入个人史..."
                       />
                     </div>
@@ -832,7 +832,7 @@ export default function OutpatientEmrPage() {
                     <Textarea
                       value={formData.familyHistory}
                       onChange={(e) => handleInputChange('familyHistory', e.target.value)}
-                      className="min-h-[80px] text-sm"
+                      className="min-h-[80px] text-sm doc-emr-textarea"
                       placeholder="请输入家族史..."
                     />
                   </div>
@@ -844,7 +844,7 @@ export default function OutpatientEmrPage() {
                     <Textarea
                       value={formData.physicalExam}
                       onChange={(e) => handleInputChange('physicalExam', e.target.value)}
-                      className="min-h-[160px] text-sm whitespace-pre-wrap"
+                      className="min-h-[160px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
                       placeholder="请输入体格检查..."
                     />
                   </div>
@@ -965,6 +965,7 @@ export default function OutpatientEmrPage() {
                       rows={2}
                       icdVersion="all"
                       placeholder="搜索诊断名称或ICD编码，支持疑似标记"
+                      className="doc-emr-icd"
                     />
                   </div>
 
@@ -978,6 +979,7 @@ export default function OutpatientEmrPage() {
                       rows={3}
                       icdVersion="all"
                       placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                      className="doc-emr-icd"
                     />
                   </div>
 
@@ -988,7 +990,7 @@ export default function OutpatientEmrPage() {
                     <Textarea
                       value={formData.treatmentPlan}
                       onChange={(e) => handleInputChange('treatmentPlan', e.target.value)}
-                      className="min-h-[120px] text-sm whitespace-pre-wrap"
+                      className="min-h-[120px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
                       placeholder="请输入处置计划..."
                     />
                   </div>
@@ -1170,6 +1172,7 @@ export default function OutpatientEmrPage() {
               rows={2}
               icdVersion="all"
               placeholder="搜索诊断名称或ICD编码，支持疑似标记"
+              className="doc-emr-icd"
             />
           </div>
 
@@ -1195,7 +1198,7 @@ export default function OutpatientEmrPage() {
             <Textarea
               value={newFormData.treatmentPlan}
               onChange={(e) => handleNewFieldChange('treatmentPlan', e.target.value)}
-              className="min-h-[100px] text-sm whitespace-pre-wrap"
+              className="min-h-[100px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
               placeholder="请输入诊疗意见..."
             />
           </div>

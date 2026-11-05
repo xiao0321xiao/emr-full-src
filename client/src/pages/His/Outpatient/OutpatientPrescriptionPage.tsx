@@ -53,13 +53,7 @@ interface PrescriptionItem {
   createTime: string;
 }
 
-const mockPrescriptions: PrescriptionItem[] = [
-  { id: '1', prescriptionNo: 'CF20261104001', patientName: '张三', department: '内科', doctor: '李医生', drugs: ['阿莫西林胶囊', '布洛芬缓释片'], totalAmount: 58.5, status: '已发药', createTime: '2026-11-04 09:15' },
-  { id: '2', prescriptionNo: 'CF20261104002', patientName: '李四', department: '外科', doctor: '王医生', drugs: ['头孢克肟片', '云南白药气雾剂'], totalAmount: 126.8, status: '已审核', createTime: '2026-11-04 09:30' },
-  { id: '3', prescriptionNo: 'CF20261104003', patientName: '王五', department: '儿科', doctor: '赵医生', drugs: ['小儿氨酚黄那敏颗粒', '退热贴'], totalAmount: 35.2, status: '待审核', createTime: '2026-11-04 10:00' },
-  { id: '4', prescriptionNo: 'CF20261104004', patientName: '赵六', department: '妇产科', doctor: '陈医生', drugs: ['叶酸片', '维生素E软胶囊'], totalAmount: 42.0, status: '已发药', createTime: '2026-11-04 10:15' },
-  { id: '5', prescriptionNo: 'CF20261104005', patientName: '钱七', department: '皮肤科', doctor: '吴医生', drugs: ['氯雷他定片', '炉甘石洗剂', '地奈德乳膏'], totalAmount: 89.6, status: '已退药', createTime: '2026-11-04 10:30' },
-];
+const mockPrescriptions: PrescriptionItem[] = [];
 
 const drugOptions = [
   '阿莫西林胶囊', '布洛芬缓释片', '头孢克肟片', '氯雷他定片',

@@ -6,16 +6,30 @@ export type SignatureRole = 'doctor' | 'nurse' | 'anesthesia' | 'technician';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
+/** 将相对或根相对 URL 转为绝对 URL（兼容打印窗口 about:blank 场景） */
+function toAbsoluteUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith("http") || url.startsWith("data:") || url.startsWith("blob:") || url.startsWith("//")) return url;
+  if (typeof window !== 'undefined' && window.location?.href) {
+    try {
+      return new URL(url, window.location.href).href;
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
 function getNurseSignature(name: string): string | null {
   const filename = NURSE_SIGNATURE_MAP[name];
   if (!filename) return null;
-  return `${BASE_URL}signatures/nurse/${filename}`;
+  return toAbsoluteUrl(`${BASE_URL}signatures/nurse/${filename}`);
 }
 
 function getTechSignature(name: string): string | null {
   const filename = TECH_SIGNATURE_MAP[name];
   if (!filename) return null;
-  return `${BASE_URL}signatures/tech/${filename}`;
+  return toAbsoluteUrl(`${BASE_URL}signatures/tech/${filename}`);
 }
 
 function hasNurseSignature(name: string): boolean {
@@ -134,4 +148,22 @@ export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): 
   if (role === 'nurse') return hasNurseSignature(trimmed);
   if (role === 'technician') return hasTechSignature(trimmed);
   return false;
+}
+
+/**
+ * 构建签名图 HTML 片段（用于打印 document.write 的场景）
+ * - img 自带 onerror 兜底：加载失败时隐藏图片，显示手写体姓名
+ * - 样式：height: 28px; width: auto; 保持原始比例
+ */
+export function buildSignatureImgHtml(
+  sigUrl: string,
+  name: string,
+  options: { className?: string; alt?: string; heightPx?: number } = {},
+): string {
+  const { className = '', alt = '', heightPx = 28 } = options;
+  const altText = alt || `${name}签名`;
+  if (!sigUrl) {
+    return `<span style="font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;">${name}</span>`;
+  }
+  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sig-fallback-text" style="display:none;font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;vertical-align:middle;">${name}</span>`;
 }

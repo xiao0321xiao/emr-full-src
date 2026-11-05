@@ -1,7 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { Image } from '@client/src/components/ui/image';
+
 
 interface DiagnosisItem {
   key: string;
@@ -204,117 +204,240 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         gap: 24,
       }} className="no-break-inside">
         {/* 第1格：术者签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            术者签名：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 6,
-            paddingBottom: 2,
-          }}>
-            {data.surgeon && (
-              <span style={{
-                fontFamily: FONT,
-                fontSize: 14,
-                color: '#000',
-                lineHeight: 1.3,
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-              }}>
-                {data.surgeon}
-              </span>
-            )}
-            {surgeonSigSrc && (
-              <Image
-                src={surgeonSigSrc}
-                alt="术者签名"
-                style={{
-                  height: 36,
-                  width: 'auto',
-                  maxWidth: 140,
-                  objectFit: 'contain',
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
+            <span style={{
+              flexShrink: 0,
+              width: '6em',
+              minWidth: '6em',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              textJustify: 'inter-character',
+              fontSize: 14,
+              color: '#000',
+              fontFamily: FONT,
+              whiteSpace: 'nowrap',
+              paddingBottom: 2,
+              lineHeight: 1.5,
+            }}>
+              术者签名：
+            </span>
+            <div style={{
+              flex: 1,
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+              gap: 6,
+            }}>
+              {data.surgeon && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: 14,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
                   flexShrink: 0,
-                  opacity: 0.9,
-                  display: 'block',
-                  background: 'transparent',
-                }}
-              />
-            )}
+                }}>
+                  {data.surgeon}
+                </span>
+              )}
+              {surgeonSigSrc ? (
+                <>
+                  <img
+                    src={surgeonSigSrc}
+                    alt="术者签名"
+                    style={{
+                      height: 36,
+                      width: 'auto',
+                      maxWidth: 140,
+                      objectFit: 'contain',
+                      flexShrink: 0,
+                      opacity: 0.9,
+                      display: 'block',
+                      background: 'transparent',
+                    }}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      img.style.display = 'none';
+                      const fb = img.nextElementSibling as HTMLElement | null;
+                      if (fb) fb.style.display = 'inline-block';
+                    }}
+                  />
+                  <span
+                    style={{
+                      display: 'none',
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 26,
+                      color: '#000',
+                      lineHeight: 1.1,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {data.surgeon}
+                  </span>
+                </>
+              ) : (
+                data.surgeon && (
+                  <span
+                    style={{
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 26,
+                      color: '#000',
+                      lineHeight: 1.1,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {data.surgeon}
+                  </span>
+                )
+              )}
+            </div>
           </div>
         </div>
 
         {/* 第2格：麻醉医师签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            麻醉医师签名：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 6,
-            paddingBottom: 2,
-          }}>
-            {data.anesthetist && (
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
+            <span style={{
+              flexShrink: 0,
+              width: '6em',
+              minWidth: '6em',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              textJustify: 'inter-character',
+              fontSize: 14,
+              color: '#000',
+              fontFamily: FONT,
+              whiteSpace: 'nowrap',
+              paddingBottom: 2,
+              lineHeight: 1.5,
+            }}>
+              麻醉医师签名：
+            </span>
+            <div style={{
+              flex: 1,
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+              gap: 6,
+            }}>
+              {data.anesthetist && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: 14,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}>
+                  {data.anesthetist}
+                </span>
+              )}
+              {anesthetistSigSrc ? (
+                <>
+                  <img
+                    src={anesthetistSigSrc}
+                    alt="麻醉医师签名"
+                    style={{
+                      height: 36,
+                      width: 'auto',
+                      maxWidth: 140,
+                      objectFit: 'contain',
+                      flexShrink: 0,
+                      opacity: 0.9,
+                      display: 'block',
+                      background: 'transparent',
+                    }}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      img.style.display = 'none';
+                      const fb = img.nextElementSibling as HTMLElement | null;
+                      if (fb) fb.style.display = 'inline-block';
+                    }}
+                  />
+                  <span
+                    style={{
+                      display: 'none',
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 26,
+                      color: '#000',
+                      lineHeight: 1.1,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {data.anesthetist}
+                  </span>
+                </>
+              ) : (
+                data.anesthetist && (
+                  <span
+                    style={{
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 26,
+                      color: '#000',
+                      lineHeight: 1.1,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {data.anesthetist}
+                  </span>
+                )
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 第3格：记录日期 */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
+            <span style={{
+              flexShrink: 0,
+              width: '6em',
+              minWidth: '6em',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              textJustify: 'inter-character',
+              fontSize: 14,
+              color: '#000',
+              fontFamily: FONT,
+              whiteSpace: 'nowrap',
+              paddingBottom: 2,
+              lineHeight: 1.5,
+            }}>
+              日　　期：
+            </span>
+            <div style={{
+              flex: 1,
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+            }}>
               <span style={{
                 fontFamily: FONT,
                 fontSize: 14,
                 color: '#000',
                 lineHeight: 1.3,
-                flexShrink: 0,
                 whiteSpace: 'nowrap',
               }}>
-                {data.anesthetist}
+                {data.date || ''}
               </span>
-            )}
-            {anesthetistSigSrc && (
-              <Image
-                src={anesthetistSigSrc}
-                alt="麻醉医师签名"
-                style={{
-                  height: 36,
-                  width: 'auto',
-                  maxWidth: 140,
-                  objectFit: 'contain',
-                  flexShrink: 0,
-                  opacity: 0.9,
-                  display: 'block',
-                  background: 'transparent',
-                }}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* 第3格：记录日期 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            日　　　　期：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            paddingBottom: 2,
-          }}>
-            <span style={{
-              fontFamily: FONT,
-              fontSize: 14,
-              color: '#000',
-              lineHeight: 1.3,
-              whiteSpace: 'nowrap',
-            }}>
-              {data.date || ''}
-            </span>
+            </div>
           </div>
         </div>
       </div>

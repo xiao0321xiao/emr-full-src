@@ -26,6 +26,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -268,7 +269,7 @@ img { max-width: 100%; }
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 6px;
   width: 100%;
 }
@@ -352,18 +353,16 @@ img { max-width: 100%; }
 }
 .print-body { font-size: 14px; line-height: 1.8; color: #000; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
-.print-signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
-.print-signature-col { min-width: 240px; }
+.print-signature-block { margin-top: 40px; display: flex; justify-content: flex-end; page-break-inside: avoid; }
+.print-signature-col { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
 .print-sig-row { display: flex; align-items: flex-end; gap: 4px; }
-.print-sig-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #000; }
-.print-sig-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
+.print-sig-label { width: 84px; font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #000; padding-bottom: 2px; }
+.print-sig-line { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
 .print-sig-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
 .print-sig-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
 .print-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
-.print-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; color: #000; }
-.print-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
-.print-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; }
-.print-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
+.print-date-label { width: 84px; white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; padding-bottom: 2px; }
+.print-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; padding-bottom: 2px; font-size: 14px; min-height: 22px; text-align: center; }
 </style></head><body>
 <div class="a4-page">
   <div class="print-header">
@@ -394,11 +393,8 @@ img { max-width: 100%; }
         </span>
       </div>
       <div class="print-date-row">
-        <span class="print-date-placeholder">术者签名：</span>
-        <span class="print-date-inner">
-          <span class="print-date-label">日　　期：</span>
-          <span class="print-date-value">${dateStr}</span>
-        </span>
+        <span class="print-date-label">日　　期：</span>
+        <span class="print-date-value">${dateStr}</span>
       </div>
     </div>
   </div>
@@ -420,6 +416,7 @@ img { max-width: 100%; }
       return;
     }
     const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${patient?.name || '患者'}_手术记录_${dateStr}`;
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -430,12 +427,16 @@ img { max-width: 100%; }
       setTimeout(() => {
         const body = doc.body;
         import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-          exportA4PagedImages(body, {
-            fileName: `手术记录_${dateStr}`,
-          }).finally(() => {
+          exportA4PagedImages(body, { fileName }).then(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          }).catch((err: unknown) => {
+            logger.error('导出图片失败', err);
+            toast.error('导出图片失败，请稍后重试');
             if (iframe.parentNode) document.body.removeChild(iframe);
           });
-        }).catch(() => {
+        }).catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
           if (iframe.parentNode) document.body.removeChild(iframe);
         });
       }, 300);
@@ -689,11 +690,8 @@ img { max-width: 100%; }
                 </span>
               </div>
               <div className="print-date-row">
-                <span className="print-date-placeholder">术者签名：</span>
-                <span className="print-date-inner">
-                  <span className="print-date-label">日　　期：</span>
-                  <span className="print-date-value">{printDate}</span>
-                </span>
+                <span className="print-date-label">日　　期：</span>
+                <span className="print-date-value">{printDate}</span>
               </div>
             </div>
           </div>
@@ -846,10 +844,12 @@ img { max-width: 100%; }
             gap: 4px !important;
           }
           .print-sig-label {
+            width: 84px !important;
             font-size: 14px !important;
             color: #000 !important;
             white-space: nowrap !important;
             flex-shrink: 0 !important;
+            padding-bottom: 2px !important;
           }
           .print-sig-line {
             flex: 1 !important;
@@ -887,32 +887,22 @@ img { max-width: 100%; }
             gap: 4px !important;
             margin-top: 6px !important;
           }
-          .print-date-placeholder {
-            white-space: nowrap !important;
-            flex-shrink: 0 !important;
-            visibility: hidden !important;
-            font-size: 14px !important;
-            color: #000 !important;
-          }
-          .print-date-inner {
-            flex: 1 !important;
-            display: flex !important;
-            align-items: flex-end !important;
-            gap: 4px !important;
-          }
           .print-date-label {
+            width: 84px !important;
             white-space: nowrap !important;
             flex-shrink: 0 !important;
             font-size: 14px !important;
             color: #000 !important;
+            padding-bottom: 2px !important;
           }
           .print-date-value {
             flex: 1 !important;
             border-bottom: 1px solid #000 !important;
             padding: 0 4px !important;
+            padding-bottom: 2px !important;
             font-size: 14px !important;
             min-height: 22px !important;
-            text-align: left !important;
+            text-align: center !important;
           }
           body {
             overflow: visible !important;

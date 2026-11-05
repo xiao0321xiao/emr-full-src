@@ -188,7 +188,7 @@ export default function QualityArchivePage() {
         <span class="print-signature-value">&nbsp;</span>
       </div>
       <div class="print-signature-row">
-        <span class="print-signature-label">日期：</span>
+         <span class="print-signature-label">日　　期：</span>
         <span class="print-signature-value">${today}</span>
       </div>
     </div>

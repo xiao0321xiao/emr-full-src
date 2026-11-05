@@ -344,12 +344,14 @@ export default function EmrRoundsPage() {
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
                     <span class="print-note-sign-label">医师签名：</span>
-                    <span class="print-note-sign-name">${record.doctor || '＿＿＿'}</span>
-                    ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
+                    <span class="print-note-sign-line">
+                      <span class="print-note-sign-name">${record.doctor || '＿＿＿'}</span>
+                      ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
+                    </span>
                   </div>
                   <div class="print-note-sign-date-row">
-                    <span>日　　期</span>
-                    <span>${sigDateFormatted}</span>
+                    <span class="print-note-date-label">日　　期：</span>
+                    <span class="print-note-date-val">${sigDateFormatted}</span>
                   </div>
                 </div>
               </div>
@@ -374,13 +376,16 @@ export default function EmrRoundsPage() {
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-note-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-note-sign-label { white-space: nowrap; flex-shrink: 0; }
-  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
-  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
+  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 260px; }
+  .print-note-sign-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
+  .print-note-sign-label { width: 84px; flex-shrink: 0; text-align: left; white-space: nowrap; padding-bottom: 2px; }
+  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; padding-left: 4px; padding-bottom: 2px; }
+  .print-note-sign-line { flex: 1; min-width: 120px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
   .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-note-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-note-sign-date-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 6px; }
+  .print-note-date-label { width: 84px; flex-shrink: 0; text-align: left; white-space: nowrap; padding-bottom: 2px; }
+  .print-note-date-val { flex: 1; min-width: 120px; border-bottom: 1px solid #1e293b; padding: 0 4px; padding-bottom: 2px; text-align: center; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -438,17 +443,22 @@ export default function EmrRoundsPage() {
     doc.write(html);
     doc.close();
 
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${patient?.name || '患者'}_查房记录_${dateStr}`;
+
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '查房记录',
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
     };
 
     iframe.onload = () => {

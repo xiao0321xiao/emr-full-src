@@ -958,7 +958,7 @@ export default function OrdersPage() {
   <div class="print-sign-row">
     <div class="print-sign-item">
       <div class="print-sign-label">医师签名</div>
-      <div class="print-sign-line">${docSigUrl ? `<img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}</div>
+      <div class="print-sign-line">${docSigUrl ? `<img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" /><span style=\"display:none;font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:18px;font-weight:bold;line-height:28px;\">乐可</span>` : ''}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">护士长签名</div>

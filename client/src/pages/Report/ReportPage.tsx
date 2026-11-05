@@ -6,7 +6,7 @@ import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { exportWord } from '@client/src/utils/reportExport';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { getSignatureByName, buildSignatureImgHtml } from '@client/src/utils/signature-utils';
 import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, Eye } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -442,7 +442,7 @@ const ReportPage: React.FC = () => {
       <div class="rpt-sign-line">
         <span class="rpt-sign-label">心理咨询师：</span>
         <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
+        ${buildSignatureImgHtml(sigUrl, profile.name || '乐可', { className: 'rpt-sign-img', alt: '签名', heightPx: 32 })}
       </div>
       <div class="rpt-date">报告日期：${escapeHtml(testDate)}</div>
     </div>

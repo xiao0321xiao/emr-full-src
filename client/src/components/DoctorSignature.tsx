@@ -8,6 +8,7 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw, X } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
+
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
@@ -42,8 +43,6 @@ interface DoctorSignatureProps {
   multiple?: boolean;
 }
 
-const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
-
 const SIGNATURE_SIZE_MAP = {
   xs: { minWidth: '60px', minHeight: '22px', maxHeight: '22px' },
   sm: { minWidth: '80px', minHeight: '28px', maxHeight: '28px' },
@@ -65,18 +64,16 @@ const SignatureContent: React.FC<{
     setImgError(true);
   }, []);
 
-  // 有有效 URL 且未加载失败时，显示签名图
+  // 有有效 URL 且未加载失败时，显示签名图（用原生 img 保证透明背景、不拉伸、不裁剪）
   if (url && !imgError) {
     return (
       <span
         className="inline-flex items-center justify-center overflow-visible"
         style={{ minWidth: '40px', minHeight: maxHeight }}
       >
-        <Image
+        <img
           src={url}
           alt={`${name}签名`}
-          className="!bg-transparent opacity-85"
-          placeholder="empty"
           onError={handleError}
           style={{
             maxHeight,
@@ -84,8 +81,9 @@ const SignatureContent: React.FC<{
             width: 'auto',
             height: 'auto',
             objectFit: 'contain',
-            backgroundColor: 'transparent',
-            backgroundImage: 'none',
+            display: 'block',
+            background: 'transparent',
+            opacity: 0.85,
           }}
         />
       </span>

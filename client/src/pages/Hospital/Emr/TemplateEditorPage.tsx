@@ -1,16 +1,17 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   getTemplateById,
   updateTemplate,
   createTemplate,
-  getTemplateFields,
-} from '@client/src/data/emr-templates';
+  type UnifiedTemplateField,
+} from '@client/src/data/unified-templates';
 import {
   Bold,
   Italic,
   Underline,
+  Strikethrough,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -38,7 +39,16 @@ import {
   ZoomOut,
   X,
   Type,
+  Superscript,
+  Subscript,
+  Eraser,
+  Palette,
+  Image as ImageIcon,
+  Search,
+  Replace as ReplaceIcon,
 } from 'lucide-react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { richTemplateContents } from '@client/src/data/rich-content-templates';
 
 // ---------- Field Library Data ----------
 interface FieldItem {
@@ -51,69 +61,22 @@ interface FieldGroup {
   fields: FieldItem[];
 }
 
-const FIELD_GROUPS: FieldGroup[] = [
-  {
-    name: '患者信息',
-    fields: [
-      { key: 'patientName', name: '患者姓名' },
-      { key: 'gender', name: '性别' },
-      { key: 'age', name: '年龄' },
-      { key: 'birthDate', name: '出生日期' },
-      { key: 'idCard', name: '身份证号' },
-      { key: 'phone', name: '联系电话' },
-      { key: 'address', name: '家庭住址' },
-      { key: 'ethnicity', name: '民族' },
-      { key: 'maritalStatus', name: '婚姻状况' },
-      { key: 'occupation', name: '职业' },
-    ],
-  },
-  {
-    name: '住院信息',
-    fields: [
-      { key: 'inpatientNo', name: '住院号' },
-      { key: 'admissionDate', name: '入院日期' },
-      { key: 'dischargeDate', name: '出院日期' },
-      { key: 'department', name: '住院科室' },
-      { key: 'ward', name: '病区' },
-      { key: 'bedNo', name: '床号' },
-      { key: 'attendingDoctor', name: '主治医师' },
-      { key: 'admissionDiagnosis', name: '入院诊断' },
-      { key: 'dischargeDiagnosis', name: '出院诊断' },
-    ],
-  },
-  {
-    name: '诊断信息',
-    fields: [
-      { key: 'mainDiagnosis', name: '主要诊断' },
-      { key: 'secondaryDiagnosis', name: '次要诊断' },
-      { key: 'diagnosisBasis', name: '诊断依据' },
-      { key: 'differentialDiagnosis', name: '鉴别诊断' },
-      { key: 'icdCode', name: 'ICD编码' },
-    ],
-  },
-  {
-    name: '医嘱信息',
-    fields: [
-      { key: 'orderDate', name: '医嘱日期' },
-      { key: 'doctorName', name: '开嘱医生' },
-      { key: 'nurseName', name: '执行护士' },
-      { key: 'medicineName', name: '药品名称' },
-      { key: 'dosage', name: '剂量' },
-      { key: 'usage', name: '用法' },
-      { key: 'frequency', name: '频次' },
-    ],
-  },
-  {
-    name: '其他',
-    fields: [
-      { key: 'recordTime', name: '记录时间' },
-      { key: 'recordDoctor', name: '记录医师' },
-      { key: 'reviewDoctor', name: '审签医师' },
-      { key: 'departmentName', name: '科室名称' },
-      { key: 'hospitalName', name: '医院名称' },
-    ],
-  },
-];
+function buildFieldGroups(
+  fields: UnifiedTemplateField[]
+): FieldGroup[] {
+  const groupMap = new Map<string, FieldItem[]>();
+  for (const f of fields) {
+    const cat = f.category || '默认分组';
+    if (!groupMap.has(cat)) {
+      groupMap.set(cat, []);
+    }
+    groupMap.get(cat)!.push({ key: f.key, name: f.name });
+  }
+  return Array.from(groupMap.entries()).map(([name, items]) => ({
+    name,
+    fields: items,
+  }));
+}
 
 // ---------- Menu Definitions ----------
 interface MenuItem {
@@ -136,6 +99,7 @@ const MENUS: MenuDef[] = [
       { label: '保存', key: 'save' },
       { label: '另存为', key: 'saveAs' },
       { label: '打印预览', key: 'printPreview' },
+      { label: '导出图片', key: 'exportImage' },
       { label: '关闭', key: 'close' },
     ],
   },
@@ -239,6 +203,18 @@ const MARGIN_PRESETS = [
 ];
 const ZOOM_LEVELS = [75, 100, 125, 150, 200];
 
+const COLOR_PALETTE = [
+  '#000000', '#434343', '#666666', '#999999', '#cccccc',
+  '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff',
+  '#0000ff', '#9900ff', '#ff00ff', '#c00000', '#008080',
+];
+
+const PAPER_SIZES: { label: string; width: number; height: number }[] = [
+  { label: 'A4', width: 794, height: 1123 },
+  { label: 'A5', width: 559, height: 794 },
+  { label: 'B5', width: 693, height: 980 },
+];
+
 // ---------- Initial Content ----------
 const getInitialContent = (): string => `
 <h1 style="text-align:center; font-size:22px; margin-bottom:8px;">入院记录</h1>
@@ -248,27 +224,27 @@ const getInitialContent = (): string => `
   年龄：<span class="field-placeholder" data-field="age">年龄</span>岁　
   床号：<span class="field-placeholder" data-field="bedNo">床号</span>
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">一、主诉</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">主诉</h2>
 <p style="text-indent:2em; line-height:1.7;">
   患者因"____________________"于<span class="field-placeholder" data-field="admissionDate">入院日期</span>步行入院。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">二、现病史</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">现病史</h2>
 <p style="text-indent:2em; line-height:1.7;">
   患者缘于入院前______天，无明显诱因出现____________________，症状逐渐加重/无明显缓解，为求进一步诊治来我院。门诊以"<span class="field-placeholder" data-field="admissionDiagnosis">入院诊断</span>"收入院。
 </p>
 <p style="text-indent:2em; line-height:1.7;">
   患者自发病以来，精神食欲尚可，睡眠欠佳，大小便正常，体重无明显变化。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">三、既往史</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">既往史</h2>
 <p style="text-indent:2em; line-height:1.7;">
   既往体健，否认高血压、糖尿病、冠心病等慢性病史。否认肝炎、结核等传染病史。否认手术、外伤史，否认输血史。否认食物、药物过敏史。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">四、个人史及家族史</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">个人史及家族史</h2>
 <p style="text-indent:2em; line-height:1.7;">
   生于原籍，久居本地，无疫区旅居史。无吸烟、饮酒等不良嗜好。
   家族中无遗传性疾病及传染病史。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">五、体格检查</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">体格检查</h2>
 <p style="text-indent:2em; line-height:1.7;">
   T：____℃　P：____次/分　R：____次/分　BP：____/____mmHg
 </p>
@@ -290,17 +266,17 @@ const getInitialContent = (): string => `
 <p style="text-indent:2em; line-height:1.7;">
   脊柱四肢：脊柱生理弯曲存在，无畸形，四肢无畸形，关节无红肿，活动自如。双下肢无水肿。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">六、初步诊断</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">初步诊断</h2>
 <p style="text-indent:2em; line-height:1.7;">
   <span class="field-placeholder" data-field="mainDiagnosis">主要诊断</span>
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">七、诊断依据</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">诊断依据</h2>
 <p style="text-indent:2em; line-height:1.7;">
   1. 病史：__________________________________<br/>
   2. 体征：__________________________________<br/>
   3. 辅助检查：________________________________
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">八、诊疗计划</h2>
+<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">诊疗计划</h2>
 <p style="text-indent:2em; line-height:1.7;">
   1. 完善相关辅助检查（血尿常规、肝肾功能、影像学检查等）<br/>
   2. 对症支持治疗<br/>
@@ -312,6 +288,11 @@ const getInitialContent = (): string => `
   记录时间：<span class="field-placeholder" data-field="recordTime">记录时间</span>
 </p>
 `;
+
+// ---------- Default Template Content ----------
+function getDefaultTemplateContent(templateId: string): string {
+  return richTemplateContents[templateId] || '';
+}
 
 // ---------- Ruler Components ----------
 function HorizontalRuler({ width }: { width: number }) {
@@ -575,8 +556,10 @@ function TableInsertPicker({ onInsert }: { onInsert: (rows: number, cols: number
 // ---------- Main Component ----------
 export default function TemplateEditorPage() {
   const { templateId } = useParams<{ templateId: string }>();
+  const navigate = useNavigate();
   const editorRef = useRef<HTMLDivElement>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [template, setTemplate] = useState<ReturnType<typeof getTemplateById> | null>(null);
   const [fontFamily, setFontFamily] = useState('宋体');
   const [fontSize, setFontSize] = useState('14');
   const [lineHeight, setLineHeight] = useState('1.5');
@@ -585,37 +568,91 @@ export default function TemplateEditorPage() {
   const [marginPreset, setMarginPreset] = useState('普通');
   const [zoom, setZoom] = useState(100);
   const [showTablePicker, setShowTablePicker] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    '患者信息': true,
-    '住院信息': true,
-    '诊断信息': false,
-    '医嘱信息': false,
-    '其他': false,
-  });
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+
+  const fieldGroups = useMemo(() => {
+    if (template?.fields && template.fields.length > 0) {
+      return buildFieldGroups(template.fields);
+    }
+    // Fallback default groups for new/empty templates
+    return [
+      { name: '患者信息', fields: [
+        { key: 'patientName', name: '患者姓名' },
+        { key: 'gender', name: '性别' },
+        { key: 'age', name: '年龄' },
+      ]},
+      { name: '其他', fields: [
+        { key: 'recordTime', name: '记录时间' },
+        { key: 'recordDoctor', name: '记录医师' },
+      ]},
+    ];
+  }, [template]);
   const [showRuler, setShowRuler] = useState(true);
   const [showLineNo, setShowLineNo] = useState(true);
   const [wordCount, setWordCount] = useState(0);
   const [templateName, setTemplateName] = useState('新建模板');
+  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showFindReplace, setShowFindReplace] = useState(false);
+  const [findText, setFindText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [showPageSetup, setShowPageSetup] = useState(false);
+  const [paperSizeLabel, setPaperSizeLabel] = useState('A4');
 
-  // A4 dimensions in px (96dpi)
-  const A4_WIDTH = 794;
-  const A4_HEIGHT = 1123;
+  // Paper size dimensions in px (96dpi)
+  const currentPaper = PAPER_SIZES.find((p) => p.label === paperSizeLabel) || PAPER_SIZES[0];
+  const PAGE_WIDTH = currentPaper.width;
+  const PAGE_HEIGHT = currentPaper.height;
+  const [marginTop, setMarginTop] = useState(2.54);
+  const [marginBottom, setMarginBottom] = useState(2.54);
+  const [marginLeft, setMarginLeft] = useState(3.17);
+  const [marginRight, setMarginRight] = useState(3.17);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const marginCm = MARGIN_PRESETS.find((m) => m.label === marginPreset) || MARGIN_PRESETS[0];
-  const contentWidth = A4_WIDTH - (marginCm.left + marginCm.right) * 96 / 2.54;
-  const contentHeight = A4_HEIGHT - (marginCm.top + marginCm.bottom) * 96 / 2.54;
+  const isSpecialTemplate = template?.isSpecial;
+  const canEdit = !isSpecialTemplate;
+
+  // A4 dimensions in px (96dpi) - use paper size from state
+  const A4_WIDTH = PAGE_WIDTH;
+  const A4_HEIGHT = PAGE_HEIGHT; // eslint-disable-line @typescript-eslint/no-unused-vars
+
+  const marginCm = {
+    top: marginTop,
+    bottom: marginBottom,
+    left: marginLeft,
+    right: marginRight,
+  };
+  const contentWidth = PAGE_WIDTH - (marginLeft + marginRight) * 96 / 2.54;
+  const contentHeight = PAGE_HEIGHT - (marginTop + marginBottom) * 96 / 2.54;
 
   // Load template on mount
   useEffect(() => {
-    if (templateId && editorRef.current) {
+    if (templateId) {
       const tmpl = getTemplateById(templateId);
+      setTemplate(tmpl || null);
       if (tmpl) {
-        editorRef.current.innerHTML = tmpl.content || getInitialContent();
         setTemplateName(tmpl.name || '新建模板');
         setFontFamily(tmpl.fontFamily || '宋体');
         setFontSize(String(tmpl.fontSize || 14));
-      } else {
-        editorRef.current.innerHTML = getInitialContent();
+        // Auto-expand first group
+        const groups = buildFieldGroups(tmpl.fields);
+        if (groups.length > 0) {
+          const initial: Record<string, boolean> = {};
+          groups.forEach((g, i) => {
+            initial[g.name] = i < 2; // expand first two groups
+          });
+          setExpandedGroups(initial);
+        }
+      }
+      if (editorRef.current) {
+        if (tmpl && tmpl.content && tmpl.content !== '__SPECIAL_KEEP_OLD__') {
+          editorRef.current.innerHTML = tmpl.content;
+        } else if (tmpl && (!tmpl.content || tmpl.content === '__SPECIAL_KEEP_OLD__') && !tmpl.isSpecial) {
+          // 模板存在但内容为空 → 从 rich-content-templates 加载默认预置内容
+          const defaultHtml = getDefaultTemplateContent(templateId || String(tmpl.id));
+          editorRef.current.innerHTML = defaultHtml || getInitialContent();
+        } else if (!tmpl) {
+          editorRef.current.innerHTML = getInitialContent();
+        }
       }
     } else if (editorRef.current) {
       editorRef.current.innerHTML = getInitialContent();
@@ -657,10 +694,20 @@ export default function TemplateEditorPage() {
     updateWordCount();
   }, [focusEditor, updateWordCount]);
 
-  // Bold / Italic / Underline
+  // Bold / Italic / Underline / Strike
   const handleBold = () => execCmd('bold');
   const handleItalic = () => execCmd('italic');
   const handleUnderline = () => execCmd('underline');
+  const handleStrikeThrough = () => execCmd('strikeThrough');
+  const handleSuperscript = () => execCmd('superscript');
+  const handleSubscript = () => execCmd('subscript');
+  const handleRemoveFormat = () => execCmd('removeFormat');
+
+  // Font color
+  const handleForeColor = (color: string) => {
+    execCmd('foreColor', color);
+    setShowColorPicker(false);
+  };
 
   // Alignment
   const handleAlignLeft = () => execCmd('justifyLeft');
@@ -711,6 +758,188 @@ export default function TemplateEditorPage() {
     }
   };
 
+  // ---------- Table operations ----------
+  const getCurrentCell = (): HTMLTableCellElement | null => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    let node: Node | null = sel.anchorNode;
+    while (node && node !== editorRef.current) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        if (el.tagName === 'TD' || el.tagName === 'TH') {
+          return el as HTMLTableCellElement;
+        }
+      }
+      node = node.parentNode;
+    }
+    return null;
+  };
+
+  const handleDeleteRow = () => {
+    const cell = getCurrentCell();
+    if (!cell) {
+      toast.info('请将光标放在表格单元格中');
+      return;
+    }
+    const row = cell.parentElement as HTMLTableRowElement;
+    const table = row.closest('table');
+    if (!table) return;
+    if (table.rows.length <= 1) {
+      table.remove();
+    } else {
+      row.remove();
+    }
+    toast.success('已删除行');
+    updateWordCount();
+  };
+
+  const handleDeleteCol = () => {
+    const cell = getCurrentCell();
+    if (!cell) {
+      toast.info('请将光标放在表格单元格中');
+      return;
+    }
+    const row = cell.parentElement as HTMLTableRowElement;
+    const table = row.closest('table');
+    if (!table) return;
+    const colIdx = cell.cellIndex;
+    const colCount = row.cells.length;
+    if (colCount <= 1) {
+      table.remove();
+    } else {
+      for (let i = 0; i < table.rows.length; i++) {
+        const r = table.rows[i];
+        if (r.cells[colIdx]) r.deleteCell(colIdx);
+      }
+    }
+    toast.success('已删除列');
+    updateWordCount();
+  };
+
+  const handleMergeCell = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      toast.info('请先选中要合并的多个单元格');
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const startCell = (() => {
+      let n: Node | null = range.startContainer;
+      while (n && n !== editorRef.current) {
+        if (n.nodeType === Node.ELEMENT_NODE &&
+            ((n as HTMLElement).tagName === 'TD' || (n as HTMLElement).tagName === 'TH')) {
+          return n as HTMLTableCellElement;
+        }
+        n = n.parentNode;
+      }
+      return null;
+    })();
+    const endCell = (() => {
+      let n: Node | null = range.endContainer;
+      while (n && n !== editorRef.current) {
+        if (n.nodeType === Node.ELEMENT_NODE &&
+            ((n as HTMLElement).tagName === 'TD' || (n as HTMLElement).tagName === 'TH')) {
+          return n as HTMLTableCellElement;
+        }
+        n = n.parentNode;
+      }
+      return null;
+    })();
+    if (!startCell || !endCell || startCell === endCell) {
+      toast.info('请选中多个相邻单元格');
+      return;
+    }
+    const table = startCell.closest('table');
+    if (!table || endCell.closest('table') !== table) {
+      toast.info('请在同一个表格中选择');
+      return;
+    }
+    const startRow = (startCell.parentElement as HTMLTableRowElement).rowIndex;
+    const startCol = startCell.cellIndex;
+    const endRow = (endCell.parentElement as HTMLTableRowElement).rowIndex;
+    const endCol = endCell.cellIndex;
+    const minRow = Math.min(startRow, endRow);
+    const maxRow = Math.max(startRow, endRow);
+    const minCol = Math.min(startCol, endCol);
+    const maxCol = Math.max(startCol, endCol);
+    const rowSpan = maxRow - minRow + 1;
+    const colSpan = maxCol - minCol + 1;
+    const firstCell = table.rows[minRow].cells[minCol];
+    // 收集内容
+    let mergedContent = '';
+    for (let r = minRow; r <= maxRow; r++) {
+      for (let c = minCol; c <= maxCol; c++) {
+        const cell = table.rows[r]?.cells[c];
+        if (cell && cell !== firstCell) {
+          if (cell.innerHTML.trim()) {
+            mergedContent += (mergedContent ? ' ' : '') + cell.innerHTML;
+          }
+        }
+      }
+    }
+    if (mergedContent) {
+      firstCell.innerHTML += ' ' + mergedContent;
+    }
+    firstCell.rowSpan = rowSpan;
+    firstCell.colSpan = colSpan;
+    // 删除多余单元格（从底向上、从右向左删）
+    for (let r = maxRow; r >= minRow; r--) {
+      for (let c = maxCol; c >= minCol; c--) {
+        if (r === minRow && c === minCol) continue;
+        const row = table.rows[r];
+        if (row && row.cells[c]) {
+          row.deleteCell(c);
+        }
+      }
+    }
+    toast.success('已合并单元格');
+    updateWordCount();
+  };
+
+  const handleSplitCell = () => {
+    const cell = getCurrentCell();
+    if (!cell) {
+      toast.info('请将光标放在单元格中');
+      return;
+    }
+    const rowSpan = cell.rowSpan || 1;
+    const colSpan = cell.colSpan || 1;
+    if (rowSpan === 1 && colSpan === 1) {
+      toast.info('该单元格未被合并，无需拆分');
+      return;
+    }
+    const row = cell.parentElement as HTMLTableRowElement;
+    const table = row.closest('table');
+    if (!table) return;
+    const rowIdx = row.rowIndex;
+    const colIdx = cell.cellIndex;
+    const content = cell.innerHTML;
+    cell.rowSpan = 1;
+    cell.colSpan = 1;
+    // 同一行补充缺失的列
+    for (let c = 1; c < colSpan; c++) {
+      const newCell = row.insertCell(colIdx + c);
+      newCell.innerHTML = '&nbsp;';
+      newCell.style.cssText = cell.style.cssText;
+      newCell.style.border = '1px solid #000';
+      newCell.style.padding = '6px 8px';
+    }
+    // 补行
+    for (let r = 1; r < rowSpan; r++) {
+      const targetRow = table.rows[rowIdx + r];
+      if (!targetRow) continue;
+      for (let c = 0; c < colSpan; c++) {
+        const newCell = targetRow.insertCell(colIdx + c);
+        newCell.innerHTML = '&nbsp;';
+        newCell.style.cssText = cell.style.cssText;
+        newCell.style.border = '1px solid #000';
+        newCell.style.padding = '6px 8px';
+      }
+    }
+    toast.success('已拆分单元格');
+    updateWordCount();
+  };
+
   // Insert table
   const handleInsertTable = (rows: number, cols: number) => {
     setShowTablePicker(false);
@@ -734,11 +963,44 @@ export default function TemplateEditorPage() {
     toast.success(`已插入字段：${field.name}`);
   };
 
-  // Insert image (placeholder)
+  // Insert image via file picker
   const handleInsertImage = () => {
-    const html =
-      '<div style="text-align:center; margin: 12px 0;"><div style="display:inline-block; width:200px; height:120px; border:1px dashed #9ca3af; background:#f9fafb; color:#9ca3af; display:flex; align-items:center; justify-content:center; font-size:12px;">图片占位</div></div>';
-    execCmd('insertHTML', html);
+    fileInputRef.current?.click();
+  };
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('请选择图片文件');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const dataUrl = evt.target?.result as string;
+      if (dataUrl) {
+        focusEditor();
+        document.execCommand('insertImage', false, dataUrl);
+        // 给插入的图片加样式
+        const imgs = editorRef.current?.querySelectorAll('img');
+        if (imgs) {
+          const lastImg = imgs[imgs.length - 1];
+          if (lastImg) {
+            lastImg.style.maxWidth = '100%';
+            lastImg.style.height = 'auto';
+            lastImg.style.display = 'block';
+            lastImg.style.margin = '8px auto';
+          }
+        }
+        toast.success('图片已插入');
+        updateWordCount();
+      }
+    };
+    reader.onerror = () => {
+      toast.error('图片读取失败');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   // Insert horizontal rule
@@ -760,45 +1022,189 @@ export default function TemplateEditorPage() {
     execCmd('insertHTML', html);
   };
 
+  // ---------- Find & Replace ----------
+  const handleFind = () => {
+    if (!findText) {
+      toast.info('请输入查找内容');
+      return;
+    }
+    focusEditor();
+    const found = (window as any).find(findText, false, false, false, false, true, false);
+    if (!found) {
+      toast.info('未找到匹配内容');
+    }
+  };
+
+  const handleFindPrev = () => {
+    if (!findText) return;
+    focusEditor();
+    (window as any).find(findText, true, false, false, false, true, false);
+  };
+
+  const handleReplaceOne = () => {
+    if (!findText) return;
+    focusEditor();
+    const found = (window as any).find(findText, false, false, false, false, true, false);
+    if (found) {
+      document.execCommand('insertText', false, replaceText);
+      toast.success('已替换一处');
+    } else {
+      toast.info('未找到匹配内容');
+    }
+  };
+
+  const handleReplaceAll = () => {
+    if (!findText) return;
+    focusEditor();
+    let count = 0;
+    const maxIterations = 1000;
+    // 先回到起始位置
+    if (editorRef.current) {
+      const range = document.createRange();
+      range.selectNodeContents(editorRef.current);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+    for (let i = 0; i < maxIterations; i++) {
+      const found = (window as any).find(findText, false, false, false, false, true, false);
+      if (!found) break;
+      document.execCommand('insertText', false, replaceText);
+      count++;
+    }
+    if (count > 0) {
+      toast.success(`已全部替换 ${count} 处`);
+    } else {
+      toast.info('未找到匹配内容');
+    }
+    updateWordCount();
+  };
+
+  // ---------- Page setup ----------
+  const openPageSetup = () => {
+    setShowPageSetup(true);
+  };
+
+  const applyPageSetup = () => {
+    setShowPageSetup(false);
+    toast.success('页面设置已应用');
+  };
+
+  // ---------- Export image ----------
+  const handleExportImage = useCallback(async () => {
+    if (!editorRef.current) return;
+    try {
+      const canvas = await (await import('html2canvas')).default(editorRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+        useCORS: true,
+        logging: false,
+      });
+      const link = document.createElement('a');
+      const patientName = '患者';
+      const docName = templateName.replace(/\s/g, '');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      link.download = `${patientName}_${docName}_${dateStr}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast.success('导出图片成功');
+      logger.info('导出图片成功', { templateName });
+    } catch (error) {
+      logger.error('导出图片失败', error);
+      toast.error('导出图片失败，请重试');
+    }
+  }, [templateName]);
+
+  // ---------- Print ----------
+  const handlePrint = useCallback(() => {
+    if (!editorRef.current) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('无法打开打印窗口，请检查浏览器弹窗设置');
+      return;
+    }
+    const content = editorRef.current.innerHTML;
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${templateName}</title>
+        <style>
+          @page { size: A4; margin: 2.54cm 3.17cm; }
+          body {
+            font-family: 'SimSun', '宋体', serif;
+            font-size: 14px;
+            line-height: 1.8;
+            color: #000;
+            margin: 0;
+          }
+          .field-placeholder {
+            color: #d97706;
+            background: #fef3c7;
+            padding: 1px 4px;
+            border-radius: 2px;
+          }
+        </style>
+      </head>
+      <body>${content}</body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 300);
+  }, [templateName]);
+
   // Save template
   const handleSave = useCallback(() => {
     if (!editorRef.current) return;
+    if (isSpecialTemplate) {
+      toast.error('特殊保留版式不支持富文本编辑');
+      return;
+    }
     const content = editorRef.current.innerHTML;
     try {
       if (templateId) {
-        updateTemplate(templateId, {
+        const updated = updateTemplate(templateId, {
           name: templateName,
           content,
           updatedAt: Date.now(),
           fontFamily,
           fontSize: Number(fontSize),
         });
+        if (updated) {
+          setTemplate(updated);
+          logger.info(`模板保存成功: ${templateId} - ${templateName}`);
+        }
       } else {
         const newTmpl = createTemplate({
-          code: `TPL_${Date.now()}`,
           name: templateName,
-          category: '自定义',
-          categoryId: 'custom',
+          category: '自定义模板',
+          categoryId: 'cat_custom',
           version: 'V1.0',
           paperSize: 'A4',
+          source: 'custom',
           fontFamily,
           fontSize: Number(fontSize),
-          singleDoublePage: 'single',
-          showHeaderFooter: true,
           content,
-          fields: getTemplateFields('default'),
+          fields: [],
           createdBy: '当前用户',
           updatedBy: '当前用户',
           audited: false,
         });
         toast.success('模板保存成功');
+        logger.info(`新模板创建成功: ${newTmpl.id} - ${templateName}`);
+        navigate(`/hospital/emr/templates/${newTmpl.id}`);
         return;
       }
       toast.success('模板保存成功');
-    } catch {
+    } catch (err) {
+      logger.error('模板保存失败', err);
       toast.error('保存失败，请重试');
     }
-  }, [templateId, templateName, fontFamily, fontSize]);
+  }, [templateId, templateName, fontFamily, fontSize, isSpecialTemplate, navigate]);
 
   // Print preview
   const handlePrintPreview = useCallback(() => {
@@ -861,6 +1267,9 @@ ${content}
       case 'printPreview':
         handlePrintPreview();
         break;
+      case 'exportImage':
+        handleExportImage();
+        break;
       case 'close':
         toast.info('关闭功能开发中');
         break;
@@ -884,12 +1293,12 @@ ${content}
         break;
       case 'find':
       case 'replace':
-        toast.info('查找/替换功能开发中');
+        setShowFindReplace(true);
         break;
       case 'paperSize':
       case 'margin':
       case 'orientation':
-        toast.info('页面设置功能开发中');
+        setShowPageSetup(true);
         break;
       case 'docProps':
       case 'versionHistory':
@@ -905,14 +1314,123 @@ ${content}
         setShowTablePicker(true);
         break;
       case 'deleteTable':
+        {
+          const cell = (() => {
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0) return null;
+            let n: Node | null = sel.anchorNode;
+            while (n && n !== editorRef.current) {
+              if (n.nodeType === Node.ELEMENT_NODE) {
+                const el = n as HTMLElement;
+                if (el.tagName === 'TD' || el.tagName === 'TH') {
+                  return el as HTMLTableCellElement;
+                }
+              }
+              n = n.parentNode;
+            }
+            return null;
+          })();
+          if (cell) {
+            const table = cell.closest('table');
+            if (table) {
+              table.remove();
+              toast.success('已删除表格');
+              updateWordCount();
+            }
+          } else {
+            toast.info('请将光标放在表格中');
+          }
+        }
+        break;
       case 'insertRow':
+        {
+          const cell = (() => {
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0) return null;
+            let n: Node | null = sel.anchorNode;
+            while (n && n !== editorRef.current) {
+              if (n.nodeType === Node.ELEMENT_NODE) {
+                const el = n as HTMLElement;
+                if (el.tagName === 'TD' || el.tagName === 'TH') {
+                  return el as HTMLTableCellElement;
+                }
+              }
+              n = n.parentNode;
+            }
+            return null;
+          })();
+          if (cell) {
+            const row = cell.parentElement as HTMLTableRowElement;
+            const table = row.closest('table');
+            if (table) {
+              const newRow = table.insertRow(row.rowIndex + 1);
+              for (let i = 0; i < row.cells.length; i++) {
+                const newCell = newRow.insertCell();
+                newCell.innerHTML = '&nbsp;';
+                newCell.style.cssText = row.cells[i].style.cssText;
+                newCell.style.border = '1px solid #000';
+                newCell.style.padding = '6px 8px';
+              }
+              toast.success('已插入行');
+              updateWordCount();
+            }
+          } else {
+            toast.info('请将光标放在表格中');
+          }
+        }
+        break;
       case 'deleteRow':
+        handleDeleteRow();
+        break;
       case 'insertCol':
+        {
+          const cell = (() => {
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0) return null;
+            let n: Node | null = sel.anchorNode;
+            while (n && n !== editorRef.current) {
+              if (n.nodeType === Node.ELEMENT_NODE) {
+                const el = n as HTMLElement;
+                if (el.tagName === 'TD' || el.tagName === 'TH') {
+                  return el as HTMLTableCellElement;
+                }
+              }
+              n = n.parentNode;
+            }
+            return null;
+          })();
+          if (cell) {
+            const row = cell.parentElement as HTMLTableRowElement;
+            const table = row.closest('table');
+            if (table) {
+              const colIdx = cell.cellIndex;
+              for (let i = 0; i < table.rows.length; i++) {
+                const r = table.rows[i];
+                const newCell = r.insertCell(colIdx + 1);
+                newCell.innerHTML = '&nbsp;';
+                newCell.style.cssText = r.cells[colIdx].style.cssText;
+                newCell.style.border = '1px solid #000';
+                newCell.style.padding = '6px 8px';
+              }
+              toast.success('已插入列');
+              updateWordCount();
+            }
+          } else {
+            toast.info('请将光标放在表格中');
+          }
+        }
+        break;
       case 'deleteCol':
+        handleDeleteCol();
+        break;
       case 'mergeCell':
+        handleMergeCell();
+        break;
       case 'splitCell':
+        handleSplitCell();
+        break;
       case 'tableProps':
-        toast.info('表格操作功能开发中');
+        toast.info('表格属性功能开发中');
         break;
       case 'align':
       case 'lineHeight':
@@ -975,6 +1493,13 @@ ${content}
 
   const handleMarginPreset = (val: string) => {
     setMarginPreset(val);
+    const preset = MARGIN_PRESETS.find((m) => m.label === val);
+    if (preset) {
+      setMarginTop(preset.top);
+      setMarginBottom(preset.bottom);
+      setMarginLeft(preset.left);
+      setMarginRight(preset.right);
+    }
   };
 
   // Compute scaled editor dimensions
@@ -1057,6 +1582,24 @@ ${content}
           >
             <Printer size={14} />
             打印预览
+          </button>
+          <button
+            onClick={handleExportImage}
+            style={{
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: 3,
+              cursor: 'pointer',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <Image size={14} />
+            导出图片
           </button>
         </div>
       </div>
@@ -1180,13 +1723,91 @@ ${content}
 
         <Divider />
 
-        {/* Bold / Italic / Underline */}
+        {/* Bold / Italic / Underline / Strike */}
         <ToolButton icon={<Bold size={16} />} onClick={handleBold} title="加粗 (Ctrl+B)" />
         <ToolButton icon={<Italic size={16} />} onClick={handleItalic} title="斜体 (Ctrl+I)" />
         <ToolButton
           icon={<Underline size={16} />}
           onClick={handleUnderline}
           title="下划线 (Ctrl+U)"
+        />
+        <ToolButton
+          icon={<Strikethrough size={16} />}
+          onClick={handleStrikeThrough}
+          title="删除线"
+        />
+
+        {/* Font color picker */}
+        <div style={{ position: 'relative' }}>
+          <ToolButton
+            icon={<Palette size={16} />}
+            onClick={() => setShowColorPicker(!showColorPicker)}
+            title="字体颜色"
+          />
+          {showColorPicker && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '100%',
+                left: 0,
+                zIndex: 150,
+                backgroundColor: '#fff',
+                border: '1px solid #d1d5db',
+                borderRadius: 4,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                padding: 8,
+              }}
+            >
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(5, 1fr)',
+                gap: 4,
+              }}>
+                {COLOR_PALETTE.map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => handleForeColor(color)}
+                    title={color}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      backgroundColor: color,
+                      border: '1px solid #d1d5db',
+                      borderRadius: 3,
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  />
+                ))}
+              </div>
+              <div style={{
+                marginTop: 6,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}>
+                <input
+                  type="color"
+                  onChange={(e) => handleForeColor(e.target.value)}
+                  style={{ width: 22, height: 22, border: 'none', padding: 0, cursor: 'pointer' }}
+                  title="自定义颜色"
+                />
+                <span style={{ fontSize: 11, color: '#6b7280' }}>自定义</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Superscript / Subscript */}
+        <ToolButton
+          icon={<Superscript size={16} />}
+          onClick={handleSuperscript}
+          title="上标"
+        />
+        <ToolButton
+          icon={<Subscript size={16} />}
+          onClick={handleSubscript}
+          title="下标"
         />
 
         <Divider />
@@ -1311,6 +1932,11 @@ ${content}
           onClick={() => toast.info('请从右侧字段库选择要插入的字段')}
           title="插入字段"
         />
+        <ToolButton
+          icon={<Eraser size={16} />}
+          onClick={handleRemoveFormat}
+          title="清除格式"
+        />
 
         <Divider />
 
@@ -1396,7 +2022,7 @@ ${content}
               transformOrigin: 'top center',
             }}
           >
-            {/* Top spacer + horizontal ruler */}
+                {/* Top spacer + horizontal ruler */}
             <div style={{ display: 'flex' }}>
               {/* Left top corner */}
               <div
@@ -1409,35 +2035,104 @@ ${content}
                   flexShrink: 0,
                 }}
               />
-              {showRuler && <HorizontalRuler width={A4_WIDTH} />}
+              {showRuler && <HorizontalRuler width={PAGE_WIDTH} />}
             </div>
 
             <div style={{ display: 'flex' }}>
               {/* Vertical ruler with line numbers */}
-              {showLineNo && <VerticalRuler height={A4_HEIGHT} />}
+              {showLineNo && <VerticalRuler height={PAGE_HEIGHT} />}
 
               {/* A4 editor */}
-              <div
-                ref={editorRef}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={updateWordCount}
-                onClick={() => setShowTablePicker(false)}
-                style={{
-                  width: A4_WIDTH,
-                  height: A4_HEIGHT,
-                  backgroundColor: '#fff',
-                  padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
-                  fontFamily: '"SimSun", "宋体", serif',
-                  fontSize: 14,
-                  lineHeight: 1.7,
-                  color: '#1a202c',
-                  outline: 'none',
-                  overflow: 'auto',
-                  wordWrap: 'break-word',
-                  boxSizing: 'border-box',
-                }}
-              />
+              {isSpecialTemplate ? (
+                <div
+                  style={{
+                    width: A4_WIDTH,
+                    height: A4_HEIGHT,
+                    backgroundColor: '#fff',
+                    padding: '40px 32px',
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 14,
+                    lineHeight: 1.7,
+                    color: '#1a202c',
+                    outline: 'none',
+                    overflow: 'auto',
+                    wordWrap: 'break-word',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 16,
+                    textAlign: 'center',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: '50%',
+                      backgroundColor: '#fef3c7',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <FileText size={32} color="#d97706" />
+                  </div>
+                  <h3 style={{ fontSize: 18, fontWeight: 'bold', color: '#1a202c', margin: 0 }}>
+                    此模板为特殊保留版式
+                  </h3>
+                  <p style={{ color: '#6b7280', maxWidth: 400, margin: 0, lineHeight: 1.6 }}>
+                    「{templateName}」为特殊保留版式，不支持富文本编辑。
+                    该模板采用专用表单布局，需使用旧版表单编辑器进行修改。
+                  </p>
+                  <button
+                    onClick={() => {
+                      toast.info('旧版表单编辑器开发中');
+                    }}
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 20px',
+                      backgroundColor: '#2b6cb0',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 6,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    前往旧版表单编辑器
+                  </button>
+                  <p style={{ fontSize: 12, color: '#9ca3af', marginTop: 16 }}>
+                    模板ID：{templateId}
+                  </p>
+                </div>
+              ) : (
+                <div
+                  ref={editorRef}
+                  contentEditable={canEdit}
+                  suppressContentEditableWarning
+                  onInput={updateWordCount}
+                  onClick={() => {
+                    setShowTablePicker(false);
+                    setShowColorPicker(false);
+                  }}
+                  style={{
+                    width: PAGE_WIDTH,
+                    height: PAGE_HEIGHT,
+                    backgroundColor: '#fff',
+                    padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 14,
+                    lineHeight: 1.7,
+                    color: '#1a202c',
+                    outline: 'none',
+                    overflow: 'auto',
+                    wordWrap: 'break-word',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1470,7 +2165,7 @@ ${content}
             字段库
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
-            {FIELD_GROUPS.map((group) => (
+            {fieldGroups.map((group) => (
               <div key={group.name} style={{ marginBottom: 4 }}>
                 <button
                   onClick={() => toggleGroup(group.name)}
@@ -1530,6 +2225,8 @@ ${content}
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
                           transition: 'all 0.15s',
+                          opacity: canEdit ? 1 : 0.5,
+                          pointerEvents: canEdit ? 'auto' : 'none',
                         }}
                         onMouseEnter={(e) => {
                           e.currentTarget.style.backgroundColor = '#fde68a';
@@ -1580,10 +2277,367 @@ ${content}
           <span>字数：{wordCount}</span>
         </div>
         <div style={{ display: 'flex', gap: 16 }}>
-          <span>A4</span>
+          <span>{paperSizeLabel}</span>
           <span>{zoom}%</span>
         </div>
       </div>
+
+      {/* Hidden file input for image upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={handleImageFileChange}
+      />
+
+      {/* Find & Replace dialog */}
+      {showFindReplace && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.3)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={() => setShowFindReplace(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#fff',
+              borderRadius: 8,
+              padding: 20,
+              width: 400,
+              boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+            }}>
+              <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>查找和替换</h3>
+              <button
+                onClick={() => setShowFindReplace(false)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  padding: 4,
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Search size={16} style={{ color: '#6b7280' }} />
+                <input
+                  type="text"
+                  value={findText}
+                  onChange={(e) => setFindText(e.target.value)}
+                  placeholder="查找内容"
+                  style={{
+                    flex: 1,
+                    padding: '6px 10px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    fontSize: 13,
+                  }}
+                />
+                <button
+                  onClick={handleFindPrev}
+                  style={{
+                    padding: '6px 10px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    background: '#fff',
+                  }}
+                >
+                  上一个
+                </button>
+                <button
+                  onClick={handleFind}
+                  style={{
+                    padding: '6px 10px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    background: '#fff',
+                  }}
+                >
+                  下一个
+                </button>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ReplaceIcon size={16} style={{ color: '#6b7280' }} />
+                <input
+                  type="text"
+                  value={replaceText}
+                  onChange={(e) => setReplaceText(e.target.value)}
+                  placeholder="替换为"
+                  style={{
+                    flex: 1,
+                    padding: '6px 10px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    fontSize: 13,
+                  }}
+                />
+                <button
+                  onClick={handleReplaceOne}
+                  style={{
+                    padding: '6px 10px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    background: '#fff',
+                  }}
+                >
+                  替换
+                </button>
+                <button
+                  onClick={handleReplaceAll}
+                  style={{
+                    padding: '6px 10px',
+                    border: '1px solid #2b6cb0',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    background: '#2b6cb0',
+                    color: '#fff',
+                  }}
+                >
+                  全部替换
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Page setup dialog */}
+      {showPageSetup && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.3)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={() => setShowPageSetup(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#fff',
+              borderRadius: 8,
+              padding: 20,
+              width: 360,
+              boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+            }}>
+              <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>页面设置</h3>
+              <button
+                onClick={() => setShowPageSetup(false)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  padding: 4,
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div>
+                <label style={{ fontSize: 13, color: '#374151', marginBottom: 6, display: 'block' }}>
+                  纸张大小
+                </label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {PAPER_SIZES.map((ps) => (
+                    <button
+                      key={ps.label}
+                      onClick={() => setPaperSizeLabel(ps.label)}
+                      style={{
+                        flex: 1,
+                        padding: '8px 0',
+                        border: `1px solid ${paperSizeLabel === ps.label ? '#2b6cb0' : '#d1d5db'}`,
+                        borderRadius: 4,
+                        cursor: 'pointer',
+                        fontSize: 13,
+                        background: paperSizeLabel === ps.label ? '#eff6ff' : '#fff',
+                        color: paperSizeLabel === ps.label ? '#2b6cb0' : '#374151',
+                        fontWeight: paperSizeLabel === ps.label ? 500 : 400,
+                      }}
+                    >
+                      {ps.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: 13, color: '#374151', marginBottom: 6, display: 'block' }}>
+                  页边距 (mm)
+                </label>
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 10,
+                }}>
+                  <div>
+                    <span style={{ fontSize: 12, color: '#6b7280', display: 'block', marginBottom: 2 }}>上</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={Math.round(marginTop * 10) / 10}
+                      onChange={(e) => setMarginTop(Math.max(0, Number(e.target.value) || 0))}
+                      style={{
+                        width: '100%',
+                        padding: '6px 10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 13,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <span style={{ fontSize: 12, color: '#6b7280', display: 'block', marginBottom: 2 }}>下</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={Math.round(marginBottom * 10) / 10}
+                      onChange={(e) => setMarginBottom(Math.max(0, Number(e.target.value) || 0))}
+                      style={{
+                        width: '100%',
+                        padding: '6px 10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 13,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <span style={{ fontSize: 12, color: '#6b7280', display: 'block', marginBottom: 2 }}>左</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={Math.round(marginLeft * 10) / 10}
+                      onChange={(e) => setMarginLeft(Math.max(0, Number(e.target.value) || 0))}
+                      style={{
+                        width: '100%',
+                        padding: '6px 10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 13,
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <span style={{ fontSize: 12, color: '#6b7280', display: 'block', marginBottom: 2 }}>右</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={Math.round(marginRight * 10) / 10}
+                      onChange={(e) => setMarginRight(Math.max(0, Number(e.target.value) || 0))}
+                      style={{
+                        width: '100%',
+                        padding: '6px 10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 13,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: 13, color: '#374151', marginBottom: 6, display: 'block' }}>
+                  预设
+                </label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {MARGIN_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      onClick={() => handleMarginPreset(preset.label)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 0',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        background: '#fff',
+                      }}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: 8,
+                marginTop: 4,
+              }}>
+                <button
+                  onClick={() => setShowPageSetup(false)}
+                  style={{
+                    padding: '6px 16px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    background: '#fff',
+                  }}
+                >
+                  取消
+                </button>
+                <button
+                  onClick={applyPageSetup}
+                  style={{
+                    padding: '6px 16px',
+                    border: '1px solid #2b6cb0',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    background: '#2b6cb0',
+                    color: '#fff',
+                  }}
+                >
+                  确定
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Global styles for field placeholders */}
       <style>{`
@@ -1614,6 +2668,8 @@ ${content}
         [contenteditable] p {
           margin-block-start: 0.3em;
           margin-block-end: 0.3em;
+          text-indent: 2em;
+          line-height: 1.7;
         }
         [contenteditable] ul,
         [contenteditable] ol {

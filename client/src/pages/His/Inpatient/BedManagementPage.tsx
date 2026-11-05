@@ -49,15 +49,15 @@ interface BedRecord {
 }
 
 const mockBeds: BedRecord[] = [
-  { id: '1', bedNo: '001床', department: '内科', ward: '内科一病区', patientName: '张三', patientAge: 45, patientGender: '男', diagnosis: '冠心病', admissionDate: '2026-11-01', status: '占床', bedType: '普通床', nurse: '张护士' },
+  { id: '1', bedNo: '001床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '张护士' },
   { id: '2', bedNo: '002床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '李护士' },
-  { id: '3', bedNo: '003床', department: '内科', ward: '内科一病区', patientName: '王五', patientAge: 58, patientGender: '男', diagnosis: '高血压', admissionDate: '2026-10-28', status: '占床', bedType: '监护床', nurse: '王护士' },
-  { id: '4', bedNo: '004床', department: '外科', ward: '外科一病区', patientName: '李四', patientAge: 32, patientGender: '女', diagnosis: '急性阑尾炎术后', admissionDate: '2026-11-02', status: '占床', bedType: '普通床', nurse: '赵护士' },
+  { id: '3', bedNo: '003床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '监护床', nurse: '王护士' },
+  { id: '4', bedNo: '004床', department: '外科', ward: '外科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '赵护士' },
   { id: '5', bedNo: '005床', department: '外科', ward: '外科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '出院待结算', bedType: '普通床', nurse: '钱护士' },
   { id: '6', bedNo: '006床', department: '外科', ward: '外科二病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '维修中', bedType: '普通床', nurse: null },
-  { id: '7', bedNo: '007床', department: '儿科', ward: '儿科病区', patientName: '小明', patientAge: 6, patientGender: '男', diagnosis: '支气管肺炎', admissionDate: '2026-11-03', status: '占床', bedType: '普通床', nurse: '孙护士' },
-  { id: '8', bedNo: 'ICU-01', department: 'ICU', ward: '重症监护室', patientName: '周八', patientAge: 72, patientGender: '男', diagnosis: '多器官功能衰竭', admissionDate: '2026-10-30', status: '占床', bedType: 'ICU床', nurse: '吴护士' },
-  { id: '9', bedNo: '010床', department: '妇产科', ward: '产科病区', patientName: '郑九', patientAge: 28, patientGender: '女', diagnosis: '待产', admissionDate: '2026-11-04', status: '入院中', bedType: '普通床', nurse: '冯护士' },
+  { id: '7', bedNo: '007床', department: '儿科', ward: '儿科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '孙护士' },
+  { id: '8', bedNo: 'ICU-01', department: 'ICU', ward: '重症监护室', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: 'ICU床', nurse: '吴护士' },
+  { id: '9', bedNo: '010床', department: '妇产科', ward: '产科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '冯护士' },
   { id: '10', bedNo: '011床', department: '妇产科', ward: '产科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '陈护士' },
 ];
 

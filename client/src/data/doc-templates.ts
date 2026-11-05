@@ -19,6 +19,8 @@ export interface DocTemplate {
   layout?: 'default' | 'table' | 'narrow';
   /** 文书类型：single 单文档（文末一个总签名）；progress-record 多条记录（每条独立签名） */
   docType?: 'single' | 'progress-record';
+  /** 富文本默认内容（HTML 字符串），新建文书时作为初始模板加载 */
+  defaultContent?: string;
 }
 
 export const DOC_CATEGORIES = [

@@ -152,6 +152,11 @@
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
+  display: inline-block;
+  width: 4em;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-character;
 }
 
 .progress-header-patient .info-value {

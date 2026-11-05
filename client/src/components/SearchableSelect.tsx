@@ -42,6 +42,8 @@ export interface SearchableSelectProps<T> {
   confirmMode?: boolean;
   /** 确认模式下的确认回调，未传则仍调用 onChange */
   onConfirm?: (items: T[]) => void;
+  /** 触发按钮自定义样式类 */
+  triggerClassName?: string;
 }
 
 export function SearchableSelect<T extends object>({
@@ -71,6 +73,7 @@ export function SearchableSelect<T extends object>({
    maxVisible = 100,
    confirmMode = false,
    onConfirm,
+   triggerClassName = '',
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
    const [search, setSearch] = useState('');
@@ -311,12 +314,13 @@ export function SearchableSelect<T extends object>({
           role="combobox"
           aria-expanded={open}
           aria-disabled={disabled}
-           className={cn(
-             'justify-between bg-white font-normal w-full',
-             disabled && 'opacity-50 cursor-not-allowed',
-             (multiple && totalSelected > 0) && 'h-auto py-1.5',
-             (multiple && showChips && totalSelected > 0) && 'items-start'
-           )}
+          className={cn(
+            'justify-between bg-white font-normal w-full',
+            disabled && 'opacity-50 cursor-not-allowed',
+            (multiple && totalSelected > 0) && 'h-auto py-1.5',
+            (multiple && showChips && totalSelected > 0) && 'items-start',
+            triggerClassName,
+          )}
            style={{ width: width || '100%' }}
          >
            {multiple && showChips ? (

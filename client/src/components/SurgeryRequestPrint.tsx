@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
-import { Image } from '@client/src/components/ui/image';
+
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
@@ -193,7 +193,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     titleLabel?: string;
     titleValue?: string;
   }> = ({ signLabel, name, sigSrc, dateValue, titleLabel, titleValue }) => {
-    const labelWidth = '7.5em';
+    const labelWidth = '6em';
     return (
       <div
         className="print-label-row no-break-inside"
@@ -212,12 +212,17 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             style={{
               flexShrink: 0,
               width: labelWidth,
+              minWidth: labelWidth,
               fontFamily: FONT,
               fontSize: FONT_SIZE,
               color: '#000',
               fontWeight: 500,
-              textAlign: 'left',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              textJustify: 'inter-character',
               paddingRight: '4px',
+              whiteSpace: 'nowrap',
+              lineHeight: 1.5,
             }}
           >
             {signLabel}：
@@ -250,21 +255,42 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 {name}
               </span>
             )}
-            {sigSrc && (
-              <Image
-                src={sigSrc}
-                alt={`${name || ''}签名`}
-                style={{
-                  maxHeight: 34,
-                  height: 34,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  backgroundColor: 'transparent',
-                  display: 'block',
-                  flexShrink: 0,
-                }}
-              />
-            )}
+            {sigSrc ? (
+              <>
+                <img
+                  src={sigSrc}
+                  alt={`${name || ''}签名`}
+                  style={{
+                    maxHeight: 34,
+                    height: 34,
+                    width: 'auto',
+                    objectFit: 'contain',
+                    backgroundColor: 'transparent',
+                    display: 'block',
+                    flexShrink: 0,
+                  }}
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    img.style.display = 'none';
+                    const fb = img.nextElementSibling as HTMLElement | null;
+                    if (fb) fb.style.display = 'inline-block';
+                  }}
+                />
+                <span
+                  style={{
+                    display: 'none',
+                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                    fontSize: 26,
+                    color: '#000',
+                    lineHeight: 1.1,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {name}
+                </span>
+              </>
+            ) : null}
             {titleLabel && titleValue && (
               <span
                 style={{
@@ -296,15 +322,20 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             style={{
               flexShrink: 0,
               width: labelWidth,
+              minWidth: labelWidth,
               fontFamily: FONT,
               fontSize: FONT_SIZE,
               color: '#000',
               fontWeight: 500,
-              textAlign: 'left',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              textJustify: 'inter-character',
               paddingRight: '4px',
+              whiteSpace: 'nowrap',
+              lineHeight: 1.5,
             }}
           >
-            日{'　　　　'}期：
+            日　　期：
           </span>
           <div
             style={{
@@ -339,11 +370,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalName="奶龙国第一人民医院中心院区"
-          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
+          hospitalName="奶龙国第一人民医院"
+          hospitalEnName="THE FIRST PEOPLE'S HOSPITAL OF NAILONG"
           title="手术申请单"
           cnFontSize={24}
-          cnLetterSpacing="3px"
+          cnLetterSpacing="2px"
           enFontSize={12}
           enLetterSpacing="0.5px"
           titleFontSize={20}

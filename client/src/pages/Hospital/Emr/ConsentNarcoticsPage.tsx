@@ -626,7 +626,7 @@ export default function ConsentNarcoticsPage() {
                   <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block" />
                 </div>
                 <div className="flex items-baseline flex-1">
-                  <span className="whitespace-nowrap">日期：</span>
+                  <span className="whitespace-nowrap">日　　期：</span>
                   <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block relative">
                     <span className="absolute bottom-0 left-1 text-xs">
                       {signParts.year}年{signParts.month}月{signParts.day}日
@@ -675,7 +675,7 @@ export default function ConsentNarcoticsPage() {
                   </Select>
                 </div>
                 <div className="flex items-baseline flex-1">
-                  <span className="whitespace-nowrap">日期：</span>
+                  <span className="whitespace-nowrap">日　　期：</span>
                   <Input
                     type="date"
                     value={form.guardianSignDate}
@@ -702,7 +702,7 @@ export default function ConsentNarcoticsPage() {
                 />
                 <div className="text-right">
                   <div className="text-xs text-slate-500">
-                    日期：{form.signDate}
+                    日　　期：{form.signDate}
                   </div>
                 </div>
               </div>
