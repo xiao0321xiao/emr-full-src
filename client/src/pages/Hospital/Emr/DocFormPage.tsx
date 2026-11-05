@@ -491,47 +491,35 @@ function HospitalHeader({
       {/* 第三行：横线分隔 */}
       <div style={{ borderBottom: '1.5px solid #000', marginBottom: '8px' }} />
 
-      {/* 第四行：患者信息行（上下不超横线范围，左右留距） */}
+      {/* 第四行：患者信息行（4列等分，上下不超横线范围） */}
       {patientInfo && showPatientInfo && (
         <div
           style={{
             width: '100%',
-            maxWidth: '100%',
-            overflow: 'hidden',
             padding: '0 2px',
             boxSizing: 'border-box',
           }}
         >
           <div
-            className="flex items-center"
             style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: '4px 12px',
               fontSize: '12px',
               fontFamily: 'SimSun, "宋体", serif',
               color: '#000',
-              rowGap: '3px',
-              columnGap: '0',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-start',
               width: '100%',
               lineHeight: '1.6',
             }}
           >
-            {/* 8字段可换行：姓名/性别/年龄/科别/病区/床号/住院号/入院日期，全角空格隔开 */}
             <PatientInfoItem label="姓名" value={patientInfo.patientName} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="性别" value={patientInfo.gender} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="科别" value={patientInfo.department} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="病区" value={patientInfo.ward} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="床号" value={patientInfo.bedNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} minWidth="12em" />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
           </div>
         </div>
       )}
@@ -539,9 +527,9 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, minWidth = '6em', labelWidth = '5em' }: { label: string; value?: string; minWidth?: string; labelWidth?: string }) {
+function PatientInfoItem({ label, value, labelWidth = '4em' }: { label: string; value?: string; labelWidth?: string }) {
   return (
-    <div className="flex items-center" style={{ flexShrink: 0 }}>
+    <div className="flex items-end" style={{ width: '100%', minWidth: 0 }}>
       <span style={{
         display: 'inline-block',
         width: labelWidth,
@@ -556,17 +544,16 @@ function PatientInfoItem({ label, value, minWidth = '6em', labelWidth = '5em' }:
       }}>{label}：</span>
       <span
         style={{
-          minWidth,
+          flex: 1,
+          minWidth: 0,
           borderBottom: '1px solid #94a3b8',
-          padding: '0 2px',
+          padding: '0 4px',
           lineHeight: '1.6',
           textAlign: 'center',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
           fontSize: '12px',
-          maxWidth: 'none',
-          paddingBottom: '1px',
-          verticalAlign: 'baseline',
+          minHeight: '22px',
+          wordBreak: 'break-all',
+          overflowWrap: 'break-word',
         }}
       >
         {value || ''}
@@ -654,6 +641,69 @@ export default function DocFormPage() {
       } catch { /* ignore */ }
     }
   }, [showViewDialog, record]);
+
+  useEffect(() => {
+    if (!showViewDialog || !record || useRichMode) return;
+    if (!a4ContentRef.current) return;
+    const container = a4ContentRef.current;
+    container.innerHTML = '';
+
+    const html = buildViewDocumentHtml(
+      template,
+      record.formData,
+      record.doctorName || '',
+      record.doctorSigned || false,
+      hospitalName,
+      hospitalEnName,
+      isStampEnabled && viewStamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+    );
+
+    const measureWrap = document.createElement('div');
+    measureWrap.style.cssText = [
+      'position: fixed',
+      'left: -9999px',
+      'top: 0',
+      'width: 794px',
+      'visibility: hidden',
+      'pointer-events: none',
+    ].join(';');
+    measureWrap.innerHTML = html;
+    document.body.appendChild(measureWrap);
+
+    const contentEl = measureWrap.querySelector('div[style*="position:relative"]') as HTMLElement | null
+      || measureWrap.querySelector('div') as HTMLElement | null;
+    if (!contentEl) {
+      document.body.removeChild(measureWrap);
+      return;
+    }
+
+    import('@client/src/utils/export-a4-image')
+      .then(({ paginateByLines, addPageFooters }) => {
+        const pages = paginateByLines(
+          contentEl,
+          56,
+          40,
+          60,
+          1123,
+        );
+        addPageFooters(pages);
+        pages.forEach((page) => {
+          page.style.cssText += ';box-shadow:0 4px 20px rgba(0,0,0,0.12);flex-shrink:0;';
+          container.appendChild(page);
+        });
+      })
+      .catch((err) => {
+        logger.error('A4分页渲染失败', err);
+        container.innerHTML = html;
+      })
+      .finally(() => {
+        if (measureWrap.parentNode) {
+          document.body.removeChild(measureWrap);
+        }
+      });
+  }, [showViewDialog, record, useRichMode, viewStamped, template, hospitalName, hospitalEnName, isStampEnabled, hospitalStampImg]);
+
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
@@ -1743,27 +1793,11 @@ export default function DocFormPage() {
                 <div
                   ref={a4ContentRef}
                   style={{
-                    width: '794px',
-                    minHeight: '1123px',
-                    flexShrink: 0,
-                    background: '#fff',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
-                    boxSizing: 'border-box',
-                    padding: '25mm',
-                  }}
-                  dangerouslySetInnerHTML={{
-                    __html: record
-                      ? buildViewDocumentHtml(
-                          template,
-                          record.formData,
-                          record.doctorName || '',
-                          record.doctorSigned || false,
-                          hospitalName,
-                          hospitalEnName,
-                          isStampEnabled && viewStamped,
-                          isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-                        )
-                      : '',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '28px',
+                    width: '100%',
                   }}
                 />
               )}
@@ -1877,14 +1911,26 @@ function InlineDepartmentSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors relative group"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
-          {value ? (
-            <span className="text-slate-800">{value}</span>
-          ) : (
-            <span className="text-slate-400">{placeholder}</span>
-          )}
+          <span className="inline-block pr-5 w-full truncate">
+            {value ? (
+              <span className="text-slate-800">{value}</span>
+            ) : (
+              <span className="text-slate-400">{placeholder}</span>
+            )}
+          </span>
+          <span
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-sm"
+            style={{
+              width: '10px',
+              height: '10px',
+              backgroundColor: '#fef3c7',
+              border: '1px solid #f59e0b',
+            }}
+            title="点击选择"
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[280px] p-2" align="start" side="bottom" sideOffset={2}>
@@ -1980,14 +2026,26 @@ function InlineDoctorSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors relative group"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
-          {value ? (
-            <span className="text-slate-800">{value}</span>
-          ) : (
-            <span className="text-slate-400">{placeholder}</span>
-          )}
+          <span className="inline-block pr-5 w-full truncate">
+            {value ? (
+              <span className="text-slate-800">{value}</span>
+            ) : (
+              <span className="text-slate-400">{placeholder}</span>
+            )}
+          </span>
+          <span
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-sm"
+            style={{
+              width: '10px',
+              height: '10px',
+              backgroundColor: '#fef3c7',
+              border: '1px solid #f59e0b',
+            }}
+            title="点击选择"
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-2" align="start" side="bottom" sideOffset={2}>
@@ -2841,20 +2899,27 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
   } = opts;
   const dash = '—';
-  const item = (label: string, value: string, minW: string): string =>
-    `<span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">${label}：<span style="display:inline-block;min-width:${minW};border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${value || dash}</span></span>`;
-  const gap = '<span style="margin:0 2px;flex:0 0 auto;">　</span>';
+  const fields: { label: string; value: string }[] = [
+    { label: '姓名', value: patientName },
+    { label: '性别', value: patientGender },
+    { label: '年龄', value: patientAge },
+    { label: '科别', value: patientDepartment },
+    { label: '病区', value: patientWard },
+    { label: '床号', value: patientBedNo },
+    { label: '住院号', value: patientInpatientNo },
+    { label: '入院日期', value: patientAdmissionDate },
+  ];
+  const cols = 4;
+  const cells = fields.map((f) => `
+    <div style="display:flex;align-items:flex-end;min-width:0;">
+      <span style="flex-shrink:0;white-space:nowrap;font-size:12px;">${f.label}：</span>
+      <span style="flex:1;border-bottom:1px solid #94a3b8;padding:0 4px;line-height:1.6;text-align:center;min-height:22px;word-break:break-all;overflow-wrap:break-word;">${f.value || dash}</span>
+    </div>
+  `).join('');
   return `
-    <div style="margin-top:8px;width:100%;max-width:100%;overflow:hidden;padding:0 2px;box-sizing:border-box;">
-      <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:3px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
-        ${item('姓名', patientName, '3em')}${gap}
-        ${item('性别', patientGender, '3em')}${gap}
-        ${item('年龄', patientAge, '3em')}${gap}
-        ${item('科别', patientDepartment, '5em')}${gap}
-        ${item('病区', patientWard, '5em')}${gap}
-        ${item('床号', patientBedNo, '3em')}${gap}
-        ${item('住院号', patientInpatientNo, '8em')}${gap}
-        ${item('入院日期', patientAdmissionDate, '12em')}
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
+      <div style="display:grid;grid-template-columns:repeat(${cols}, 1fr);gap:4px 12px;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
+        ${cells}
       </div>
     </div>
   `;
@@ -2941,6 +3006,8 @@ function buildViewDocumentHtml(
         font-family: SimSun, serif;
       }
     }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
     .section-title {
       font-weight: 700;
       font-size: 16px;

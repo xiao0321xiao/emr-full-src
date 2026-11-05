@@ -970,7 +970,7 @@ const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
  * @param pageHeightPx 页总高度（px）
  * @returns 分页后的 HTMLElement[]，每页一个独立 DOM
  */
-const addPageFooters = (pages: HTMLElement[]): void => {
+export const addPageFooters = (pages: HTMLElement[]): void => {
   const total = pages.length;
   if (total <= 1) return;
   pages.forEach((page, idx) => {
@@ -991,7 +991,7 @@ const addPageFooters = (pages: HTMLElement[]): void => {
   });
 };
 
-const paginateByLines = (
+export const paginateByLines = (
   sourceNode: HTMLElement,
   paddingTopPx: number,
   paddingBottomPx: number,
