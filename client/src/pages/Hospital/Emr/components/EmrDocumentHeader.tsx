@@ -5,7 +5,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
 export function formatDateTime(dateStr: string | undefined | null): string {
   if (!dateStr) return '—';

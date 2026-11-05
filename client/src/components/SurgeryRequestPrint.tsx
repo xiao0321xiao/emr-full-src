@@ -185,47 +185,155 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return `SQ-${year}-${raw.slice(-6).padStart(6, '0')}`;
   };
 
-  const SignLine: React.FC<{
-    label: string;
+  const SignatureColumn: React.FC<{
+    signLabel: string;
     name?: string;
     sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
-    <div className="print-label-row no-break-inside" style={{ flex: '1 1 0', minWidth: 0, alignItems: 'center' }}>
-      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left' }}>
-        {label}：
-      </span>
-      <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', gap: '8px' }}>
-        {name && (
+    dateValue?: string;
+    titleLabel?: string;
+    titleValue?: string;
+  }> = ({ signLabel, name, sigSrc, dateValue, titleLabel, titleValue }) => {
+    const labelWidth = '7.5em';
+    return (
+      <div
+        className="print-label-row no-break-inside"
+        style={{ flex: '1 1 0', minWidth: 0 }}
+      >
+        {/* 上行：签名标签 + 姓名 + 签名图（内容在下划线上方居中） */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            minHeight: '40px',
+            whiteSpace: 'nowrap',
+          }}
+        >
           <span
             style={{
-              fontFamily: '"KaiTi", "楷体", serif',
-              fontSize: 18,
-              color: '#000',
-              whiteSpace: 'nowrap',
               flexShrink: 0,
+              width: labelWidth,
+              fontFamily: FONT,
+              fontSize: FONT_SIZE,
+              color: '#000',
+              fontWeight: 500,
+              textAlign: 'left',
+              paddingRight: '4px',
             }}
           >
-            {name}
+            {signLabel}：
           </span>
-        )}
-        {sigSrc && (
-          <Image
-            src={sigSrc}
-            alt={`${name || ''}签名`}
+          <div
             style={{
-              maxHeight: 36,
-              height: 36,
-              width: 'auto',
-              objectFit: 'contain',
-              backgroundColor: 'transparent',
-              display: 'block',
-              flexShrink: 0,
+              flex: '1 1 auto',
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 36,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              gap: '10px',
+              paddingBottom: 2,
+              overflow: 'visible',
             }}
-          />
-        )}
+          >
+            {name && (
+              <span
+                style={{
+                  fontFamily: '"KaiTi", "楷体", serif',
+                  fontSize: 18,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  lineHeight: 1.2,
+                }}
+              >
+                {name}
+              </span>
+            )}
+            {sigSrc && (
+              <Image
+                src={sigSrc}
+                alt={`${name || ''}签名`}
+                style={{
+                  maxHeight: 34,
+                  height: 34,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  backgroundColor: 'transparent',
+                  display: 'block',
+                  flexShrink: 0,
+                }}
+              />
+            )}
+            {titleLabel && titleValue && (
+              <span
+                style={{
+                  fontFamily: FONT,
+                  fontSize: 11,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  alignSelf: 'flex-end',
+                  marginLeft: 'auto',
+                  paddingRight: '4px',
+                }}
+              >
+                {titleLabel}：{titleValue}
+              </span>
+            )}
+          </div>
+        </div>
+        {/* 下行：日期标签 + 日期值（标签左端与签名标签对齐，内容在下划线上方居中） */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            marginTop: '6px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span
+            style={{
+              flexShrink: 0,
+              width: labelWidth,
+              fontFamily: FONT,
+              fontSize: FONT_SIZE,
+              color: '#000',
+              fontWeight: 500,
+              textAlign: 'left',
+              paddingRight: '4px',
+            }}
+          >
+            日{'　　　　'}期：
+          </span>
+          <div
+            style={{
+              flex: '1 1 auto',
+              minWidth: 0,
+              borderBottom: '1px solid #000',
+              minHeight: 22,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              paddingBottom: 2,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: DATE_FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                whiteSpace: 'nowrap',
+                textAlign: 'center',
+              }}
+            >
+              {dateValue || ''}
+            </span>
+          </div>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
@@ -256,9 +364,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               }}
               className="no-break-inside"
             >
-              <span>申请单编号：{formatRequestNo(data.id)}</span>
-              <span>申请科室：{data.dept || ''}</span>
-              <span style={{ fontFamily: DATE_FONT }}>申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
+              <span>申请单编号：{formatRequestNo(data.id)}{'　'}</span>
+              <span>{'　'}申请科室：{data.dept || ''}{'　'}</span>
+              <span style={{ fontFamily: DATE_FONT }}>{'　'}申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
             </div>
           }
           className="no-break-inside"
@@ -451,37 +559,39 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             display: 'flex',
             flexDirection: 'row',
             flexWrap: 'nowrap',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             alignItems: 'flex-start',
-            gap: 20,
+            gap: 24,
           }}
           className="no-break-inside"
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine label="申请医师" name={data.doctor} sigSrc={doctorSigSrc} />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4, paddingLeft: 0 }}>
-              职称：{data.applicantTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
-            </div>
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="申请医师"
+              name={data.doctor}
+              sigSrc={doctorSigSrc}
+              dateValue={formatDate(data.createdAt) || formatDate(data.date)}
+              titleLabel="职称"
+              titleValue={data.applicantTitle || ''}
+            />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine
-              label="科主任审批"
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="科主任审批"
               name={data.directorSignName}
               sigSrc={directorSigSrc}
+              dateValue={formatDate(data.createdAt) || ''}
+              titleLabel="职称"
+              titleValue={data.directorTitle || ''}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
-              职称：{data.directorTitle || ''} &nbsp;&nbsp; <span style={{ fontFamily: DATE_FONT }}>日期：{formatDate(data.createdAt) || ''}</span>
-            </div>
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <SignLine
-              label="麻醉科审批"
+          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+            <SignatureColumn
+              signLabel="麻醉科审批"
               name={data.anesthesiologistSignName}
               sigSrc={anesSigSrc}
+              dateValue={data.anesDate || ''}
             />
-            <div style={{ fontFamily: FONT, fontSize: 11.5, color: '#000', fontWeight: 400, marginTop: 4 }}>
-              <span style={{ fontFamily: DATE_FONT }}>日期：{data.anesDate || ''}</span>
-            </div>
           </div>
         </div>
 

@@ -304,13 +304,13 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动
+  // 科室选择联动：清空病区和床位，逐级选择
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
-      ward: dept.name ? `${dept.name}一病区` : '',
+      ward: '',
     }));
     setSelectedBedId('');
   };
@@ -967,7 +967,9 @@ export default function BloodRequestPage() {
                   value={selectedBedId}
                   onChange={handleBedChange}
                   department={form.department || undefined}
-                  placeholder="请选择床位"
+                  ward={form.ward || undefined}
+                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
+                  disabled={!form.ward}
                 />
               </div>
             </div>

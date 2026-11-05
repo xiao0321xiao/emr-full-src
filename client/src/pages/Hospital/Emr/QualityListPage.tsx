@@ -30,7 +30,7 @@ import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
-import type { ClinicRecord } from '@shared/api.interface';
+import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface QualityRecord {
@@ -97,7 +97,7 @@ function loadQualityRecords(): QualityRecord[] {
         department: rec.departments?.[0] || rec.department || '未填科室',
         score: 0,
         doctor: rec.doctorName || '',
-        time: rec.visitDate || rec.createdAt?.slice?.(0, 10) || '',
+        time: rec.visitDate || String(rec.createdAt ?? '').slice(0, 10) || '',
         status: isRejected ? '已退回' : '待质控',
         content: rec.chiefComplaint || '',
         source: 'clinic',

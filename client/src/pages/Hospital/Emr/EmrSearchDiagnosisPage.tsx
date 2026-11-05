@@ -12,7 +12,7 @@ import { Input } from '@client/src/components/ui/input';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDiagnosisIcd11, getAllRecords } from '@client/src/data/clinic';
-import type { ClinicRecord } from '@shared/api.interface';
+import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DiagnosisRecord {
@@ -36,8 +36,8 @@ interface DiagnosisRecord {
 function clinicRecordHasDiagnosis(rec: ClinicRecord, diagName: string): boolean {
   const lower = diagName.toLowerCase();
   if (rec.diagnoses && Array.isArray(rec.diagnoses)) {
-    for (const d of rec.diagnoses as { displayName?: string; diseaseKey?: string; customName?: string }[]) {
-      const name = (d.displayName || d.diseaseKey || d.customName || '').toLowerCase();
+    for (const d of rec.diagnoses) {
+      const name = (d.customName || d.diseaseKey || '').toLowerCase();
       if (name.includes(lower)) return true;
     }
   }
@@ -59,7 +59,7 @@ function diagnosisToRecord(diag: GeneralDiagnosis, allRecords: ClinicRecord[]): 
       gender: r.gender || '',
       age: r.age || '',
       department: r.departments?.[0] || r.department || '',
-      visitDate: r.visitDate || r.createdAt?.slice?.(0, 10) || '',
+      visitDate: r.visitDate || new Date(r.createdAt).toISOString().slice(0, 10) || '',
       emrType: '门诊病历',
     })),
   };

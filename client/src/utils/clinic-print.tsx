@@ -393,12 +393,13 @@ export function buildPrintHtml(
     `;
   }
 
-  // 疾病知识宣教编号
+  // 疾病知识宣教编号（兼容扩展字段，ClinicRecord 主类型中仅有 healthEducation）
+  const recordExt = record as ClinicRecord & { healthEducationNumber?: string };
   let healthEducationHtml = '';
-  if (record.healthEducationNumber) {
+  if (recordExt.healthEducationNumber) {
     healthEducationHtml = `<div class="section">
       <div class="section-label">疾病知识宣教：</div>
-      <div class="section-body">第 ${record.healthEducationNumber} 号</div>
+      <div class="section-body">第 ${recordExt.healthEducationNumber} 号</div>
     </div>`;
   } else if (record.healthEducation && typeof record.healthEducation === 'string') {
     // 兼容旧字段：纯文本健康宣教内容
@@ -747,11 +748,17 @@ export function buildPrintHtml(
     .filter((n: string) => n && n !== '未设置' && n.trim());
   const displayDoctors = doctorNames.length > 0 ? doctorNames : [];
   const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
+
+  // 签名日期（取就诊日期，格式 YYYY-MM-DD）
+  const visitDateObj = new Date(record.visitDate);
+  const sigDateBase = isNaN(visitDateObj.getTime()) ? new Date() : visitDateObj;
+  const signatureDateStr = `${sigDateBase.getFullYear()}-${String(sigDateBase.getMonth() + 1).padStart(2, '0')}-${String(sigDateBase.getDate()).padStart(2, '0')}`;
+
   const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
-    <div class="signatures-grid">
+    <div class="signature-blocks">
       ${displayDoctors.length > 0
         ? displayDoctors
-          .map((name: string, idx: number) => {
+          .map((name: string) => {
             const sigUrl = getDoctorSignature(name);
             const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
             const hasSig = hasDoctorSignature(name);
@@ -763,27 +770,35 @@ export function buildPrintHtml(
               visible = hasSig && !hiddenSet.has(name);
             }
             const showSig = hasSig && visible;
-            const total = displayDoctors.length;
-            // 最后一行右对齐：不足 3 个的行从右侧开始，与上行对齐
-            const lastRowCount = total % 3 === 0 ? 3 : total % 3;
-            const isLastRow = idx >= total - lastRowCount;
-            const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
-            return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
-              <span class="sig-label">医师签名：</span>
-              <span class="sig-name">${name}</span>
-              ${showSig
-                ? `<span class="sig-image-box">
-                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';var sib=this.nextElementSibling;sib&&(sib.style.display='inline')"/><span class="sig-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>
-                   </span>`
-                : `<span class="signature-blank"></span>`
-              }
+            return `<div class="signature-block">
+              <div class="signature-row">
+                <span class="sig-label">医师签名：</span>
+                <span class="sig-underline">
+                  <span class="sig-name">${name}</span>
+                  ${showSig
+                    ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none'"/>`
+                    : ''
+                  }
+                </span>
+              </div>
+              <div class="signature-row">
+                <span class="sig-label">日　　　　期：</span>
+                <span class="sig-underline">
+                  <span class="sig-date">${signatureDateStr}</span>
+                </span>
+              </div>
             </div>`;
           })
           .join('')
-        : `<div class="signature-item">
-            <span class="sig-label">医师签名：</span>
-            <span class="sig-name">&nbsp;</span>
-            <span class="signature-blank"></span>
+        : `<div class="signature-block">
+            <div class="signature-row">
+              <span class="sig-label">医师签名：</span>
+              <span class="sig-underline"></span>
+            </div>
+            <div class="signature-row">
+              <span class="sig-label">日　　　　期：</span>
+              <span class="sig-underline"></span>
+            </div>
           </div>`
       }
     </div>
@@ -837,7 +852,7 @@ ${PRINT_HEADER_CSS}
     .patient-row {
       display: flex;
       flex-wrap: wrap;
-      justify-content: flex-start;
+      justify-content: space-between;
       align-items: flex-start;
       gap: 0 0.5em;
       font-size: 10pt;
@@ -1027,9 +1042,10 @@ ${PRINT_HEADER_CSS}
       font-style: italic;
     }
        .signatures-row {
-          margin-top: 12px;
+           margin-top: 12px;
           margin-bottom: 4px;
           padding-bottom: 28mm;
+          padding-right: 60px;
           page-break-inside: avoid;
           break-inside: avoid;
           display: flex;
@@ -1041,57 +1057,57 @@ ${PRINT_HEADER_CSS}
        .signatures-wrap {
           display: inline-block;
           text-align: left;
+          overflow: visible !important;
+          min-height: 30mm;
+          padding-bottom: 20mm;
+          position: relative;
         }
-       .signatures-grid {
-           display: grid;
-           grid-template-columns: repeat(3, 180px);
-           gap: 2px 10px;
-           align-items: center;
-           justify-content: end;
+       .signature-blocks {
+           display: flex;
+           flex-direction: column;
+           gap: 10px;
+           align-items: flex-start;
          }
-         .signature-item {
-           display: grid;
-           grid-template-columns: 72px 48px 56px;
-           gap: 0 4px;
+       .signature-block {
+           display: flex;
+           flex-direction: column;
+           gap: 2px;
+         }
+       .signature-row {
+           display: flex;
            align-items: center;
            height: 28px;
-           line-height: 1;
-           width: 180px;
-           position: relative;
-           z-index: 2;
-           overflow: visible;
+           line-height: 28px;
          }
         .sig-label {
           font-size: 10.5pt;
           color: #000;
-          text-align: right;
           height: 28px;
           line-height: 28px;
           white-space: nowrap;
-          overflow: visible;
+          flex-shrink: 0;
+        }
+        .sig-underline {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 240px;
+          height: 28px;
+          border-bottom: 1px solid #000;
+          gap: 10px;
         }
         .sig-name {
           font-size: 10.5pt;
           color: #000;
           font-weight: 600;
-          text-align: center;
-          height: 28px;
-          line-height: 28px;
-          position: relative;
-          z-index: 1;
-          margin-right: 10px;
         }
-        .sig-image-box {
-          display: flex;
-          align-items: center;
-          justify-content: flex-start;
-          height: 28px;
-          max-width: 80px;
-          overflow: visible;
+        .sig-date {
+          font-size: 10.5pt;
+          color: #000;
         }
         .signature-img {
           max-height: 22px;
-          max-width: 100%;
+          max-width: 80px;
           width: auto;
           height: auto;
           object-fit: contain;
@@ -1099,17 +1115,10 @@ ${PRINT_HEADER_CSS}
           background: transparent;
           filter: none;
         }
-        .signature-blank {
-          display: inline-block;
-          width: 100%;
-          height: 28px;
-          position: relative;
-          z-index: 1;
-        }
        .record-stamp {
          position: absolute;
-         top: 120px;
-         right: 40px;
+         top: -20px;
+         right: -50px;
          width: 50mm;
          height: 50mm;
          z-index: 10;
@@ -1117,11 +1126,6 @@ ${PRINT_HEADER_CSS}
          transform: rotate(-15deg);
          pointer-events: none;
          object-fit: contain;
-       }
-       .signatures-wrap {
-         overflow: visible !important;
-         min-height: 30mm;
-         padding-bottom: 20mm;
        }
        .psych-results {
          padding-left: 2em;

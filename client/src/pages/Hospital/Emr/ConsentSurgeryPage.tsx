@@ -5,7 +5,7 @@
 //   3. 主治医师选择 → DoctorSelect (selectors/) 联动职称
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo } from 'react';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -955,7 +955,8 @@ export default function ConsentSurgeryPage() {
                         value={selectedBedId}
                         onChange={handleBedChange}
                         department={department || undefined}
-                        placeholder="请选择床位"
+                        placeholder={department ? '请选择床位' : '请先选择科室'}
+                        disabled={!department}
                       />
                     </div>
                   </div>

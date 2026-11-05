@@ -807,9 +807,10 @@ export default function AdmissionPage() {
       );
       if (matchedDept) {
         setSelectedDeptId(matchedDept.id);
-        // 自动回填病区（默认一病区）
-        const defaultWard = generateWardName(matchedDept.name, 1);
-        setSelectedWard(defaultWard);
+        // 科室变更后清空病区和床位，逐级选择
+        setSelectedWard('');
+        setSelectedBedId('');
+        setSelectedBed(null);
         if (patient.bedNo) {
           const matchedBed = beds.find(
             (b) => b.bedNo === patient.bedNo || b.bedNo.includes(patient.bedNo) || patient.bedNo.includes(b.bedNo)
@@ -2337,7 +2338,7 @@ export default function AdmissionPage() {
                   searchKeys={['name']}
                   labelKey="name"
                   valueKey="name"
-                  placeholder="请选择病区"
+                  placeholder={selectedDeptId ? '请选择病区' : '请先选择科室'}
                   allowCreate
                   onCreate={(kw) => {
                     setSelectedWard(kw);
@@ -2366,9 +2367,9 @@ export default function AdmissionPage() {
                    department={departments.find((d) => d.id === selectedDeptId)?.name}
                    items={bedItems}
                    onlyEmpty={false}
-                   placeholder="请选择床位"
+                   placeholder={selectedWard ? '请选择床位' : '请先选择病区'}
                    allowCreate
-                   disabled={!selectedDeptId}
+                   disabled={!selectedWard}
                  />
                  {bedError && (
                    <div className="text-xs text-red-600 mt-1 flex items-center gap-1">
@@ -2400,7 +2401,9 @@ export default function AdmissionPage() {
                   <DoctorSelect
                     value={selectedDoctor?.id || ''}
                     onChange={setSelectedDoctor}
-                    placeholder="搜索并选择主治医生"
+                    deptFilter={selectedDeptId || undefined}
+                    placeholder={selectedDeptId ? '搜索并选择主治医生' : '请先选择科室'}
+                    disabled={!selectedDeptId}
                     allowCreate
                   />
                 </div>

@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { getAllRecords } from '@client/src/data/clinic';
-import type { ClinicRecord } from '@shared/api.interface';
+import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DeptRecord {
@@ -37,7 +37,7 @@ function buildDeptRecords(allRecords: ClinicRecord[], keyword: string): DeptReco
     const kw = keyword.trim().toLowerCase();
     if (kw && !dept.toLowerCase().includes(kw)) continue;
 
-    const diagnosis = rec.diagnoses?.[0]?.displayName
+    const diagnosis = rec.diagnoses?.[0]?.customName
       || rec.diagnoses?.[0]?.diseaseKey
       || '';
 
@@ -54,7 +54,7 @@ function buildDeptRecords(allRecords: ClinicRecord[], keyword: string): DeptReco
       age: rec.age || '',
       doctor: rec.doctorName || '',
       diagnosis,
-      visitDate: rec.visitDate || rec.createdAt?.slice?.(0, 10) || '',
+      visitDate: rec.visitDate || new Date(rec.createdAt).toISOString().slice(0, 10) || '',
       emrType: '门诊病历',
     });
   }

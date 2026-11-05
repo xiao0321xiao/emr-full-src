@@ -220,7 +220,7 @@ export default function EmrOutpatientListPage() {
       }
       if (!record) {
         const local = getRecordById(row.id);
-        if (local) record = local as ClinicRecord;
+        if (local) record = local as unknown as ClinicRecord;
       }
       if (record) {
         const html = buildPrintHtml(record);
@@ -255,7 +255,7 @@ export default function EmrOutpatientListPage() {
       }
       if (!record) {
         const local = getRecordById(currentViewRecord.id);
-        if (local) record = local as ClinicRecord;
+        if (local) record = local as unknown as ClinicRecord;
       }
       if (record) {
         await exportClinicRecordImage(record);
