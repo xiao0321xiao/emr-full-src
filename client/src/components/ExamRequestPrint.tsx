@@ -202,175 +202,53 @@ export const ExamRequestPrint = forwardRef<
       />
 
       {/* 患者信息表格 */}
-      <table
-        style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          marginBottom: '16px',
-          fontSize: '14px',
-        }}
-      >
+      <table className="print-table" style={{ marginBottom: '16px' }}>
         <tbody>
           <tr>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '12%',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               姓名
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '21%',
-                color: '#000',
-              }}
-            >
+            </th>
+            <td style={{ width: '21%' }}>
               {request.patientName || '—'}
             </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '12%',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               性别
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '15%',
-                color: '#000',
-              }}
-            >
+            </th>
+            <td style={{ width: '15%' }}>
               {request.gender || '—'}
             </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '12%',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               年龄
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                width: '28%',
-                color: '#000',
-              }}
-            >
+            </th>
+            <td style={{ width: '28%' }}>
               {request.age || '—'}
             </td>
           </tr>
           <tr>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               科室
-            </td>
-            <td
-              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
-            >
-              {request.department || '—'}
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            </th>
+            <td>{request.department || '—'}</td>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               病区
-            </td>
-            <td
-              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
-            >
-              {request.ward || '—'}
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            </th>
+            <td>{request.ward || '—'}</td>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               床号
-            </td>
-            <td
-              style={{ border: '1px solid #000', padding: '6px 10px', color: '#000' }}
-            >
-              {request.bedNo || '—'}
-            </td>
+            </th>
+            <td>{request.bedNo || '—'}</td>
           </tr>
           <tr>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               {patientNoLabel}
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                fontFamily: 'monospace',
-                color: '#000',
-              }}
-              colSpan={2}
-            >
+            </th>
+            <td style={{ fontFamily: 'monospace' }} colSpan={2}>
               {request.patientNo || '—'}
             </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                backgroundColor: '#f7fafc',
-                fontWeight: 'bold',
-                color: '#000',
-              }}
-            >
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
               申请时间
-            </td>
-            <td
-              style={{
-                border: '1px solid #000',
-                padding: '6px 10px',
-                color: '#000',
-              }}
-              colSpan={2}
-            >
+            </th>
+            <td colSpan={2}>
               {request.createdAt
                 ? formatDate(request.createdAt)
                 : '—'}
@@ -416,106 +294,29 @@ export const ExamRequestPrint = forwardRef<
         >
           检查项目：
         </div>
-        <table
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            fontSize: '14px',
-            color: '#000',
-          }}
-        >
+        <table className="print-table">
           <thead>
             <tr style={{ backgroundColor: '#f7fafc' }}>
-              <th
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'left',
-                  width: '8%',
-                  fontWeight: 'bold',
-                  color: '#000',
-                }}
-              >
+              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold' }}>
                 序号
               </th>
-              <th
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'left',
-                  width: '42%',
-                  fontWeight: 'bold',
-                  color: '#000',
-                }}
-              >
+              <th style={{ textAlign: 'left', width: '42%', fontWeight: 'bold' }}>
                 项目名称
               </th>
-              <th
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'left',
-                  width: '30%',
-                  fontWeight: 'bold',
-                  color: '#000',
-                }}
-              >
+              <th style={{ textAlign: 'left', width: '30%', fontWeight: 'bold' }}>
                 检查类别
               </th>
-              <th
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'center',
-                  width: '20%',
-                  fontWeight: 'bold',
-                  color: '#000',
-                }}
-              >
+              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold' }}>
                 数量
               </th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'center',
-                  color: '#000',
-                }}
-              >
-                1
-              </td>
-              <td
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  color: '#000',
-                }}
-              >
-                {request.examItem || '—'}
-              </td>
-              <td
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  color: '#000',
-                }}
-              >
-                {request.examCategory || '—'}
-              </td>
-              <td
-                style={{
-                  border: '1px solid #000',
-                  padding: '6px 10px',
-                  textAlign: 'center',
-                  color: '#000',
-                }}
-              >
-                1次
-              </td>
+              <td style={{ textAlign: 'center' }}>1</td>
+              <td>{request.examItem || '—'}</td>
+              <td>{request.examCategory || '—'}</td>
+              <td style={{ textAlign: 'center' }}>1次</td>
             </tr>
           </tbody>
         </table>
@@ -617,6 +418,33 @@ function buildPrintHtml(
       vertical-align: middle;
       resize: none;
     }
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      color: #1a202c;
+    }
+    .print-table th,
+    .print-table td {
+      border: 1px solid #1a202c;
+      padding: 6px 8px;
+      vertical-align: middle;
+      text-align: left;
+      word-break: break-word;
+    }
+    .print-table th {
+      font-weight: normal;
+      background: transparent;
+      text-align: right;
+      white-space: nowrap;
+      padding-right: 8px;
+    }
+    .print-table th.label-cell {
+      width: 80px;
+      text-align: right;
+    }
     .print-label {
       white-space: nowrap;
       font-weight: normal;
@@ -646,6 +474,10 @@ function buildPrintHtml(
         print-color-adjust: exact;
       }
       .no-print { display: none !important; }
+      .print-table th,
+      .print-table td {
+        border-width: 0.5pt !important;
+      }
     }
   </style>
 </head>

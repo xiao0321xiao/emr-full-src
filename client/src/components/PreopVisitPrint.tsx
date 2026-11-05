@@ -103,35 +103,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     lineHeight: LINE_HEIGHT,
   };
 
-  const tableStyle: React.CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: FONT_SIZE,
-    fontFamily: FONT,
-    lineHeight: LINE_HEIGHT,
-    color: '#000',
-    tableLayout: 'fixed',
-  };
-
-  const cellStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '4px 8px',
-    verticalAlign: 'middle',
-    height: 28,
-    fontSize: FONT_SIZE,
-  };
-
   const labelStyle: React.CSSProperties = {
-    ...cellStyle,
     width: '12%',
-    textAlign: 'center',
-    fontWeight: 'normal',
-    background: '#fff',
     whiteSpace: 'nowrap',
+    background: '#fff',
   };
 
   const valueStyle: React.CSSProperties = {
-    ...cellStyle,
     textAlign: 'left',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -238,34 +216,32 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table style={tableStyle} className="no-break-inside">
+        <table className="print-table no-break-inside">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '14%' }}>访视单号</td>
+              <th style={{ ...labelStyle, width: '14%' }}>访视单号</th>
               <td style={{ ...valueStyle, width: '36%' }}>{data.id || DASH}</td>
-              <td style={{ ...labelStyle, width: '14%' }}>访视日期</td>
+              <th style={{ ...labelStyle, width: '14%' }}>访视日期</th>
               <td style={valueStyle}>{data.date || DASH}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术名称</td>
+              <th style={labelStyle}>手术名称</th>
               <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>
                 {surgeryNames}
               </td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术级别</td>
+              <th style={labelStyle}>手术级别</th>
               <td style={valueStyle}>{get(data.surgeryLevel)}</td>
-              <td style={labelStyle}>麻醉方式</td>
+              <th style={labelStyle}>麻醉方式</th>
               <td style={valueStyle}>{data.anesthesiaType || DASH}</td>
             </tr>
             <tr>
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 6 }}>术前诊断</td>
+              <th style={{ ...labelStyle, verticalAlign: 'top' }}>术前诊断</th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 32,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'normal',
                 }}
                 colSpan={3}
@@ -274,9 +250,9 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               </td>
             </tr>
             <tr>
-              <td style={labelStyle}>ASA分级</td>
+              <th style={labelStyle}>ASA分级</th>
               <td style={valueStyle}>{data.asa || DASH}</td>
-              <td style={labelStyle}>风险等级</td>
+              <th style={labelStyle}>风险等级</th>
               <td style={valueStyle}>{riskLabel(data.risk)}</td>
             </tr>
           </tbody>
@@ -284,47 +260,47 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 一般情况（生命体征） */}
         <div style={sectionTitleStyle} className="no-break-inside">一、一般情况</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '15%' }}>体温（℃）</td>
+              <th style={{ ...labelStyle, width: '15%' }}>体温（℃）</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.temperature)}</td>
-              <td style={{ ...labelStyle, width: '15%' }}>脉搏（次/分）</td>
+              <th style={{ ...labelStyle, width: '15%' }}>脉搏（次/分）</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.pulse)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>呼吸（次/分）</td>
+              <th style={labelStyle}>呼吸（次/分）</th>
               <td style={valueStyle}>{get(data.respiration)}</td>
-              <td style={labelStyle}>血压（mmHg）</td>
+              <th style={labelStyle}>血压（mmHg）</th>
               <td style={valueStyle}>{get(data.bloodPressure)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>SpO₂（%）</td>
+              <th style={labelStyle}>SpO₂（%）</th>
               <td style={valueStyle}>{get(data.spo2)}</td>
-              <td style={labelStyle}>身高（cm）</td>
+              <th style={labelStyle}>身高（cm）</th>
               <td style={valueStyle}>{get(data.height)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>体重（kg）</td>
+              <th style={labelStyle}>体重（kg）</th>
               <td style={valueStyle}>{get(data.weight)}</td>
-              <td style={labelStyle}>BMI</td>
+              <th style={labelStyle}>BMI</th>
               <td style={valueStyle}>{calcBmiDisplay()}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>心功能</td>
+              <th style={labelStyle}>心功能</th>
               <td style={valueStyle}>{get(data.heartFunction)}</td>
-              <td style={labelStyle}>肺功能</td>
+              <th style={labelStyle}>肺功能</th>
               <td style={valueStyle}>{get(data.lungFunction)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>气道评估</td>
+              <th style={labelStyle}>气道评估</th>
               <td style={valueStyle}>{get(data.airway)}</td>
-              <td style={labelStyle}>血型</td>
+              <th style={labelStyle}>血型</th>
               <td style={valueStyle}>{get(data.bloodType)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>过敏史</td>
-              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>
+              <th style={labelStyle}>过敏史</th>
+              <td style={{ whiteSpace: 'normal' }} colSpan={3}>
                 {get(data.allergy)}
               </td>
             </tr>
@@ -333,25 +309,22 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 既往史与用药史 */}
         <div style={sectionTitleStyle} className="no-break-inside">二、既往史与用药史</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td
+              <th
                 style={{
                   ...labelStyle,
                   width: '12%',
                   verticalAlign: 'top',
-                  paddingTop: 6,
                 }}
               >
                 既往病史
-              </td>
+              </th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 40,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'pre-wrap',
                 }}
               >
@@ -359,21 +332,18 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               </td>
             </tr>
             <tr>
-              <td
+              <th
                 style={{
                   ...labelStyle,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                 }}
               >
                 用药史
-              </td>
+              </th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 40,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'pre-wrap',
                 }}
               >
@@ -385,15 +355,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉前评估 */}
         <div style={sectionTitleStyle} className="no-break-inside">三、麻醉前评估</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 80,
                   verticalAlign: 'top',
-                  padding: '8px 10px',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.7,
                 }}
@@ -406,15 +374,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉计划与注意事项 */}
         <div style={sectionTitleStyle} className="no-break-inside">四、麻醉计划与注意事项</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 80,
                   verticalAlign: 'top',
-                  padding: '8px 10px',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.7,
                 }}
@@ -427,31 +393,31 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 术前准备 */}
         <div style={sectionTitleStyle} className="no-break-inside">五、术前准备</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '15%' }}>禁食禁饮</td>
+              <th style={{ ...labelStyle, width: '15%' }}>禁食禁饮</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.fasting)}</td>
-              <td style={{ ...labelStyle, width: '15%' }}>术前用药</td>
+              <th style={{ ...labelStyle, width: '15%' }}>术前用药</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.premedication)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>皮肤准备</td>
+              <th style={labelStyle}>皮肤准备</th>
               <td style={valueStyle}>{get(data.skinPrep)}</td>
-              <td style={labelStyle}>肠道准备</td>
+              <th style={labelStyle}>肠道准备</th>
               <td style={valueStyle}>{get(data.bowelPrep)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术同意书</td>
+              <th style={labelStyle}>手术同意书</th>
               <td style={valueStyle}>{get(data.surgeryConsent)}</td>
-              <td style={labelStyle}>麻醉同意书</td>
+              <th style={labelStyle}>麻醉同意书</th>
               <td style={valueStyle}>{get(data.anesthesiaConsent)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>输血同意书</td>
+              <th style={labelStyle}>输血同意书</th>
               <td style={valueStyle}>{get(data.transfusionConsent)}</td>
-              <td style={labelStyle}>&nbsp;</td>
-              <td style={{ ...valueStyle, borderRight: '1px solid #000' }}>&nbsp;</td>
+              <th style={labelStyle}>&nbsp;</th>
+              <td>&nbsp;</td>
             </tr>
           </tbody>
         </table>

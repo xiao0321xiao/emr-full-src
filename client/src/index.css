@@ -617,29 +617,40 @@ textarea {
 
   /* ========== 打印表格统一规范 ========== */
   #print-content .print-table,
-  #print-content table.print-table {
-    border-collapse: collapse !important;
-    border: 1px solid #1a202c !important;
+  .print-table {
     width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed;
     font-size: 10.5pt !important;
+    line-height: 1.5;
     color: #1a202c !important;
     page-break-inside: auto;
   }
   #print-content .print-table th,
-  #print-content .print-table td {
-    border: 1px solid #1a202c !important;
+  #print-content .print-table td,
+  .print-table th,
+  .print-table td {
+    border: 0.5pt solid #1a202c !important;
     padding: 6px 8px !important;
     vertical-align: middle !important;
     text-align: left;
     word-break: break-word;
   }
-  #print-content .print-table th {
-    background: #f7fafc !important;
-    font-weight: 600 !important;
-    text-align: center;
+  #print-content .print-table th,
+  .print-table th {
+    font-weight: normal !important;
+    background: transparent !important;
+    text-align: right;
     white-space: nowrap;
+    padding-right: 8px !important;
   }
-  #print-content .print-table tr {
+  #print-content .print-table th.label-cell,
+  .print-table th.label-cell {
+    width: 80px;
+    text-align: right;
+  }
+  #print-content .print-table tr,
+  .print-table tr {
     height: auto;
     page-break-inside: avoid;
   }
@@ -744,14 +755,14 @@ textarea {
  * 表格/输入框/标签规范
  * ============================================================ */
 
-/* 统一表格：1px 边框、列宽按比例、行高一致、表头居中 */
+/* 统一表格：1px 边框、列宽按比例、行高一致、表头标签右对齐 */
 .print-table {
-  border-collapse: collapse;
-  border: 1px solid #1a202c;
   width: 100%;
-  font-size: 14px;
-  color: #1a202c;
+  border-collapse: collapse;
   table-layout: fixed;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  color: #1a202c;
 }
 .print-table th,
 .print-table td {
@@ -763,10 +774,22 @@ textarea {
   box-sizing: border-box;
 }
 .print-table th {
-  background: #f7fafc;
-  font-weight: 600;
-  text-align: center;
+  font-weight: normal;
+  background: transparent;
+  text-align: right;
   white-space: nowrap;
+  padding-right: 8px;
+}
+.print-table th.label-cell {
+  width: 80px;
+  text-align: right;
+}
+/* 打印态 0.5pt 边框 */
+@media print {
+  .print-table th,
+  .print-table td {
+    border-width: 0.5pt !important;
+  }
 }
 
 /* 统一输入框：1px 边框、统一内边距、文字垂直居中、不压线 */
