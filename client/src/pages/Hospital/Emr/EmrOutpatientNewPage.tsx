@@ -1140,7 +1140,7 @@ export default function EmrOutpatientNewPage() {
                     />
                   )}
                     <div className="relative z-10">
-                    <DoctorSignature doctorName="乐可" showImage size="xs" />
+                    <DoctorSignature doctorName="乐可" showImage size="md" className="whitespace-nowrap" />
                   </div>
                   <div className="relative z-10 text-xs text-slate-500 mt-2">
                     {new Date().toLocaleDateString('zh-CN')}

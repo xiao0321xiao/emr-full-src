@@ -1,7 +1,10 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import type { CSSProperties } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { printDocument } from './utils/print-utils';
+import { Image } from '@client/src/components/ui/image';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -97,6 +100,243 @@ const CONSULTATION_TYPES: { value: HisConsultationType; label: string }[] = [
   { value: 'remote', label: '远程会诊' },
 ];
 
+// A4 打印内容样式（与手术记录详情 view 保持一致）
+const consLabelStyle: CSSProperties = {
+  border: '1px solid #000',
+  padding: '6px 10px',
+  verticalAlign: 'middle',
+  whiteSpace: 'nowrap',
+  height: 34,
+  width: '90px',
+  textAlign: 'right',
+  fontWeight: 'bold',
+  background: 'transparent',
+  fontSize: 13,
+  fontFamily: '"Songti SC", "SimSun", "宋体", serif',
+};
+
+const consValueStyle: CSSProperties = {
+  border: '1px solid #000',
+  padding: '6px 10px',
+  verticalAlign: 'middle',
+  textAlign: 'left',
+  fontSize: 13,
+  fontFamily: '"Songti SC", "SimSun", "宋体", serif',
+};
+
+const consSectionTitleStyle: CSSProperties = {
+  fontWeight: 'bold',
+  fontSize: 14,
+  marginTop: 14,
+  marginBottom: 6,
+  borderBottom: '1px solid #ccc',
+  paddingBottom: 4,
+};
+
+const consContentBoxStyle: CSSProperties = {
+  border: '1px solid #cbd5e1',
+  padding: '8px 12px',
+  minHeight: 56,
+  whiteSpace: 'pre-wrap',
+  lineHeight: 1.8,
+  background: '#fff',
+  fontSize: 13,
+  fontFamily: '"Songti SC", "SimSun", "宋体", serif',
+  color: '#000',
+};
+
+function ConsultationPrintContent({ record }: { record: HisConsultation }) {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
+  const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
+  const requestDate = record.createdAt
+    ? new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
+    : '';
+  const replyDate = record.repliedAt
+    ? new Date(record.repliedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
+    : '';
+  const requestDoctorSig = record.requestingDoctor
+    ? getSignatureByName(record.requestingDoctor, 'doctor')
+    : '';
+  const consultantDoctorSig = record.consultantDoctor
+    ? getSignatureByName(record.consultantDoctor, 'doctor')
+    : '';
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <PrintDocumentHeader
+        hospitalName={hospitalName}
+        hospitalEn={hospitalEnName}
+        title="会 诊 单"
+        cnFontSize={22}
+        cnLetterSpacing="2px"
+        enFontSize={11}
+        enLetterSpacing="1.5px"
+        titleFontSize={20}
+        titleLetterSpacing="0.15em"
+        hospitalBlockWidth={340}
+        subtitleContent={
+          <div style={{ fontSize: 11, letterSpacing: '3px', color: '#555', fontFamily: 'Georgia, serif', marginTop: 2, textAlign: 'center' }}>
+            CONSULTATION FORM
+          </div>
+        }
+        rightContent={
+          <div style={{ fontSize: 12, color: '#333', lineHeight: 1.8, whiteSpace: 'nowrap' }}>
+            <div>会诊单号：{record.requestNo || ''}</div>
+            <div>类型：{typeText}</div>
+          </div>
+        }
+      />
+
+      {/* 信息表格 */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <colgroup>
+          <col style={{ width: '90px' }} />
+          <col style={{ width: '23%' }} />
+          <col style={{ width: '90px' }} />
+          <col style={{ width: '24%' }} />
+          <col style={{ width: '90px' }} />
+          <col style={{ width: 'auto' }} />
+        </colgroup>
+        <tbody>
+          <tr>
+            <td style={consLabelStyle}>申请科室</td>
+            <td style={consValueStyle}>{record.fromDepartment || ''}</td>
+            <td style={consLabelStyle}>申请日期</td>
+            <td style={consValueStyle}>{requestDate}</td>
+            <td style={consLabelStyle}></td>
+            <td style={consValueStyle}></td>
+          </tr>
+          <tr>
+            <td style={consLabelStyle}>被邀科室</td>
+            <td style={consValueStyle}>{record.toDepartment || ''}</td>
+            <td style={consLabelStyle}>申请医师</td>
+            <td style={consValueStyle}>{record.requestingDoctor || ''}</td>
+            <td style={consLabelStyle}></td>
+            <td style={consValueStyle}></td>
+          </tr>
+          <tr>
+            <td style={consLabelStyle}>患者姓名</td>
+            <td style={consValueStyle}>{record.patientName || ''}</td>
+            <td style={consLabelStyle}>性别</td>
+            <td style={consValueStyle}>{genderText}</td>
+            <td style={consLabelStyle}>年龄</td>
+            <td style={consValueStyle}>{record.patientAge || ''} 岁</td>
+          </tr>
+          <tr>
+            <td style={consLabelStyle}>会诊时间</td>
+            <td style={{ ...consValueStyle }} colSpan={3}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
+            <td style={consLabelStyle}>会诊地点</td>
+            <td style={consValueStyle}>{record.consultationPlace || ''}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style={{ ...consSectionTitleStyle }}>诊断</div>
+      <div style={{ ...consContentBoxStyle, minHeight: 56 }}>{record.diagnosis || ''}</div>
+
+      <div style={{ ...consSectionTitleStyle }}>会诊目的 / 请求</div>
+      <div style={{ ...consContentBoxStyle, minHeight: 60 }}>{record.consultationReason || ''}</div>
+
+      <div style={{ ...consSectionTitleStyle }}>病情摘要</div>
+      <div style={{ ...consContentBoxStyle, minHeight: 80 }}>{record.conditionSummary || ''}</div>
+
+      <div style={{ ...consSectionTitleStyle }}>会诊意见 / 结论</div>
+      <div style={{ ...consContentBoxStyle, minHeight: 120 }}>{record.replyContent || ''}</div>
+
+      {/* 签名区 */}
+      <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 40 }}>
+        {[
+          { label: '申请医师签名', name: record.requestingDoctor, date: requestDate, sig: requestDoctorSig },
+          { label: '会诊医师签名', name: record.consultantDoctor, date: replyDate, sig: consultantDoctorSig },
+        ].map((item, idx) => (
+          <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+              <span style={{
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+                fontSize: 13,
+                fontWeight: 'normal',
+                color: '#000',
+                fontFamily: '"SimSun", "宋体", serif',
+              }}>
+                {item.label}：
+              </span>
+              <div style={{
+                flex: 1,
+                borderBottom: '1px solid #000',
+                minHeight: 28,
+                position: 'relative',
+                paddingBottom: 2,
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: 6,
+              }}>
+                {item.name && (
+                  <span style={{
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 13,
+                    fontWeight: 'normal',
+                    color: '#000',
+                    padding: '0 0 0 4px',
+                    lineHeight: 1.3,
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {item.name}
+                  </span>
+                )}
+                {item.sig ? (
+                  <Image
+                    src={item.sig}
+                    alt={`${item.name}签名`}
+                    style={{
+                      maxHeight: 28,
+                      maxWidth: 140,
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      opacity: 0.85,
+                      background: 'transparent',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : null}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
+              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', visibility: 'hidden' }}>
+                {item.label}：
+              </span>
+              <div style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: 4,
+              }}>
+                <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
+                  日　　期：
+                </span>
+                <span style={{
+                  flex: 1,
+                  borderBottom: '1px solid #000',
+                  minHeight: 22,
+                  padding: '0 4px',
+                  fontFamily: '"SimSun", "宋体", serif',
+                  fontSize: 12.5,
+                  color: '#000',
+                }}>
+                  {item.date || ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function ConsultationPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const queryClient = useQueryClient();
@@ -108,9 +348,6 @@ export default function ConsultationPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
-  const [viewMode, setViewMode] = useState<'dialog' | 'a4'>('dialog');
-  const [stamped, setStamped] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [form, setForm] = useState({
     patientName: '',
@@ -455,7 +692,6 @@ export default function ConsultationPage() {
       ? getSignatureByName(r.consultantDoctor, 'doctor')
       : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
-    const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     return `
 <!DOCTYPE html>
@@ -505,7 +741,6 @@ export default function ConsultationPage() {
         <span class="header-right-item">类型：${typeText}</span>
       </div>
     </div>
-    ${stamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:100px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
     <div class="print-title">会 诊 单</div>
     <div class="print-subtitle">CONSULTATION FORM</div>
 
@@ -681,18 +916,6 @@ export default function ConsultationPage() {
     }
   };
 
-  // iframe 预览渲染
-  useEffect(() => {
-    if (viewMode !== 'a4' || !detailOpen || !selectedRecord || !iframeRef.current) return;
-    const iframe = iframeRef.current;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    const html = buildPrintHtml(selectedRecord);
-    doc.open();
-    doc.write(html);
-    doc.close();
-  }, [viewMode, detailOpen, selectedRecord]);
-
   const tabs: { key: ConsultationTab; label: string }[] = [
     { key: 'mine', label: '我发起的' },
     { key: 'pending_reply', label: '待我回复' },
@@ -839,7 +1062,7 @@ export default function ConsultationPage() {
                           className="h-7 text-xs text-[#2b6cb0]"
                           onClick={() => openEdit(item)}
                         >
-                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 编辑
+                          <Edit3 className="w-3.5 h-3.5 mr-1" /> 重新编辑
                         </Button>
                       )}
                       {item.status === 'draft' && (
@@ -882,12 +1105,27 @@ export default function ConsultationPage() {
       </Card>
 
       {/* 新建申请 */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-            <DialogTitle>新建会诊申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
+      <A4DocumentDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="新建会诊申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              取消
+            </Button>
+            <Button
+              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              onClick={() => createMutation.mutate()}
+              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+            >
+              {createMutation.isPending ? '创建中...' : '创建申请'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
               <PatientSelect
@@ -1058,28 +1296,30 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+      </A4DocumentDialog>
+
+      {/* 编辑申请对话框 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
+        title="编辑会诊申请"
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
             >
-              {createMutation.isPending ? '创建中...' : '创建申请'}
+              {editMutation.isPending ? '保存中...' : '保存修改'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 编辑申请对话框 */}
-      <Dialog open={editOpen} onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}>
-        <DialogContent className="max-w-2xl max-h-[calc(100vh-100px)] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-            <DialogTitle>编辑会诊申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 px-6 overflow-y-auto flex-1 min-h-0 py-2">
+          </>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
               <Input
@@ -1189,194 +1429,62 @@ export default function ConsultationPage() {
               </div>
             </div>
           </div>
-          <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
-              取消
-            </Button>
-            <Button
-              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
+      </A4DocumentDialog>
+
+      {/* 详情 - A4 样式 */}
+      <A4DocumentDialog
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        title="会诊申请详情"
+        titleBadge={
+          selectedRecord && (
+            <Badge
+              variant="secondary"
+              className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
             >
-              {editMutation.isPending ? '保存中...' : '保存修改'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 详情 */}
-      <Dialog open={detailOpen} onOpenChange={(o) => { setDetailOpen(o); if (!o) setViewMode('dialog'); }}>
-        <DialogContent className="max-w-3xl max-h-[calc(100vh-100px)] flex flex-col overflow-hidden p-0">
-          <div className="px-6 pt-6 pb-0">
-            <DialogHeader className="pb-3">
-              <DialogTitle className="flex items-center justify-between">
-                <span>会诊申请详情</span>
-                {selectedRecord && (
-                  <Badge
-                    variant="secondary"
-                    className={`text-xs ${STATUS_COLORS[selectedRecord.status]}`}
-                  >
-                    {STATUS_LABELS[selectedRecord.status]}
-                  </Badge>
-                )}
-              </DialogTitle>
-            </DialogHeader>
-          </div>
-          <div className="px-6 flex-shrink-0">
-            <div className="flex gap-1 border-b border-slate-200 pb-2 mb-3">
-            <Button
-              size="sm"
-              variant={viewMode === 'dialog' ? 'default' : 'ghost'}
-              className="h-7 text-xs"
-              style={viewMode === 'dialog' ? { backgroundColor: '#2b6cb0' } : undefined}
-              onClick={() => setViewMode('dialog')}
-            >
-              <FileText className="w-3.5 h-3.5 mr-1" /> 详情
-            </Button>
-            <Button
-              size="sm"
-              variant={viewMode === 'a4' ? 'default' : 'ghost'}
-              className="h-7 text-xs"
-              style={viewMode === 'a4' ? { backgroundColor: '#2b6cb0' } : undefined}
-              onClick={() => setViewMode('a4')}
-            >
-              <Eye className="w-3.5 h-3.5 mr-1" /> A4 查看
-            </Button>
-          </div>
-          </div>
-
-          {selectedRecord && viewMode === 'dialog' && (
-            <div className="px-6 space-y-4 text-sm overflow-y-auto flex-1 min-h-0 py-1">
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请单号</div>
-                  <div className="font-mono text-slate-800">{selectedRecord.requestNo}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">申请时间</div>
-                  <div className="text-slate-800">
-                    {new Date(selectedRecord.createdAt).toLocaleString('zh-CN')}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">会诊类型</div>
-                  <div className="text-slate-800">
-                    {CONSULTATION_TYPES.find((t) => t.value === selectedRecord.consultationType)?.label}
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">患者信息</div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">姓名</div>
-                    <div className="text-slate-800">{selectedRecord.patientName}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">性别</div>
-                    <div className="text-slate-800">
-                      {selectedRecord.patientGender === 'male' ? '男' : '女'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">年龄</div>
-                    <div className="text-slate-800">{selectedRecord.patientAge || '-'}</div>
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-slate-200 pt-3">
-                <div className="text-sm font-medium text-slate-700 mb-2">会诊信息</div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">申请科室</div>
-                    <div className="text-slate-800">{selectedRecord.fromDepartment || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">被邀科室</div>
-                    <div className="text-slate-800">{selectedRecord.toDepartment || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">申请医生</div>
-                    <div className="text-slate-800">{selectedRecord.requestingDoctor || '-'}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500 text-xs mb-1">会诊时间</div>
-                    <div className="text-slate-800">
-                      {selectedRecord.consultationDate || '-'} {selectedRecord.consultationTime || ''}
-                    </div>
-                  </div>
-                  <div className="col-span-2">
-                    <div className="text-slate-500 text-xs mb-1">会诊地点</div>
-                    <div className="text-slate-800">{selectedRecord.consultationPlace || '-'}</div>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-xs mb-1">诊断</div>
-                <div className="text-slate-800">{selectedRecord.diagnosis || '-'}</div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-xs mb-1">会诊理由</div>
-                <div className="text-slate-800 whitespace-pre-wrap">
-                  {selectedRecord.consultationReason || '-'}
-                </div>
-              </div>
-              {selectedRecord.conditionSummary && (
-                <div>
-                  <div className="text-slate-500 text-xs mb-1">病情摘要</div>
-                  <div className="text-slate-800 whitespace-pre-wrap">
-                    {selectedRecord.conditionSummary}
-                  </div>
-                </div>
-              )}
-              {selectedRecord.replyContent && (
-                <div className="border-t border-slate-200 pt-3">
-                  <div className="text-slate-500 text-xs mb-1">
-                    会诊回复（{selectedRecord.consultantDoctor || '会诊医师'}，
-                    {selectedRecord.repliedAt ? new Date(selectedRecord.repliedAt).toLocaleString('zh-CN') : ''}）
-                  </div>
-                  <div className="text-slate-800 whitespace-pre-wrap mt-1 p-3 bg-emerald-50 rounded-lg">
-                    {selectedRecord.replyContent}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {selectedRecord && viewMode === 'a4' && (
-            <div className="flex-1 min-h-0 bg-slate-200 rounded-md overflow-hidden mx-6" style={{ minHeight: 400 }}>
-              <iframe
-                ref={iframeRef}
-                title="会诊单 A4 预览"
-                style={{ width: '100%', height: '100%', minHeight: 0, border: 'none', background: '#fff' }}
-                srcDoc={buildPrintHtml(selectedRecord)}
-              />
-            </div>
-          )}
-
-          <DialogFooter className="flex items-center gap-2 sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
-            <Button variant="outline" onClick={() => setDetailOpen(false)}>
-              关闭
-            </Button>
-            {selectedRecord && (
-              <>
-                <Button variant="outline" onClick={() => setStamped((prev) => !prev)}>
-                  {stamped ? '取消盖章' : '盖章'}
-                </Button>
-                <Button variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-                </Button>
-                <Button variant="outline" onClick={handleExportTemplate}>
-                  <FileText className="w-4 h-4 mr-1" /> 导出模板
-                </Button>
-                <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
-                  <Printer className="w-4 h-4 mr-1" /> 打印
-                </Button>
-              </>
+              {STATUS_LABELS[selectedRecord.status]}
+            </Badge>
+          )
+        }
+        paperPadding="15mm 18mm"
+        footerActions={
+          <>
+            {selectedRecord && (selectedRecord.status === 'draft' || selectedRecord.status === 'pending_reply') && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setDetailOpen(false);
+                  setTimeout(() => selectedRecord && openEdit(selectedRecord), 50);
+                }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
+              </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={handleExportTemplate}>
+              <FileText className="w-4 h-4 mr-1" /> 导出模板
+            </Button>
+            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        {selectedRecord && (
+          <div
+            style={{
+              fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
+              color: '#000',
+              fontSize: 13,
+              lineHeight: 1.6,
+            }}
+          >
+            <ConsultationPrintContent record={selectedRecord} />
+          </div>
+        )}
+      </A4DocumentDialog>
 
       {/* 操作对话框 */}
       <Dialog open={actionDialog.open} onOpenChange={(o) => !o && setActionDialog({ type: '', open: false })}>

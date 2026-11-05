@@ -36,30 +36,36 @@ ${PRINT_HEADER_CSS}
     .print-header .hospital-cn { color: #1a365d; }
     .print-header .hospital-en { color: #4a5568; }
 
-    /* 患者信息区：两行式，横线上填写 */
-    .xy-patient-row {
+    /* 患者信息区：两行式，横线上填写（统一使用 print-* 类体系） */
+    .xy-patient-row,
+    .print-label-row {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-start;
+      align-items: baseline;
       gap: 4px 12px;
+      flex-wrap: wrap;
       margin: 6px 0;
       font-size: 14px;
     }
-    .xy-patient-item {
+    .xy-patient-item,
+    .print-label-row .print-item {
       display: flex;
       align-items: baseline;
       flex: 1 1 120px;
       min-width: 0;
     }
-    .xy-patient-label {
+    .xy-patient-label,
+    .print-label {
       white-space: nowrap;
       font-family: "SimHei", "黑体", sans-serif;
       font-weight: bold;
       flex-shrink: 0;
+      text-align: right;
+      padding-right: 4px;
     }
-    .xy-patient-value {
+    .xy-patient-value,
+    .print-value {
       flex: 1;
-      border-bottom: 1px solid #000;
+      border-bottom: 1px solid #94a3b8;
       margin: 0 4px;
       min-width: 60px;
       min-height: 24px;
@@ -93,52 +99,74 @@ ${PRINT_HEADER_CSS}
       font-family: "SimSun", "宋体", serif;
     }
 
-    /* 签名区 */
-    .xy-signature-block {
+    /* 签名区（统一使用 print-* 类体系）
+     * 格式：打印体名字在左 + 电子签名图在右
+     * 日期标签：日　　期：（4个全角空格+冒号）
+     */
+    .xy-signature-block,
+    .print-signature-block {
       margin-top: 28px;
       page-break-inside: avoid;
     }
-    .xy-signature-row {
+    .xy-signature-row,
+    .print-signature-row {
       display: flex;
       justify-content: space-between;
       margin-bottom: 14px;
       gap: 24px;
     }
-    .xy-signature-col {
+    .xy-signature-col,
+    .print-signature-col {
       flex: 1;
       display: flex;
       align-items: baseline;
     }
-    .xy-signature-label {
+    .xy-signature-label,
+    .print-signature-label {
       font-family: "SimHei", "黑体", sans-serif;
       font-size: 14px;
       white-space: nowrap;
       flex-shrink: 0;
       font-weight: bold;
+      text-align: right;
+      padding-right: 4px;
     }
-    .xy-signature-line {
+    .xy-signature-line,
+    .print-signature-line {
       flex: 1;
       display: inline-block;
       min-height: 40px;
       position: relative;
       margin-left: 10px;
       vertical-align: baseline;
+      border-bottom: 1px solid #94a3b8;
     }
-    /* 签名图：水平居中于横线正中央，底部贴线 */
-    .xy-signature-img {
+    /* 签名图：靠右放置于横线上方 */
+    .xy-signature-img,
+    .print-signature-img {
       position: absolute;
       bottom: 2px;
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: 100%;
+      right: 4px;
+      max-width: 60%;
       max-height: 36px;
       width: auto;
       height: auto;
       object-fit: contain;
       background: transparent;
     }
+    /* 打印体名字：靠左显示在横线上方 */
+    .xy-signature-name,
+    .print-signature-name {
+      position: absolute;
+      bottom: 2px;
+      left: 6px;
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      color: #000;
+    }
     /* 日期文本：在横线上，左对齐，底部贴线 */
-    .xy-date-inline {
+    .xy-date-inline,
+    .print-date-inline {
       position: absolute;
       bottom: 2px;
       left: 6px;
@@ -146,12 +174,76 @@ ${PRINT_HEADER_CSS}
       font-family: "SimSun", "宋体", serif;
       white-space: nowrap;
     }
-    .xy-signature-sub {
+    .xy-signature-sub,
+    .print-signature-sub {
       font-size: 12px;
       margin-top: 6px;
       line-height: 1.4;
       color: #333;
       padding-left: 80px;
+    }
+
+    /* 统一输入框样式（print-input 类） */
+    .print-input {
+      border: 1px solid #1a202c;
+      background: transparent;
+      padding: 6px 8px;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      border-radius: 0;
+      box-sizing: border-box;
+      width: 100%;
+      vertical-align: middle;
+      color: #1a202c;
+      outline: none;
+      font-family: "SimSun", "宋体", serif;
+    }
+    textarea.print-input {
+      resize: none;
+      min-height: 60px;
+    }
+    .print-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .print-input-group .print-input-textarea {
+      height: 80px;
+      resize: none;
+    }
+
+    /* 统一表格样式（print-table 类） */
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5pt;
+      line-height: 1.5;
+      color: #1a202c;
+      margin: 10px 0;
+      font-family: "SimSun", "宋体", serif;
+    }
+    .print-table th,
+    .print-table td {
+      border: 1px solid #1a202c;
+      padding: 6px 8px;
+      vertical-align: middle;
+      text-align: left;
+      word-break: break-word;
+      box-sizing: border-box;
+    }
+    .print-table th {
+      font-weight: normal;
+      background: transparent;
+      text-align: right;
+      white-space: nowrap;
+      padding-right: 8px;
+    }
+    @media print {
+      .print-table th,
+      .print-table td {
+        border-width: 0.5pt;
+      }
     }
 
     /* 普通正文段落 */
@@ -162,15 +254,17 @@ ${PRINT_HEADER_CSS}
       font-family: "SimSun", "宋体", serif;
     }
 
-    /* 告知/声明框 */
+    /* 告知/声明框（使用 print-input 统一边框样式） */
     .xy-notice-box {
-      border: 1px solid #999;
-      padding: 12px 14px;
-      background: #fafafa;
+      border: 1px solid #1a202c;
+      padding: 6px 8px;
+      background: transparent;
       margin: 12px 0;
       white-space: pre-wrap;
       font-family: "SimSun", "宋体", serif;
       line-height: 1.9;
+      font-size: 10.5pt;
+      box-sizing: border-box;
     }
 
     /* 警示框（病危等） */
@@ -281,55 +375,58 @@ export function xiangyaPatientInfoHtml(params: {
     bedNo,
   } = params;
   return `
-    <div class="xy-patient-row">
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">姓名：</span>
-        <span class="xy-patient-value">${name || ''}</span>
+    <div class="xy-patient-row print-label-row">
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">姓名：</span>
+        <span class="xy-patient-value print-value">${name || ''}</span>
       </div>
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">性别：</span>
-        <span class="xy-patient-value">${gender || ''}</span>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">性别：</span>
+        <span class="xy-patient-value print-value">${gender || ''}</span>
       </div>
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">年龄：</span>
-        <span class="xy-patient-value">${age ? age + '岁' : ''}</span>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">年龄：</span>
+        <span class="xy-patient-value print-value">${age ? age + '岁' : ''}</span>
       </div>
     </div>
-    <div class="xy-patient-row">
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">${patientNoLabel}：</span>
-        <span class="xy-patient-value">${patientNo || ''}</span>
+    <div class="xy-patient-row print-label-row">
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">${patientNoLabel}：</span>
+        <span class="xy-patient-value print-value">${patientNo || ''}</span>
       </div>
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">病区：</span>
-        <span class="xy-patient-value">${department || ''}</span>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">病区：</span>
+        <span class="xy-patient-value print-value">${department || ''}</span>
       </div>
-      <div class="xy-patient-item">
-        <span class="xy-patient-label">床号：</span>
-        <span class="xy-patient-value">${bedNo || ''}</span>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">床号：</span>
+        <span class="xy-patient-value print-value">${bedNo || ''}</span>
       </div>
     </div>
   `;
 }
 
 /**
- * 构建签名行 HTML（标签 + 横线 + 签名图/日期）
+ * 构建签名行 HTML（标签 + 横线 + 打印体名字 + 签名图/日期）
+ * 格式：打印体名字在左 + 电子签名图在右
  * @param label 签名标签
- * @param signatureUrl 签名图 URL（可选）
+ * @param signatureUrl 签名图 URL（可选，靠右显示）
  * @param dateText 日期文本（可选，放在横线上左侧）
- * @param sigOnRight 签名图是否靠右（默认居中）
+ * @param printedName 打印体名字（可选，靠左显示在横线上方）
  */
 export function xiangyaSignatureLineHtml(
   label: string,
   signatureUrl?: string,
-  dateText?: string
+  dateText?: string,
+  printedName?: string
 ): string {
   return `
-    <div class="xy-signature-col">
-      <span class="xy-signature-label">${label}：</span>
-      <span class="xy-signature-line">
-        ${signatureUrl ? `<img src="${signatureUrl}" class="xy-signature-img" alt="${label}" />` : ''}
-        ${dateText ? `<span class="xy-date-inline">${dateText}</span>` : ''}
+    <div class="xy-signature-col print-signature-col">
+      <span class="xy-signature-label print-signature-label">${label}：</span>
+      <span class="xy-signature-line print-signature-line">
+        ${printedName ? `<span class="xy-signature-name print-signature-name">${printedName}</span>` : ''}
+        ${signatureUrl ? `<img src="${signatureUrl}" class="xy-signature-img print-signature-img" alt="${label}" />` : ''}
+        ${dateText ? `<span class="xy-date-inline print-date-inline">${dateText}</span>` : ''}
       </span>
     </div>
   `;

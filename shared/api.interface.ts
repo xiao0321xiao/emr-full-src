@@ -644,6 +644,7 @@ export interface UpdateClinicRecordRequest {
   treatmentPlan?: ClinicTreatmentItem[];
   nonDrugTreatment?: string;
   healthEducation?: string;
+  healthEducationNumber?: string;
   prescriptions?: ClinicPrescriptionItem[];
   doctorName?: string;
   signatureHidden?: string[];

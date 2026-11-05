@@ -38,17 +38,8 @@ interface TodaySurgery {
 
 const OR_ROOMS: OrRoom[] = [];
 
-// 种子手术数据（localStorage 为空时展示示例数据）
-const SEED_SURGERIES: { id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[] = [
-  { id: 'seed1', room: 'OR-001', startTime: '08:00', duration: 2, patient: '张伟', surgery: '腹腔镜胆囊切除术', surgeon: '李主任', type: '普外科', anesthesiaType: '全麻' },
-  { id: 'seed2', room: 'OR-002', startTime: '08:30', duration: 3, patient: '王芳', surgery: '甲状腺全切术', surgeon: '赵医生', type: '普外科', anesthesiaType: '全麻' },
-  { id: 'seed3', room: 'OR-003', startTime: '09:00', duration: 1.5, patient: '刘洋', surgery: '髋关节置换术', surgeon: '孙主任', type: '骨科', anesthesiaType: '腰麻' },
-  { id: 'seed4', room: 'OR-005', startTime: '09:30', duration: 4, patient: '陈明', surgery: '冠脉搭桥术', surgeon: '周主任', type: '心外科', anesthesiaType: '全麻' },
-  { id: 'seed5', room: 'OR-007', startTime: '10:00', duration: 2.5, patient: '赵丽', surgery: '子宫切除术', surgeon: '吴医生', type: '妇产科', anesthesiaType: '腰麻' },
-  { id: 'seed6', room: 'OR-010', startTime: '10:30', duration: 1, patient: '孙强', surgery: '白内障超声乳化', surgeon: '郑医生', type: '眼科', anesthesiaType: '局麻' },
-  { id: 'seed7', room: 'OR-012', startTime: '13:00', duration: 3, patient: '钱敏', surgery: '颅内肿瘤切除术', surgeon: '冯主任', type: '神经外科', anesthesiaType: '全麻' },
-  { id: 'seed8', room: 'OR-015', startTime: '14:00', duration: 2, patient: '韩雪', surgery: '乳腺肿物切除术', surgeon: '陈医生', type: '乳腺外科', anesthesiaType: '全麻' },
-];
+// 种子手术数据（已清空：默认不再注入示例数据，由用户真实录入）
+const SEED_SURGERIES: { id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[] = [];
 
 function toDashboardSurgery(s: { id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string }): TodaySurgery {
   return {

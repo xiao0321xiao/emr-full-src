@@ -74,33 +74,12 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     position: 'relative',
   };
 
-  const tableStyle: React.CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: FONT_SIZE,
-    fontFamily: FONT,
-    lineHeight: LINE_HEIGHT,
-    color: '#000',
-  };
-
-  const cellStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '6px 10px',
-    verticalAlign: 'middle',
-    fontSize: FONT_SIZE,
-  };
-
   const labelStyle: React.CSSProperties = {
-    ...cellStyle,
     width: '14%',
-    textAlign: 'center',
-    fontWeight: 'normal',
-    background: 'transparent',
     whiteSpace: 'nowrap',
   };
 
   const valueStyle: React.CSSProperties = {
-    ...cellStyle,
     textAlign: 'left',
   };
 
@@ -116,16 +95,13 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     lineHeight: 1.4,
   };
 
-  const thStyle: React.CSSProperties = {
-    ...cellStyle,
+  const thCenterStyle: React.CSSProperties = {
     textAlign: 'center',
     fontWeight: 'bold',
-    background: 'transparent',
     fontSize: 13,
   };
 
   const tdCenterStyle: React.CSSProperties = {
-    ...cellStyle,
     textAlign: 'center',
     fontSize: 13,
   };
@@ -190,35 +166,61 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
   const medications = data.medications?.length ? data.medications : [];
 
+  const signatureDate = (() => {
+    const dateStr = data.outTime || data.inTime;
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr.split(' ')[0] || dateStr;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const SignLine: React.FC<{
     label: string;
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500 }}>
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left', paddingRight: 0, marginBottom: 4 }}>
         {label}：
       </span>
-      {sigSrc ? (
-        <Image
-          src={sigSrc}
-          alt={`${name || ''}签名`}
-          style={{
-            maxHeight: '36px',
-            height: '36px',
-            width: 'auto',
-            objectFit: 'contain',
-            backgroundColor: 'transparent',
-            display: 'block',
+      <div style={{
+        flex: 1,
+        borderBottom: '1px solid #000',
+        minHeight: 40,
+        display: 'flex',
+        alignItems: 'flex-end',
+        gap: 6,
+        paddingBottom: 2,
+      }}>
+        {name && (
+          <span style={{
+            fontFamily: FONT,
+            fontSize: FONT_SIZE,
+            color: '#000',
+            lineHeight: 1.3,
             flexShrink: 0,
-            marginLeft: '20px',
-          }}
-        />
-      ) : name ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', marginLeft: '20px' }}>
-          {name}
-        </span>
-      ) : null}
+            whiteSpace: 'nowrap',
+          }}>
+            {name}
+          </span>
+        )}
+        {sigSrc && (
+          <Image
+            src={sigSrc}
+            alt={`${name || ''}签名`}
+            style={{
+              height: '36px',
+              width: 'auto',
+              maxWidth: 140,
+              objectFit: 'contain',
+              flexShrink: 0,
+              opacity: 0.9,
+              display: 'block',
+              backgroundColor: 'transparent',
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 
@@ -257,30 +259,30 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         />
 
         {/* 患者信息表格 */}
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>姓名</td>
+              <th style={labelStyle}>姓名</th>
               <td style={valueStyle}>{data.patient || DASH}</td>
-              <td style={labelStyle}>性别</td>
+              <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || DASH}</td>
-              <td style={labelStyle}>年龄</td>
+              <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{data.age || DASH}岁</td>
-              <td style={labelStyle}>科室</td>
+              <th style={labelStyle}>科室</th>
               <td style={valueStyle}>{get(data.dept)}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>床号</td>
+              <th style={labelStyle}>床号</th>
               <td style={valueStyle}>{get(data.bedNo)}</td>
-              <td style={labelStyle}>住院号</td>
+              <th style={labelStyle}>住院号</th>
               <td style={valueStyle}>{get(data.patientNo)}</td>
-              <td style={labelStyle}>手术名称</td>
+              <th style={labelStyle}>手术名称</th>
               <td style={valueStyle} colSpan={3}>{data.surgery || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉方式</td>
+              <th style={labelStyle}>麻醉方式</th>
               <td style={valueStyle} colSpan={3}>{get(data.anesthesiaType)}</td>
-              <td style={labelStyle}>复苏床位</td>
+              <th style={labelStyle}>复苏床位</th>
               <td style={valueStyle} colSpan={3}>{get(data.room)}</td>
             </tr>
           </tbody>
@@ -288,20 +290,20 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 复苏信息 */}
         <div style={sectionTitleStyle} className="no-break-inside">复苏信息</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>入PACU时间</td>
+              <th style={labelStyle}>入PACU时间</th>
               <td style={valueStyle}>{get(data.inTime)}</td>
-              <td style={labelStyle}>出PACU时间</td>
+              <th style={labelStyle}>出PACU时间</th>
               <td style={valueStyle}>{get(data.outTime)}</td>
-              <td style={labelStyle}>复苏时长</td>
+              <th style={labelStyle}>复苏时长</th>
               <td style={valueStyle}>{get(data.stay)}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉医师</td>
+              <th style={labelStyle}>麻醉医师</th>
               <td style={valueStyle}>{get(data.anesthetist)}</td>
-              <td style={labelStyle}>复苏护士</td>
+              <th style={labelStyle}>复苏护士</th>
               <td style={valueStyle} colSpan={3}>{get(data.nurseName)}</td>
             </tr>
           </tbody>
@@ -309,16 +311,16 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 生命体征监测 */}
         <div style={sectionTitleStyle} className="no-break-inside">生命体征监测</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '14%' }}>时间</th>
-              <th style={thStyle}>BP(mmHg)</th>
-              <th style={thStyle}>HR(次/分)</th>
-              <th style={thStyle}>RR(次/分)</th>
-              <th style={thStyle}>SpO₂(%)</th>
-              <th style={thStyle}>体温(℃)</th>
-              <th style={thStyle}>意识状态</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>时间</th>
+              <th style={thCenterStyle}>BP(mmHg)</th>
+              <th style={thCenterStyle}>HR(次/分)</th>
+              <th style={thCenterStyle}>RR(次/分)</th>
+              <th style={thCenterStyle}>SpO₂(%)</th>
+              <th style={thCenterStyle}>体温(℃)</th>
+              <th style={thCenterStyle}>意识状态</th>
             </tr>
           </thead>
           <tbody>
@@ -353,14 +355,14 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         >
           Steward 苏醒评分
         </div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '25%' }}>项目</th>
-              <th style={{ ...thStyle, width: '15%' }}>0分</th>
-              <th style={{ ...thStyle, width: '15%' }}>1分</th>
-              <th style={{ ...thStyle, width: '15%' }}>2分</th>
-              <th style={{ ...thStyle, width: '10%' }}>得分</th>
+              <th style={{ ...thCenterStyle, width: '25%' }}>项目</th>
+              <th style={{ ...thCenterStyle, width: '15%' }}>0分</th>
+              <th style={{ ...thCenterStyle, width: '15%' }}>1分</th>
+              <th style={{ ...thCenterStyle, width: '15%' }}>2分</th>
+              <th style={{ ...thCenterStyle, width: '10%' }}>得分</th>
             </tr>
           </thead>
           <tbody>
@@ -414,14 +416,14 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         >
           Aldrete 评分
         </div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '20%' }}>项目</th>
-              <th style={{ ...thStyle, width: '20%' }}>0分</th>
-              <th style={{ ...thStyle, width: '20%' }}>1分</th>
-              <th style={{ ...thStyle, width: '20%' }}>2分</th>
-              <th style={{ ...thStyle, width: '10%' }}>得分</th>
+              <th style={{ ...thCenterStyle, width: '20%' }}>项目</th>
+              <th style={{ ...thCenterStyle, width: '20%' }}>0分</th>
+              <th style={{ ...thCenterStyle, width: '20%' }}>1分</th>
+              <th style={{ ...thCenterStyle, width: '20%' }}>2分</th>
+              <th style={{ ...thCenterStyle, width: '10%' }}>得分</th>
             </tr>
           </thead>
           <tbody>
@@ -493,15 +495,15 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 术后用药/治疗 */}
         <div style={sectionTitleStyle} className="no-break-inside">术后用药 / 治疗</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '8%' }}>序号</th>
-              <th style={{ ...thStyle, width: '28%' }}>药物名称</th>
-              <th style={{ ...thStyle, width: '14%' }}>剂量</th>
-              <th style={{ ...thStyle, width: '12%' }}>途径</th>
-              <th style={{ ...thStyle, width: '16%' }}>时间</th>
-              <th style={thStyle}>备注</th>
+              <th style={{ ...thCenterStyle, width: '8%' }}>序号</th>
+              <th style={{ ...thCenterStyle, width: '28%' }}>药物名称</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>剂量</th>
+              <th style={{ ...thCenterStyle, width: '12%' }}>途径</th>
+              <th style={{ ...thCenterStyle, width: '16%' }}>时间</th>
+              <th style={thCenterStyle}>备注</th>
             </tr>
           </thead>
           <tbody>
@@ -509,21 +511,21 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
               medications.map((med, idx) => (
                 <tr key={idx} className="no-break-inside">
                   <td style={tdCenterStyle}>{idx + 1}</td>
-                  <td style={{ ...valueStyle, fontSize: 13 }}>{get(med.name)}</td>
-                  <td style={{ ...valueStyle, fontSize: 13 }}>{get(med.dose)}</td>
+                  <td style={{ fontSize: 13 }}>{get(med.name)}</td>
+                  <td style={{ fontSize: 13 }}>{get(med.dose)}</td>
                   <td style={tdCenterStyle}>{get(med.route)}</td>
                   <td style={tdCenterStyle}>{get(med.time)}</td>
-                  <td style={{ ...valueStyle, fontSize: 13 }}>{get(med.remark)}</td>
+                  <td style={{ fontSize: 13 }}>{get(med.remark)}</td>
                 </tr>
               ))
             ) : (
               <tr className="no-break-inside">
                 <td style={tdCenterStyle}>1</td>
-                <td style={valueStyle}>{DASH}</td>
-                <td style={valueStyle}>{DASH}</td>
+                <td>{DASH}</td>
+                <td>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
-                <td style={valueStyle}>{DASH}</td>
+                <td>{DASH}</td>
               </tr>
             )}
           </tbody>
@@ -531,24 +533,24 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 出室情况 */}
         <div style={sectionTitleStyle} className="no-break-inside">出室情况</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>出室去向</td>
+              <th style={labelStyle}>出室去向</th>
               <td style={valueStyle} colSpan={3}>
                 {get(data.dischargeDestination)}
               </td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>意识</td>
+              <th style={labelStyle}>意识</th>
               <td style={valueStyle}>{get(data.dischargeConsciousness)}</td>
-              <td style={labelStyle}>呼吸</td>
+              <th style={labelStyle}>呼吸</th>
               <td style={valueStyle}>{get(data.dischargeRespiration)}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>循环</td>
+              <th style={labelStyle}>循环</th>
               <td style={valueStyle}>{get(data.dischargeCirculation)}</td>
-              <td style={labelStyle}>疼痛评估</td>
+              <th style={labelStyle}>疼痛评估</th>
               <td style={valueStyle}>{get(data.painScore)}</td>
             </tr>
           </tbody>
@@ -559,7 +561,6 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
           style={{
             marginTop: 28,
             display: 'flex',
-            justifyContent: 'space-between',
             gap: 24,
           }}
           className="no-break-inside"
@@ -574,6 +575,29 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
             name={data.nurseName}
             sigSrc={nurseSigSrc}
           />
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              日　　期：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              paddingBottom: 2,
+            }}>
+              <span style={{
+                fontFamily: FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+              }}>
+                {signatureDate || ''}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* 出室时间 */}
@@ -585,14 +609,15 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
           }}
           className="no-break-inside"
         >
-          <div style={{ display: 'flex', alignItems: 'flex-end', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
-            <span>出室时间：</span>
+          <div className="print-label-row" style={{ alignItems: 'flex-end', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
+            <span className="print-label" style={{ color: '#000', textAlign: 'left' }}>出室时间：</span>
             <span
+              className="print-value"
               style={{
-                borderBottom: '1px solid #000',
                 minWidth: 180,
                 textAlign: 'center',
                 paddingBottom: 2,
+                borderBottomColor: '#000',
               }}
             >
               {get(data.outTime)}

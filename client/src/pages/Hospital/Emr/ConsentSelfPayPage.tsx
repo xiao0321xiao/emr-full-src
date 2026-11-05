@@ -12,9 +12,12 @@ import {
   Trash2,
   Image as ImageIcon,
   FileText,
+  Eye,
+  Edit3,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -104,6 +107,8 @@ export default function ConsentSelfPayPage() {
     }
     return initialState;
   });
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -222,7 +227,7 @@ export default function ConsentSelfPayPage() {
       return sum + qty * price;
     }, 0);
     const itemsHtml = d.items.map((it: SelfPayItem) =>
-      `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
+      `<tr><td>${it.name}</td><td>${it.spec || '—'}</td><td>${it.unitPrice || '—'}</td><td>${it.quantity || '—'}</td><td>${it.amount || '—'}</td></tr>`
     ).join('');
     const dateParts = d.signatureDate ? d.signatureDate.split('-') : [];
     const dateText = d.signatureDate
@@ -240,21 +245,100 @@ export default function ConsentSelfPayPage() {
         .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
         .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
         .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
-        .info-row { margin: 6px 0; }
-        .info-label { font-weight: bold; }
         .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
+        /* 患者基本信息栏：print-label-row + print-label + print-value */
+        .patient-info { margin-bottom: 16px; }
+        .patient-info-title { font-weight: bold; margin-bottom: 8px; font-size: 14px; }
+        .print-label-row {
+          display: flex;
+          align-items: baseline;
+          gap: 4px;
+          flex-wrap: nowrap;
+          margin: 4px 0;
+        }
+        .print-label-row-group {
+          display: flex;
+          flex-direction: column;
+          flex: 1;
+          min-width: 0;
+        }
+        .print-label {
+          white-space: nowrap;
+          color: #1a202c;
+          flex-shrink: 0;
+          text-align: right;
+          padding-right: 4px;
+          font-weight: bold;
+        }
+        .print-value {
+          flex: 1;
+          min-width: 0;
+          border-bottom: 1px solid #94a3b8;
+          line-height: 1.5;
+          word-break: break-word;
+          min-height: 22px;
+          display: inline-block;
+          padding: 0 4px 2px 4px;
+        }
         .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-        th { border: 1px solid #ccc; padding: 8px; background: #f0f0f0; text-align: center; }
-         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
-         .signature-col { flex: 1; }
-         .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
-         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; display: inline-block; min-height: 44px; position: relative; overflow: hidden; }
-         .signature-img { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
-         .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
-        .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
+        .patient-info-grid .print-label-row { margin: 2px 0; }
+        /* 统一输入框样式（告知内容框等） */
+        .print-input {
+          border: 1px solid #1a202c;
+          background: transparent;
+          padding: 6px 8px;
+          font-size: 10.5pt;
+          line-height: 1.5;
+          border-radius: 0;
+          box-sizing: border-box;
+          width: 100%;
+          vertical-align: middle;
+          color: #1a202c;
+          outline: none;
+          font-family: "SimSun", "宋体", serif;
+          white-space: pre-wrap;
+        }
+        /* 统一表格样式 */
+        .print-table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+          font-size: 10.5pt;
+          line-height: 1.5;
+          color: #1a202c;
+          margin: 10px 0;
+          font-family: "SimSun", "宋体", serif;
+        }
+        .print-table th,
+        .print-table td {
+          border: 1px solid #1a202c;
+          padding: 6px 8px;
+          vertical-align: middle;
+          text-align: center;
+          word-break: break-word;
+          box-sizing: border-box;
+        }
+        .print-table th {
+          font-weight: bold;
+          background: #f0f0f0;
+          white-space: nowrap;
+          text-align: center;
+        }
+        @media print {
+          .print-table th,
+          .print-table td {
+            border-width: 0.5pt;
+          }
+        }
+        /* 签名区：打印体名字在左 + 电子签名图在右 */
+        .print-signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; }
+        .print-signature-col { flex: 1; }
+        .print-signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
+        .print-signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; text-align: right; padding-right: 4px; font-weight: bold; }
+        .print-signature-line { flex: 1; display: inline-block; min-height: 44px; position: relative; overflow: hidden; border-bottom: 1px solid #94a3b8; }
+        .print-signature-name { position: absolute; bottom: 2px; left: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+        .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
+        .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
@@ -268,44 +352,47 @@ export default function ConsentSelfPayPage() {
          <div class="print-divider"></div>
        </div>
       <div class="patient-info">
-        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
+        <div class="patient-info-title">患者基本信息</div>
         <div class="patient-info-grid">
-          <div>姓名：${d.patientName}</div>
-          <div>性别：${d.patientGender}</div>
-          <div>年龄：${d.patientAge}岁</div>
-          <div>科室：${d.department}</div>
-          <div>床号：${d.bedNo}</div>
-          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
+          <div class="print-label-row"><span class="print-label">姓名：</span><span class="print-value">${d.patientName}</span></div>
+          <div class="print-label-row"><span class="print-label">性别：</span><span class="print-value">${d.patientGender}</span></div>
+          <div class="print-label-row"><span class="print-label">年龄：</span><span class="print-value">${d.patientAge}岁</span></div>
+          <div class="print-label-row"><span class="print-label">科室：</span><span class="print-value">${d.department}</span></div>
+          <div class="print-label-row"><span class="print-label">床号：</span><span class="print-value">${d.bedNo}</span></div>
+          <div class="print-label-row"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo}</span></div>
         </div>
       </div>
       <div class="section-title">自费项目明细</div>
-      <table>
+      <table class="print-table">
         <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
-        <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;border:1px solid #ccc;">暂无</td></tr>'}</tbody>
+        <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;">暂无</td></tr>'}</tbody>
       </table>
       <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
       <div class="section-title">告知内容</div>
-      <div class="notice-box">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
+      <div class="print-input">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
       <div class="section-title">患者/家属意见</div>
       <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
-       <div class="signature-block">
-          <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">患者/家属签名：</span>
-              <span class="signature-line"></span>
+       <div class="print-signature-block">
+          <div class="print-signature-col">
+           <div class="print-signature-line-wrap">
+              <span class="print-signature-label">患者/家属签名：</span>
+               <span class="print-signature-line">
+                 ${d.patientRelation === '本人' && d.patientSignature ? `<span class="print-signature-name">${d.patientSignature}</span>` : ''}
+               </span>
            </div>
-           <div class="signature-sub">与患者关系：${d.patientRelation || '_______________'}</div>
+           <div class="print-signature-sub">与患者关系：${d.patientRelation || '_______________'}</div>
          </div>
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-             <span class="signature-label">经治医师签名：</span>
-              <span class="signature-line">
-                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+         <div class="print-signature-col">
+           <div class="print-signature-line-wrap">
+             <span class="print-signature-label">经治医师签名：</span>
+              <span class="print-signature-line">
+                ${d.doctorName ? `<span class="print-signature-name">${d.doctorName}</span>` : ''}
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="print-signature-img" alt="医师签名" />` : ''}
               </span>
-           </div>
+            </div>
          </div>
        </div>
-      <div style="text-align:right;margin-top:20px;">日期：${dateText}</div>
+      <div style="text-align:right;margin-top:20px;"><span style="font-weight:bold;">日　　期：</span>${dateText}</div>
       </body></html>
     `;
   };
@@ -413,20 +500,14 @@ export default function ConsentSelfPayPage() {
           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
-          <Button variant="outline" onClick={handlePrint}>
-             <Printer className="w-4 h-4 mr-1" />打印
-           </Button>
-           <Button variant="outline" onClick={handleExportImage}>
-             <ImageIcon className="w-4 h-4 mr-1" />导出图片
-           </Button>
-           <Button variant="outline" onClick={handleExportTemplate}>
-             <FileText className="w-4 h-4 mr-1" />导出模板
-           </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />保存
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" />提交
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit3 className="w-4 h-4 mr-1" /> 编辑
+          </Button>
+          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
+            <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
         </div>
       </div>
@@ -442,7 +523,26 @@ export default function ConsentSelfPayPage() {
         </div>
       </div>
 
-       <div className="max-w-4xl mx-auto" data-print-content>
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="自费项目知情同意书"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      >
+        <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center gap-3">
              <Image
@@ -711,7 +811,51 @@ export default function ConsentSelfPayPage() {
              </div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </A4DocumentDialog>
+
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title="自费项目知情同意书"
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify(form)}
+          srcDoc={buildPrintHtml()}
+          title="自费项目知情同意书预览"
+          style={{
+            width: '100%',
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
 
       <style>{`
         @media print {

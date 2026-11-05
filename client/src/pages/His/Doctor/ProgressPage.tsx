@@ -18,6 +18,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import {
   FileText,
   ChevronRight,
@@ -33,16 +34,9 @@ import {
   Printer,
   Image as ImageIcon,
   Eye,
-  X,
   Pencil,
+  Edit3,
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -120,6 +114,8 @@ export default function ProgressPage() {
   const [editContent, setEditContent] = useState('');
   const [editDoctorName, setEditDoctorName] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [viewingNote, setViewingNote] = useState<HisProgressNote | null>(null);
 
   // 表单状态
   const [noteType, setNoteType] = useState<string>('admission');
@@ -136,7 +132,6 @@ export default function ProgressPage() {
 
   // 当前视图：list=查看记录列表，write=书写病历
   const [viewMode, setViewMode] = useState<'list' | 'write'>('write');
-  const [printViewMode, setPrintViewMode] = useState(false);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   // 加载患者列表
@@ -326,6 +321,12 @@ export default function ProgressPage() {
     setEditContent(note.content || '');
     setEditDoctorName(note.doctorName || '');
     setEditDialogOpen(true);
+    setViewDialogOpen(false);
+  };
+
+  const handleViewNote = (note: HisProgressNote) => {
+    setViewingNote(note);
+    setViewDialogOpen(true);
   };
 
   const handleEditSave = async () => {
@@ -1095,7 +1096,7 @@ export default function ProgressPage() {
                 <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex justify-end gap-2 print:hidden">
                   <button
                     type="button"
-                    onClick={() => setPrintViewMode(true)}
+                    onClick={() => { setViewingNote(null); setViewDialogOpen(true); }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
                     aria-label="查看病程记录"
                   >
@@ -1555,15 +1556,26 @@ export default function ProgressPage() {
                                 </span>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleEditNote(note)}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors flex-shrink-0"
-                              aria-label="编辑病程记录"
-                            >
-                              <Pencil size={13} />
-                              编辑
-                            </button>
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleViewNote(note)}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                                aria-label="查看病程记录"
+                              >
+                                <Eye size={13} />
+                                查看
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleEditNote(note)}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                                aria-label="重新编辑病程记录"
+                              >
+                                <Pencil size={13} />
+                                重新编辑
+                              </button>
+                            </div>
                           </div>
                           <div className="mt-2 font-medium text-slate-800 text-sm">{note.title}</div>
                           <div className="mt-1.5 text-sm text-slate-600 leading-relaxed whitespace-pre-wrap line-clamp-6">
@@ -1583,101 +1595,114 @@ export default function ProgressPage() {
           </div>
         )}
 
-      {/* 编辑病程记录弹窗 */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-lg flex items-center gap-2">
-              <Pencil size={18} className="text-blue-600" />
-              编辑病程记录
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div>
-              <Label className="text-sm text-slate-700 mb-1.5 block">
-                记录标题 <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                placeholder="请输入记录标题"
-              />
-            </div>
-            <div>
-              <Label className="text-sm text-slate-700 mb-1.5 block">
-                病历内容 <span className="text-red-500">*</span>
-              </Label>
-              <Textarea
-                value={editContent}
-                onChange={(e) => setEditContent(e.target.value)}
-                placeholder="请详细记录病程内容..."
-                rows={14}
-                className="resize-y leading-relaxed"
-              />
-            </div>
-            <div>
-              <Label className="text-sm text-slate-700 mb-1.5 block">医师签名</Label>
-              <Input
-                value={editDoctorName}
-                onChange={(e) => setEditDoctorName(e.target.value)}
-                placeholder="请输入医师姓名"
-              />
-            </div>
+      {/* 编辑病程记录弹窗 - A4 样式 */}
+      <A4DocumentDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        title="编辑病程记录"
+        paperPadding="20mm 18mm"
+        footerActions={
+          <Button onClick={() => void handleEditSave()} disabled={editSaving}>
+            {editSaving ? '保存中...' : '保存修改'}
+          </Button>
+        }
+      >
+        <div className="space-y-4" style={{ fontSize: 14, lineHeight: 1.8, color: '#1a202c' }}>
+          <div>
+            <Label className="text-sm text-slate-700 mb-1.5 block">
+              记录标题 <span className="text-red-500">*</span>
+            </Label>
+            <Input
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              placeholder="请输入记录标题"
+            />
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
-              取消
-            </Button>
-            <Button onClick={() => void handleEditSave()} disabled={editSaving}>
-              {editSaving ? '保存中...' : '保存修改'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* A4 查看模式全屏预览 */}
-      {printViewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
-          <div className="w-full max-w-4xl flex justify-end mb-2">
-            <button
-              type="button"
-              onClick={() => setPrintViewMode(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors"
-              aria-label="关闭查看"
-            >
-              <X size={14} />
-              关闭
-            </button>
+          <div>
+            <Label className="text-sm text-slate-700 mb-1.5 block">
+              病历内容 <span className="text-red-500">*</span>
+            </Label>
+            <Textarea
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              placeholder="请详细记录病程内容..."
+              rows={14}
+              className="resize-y leading-relaxed"
+            />
           </div>
-          <div className="flex-1 w-full max-w-4xl overflow-auto rounded-lg shadow-2xl">
-            <div className="py-6 flex justify-center">
-              <ProgressRecordA4
-                hospital={{
-                  name: hospitalName || HOSPITAL_NAME,
-                  enName: hospitalEnName || HOSPITAL_EN,
-                  emblem: nailongEmblem,
-                  stamp: hospitalStampImg,
-                }}
-                patient={{
-                  name: selectedPatient?.patientName || '',
-                  gender: selectedPatient?.gender || '',
-                  age: String(selectedPatient?.age || ''),
-                  department: selectedPatient?.currentDeptName || '',
-                  ward: selectedPatient?.currentDeptName || '',
-                  bedNo: selectedPatient?.bedNo || '',
-                  inpatientNo: selectedPatient?.inpatientNo || '',
-                  admissionDate: selectedPatient?.admissionDate
-                    ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
-                    : '',
-                  diagnosis: selectedPatient?.diagnosis || '',
-                }}
-                notes={sortedNotes}
-                mode="screen"
-              />
-            </div>
+          <div>
+            <Label className="text-sm text-slate-700 mb-1.5 block">医师签名</Label>
+            <Input
+              value={editDoctorName}
+              onChange={(e) => setEditDoctorName(e.target.value)}
+              placeholder="请输入医师姓名"
+            />
           </div>
         </div>
-      )}
+      </A4DocumentDialog>
+
+      {/* A4 查看弹窗 - 病程记录 */}
+      <A4DocumentDialog
+        open={viewDialogOpen}
+        onOpenChange={(open) => { setViewDialogOpen(open); if (!open) setViewingNote(null); }}
+        title={viewingNote ? '病程记录详情' : '病程记录'}
+        titleBadge={
+          viewingNote && (
+            <span className="inline-block px-2 py-0.5 text-xs rounded border font-medium bg-blue-100 text-blue-700 border-blue-200">
+              {getNoteTypeLabel(viewingNote.noteType)}
+            </span>
+          )
+        }
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            {viewingNote && (
+              <Button onClick={() => viewingNote && handleEditNote(viewingNote)}>
+                <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div style={{ padding: '15mm 18mm' }}>
+          <ProgressRecordA4
+            hospital={{
+              name: hospitalName || HOSPITAL_NAME,
+              enName: hospitalEnName || HOSPITAL_EN,
+              emblem: nailongEmblem,
+              stamp: hospitalStampImg,
+            }}
+            patient={{
+              name: selectedPatient?.patientName || '',
+              gender: selectedPatient?.gender || '',
+              age: String(selectedPatient?.age || ''),
+              department: selectedPatient?.currentDeptName || '',
+              ward: selectedPatient?.currentDeptName || '',
+              bedNo: selectedPatient?.bedNo || '',
+              inpatientNo: selectedPatient?.inpatientNo || '',
+              admissionDate: selectedPatient?.admissionDate
+                ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
+                : '',
+              diagnosis: selectedPatient?.diagnosis || '',
+            }}
+            notes={viewingNote ? [{
+              id: viewingNote.id,
+              noteType: viewingNote.noteType as ProgressNoteItem['noteType'],
+              title: viewingNote.title,
+              content: viewingNote.content,
+              doctorName: viewingNote.doctorName,
+              noteTime: viewingNote.noteTime,
+            }] : sortedNotes}
+            mode="screen"
+          />
+        </div>
+      </A4DocumentDialog>
       </div>
     </div>
   );

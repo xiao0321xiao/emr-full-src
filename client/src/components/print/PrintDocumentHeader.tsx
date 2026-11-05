@@ -2,9 +2,15 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface PrintHeaderProps {
+  /** 是否显示院徽，默认 true */
+  showEmblem?: boolean;
   hospitalName?: string;
+  /** 英文院名（推荐用 hospitalEnName，两者等价，hospitalEnName 优先） */
+  hospitalEnName?: string;
+  /** @deprecated 请使用 hospitalEnName */
   hospitalEn?: string;
-  title: string;
+  /** 文书二级标题，如"手 术 记 录" */
+  title?: string;
   emblemSize?: number;
   cnFontSize?: number;
   enFontSize?: number;
@@ -16,6 +22,8 @@ export interface PrintHeaderProps {
   titleLetterSpacing?: string;
   rightContent?: React.ReactNode;
   subtitleContent?: React.ReactNode;
+  /** 患者信息栏内容，显示在横线下方 */
+  info?: React.ReactNode;
   cnFontFamily?: string;
   enFontFamily?: string;
   titleFontFamily?: string;
@@ -27,21 +35,24 @@ export interface PrintHeaderProps {
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN_NAME = "NAILONG FIRST PEOPLE'S HOSPITAL";
 const DEFAULT_CN_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
-const DEFAULT_EN_FONT = '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive';
+const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 const DEFAULT_TITLE_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
 
 export function PrintDocumentHeader({
+  showEmblem = true,
   hospitalName = DEFAULT_HOSPITAL_NAME,
-  hospitalEn = DEFAULT_HOSPITAL_EN,
+  hospitalEnName,
+  hospitalEn,
   title,
   emblemSize = 67,
   cnFontSize = 24,
   enFontSize = 13,
   titleFontSize = 22,
   cnLetterSpacing = '3px',
-  enLetterSpacing = '1.5px',
+  enLetterSpacing = '1px',
   showDivider = true,
   dividerWidth = '2px',
   titleLetterSpacing = '0.15em',
@@ -54,36 +65,93 @@ export function PrintDocumentHeader({
   titleMarginBottom = 6,
   titleMarginTop = 3,
   hospitalBlockWidth,
-  cnEnGap = 1,
+  cnEnGap = 2,
+  info,
 }: PrintHeaderProps) {
+  // hospitalEnName 优先，hospitalEn 作为向后兼容别名
+  const resolvedHospitalEn = hospitalEnName ?? hospitalEn ?? DEFAULT_HOSPITAL_EN_NAME;
+
   const resolvedBlockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
+  const cnHeight = Math.round(cnFontSize * 1.25);
+  const enHeight = Math.round(enFontSize * 1.4);
+
+  const cnFontStyle: React.CSSProperties = {
+    fontFamily: cnFontFamily,
+    fontSize: cnFontSize,
+    fontWeight: 'bold',
+    color: '#000',
+    letterSpacing: cnLetterSpacing,
+    lineHeight: 1.25,
+    textAlign: 'justify',
+    textAlignLast: 'justify',
+    width: resolvedBlockWidth,
+    minWidth: resolvedBlockWidth,
+    maxWidth: resolvedBlockWidth,
+    display: 'block',
+    height: cnHeight,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'clip',
+    flexShrink: 0,
+  };
+
+  const enFontStyle: React.CSSProperties = {
+    fontFamily: enFontFamily,
+    fontSize: enFontSize,
+    fontWeight: 500,
+    color: '#000',
+    fontStyle: 'italic',
+    letterSpacing: enLetterSpacing,
+    wordSpacing: 'normal',
+    lineHeight: 1.25,
+    marginTop: cnEnGap,
+    textAlign: 'justify',
+    textAlignLast: 'justify',
+    textJustify: 'inter-word',
+    width: resolvedBlockWidth,
+    minWidth: resolvedBlockWidth,
+    maxWidth: resolvedBlockWidth,
+    display: 'block',
+    height: enHeight,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'clip',
+    flexShrink: 0,
+  };
 
   return (
     <div className={className} style={{ position: 'relative', marginBottom: 12 }}>
       <div
         style={{
+          position: 'relative',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
-          gap: 4,
+          justifyContent: 'flex-start',
+          gap: 6,
           width: '100%',
         }}
       >
-        <Image
-          src={nailongEmblem}
-          alt="院徽"
-          placeholder="empty"
-          className="!bg-transparent"
-          style={{
-            width: emblemSize,
-            height: emblemSize,
-            borderRadius: '50%',
-            objectFit: 'cover',
-            flexShrink: 0,
-            display: 'block',
-            backgroundColor: 'transparent',
-          }}
-        />
+        {showEmblem && (
+          <Image
+            src={nailongEmblem}
+            alt="院徽"
+            placeholder="empty"
+            className="!bg-transparent"
+            style={{
+              width: emblemSize,
+              height: emblemSize,
+              maxWidth: emblemSize,
+              maxHeight: emblemSize,
+              minWidth: emblemSize,
+              minHeight: emblemSize,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              flexShrink: 0,
+              display: 'block',
+              backgroundColor: 'transparent',
+            }}
+          />
+        )}
         <div
           style={{
             display: 'flex',
@@ -92,81 +160,54 @@ export function PrintDocumentHeader({
             justifyContent: 'center',
             width: resolvedBlockWidth,
             minWidth: resolvedBlockWidth,
+            maxWidth: resolvedBlockWidth,
+            flexShrink: 0,
+            overflow: 'hidden',
           }}
         >
-          <div
-            style={{
-              fontFamily: cnFontFamily,
-              fontSize: cnFontSize,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: cnLetterSpacing,
-              lineHeight: 1.25,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              display: 'block',
-              height: cnFontSize * 1.25,
-            }}
-          >
+          <div style={cnFontStyle}>
             {hospitalName}
           </div>
-          <div
-            style={{
-              fontFamily: enFontFamily,
-              fontSize: enFontSize,
-              fontWeight: 600,
-              color: '#000',
-              fontStyle: 'italic',
-              letterSpacing: enLetterSpacing,
-              wordSpacing: '0.18em',
-              lineHeight: 1.25,
-              marginTop: cnEnGap,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              textJustify: 'inter-word',
-              width: '100%',
-              display: 'block',
-              height: enFontSize * 1.4,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {hospitalEn}
+          <div style={enFontStyle}>
+            {resolvedHospitalEn}
           </div>
         </div>
+        {rightContent && (
+          <div
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: 13,
+              color: '#333',
+              textAlign: 'right',
+            }}
+          >
+            {rightContent}
+          </div>
+        )}
       </div>
 
-      {rightContent && (
+      {/* 标题在横线上方 */}
+      {title && (
         <div
           style={{
-            position: 'absolute',
-            right: 0,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: 13,
-            color: '#333',
-            textAlign: 'right',
+            fontSize: titleFontSize,
+            fontWeight: 'bold',
+            textAlign: 'center',
+            letterSpacing: titleLetterSpacing,
+            fontFamily: titleFontFamily,
+            color: '#000',
+            marginTop: titleMarginTop,
+            marginBottom: titleMarginBottom,
+            lineHeight: 1.3,
+            whiteSpace: 'nowrap',
           }}
         >
-          {rightContent}
+          {title}
         </div>
       )}
-
-      <div
-        style={{
-          fontSize: titleFontSize,
-          fontWeight: 'bold',
-          textAlign: 'center',
-          letterSpacing: titleLetterSpacing,
-          fontFamily: titleFontFamily,
-          color: '#000',
-          marginTop: titleMarginTop,
-          marginBottom: titleMarginBottom,
-          lineHeight: 1.3,
-        }}
-      >
-        {title}
-      </div>
 
       {subtitleContent}
 
@@ -177,6 +218,21 @@ export function PrintDocumentHeader({
             marginBottom: 12,
           }}
         />
+      )}
+
+      {/* 患者信息栏 */}
+      {info && (
+        <div
+          style={{
+            width: '100%',
+            padding: '0 2px',
+            boxSizing: 'border-box',
+            marginBottom: 12,
+            overflow: 'hidden',
+          }}
+        >
+          {info}
+        </div>
       )}
     </div>
   );

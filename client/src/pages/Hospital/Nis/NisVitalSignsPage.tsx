@@ -169,14 +169,26 @@ export default function NisVitalSignsPage() {
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-section { margin-bottom: 20px; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #dc2626; }
-  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
-  .print-info-grid .label { color: #64748b; }
-  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
-  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
-  .print-table td { border: 1px solid #e2e8f0; }
+  /* ===== 统一 print-* 类体系 ===== */
+  .print-label-row { display: flex; align-items: baseline; gap: 4px; flex-wrap: nowrap; }
+  .print-label { white-space: nowrap; color: #1a202c; flex-shrink: 0; display: inline-flex; align-items: baseline; text-align: right; }
+  .print-value { flex: 1; min-width: 0; line-height: 1.5; word-break: break-word; }
+  .print-value-underline { border-bottom: 1px solid #94a3b8; padding: 0 4px 2px 4px; min-height: 1.5em; display: inline-block; width: 100%; box-sizing: border-box; }
+  .print-input { border: 1px solid #1a202c; background: transparent; padding: 6px 8px; font-size: 10.5pt; line-height: 1.5; border-radius: 0; box-sizing: border-box; width: 100%; vertical-align: middle; color: #1a202c; outline: none; }
+  .print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; line-height: 1.5; color: #1a202c; }
+  .print-table th, .print-table td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: middle; text-align: left; word-break: break-word; box-sizing: border-box; }
+  .print-table th { font-weight: normal; background: transparent; text-align: right; white-space: nowrap; padding-right: 8px; }
+  .print-table th.label-cell { width: 80px; text-align: right; }
+  /* 列表型数据表格：表头居中加粗 */
+  .print-table.data-table thead th { text-align: center; font-weight: 600; background: #f1f5f9; }
+  .print-table.data-table td { text-align: center; }
+  /* 签名区：打印体在左 + 签名图在右 */
   .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
-  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
+  .print-sign-img { max-height: 28px; max-width: 140px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
+  .print-sign-name-row { display: flex; align-items: center; justify-content: space-between; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 160px; padding: 0 4px; }
+  .print-sign-name { font-size: 14px; color: #1a202c; font-family: "SimSun", "宋体", serif; }
   .print-stats { display: flex; gap: 24px; margin-bottom: 16px; font-size: 13px; color: #475569; }
   .print-stats .num { font-size: 18px; font-weight: bold; color: #1e293b; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -205,7 +217,7 @@ export default function NisVitalSignsPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">生命体征记录</div>
-      <table class="print-table">
+      <table class="print-table data-table">
         <thead>
           <tr>
             <th>患者</th>
@@ -225,16 +237,18 @@ export default function NisVitalSignsPage() {
     <div class="print-sign-area">
       <div class="print-sign-item">
         <div>测量护士</div>
-        <img src="${nurseSig}" alt="签名" class="print-sign-img" />
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${firstNurse || '—'}</div>
+        <div class="print-sign-name-row">
+          <span class="print-sign-name">${firstNurse || '—'}</span>
+          ${nurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : ''}
+        </div>
       </div>
       <div class="print-sign-item">
-        <div>记录日期</div>
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${today}</div>
+        <div>日　　期：</div>
+        <div class="print-sign-line" style="font-size:12px;line-height:32px;">${today}</div>
       </div>
       <div class="print-sign-item">
         <div>录入及时率</div>
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${timeliness}</div>
+        <div class="print-sign-line" style="font-size:12px;line-height:32px;">${timeliness}</div>
       </div>
     </div>
   </div>

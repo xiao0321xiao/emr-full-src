@@ -3,20 +3,27 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import { toast } from 'sonner';
 import {
   Stethoscope,
-  Plus,
   Save,
   CheckCircle,
   Printer,
   Clock,
   Image as ImageIcon,
+  Edit,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
@@ -41,16 +48,15 @@ interface CourseNote {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
-const INITIAL_NOTES: CourseNote[] = [];
-
 export default function EmrFirstCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [notes, setNotes] = useState<CourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [showNew, setShowNew] = useState(false);
+
   const [newContent, setNewContent] = useState('');
   const [newNoteDoctor, setNewNoteDoctor] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
+  const [showEditDialog, setShowEditDialog] = useState(false);
   const [loadingBackend, setLoadingBackend] = useState(false);
   const [patient, setPatient] = useEmrPatient();
 
@@ -61,7 +67,6 @@ export default function EmrFirstCoursePage() {
     if (!patient) {
       setNotes([]);
       setSigningDoctor('');
-      setShowNew(false);
       setNewContent('');
       return;
     }
@@ -124,7 +129,7 @@ export default function EmrFirstCoursePage() {
       }
 
       if (!cancelled) {
-        setShowNew(false);
+        setShowEditDialog(false);
         setNewContent('');
         setNewNoteDoctor('');
       }
@@ -145,7 +150,18 @@ export default function EmrFirstCoursePage() {
     }
   }, [notes, signingDoctor, status, patient]);
 
-  const handleAddNote = () => {
+  const openEditDialog = () => {
+    if (notes.length > 0) {
+      setNewContent(notes[0].content);
+      setNewNoteDoctor(notes[0].doctor || signingDoctor || '');
+    } else {
+      setNewContent('');
+      setNewNoteDoctor(signingDoctor || '');
+    }
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = () => {
     if (!newContent.trim()) {
       toast.error('请输入病程内容');
       return;
@@ -159,18 +175,32 @@ export default function EmrFirstCoursePage() {
       return;
     }
     const sigTime = formatDateTime(new Date().toISOString());
-    const newNote: CourseNote = {
-      id: `FC-${Date.now()}`,
-      date: sigTime,
-      doctor: newNoteDoctor,
-      type: '病程记录',
-      content: newContent,
-      signatureTime: sigTime,
-    };
-    setNotes((prev) => [newNote, ...prev]);
-    setNewContent('');
-    setNewNoteDoctor('');
-    setShowNew(false);
+    if (notes.length > 0) {
+      // 更新第一条病程记录
+      setNotes((prev) => {
+        const updated = [...prev];
+        updated[0] = {
+          ...updated[0],
+          content: newContent,
+          doctor: newNoteDoctor,
+          signatureTime: sigTime,
+        };
+        return updated;
+      });
+    } else {
+      // 新增第一条病程记录
+      const newNote: CourseNote = {
+        id: `FC-${Date.now()}`,
+        date: sigTime,
+        doctor: newNoteDoctor,
+        type: '首次病程记录',
+        content: newContent,
+        signatureTime: sigTime,
+      };
+      setNotes([newNote]);
+    }
+    setSigningDoctor(newNoteDoctor);
+    setShowEditDialog(false);
     toast.success('首次病程记录已保存');
   };
 
@@ -228,18 +258,9 @@ export default function EmrFirstCoursePage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #000; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #000; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
-  .print-title-main {
-    text-align: center;
-    font-family: "SimHei", "微软雅黑", sans-serif;
-    font-size: 22px; font-weight: bold; color: #1e293b;
-    letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3;
-  }
+  ${PRINT_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-title { color: #1e293b; }
   .print-patient-bar {
     display: flex; justify-content: space-between; align-items: center;
     font-size: 12.5px; color: #1e293b;
@@ -263,15 +284,21 @@ export default function EmrFirstCoursePage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-hospital-row">
-      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
-      <div class="print-hospital-text">
-        <div class="print-hospital-cn">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <h1 class="print-title-main">首次病程记录</h1>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: '首次病程记录',
+      showDivider: false,
+      cnFontSize: 22,
+      enFontSize: 11,
+      titleFontSize: 22,
+      cnLetterSpacing: '2px',
+      enLetterSpacing: '0.5px',
+      titleLetterSpacing: '0.15em',
+      hospitalBlockWidth: 380,
+    })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
@@ -368,15 +395,10 @@ export default function EmrFirstCoursePage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          {status === 'draft' && (
-            <Button variant="outline" onClick={() => {
-              setNewNoteDoctor(signingDoctor || '');
-              setShowNew(!showNew);
-            }}>
-              <Plus className="w-4 h-4 mr-1" />
-              编辑病程
-            </Button>
-          )}
+          <Button variant="outline" onClick={openEditDialog}>
+            <Edit className="w-4 h-4 mr-1" />
+            编辑
+          </Button>
           {status !== 'completed' && (
             <Button
               variant="default"
@@ -389,48 +411,6 @@ export default function EmrFirstCoursePage() {
           )}
         </div>
       </div>
-
-      {/* 新增病程 */}
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">编辑首次病程记录</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              value={newContent || notes[0]?.content}
-              onChange={(e) => setNewContent(e.target.value)}
-              className="min-h-[300px] text-sm whitespace-pre-wrap"
-              placeholder="请输入首次病程记录内容..."
-            />
-            <div className="flex items-center justify-between mt-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">签名医生：</span>
-                <div className="w-48">
-                  <SignatureSelect
-                    role="doctor"
-                    value={newNoteDoctor || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
-                    onRevoke={() => setNewNoteDoctor('')}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
-                取消
-              </Button>
-              <Button variant="default" size="sm" onClick={handleAddNote}>
-                <Save className="w-4 h-4 mr-1" />
-                保存
-              </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* A4 文档视图：表头 + 内容 + 签名 */}
       <EmrA4Container className="print:hidden">
@@ -470,6 +450,48 @@ export default function EmrFirstCoursePage() {
           </div>
       </EmrA4Container>
 
+      {/* 编辑弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
+            <DialogTitle className="text-base font-medium">编辑首次病程记录</DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1 whitespace-nowrap">病程内容：</label>
+                <Textarea
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                  className="min-h-[300px] text-sm whitespace-pre-wrap font-[SimSun,宋体,serif]"
+                  placeholder="请输入首次病程记录内容..."
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-slate-600 whitespace-nowrap">签名医生：</span>
+                <div className="w-48">
+                  <SignatureSelect
+                    role="doctor"
+                    value={newNoteDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
+                    onRevoke={() => setNewNoteDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleSaveEdit}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

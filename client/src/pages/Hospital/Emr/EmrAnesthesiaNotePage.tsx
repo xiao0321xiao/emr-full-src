@@ -300,6 +300,15 @@ img { max-width: 100%; }
 </body></html>`;
   };
 
+  const buildViewInnerHtml = (): string => {
+    const full = buildPrintHtml();
+    const styleMatch = full.match(/<style>([\s\S]*?)<\/style>/);
+    const bodyMatch = full.match(/<body>([\s\S]*?)<\/body>/);
+    const css = styleMatch ? styleMatch[1] : '';
+    const body = bodyMatch ? bodyMatch[1] : '';
+    return `<style>${css}</style>${body}`;
+  };
+
   const handlePrint = () => {
     if (!patient) {
       toast.info('请先选择患者');
@@ -438,7 +447,7 @@ img { max-width: 100%; }
         <CardContent>
           {viewMode === 'view' ? (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
-              <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+              <div dangerouslySetInnerHTML={{ __html: buildViewInnerHtml() }} />
             </div>
           ) : (
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">

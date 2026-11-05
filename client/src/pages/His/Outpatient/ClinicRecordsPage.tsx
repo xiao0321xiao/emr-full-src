@@ -331,8 +331,7 @@ export default function ClinicRecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
-  const [viewMode, setViewMode] = useState(false);
-  const [viewingRecord, setViewingRecord] = useState<ClinicRecord | null>(null);
+
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
     try {
@@ -1519,12 +1518,6 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 查看门诊病历 A4 文档
-  const handleViewClinicRecord = (record: ClinicRecord): void => {
-    setViewingRecord(record);
-    setViewMode(true);
-  };
-
   // 导出住院证图片
   const handleExportHospitalCert = async (certId: string): Promise<void> => {
     try {
@@ -2084,15 +2077,6 @@ export default function ClinicRecordsPage() {
                             >
                               <Pencil className="w-4 h-4 mr-1" />
                               编辑
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleViewClinicRecord(record)}
-                              className="h-7 px-2 text-cyan-600 hover:text-cyan-700"
-                            >
-                              <FileText className="w-4 h-4 mr-1" />
-                              查看文档
                             </Button>
                             <Button
                               variant="ghost"
@@ -4357,36 +4341,7 @@ export default function ClinicRecordsPage() {
          </DialogContent>
        </Dialog>
 
-      {/* 查看模式 - 全屏 A4 文档 */}
-      {viewMode && viewingRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
-          <button
-            onClick={() => setViewMode(false)}
-            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
-            aria-label="关闭查看"
-          >
-            <X size={20} />
-          </button>
-          <iframe
-            title="门诊病历预览"
-            srcDoc={buildPrintHtml(
-              viewingRecord,
-              assessmentResultsMap[viewingRecord.id] || [],
-              signatureVisible,
-            )}
-            style={{
-              width: '794px',
-              height: '1123px',
-              maxWidth: '95vw',
-              maxHeight: '95vh',
-              border: 'none',
-              borderRadius: '4px',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-              background: '#fff',
-            }}
-          />
-        </div>
-      )}
+
     </div>
   );
 }
