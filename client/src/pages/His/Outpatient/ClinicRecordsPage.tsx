@@ -2208,18 +2208,21 @@ export default function ClinicRecordsPage() {
                           width: '56px',
                           borderRadius: '50%',
                           objectFit: 'cover',
+                          backgroundColor: 'transparent',
                         }}
                       />
-                      <div className="flex flex-col items-center">
+                      <div style={{ width: 260 }}>
                         <div
                           style={{
                             fontSize: '22pt',
                             fontWeight: 'bold',
+                            fontFamily: 'SimHei, 黑体, sans-serif',
                             color: '#000',
                             lineHeight: 1.2,
+                            letterSpacing: '2px',
+                            textAlign: 'justify',
+                            textAlignLast: 'justify',
                             width: '100%',
-                            maxWidth: '520px',
-                            textAlign: 'center',
                           }}
                         >
                           奶龙国第一人民医院
@@ -2227,14 +2230,15 @@ export default function ClinicRecordsPage() {
                         <div
                           style={{
                             fontSize: '10pt',
-                            color: '#000',
-                            letterSpacing: '0.18em',
-                            fontFamily: 'Georgia, serif',
+                            color: '#333',
+                            letterSpacing: '0.04em',
+                            fontFamily: 'Palatino, Palatino Linotype, Georgia, serif',
+                            fontStyle: 'italic',
                             marginTop: '3px',
                             lineHeight: 1.2,
+                            textAlign: 'justify',
+                            textAlignLast: 'justify',
                             width: '100%',
-                            maxWidth: '520px',
-                            textAlign: 'center',
                           }}
                         >
                           THE FIRST PEOPLE'S HOSPITAL OF NAILONG
@@ -3463,12 +3467,12 @@ export default function ClinicRecordsPage() {
                             backgroundColor: 'transparent',
                           }}
                         />
-                        <div style={{ width: '420px', textAlign: 'justify', textAlignLast: 'justify' }}>
+                        <div style={{ width: '280px', textAlign: 'justify', textAlignLast: 'justify' }}>
                           <div style={{
                             fontSize: '24px',
                             fontWeight: 'bold',
                             fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                            letterSpacing: '3px',
+                            letterSpacing: '2px',
                             color: '#000',
                             lineHeight: 1.2,
                           }}>

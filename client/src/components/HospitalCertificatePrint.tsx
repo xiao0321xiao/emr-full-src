@@ -108,7 +108,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   // 表头：中文院名 + 英文院名等宽
   const CN_FONT_SIZE = 32;
   const CN_TEXT = '奶龙国第一人民医院';
-  const EN_TEXT = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const EN_TEXT = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
   // 中文宽度（近似）：字数 × 字号 × 字距系数
   const CN_LETTER_SPACING = 4;
   const cnBlockWidth = Math.round(CN_TEXT.length * CN_FONT_SIZE + (CN_TEXT.length - 1) * CN_LETTER_SPACING + 16);
@@ -350,6 +350,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   <Image
                     src={data.doctorSignature}
                     alt="医生签名"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     style={{
                       maxHeight: '40px',
                       height: '40px',

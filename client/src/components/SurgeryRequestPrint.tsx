@@ -339,11 +339,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalName="奶龙国第一人民医院中心院区"
-          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
+          hospitalName="奶龙国第一人民医院"
+          hospitalEnName="THE FIRST PEOPLE'S HOSPITAL OF NAILONG"
           title="手术申请单"
           cnFontSize={24}
-          cnLetterSpacing="3px"
+          cnLetterSpacing="2px"
           enFontSize={12}
           enLetterSpacing="0.5px"
           titleFontSize={20}

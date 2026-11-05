@@ -61,14 +61,7 @@ const REG_TYPE_FEES: Record<RegType, number> = {
   '急诊号': 30,
 };
 
-const mockData: RegistrationRecord[] = [
-  { id: '1', regNo: 'MZ20261104001', patientName: '张三', gender: '男', age: 35, department: '内科', doctor: '李医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 08:30' },
-  { id: '2', regNo: 'MZ20261104002', patientName: '李四', gender: '女', age: 28, department: '外科', doctor: '王医生', regType: '专家号', fee: 50, status: '已就诊', regTime: '2026-11-04 08:45' },
-  { id: '3', regNo: 'MZ20261104003', patientName: '王五', gender: '男', age: 45, department: '儿科', doctor: '赵医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 09:00' },
-  { id: '4', regNo: 'MZ20261104004', patientName: '赵六', gender: '女', age: 52, department: '妇产科', doctor: '陈医生', regType: '专家号', fee: 50, status: '已退号', regTime: '2026-11-04 09:15' },
-  { id: '5', regNo: 'MZ20261104005', patientName: '钱七', gender: '男', age: 60, department: '急诊科', doctor: '孙医生', regType: '急诊号', fee: 30, status: '已就诊', regTime: '2026-11-04 09:30' },
-  { id: '6', regNo: 'MZ20261104006', patientName: '周八', gender: '女', age: 22, department: '皮肤科', doctor: '吴医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 09:45' },
-];
+const mockData: RegistrationRecord[] = [];
 
 const departments = ['内科', '外科', '儿科', '妇产科', '急诊科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科'];
 const doctors = ['李医生', '王医生', '赵医生', '陈医生', '孙医生', '吴医生', '郑医生', '乐医生'];

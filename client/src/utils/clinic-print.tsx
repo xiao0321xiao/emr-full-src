@@ -16,7 +16,7 @@ import type {
   ClinicAssessmentResult,
   ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -760,7 +760,6 @@ export function buildPrintHtml(
         ? displayDoctors
           .map((name: string) => {
             const sigUrl = getDoctorSignature(name);
-            const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
             const hasSig = hasDoctorSignature(name);
             const hiddenSet = new Set(record.signatureHidden ?? []);
             let visible: boolean;
@@ -776,7 +775,7 @@ export function buildPrintHtml(
                 <span class="sig-underline">
                   <span class="sig-name">${name}</span>
                   ${showSig
-                    ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none'"/>`
+                    ? buildSignatureImgHtml(sigUrl, name, { className: 'signature-img', alt: `${name} 签名`, heightPx: 28 })
                     : ''
                   }
                 </span>

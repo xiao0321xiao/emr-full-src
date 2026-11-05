@@ -425,6 +425,7 @@ export function OutpatientRecordA4({
                     src={doc.signatureUrl}
                     alt={`${doc.name} 签名`}
                     className="sig-image"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
                 )}
               </div>

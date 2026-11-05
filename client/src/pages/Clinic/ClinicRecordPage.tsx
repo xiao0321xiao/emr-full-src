@@ -26,7 +26,7 @@ import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -1293,7 +1293,7 @@ const ClinicRecordPage = () => {
              ${showSig
                ? `<span class="sig-image-box">
                     <span class="sig-name">${name}</span>
-                    <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                    ${buildSignatureImgHtml(sigAbsUrl, name, { className: 'signature-img', alt: `${name} 签名`, heightPx: 28 })}
                   </span>`
                : `<span class="sig-name">${name}</span>
                   <span class="signature-blank"></span>`
@@ -2587,8 +2587,9 @@ const ClinicRecordPage = () => {
                                       }}
                                     >
                                      <Image
-                                       src={resolveSignatureUrl(name)}
+                                        src={resolveSignatureUrl(name)}
                                        alt={`${name} 签名`}
+                                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                        style={{
                                          display: 'block',
                                          maxWidth: '160px',
@@ -2597,7 +2598,7 @@ const ClinicRecordPage = () => {
                                          height: '38px',
                                          objectFit: 'contain',
                                          backgroundColor: 'transparent',
-                                         transform: 'none',
+                                          transform: 'none',
                                          border: 'none',
                                          pointerEvents: 'none',
                                        }}
@@ -2741,6 +2742,7 @@ const ClinicRecordPage = () => {
                                 <Image
                                  src={resolveSignatureUrl(name)}
                                  alt={`${name} 签名`}
+                                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                  style={{
                                     display: 'block',
                                    maxWidth: '100px',

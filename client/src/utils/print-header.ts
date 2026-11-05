@@ -24,7 +24,7 @@ export interface BuildPrintHeaderOptions {
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive';
 const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
@@ -64,7 +64,7 @@ export const PRINT_HEADER_CSS = `
     font-size: 24px;
     font-weight: bold;
     color: #000;
-    letter-spacing: 3px;
+    letter-spacing: 2px;
     line-height: 1.25;
     text-align: justify;
     text-align-last: justify;
@@ -131,7 +131,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     cnFontSize = 24,
     enFontSize = 13,
     titleFontSize = 22,
-    cnLetterSpacing = '3px',
+    cnLetterSpacing = '2px',
     enLetterSpacing = '1.5px',
     showDivider = true,
     dividerWidth = '2px',

@@ -203,10 +203,11 @@ const MemoizedQRCode = React.memo(function MemoizedQRCode({
 const labelStyle: React.CSSProperties = {
   fontFamily: '"SimSun", "宋体", serif',
   color: '#1a202c',
+  fontWeight: 600,
 };
 
 const textareaClass =
-  'w-full px-2 py-1.5 border border-[#cbd5e0] rounded-[2px] text-sm resize-y focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white overflow-hidden';
+  'w-full px-2 py-1.5 border-0 border-b border-[#cbd5e1] rounded-none text-sm resize-y focus:outline-none focus:border-[#3182ce] bg-transparent overflow-hidden';
 
 const inputClass =
   'w-full px-2 py-1.5 border border-[#cbd5e0] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white';
@@ -7045,6 +7046,7 @@ const ClinicConsultPage = () => {
                        <Image
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
                          alt="签名"
+                         onError={(e) => { e.currentTarget.style.display = 'none'; }}
                          style={{ maxWidth: '100%', maxHeight: '38px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
@@ -7336,8 +7338,9 @@ const ClinicConsultPage = () => {
                              src={sigUrl}
                              alt={`${name} 签名`}
                              className="h-9 w-auto object-contain"
-                             style={{ filter: 'brightness(0) invert(1)' }}
-                           />
+                             onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                             style={{ filter: 'brightness(0) invert(1)', backgroundColor: 'transparent' }}
+                            />
                          </div>
                        ) : (
                          <span
@@ -7516,6 +7519,8 @@ const ClinicConsultPage = () => {
                       src={sigUploadPreview}
                       alt="签名预览"
                       className="max-h-40 max-w-full object-contain"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      style={{ backgroundColor: 'transparent' }}
                     />
                   </div>
                 ) : (

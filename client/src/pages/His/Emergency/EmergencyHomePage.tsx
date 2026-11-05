@@ -40,12 +40,7 @@ const emergencyModules = [
   },
 ];
 
-const recentPatients = [
-  { name: '张三', level: 'I级 - 危急', chiefComplaint: '胸痛伴呼吸困难', time: '10 分钟前', status: '抢救中' },
-  { name: '李四', level: 'II级 - 危重', chiefComplaint: '意识障碍', time: '25 分钟前', status: '检查中' },
-  { name: '王五', level: 'III级 - 急症', chiefComplaint: '腹痛', time: '40 分钟前', status: '候诊' },
-  { name: '赵六', level: 'IV级 - 非急症', chiefComplaint: '发热', time: '1 小时前', status: '已就诊' },
-];
+const recentPatients: Array<{ name: string; level: string; chiefComplaint: string; time: string; status: string }> = [];
 
 const levelColors: Record<string, string> = {
   'I级 - 危急': 'bg-red-100 text-red-700 border-red-200',

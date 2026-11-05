@@ -37,13 +37,7 @@ interface EmrPatient {
   status: '在院' | '出院';
 }
 
-const mockPatients: EmrPatient[] = [
-  { id: '1', name: '张三', gender: '男', age: 45, patientNo: 'ZY20261101001', department: '内科', doctor: '李医生', admissionDate: '2026-11-01', diagnosis: '冠心病', status: '在院' },
-  { id: '2', name: '李四', gender: '女', age: 32, patientNo: 'ZY20261102003', department: '外科', doctor: '王医生', admissionDate: '2026-11-02', diagnosis: '急性阑尾炎', status: '在院' },
-  { id: '3', name: '王五', gender: '男', age: 58, patientNo: 'ZY20261028005', department: '心内科', doctor: '赵医生', admissionDate: '2026-10-28', diagnosis: '高血压心脏病', status: '在院' },
-  { id: '4', name: '赵六', gender: '女', age: 28, patientNo: 'ZY20261025008', department: '妇产科', doctor: '陈医生', admissionDate: '2026-10-25', diagnosis: '妊娠期糖尿病', status: '出院' },
-  { id: '5', name: '钱七', gender: '男', age: 65, patientNo: 'ZY20261030002', department: '呼吸内科', doctor: '孙医生', admissionDate: '2026-10-30', diagnosis: '慢性阻塞性肺疾病', status: '在院' },
-];
+const mockPatients: EmrPatient[] = [];
 
 export default function EmrEntryPage() {
   const navigate = useNavigate();

@@ -156,7 +156,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         <PrintDocumentHeader
           title="术前访视记录单"
           cnFontSize={24}
-          cnLetterSpacing="3px"
+          cnLetterSpacing="2px"
           enFontSize={13}
           enLetterSpacing="0.5px"
           titleFontSize={20}

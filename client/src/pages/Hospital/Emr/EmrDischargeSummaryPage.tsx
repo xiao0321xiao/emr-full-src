@@ -311,23 +311,22 @@ export default function EmrDischargeSummaryPage() {
         <CardContent>
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
             {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-                  <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
+            <div className="hidden print:block pb-3 mb-3 border-b-2 border-slate-800">
+              <div className="flex items-center justify-center gap-3 mb-3">
+                <Image src={nailongEmblem} alt="医院院徽" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', backgroundColor: 'transparent' }} />
+                <div style={{ width: 216 }}>
+                  <div style={{ fontSize: 26, fontWeight: 'bold', color: '#000', fontFamily: 'SimHei, 黑体, sans-serif', letterSpacing: '2px', lineHeight: 1.25, textAlign: 'justify', textAlignLast: 'justify', width: '100%' }}>奶龙国第一人民医院</div>
+                  <div
+                    style={{ fontSize: 12, color: '#333', marginTop: 3, fontFamily: 'Palatino, Palatino Linotype, Georgia, serif', fontStyle: 'italic', letterSpacing: '0.06em', lineHeight: 1.25, textAlign: 'justify', textAlignLast: 'justify', width: '100%' }}
+                  >
                       THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                    </div>
                 </div>
               </div>
-                <div className="text-right text-xs text-slate-600">
+                <div className="text-xs text-slate-700 grid grid-cols-3 gap-2">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
                   <div>科室：{patient?.department || ''} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：-</div>
-                  <div>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
+                  <div className="text-right">{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
               </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">出 院 小 结</h2>

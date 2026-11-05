@@ -17,13 +17,9 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { Switch } from '@client/src/components/ui/switch';
-import { RadioGroup, RadioGroupItem } from '@client/src/components/ui/radio-group';
 import {
   createTemplate,
-  getLeafCategories,
-  type EmrTemplate,
-} from '@client/src/data/emr-templates';
+} from '@client/src/data/unified-templates';
 
 interface TemplateCreateDialogProps {
   open: boolean;
@@ -32,7 +28,7 @@ interface TemplateCreateDialogProps {
   defaultCategoryId?: string;
 }
 
-const PAPER_SIZES: EmrTemplate['paperSize'][] = ['A4', 'A5', 'B5'];
+const PAPER_SIZES: ('A4' | 'A5' | 'B5')[] = ['A4', 'A5', 'B5'];
 const FONT_FAMILIES = ['宋体', '仿宋', '黑体', '楷体'];
 
 export default function TemplateCreateDialog({
@@ -41,34 +37,23 @@ export default function TemplateCreateDialog({
   onCreated,
   defaultCategoryId,
 }: TemplateCreateDialogProps) {
-  const leafCategories = getLeafCategories();
-  const initialCategoryId = defaultCategoryId &&
-    leafCategories.some((c) => c.id === defaultCategoryId)
-    ? defaultCategoryId
-    : leafCategories[0]?.id ?? '';
+  // New templates always go into custom category
+  const initialCategoryId = 'cat_custom';
 
   const [form, setForm] = useState({
-    code: '',
     name: '',
-    categoryId: initialCategoryId,
-    paperSize: 'A4' as EmrTemplate['paperSize'],
+    paperSize: 'A4' as 'A4' | 'A5' | 'B5',
     fontFamily: '宋体',
     fontSize: 14,
-    singleDoublePage: 'single' as 'single' | 'double',
-    showHeaderFooter: true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const resetForm = () => {
     setForm({
-      code: '',
       name: '',
-      categoryId: initialCategoryId,
       paperSize: 'A4',
       fontFamily: '宋体',
       fontSize: 14,
-      singleDoublePage: 'single',
-      showHeaderFooter: true,
     });
     setErrors({});
   };
@@ -82,14 +67,8 @@ export default function TemplateCreateDialog({
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
-    if (!form.code.trim()) {
-      newErrors.code = '请输入模板编码';
-    }
     if (!form.name.trim()) {
       newErrors.name = '请输入模板名称';
-    }
-    if (!form.categoryId) {
-      newErrors.categoryId = '请选择模板分类';
     }
     if (!form.fontSize || form.fontSize <= 0) {
       newErrors.fontSize = '请输入有效的字体大小';
@@ -101,24 +80,15 @@ export default function TemplateCreateDialog({
   const handleConfirm = () => {
     if (!validate()) return;
 
-    const category = leafCategories.find((c) => c.id === form.categoryId);
-    if (!category) {
-      toast.error('分类无效');
-      return;
-    }
-
     const newTemplate = createTemplate({
-      code: form.code.trim(),
       name: form.name.trim(),
-      category: category.name,
-      categoryId: form.categoryId,
+      category: '自定义模板',
+      categoryId: 'cat_custom',
       version: 'V1.0',
       paperSize: form.paperSize,
       fontFamily: form.fontFamily,
       fontSize: form.fontSize,
-      singleDoublePage: form.singleDoublePage,
-      showHeaderFooter: form.showHeaderFooter,
-      content: '',
+      content: '<p><br></p>',
       fields: [],
       createdBy: '当前用户',
       updatedBy: '当前用户',
@@ -137,25 +107,8 @@ export default function TemplateCreateDialog({
         </DialogHeader>
 
         <div className="grid grid-cols-2 gap-4 py-2">
-          {/* 模板编码 */}
-          <div className="space-y-1.5">
-            <Label htmlFor="tpl-code">
-              模板编码 <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="tpl-code"
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-              placeholder="如 EMR-PSY-001"
-              className={errors.code ? 'border-red-400' : ''}
-            />
-            {errors.code && (
-              <p className="text-xs text-red-500">{errors.code}</p>
-            )}
-          </div>
-
           {/* 模板名称 */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 col-span-2">
             <Label htmlFor="tpl-name">
               模板名称 <span className="text-red-500">*</span>
             </Label>
@@ -171,31 +124,6 @@ export default function TemplateCreateDialog({
             )}
           </div>
 
-          {/* 模板分类 */}
-          <div className="space-y-1.5">
-            <Label htmlFor="tpl-category">
-              模板分类 <span className="text-red-500">*</span>
-            </Label>
-            <Select
-              value={form.categoryId}
-              onValueChange={(v) => setForm({ ...form, categoryId: v })}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="请选择分类" />
-              </SelectTrigger>
-              <SelectContent>
-                {leafCategories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.categoryId && (
-              <p className="text-xs text-red-500">{errors.categoryId}</p>
-            )}
-          </div>
-
           {/* 纸张大小 */}
           <div className="space-y-1.5">
             <Label htmlFor="tpl-paper">纸张大小</Label>
@@ -204,7 +132,7 @@ export default function TemplateCreateDialog({
               onValueChange={(v) =>
                 setForm({
                   ...form,
-                  paperSize: v as EmrTemplate['paperSize'],
+                  paperSize: v as 'A4' | 'A5' | 'B5',
                 })
               }
             >
@@ -242,7 +170,7 @@ export default function TemplateCreateDialog({
           </div>
 
           {/* 字体大小 */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 col-span-2">
             <Label htmlFor="tpl-fontsize">字体大小 (px)</Label>
             <Input
               id="tpl-fontsize"
@@ -260,48 +188,10 @@ export default function TemplateCreateDialog({
             )}
           </div>
 
-          {/* 单双页 */}
-          <div className="space-y-1.5">
-            <Label>单双页</Label>
-            <RadioGroup
-              value={form.singleDoublePage}
-              onValueChange={(v) =>
-                setForm({
-                  ...form,
-                  singleDoublePage: v as 'single' | 'double',
-                })
-              }
-              className="flex flex-row gap-6 pt-1"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="single" id="page-single" />
-                <label htmlFor="page-single" className="text-sm cursor-pointer">
-                  单页
-                </label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="double" id="page-double" />
-                <label htmlFor="page-double" className="text-sm cursor-pointer">
-                  双页
-                </label>
-              </div>
-            </RadioGroup>
-          </div>
-
-          {/* 显示页眉页脚 */}
-          <div className="space-y-1.5">
-            <Label>显示页眉页脚</Label>
-            <div className="flex items-center gap-3 pt-1">
-              <Switch
-                checked={form.showHeaderFooter}
-                onCheckedChange={(v) =>
-                  setForm({ ...form, showHeaderFooter: v })
-                }
-              />
-              <span className="text-sm text-slate-600">
-                {form.showHeaderFooter ? '开启' : '关闭'}
-              </span>
-            </div>
+          <div className="col-span-2">
+            <p className="text-xs text-slate-500">
+              新建模板将归入「自定义模板」分类，保存后可在编辑器中继续编辑内容。
+            </p>
           </div>
         </div>
 

@@ -1,12 +1,12 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   getTemplateById,
   updateTemplate,
   createTemplate,
-  getTemplateFields,
-} from '@client/src/data/emr-templates';
+  type UnifiedTemplateField,
+} from '@client/src/data/unified-templates';
 import {
   Bold,
   Italic,
@@ -51,69 +51,22 @@ interface FieldGroup {
   fields: FieldItem[];
 }
 
-const FIELD_GROUPS: FieldGroup[] = [
-  {
-    name: '患者信息',
-    fields: [
-      { key: 'patientName', name: '患者姓名' },
-      { key: 'gender', name: '性别' },
-      { key: 'age', name: '年龄' },
-      { key: 'birthDate', name: '出生日期' },
-      { key: 'idCard', name: '身份证号' },
-      { key: 'phone', name: '联系电话' },
-      { key: 'address', name: '家庭住址' },
-      { key: 'ethnicity', name: '民族' },
-      { key: 'maritalStatus', name: '婚姻状况' },
-      { key: 'occupation', name: '职业' },
-    ],
-  },
-  {
-    name: '住院信息',
-    fields: [
-      { key: 'inpatientNo', name: '住院号' },
-      { key: 'admissionDate', name: '入院日期' },
-      { key: 'dischargeDate', name: '出院日期' },
-      { key: 'department', name: '住院科室' },
-      { key: 'ward', name: '病区' },
-      { key: 'bedNo', name: '床号' },
-      { key: 'attendingDoctor', name: '主治医师' },
-      { key: 'admissionDiagnosis', name: '入院诊断' },
-      { key: 'dischargeDiagnosis', name: '出院诊断' },
-    ],
-  },
-  {
-    name: '诊断信息',
-    fields: [
-      { key: 'mainDiagnosis', name: '主要诊断' },
-      { key: 'secondaryDiagnosis', name: '次要诊断' },
-      { key: 'diagnosisBasis', name: '诊断依据' },
-      { key: 'differentialDiagnosis', name: '鉴别诊断' },
-      { key: 'icdCode', name: 'ICD编码' },
-    ],
-  },
-  {
-    name: '医嘱信息',
-    fields: [
-      { key: 'orderDate', name: '医嘱日期' },
-      { key: 'doctorName', name: '开嘱医生' },
-      { key: 'nurseName', name: '执行护士' },
-      { key: 'medicineName', name: '药品名称' },
-      { key: 'dosage', name: '剂量' },
-      { key: 'usage', name: '用法' },
-      { key: 'frequency', name: '频次' },
-    ],
-  },
-  {
-    name: '其他',
-    fields: [
-      { key: 'recordTime', name: '记录时间' },
-      { key: 'recordDoctor', name: '记录医师' },
-      { key: 'reviewDoctor', name: '审签医师' },
-      { key: 'departmentName', name: '科室名称' },
-      { key: 'hospitalName', name: '医院名称' },
-    ],
-  },
-];
+function buildFieldGroups(
+  fields: UnifiedTemplateField[]
+): FieldGroup[] {
+  const groupMap = new Map<string, FieldItem[]>();
+  for (const f of fields) {
+    const cat = f.category || '默认分组';
+    if (!groupMap.has(cat)) {
+      groupMap.set(cat, []);
+    }
+    groupMap.get(cat)!.push({ key: f.key, name: f.name });
+  }
+  return Array.from(groupMap.entries()).map(([name, items]) => ({
+    name,
+    fields: items,
+  }));
+}
 
 // ---------- Menu Definitions ----------
 interface MenuItem {
@@ -575,8 +528,10 @@ function TableInsertPicker({ onInsert }: { onInsert: (rows: number, cols: number
 // ---------- Main Component ----------
 export default function TemplateEditorPage() {
   const { templateId } = useParams<{ templateId: string }>();
+  const navigate = useNavigate();
   const editorRef = useRef<HTMLDivElement>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [template, setTemplate] = useState<ReturnType<typeof getTemplateById> | null>(null);
   const [fontFamily, setFontFamily] = useState('宋体');
   const [fontSize, setFontSize] = useState('14');
   const [lineHeight, setLineHeight] = useState('1.5');
@@ -585,17 +540,32 @@ export default function TemplateEditorPage() {
   const [marginPreset, setMarginPreset] = useState('普通');
   const [zoom, setZoom] = useState(100);
   const [showTablePicker, setShowTablePicker] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    '患者信息': true,
-    '住院信息': true,
-    '诊断信息': false,
-    '医嘱信息': false,
-    '其他': false,
-  });
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+
+  const fieldGroups = useMemo(() => {
+    if (template?.fields && template.fields.length > 0) {
+      return buildFieldGroups(template.fields);
+    }
+    // Fallback default groups for new/empty templates
+    return [
+      { name: '患者信息', fields: [
+        { key: 'patientName', name: '患者姓名' },
+        { key: 'gender', name: '性别' },
+        { key: 'age', name: '年龄' },
+      ]},
+      { name: '其他', fields: [
+        { key: 'recordTime', name: '记录时间' },
+        { key: 'recordDoctor', name: '记录医师' },
+      ]},
+    ];
+  }, [template]);
   const [showRuler, setShowRuler] = useState(true);
   const [showLineNo, setShowLineNo] = useState(true);
   const [wordCount, setWordCount] = useState(0);
   const [templateName, setTemplateName] = useState('新建模板');
+
+  const isSpecialTemplate = template?.isSpecial;
+  const canEdit = !isSpecialTemplate;
 
   // A4 dimensions in px (96dpi)
   const A4_WIDTH = 794;
@@ -607,15 +577,29 @@ export default function TemplateEditorPage() {
 
   // Load template on mount
   useEffect(() => {
-    if (templateId && editorRef.current) {
+    if (templateId) {
       const tmpl = getTemplateById(templateId);
+      setTemplate(tmpl || null);
       if (tmpl) {
-        editorRef.current.innerHTML = tmpl.content || getInitialContent();
         setTemplateName(tmpl.name || '新建模板');
         setFontFamily(tmpl.fontFamily || '宋体');
         setFontSize(String(tmpl.fontSize || 14));
-      } else {
-        editorRef.current.innerHTML = getInitialContent();
+        // Auto-expand first group
+        const groups = buildFieldGroups(tmpl.fields);
+        if (groups.length > 0) {
+          const initial: Record<string, boolean> = {};
+          groups.forEach((g, i) => {
+            initial[g.name] = i < 2; // expand first two groups
+          });
+          setExpandedGroups(initial);
+        }
+      }
+      if (editorRef.current) {
+        if (tmpl && tmpl.content && tmpl.content !== '__SPECIAL_KEEP_OLD__') {
+          editorRef.current.innerHTML = tmpl.content;
+        } else if (!tmpl) {
+          editorRef.current.innerHTML = getInitialContent();
+        }
       }
     } else if (editorRef.current) {
       editorRef.current.innerHTML = getInitialContent();
@@ -763,42 +747,47 @@ export default function TemplateEditorPage() {
   // Save template
   const handleSave = useCallback(() => {
     if (!editorRef.current) return;
+    if (isSpecialTemplate) {
+      toast.error('特殊保留版式不支持富文本编辑');
+      return;
+    }
     const content = editorRef.current.innerHTML;
     try {
       if (templateId) {
-        updateTemplate(templateId, {
+        const updated = updateTemplate(templateId, {
           name: templateName,
           content,
           updatedAt: Date.now(),
           fontFamily,
           fontSize: Number(fontSize),
         });
+        if (updated) {
+          setTemplate(updated);
+        }
       } else {
         const newTmpl = createTemplate({
-          code: `TPL_${Date.now()}`,
           name: templateName,
-          category: '自定义',
-          categoryId: 'custom',
+          category: '自定义模板',
+          categoryId: 'cat_custom',
           version: 'V1.0',
           paperSize: 'A4',
           fontFamily,
           fontSize: Number(fontSize),
-          singleDoublePage: 'single',
-          showHeaderFooter: true,
           content,
-          fields: getTemplateFields('default'),
+          fields: [],
           createdBy: '当前用户',
           updatedBy: '当前用户',
           audited: false,
         });
         toast.success('模板保存成功');
+        navigate(`/hospital/emr/templates/${newTmpl.id}`);
         return;
       }
       toast.success('模板保存成功');
     } catch {
       toast.error('保存失败，请重试');
     }
-  }, [templateId, templateName, fontFamily, fontSize]);
+  }, [templateId, templateName, fontFamily, fontSize, isSpecialTemplate, navigate]);
 
   // Print preview
   const handlePrintPreview = useCallback(() => {
@@ -1417,27 +1406,93 @@ ${content}
               {showLineNo && <VerticalRuler height={A4_HEIGHT} />}
 
               {/* A4 editor */}
-              <div
-                ref={editorRef}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={updateWordCount}
-                onClick={() => setShowTablePicker(false)}
-                style={{
-                  width: A4_WIDTH,
-                  height: A4_HEIGHT,
-                  backgroundColor: '#fff',
-                  padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
-                  fontFamily: '"SimSun", "宋体", serif',
-                  fontSize: 14,
-                  lineHeight: 1.7,
-                  color: '#1a202c',
-                  outline: 'none',
-                  overflow: 'auto',
-                  wordWrap: 'break-word',
-                  boxSizing: 'border-box',
-                }}
-              />
+              {isSpecialTemplate ? (
+                <div
+                  style={{
+                    width: A4_WIDTH,
+                    height: A4_HEIGHT,
+                    backgroundColor: '#fff',
+                    padding: '40px 32px',
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 14,
+                    lineHeight: 1.7,
+                    color: '#1a202c',
+                    outline: 'none',
+                    overflow: 'auto',
+                    wordWrap: 'break-word',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 16,
+                    textAlign: 'center',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: '50%',
+                      backgroundColor: '#fef3c7',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <FileText size={32} color="#d97706" />
+                  </div>
+                  <h3 style={{ fontSize: 18, fontWeight: 'bold', color: '#1a202c', margin: 0 }}>
+                    此模板为特殊保留版式
+                  </h3>
+                  <p style={{ color: '#6b7280', maxWidth: 400, margin: 0, lineHeight: 1.6 }}>
+                    「{templateName}」为特殊保留版式，不支持富文本编辑。
+                    该模板采用专用表单布局，需使用旧版表单编辑器进行修改。
+                  </p>
+                  <button
+                    onClick={() => {
+                      toast.info('旧版表单编辑器开发中');
+                    }}
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 20px',
+                      backgroundColor: '#2b6cb0',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 6,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    前往旧版表单编辑器
+                  </button>
+                  <p style={{ fontSize: 12, color: '#9ca3af', marginTop: 16 }}>
+                    模板ID：{templateId}
+                  </p>
+                </div>
+              ) : (
+                <div
+                  ref={editorRef}
+                  contentEditable={canEdit}
+                  suppressContentEditableWarning
+                  onInput={updateWordCount}
+                  onClick={() => setShowTablePicker(false)}
+                  style={{
+                    width: A4_WIDTH,
+                    height: A4_HEIGHT,
+                    backgroundColor: '#fff',
+                    padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 14,
+                    lineHeight: 1.7,
+                    color: '#1a202c',
+                    outline: 'none',
+                    overflow: 'auto',
+                    wordWrap: 'break-word',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1470,7 +1525,7 @@ ${content}
             字段库
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
-            {FIELD_GROUPS.map((group) => (
+            {fieldGroups.map((group) => (
               <div key={group.name} style={{ marginBottom: 4 }}>
                 <button
                   onClick={() => toggleGroup(group.name)}
@@ -1530,6 +1585,8 @@ ${content}
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
                           transition: 'all 0.15s',
+                          opacity: canEdit ? 1 : 0.5,
+                          pointerEvents: canEdit ? 'auto' : 'none',
                         }}
                         onMouseEnter={(e) => {
                           e.currentTarget.style.backgroundColor = '#fde68a';

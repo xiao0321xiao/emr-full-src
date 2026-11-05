@@ -3075,7 +3075,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="签名"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    target.style.display = 'none';
+                    const fb = target.nextElementSibling as HTMLElement | null;
+                    if (fb) fb.style.display = 'inline';
+                  }}
+                  style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }}
+                />
+                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '24px', lineHeight: 1 }}>乐可</span>
               </div>
             )}
           </div>
@@ -3099,7 +3110,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="签名"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    target.style.display = 'none';
+                    const fb = target.nextElementSibling as HTMLElement | null;
+                    if (fb) fb.style.display = 'inline';
+                  }}
+                  style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }}
+                />
+                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '24px', lineHeight: 1 }}>乐可</span>
               </div>
             )}
           </div>

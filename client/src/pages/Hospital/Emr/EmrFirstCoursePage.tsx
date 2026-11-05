@@ -463,7 +463,7 @@ export default function EmrFirstCoursePage() {
                 <Textarea
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
-                  className="min-h-[300px] text-sm whitespace-pre-wrap font-[SimSun,宋体,serif]"
+                  className="min-h-[300px] text-sm whitespace-pre-wrap font-[SimSun,宋体,serif] doc-emr-textarea doc-body-text"
                   placeholder="请输入首次病程记录内容..."
                 />
               </div>

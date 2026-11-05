@@ -1223,12 +1223,12 @@ export default function AdmissionPage() {
     font-size: 32px;
     font-weight: bold;
     color: #000;
-    letter-spacing: 4px;
+    letter-spacing: 2px;
     line-height: 1.25;
     text-align: center;
     white-space: nowrap;
-    /* 中文 10 字 × 32px + 9 × 4px 字距 ≈ 356px */
-    width: 356px;
+    /* 中文 10 字 × 32px + 9 × 2px 字距 ≈ 338px */
+    width: 338px;
   }
   .hc-en-name {
     font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
@@ -1241,7 +1241,7 @@ export default function AdmissionPage() {
     /* 两端对齐实现与中文等宽 */
     text-align: justify;
     text-align-last: justify;
-    width: 356px;
+    width: 338px;
     height: 21px;
     white-space: nowrap;
   }
@@ -1416,7 +1416,7 @@ export default function AdmissionPage() {
 </style></head><body>
   <div class="hc-header">
     <div class="hc-cn-name">奶龙国第一人民医院</div>
-    <div class="hc-en-name">NAILONG FIRST PEOPLE'S HOSPITAL</div>
+    <div class="hc-en-name">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
   </div>
 
   <div class="hc-title-row">

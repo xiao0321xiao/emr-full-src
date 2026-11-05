@@ -71,13 +71,7 @@ const chargeItems: ChargeItem[] = [
   { id: '8', code: 'XM008', name: '输液费', category: '治疗费', price: 20, unit: '次', status: '启用' },
 ];
 
-const chargeRecords: ChargeRecord[] = [
-  { id: '1', receiptNo: 'SF20261104001', patientName: '张三', itemName: '普通门诊挂号费', amount: 15, payMethod: '微信', chargeTime: '2026-11-04 08:30:15', cashier: '收费员A', status: '已收费' },
-  { id: '2', receiptNo: 'SF20261104002', patientName: '李四', itemName: '胸部CT + 血常规', amount: 345, payMethod: '支付宝', chargeTime: '2026-11-04 09:15:22', cashier: '收费员A', status: '已收费' },
-  { id: '3', receiptNo: 'SF20261104003', patientName: '王五', itemName: '专家门诊挂号费', amount: 50, payMethod: '现金', chargeTime: '2026-11-04 09:45:10', cashier: '收费员B', status: '已收费' },
-  { id: '4', receiptNo: 'SF20261104004', patientName: '赵六', itemName: '急诊挂号费', amount: 30, payMethod: '医保', chargeTime: '2026-11-04 10:20:33', cashier: '收费员B', status: '已退费' },
-  { id: '5', receiptNo: 'SF20261104005', patientName: '钱七', itemName: '输液费 + 药品', amount: 128.5, payMethod: '微信', chargeTime: '2026-11-04 11:00:45', cashier: '收费员A', status: '已收费' },
-];
+const chargeRecords: ChargeRecord[] = [];
 
 const dailySummary = {
   totalAmount: 8562.5,

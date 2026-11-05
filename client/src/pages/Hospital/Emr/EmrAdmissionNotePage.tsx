@@ -378,7 +378,7 @@ export default function EmrAdmissionNotePage() {
               <Textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed doc-emr-textarea doc-body-text"
               />
             ) : (
               <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">

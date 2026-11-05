@@ -230,7 +230,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         <PrintDocumentHeader
           title="术后复苏记录单"
           cnFontSize={24}
-          cnLetterSpacing="3px"
+          cnLetterSpacing="2px"
           enFontSize={13}
           enLetterSpacing="0.5px"
           titleFontSize={20}

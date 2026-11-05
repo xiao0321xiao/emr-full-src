@@ -527,7 +527,7 @@ function StatCard({ icon, value, label, iconBg, iconColor, active, onClick }: St
 
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <h3 className="text-sm font-semibold text-slate-700 pb-1 border-b border-slate-200 flex items-center gap-2 print:text-[12px] print:pb-0.5">
+    <h3 className="text-sm font-bold text-slate-800 pl-2 border-l-[3px] border-[#2b6cb0] flex items-center gap-2 print:text-[12px] print:py-0.5" style={{ paddingTop: '2px', paddingBottom: '2px' }}>
       <span className="text-blue-600">{icon}</span>
       {title}
     </h3>
@@ -1915,8 +1915,10 @@ export default function ClinicWorkstationPage() {
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
     exportContainer.innerHTML = `
       <div style="text-align: center; margin-bottom: 20px;">
-        <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国第一人民医院</div>
-        <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block;">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+        <div style="display: inline-block; text-align: center;">
+          <div style="font-size: 22px; font-weight: bold; letter-spacing: 2px; font-family: SimHei, 黑体, sans-serif; text-align: justify; text-align-last: justify; width: 230px;">奶龙国第一人民医院</div>
+          <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.04em; text-align: justify; text-align-last: justify; width: 230px; display: block;">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+        </div>
         <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
         <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
       </div>
@@ -2236,16 +2238,16 @@ export default function ClinicWorkstationPage() {
     p { margin: 0; padding: 0; }
     p { orphans: 3; widows: 2; }
     /* 页眉 */
-    .record-header { page-break-after: avoid; margin-bottom: 3mm; }
-    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+    .record-header { page-break-after: avoid; margin-bottom: 3mm; text-align: center; }
+    .header-top { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-bottom: 2mm; }
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 22mm; height: 22mm; border-radius: 50%; object-fit: cover; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; }
-    .hospital-name-en { font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-    .record-title-block { text-align: right; flex-shrink: 0; }
+    .hospital-emblem { width: 18mm; height: 18mm; border-radius: 50%; object-fit: cover; }
+    .hospital-names { display: flex; flex-direction: column; justify-content: center; width: 62mm; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; }
+    .hospital-name-en { font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; font-size: 8pt; color: #333; line-height: 1.2; margin-top: 1.5mm; letter-spacing: 0.06em; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+    .record-title-block { text-align: center; margin-top: 1mm; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; }
+    .record-title-en { font-size: 8pt; color: #666; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; }
     .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
     /* 患者信息表 */
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
@@ -4426,12 +4428,13 @@ export default function ClinicWorkstationPage() {
             {/* ===== 2. 主诉 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="主诉" />
-              <div className="mt-3">
+              <div className="mt-2">
                 <Textarea
                   value={chiefComplaint}
                   onChange={(e) => setChiefComplaint(e.target.value)}
                   placeholder="请输入患者主诉，如：反复头晕3年，加重1周"
                   rows={2}
+                  className="doc-emr-textarea doc-body-text"
                 />
               </div>
             </div>
@@ -4439,17 +4442,18 @@ export default function ClinicWorkstationPage() {
             {/* ===== 3. 现病史 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="现病史" />
-              <div className="mt-3">
+              <div className="mt-2">
                 <Textarea
                   value={presentIllness}
                   onChange={(e) => setPresentIllness(e.target.value)}
                   placeholder="请详细描述现病史，包括起病时间、诱因、主要症状特点、伴随症状、诊治经过、一般情况等"
-                  rows={4}
+                  rows={5}
+                  className="doc-emr-textarea doc-body-text"
                 />
               </div>
             </div>
 
-            {/* ===== 4. 既往史（可折叠） ===== */}
+            {/* ===== 4. 既往史 */}
             <div>
               <button
                 type="button"
@@ -4475,6 +4479,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastDisease(e.target.value)}
                       placeholder="既往所患疾病，如高血压、糖尿病等"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4484,6 +4489,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastSurgery(e.target.value)}
                       placeholder="既往手术及外伤史"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4493,6 +4499,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastTransfusion(e.target.value)}
                       placeholder="既往输血史及输血反应"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4502,6 +4509,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastAllergy(e.target.value)}
                       placeholder="药物及食物过敏史"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                 </div>
@@ -4512,23 +4520,25 @@ export default function ClinicWorkstationPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <SectionTitle icon={<FileText size={14} />} title="个人史" />
-                <div className="mt-3">
+                <div className="mt-2">
                   <Textarea
                     value={personalHistory}
                     onChange={(e) => setPersonalHistory(e.target.value)}
                     placeholder="吸烟、饮酒、职业、婚育史等"
-                    rows={3}
+                    rows={4}
+                    className="doc-emr-textarea"
                   />
                 </div>
               </div>
               <div>
                 <SectionTitle icon={<FileText size={14} />} title="家族史" />
-                <div className="mt-3">
+                <div className="mt-2">
                   <Textarea
                     value={familyHistory}
                     onChange={(e) => setFamilyHistory(e.target.value)}
                     placeholder="家族遗传病史、家族成员健康状况"
-                    rows={3}
+                    rows={4}
+                    className="doc-emr-textarea"
                   />
                 </div>
               </div>
@@ -4537,7 +4547,7 @@ export default function ClinicWorkstationPage() {
             {/* ===== 6. 体格检查 ===== */}
             <div>
               <SectionTitle icon={<Stethoscope size={14} />} title="体格检查" />
-              <div className="mt-3 space-y-3">
+              <div className="mt-2 space-y-3">
                 <div className="space-y-1">
                   <Label className="text-xs text-slate-600">一般情况（生命体征、神志、精神等）</Label>
                   <Textarea
@@ -4545,6 +4555,7 @@ export default function ClinicWorkstationPage() {
                     onChange={(e) => setPeGeneral(e.target.value)}
                     placeholder="体温：℃ 脉搏：次/分 呼吸：次/分 血压：mmHg 神志清楚，精神可"
                     rows={2}
+                    className="doc-emr-textarea"
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -4555,6 +4566,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeHead(e.target.value)}
                       placeholder="头部检查"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4564,6 +4576,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeNeck(e.target.value)}
                       placeholder="颈部检查"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4573,6 +4586,7 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeChest(e.target.value)}
                       placeholder="胸廓、肺、心脏"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4582,25 +4596,28 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeAbdomen(e.target.value)}
                       placeholder="腹部检查"
                       rows={2}
+                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-600">四肢脊柱</Label>
-                    <Textarea
-                      value={peExtremities}
-                      onChange={(e) => setPeExtremities(e.target.value)}
-                      placeholder="四肢、脊柱检查"
-                      rows={2}
-                    />
+                      <Textarea
+                        value={peExtremities}
+                        onChange={(e) => setPeExtremities(e.target.value)}
+                        placeholder="四肢、脊柱检查"
+                        rows={2}
+                        className="doc-emr-textarea"
+                      />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-600">神经系统</Label>
-                    <Textarea
-                      value={peNervous}
-                      onChange={(e) => setPeNervous(e.target.value)}
-                      placeholder="神经系统检查"
-                      rows={2}
-                    />
+                      <Textarea
+                        value={peNervous}
+                        onChange={(e) => setPeNervous(e.target.value)}
+                        placeholder="神经系统检查"
+                        rows={2}
+                        className="doc-emr-textarea"
+                      />
                   </div>
                 </div>
               </div>
@@ -4647,22 +4664,22 @@ export default function ClinicWorkstationPage() {
                               return (
                                 <div
                                   key={check.name + check.category}
-                                  className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
+                                  className="flex items-center gap-2 py-1.5"
                                 >
-                                  <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 truncate" title={check.name}>
                                     {check.name}
                                   </div>
                                   <Input
                                     value={check.result}
                                     onChange={(e) => updateAuxResult(index, e.target.value)}
                                     placeholder="请输入检查结果"
-                                    className="flex-1 h-8 text-sm"
+                                    className="doc-emr-input flex-1"
                                   />
                                   <Input
                                     value={check.unit}
                                     onChange={(e) => updateAuxUnit(index, e.target.value)}
                                     placeholder="单位"
-                                    className="w-24 h-8 text-sm"
+                                    className="doc-emr-input w-20 flex-shrink-0"
                                   />
                                   <Button
                                     type="button"
@@ -4703,22 +4720,22 @@ export default function ClinicWorkstationPage() {
                             return (
                               <div
                                 key={check.name + check.category}
-                                className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
+                                className="flex items-center gap-2 py-1.5 border-b border-amber-100"
                               >
-                                <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                <div className="text-sm text-slate-700 w-44 flex-shrink-0 truncate" title={check.name}>
                                   {check.name}
                                 </div>
                                 <Input
                                   value={check.result}
                                   onChange={(e) => updateAuxResult(index, e.target.value)}
                                   placeholder="请输入检查结果"
-                                  className="flex-1 h-8 text-sm"
+                                  className="doc-emr-input flex-1"
                                 />
                                 <Input
                                   value={check.unit}
                                   onChange={(e) => updateAuxUnit(index, e.target.value)}
                                   placeholder="单位"
-                                  className="w-24 h-8 text-sm"
+                                  className="doc-emr-input w-20 flex-shrink-0"
                                 />
                                 <Button
                                   type="button"
@@ -4788,13 +4805,14 @@ export default function ClinicWorkstationPage() {
             {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="门诊诊断" />
-              <div className="mt-3">
+              <div className="mt-2">
                 <IcdSearchInput
                   label="搜索诊断（ICD-10/ICD-11）"
                   value={consultDiagnosis}
                   onChange={handleDiagnosisChange}
                   placeholder="输入疾病名称或ICD编码搜索，选中后自动追加，多条诊断会自动编号"
                   rows={4}
+                  className="doc-emr-icd"
                 />
                 <p className="text-xs text-slate-400 mt-1">
                   提示：多条诊断每行一条，保存时会自动按 1. 2. 3. 编号
@@ -4805,13 +4823,14 @@ export default function ClinicWorkstationPage() {
             {/* ===== 9. 诊疗意见 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="诊疗意见 / 处理意见" />
-              <div className="mt-3 flex gap-4">
+              <div className="mt-2 flex gap-4">
                 <div className="flex-1 min-w-0">
                   <Textarea
                     value={treatmentOpinion}
                     onChange={(e) => setTreatmentOpinion(e.target.value)}
                     placeholder="总体诊疗意见及处理建议"
-                    rows={5}
+                    rows={6}
+                    className="doc-emr-textarea doc-body-text"
                   />
                 </div>
                 {/* 心理测评二维码：放在诊疗意见正文右侧，跟屏幕位置一致 */}

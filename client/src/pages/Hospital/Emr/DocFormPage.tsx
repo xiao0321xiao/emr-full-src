@@ -1821,7 +1821,7 @@ function renderFormSections(
     ? 'text-red-700 bg-red-50/60 pl-3 border-l-4 border-red-500'
     : isPsychotropic
     ? 'text-pink-700 bg-pink-50/60 pl-3 border-l-4 border-pink-500'
-    : 'text-slate-800';
+    : 'text-slate-800 pl-2 border-l-[3px] border-[#2b6cb0]';
   const cardBgClass = isNarcotic
     ? 'bg-red-50/30 px-3 py-2 rounded-sm'
     : isPsychotropic
@@ -2094,7 +2094,7 @@ function renderFormSections(
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
             rows={field.type === 'textarea' ? 4 : 1}
             enableNumbering
-            className="text-sm"
+            className="text-sm doc-emr-icd"
           />
         </div>
       );
@@ -2135,6 +2135,7 @@ function renderFormSections(
               updateField(field.key, drug ? `${drug.genericName}（${drug.brandName}）${drug.spec}` : '')
             }
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
+            triggerClassName="border-0 border-b border-slate-300 rounded-none bg-transparent h-7 px-1 text-left justify-start font-normal shadow-none hover:bg-transparent hover:border-slate-400"
           />
         </div>
       );
@@ -2147,14 +2148,15 @@ function renderFormSections(
           onValueChange={(v) => updateField(field.key, v)}
         >
           <SelectTrigger
-            className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus:ring-0 doc-field-select"
+            className="flex-1 w-full text-sm border-0 border-b border-slate-300 rounded-none bg-transparent focus:ring-0 doc-field-select"
             style={{
               fontFamily: '"SimSun", "宋体", serif',
               height: '26px',
               padding: '2px 4px',
               lineHeight: '22px',
-              borderBottomColor: '#64748b',
+              borderBottomColor: '#cbd5e1',
               boxSizing: 'border-box',
+              minWidth: '3em',
             }}
           >
             <SelectValue placeholder="请选择" />
@@ -2180,8 +2182,8 @@ function renderFormSections(
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
+                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
+                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '3em' }}
               >
                 <span className="inline-flex items-center gap-1 w-full">
                   <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
@@ -2211,44 +2213,47 @@ function renderFormSections(
               const existingDate = datePart || formatDate(new Date());
               updateField(field.key, `${existingDate} ${e.target.value}`);
             }}
-            className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+            className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 flex-shrink-0"
             style={{ fontFamily: '"SimSun", "宋体", serif' }}
           />
         </div>
       );
     }
     if (field.type === 'textarea') {
+      const isBodyText = /主诉|现病史|既往史|个人史|家族史|婚育史|月经史|生育史|过敏史|用药史|体格检查|专科情况|专科检查|辅助检查|病例特点|拟诊讨论|病程记录|查房记录|护理记录|病情告知|病历摘要|治疗经过|诊疗经过|出院情况|出院医嘱|手术经过|会诊意见|健康教育|护理评估|护理计划|讨论意见|交班小结|阶段小结|康复计划|用药指导|饮食指导|一般检查|系统检查|鉴别诊断|诊疗计划|治疗计划|处理意见|评估|医嘱|报告|死亡|会诊|转科|交接班|随访|营养|疼痛|患者目前病情|目前病情|目前诊断|主要症状|体征|辅助检查结果|拒绝原因|患者声明|患者意见|转科原因|营养评估|疼痛评估|质控|培训记录|会议记录|工作总结|申请|处方|同意书|门诊诊断|诊断|初步诊断|影像检查报告|化验检查结果|其他检查资料|在线评估所见|疗效评估|患者提供资料|目前用药|病程\/症状持续时间|既往诊断/.test(field.label);
       return (
         <Textarea
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border-0 border-b border-slate-400 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          className="w-full text-sm border-0 border-b border-slate-300 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.7',
-            minHeight: '80px',
-            padding: '6px 0',
-            borderBottomColor: '#64748b',
+            lineHeight: '1.8',
+            minHeight: '60px',
+            padding: '4px 0 6px 0',
+            borderBottomColor: '#cbd5e1',
             boxSizing: 'border-box',
+            textIndent: isBodyText ? '2em' : 0,
           }}
         />
       );
     }
     return (
       <Input
-        type="text"
+        type={field.type === 'number' ? 'number' : 'text'}
         value={formData[field.key] || ''}
         onChange={(e) => updateField(field.key, e.target.value)}
         placeholder={field.placeholder || '请输入'}
-        className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
+        className="flex-1 w-full text-sm border-0 border-b border-slate-300 rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
         style={{
           fontFamily: '"SimSun", "宋体", serif',
           height: '26px',
           padding: '2px 4px',
           lineHeight: '22px',
-          borderBottomColor: '#64748b',
+          borderBottomColor: '#cbd5e1',
           boxSizing: 'border-box',
+          minWidth: '3em',
         }}
       />
     );
@@ -2285,7 +2290,7 @@ function renderFormSections(
         {!isFirstSectionWithSameName && (
           <div
             className={`font-bold doc-section-title ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '8px' }}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px' }}
           >
             {secNumberPrefix}{section.name}
           </div>
@@ -2497,7 +2502,7 @@ function renderSurgerySafetyForm(
                             updateField(field.key, `${formatDate(new Date())} ${e.target.value}`);
                           }
                         }}
-                        className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+                        className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 flex-shrink-0"
                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                       />
                     </div>

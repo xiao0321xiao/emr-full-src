@@ -1,3 +1,4 @@
+import { useState, useCallback } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -5,7 +6,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export function formatDateTime(dateStr: string | undefined | null): string {
   if (!dateStr) return '—';
@@ -76,7 +77,7 @@ export function EmrDocumentHeader({
         title={title}
         cnFontSize={24}
         enFontSize={13}
-        cnLetterSpacing="3px"
+        cnLetterSpacing="2px"
         enLetterSpacing="0.5px"
         titleFontSize={24}
         titleLetterSpacing="0.15em"
@@ -201,6 +202,8 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
+  const [imgError, setImgError] = useState(false);
+  const handleImgError = useCallback(() => setImgError(true), []);
   const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
   const dash = '—';
 
@@ -256,7 +259,7 @@ export function EmrSignatureBlock({
                 >
                   {signingDoctor}
                 </span>
-                {signatureImgSrc && (
+                {signatureImgSrc && !imgError && (
                   <div
                     style={{
                       display: 'flex',
@@ -268,6 +271,7 @@ export function EmrSignatureBlock({
                     <Image
                       src={signatureImgSrc}
                       alt="电子签名"
+                      onError={handleImgError}
                       style={{
                         height: '36px',
                         width: 'auto',
@@ -279,6 +283,20 @@ export function EmrSignatureBlock({
                       }}
                     />
                   </div>
+                )}
+                {imgError && signingDoctor && (
+                  <span
+                    style={{
+                      fontFamily: 'cursive',
+                      fontStyle: 'italic',
+                      color: '#666',
+                      fontSize: '18px',
+                      lineHeight: 1,
+                      paddingBottom: '2px',
+                    }}
+                  >
+                    {signingDoctor}
+                  </span>
                 )}
               </>
             ) : editable ? (
