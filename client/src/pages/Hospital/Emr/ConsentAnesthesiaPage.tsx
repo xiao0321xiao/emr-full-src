@@ -317,7 +317,7 @@ export default function ConsentAnesthesiaPage() {
       : '';
     const familySub = d.familyRelation !== '本人'
       ? `
-        <div class="xy-signature-sub">与患者关系：${d.familyRelation || '______'}　　签字日期：${familyDateText}</div>
+        <div class="xy-signature-sub print-signature-sub">与患者关系：${d.familyRelation || '______'}　　日　　期：${familyDateText}</div>
         `
       : '';
 
@@ -356,8 +356,8 @@ export default function ConsentAnesthesiaPage() {
           : '我已详细阅读并理解以上内容，不同意麻醉。'}
       </div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('患者签名')}
           ${familyCol}
           ${xiangyaSignatureLineHtml(
@@ -367,7 +367,7 @@ export default function ConsentAnesthesiaPage() {
         </div>
         ${familySub}
         <div style="margin-top:16px;text-align:right;font-size:14px;font-family:'SimSun','宋体',serif;">
-          日期：${doctorDateText}
+          日　　期：${doctorDateText}
         </div>
       </div>
     `;
@@ -476,7 +476,7 @@ export default function ConsentAnesthesiaPage() {
         title="麻醉知情同意书"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>

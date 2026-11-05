@@ -158,18 +158,58 @@ export default function ConsentNarcoticsPage() {
         .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
         .print-hospital-en { font-size: 11px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
-        .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
-        .info-item { display: flex; align-items: baseline; flex: 1; }
-        .info-label { white-space: nowrap; }
-        .info-value { flex: 1; border-bottom: 1px solid #000; margin: 0 6px; min-width: 100px; height: 22px; display: inline-block; line-height: 22px; text-indent: 4px; }
+        /* 统一标签行：print-label-row + print-label + print-value */
+        .print-label-row {
+          display: flex;
+          align-items: baseline;
+          gap: 4px;
+          flex-wrap: nowrap;
+          margin: 8px 0;
+        }
+        .print-label {
+          white-space: nowrap;
+          color: #1a202c;
+          flex-shrink: 0;
+          text-align: right;
+          padding-right: 4px;
+        }
+        .print-value {
+          flex: 1;
+          min-width: 0;
+          border-bottom: 1px solid #94a3b8;
+          line-height: 1.5;
+          word-break: break-word;
+          min-height: 22px;
+          display: inline-block;
+          padding: 0 4px 2px 4px;
+        }
+        /* 统一输入框样式 */
+        .print-input {
+          border: 1px solid #1a202c;
+          background: transparent;
+          padding: 6px 8px;
+          font-size: 10.5pt;
+          line-height: 1.5;
+          border-radius: 0;
+          box-sizing: border-box;
+          width: 100%;
+          vertical-align: middle;
+          color: #1a202c;
+          outline: none;
+          font-family: "SimSun", "宋体", serif;
+        }
         .clauses { margin: 16px 0; }
         .clause-item { margin-bottom: 8px; text-indent: 0; line-height: 2; }
-        .signature-block { margin-top: 30px; }
-        .signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
-        .signature-col { flex: 1; display: flex; align-items: baseline; }
-        .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-        .signature-line { flex: 1; display: inline-block; min-height: 36px; position: relative; margin-left: 10px; overflow: hidden; }
-        .signature-img { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+        /* 签名区：打印体名字在左 + 电子签名图在右 */
+        .print-signature-block { margin-top: 30px; page-break-inside: avoid; }
+        .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
+        .print-signature-col { flex: 1; display: flex; align-items: baseline; }
+        .print-signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; text-align: right; padding-right: 4px; }
+        .print-signature-line { flex: 1; display: inline-block; min-height: 40px; position: relative; margin-left: 10px; vertical-align: baseline; border-bottom: 1px solid #94a3b8; }
+        .print-signature-name { position: absolute; bottom: 2px; left: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+        .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
+        .print-signature-date { position: absolute; bottom: 2px; left: 6px; font-size: 13px; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
+        .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; color: #333; padding-left: 80px; }
       </style></head><body>
        <div class="print-header">
          <div class="print-emblem-row">
@@ -182,22 +222,22 @@ export default function ConsentNarcoticsPage() {
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
-       <div class="info-row">
-         <div class="info-item">
-           <span class="info-label">患者姓名：</span>
-           <span class="info-value">${d.patientName || ''}</span>
+       <div class="print-label-row">
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">患者姓名：</span>
+           <span class="print-value">${d.patientName || ''}</span>
          </div>
-         <div class="info-item">
-           <span class="info-label">身份证号：</span>
-           <span class="info-value">${d.idCardNo || ''}</span>
-         </div>
-       </div>
-       <div class="info-row">
-         <div class="info-item">
-           <span class="info-label">专用病历编号：</span>
-           <span class="info-value">${d.patientNo || ''}</span>
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">身份证号：</span>
+           <span class="print-value">${d.idCardNo || ''}</span>
          </div>
        </div>
+       <div class="print-label-row">
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">专用病历编号：</span>
+           <span class="print-value">${d.patientNo || ''}</span>
+         </div>
+        </div>
 
        <div class="clauses">
          ${CLAUSES.map(
@@ -206,56 +246,55 @@ export default function ConsentNarcoticsPage() {
          ).join('')}
        </div>
 
-       <div class="signature-block">
-         <div class="signature-row">
-           <div class="signature-col">
-             <span class="signature-label">患者签名：</span>
-             <span class="signature-line"></span>
+       <div class="print-signature-block">
+         <div class="print-signature-row">
+           <div class="print-signature-col">
+             <span class="print-signature-label">患者签名：</span>
+             <span class="print-signature-line">
+               ${d.patientSignature ? `<span class="print-signature-name">${d.patientSignature}</span>` : ''}
+             </span>
            </div>
-           <div class="signature-col">
-             <span class="signature-label">日期：</span>
-             <span class="signature-line">
-               <span style="position:absolute;bottom:2px;left:4px;">
-                 ${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日
-               </span>
+           <div class="print-signature-col">
+             <span class="print-signature-label">日　　期：</span>
+             <span class="print-signature-line">
+               <span class="print-signature-date">${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日</span>
              </span>
            </div>
          </div>
-         <div class="signature-row">
-           <div class="signature-col">
-             <span class="signature-label">监护人/代办人（如适用）：</span>
-             <span class="signature-line">${d.guardianName || ''}</span>
-           </div>
-         </div>
-         <div class="signature-row">
-           <div class="signature-col">
-             <span class="signature-label">与患者关系：</span>
-             <span class="signature-line">${d.guardianRelation || ''}</span>
-           </div>
-           <div class="signature-col">
-             <span class="signature-label">日期：</span>
-             <span class="signature-line">
-               <span style="position:absolute;bottom:2px;left:4px;">
-                 ${guardianDateText}
-               </span>
+         <div class="print-signature-row">
+           <div class="print-signature-col">
+             <span class="print-signature-label">监护人/代办人（如适用）：</span>
+             <span class="print-signature-line">
+               ${d.guardianName ? `<span class="print-signature-name">${d.guardianName}</span>` : ''}
              </span>
            </div>
          </div>
-         <div class="signature-row">
-           <div class="signature-col">
-             <span class="signature-label">经治医师签名：</span>
-             <span class="signature-line">
-               ${d.doctorSigned
-                  ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />`
-                  : ''}
+         <div class="print-signature-row">
+           <div class="print-signature-col">
+             <span class="print-signature-label">与患者关系：</span>
+             <span class="print-signature-line">
+               <span class="print-signature-name">${d.guardianRelation || ''}</span>
              </span>
            </div>
-           <div class="signature-col">
-             <span class="signature-label">日期：</span>
-             <span class="signature-line">
-               <span style="position:absolute;bottom:2px;left:4px;">
-                 ${doctorDateText}
-               </span>
+           <div class="print-signature-col">
+             <span class="print-signature-label">日　　期：</span>
+             <span class="print-signature-line">
+               <span class="print-signature-date">${guardianDateText}</span>
+             </span>
+           </div>
+         </div>
+         <div class="print-signature-row">
+           <div class="print-signature-col">
+             <span class="print-signature-label">经治医师签名：</span>
+             <span class="print-signature-line">
+               ${d.doctorName ? `<span class="print-signature-name">${d.doctorName}</span>` : ''}
+               ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="print-signature-img" alt="医师签名" />` : ''}
+             </span>
+           </div>
+           <div class="print-signature-col">
+             <span class="print-signature-label">日　　期：</span>
+             <span class="print-signature-line">
+               <span class="print-signature-date">${doctorDateText}</span>
              </span>
            </div>
          </div>
@@ -467,7 +506,7 @@ export default function ConsentNarcoticsPage() {
         title="麻精药品院外使用知情同意书"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>

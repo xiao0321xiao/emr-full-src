@@ -373,29 +373,29 @@ export default function ConsentSpecialPage() {
       <div class="xy-section-title">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('患者签名')}
           ${showFamily ? xiangyaSignatureLineHtml('家属签名') : ''}
           ${xiangyaSignatureLineHtml('经治医师签名', doctorSigUrl || undefined)}
         </div>
         ${showFamily ? `
-        <div class="xy-signature-row">
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">&nbsp;</span>
-            <span class="xy-signature-line"></span>
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">&nbsp;</span>
+            <span class="xy-signature-line print-signature-line"></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">与患者关系：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${d.familyRelation || ''}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">与患者关系：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">签字日期：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${familyDateText}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">日　　期：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
           </div>
         </div>
         ` : ''}
-        <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;">日期：${doctorDateText}</div>
+        <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;">日　　期：${doctorDateText}</div>
       </div>
     `;
 
@@ -508,7 +508,7 @@ export default function ConsentSpecialPage() {
         title={`${typeText}知情同意书`}
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>

@@ -603,21 +603,29 @@ export default function NursingDocPage() {
   .print-meta { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 16px; }
   .print-section { margin-bottom: 20px; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #059669; }
-  .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 16px; font-size: 14px; line-height: 2; }
-  .print-info-grid .label { color: #64748b; }
-  .print-info-grid .value { border-bottom: 1px solid #94a3b8; padding: 0 4px; display: inline-block; min-width: 60px; }
-  .print-content { font-size: 14px; line-height: 2; color: #1a202c; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 200px; white-space: normal; }
+  /* ===== 统一 print-* 类体系 ===== */
+  .print-label-row { display: flex; align-items: baseline; gap: 4px; flex-wrap: nowrap; }
+  .print-label { white-space: nowrap; color: #1a202c; flex-shrink: 0; display: inline-flex; align-items: baseline; text-align: right; }
+  .print-label-row .print-label { flex-shrink: 0; text-align: right; }
+  .print-value { flex: 1; min-width: 0; line-height: 1.5; word-break: break-word; }
+  .print-value-underline { border-bottom: 1px solid #94a3b8; padding: 0 4px 2px 4px; min-height: 1.5em; display: inline-block; width: 100%; box-sizing: border-box; }
+  .print-input { border: 1px solid #1a202c; background: transparent; padding: 6px 8px; font-size: 10.5pt; line-height: 1.5; border-radius: 0; box-sizing: border-box; width: 100%; vertical-align: middle; color: #1a202c; outline: none; }
+  .print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; line-height: 1.5; color: #1a202c; }
+  .print-table th, .print-table td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: middle; text-align: left; word-break: break-word; box-sizing: border-box; }
+  .print-table th { font-weight: normal; background: transparent; text-align: right; white-space: nowrap; padding-right: 8px; }
+  .print-table th.label-cell { width: 80px; text-align: right; }
+  /* 签名区：打印体在左 + 签名图在右 */
   .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 60px; padding-top: 16px; border-top: 1px solid #e2e8f0; gap: 40px; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 140px; }
   .print-sign-line { width: 140px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
   .print-sign-img { max-height: 36px; max-width: 160px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
-  .print-sign-name { font-size: 14px; color: #1a202c; margin-right: 8px; display: inline-block; font-family: "SimSun", "宋体", serif; }
-  .print-sign-name-row { display: flex; align-items: center; justify-content: center; gap: 8px; height: 36px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 200px; padding: 0 4px; }
+  .print-sign-name-row { display: flex; align-items: center; justify-content: space-between; height: 36px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 200px; padding: 0 4px; }
+  .print-sign-name { font-size: 14px; color: #1a202c; font-family: "SimSun", "宋体", serif; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
-  .print-section, .print-content, .print-sign-area { page-break-inside: avoid; }
+  .print-section, .print-sign-area { page-break-inside: avoid; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -642,16 +650,28 @@ export default function NursingDocPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">患者信息</div>
-      <div class="print-info-grid">
-        <div><span class="label">姓名：</span><span class="value">${patient}</span></div>
-        <div><span class="label">性别：</span><span class="value">—</span></div>
-        <div><span class="label">年龄：</span><span class="value">—</span></div>
-        <div><span class="label">床号：</span><span class="value">${bed}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px 24px;">
+        <div class="print-label-row">
+          <span class="print-label">姓　名：</span>
+          <span class="print-value print-value-underline">${patient}</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">性　别：</span>
+          <span class="print-value print-value-underline">—</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">年　龄：</span>
+          <span class="print-value print-value-underline">—</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">床　号：</span>
+          <span class="print-value print-value-underline">${bed}</span>
+        </div>
       </div>
     </div>
     <div class="print-section">
       <div class="print-section-title">护理记录内容</div>
-      <div class="print-content">${content}</div>
+      <div class="print-input" style="min-height:200px;white-space:normal;line-height:2;">${content}</div>
     </div>
     <div class="print-sign-area">
       <div class="print-sign-item">
@@ -662,7 +682,7 @@ export default function NursingDocPage() {
         </div>
       </div>
       <div class="print-sign-item">
-        <div>日　　　　期</div>
+        <div>日　　期：</div>
         <div class="print-sign-line" style="font-size:12px;line-height:32px;">${time}</div>
       </div>
     </div>

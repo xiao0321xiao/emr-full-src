@@ -313,12 +313,15 @@ export default function ConsentInvoluntaryPage() {
 
     const extraStyles = `
       .xy-legal-notice {
-        border: 1px solid #999;
-        padding: 12px 14px;
-        background: #f5f5f5;
+        border: 1px solid #1a202c;
+        padding: 6px 8px;
+        background: transparent;
         margin: 12px 0;
         font-family: 'SimSun', '宋体', serif;
         line-height: 1.8;
+        font-size: 10.5pt;
+        box-sizing: border-box;
+        white-space: pre-wrap;
       }
       .xy-legal-notice p { margin: 4px 0; }
       .xy-seal-wrap {
@@ -377,25 +380,25 @@ export default function ConsentInvoluntaryPage() {
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('监护人/家属签名')}
           ${xiangyaSignatureLineHtml('医师签名', doctorSigUrl || undefined)}
         </div>
-        <div class="xy-signature-row">
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">与患者关系：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${d.guardianRelation || ''}</span></span>
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">与患者关系：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.guardianRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">签字日期：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${guardianDateText}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">日　　期：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${guardianDateText}</span></span>
           </div>
         </div>
         <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
           <div class="xy-seal-wrap">
             <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
-            <div class="xy-seal-text">日期：${noticeDateText}</div>
+            <div class="xy-seal-text">日　　期：${noticeDateText}</div>
           </div>
         </div>
       </div>
@@ -483,7 +486,7 @@ export default function ConsentInvoluntaryPage() {
         title="非自愿住院通知书"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>

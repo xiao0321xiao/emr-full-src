@@ -516,14 +516,14 @@ export default function ConsentSurgeryPage() {
       : '';
 
     const patientSigHtml = d.patientSigUrl
-      ? `<img src="${d.patientSigUrl}" class="xy-signature-img" alt="患者签名" />`
+      ? `<img src="${d.patientSigUrl}" class="xy-signature-img print-signature-img" alt="患者签名" />`
       : d.patientSignature
-      ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:22px;color:#000;white-space:nowrap;">${d.patientSignature}</span>`
+      ? `<span class="xy-signature-name print-signature-name">${d.patientSignature}</span>`
       : '';
     const familySigHtml = d.familySigUrl
-      ? `<img src="${d.familySigUrl}" class="xy-signature-img" alt="家属签名" />`
+      ? `<img src="${d.familySigUrl}" class="xy-signature-img print-signature-img" alt="家属签名" />`
       : d.familySignature
-      ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:22px;color:#000;white-space:nowrap;">${d.familySignature}</span>`
+      ? `<span class="xy-signature-name print-signature-name">${d.familySignature}</span>`
       : '';
 
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
@@ -602,48 +602,48 @@ export default function ConsentSurgeryPage() {
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}
       </div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">患者签名：</span>
-            <span class="xy-signature-line">${patientSigHtml}</span>
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">患者签名：</span>
+            <span class="xy-signature-line print-signature-line">${patientSigHtml}</span>
           </div>
           ${showFamily ? `
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">家属签名：</span>
-            <span class="xy-signature-line">${familySigHtml}</span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">家属签名：</span>
+            <span class="xy-signature-line print-signature-line">${familySigHtml}</span>
           </div>
           ` : ''}
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">${showFamily ? '' : ' '}</span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">${showFamily ? '' : ' '}</span>
             <span style="flex:1;border-bottom:1px solid transparent;min-height:40px;display:inline-block;margin-left:6px;"></span>
           </div>
         </div>
         ${showFamily ? `
-        <div class="xy-signature-row">
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">&nbsp;</span>
-            <span class="xy-signature-line"></span>
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">&nbsp;</span>
+            <span class="xy-signature-line print-signature-line"></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">与患者关系：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${d.familyRelation || ''}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">与患者关系：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">签字日期：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${familyDateText}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">日　　期：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
           </div>
         </div>
         ` : ''}
         <div style="border-top:1px dashed #999;margin:16px 0;"></div>
-        <div class="xy-signature-row">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('经治医师签名', surgeonSigUrl || undefined)}
           ${xiangyaSignatureLineHtml('上级医师签名', seniorSigUrl || undefined)}
         </div>
         <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
           <div class="xy-seal-wrap">
             <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
-            <div class="xy-seal-text">日期：${doctorDateText}</div>
+            <div class="xy-seal-text">日　　期：${doctorDateText}</div>
           </div>
         </div>
       </div>
@@ -844,7 +844,7 @@ export default function ConsentSurgeryPage() {
         title="手术知情同意书"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>

@@ -242,17 +242,17 @@ export default function ConsentCriticalPage() {
         ${knownText || '家属未明确表态。'}
       </div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('家属签名')}
           ${xiangyaSignatureLineHtml(
             '经治医师签名',
             doctorSigUrl || undefined
           )}
         </div>
-        <div class="xy-signature-row">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('与患者关系', undefined, d.familyRelation || undefined)}
-          ${xiangyaSignatureLineHtml('家属签字日期', undefined, familyDateText)}
+          ${xiangyaSignatureLineHtml('日　　期', undefined, familyDateText)}
         </div>
       </div>
 
@@ -390,7 +390,7 @@ export default function ConsentCriticalPage() {
         }
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setViewOpen(true)}>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
               <Eye className="w-4 h-4 mr-1" /> 预览
             </Button>
             <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
