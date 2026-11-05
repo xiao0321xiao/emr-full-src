@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
+import { buildLekePrintHtml } from '@client/src/utils/clinic-print-html';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -725,232 +726,10 @@ const ClinicConsultPage = () => {
   // 生成 A4 门诊咨询记录打印 HTML
   const buildPrintHtml = (): string => {
     if (!record) return '';
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
-    const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
-
-    const isPsychology = record.department === 'psychology' ||
-      record.department === 'psychiatry' ||
-      record.department === 'psychotherapy-clinic' ||
-      (record.departments && record.departments.some((d: string) =>
-        d === 'psychology' || d === 'psychiatry' || d === 'psychotherapy-clinic'));
-    const docTitle = isPsychology ? '心理咨询记录' : '门诊咨询记录';
-
-    const deptName = getDepartmentDisplay(record.department, record.departments);
-
-    // 诊断列表
-    const diagnosisHtml = record.diagnoses && record.diagnoses.length > 0
-      ? record.diagnoses.map((d: DiagnosisItem, i: number) => {
-          const name = getDiagnosisDisplay(d);
-          const icd = getDiagnosisIcd10(d.diseaseKey);
-          return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">(${escapeHtml(icd)})</span>` : ''}</div>`;
-        }).join('')
-      : '<div style="color:#94a3b8;">暂无</div>';
-
-    // 治疗方案
-    const planText = formatTreatmentPlanDisplay(record.treatmentPlan || []);
-    const planHtml = planText
-      ? `<pre class="print-pre">${escapeHtml(planText)}</pre>`
-      : '<div style="color:#94a3b8;">暂无</div>';
-
-    // 处方
-    const prescriptionHtml = record.prescriptions && record.prescriptions.length > 0
-      ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:8%;">序号</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:30%;">药品名称</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:15%;">规格</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:12%;">数量</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:35%;">用法用量</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${record.prescriptions.map((p: PrescriptionItem, i: number) => {
-              const psychMed = medications[p.drugKey];
-              const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
-              const drugName = getDrugDisplayNameMap(p.customName || psychMed?.genericName || genMed?.name || p.drugKey);
-              const spec = p.specLabel || '';
-              const qty = p.quantity ? `${p.quantity} ${p.dosageUnit || ''}` : '';
-              const usage = formatPrescriptionDisplay(p).usageLine;
-              return `<tr>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(drugName)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(spec)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(qty)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(usage)}</td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>`
-      : '<div style="color:#94a3b8;">暂无处方</div>';
-
-    // 辅助检查（心理测评量表等）
-    let auxExamContent = record.auxiliaryExam || '';
-    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
-      const scalesText = record.auxiliaryExamScales.join('、');
-      if (auxExamContent) {
-        auxExamContent = auxExamContent + '\n心理测评量表：' + scalesText;
-      } else {
-        auxExamContent = '心理测评量表：' + scalesText;
-      }
-    }
-
-    // 签名
-    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
-    const signHtml = doctorNames.length > 0
-      ? doctorNames.map((name: string) => {
-          const sigUrl = getSignatureByName(name, 'doctor');
-          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;" />
-            <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
-          </div>`;
-        }).join('')
-      : '';
-
-    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
-
-    return `
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>${docTitle}</title>
-<style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.15em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
-  .print-section { margin-bottom: 16px; }
-  .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
-  .print-section-body { padding-left: 11px; font-size: 14px; line-height: 1.8; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 4px 0; }
-  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; }
-  .print-info-item { display: flex; }
-  .print-info-label { color: #64748b; flex-shrink: 0; }
-  .print-info-value { color: #1a202c; flex: 1; }
-  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
-  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-  table { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; }
-</style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
-      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
-      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
-    </div>
-  </div>
-  <h1 class="print-title">${docTitle}</h1>
-
-  <div class="print-section">
-    <div class="print-section-title">患者基本信息</div>
-    <div class="print-section-body">
-      <div class="print-info-grid">
-        <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
-        <div class="print-info-item"><span class="print-info-label">民&#12288;&#12288;族：</span><span class="print-info-value">${escapeHtml(record.ethnicity || '-')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">文化程度：</span><span class="print-info-value">${escapeHtml(record.education || '-')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">职&#12288;&#12288;业：</span><span class="print-info-value">${escapeHtml(record.occupation || '-')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">就诊方式：</span><span class="print-info-value">${escapeHtml(record.visitMethod || '-')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
-        <div class="print-info-item"><span class="print-info-label">病历号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">主&#12288;&#12288;诉</div>
-    <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.chiefComplaint || '暂无')}</pre>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">咨询问题 / 现病史</div>
-    <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.presentIllness || '暂无')}</pre>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">既往史</div>
-    <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.pastHistory || '暂无')}</pre>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">个人史 / 家族史</div>
-    <div class="print-section-body">
-      <div style="margin-bottom:8px;"><strong>个人史：</strong>${escapeHtml(record.personalHistory || '暂无')}</div>
-      <div><strong>家族史：</strong>${escapeHtml(record.familyHistory || '暂无')}</div>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">辅助检查 / 评估结果</div>
-    <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(auxExamContent || '暂无')}</pre>
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">初步诊断</div>
-    <div class="print-section-body">
-      ${diagnosisHtml}
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">建议方案</div>
-    <div class="print-section-body">
-      ${planHtml}
-      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong>${escapeHtml(record.nonDrugTreatment)}</div>` : ''}
-      ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong>${escapeHtml(record.healthEducation)}</div>` : ''}
-    </div>
-  </div>
-
-  <div class="print-section">
-    <div class="print-section-title">处方明细</div>
-    <div class="print-section-body">
-      ${prescriptionHtml}
-    </div>
-  </div>
-
-  <div class="print-sign-area">
-    ${signHtml}
-  </div>
-  <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
-</body></html>
-    `;
+    return buildLekePrintHtml(record, {
+      hospitalName,
+      hospitalEnName,
+    });
   };
 
   // 打印
@@ -7444,14 +7223,6 @@ const ClinicConsultPage = () => {
                  </PopoverContent>
                </Popover>
             </div>
-            <button
-              onClick={toggleViewMode}
-              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
-              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-            >
-              <Eye className="w-4 h-4" />
-              查看
-            </button>
             <button
               onClick={handlePrint}
               className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"

@@ -418,7 +418,7 @@ export default function RecordHomePage() {
   </div>
   <h1 class="print-title">住院病案首页</h1>
 
-  <div class="print-section-title">一、基本信息</div>
+  <div class="print-section-title">基本信息</div>
   <div class="print-info-grid">
     <div class="print-info-item"><span class="print-info-label">姓名：</span><span class="print-info-value">${escapeHtml(record.patientName)}</span></div>
     <div class="print-info-item"><span class="print-info-label">性别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
@@ -434,10 +434,10 @@ export default function RecordHomePage() {
     <div class="print-info-item"><span class="print-info-label">住院天数：</span><span class="print-info-value"><span class="print-days-box">${record.hospitalDays || 0}</span> 天</span></div>
   </div>
 
-  <div class="print-section-title">二、入院诊断</div>
+  <div class="print-section-title">入院诊断</div>
   <div class="print-diagnosis-box">${escapeHtml(record.admissionDiagnosis || '') || '—'}</div>
 
-  <div class="print-section-title">三、出院诊断</div>
+  <div class="print-section-title">出院诊断</div>
   <div class="print-info-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
     <div>
       <div class="print-info-label" style="margin-bottom: 4px;">主要诊断</div>
@@ -449,7 +449,7 @@ export default function RecordHomePage() {
     </div>
   </div>
 
-  <div class="print-section-title">四、手术操作</div>
+  <div class="print-section-title">手术操作</div>
   <table>
     <thead>
       <tr>
@@ -463,7 +463,7 @@ export default function RecordHomePage() {
     <tbody>${operationsHtml}</tbody>
   </table>
 
-  <div class="print-section-title">五、住院费用</div>
+  <div class="print-section-title">住院费用</div>
   <div class="print-info-grid" style="grid-template-columns: repeat(6, 1fr);">
     <div class="print-info-item"><span class="print-info-label">床位费：</span><span class="print-info-value">¥${Number(feeDetail.bedFee || 0).toLocaleString()}</span></div>
     <div class="print-info-item"><span class="print-info-label">药费：</span><span class="print-info-value">¥${Number(feeDetail.drugFee || 0).toLocaleString()}</span></div>

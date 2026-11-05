@@ -50,6 +50,7 @@ const ClinicListPage = () => {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [serverLoading, setServerLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -82,25 +83,9 @@ const ClinicListPage = () => {
 
   const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 
-  const loadRecords = async () => {
-    setLoading(true);
-    setError(null);
-    setIsUnauthorized(false);
-
-    // 增量同步：将 HIS 本地病历同步到 clinic_records，确保 LEKE 列表全部可见
-    try {
-      const synced = syncHisOutpatientToClinicRecords();
-      if (synced > 0) {
-        logger.info(`已从 HIS 增量同步 ${synced} 条病历到 LEKE 列表`);
-      }
-    } catch (e) {
-      logger.warn('HIS 病历同步失败', e);
-    }
-
-    // 先读本地病历（全部）
+  const loadLocalOnly = (currentPage: number): { items: MergedRecord[]; total: number } => {
     const localRecords: LocalClinicRecord[] = getLocalRecords();
 
-    // 读取手动上传的病历
     let uploadedRecords: MergedRecord[] = [];
     try {
       const raw = localStorage.getItem(UPLOADED_KEY);
@@ -228,120 +213,107 @@ const ClinicListPage = () => {
         _isLocal: true,
       }));
 
+    const allLocal = [...uploadedRecords, ...localMerged];
+    const localSeen = new Set<string>();
+    const dedupedLocal = allLocal.filter((r) => {
+      if (localSeen.has(r.id)) return false;
+      localSeen.add(r.id);
+      return true;
+    });
+    dedupedLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const endIdx = startIdx + PAGE_SIZE;
+    return {
+      items: dedupedLocal.slice(startIdx, endIdx),
+      total: dedupedLocal.length,
+    };
+  };
+
+  const loadRecords = async () => {
+    setError(null);
+    setIsUnauthorized(false);
+
     try {
-      // 全量拉取服务端记录（循环分页拉取直到拿完），再在客户端做统一分页
-      const firstResult = await listMyClinicRecords({
-        page: 1,
-        pageSize: SERVER_FETCH_PAGE_SIZE,
-      });
-      const allServerItems: ClinicRecord[] = firstResult.items || [];
-      const serverTotal = firstResult.total ?? allServerItems.length;
+      const synced = syncHisOutpatientToClinicRecords();
+      if (synced > 0) {
+        logger.info(`已从 HIS 增量同步 ${synced} 条病历到 LEKE 列表`);
+      }
+    } catch (e) {
+      logger.warn('HIS 病历同步失败', e);
+    }
 
-      // 如果总数超过第一页数量，继续拉取剩余页
-      if (serverTotal > allServerItems.length) {
-        const remainingPages = Math.ceil(serverTotal / SERVER_FETCH_PAGE_SIZE);
-        for (let p = 2; p <= remainingPages; p++) {
-          try {
-            const more = await listMyClinicRecords({
-              page: p,
-              pageSize: SERVER_FETCH_PAGE_SIZE,
-            });
-            allServerItems.push(...(more.items || []));
-          } catch {
-            break;
-          }
-        }
+    const localResult = loadLocalOnly(page);
+    const localCount = localResult.total;
+    const localOnPage = localResult.items;
+
+    if (localCount >= page * PAGE_SIZE) {
+      setRecords(localOnPage);
+      setTotal(localCount);
+      setLoading(false);
+      return;
+    }
+
+    if (localOnPage.length > 0) {
+      setRecords(localOnPage);
+      setTotal(localCount);
+      setLoading(false);
+    }
+
+    setServerLoading(true);
+
+    try {
+      const serverPage = Math.max(1, page - Math.ceil(localCount / PAGE_SIZE) + 1);
+      const serverTake = localOnPage.length < PAGE_SIZE ? PAGE_SIZE - localOnPage.length : PAGE_SIZE;
+      const result = await Promise.race([
+        listMyClinicRecords({
+          page: serverPage,
+          pageSize: PAGE_SIZE,
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('请求超时')), 10000),
+        ),
+      ]);
+
+      const serverItems: ClinicRecord[] = result.items || [];
+      const serverTotal = result.total ?? serverItems.length;
+
+      if (serverItems.length > 0 && serverPage === 1) {
+        const serverIds = new Set(serverItems.map((r) => r.id));
+        cleanupOrphanServerRecords(serverIds);
       }
 
-      // 清理本地缓存中已在服务端不存在的僵尸 UUID 记录
-      const serverIds = new Set(allServerItems.map((r) => r.id));
-      cleanupOrphanServerRecords(serverIds);
+      const totalCount = localCount + serverTotal;
 
-      const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
-      // 合并手动上传记录（去重）
-      const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
-      const allLocal = [...uploadedOnly, ...localOnly];
-      // 本地记录按ID去重（防止上传记录与本地记录ID冲突）
-      const localSeen = new Set<string>();
-      const dedupedLocal = allLocal.filter((r) => {
-        if (localSeen.has(r.id)) return false;
-        localSeen.add(r.id);
-        return true;
-      });
-
-      // 合并全部记录（服务端全量 + 本地独有），按ID全局去重
-      const mergedSeen = new Set<string>();
-      const allMerged: MergedRecord[] = [];
-      for (const r of dedupedLocal) {
-        if (!mergedSeen.has(r.id)) {
-          mergedSeen.add(r.id);
-          allMerged.push(r);
-        }
+      if (localOnPage.length >= PAGE_SIZE) {
+        setRecords(localOnPage);
+      } else {
+        const needFromServer = PAGE_SIZE - localOnPage.length;
+        const serverOnPage = serverItems.slice(0, needFromServer);
+        setRecords([...localOnPage, ...serverOnPage]);
       }
-      for (const r of allServerItems) {
-        if (!mergedSeen.has(r.id)) {
-          mergedSeen.add(r.id);
-          allMerged.push(r);
-        }
-      }
-
-      // 统一按创建时间倒序排序
-      allMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-      // 客户端分页：按当前页切片
-      const totalCount = allMerged.length;
-      const startIdx = (page - 1) * PAGE_SIZE;
-      const endIdx = startIdx + PAGE_SIZE;
-      const pagedRecords = allMerged.slice(startIdx, endIdx);
-
-      setRecords(pagedRecords);
       setTotal(totalCount);
+      setLoading(false);
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
+        message?: string;
       };
       if (axiosErr.response?.status === 401) {
-        logger.warn('加载我的病历失败：未登录（401），仅展示本地数据');
+        logger.warn('加载云端病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
-        // 未登录也展示本地+上传记录（客户端分页）
-        const allLocal = [...uploadedRecords, ...localMerged];
-        // 按ID去重，避免上传记录与本地记录ID冲突
-        const seen = new Set<string>();
-        const deduped = allLocal.filter((r) => {
-          if (seen.has(r.id)) return false;
-          seen.add(r.id);
-          return true;
-        });
-        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const totalCount = deduped.length;
-        const startIdx = (page - 1) * PAGE_SIZE;
-        const endIdx = startIdx + PAGE_SIZE;
-        setRecords(deduped.slice(startIdx, endIdx));
-        setTotal(totalCount);
+        setRecords(localOnPage);
+        setTotal(localCount);
       } else {
-        logger.error('加载我的病历失败', err);
-        // 其他错误：仍展示本地+上传记录（客户端分页）
-        const allLocal = [...uploadedRecords, ...localMerged];
-        // 按ID去重，避免上传记录与本地记录ID冲突
-        const seen = new Set<string>();
-        const deduped = allLocal.filter((r) => {
-          if (seen.has(r.id)) return false;
-          seen.add(r.id);
-          return true;
-        });
-        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const totalCount = deduped.length;
-        const startIdx = (page - 1) * PAGE_SIZE;
-        const endIdx = startIdx + PAGE_SIZE;
-        setRecords(deduped.slice(startIdx, endIdx));
-        setTotal(deduped.length);
-        setError(
-          axiosErr.response?.data?.error?.message ||
-            '当前为离线数据（云端加载失败）',
-        );
+        const msg = axiosErr.response?.data?.error?.message || axiosErr.message || '云端加载失败';
+        logger.error('加载云端病历失败', err);
+        setError(msg);
+        setRecords(localOnPage);
+        setTotal(localCount);
       }
-    } finally {
       setLoading(false);
+    } finally {
+      setServerLoading(false);
     }
   };
 
@@ -1135,8 +1107,14 @@ const ClinicListPage = () => {
               <h1 className="text-xl md:text-2xl font-bold tracking-wide">
                 我的病历
               </h1>
-              <p className="text-xs text-white/70 mt-0.5">
+              <p className="text-xs text-white/70 mt-0.5 flex items-center gap-2">
                 {loading ? '加载中...' : `共 ${total} 份门诊病历`}
+                {serverLoading && !loading && (
+                  <span className="inline-flex items-center gap-1 text-white/60">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    同步中
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -1195,6 +1173,21 @@ const ClinicListPage = () => {
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
           </div>
+
+          {error && (
+            <div className="mb-3 p-3 bg-[#fff5f5] border border-[#feb2b2] rounded-[2px] text-xs text-[#c53030] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span className="truncate">云端加载失败：{error}（当前显示本地数据）</span>
+              </div>
+              <button
+                onClick={() => loadRecords()}
+                className="shrink-0 px-2.5 py-1 bg-[#c53030] text-white text-xs rounded-[2px] hover:bg-[#9b2c2c] transition-colors"
+              >
+                重试
+              </button>
+            </div>
+          )}
 
           {/* 批量操作栏 */}
                  <div

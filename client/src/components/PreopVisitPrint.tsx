@@ -272,7 +272,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </table>
 
         {/* 一般情况（生命体征） */}
-        <div style={sectionTitleStyle} className="no-break-inside">一、一般情况</div>
+        <div style={sectionTitleStyle} className="no-break-inside">一般情况</div>
         <table className="print-table">
           <tbody>
             <tr>
@@ -321,7 +321,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </table>
 
         {/* 既往史与用药史 */}
-        <div style={sectionTitleStyle} className="no-break-inside">二、既往史与用药史</div>
+        <div style={sectionTitleStyle} className="no-break-inside">既往史与用药史</div>
         <table className="print-table">
           <tbody>
             <tr>
@@ -367,7 +367,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </table>
 
         {/* 麻醉前评估 */}
-        <div style={sectionTitleStyle} className="no-break-inside">三、麻醉前评估</div>
+        <div style={sectionTitleStyle} className="no-break-inside">麻醉前评估</div>
         <table className="print-table">
           <tbody>
             <tr>
@@ -386,7 +386,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </table>
 
         {/* 麻醉计划与注意事项 */}
-        <div style={sectionTitleStyle} className="no-break-inside">四、麻醉计划与注意事项</div>
+        <div style={sectionTitleStyle} className="no-break-inside">麻醉计划与注意事项</div>
         <table className="print-table">
           <tbody>
             <tr>
@@ -405,7 +405,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </table>
 
         {/* 术前准备 */}
-        <div style={sectionTitleStyle} className="no-break-inside">五、术前准备</div>
+        <div style={sectionTitleStyle} className="no-break-inside">术前准备</div>
         <table className="print-table">
           <tbody>
             <tr>

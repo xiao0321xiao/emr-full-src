@@ -14,19 +14,17 @@ import {
 import { useState } from 'react';
 
 interface SectionProps {
-  number: string;
   title: string;
   children: React.ReactNode;
 }
 
-const SectionBlock = ({ number, title, children }: SectionProps) => {
+const SectionBlock = ({ title, children }: SectionProps) => {
   return (
     <section className="mb-8">
       <h3
         className="text-base md:text-lg font-bold text-[#1a365d] mb-4 pb-2 border-b border-[#e2e8f0]"
         style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
       >
-        <span className="text-[#2b6cb0] mr-2">{number}</span>
         {title}
       </h3>
       <div>{children}</div>
@@ -207,7 +205,7 @@ const DiseaseDetailPage = () => {
           {/* 各小节 */}
           <div className="prose-text">
             {/* 核心症状 */}
-            <SectionBlock number="一、" title="核心症状">
+            <SectionBlock title="核心症状">
               <ol className="space-y-2 list-decimal list-inside">
                 {disease.coreSymptoms.map((symptom, index) => (
                   <li
@@ -230,7 +228,7 @@ const DiseaseDetailPage = () => {
             </SectionBlock>
 
             {/* 诊断标准 */}
-            <SectionBlock number="二、" title="诊断标准">
+            <SectionBlock title="诊断标准">
               <div className="space-y-4">
                 {disease.diagnosticCriteria
                   .split('\n\n')
@@ -251,7 +249,7 @@ const DiseaseDetailPage = () => {
 
             {/* 常见亚型（如有） */}
             {disease.subtypes && disease.subtypes.length > 0 && (
-              <SectionBlock number="三、" title="常见亚型">
+              <SectionBlock title="常见亚型">
                 {disease.subtypeDetails && disease.subtypeDetails.length > 0 ? (
                   <div className="space-y-2">
                     {disease.subtypeDetails.map((subtype, index) => (
@@ -280,10 +278,7 @@ const DiseaseDetailPage = () => {
             )}
 
             {/* 常见治疗手段 */}
-            <SectionBlock
-              number={disease.subtypes && disease.subtypes.length > 0 ? '四、' : '三、'}
-              title="常见治疗手段"
-            >
+            <SectionBlock title="常见治疗手段">
               <ul className="space-y-2">
                 {disease.treatments.map((treatment, index) => (
                   <li
@@ -299,12 +294,7 @@ const DiseaseDetailPage = () => {
             </SectionBlock>
 
             {/* 常见药物 */}
-            <SectionBlock
-              number={
-                disease.subtypes && disease.subtypes.length > 0 ? '五、' : '四、'
-              }
-              title="常见药物"
-            >
+            <SectionBlock title="常见药物">
               <div className="space-y-2">
                 {disease.medications.map((med, index) => (
                   <div
