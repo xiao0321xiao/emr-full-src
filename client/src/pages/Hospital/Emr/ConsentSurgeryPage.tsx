@@ -62,6 +62,7 @@ import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import SurgeryPicker from '@client/src/components/SurgeryPicker';
+import { generateWardName } from '@client/src/utils/ward-name';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
@@ -163,6 +164,7 @@ export default function ConsentSurgeryPage() {
   const [patientGender, setPatientGender] = useState<string>('');
   const [patientAge, setPatientAge] = useState('');
   const [department, setDepartment] = useState('');
+  const [ward, setWard] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
   const [editOpen, setEditOpen] = useState(true);
@@ -171,10 +173,30 @@ export default function ConsentSurgeryPage() {
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const [selectedBedId, setSelectedBedId] = useState('');
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
 
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setDepartment(dept.name);
+    setWard('');
+    setBedNo('');
+    setSelectedBedId('');
+    // 生成对应病区列表（每科室 5 个病区）
+    if (dept.name) {
+      const wards: { id: string; name: string }[] = [];
+      for (let i = 1; i <= 5; i++) {
+        const wardName = generateWardName(dept.name, i);
+        wards.push({ id: `${dept.name}-${i}`, name: wardName });
+      }
+      setWardOptions(wards);
+    } else {
+      setWardOptions([]);
+    }
+  };
+
+  const handleWardChange = (value: string) => {
+    setWard(value);
+    setBedNo('');
     setSelectedBedId('');
   };
 
@@ -250,6 +272,7 @@ export default function ConsentSurgeryPage() {
       patientGender,
       patientAge,
       department,
+      ward,
       bedNo,
       patientNo,
       surgeries,
@@ -280,7 +303,7 @@ export default function ConsentSurgeryPage() {
       // ignore
     }
   }, [
-    selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
+    selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
     surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
     familySignDate, consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
@@ -313,6 +336,7 @@ export default function ConsentSurgeryPage() {
       setPatientGender('男');
       setPatientAge('');
       setDepartment('');
+      setWard('');
       setBedNo('');
       setPatientNo('');
       setPreDiagnosisItems([]);
@@ -324,6 +348,7 @@ export default function ConsentSurgeryPage() {
     setPatientGender(patient.gender);
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
+    setWard('');
     setBedNo(patient.bedNo);
     setPatientNo(patient.patientNo);
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
@@ -336,6 +361,17 @@ export default function ConsentSurgeryPage() {
         )
       : null;
     setSelectedDeptId(matchedDept?.id || '');
+    // 生成对应病区列表
+    if (patient.department) {
+      const wards: { id: string; name: string }[] = [];
+      for (let i = 1; i <= 5; i++) {
+        const wardName = generateWardName(patient.department, i);
+        wards.push({ id: `${patient.department}-${i}`, name: wardName });
+      }
+      setWardOptions(wards);
+    } else {
+      setWardOptions([]);
+    }
     setSelectedBedId('');
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
@@ -463,6 +499,7 @@ export default function ConsentSurgeryPage() {
       patientGender,
       patientAge,
       department,
+      ward,
       bedNo,
       patientNo,
       diagnosisItems: preDiagnosisItems,
@@ -669,7 +706,7 @@ export default function ConsentSurgeryPage() {
   const handleSave = () => {
     try {
       const data = {
-        selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
+        selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
         surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
         alternative, consentOpinion, patientSignature, patientSigUrl, familySignature, familySigUrl, familyRelation,
         familySignDate,
@@ -949,14 +986,38 @@ export default function ConsentSurgeryPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">病区：</span>
+                    <div className="flex-1 min-w-0">
+                      <SearchableSelect<{ id: string; name: string }>
+                        items={wardOptions}
+                        value={ward}
+                        onChange={(item) => {
+                          const w = item as { id: string; name: string } | null;
+                          handleWardChange(w?.name || '');
+                        }}
+                        searchKeys={['name']}
+                        labelKey="name"
+                        valueKey="name"
+                        placeholder={department ? '请选择病区' : '请先选择科室'}
+                        allowCreate
+                        onCreate={(kw) => {
+                          handleWardChange(kw);
+                        }}
+                        disabled={!department}
+                        width="100%"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
                     <span className="text-slate-500 flex-shrink-0">床号：</span>
                     <div className="flex-1 min-w-0">
                       <BedSelect
                         value={selectedBedId}
                         onChange={handleBedChange}
                         department={department || undefined}
-                        placeholder={department ? '请选择床位' : '请先选择科室'}
-                        disabled={!department}
+                        ward={ward || undefined}
+                        placeholder={ward ? '请选择床位' : '请先选择病区'}
+                        disabled={!ward}
                       />
                     </div>
                   </div>

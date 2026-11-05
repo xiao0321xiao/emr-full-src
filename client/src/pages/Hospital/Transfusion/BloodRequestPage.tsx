@@ -296,7 +296,7 @@ export default function BloodRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
-      ward: patient.department ? `${patient.department}一病区` : '',
+      ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
     }));
@@ -958,7 +958,8 @@ export default function BloodRequestPage() {
                   value={form.ward}
                   onChange={(e) => setForm({ ...form, ward: e.target.value })}
                   className="h-9"
-                  placeholder="选择科室后自动带出"
+                  placeholder={form.department ? '请输入病区名称' : '请先选择科室'}
+                  disabled={!form.department}
                 />
               </div>
               <div>
