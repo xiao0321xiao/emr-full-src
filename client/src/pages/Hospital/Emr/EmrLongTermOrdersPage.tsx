@@ -46,6 +46,7 @@ import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import {
@@ -142,6 +143,7 @@ export default function EmrLongTermOrdersPage() {
     commonLimit: 10,
     nhsaLimit: 20,
   });
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   // 加载医嘱列表
   const loadOrders = async () => {
@@ -200,43 +202,42 @@ export default function EmrLongTermOrdersPage() {
     setShowDrugDropdown(false);
   };
 
-  const handleAdd = async () => {
+  const handleOrderConfirm = async (data: OrderFormData) => {
     if (!patient) {
       toast.error('请先选择患者');
       return;
     }
-    if (!form.content.trim()) {
-      toast.error('请输入医嘱内容');
-      return;
-    }
-    const orderCategory = CATEGORY_TO_ORDER_CATEGORY[form.category] || 'drug';
+    const orderCategory = CATEGORY_TO_ORDER_CATEGORY[data.category] || 'drug';
     const remarkParts: string[] = [];
-    if (form.executionTime) remarkParts.push(`执行时间：${form.executionTime}`);
-    if (form.isRefused) {
-      remarkParts.push(`患者拒绝${form.refuseType}`);
-      if (form.refuseReason) remarkParts.push(`原因：${form.refuseReason}`);
+    if (data.executionTime) remarkParts.push(`执行时间：${data.executionTime}`);
+    if (data.remark) remarkParts.push(data.remark);
+    if (data.nonDrugAdvice) remarkParts.push(`非药物建议：${data.nonDrugAdvice}`);
+    if (data.isRefused) {
+      remarkParts.push(`患者拒绝${data.refuseType}`);
+      if (data.refuseReason) remarkParts.push(`原因：${data.refuseReason}`);
     }
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
     try {
       const payload: CreateHisOrderRequest = {
         inpatientId: patient.id,
         orderType: 'long_term',
         orderCategory,
-        content: form.content,
-        dosage: form.dosage || undefined,
-        frequency: form.frequency || undefined,
-        route: form.usage || undefined,
+        content: data.contentText,
+        dosage: dosageText || undefined,
+        frequency: data.frequency || undefined,
+        route: data.usageRoute || undefined,
         doctorName: '乐可',
         remark: remarkParts.length > 0 ? remarkParts.join('；') : undefined,
       };
       await createOrder(payload);
       toast.success('长期医嘱已开具');
+      setDialogOpen(false);
       setShowAdd(false);
-      setForm({
-        content: '', usage: '口服', dosage: '', frequency: '每日一次',
-        category: '药物治疗', executionTime: '',
-        isRefused: false, refuseType: '', refuseReason: '',
-      });
-      setDrugSearch('');
       void loadOrders();
     } catch {
       toast.error('开具医嘱失败');
@@ -245,37 +246,38 @@ export default function EmrLongTermOrdersPage() {
 
   const handleEdit = (order: HisOrder) => {
     setEditingOrder(order);
-    const categoryCn = ORDER_CATEGORY_TO_CN[order.orderCategory] || '其他';
-    setForm({
-      content: order.content,
-      usage: order.route || '口服',
-      dosage: order.dosage || '',
-      frequency: order.frequency || '每日一次',
-      category: categoryCn,
-      executionTime: '',
-      isRefused: false,
-      refuseType: '',
-      refuseReason: '',
-    });
-    setDrugSearch(order.content);
+    setDialogOpen(true);
   };
 
-  const handleSaveEdit = () => {
-    if (!editingOrder || !form.content.trim()) return;
-    // 编辑保持本地模拟，不强制走后端
+  const handleOrderEditConfirm = (data: OrderFormData) => {
+    if (!editingOrder) return;
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
     setOrders((prev) =>
       prev.map((o) => (o.id === editingOrder.id ? {
         ...o,
-        content: form.content,
-        route: form.usage,
-        dosage: form.dosage,
-        frequency: form.frequency,
-        orderCategory: CATEGORY_TO_ORDER_CATEGORY[form.category] || o.orderCategory,
+        content: data.contentText,
+        route: data.usageRoute,
+        dosage: dosageText,
+        frequency: data.frequency,
+        orderCategory: CATEGORY_TO_ORDER_CATEGORY[data.category] || o.orderCategory,
       } : o))
     );
     setEditingOrder(null);
+    setDialogOpen(false);
     toast.success('医嘱已更新');
   };
+
+  const orderDialogInitialData = editingOrder ? {
+    drugName: editingOrder.content.split(' ')[0],
+    frequency: editingOrder.frequency || '',
+    usageRoute: editingOrder.route || '口服',
+    category: ORDER_CATEGORY_TO_CN[editingOrder.orderCategory] || '其他',
+  } : undefined;
 
   const handleStop = (id: string) => {
     setStoppingId(id);
@@ -562,7 +564,7 @@ export default function EmrLongTermOrdersPage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          <Button onClick={() => setShowAdd(true)}>
+          <Button onClick={() => setDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-1" />新开医嘱
           </Button>
         </div>
@@ -825,171 +827,21 @@ export default function EmrLongTermOrdersPage() {
       </div>
 
       {/* 新增/编辑医嘱弹窗 */}
-      <Dialog open={showAdd || !!editingOrder} onOpenChange={(open) => {
-        if (!open) {
-          setShowAdd(false);
-          setEditingOrder(null);
-          setDrugSearch('');
-        }
-      }}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{editingOrder ? '编辑医嘱' : '新开长期医嘱'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="relative">
-              <Label className="text-sm text-slate-700 mb-1 block">
-                医嘱内容（输入药品名可搜索）
-              </Label>
-              <Input
-                ref={drugInputRef}
-                value={drugSearch}
-                onChange={(e) => {
-                  handleDrugSearchChange(e.target.value);
-                  setForm((prev) => ({ ...prev, content: e.target.value }));
-                  setShowDrugDropdown(true);
-                }}
-                onFocus={() => setShowDrugDropdown(true)}
-                onBlur={() => setTimeout(() => setShowDrugDropdown(false), 200)}
-                placeholder="输入药品名/商品名/医保编码搜索，或直接输入医嘱内容"
-              />
-              {showDrugDropdown && (mixedDrugResults.length > 0 || nhsaLoading) && (
-                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-60 overflow-y-auto shadow-lg">
-                  {nhsaLoading && mixedDrugResults.length === 0 && (
-                    <div className="px-3 py-2 text-xs text-slate-400">正在加载医保目录...</div>
-                  )}
-                  {mixedDrugResults.map((r) => {
-                    const drug = r.drug;
-                    return (
-                      <div
-                        key={drug.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => selectDrug(drug)}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-medium text-slate-700">{drug.genericName}</span>
-                          {r.source === 'nhsa' && (
-                            <Badge className="text-[10px] h-4 px-1 bg-emerald-100 text-emerald-700 border-0">医保</Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {drug.brandName} · {drug.spec} · {drug.manufacturer}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">用法</Label>
-                <Select value={form.usage} onValueChange={(v) => setForm((p) => ({ ...p, usage: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {USAGE_OPTIONS.map((u) => (
-                      <SelectItem key={u} value={u}>{u}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">剂量</Label>
-                <Input
-                  value={form.dosage}
-                  onChange={(e) => setForm((p) => ({ ...p, dosage: e.target.value }))}
-                  placeholder="如 100mg"
-                />
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">频次</Label>
-                <Select value={form.frequency} onValueChange={(v) => setForm((p) => ({ ...p, frequency: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {FREQUENCY_OPTIONS.map((f) => (
-                      <SelectItem key={f} value={f}>{f}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">类别</Label>
-                <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">执行时间</Label>
-                <Input
-                  value={form.executionTime}
-                  onChange={(e) => setForm((p) => ({ ...p, executionTime: e.target.value }))}
-                  placeholder="如 8:00 / 餐后"
-                />
-              </div>
-            </div>
-            <div className="p-3 border border-red-200 rounded-lg bg-red-50/30">
-              <div className="flex items-center gap-2 mb-2">
-                <Checkbox
-                  id="refuse-check"
-                  checked={form.isRefused}
-                  onCheckedChange={(checked) =>
-                    setForm((p) => ({ ...p, isRefused: !!checked }))
-                  }
-                />
-                <Label htmlFor="refuse-check" className="text-sm font-medium text-red-700">
-                  患者拒绝该医嘱
-                </Label>
-              </div>
-              {form.isRefused && (
-                <div className="space-y-2">
-                  <div>
-                    <Label className="text-xs text-slate-600 mb-1 block">拒绝类型</Label>
-                    <Select
-                      value={form.refuseType}
-                      onValueChange={(v) => setForm((p) => ({ ...p, refuseType: v }))}
-                    >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {REFUSE_TYPES.map((r) => (
-                          <SelectItem key={r} value={r}>{r}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-600 mb-1 block">拒绝原因</Label>
-                    <Textarea
-                      value={form.refuseReason}
-                      onChange={(e) => setForm((p) => ({ ...p, refuseReason: e.target.value }))}
-                      className="min-h-[50px] text-sm"
-                      placeholder="请记录患者拒绝原因..."
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowAdd(false);
-              setEditingOrder(null);
-            }}>
-              取消
-            </Button>
-            <Button onClick={editingOrder ? handleSaveEdit : handleAdd}>
-              {editingOrder ? '保存修改' : '确认开具'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <OrderDialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) {
+            setShowAdd(false);
+            setEditingOrder(null);
+          }
+        }}
+        title={editingOrder ? '编辑医嘱' : '新开长期医嘱'}
+        orderType="long_term"
+        initialData={orderDialogInitialData}
+        categoryOptions={CATEGORY_OPTIONS}
+        onConfirm={editingOrder ? handleOrderEditConfirm : handleOrderConfirm}
+      />
 
       {/* 停止医嘱弹窗 */}
       <Dialog open={showStop} onOpenChange={setShowStop}>

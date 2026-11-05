@@ -41,6 +41,7 @@ import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -108,6 +109,7 @@ export default function EmrTemporaryOrdersPage() {
     commonLimit: 10,
     nhsaLimit: 20,
   });
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   // 切换患者时加载对应医嘱
   useEffect(() => {
@@ -169,49 +171,67 @@ export default function EmrTemporaryOrdersPage() {
     setShowDrugDropdown(false);
   };
 
-  const handleAdd = () => {
-    if (!form.content.trim()) {
-      toast.error('请输入医嘱内容');
-      return;
-    }
+  const handleOrderConfirm = (data: OrderFormData) => {
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
     const newOrder: TempOrder = {
       id: `TEMP-${Date.now()}`,
-      content: form.content,
-      usage: form.usage,
-      dosage: form.dosage,
-      frequency: form.frequency,
+      content: data.contentText,
+      usage: data.usageRoute,
+      dosage: dosageText,
+      frequency: data.usageMode === 'simple' ? data.frequency : '分时段',
       doctor: '乐可',
       doctorSigned: false,
       orderDate: new Date().toISOString().split('T')[0],
-      executionTime: form.executionTime,
+      executionTime: data.executionTime,
       status: 'pending',
-      category: form.category,
-      isRefused: form.isRefused,
-      refuseType: form.refuseType,
-      refuseReason: form.refuseReason,
-      remark: form.remark,
+      category: data.category,
+      isRefused: data.isRefused,
+      refuseType: data.refuseType,
+      refuseReason: data.refuseReason,
+      remark: [data.remark, data.nonDrugAdvice].filter(Boolean).join('；'),
     };
     setOrders((prev) => [newOrder, ...prev]);
     setShowAdd(false);
-    setForm({
-      content: '', usage: '口服', dosage: '', frequency: '立即执行',
-      category: '药物治疗', executionTime: '',
-      isRefused: false, refuseType: '', refuseReason: '', remark: '',
-    });
-    setDrugSearch('');
+    setDialogOpen(false);
     toast.success('临时医嘱已开具');
   };
 
   const handleEdit = (order: TempOrder) => {
     setEditingOrder(order);
-    setForm({
-      content: order.content, usage: order.usage, dosage: order.dosage,
-      frequency: order.frequency, category: order.category,
-      executionTime: order.executionTime,
-      isRefused: order.isRefused, refuseType: order.refuseType,
-      refuseReason: order.refuseReason, remark: order.remark,
-    });
-    setDrugSearch(order.content);
+    setDialogOpen(true);
+  };
+
+  const handleOrderEditConfirm = (data: OrderFormData) => {
+    if (!editingOrder) return;
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
+    setOrders((prev) =>
+      prev.map((o) => (o.id === editingOrder.id ? {
+        ...o,
+        content: data.contentText,
+        usage: data.usageRoute,
+        dosage: dosageText,
+        frequency: data.usageMode === 'simple' ? data.frequency : '分时段',
+        category: data.category,
+        executionTime: data.executionTime,
+        isRefused: data.isRefused,
+        refuseType: data.refuseType,
+        refuseReason: data.refuseReason,
+        remark: [data.remark, data.nonDrugAdvice].filter(Boolean).join('；'),
+      } : o))
+    );
+    setEditingOrder(null);
+    setDialogOpen(false);
+    toast.success('医嘱已更新');
   };
 
   const handleSaveEdit = () => {
@@ -486,7 +506,7 @@ export default function EmrTemporaryOrdersPage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          <Button onClick={() => setShowAdd(true)}>
+          <Button onClick={() => setDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-1" />新开医嘱
           </Button>
         </div>
@@ -706,175 +726,20 @@ export default function EmrTemporaryOrdersPage() {
         )}
       </div>
 
-      <Dialog open={showAdd || !!editingOrder} onOpenChange={(open) => {
-        if (!open) {
-          setShowAdd(false);
-          setEditingOrder(null);
-          setDrugSearch('');
-        }
-      }}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{editingOrder ? '编辑医嘱' : '新开临时医嘱'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="relative">
-              <Label className="text-sm text-slate-700 mb-1 block">
-                医嘱内容（输入药品名可搜索）
-              </Label>
-              <Input
-                ref={drugInputRef}
-                value={drugSearch}
-                onChange={(e) => {
-                  handleDrugSearchChange(e.target.value);
-                  setForm((prev) => ({ ...prev, content: e.target.value }));
-                  setShowDrugDropdown(true);
-                }}
-                onFocus={() => setShowDrugDropdown(true)}
-                onBlur={() => setTimeout(() => setShowDrugDropdown(false), 200)}
-                placeholder="输入药品名/商品名/医保编码搜索，或直接输入医嘱内容"
-              />
-              {showDrugDropdown && (mixedDrugResults.length > 0 || nhsaLoading) && (
-                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-60 overflow-y-auto shadow-lg">
-                  {nhsaLoading && mixedDrugResults.length === 0 && (
-                    <div className="px-3 py-2 text-xs text-slate-400">正在加载医保目录...</div>
-                  )}
-                  {mixedDrugResults.map((r) => {
-                    const drug = r.drug;
-                    return (
-                      <div
-                        key={drug.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => selectDrug(drug)}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-medium text-slate-700">{drug.genericName}</span>
-                          {r.source === 'nhsa' && (
-                            <Badge className="text-[10px] h-4 px-1 bg-emerald-100 text-emerald-700 border-0">医保</Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {drug.brandName} · {drug.spec} · {drug.manufacturer}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">用法</Label>
-                <Select value={form.usage} onValueChange={(v) => setForm((p) => ({ ...p, usage: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {USAGE_OPTIONS.map((u) => (
-                      <SelectItem key={u} value={u}>{u}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">剂量</Label>
-                <Input
-                  value={form.dosage}
-                  onChange={(e) => setForm((p) => ({ ...p, dosage: e.target.value }))}
-                  placeholder="如 100mg"
-                />
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">频次</Label>
-                <Input
-                  value={form.frequency}
-                  onChange={(e) => setForm((p) => ({ ...p, frequency: e.target.value }))}
-                  placeholder="如 立即执行"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">类别</Label>
-                <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-700 mb-1 block">执行时间</Label>
-                <Input
-                  value={form.executionTime}
-                  onChange={(e) => setForm((p) => ({ ...p, executionTime: e.target.value }))}
-                  placeholder="如 立即 / 即刻"
-                />
-              </div>
-            </div>
-            <div>
-              <Label className="text-sm text-slate-700 mb-1 block">备注</Label>
-              <Textarea
-                value={form.remark}
-                onChange={(e) => setForm((p) => ({ ...p, remark: e.target.value }))}
-                className="min-h-[50px] text-sm"
-                placeholder="可选..."
-              />
-            </div>
-            <div className="p-3 border border-red-200 rounded-lg bg-red-50/30">
-              <div className="flex items-center gap-2 mb-2">
-                <Checkbox
-                  id="refuse-check-temp"
-                  checked={form.isRefused}
-                  onCheckedChange={(checked) =>
-                    setForm((p) => ({ ...p, isRefused: !!checked }))
-                  }
-                />
-                <Label htmlFor="refuse-check-temp" className="text-sm font-medium text-red-700">
-                  患者拒绝该医嘱
-                </Label>
-              </div>
-              {form.isRefused && (
-                <div className="space-y-2">
-                  <div>
-                    <Label className="text-xs text-slate-600 mb-1 block">拒绝类型</Label>
-                    <Select
-                      value={form.refuseType}
-                      onValueChange={(v) => setForm((p) => ({ ...p, refuseType: v }))}
-                    >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {REFUSE_TYPES.map((r) => (
-                          <SelectItem key={r} value={r}>{r}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-xs text-slate-600 mb-1 block">拒绝原因</Label>
-                    <Textarea
-                      value={form.refuseReason}
-                      onChange={(e) => setForm((p) => ({ ...p, refuseReason: e.target.value }))}
-                      className="min-h-[50px] text-sm"
-                      placeholder="请记录患者拒绝原因..."
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setShowAdd(false);
-              setEditingOrder(null);
-            }}>取消</Button>
-            <Button onClick={editingOrder ? handleSaveEdit : handleAdd}>
-              {editingOrder ? '保存修改' : '确认开具'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <OrderDialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) {
+            setShowAdd(false);
+            setEditingOrder(null);
+          }
+        }}
+        title={editingOrder ? '编辑医嘱' : '新开临时医嘱'}
+        orderType="temp"
+        categoryOptions={CATEGORY_OPTIONS}
+        onConfirm={editingOrder ? handleOrderEditConfirm : handleOrderConfirm}
+      />
 
       {/* 查看模式 */}
       {viewMode && (
