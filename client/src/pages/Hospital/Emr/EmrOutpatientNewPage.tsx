@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -12,6 +12,7 @@ import {
 import type { Patient } from '@client/src/store/patientStore';
 import {
   saveEmrAsClinicRecord,
+  getRecordById,
 } from '@client/src/data/clinic';
 import {
   FilePlus,
@@ -96,6 +97,57 @@ export default function EmrOutpatientNewPage() {
   const [searchingPatient, setSearchingPatient] = useState(false);
   const searchTimerRef = useRef<number | null>(null);
   const [dept, setDept] = useState('gp'); // gp = 全科医学科
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+
+  // 加载编辑中的记录（editId）
+  useEffect(() => {
+    const editId = searchParams.get('editId');
+    if (!editId) return;
+    const record = getRecordById(editId);
+    if (record) {
+      setEditingId(editId);
+      // 回填患者信息
+      setSelectedPatient({
+        id: record.id,
+        name: record.patientName,
+        gender: record.gender || '',
+        age: Number(record.age) || 0,
+        idCard: '',
+        phone: record.phone || '',
+        patientNo: record.recordNo || '',
+      } as EmrPatient);
+      // 回填表单
+      setFormData({
+        chiefComplaint: record.chiefComplaint || '',
+        presentIllness: record.presentIllness || '',
+        pastHistory: record.pastHistory || '',
+        personalHistory: record.personalHistory || '',
+        familyHistory: record.familyHistory || '',
+        physicalExam: typeof record.physicalExam === 'string'
+          ? record.physicalExam
+          : record.physicalExam?.general || '',
+        auxiliaryExam: record.auxiliaryExam || '',
+        preliminaryDiagnosis: Array.isArray(record.preliminaryDiagnoses)
+          ? record.preliminaryDiagnoses.map((d: { diseaseKey?: string; customName?: string }) => d.customName || d.diseaseKey || '').filter(Boolean).join('、')
+          : '',
+        diagnosis: Array.isArray(record.diagnoses)
+          ? record.diagnoses.map((d: { diseaseKey?: string; customName?: string }) => d.customName || d.diseaseKey || '').filter(Boolean).join('、')
+          : '',
+        treatmentPlan: Array.isArray(record.treatmentPlan)
+          ? record.treatmentPlan.map((t: { name?: string }) => t.name || '').filter(Boolean).join('\n')
+          : '',
+      });
+      // 回填科室
+      if (record.department) {
+        const matched = CLINIC_DEPARTMENTS.find(
+          (d) => d.name === record.department
+        );
+        if (matched) setDept(matched.key);
+      }
+    }
+  }, [searchParams]);
+
   // 心理测评二维码显示状态
   const [showPsychQr, setShowPsychQr] = useState(false);
   // 患者信息编辑弹窗
@@ -165,7 +217,9 @@ export default function EmrOutpatientNewPage() {
           iframe.onload = () => resolve();
           setTimeout(() => resolve(), 1500);
         });
-        await exportA4PagedImages(doc.body, { fileName: '门诊病历' });
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const fileName = `${selectedPatient?.name || '患者'}_门诊病历_${dateStr}`;
+        await exportA4PagedImages(doc.body, { fileName });
         toast.success('图片已导出');
       } finally {
         document.body.removeChild(iframe);
@@ -257,14 +311,19 @@ export default function EmrOutpatientNewPage() {
     const today = new Date().toLocaleDateString('zh-CN');
     const signaturesHtml = `
       <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '28mm'};${showSeal ? 'padding-right:55mm;padding-bottom:12mm;' : ''}overflow:visible;">
-        ${showSeal ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;bottom:-5mm;width:50mm;height:50mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />` : ''}
-        <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
-          <div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-            <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-            <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+        ${showSeal ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;top:-10mm;width:50mm;height:50mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />` : ''}
+        <div style="display:flex;justify-content:flex-end;position:relative;z-index:2;">
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2mm;min-width:60mm;">
+            <div style="display:flex;align-items:flex-end;gap:2mm;width:100%;">
+              <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;width:24mm;text-align:right;">医师签名：</span>
+              <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:2mm;width:100%;">
+              <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;width:24mm;text-align:right;color:#4a5568;">日　　期：</span>
+              <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:6mm;display:flex;align-items:flex-end;justify-content:flex-start;padding-left:2mm;font-size:9.5pt;color:#4a5568;">${today}</div>
+            </div>
           </div>
         </div>
-        <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
       </div>
     `;
 
@@ -733,6 +792,7 @@ export default function EmrOutpatientNewPage() {
       },
       department: getClinicDepartmentName(dept),
       status: '草稿',
+      existingId: editingId || undefined,
     });
     toast.success('门诊病历草稿已保存');
     // 保存后跳转到列表页立即可见
@@ -761,6 +821,7 @@ export default function EmrOutpatientNewPage() {
       },
       department: getClinicDepartmentName(dept),
       status: '待质控',
+      existingId: editingId || undefined,
     });
     toast.success('门诊病历已提交审核，状态：待质控');
     // 提交后跳转到列表页立即可见
@@ -994,7 +1055,7 @@ export default function EmrOutpatientNewPage() {
           <div className="max-w-4xl mx-auto space-y-5">
             {SECTIONS.map((section) => (
               <div key={section.key}>
-                <h3 className={`text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 ${section.accent} pl-2`}>
+                <h3 className={`text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 ${section.accent} pl-2 pb-1 border-b border-slate-200`}>
                   {section.label}
                 </h3>
                 {section.key === 'diagnosis' || section.key === 'preliminaryDiagnosis' ? (
@@ -1111,9 +1172,9 @@ export default function EmrOutpatientNewPage() {
               >
                 <div />
                 <div
-                  className="relative inline-block text-center"
+                  className="relative inline-block"
                   style={{
-                    padding: '10mm 10mm 8mm',
+                    padding: '2mm 20mm 4mm 4mm',
                     minWidth: '70mm',
                     minHeight: '60mm',
                     overflow: 'visible',
@@ -1125,23 +1186,30 @@ export default function EmrOutpatientNewPage() {
                       alt="医院公章"
                       style={{
                         position: 'absolute',
-                        left: '50%',
-                        top: '45%',
-                        transform: 'translate(-50%, -50%)',
+                        right: '-5mm',
+                        top: '-15mm',
                         width: '50mm',
                         height: '50mm',
-                        opacity: 1,
+                        opacity: 0.85,
                         pointerEvents: 'none',
                         objectFit: 'contain',
                         zIndex: 0,
                       }}
                     />
                   )}
-                    <div className="relative z-10">
-                    <DoctorSignature doctorName="乐可" showImage size="md" className="whitespace-nowrap" />
-                  </div>
-                  <div className="relative z-10 text-xs text-slate-500 mt-2">
-                    {new Date().toLocaleDateString('zh-CN')}
+                  <div className="relative z-10" style={{ textAlign: 'left' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}>
+                      <span style={{ fontSize: '14px', whiteSpace: 'nowrap', width: '80px', textAlign: 'right', flexShrink: 0, color: '#000' }}>医师签名：</span>
+                      <div style={{ flex: 1, minWidth: '120px', borderBottom: '1px solid #2d3748', height: '36px', display: 'flex', alignItems: 'center' }}>
+                        <DoctorSignature doctorName="乐可" showImage size="md" className="whitespace-nowrap" />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', marginTop: '4px' }}>
+                      <span style={{ fontSize: '13px', whiteSpace: 'nowrap', width: '80px', textAlign: 'right', flexShrink: 0, color: '#4a5568' }}>日　　期：</span>
+                      <div style={{ flex: 1, minWidth: '120px', borderBottom: '1px solid #2d3748', height: '24px', display: 'flex', alignItems: 'center', paddingLeft: '6px', fontSize: '12px', color: '#4a5568' }}>
+                        {new Date().toLocaleDateString('zh-CN')}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -56,6 +56,7 @@ export interface OutpatientRecordA4Props {
     gender: string;
     age: string;
     department: string;
+    ward?: string;
     recordNo?: string;
     visitDate: string;
     phone?: string;
@@ -164,44 +165,49 @@ export function OutpatientRecordA4({
           </div>
         </div>
         <div className="record-title-block">
-          <div className="record-title-cn">门 诊 病 历</div>
+          <div className="record-title-cn">门（急）诊病历</div>
           <div className="record-title-en">OUTPATIENT MEDICAL RECORD</div>
         </div>
-        <div className="header-divider" />
 
-        {/* 患者信息表 */}
-        <table className="patient-info-table">
-          <tbody>
-            <tr>
-              <td style={{ width: '25%' }}>
-                <span className="label">姓名：</span>
-                <span className="value">{patient.name || '____________'}</span>
-              </td>
-              <td style={{ width: '25%' }}>
-                <span className="label">性别：</span>
-                <span className="value">{patient.gender || '____'}</span>
-              </td>
-              <td style={{ width: '25%' }}>
-                <span className="label">年龄：</span>
-                <span className="value">{patient.age || '________'}</span>
-              </td>
-              <td style={{ width: '25%' }}>
-                <span className="label">门诊号：</span>
-                <span className="value">{patient.recordNo || '__________'}</span>
-              </td>
-            </tr>
-            <tr>
-              <td colSpan={2}>
-                <span className="label">就诊科室：</span>
-                <span className="value">{patient.department || '__________'}</span>
-              </td>
-              <td colSpan={2}>
-                <span className="label">就诊日期：</span>
-                <span className="value">{patient.visitDate || '__________'}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        {/* 患者信息栏 */}
+        <div className="patient-info-bar">
+          <div className="info-row">
+            <div className="info-item">
+              <span className="label">姓　名：</span>
+              <span className="value">{patient.name || ''}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">性　别：</span>
+              <span className="value">{patient.gender || ''}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">年　龄：</span>
+              <span className="value">{patient.age || ''}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">门 诊 号：</span>
+              <span className="value">{patient.recordNo || ''}</span>
+            </div>
+          </div>
+          <div className="info-row">
+            <div className="info-item">
+              <span className="label">科　别：</span>
+              <span className="value">{patient.department || ''}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">病　区：</span>
+              <span className="value">{patient.ward || ''}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">床　号：</span>
+              <span className="value"></span>
+            </div>
+            <div className="info-item">
+              <span className="label">就诊日期：</span>
+              <span className="value">{patient.visitDate || ''}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* ===== 正文 ===== */}
@@ -414,35 +420,54 @@ export function OutpatientRecordA4({
             className="hospital-stamp"
           />
         )}
-        <div className="signature-row">
-          {signature.doctors.map((doc: PrintDoctor, idx: number) => (
-            <div key={idx} className="signature-item">
-              <span className="sig-label">医师签名：</span>
-              <div className="sig-line-box">
-                <span className="sig-name">{doc.name || ''}</span>
-                {doc.signatureUrl && (
-                  <Image
-                    src={doc.signatureUrl}
-                    alt={`${doc.name} 签名`}
-                    className="sig-image"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                  />
-                )}
-              </div>
+        <div className="signature-group">
+          <div className="signature-line">
+            <span className="sig-label">医师签名：</span>
+            <div className="sig-line-box">
+              {(() => {
+                const signedDoctors = signature.doctors.filter(
+                  (d: PrintDoctor) => d.signatureUrl,
+                );
+                const displayDoctor = signedDoctors.length > 0
+                  ? signedDoctors[0]
+                  : signature.doctors[0] ?? null;
+                return displayDoctor ? (
+                  <>
+                    {displayDoctor.signatureUrl && (
+                      <img
+                        src={displayDoctor.signatureUrl}
+                        alt={`${displayDoctor.name} 签名`}
+                        className="sig-image"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          img.style.display = 'none';
+                          const fb = img.nextElementSibling as HTMLElement | null;
+                          if (fb) fb.style.display = 'inline-block';
+                        }}
+                      />
+                    )}
+                    <span
+                      className="sig-name"
+                      style={{
+                        display: displayDoctor.signatureUrl ? 'none' : 'inline-block',
+                        fontFamily: '"KaiTi", "楷体", "STKaiti", cursive',
+                        fontSize: 20,
+                        color: '#000',
+                        lineHeight: 1.1,
+                      }}
+                    >{displayDoctor.name || ''}</span>
+                  </>
+                ) : null;
+              })()}
             </div>
-          ))}
-          {signature.doctors.length === 0 && (
-            <div className="signature-item">
-              <span className="sig-label">医师签名：</span>
-              <div className="sig-line-box">
-                <span className="sig-name"></span>
-              </div>
+          </div>
+          <div className="signature-line">
+            <span className="sig-label">日　　期：</span>
+            <div className="sig-line-box">
+              <span className="sig-date">{signature.date || ''}</span>
             </div>
-          )}
+          </div>
         </div>
-        {signature.date && (
-          <div className="print-date">{signature.date}</div>
-        )}
       </div>
     </div>
   );

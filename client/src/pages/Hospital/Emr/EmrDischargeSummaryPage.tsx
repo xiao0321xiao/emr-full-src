@@ -21,6 +21,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -115,7 +116,7 @@ export default function EmrDischargeSummaryPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -124,12 +125,16 @@ export default function EmrDischargeSummaryPage() {
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
-  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 100px; border-bottom: none; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; }
+  .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; }
+  .print-signature-label { width: 84px; font-size: 14px; color: #1e293b; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; }
+  .print-signature-line { flex: 1; min-width: 160px; display: flex; align-items: flex-end; justify-content: center; height: 40px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; gap: 6px; }
+  .print-signature-img { display: flex; justify-content: center; align-items: flex-end; height: 40px; overflow: hidden; flex-shrink: 0; }
+  .print-signature-img img { max-width: 120px; max-height: 40px; width: auto; height: 100%; object-fit: contain; background: transparent; }
+  .print-signature-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+  .print-date-label { width: 84px; font-size: 14px; color: #1e293b; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; }
+  .print-date-val { flex: 1; min-width: 160px; border-bottom: 1px solid #1e293b; padding: 0 4px; padding-bottom: 2px; font-size: 14px; text-align: center; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -142,7 +147,7 @@ export default function EmrDischargeSummaryPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
+    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;">
       <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
@@ -152,14 +157,16 @@ export default function EmrDischargeSummaryPage() {
     <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
   </div>
   <div class="print-signature-block">
-    <div>
+    <div class="print-signature-inner">
       <div class="print-signature-row">
         <div class="print-signature-label">医师签名：</div>
-        <div class="print-signature-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+        <div class="print-signature-line">
+          <div class="print-signature-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+        </div>
       </div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">日期：</div>
-        <div class="print-signature-value">${today}</div>
+      <div class="print-signature-date-row">
+        <div class="print-date-label">日　　期：</div>
+        <div class="print-date-val">${today}</div>
       </div>
     </div>
   </div>
@@ -197,14 +204,18 @@ export default function EmrDischargeSummaryPage() {
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${patient?.name || '患者'}_出院小结_${dateStr}`;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '出院小结',
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        });
     };
 
     iframe.onload = () => {

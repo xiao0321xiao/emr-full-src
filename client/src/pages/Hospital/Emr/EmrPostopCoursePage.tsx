@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { saveDocRecord, createNewRecord, getDocHistory } from '@client/src/utils/doc-storage';
+import type { DocRecord, DocRecordStatus } from '@shared/api.interface';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   FileText,
   User,
@@ -83,60 +86,133 @@ export default function EmrPostopCoursePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
   const [content, setContent] = useState('');
-  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
+  const [status, setStatus] = useState<DocRecordStatus>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
+  const [record, setRecord] = useState<DocRecord | null>(null);
+  const isMountedRef = useRef(true);
 
-  const STORAGE_KEY = 'emr_postop_course';
+  const POSTOP_DOC_ID = 26;
+  const POSTOP_DOC_NAME = '术后首次病程记录';
 
-  // 切换患者时从 localStorage 加载
+  const STATUS_LEVELS: Record<DocRecordStatus, number> = {
+    draft: 0,
+    saved: 1,
+    pending_review: 2,
+    qc_pending: 3,
+    qc_done: 4,
+  };
+
+  // 切换患者时从后端 + localStorage 加载记录
   useEffect(() => {
+    isMountedRef.current = true;
     if (!patient) {
       setContent('');
       setSigningDoctor('');
       setIsEditing(false);
+      setStatus('draft');
+      setRecord(null);
       return;
     }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const data = JSON.parse(saved);
-        setContent(data.content || BLANK_POSTOP_COURSE_TEMPLATE);
-        setSigningDoctor(data.signingDoctor || '');
-        setStatus(data.status || 'draft');
-      } else {
+    let cancelled = false;
+    (async () => {
+      try {
+        const history = await getDocHistory(POSTOP_DOC_ID, patient.id);
+        if (cancelled || !isMountedRef.current) return;
+        if (history.length > 0) {
+          const latest = history[0];
+          setRecord(latest);
+          const contentVal = latest.formData.content;
+          setContent(
+            Array.isArray(contentVal)
+              ? contentVal.join('\n') || BLANK_POSTOP_COURSE_TEMPLATE
+              : contentVal || BLANK_POSTOP_COURSE_TEMPLATE
+          );
+          setSigningDoctor(latest.doctorName || '');
+          setStatus(latest.status);
+        } else {
+          setRecord(null);
+          setContent(BLANK_POSTOP_COURSE_TEMPLATE);
+          setSigningDoctor('');
+          setStatus('draft');
+        }
+        setIsEditing(false);
+      } catch {
+        if (cancelled || !isMountedRef.current) return;
         setContent(BLANK_POSTOP_COURSE_TEMPLATE);
         setSigningDoctor('');
         setStatus('draft');
+        setRecord(null);
       }
-      setIsEditing(false);
-    } catch {
-      setContent(BLANK_POSTOP_COURSE_TEMPLATE);
-      setSigningDoctor('');
-      setStatus('draft');
-    }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [patient]);
 
-  const handleSave = () => {
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const buildRecordToSave = (targetStatus: DocRecordStatus): DocRecord => {
+    const currentLevel = record ? STATUS_LEVELS[record.status] : 0;
+    const targetLevel = STATUS_LEVELS[targetStatus];
+    const finalStatus: DocRecordStatus =
+      targetLevel > currentLevel ? targetStatus : (record?.status ?? 'draft');
+
+    const base: DocRecord = record ?? createNewRecord(POSTOP_DOC_ID, POSTOP_DOC_NAME);
+    return {
+      ...base,
+      docName: POSTOP_DOC_NAME,
+      patientId: patient?.id ?? '',
+      patientName: patient?.name ?? '',
+      formData: {
+        ...base.formData,
+        content,
+      },
+      doctorName: signingDoctor || undefined,
+      doctorSigned: !!signingDoctor,
+      status: finalStatus,
+    };
+  };
+
+  const handleSave = async (targetStatus: DocRecordStatus = 'saved') => {
     if (!patient) {
       toast.error('请先选择患者');
       return;
     }
+    const toSave = buildRecordToSave(targetStatus);
+    const msgMap: Record<DocRecordStatus, string> = {
+      draft: '已保存为草稿',
+      saved: '术后首次病程记录已保存',
+      pending_review: '术后首次病程记录已提交审核，状态：待质控',
+      qc_pending: '已提交质控',
+      qc_done: '已质控',
+    };
     try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      const saved = await saveDocRecord(toSave);
+      if (!isMountedRef.current) return;
+      setRecord(saved);
+      setStatus(saved.status);
       setIsEditing(false);
-      toast.success('术后首次病程记录已保存');
-    } catch {
-      toast.error('保存失败');
+      toast.success(msgMap[saved.status] || '已保存');
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      const errMsg = err instanceof Error ? err.message : '保存失败，请稍后重试';
+      toast.error(errMsg);
+      logger.error('保存术后首次病程记录失败', err);
     }
   };
 
-  const handleSubmit = () => {
-    setStatus('pending-review');
-    setIsEditing(false);
-    toast.success('术后首次病程记录已提交审核，状态：待质控');
+  const handleSubmit = async () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    // 先保存内容，再推进状态到 pending_review
+    await handleSave('pending_review');
   };
 
   const buildPrintHtml = (): string => {
@@ -152,7 +228,7 @@ export default function EmrPostopCoursePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
 .print-emblem-col { display: flex; align-items: center; gap: 12px; }
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -179,7 +255,7 @@ img { max-width: 100%; }
         <div class="print-hospital-en">${hospitalEnName}</div>
       </div>
     </div>
-    <div class="print-patient-info">
+    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;">
       <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
@@ -194,7 +270,7 @@ img { max-width: 100%; }
       <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="医师签名" />` : ''}</span>
     </div>
     <div class="print-signature-row">
-      <span class="print-signature-label">日期：</span>
+      <span class="print-signature-label">日　　期：</span>
       <span class="print-signature-value">${dateStr}</span>
     </div>
   </div>
@@ -216,6 +292,7 @@ img { max-width: 100%; }
       return;
     }
     const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${patient?.name || '患者'}_术后首次病程记录_${dateStr}`;
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -226,12 +303,16 @@ img { max-width: 100%; }
       setTimeout(() => {
         const body = doc.body;
         import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-          exportA4PagedImages(body, {
-            fileName: `术后首次病程记录_${dateStr}`,
-          }).finally(() => {
+          exportA4PagedImages(body, { fileName }).then(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          }).catch((err: unknown) => {
+            logger.error('导出图片失败', err);
+            toast.error('导出图片失败，请稍后重试');
             if (iframe.parentNode) document.body.removeChild(iframe);
           });
-        }).catch(() => {
+        }).catch((err: unknown) => {
+          logger.error('导出图片失败', err);
+          toast.error('导出图片失败，请稍后重试');
           if (iframe.parentNode) document.body.removeChild(iframe);
         });
       }, 300);
@@ -263,8 +344,8 @@ img { max-width: 100%; }
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-56">
+            <div className="flex flex-wrap justify-end items-center gap-2">
+              <div className="w-56 shrink-0">
                 <PatientSelect
                   value={patient?.id}
                   onChange={setPatient}
@@ -290,19 +371,19 @@ img { max-width: 100%; }
                 {viewMode === 'edit' ? '查看' : '编辑'}
               </Button>
               {isEditing && (
-                <Button variant="outline" onClick={handleSave}>
+                <Button variant="outline" onClick={() => handleSave('saved')}>
                   <Save className="w-4 h-4 mr-1" />
                   保存
                 </Button>
               )}
-              {status !== 'completed' && (
+              {status !== 'qc_done' && (
                 <Button
                   variant="default"
                   onClick={handleSubmit}
-                  disabled={status === 'pending-review'}
+                  disabled={status === 'pending_review' || status === 'qc_pending'}
                 >
                   <CheckCircle className="w-4 h-4 mr-1" />
-                  {status === 'pending-review' ? '待质控中' : '提交审核'}
+                  {status === 'pending_review' || status === 'qc_pending' ? '待质控中' : '提交审核'}
                 </Button>
               )}
             </div>
@@ -422,7 +503,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-signature-row print-seal-row">
-              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-label">日　　期：</div>
               <div className="print-signature-value print-seal-date-value">{printDate}</div>
             </div>
           </div>

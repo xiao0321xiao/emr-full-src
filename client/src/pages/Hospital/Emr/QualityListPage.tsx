@@ -388,7 +388,7 @@ export default function QualityListPage() {
         </span>
       </div>
       <div class="print-signature-row">
-        <span class="print-signature-label">日期：</span>
+        <span class="print-signature-label">日　　期：</span>
         <span class="print-signature-value">${record.time}</span>
       </div>
     </div>

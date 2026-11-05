@@ -1,7 +1,6 @@
 import React from 'react';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { getSignatureByName, buildSignatureImgHtml } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { Image } from '@client/src/components/ui/image';
 
 interface VitalRecord {
   id: string;
@@ -371,116 +370,164 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         >
           {/* 第1格：麻醉医师签名 */}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-              麻醉医师签名：
-            </span>
             <div style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
               display: 'flex',
               alignItems: 'flex-end',
+              minHeight: 44,
               gap: 6,
-              paddingBottom: 2,
             }}>
-              {data.anesthetist && (
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}>
-                  {data.anesthetist}
-                </span>
-              )}
-              {anesthesiologistSigSrc && (
-                <Image
-                  src={anesthesiologistSigSrc}
-                  alt="麻醉医师签名"
-                  style={{
-                    height: 36,
-                    width: 'auto',
-                    maxWidth: 140,
-                    objectFit: 'contain',
+              <span style={{
+                flexShrink: 0,
+                width: '5em',
+                minWidth: '5em',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                textJustify: 'inter-character',
+                fontSize: FONT_SIZE,
+                color: '#000',
+                fontFamily: FONT,
+                whiteSpace: 'nowrap',
+                lineHeight: 1.5,
+                paddingBottom: 2,
+              }}>
+                麻醉医师签名：
+              </span>
+              <div style={{
+                flex: 1,
+                minWidth: 0,
+                borderBottom: '1px solid #000',
+                minHeight: 40,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                gap: 6,
+                paddingBottom: 2,
+              }}>
+                {data.anesthetist && (
+                  <span style={{
+                    fontFamily: FONT,
+                    fontSize: FONT_SIZE,
+                    color: '#000',
+                    lineHeight: 1.3,
                     flexShrink: 0,
-                    opacity: 0.9,
-                    display: 'block',
-                    background: 'transparent',
-                  }}
-                />
-              )}
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {data.anesthetist}
+                  </span>
+                )}
+                {anesthesiologistSigSrc && (
+                  <span
+                    dangerouslySetInnerHTML={{
+                      __html: buildSignatureImgHtml(anesthesiologistSigSrc, data.anesthetist || '', { heightPx: 36, alt: '麻醉医师签名' }),
+                    }}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
           {/* 第2格：手术医师签名 */}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-              手术医师签名：
-            </span>
             <div style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
               display: 'flex',
               alignItems: 'flex-end',
+              minHeight: 44,
               gap: 6,
-              paddingBottom: 2,
             }}>
-              {data.surgeon && (
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}>
-                  {data.surgeon}
-                </span>
-              )}
-              {surgeonSigSrc && (
-                <Image
-                  src={surgeonSigSrc}
-                  alt="手术医师签名"
-                  style={{
-                    height: 36,
-                    width: 'auto',
-                    maxWidth: 140,
-                    objectFit: 'contain',
+              <span style={{
+                flexShrink: 0,
+                width: '5em',
+                minWidth: '5em',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                textJustify: 'inter-character',
+                fontSize: FONT_SIZE,
+                color: '#000',
+                fontFamily: FONT,
+                whiteSpace: 'nowrap',
+                lineHeight: 1.5,
+                paddingBottom: 2,
+              }}>
+                手术医师签名：
+              </span>
+              <div style={{
+                flex: 1,
+                minWidth: 0,
+                borderBottom: '1px solid #000',
+                minHeight: 40,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                gap: 6,
+                paddingBottom: 2,
+              }}>
+                {data.surgeon && (
+                  <span style={{
+                    fontFamily: FONT,
+                    fontSize: FONT_SIZE,
+                    color: '#000',
+                    lineHeight: 1.3,
                     flexShrink: 0,
-                    opacity: 0.9,
-                    display: 'block',
-                    background: 'transparent',
-                  }}
-                />
-              )}
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {data.surgeon}
+                  </span>
+                )}
+                {surgeonSigSrc && (
+                  <span
+                    dangerouslySetInnerHTML={{
+                      __html: buildSignatureImgHtml(surgeonSigSrc, data.surgeon || '', { heightPx: 36, alt: '手术医师签名' }),
+                    }}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
           {/* 第3格：记录日期 */}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-              日　　期：
-            </span>
             <div style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
               display: 'flex',
               alignItems: 'flex-end',
-              paddingBottom: 2,
+              minHeight: 44,
+              gap: 6,
             }}>
               <span style={{
-                fontFamily: FONT,
+                flexShrink: 0,
+                width: '5em',
+                minWidth: '5em',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                textJustify: 'inter-character',
                 fontSize: FONT_SIZE,
                 color: '#000',
-                lineHeight: 1.3,
+                fontFamily: FONT,
                 whiteSpace: 'nowrap',
+                lineHeight: 1.5,
+                paddingBottom: 2,
               }}>
-                {data.signatureDate || formatDate(data.surgeryDate) || ''}
+                日　　期：
               </span>
+              <div style={{
+                flex: 1,
+                minWidth: 0,
+                borderBottom: '1px solid #000',
+                minHeight: 40,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                paddingBottom: 2,
+              }}>
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {data.signatureDate || formatDate(data.surgeryDate) || ''}
+                </span>
+              </div>
             </div>
           </div>
         </div>

@@ -1209,7 +1209,7 @@ export default function ConsentSpecialPage() {
         </div>
 
         <div style={{ textAlign: 'right', marginTop: '20px' }}>
-          日期：{form.signatureDate || new Date().toLocaleDateString('zh-CN')}
+          日　　期：{form.signatureDate || new Date().toLocaleDateString('zh-CN')}
         </div>
       </div>
 

@@ -371,7 +371,8 @@ const AdminReportPage: React.FC = () => {
       <div class="rpt-sign-line">
         <span class="rpt-sign-label">心理咨询师：</span>
         <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
+        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+        <span class="rpt-sign-fallback" style="display:none;font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:18px;font-weight:bold;color:#1a202c;">乐可</span>
       </div>
       <div class="rpt-date">报告日期：${escapeHtml(testDate)}</div>
     </div>

@@ -64,7 +64,7 @@ const REG_TYPE_FEES: Record<RegType, number> = {
 const mockData: RegistrationRecord[] = [];
 
 const departments = ['内科', '外科', '儿科', '妇产科', '急诊科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科'];
-const doctors = ['李医生', '王医生', '赵医生', '陈医生', '孙医生', '吴医生', '郑医生', '乐医生'];
+const doctors = ['乐可', '乐海', '乐安', '乐平', '乐康', '乐意', '乐清', '乐怡'];
 
 const statusMap: Record<RegStatus, { label: string; className: string }> = {
   '已挂号': { label: '已挂号', className: 'bg-blue-100 text-blue-700' },

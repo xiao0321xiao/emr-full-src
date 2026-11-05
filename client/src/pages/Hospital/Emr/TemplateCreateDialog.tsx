@@ -86,6 +86,7 @@ export default function TemplateCreateDialog({
       categoryId: 'cat_custom',
       version: 'V1.0',
       paperSize: form.paperSize,
+      source: 'custom',
       fontFamily: form.fontFamily,
       fontSize: form.fontSize,
       content: '<p><br></p>',

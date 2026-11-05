@@ -41,6 +41,7 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import {
@@ -287,15 +288,24 @@ export default function ConsentCriticalPage() {
       doctorSigned: false,
       noticeTime: '',
     };
-    exportXiangyaImage(buildPrintHtml(emptyData), '病危病重通知书-模板')
+    const dateStr = new Date().toISOString().slice(0, 10);
+    exportXiangyaImage(buildPrintHtml(emptyData), `病危病重通知书-模板_${dateStr}`)
       .then(() => toast.success('模板导出成功'))
-      .catch(() => toast.error('导出失败'));
+      .catch((err: unknown) => {
+        logger.error('导出模板失败', err);
+        toast.error('导出失败');
+      });
   };
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '病危病重通知书')
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}`;
+    exportXiangyaImage(buildPrintHtml(), fileName)
       .then(() => toast.success('导出图片成功'))
-      .catch(() => toast.error('导出图片失败'));
+      .catch((err: unknown) => {
+        logger.error('导出图片失败', err);
+        toast.error('导出图片失败，请稍后重试');
+      });
   };
 
   const handlePrint = () => {

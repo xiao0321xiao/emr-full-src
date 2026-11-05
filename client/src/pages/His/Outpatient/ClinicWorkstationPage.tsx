@@ -1977,7 +1977,7 @@ export default function ClinicWorkstationPage() {
         <div>医师签名：<span style="${lineStyle} width: 100px; border-bottom: none;">&nbsp;</span></div>
       </div>
       <div style="margin-top: 8px; display: flex; justify-content: flex-end; font-size: 12px; color: #333;">
-        日期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
+        日　　期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
       </div>
     `;
 
@@ -2152,7 +2152,7 @@ export default function ClinicWorkstationPage() {
                </div>`
           }
         </div>
-        <div style="text-align:right;font-size:9.5pt;color:#000;font-weight:400;margin-top:2mm;">日期：${today}</div>
+        <div style="text-align:right;font-size:9.5pt;color:#000;font-weight:400;margin-top:2mm;">日　　期：${today}</div>
       </div>
     `;
 

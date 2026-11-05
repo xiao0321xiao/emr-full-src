@@ -53,11 +53,11 @@ interface Courseware {
 }
 
 const trainingPlans: TrainingPlan[] = [
-  { id: 'TP202401001', title: '院感防控基础知识培训', category: '基础培训', lecturer: '张主任', date: '2024-01-15 14:00', duration: '2小时', participants: 86, status: '已完成' },
-  { id: 'TP202401002', title: '手卫生规范与依从性管理', category: '专项培训', lecturer: '李医师', date: '2024-01-22 09:00', duration: '1.5小时', participants: 120, status: '已完成' },
-  { id: 'TP202402001', title: '多重耐药菌感染防控', category: '专项培训', lecturer: '王教授', date: '2024-02-05 14:00', duration: '2小时', participants: 95, status: '进行中' },
-  { id: 'TP202402002', title: '医疗废物分类与处置', category: '基础培训', lecturer: '赵护师', date: '2024-02-20 10:00', duration: '1小时', participants: 68, status: '未开始' },
-  { id: 'TP202403001', title: '手术部位感染预防', category: '专项培训', lecturer: '陈主任', date: '2024-03-10 14:00', duration: '2.5小时', participants: 72, status: '未开始' },
+  { id: 'TP202401001', title: '院感防控基础知识培训', category: '基础培训', lecturer: '乐康主任', date: '2024-01-15 14:00', duration: '2小时', participants: 86, status: '已完成' },
+  { id: 'TP202401002', title: '手卫生规范与依从性管理', category: '专项培训', lecturer: '乐怡医师', date: '2024-01-22 09:00', duration: '1.5小时', participants: 120, status: '已完成' },
+  { id: 'TP202402001', title: '多重耐药菌感染防控', category: '专项培训', lecturer: '乐安教授', date: '2024-02-05 14:00', duration: '2小时', participants: 95, status: '进行中' },
+  { id: 'TP202402002', title: '医疗废物分类与处置', category: '基础培训', lecturer: '乐清护师', date: '2024-02-20 10:00', duration: '1小时', participants: 68, status: '未开始' },
+  { id: 'TP202403001', title: '手术部位感染预防', category: '专项培训', lecturer: '乐季主任', date: '2024-03-10 14:00', duration: '2.5小时', participants: 72, status: '未开始' },
 ];
 
 const examRecords: ExamRecord[] = [

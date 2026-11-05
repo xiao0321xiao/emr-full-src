@@ -68,8 +68,8 @@ export function getDoctorHandwrittenSignature(
 
 /**
  * 构建签名图 HTML 片段（用于打印 document.write 的场景）
- * - img 自带 onerror 兜底：加载失败时隐藏图片，显示手写体姓名
  * - 样式：height: 28px; width: auto; 保持原始比例
+ * - 无签名图时返回手写体姓名兜底 span
  */
 export function buildSignatureImgHtml(
   sigUrl: string,
@@ -81,6 +81,5 @@ export function buildSignatureImgHtml(
   if (!sigUrl) {
     return `<span style="font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;">${name}</span>`;
   }
-  // onerror: 隐藏图片，显示下一个兄弟 span（手写体姓名兜底）
-  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sig-fallback-text" style="display:none;font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;vertical-align:middle;">${name}</span>`;
+  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" />`;
 }

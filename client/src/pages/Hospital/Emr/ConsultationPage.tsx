@@ -806,7 +806,7 @@ export default function ConsultationPage() {
           </span>
         </div>
         <div class="signature-date-row">
-          日　　　　期：${requestDate}
+          日　　期：${requestDate}
         </div>
       </div>
       <div class="signature-col">
@@ -817,7 +817,7 @@ export default function ConsultationPage() {
           </span>
         </div>
         <div class="signature-date-row">
-          日　　　　期：${replyDate || ''}
+          日　　期：${replyDate || ''}
         </div>
       </div>
     </div>
@@ -853,9 +853,11 @@ export default function ConsultationPage() {
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${selectedRecord.patientName || '患者'}_会诊单_${dateStr}`;
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(printNode, { fileName: `会诊单_${selectedRecord.patientName}` });
+        await exportA4PagedImages(printNode, { fileName });
         toast.success('导出图片成功');
       } finally {
         if (container.parentNode) container.parentNode.removeChild(container);

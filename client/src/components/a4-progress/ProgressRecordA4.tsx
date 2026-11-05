@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
+
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import './a4-progress-record.css';
@@ -175,11 +176,30 @@ function SignatureItem({
         </span>
         {sigUrl ? (
           <div className="sig-image-wrap">
-            <Image
+            <img
               src={sigUrl}
               alt={`${doctorName}签名`}
               className="progress-signature-image"
+              onError={(e) => {
+                const img = e.currentTarget;
+                img.style.display = 'none';
+                const fb = img.nextElementSibling as HTMLElement | null;
+                if (fb) fb.style.display = 'inline-block';
+              }}
             />
+            <span
+              style={{
+                display: 'none',
+                fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                fontSize: 24,
+                color: '#000',
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+                verticalAlign: 'middle',
+              }}
+            >
+              {doctorName}
+            </span>
           </div>
         ) : null}
       </div>

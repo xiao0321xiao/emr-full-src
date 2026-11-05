@@ -444,11 +444,11 @@ export default function AnesthesiaPage() {
   .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
   .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .data-table th { border: 1px solid #000; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
-  .signature-block { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
-  .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
-  .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
+  .signature-block { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; gap: 24px; }
+  .signature-col { min-width: 220px; flex: 1; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; display: inline-block; width: 6em; min-width: 6em; text-align: justify; text-align-last: justify; text-justify: inter-character; }
+  .signature-line { flex: 1; display: inline-block; min-height: 34px; border-bottom: 1px solid #000; position: relative; }
   .signature-img { display: inline-block; max-width: 200px; max-height: 38px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
   .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 16px; color: #000; vertical-align: middle; }
   .signature-line-inner { position: absolute; bottom: 2px; left: 8px; white-space: nowrap; }
@@ -537,8 +537,15 @@ export default function AnesthesiaPage() {
           </span>
         </span>
       </div>
-      <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
-        日期：${new Date().toLocaleDateString('zh-CN')}
+    </div>
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">日　　期：</span>
+        <span class="signature-line">
+          <span class="signature-line-inner">
+            ${new Date().toLocaleDateString('zh-CN')}
+          </span>
+        </span>
       </div>
     </div>
   </div>
@@ -598,11 +605,11 @@ export default function AnesthesiaPage() {
         return;
       }
       const body = iframe.contentDocument.body;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${patient?.name || '患者'}_麻醉记录_${dateStr}`;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: `麻醉记录_${patient?.name || ''}`,
-          });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => { document.body.removeChild(iframe); toast.success('导出图片成功'); })
         .catch((e) => {

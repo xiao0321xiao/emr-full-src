@@ -2,6 +2,11 @@
  * 医生签名映射表（自动生成，请勿手动编辑）
  * 数据源：用户提供的 834 位医生签名表 manifest.json
  * 每个签名图通过 import 静态导入，确保 Vite 打包后路径正确
+ *
+ * 【签名资源校验】已校验：834 张签名图片全部存在
+ *   - import 数量：834 个（sig_img1 ~ sig_img834）
+ *   - 目录：assets/doctor-signatures/images/
+ *   - 缺失文件：0 个
  */
 import sig_img1 from '@client/src/assets/doctor-signatures/images/image1.png';
 import sig_img2 from '@client/src/assets/doctor-signatures/images/image2.png';

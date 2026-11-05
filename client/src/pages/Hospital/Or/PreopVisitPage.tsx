@@ -83,6 +83,7 @@ interface PreopVisit {
   gender: string;
   age: number;
   dept: string;
+  ward?: string;
   bedNo: string;
   patientNo: string;
   surgeries: string[];
@@ -91,6 +92,7 @@ interface PreopVisit {
   asa: string;
   risk: string;
   date: string;
+  admissionDate?: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -127,6 +129,7 @@ interface FormData {
   gender: string;
   age: string;
   dept: string;
+  ward: string;
   bedNo: string;
   patientNo: string;
   surgeries: string[];
@@ -135,6 +138,7 @@ interface FormData {
   asa: string;
   risk: string;
   date: string;
+  admissionDate: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -169,6 +173,7 @@ const emptyForm: FormData = {
   gender: '男',
   age: '',
   dept: '普通外科',
+  ward: '',
   bedNo: '',
   patientNo: '',
   surgeries: [''],
@@ -177,6 +182,7 @@ const emptyForm: FormData = {
   asa: 'ASA I级',
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
+  admissionDate: '',
   anesthetist: '',
   status: 'unvisited',
   anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -403,6 +409,7 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
+      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
@@ -411,6 +418,7 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
+      admissionDate: v.admissionDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType,
@@ -449,12 +457,13 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
+      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
       surgeryLevel: v.surgeryLevel || '',
       diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
-
+      admissionDate: v.admissionDate || '',
       asa: v.asa,
       risk: v.risk,
       date: v.date,
@@ -615,6 +624,7 @@ export default function PreopVisitPage() {
     gender: f.gender,
     age: Number(f.age) || 0,
     dept: f.dept,
+    ward: f.ward,
     bedNo: f.bedNo,
     patientNo: f.patientNo,
     surgeries: f.surgeries.filter((s) => s.trim()),
@@ -623,6 +633,7 @@ export default function PreopVisitPage() {
     asa: f.asa,
     risk: f.risk,
     date: f.date,
+    admissionDate: f.admissionDate,
     anesthetist: f.anesthetist,
     status: f.status,
     anesthesiaType: f.anesthesiaType,
@@ -1025,7 +1036,7 @@ export default function PreopVisitPage() {
           <span class="signature-label">访视医师签名：</span>
           <div class="signature-line-box">
             ${data.anesthetist ? `<span class="signature-name">${data.anesthetist}</span>` : ''}
-            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}" /><span class="sig-fallback" style="display:none;font-family:'KaiTi','楷体','STKaiti',serif;font-size:26px;color:#000;line-height:1.1;">${data.anesthetist || ''}</span>` : ''}
           </div>
         </div>
         <div class="signature-date-wrap">
@@ -1141,6 +1152,7 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
+      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
@@ -1149,6 +1161,7 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
+      admissionDate: v.admissionDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType || '全身麻醉',

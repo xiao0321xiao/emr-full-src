@@ -466,21 +466,21 @@ export default function BillingPage() {
 
     const demoBill: SurgeryBillData = {
       id: 'BILL_DEMO_001',
-      billNo: 'SF20251115001',
-      patient: '张大山',
-      gender: '男',
-      age: 56,
-      dept: '普通外科',
-      bedNo: '03-15',
-      patientNo: 'ZY20251115001',
-      surgeryName: '腹腔镜胆囊切除术',
-      surgeryDate: '2025-11-15',
+      billNo: '',
+      patient: '',
+      gender: '',
+      age: 0,
+      dept: '',
+      bedNo: '',
+      patientNo: '',
+      surgeryName: '',
+      surgeryDate: new Date().toISOString().slice(0, 10),
       surgeryLevel: demoLevel,
       anesthesiaType: demoAnesthesia,
       items: demoItems,
       total: Number(demoTotal.toFixed(2)),
       status: 'pending',
-      cashier: '系统演示',
+      cashier: '',
       createdAt: new Date().toISOString(),
     };
 
@@ -901,7 +901,7 @@ export default function BillingPage() {
         </span>
       </div>
       <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
-        日期：${bill.createdAt ? bill.createdAt.slice(0, 10) : new Date().toLocaleDateString('zh-CN')}
+        日　　期：${bill.createdAt ? bill.createdAt.slice(0, 10) : new Date().toLocaleDateString('zh-CN')}
       </div>
     </div>
   </div>

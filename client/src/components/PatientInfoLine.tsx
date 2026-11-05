@@ -52,7 +52,7 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
           className="inline-flex items-baseline"
           style={{ flexShrink: 0 }}
         >
-          <span className="text-sm" style={{ color: '#000', whiteSpace: 'nowrap', flexShrink: 0 }}>{field.label}：</span>
+          <span className="text-sm" style={{ color: '#000', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-block', width: '4em', textAlign: 'justify', textJustify: 'inter-character' }}>{field.label}：</span>
           <span
             className="text-sm text-center"
             style={{

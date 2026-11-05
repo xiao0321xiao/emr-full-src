@@ -781,7 +781,7 @@ export function buildPrintHtml(
                 </span>
               </div>
               <div class="signature-row">
-                <span class="sig-label">日　　　　期：</span>
+                <span class="sig-label">日　　期：</span>
                 <span class="sig-underline">
                   <span class="sig-date">${signatureDateStr}</span>
                 </span>
@@ -795,7 +795,7 @@ export function buildPrintHtml(
               <span class="sig-underline"></span>
             </div>
             <div class="signature-row">
-              <span class="sig-label">日　　　　期：</span>
+              <span class="sig-label">日　　期：</span>
               <span class="sig-underline"></span>
             </div>
           </div>`
@@ -841,6 +841,10 @@ export function buildPrintHtml(
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
+       padding: 8mm 15mm 15mm 15mm;
+     }
+     @media print {
+       body { padding: 0; }
      }
 ${PRINT_HEADER_CSS}
     .print-header {
@@ -848,49 +852,54 @@ ${PRINT_HEADER_CSS}
       break-after: avoid;
       page-break-after: avoid;
     }
-    .patient-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 0 0.5em;
+    .patient-info {
       font-size: 10pt;
       line-height: 1.6;
-      padding: 3px 2px;
+      padding: 4px 2px;
       border-bottom: 1px solid #2d3748;
       box-sizing: border-box;
       width: 100%;
-      overflow: hidden;
-      word-break: break-all;
     }
-    .patient-row.second {
-      border-top: none;
+    .patient-info-row {
+      display: flex;
+      align-items: baseline;
+      gap: 1em;
+      margin-bottom: 8px;
     }
-    .patient-row.first {
-      margin-top: 6px;
+    .patient-info-row:last-child {
+      margin-bottom: 4px;
     }
-    .patient-row span {
-      line-height: 1.8;
-      flex-shrink: 1;
+    .patient-field {
+      display: flex;
+      align-items: baseline;
+      flex: 1;
+      min-width: 0;
+    }
+    .patient-label {
+      display: inline-block;
+      width: 5em;
+      min-width: 5em;
+      text-align: justify;
+      text-align-last: justify;
+      text-justify: inter-character;
+      white-space: nowrap;
+      vertical-align: baseline;
+      flex-shrink: 0;
+    }
+    .patient-value {
+      flex: 1;
+      min-width: 0;
+      border-bottom: 1px solid #000;
+      text-align: center;
+      vertical-align: baseline;
+      padding-bottom: 1px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      line-height: 1.6;
     }
-    .patient-row span::after {
-      content: '　';
-      display: inline;
-    }
-    .patient-row span:last-child::after {
-      content: '';
-    }
-    .patient-row .dept-cell {
-      flex: 1 1 auto;
-      min-width: 0;
-      line-height: 1.8;
-      word-break: break-all;
-      white-space: normal;
-      overflow: visible;
-      text-overflow: clip;
+    .patient-value.dept {
+      text-align: left;
     }
      .section {
        margin-bottom: 6px;
@@ -903,10 +912,12 @@ ${PRINT_HEADER_CSS}
        break-after: avoid;
      }
      .section-label {
-       font-weight: normal;
+       font-weight: bold;
        color: #000;
        display: inline-block;
        margin-bottom: 2px;
+       padding-bottom: 2px;
+       border-bottom: 1px solid #000;
      }
      h1, h2, h3, h4 {
        page-break-after: avoid;
@@ -1074,26 +1085,34 @@ ${PRINT_HEADER_CSS}
          }
        .signature-row {
            display: flex;
-           align-items: center;
+           align-items: baseline;
            height: 28px;
            line-height: 28px;
          }
         .sig-label {
-          font-size: 10.5pt;
-          color: #000;
+          display: inline-block;
+          width: 5em;
+          min-width: 5em;
+          text-align: justify;
+          text-align-last: justify;
+          text-justify: inter-character;
+          white-space: nowrap;
+          vertical-align: baseline;
+          flex-shrink: 0;
           height: 28px;
           line-height: 28px;
-          white-space: nowrap;
-          flex-shrink: 0;
+          font-size: 10.5pt;
+          color: #000;
         }
         .sig-underline {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 240px;
+          width: 220px;
           height: 28px;
           border-bottom: 1px solid #000;
           gap: 10px;
+          vertical-align: baseline;
         }
         .sig-name {
           font-size: 10.5pt;
@@ -1186,16 +1205,36 @@ ${PRINT_HEADER_CSS}
     showDivider: true,
   })}
 
-  <div class="patient-row">
-    <span>姓名：${record.patientName || '____________'}</span>
-    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
-    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
-    <span>登记号：${record.recordNo}</span>
+  <div class="patient-info">
+    <div class="patient-info-row">
+      <div class="patient-field">
+        <span class="patient-label">姓名：</span>
+        <span class="patient-value">${record.patientName || ''}</span>
+      </div>
+      <div class="patient-field">
+        <span class="patient-label">性别：</span>
+        <span class="patient-value">${record.gender || ''}</span>
+      </div>
+      <div class="patient-field">
+        <span class="patient-label">年龄：</span>
+        <span class="patient-value">${record.age ? formatAge(record.age, '') : ''}</span>
+      </div>
+      <div class="patient-field">
+        <span class="patient-label">登记号：</span>
+        <span class="patient-value">${record.recordNo}</span>
+      </div>
+    </div>
+    <div class="patient-info-row">
+      <div class="patient-field">
+        <span class="patient-label">科别：</span>
+        <span class="patient-value dept">${deptDisplay}门诊</span>
+      </div>
+      <div class="patient-field">
+        <span class="patient-label">就诊日期：</span>
+        <span class="patient-value">${visitDateStr}</span>
+      </div>
+    </div>
   </div>
-     <div class="patient-row second">
-       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
-       <span>就诊日期：${visitDateStr}</span>
-     </div>
 
    ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}

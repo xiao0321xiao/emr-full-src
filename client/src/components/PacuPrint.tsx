@@ -1,6 +1,6 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { Image } from '@client/src/components/ui/image';
+
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 interface PacuPrintProps {
@@ -174,55 +174,106 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
 
-  const SignLine: React.FC<{
-    label: string;
-    name?: string;
-    sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
+const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ label, name, sigSrc }) => {
+  return (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-      <span className="print-label" style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', fontWeight: 500, textAlign: 'left', paddingRight: 0, marginBottom: 4 }}>
-        {label}：
-      </span>
-      <div style={{
-        flex: 1,
-        borderBottom: '1px solid #000',
-        minHeight: 40,
-        display: 'flex',
-        alignItems: 'flex-end',
-        gap: 6,
-        paddingBottom: 2,
-      }}>
-        {name && (
-          <span style={{
-            fontFamily: FONT,
-            fontSize: FONT_SIZE,
-            color: '#000',
-            lineHeight: 1.3,
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-          }}>
-            {name}
-          </span>
-        )}
-        {sigSrc && (
-          <Image
-            src={sigSrc}
-            alt={`${name || ''}签名`}
-            style={{
-              height: '36px',
-              width: 'auto',
-              maxWidth: 140,
-              objectFit: 'contain',
+      <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
+        <span style={{
+          flexShrink: 0,
+          width: '6em',
+          minWidth: '6em',
+          textAlign: 'justify',
+          textAlignLast: 'justify',
+          textJustify: 'inter-character',
+          fontSize: FONT_SIZE,
+          color: '#000',
+          fontFamily: FONT,
+          whiteSpace: 'nowrap',
+          paddingBottom: 2,
+          lineHeight: 1.5,
+        }}>
+          {label}：
+        </span>
+        <div style={{
+          flex: 1,
+          minWidth: 0,
+          borderBottom: '1px solid #000',
+          minHeight: 40,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          paddingBottom: 2,
+          gap: 6,
+        }}>
+          {name && (
+            <span style={{
+              fontFamily: FONT,
+              fontSize: FONT_SIZE,
+              color: '#000',
+              lineHeight: 1.3,
+              whiteSpace: 'nowrap',
               flexShrink: 0,
-              opacity: 0.9,
-              display: 'block',
-              backgroundColor: 'transparent',
-            }}
-          />
-        )}
+            }}>
+              {name}
+            </span>
+          )}
+          {sigSrc ? (
+            <>
+              <img
+                src={sigSrc}
+                alt={`${label}签名`}
+                style={{
+                  maxHeight: 36,
+                  height: 36,
+                  width: 'auto',
+                  objectFit: 'contain',
+                  backgroundColor: 'transparent',
+                  display: 'block',
+                  flexShrink: 0,
+                  opacity: 0.9,
+                }}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  img.style.display = 'none';
+                  const fb = img.nextElementSibling as HTMLElement | null;
+                  if (fb) fb.style.display = 'inline-block';
+                }}
+              />
+              <span
+                style={{
+                  display: 'none',
+                  fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                  fontSize: 26,
+                  color: '#000',
+                  lineHeight: 1.1,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {name}
+              </span>
+            </>
+          ) : (
+            name && (
+              <span
+                style={{
+                  fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                  fontSize: 26,
+                  color: '#000',
+                  lineHeight: 1.1,
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {name}
+              </span>
+            )
+          )}
+        </div>
       </div>
     </div>
   );
+};
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
@@ -576,26 +627,43 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
             sigSrc={nurseSigSrc}
           />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-              日　　期：
-            </span>
-            <div style={{
-              flex: 1,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
-              display: 'flex',
-              alignItems: 'flex-end',
-              paddingBottom: 2,
-            }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
               <span style={{
-                fontFamily: FONT,
+                flexShrink: 0,
+                width: '6em',
+                minWidth: '6em',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                textJustify: 'inter-character',
                 fontSize: FONT_SIZE,
                 color: '#000',
-                lineHeight: 1.3,
+                fontFamily: FONT,
                 whiteSpace: 'nowrap',
+                paddingBottom: 2,
+                lineHeight: 1.5,
               }}>
-                {signatureDate || ''}
+                日　　期：
               </span>
+              <div style={{
+                flex: 1,
+                minWidth: 0,
+                borderBottom: '1px solid #000',
+                minHeight: 40,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                paddingBottom: 2,
+              }}>
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {signatureDate || ''}
+                </span>
+              </div>
             </div>
           </div>
         </div>

@@ -1,3 +1,22 @@
+/**
+ * 信息栏 / 签名区标签统一宽度（5em，分散对齐后冒号始终靠右）
+ */
+export const LABEL_WIDTH = '5em';
+
+/**
+ * 分散对齐标签的内联样式字符串（用于 style="" 属性）
+ * 5em 等宽 + text-align: justify 两端分散 + inter-character 字间拉开
+ */
+export const justifyLabelStyle = `display:inline-block;width:${LABEL_WIDTH};min-width:${LABEL_WIDTH};text-align:justify;text-align-last:justify;text-justify:inter-character;white-space:nowrap;vertical-align:baseline;flex-shrink:0;`;
+
+/**
+ * 构建带分散对齐样式的标签 HTML 字符串（用于打印模板）
+ * @param labelText 标签文字（含冒号，如 "姓名："）
+ */
+export function buildJustifiedLabelHtml(labelText: string): string {
+  return `<span style="${justifyLabelStyle}">${labelText}</span>`;
+}
+
 export interface BuildPrintHeaderOptions {
   emblemUrl: string;
   hospitalName?: string;
@@ -26,7 +45,7 @@ export interface BuildPrintHeaderOptions {
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
-const DEFAULT_EN_FONT = '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive';
+const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 
 export const PRINT_HEADER_CSS = `
@@ -118,6 +137,57 @@ export const PRINT_HEADER_CSS = `
   .print-header-divider {
     border-bottom: 2px solid #000;
     margin-bottom: 12px;
+  }
+  /* ===== 信息栏等宽分散对齐标签 ===== */
+  .info-label {
+    display: inline-block;
+    width: 5em;
+    min-width: 5em;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-character;
+    white-space: nowrap;
+    vertical-align: baseline;
+    flex-shrink: 0;
+  }
+  .info-value {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 1px solid #000;
+    text-align: center;
+    vertical-align: baseline;
+    padding-bottom: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.6;
+  }
+  .info-field {
+    display: flex;
+    align-items: baseline;
+    flex: 1;
+    min-width: 0;
+  }
+  .info-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+  }
+  /* ===== 签名区等宽分散对齐标签 ===== */
+  .sig-label-justified {
+    display: inline-block;
+    width: 5em;
+    min-width: 5em;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-character;
+    white-space: nowrap;
+    vertical-align: baseline;
+    flex-shrink: 0;
+    height: 28px;
+    line-height: 28px;
+    font-size: 10.5pt;
+    color: #000;
   }
 `;
 

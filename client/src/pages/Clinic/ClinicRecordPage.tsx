@@ -1271,36 +1271,42 @@ const ClinicRecordPage = () => {
       </div>
     </div>` : '';
 
-    // 医生签名（支持多医生 MDT）——右对齐，flex 多行换行，每格标签不折行
-    const printDoctorNames = (record.doctorName || '')
+    // 医生签名：只显示实际签名的那位医师（有签名图且可见），旧版格式
+    const allDoctorNames = (record.doctorName || '')
       .split(/[,，、]/)
       .filter((n) => n && n !== '未设置');
-     const printDisplayDoctors = printDoctorNames.length > 0 ? printDoctorNames : ['乐可'];
+    const doctorNamesSource = allDoctorNames.length > 0 ? allDoctorNames : ['乐可'];
+    const signedDoctors = doctorNamesSource.filter((n: string) => {
+      const hasSig = resolveHasSignature(n);
+      const visible = signatureVisible[n] !== false;
+      return hasSig && visible;
+    });
+    const actualDoctor = signedDoctors.length > 0 ? signedDoctors[0] : doctorNamesSource[0];
+    const actualSigUrl = resolveSignatureUrl(actualDoctor);
+    const actualSigAbsUrl = actualSigUrl.startsWith('data:')
+      ? actualSigUrl
+      : new URL(actualSigUrl, window.location.href).href;
+    const hasActualSig = resolveHasSignature(actualDoctor);
+    const actualVisible = signatureVisible[actualDoctor] !== false;
+    const showActualSig = hasActualSig && actualVisible;
      const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
-     const signItemsHtml = printDisplayDoctors
-       .map((name: string, idx: number) => {
-         const sigUrl = resolveSignatureUrl(name);
-         const sigAbsUrl = sigUrl.startsWith('data:')
-           ? sigUrl
-           : new URL(sigUrl, window.location.href).href;
-         const hasSig = resolveHasSignature(name);
-         const visible = signatureVisible[name] !== false;
-         const showSig = hasSig && visible;
-         const label = idx === 0 ? '医师签名：' : '    ';
-         return `
+     const signItemsHtml = `
            <div class="signature-item">
-             <span class="sig-label">${label}</span>
-             ${showSig
+             <span class="sig-label">医师签名：</span>
+             ${showActualSig
                ? `<span class="sig-image-box">
-                    <span class="sig-name">${name}</span>
-                    ${buildSignatureImgHtml(sigAbsUrl, name, { className: 'signature-img', alt: `${name} 签名`, heightPx: 28 })}
+                    <span class="sig-name">${actualDoctor}</span>
+                    ${buildSignatureImgHtml(actualSigAbsUrl, actualDoctor, { className: 'signature-img', alt: `${actualDoctor} 签名`, heightPx: 28 })}
                   </span>`
-               : `<span class="sig-name">${name}</span>
+               : `<span class="sig-name">${actualDoctor}</span>
                   <span class="signature-blank"></span>`
              }
            </div>`;
-       })
-       .join('');
+     const dateItemHtml = `
+           <div class="signature-item">
+             <span class="sig-label">日　　期：</span>
+             <span class="signature-blank sig-date-value">${visitDateStr}</span>
+           </div>`;
      const stampHtml = recordStamped
        ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
        : '';
@@ -1308,6 +1314,7 @@ const ClinicRecordPage = () => {
        ${stampHtml}
        <div class="signatures-flex">
          ${signItemsHtml}
+         ${dateItemHtml}
        </div>
      </div>`;
 
@@ -1481,6 +1488,7 @@ const ClinicRecordPage = () => {
       .header-top {
         display: flex;
         align-items: center;
+        justify-content: center;
         position: relative;
         gap: 10px;
       }
@@ -1559,6 +1567,28 @@ const ClinicRecordPage = () => {
       }
       .info-row .info-item {
         flex: 1;
+        display: flex;
+        align-items: baseline;
+        min-width: 0;
+      }
+      .info-row .info-item .info-label {
+        flex-shrink: 0;
+        width: 5em;
+        text-align: justify;
+        text-align-last: justify;
+        text-justify: inter-character;
+        white-space: nowrap;
+        color: #1a202c;
+      }
+      .info-row .info-item .info-value {
+        flex: 1;
+        border-bottom: 1px solid #2d3748;
+        text-align: center;
+        line-height: 1.4;
+        min-height: 1.6em;
+        padding: 0 0.3em 1px 0.3em;
+        margin-left: 0.3em;
+        color: #1a202c;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1648,8 +1678,9 @@ const ClinicRecordPage = () => {
         page-break-inside: auto;
         break-inside: auto;
       }
-      .number-list {
-        padding-left: 0;
+       .number-list {
+        padding-left: 2em;
+        list-style: none;
       }
       .number-list > div {
         display: flex;
@@ -1658,9 +1689,7 @@ const ClinicRecordPage = () => {
         padding: 0.5px 0;
       }
       .number-list .diag-num {
-        flex-shrink: 0;
-        width: 1.6em;
-        text-align: left;
+        display: none;
       }
       .number-list .diag-name {
         flex: 1;
@@ -1902,6 +1931,15 @@ const ClinicRecordPage = () => {
         position: relative;
         z-index: 1;
       }
+      .sig-date-value {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-bottom: 2px;
+        font-size: 10.5pt;
+        color: #1a202c;
+        line-height: 1.2;
+      }
       /* ===== 印章：5cm直径，签名区上方偏右，覆盖医生签名区域 ===== */
       .record-stamp {
         position: absolute;
@@ -1981,18 +2019,18 @@ const ClinicRecordPage = () => {
    </div>
 
    <!-- 患者信息：2 行横线分隔（旧版格式） -->
-   <div class="patient-info">
+    <div class="patient-info">
      <div class="info-row">
-       <div class="info-item">姓名：${record.patientName || ''}</div>
-       <div class="info-item">性别：${record.gender || ''}</div>
-       <div class="info-item">年龄：${record.age ? formatAge(record.age, '') : ''}</div>
-       <div class="info-item">科别：${deptDisplay}</div>
+       <div class="info-item"><span class="info-label">姓　名：</span><span class="info-value">${record.patientName || ''}</span></div>
+       <div class="info-item"><span class="info-label">性　别：</span><span class="info-value">${record.gender || ''}</span></div>
+       <div class="info-item"><span class="info-label">年　龄：</span><span class="info-value">${record.age ? formatAge(record.age, '') : ''}</span></div>
+       <div class="info-item"><span class="info-label">科　别：</span><span class="info-value">${deptDisplay}</span></div>
      </div>
      <div class="info-row">
-       <div class="info-item">病区：${(record as { ward?: string }).ward || ''}</div>
-       <div class="info-item">床号：${(record as { bedNo?: string }).bedNo || ''}</div>
-       <div class="info-item">就诊号：${record.recordNo || ''}</div>
-       <div class="info-item">就诊日期：${visitDateStr}</div>
+       <div class="info-item"><span class="info-label">病　区：</span><span class="info-value">${(record as { ward?: string }).ward || ''}</span></div>
+       <div class="info-item"><span class="info-label">床　号：</span><span class="info-value">${(record as { bedNo?: string }).bedNo || ''}</span></div>
+       <div class="info-item"><span class="info-label">就诊号：</span><span class="info-value">${record.recordNo || ''}</span></div>
+       <div class="info-item"><span class="info-label">就诊日期：</span><span class="info-value">${visitDateStr}</span></div>
      </div>
    </div>
 
@@ -2186,7 +2224,7 @@ const ClinicRecordPage = () => {
     <div>
       {/* 表头：院徽左 + 院名中 + 标题居中在下 */}
       <div style={{ position: 'relative', marginBottom: '2px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
           <Image
             src={nailongEmblem}
             alt="医院院徽"
@@ -2263,18 +2301,30 @@ const ClinicRecordPage = () => {
           lineHeight: 1.5,
         }}
       >
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          姓名：{record.patientName || ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          性别：{record.gender || ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          年龄：{record.age ? formatAge(record.age, '') : ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          科别：{departmentDisplay}
-        </span>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>姓　名：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {record.patientName || ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>性　别：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {record.gender || ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>年　龄：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {record.age ? formatAge(record.age, '') : ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>科　别：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {departmentDisplay}
+          </span>
+        </div>
       </div>
 
       {/* 第2行：病区 / 床号 / 就诊号 / 就诊日期 */}
@@ -2287,18 +2337,30 @@ const ClinicRecordPage = () => {
           lineHeight: 1.5,
         }}
       >
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          病区：{(record as { ward?: string }).ward || ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          床号：{(record as { bedNo?: string }).bedNo || ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          就诊号：{record.recordNo || ''}
-        </span>
-        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          就诊日期：{visitDateFormatted}
-        </span>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>病　区：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {(record as { ward?: string }).ward || ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>床　号：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {(record as { bedNo?: string }).bedNo || ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>就诊号：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {record.recordNo || ''}
+          </span>
+        </div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
+          <span style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character', whiteSpace: 'nowrap', flexShrink: 0 }}>就诊日期：</span>
+          <span style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, minHeight: '1.6em', paddingBottom: '1px', marginLeft: '0.3em', paddingLeft: '0.3em', paddingRight: '0.3em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {visitDateFormatted}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -2463,7 +2525,7 @@ const ClinicRecordPage = () => {
                    {section.node}
                  </div>
                ))}
-                {/* 医师签名：grid 3列右对齐，单行紧凑，可点击切换 */}
+                {/* 医师签名：只显示实际签名医师 + 日期行，旧版格式 */}
                     <div
                      style={{
                        display: 'flex',
@@ -2482,12 +2544,12 @@ const ClinicRecordPage = () => {
                    <div
                       style={{
                         display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'flex-end',
-                        gap: '4px 20px',
-                         maxWidth: '100%',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: '14px',
                          position: 'relative',
                          overflow: 'visible',
+                         minWidth: '220px',
                       }}
                     >
                       {recordStamped && (
@@ -2509,105 +2571,92 @@ const ClinicRecordPage = () => {
                           }}
                         />
                       )}
-                       {displayDoctors.map((name: string) => {
-                        const hasSig = resolveHasSignature(name);
-                        const visible = signatureVisible[name] !== false;
-                        const showSig = hasSig && visible;
+                       {(() => {
+                         const signed = displayDoctors.filter((n: string) => {
+                           const hasSig = resolveHasSignature(n);
+                           const visible = signatureVisible[n] !== false;
+                           return hasSig && visible;
+                         });
+                         const doctorName = signed.length > 0 ? signed[0] : displayDoctors[0];
+                         const hasSig = resolveHasSignature(doctorName);
+                         const visible = signatureVisible[doctorName] !== false;
+                         const showSig = hasSig && visible;
                          return (
-                            <div
-                              key={name}
-                              role="button"
-                              tabIndex={0}
-                              aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                               onClick={() => toggleSignature(name)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  toggleSignature(name);
-                                }
-                              }}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                 gap: '4px',
-                                height: '56px',
-                                minWidth: '180px',
-                                cursor: 'pointer',
-                                userSelect: 'none',
-                                padding: '2px 6px',
-                                borderRadius: '2px',
-                                border: '1px dashed transparent',
-                                transition: 'border-color 0.15s, background-color 0.15s',
-                                flexShrink: 0,
-                                position: 'relative',
-                                zIndex: 2,
+                           <>
+                             {/* 医师签名行 */}
+                             <div
+                               role="button"
+                               tabIndex={0}
+                               aria-label={`${doctorName} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                               onClick={() => toggleSignature(doctorName)}
+                               onKeyDown={(e) => {
+                                 if (e.key === 'Enter' || e.key === ' ') {
+                                   e.preventDefault();
+                                   toggleSignature(doctorName);
+                                 }
                                }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = '#cbd5e0';
-                                e.currentTarget.style.backgroundColor = '#f7fafc';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = 'transparent';
-                                e.currentTarget.style.backgroundColor = 'transparent';
-                              }}
-                            >
-                               <span
-                                style={{
-                                  fontSize: '13px',
-                                  color: '#1a202c',
-                                  whiteSpace: 'nowrap',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                医师签名：
-                              </span>
-                               <span
-                                style={{
-                                  fontSize: '13px',
-                                  color: '#1a202c',
-                                  fontWeight: 600,
-                                  whiteSpace: 'nowrap',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {name}
+                               style={{
+                                 display: 'flex',
+                                 alignItems: 'flex-end',
+                                 gap: '4px',
+                                 width: '220px',
+                                 cursor: 'pointer',
+                                 userSelect: 'none',
+                                 position: 'relative',
+                                 zIndex: 2,
+                                 borderBottom: '1px solid #2d3748',
+                                 height: '42px',
+                                 padding: '0 4px',
+                               }}
+                             >
+                               <span style={{ fontSize: '14px', color: '#000', whiteSpace: 'nowrap', flexShrink: 0, width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character' }}>
+                                 医师签名：
                                </span>
-                              {showSig ? (
-                                  <div
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        height: '40px',
-                                        minWidth: '80px',
-                                        pointerEvents: 'none',
-                                         flexShrink: 0,
-                                        padding: '0',
-                                        overflow: 'visible',
-                                      }}
-                                    >
-                                     <Image
-                                        src={resolveSignatureUrl(name)}
-                                       alt={`${name} 签名`}
-                                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                       style={{
-                                         display: 'block',
-                                         maxWidth: '160px',
-                                         maxHeight: '38px',
-                                         width: 'auto',
-                                         height: '38px',
-                                         objectFit: 'contain',
-                                         backgroundColor: 'transparent',
-                                          transform: 'none',
-                                         border: 'none',
-                                         pointerEvents: 'none',
-                                       }}
-                                     />
-                                  </div>
-                              ) : null}
-                            </div>
-                          );
-                        })}
+                               <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', position: 'relative', height: '100%' }}>
+                                 <span style={{ fontSize: '13px', color: '#000', fontWeight: 'normal', position: 'absolute', bottom: '-1.3em', left: 0 }}>
+                                   {doctorName}
+                                 </span>
+                                 {showSig ? (
+                                   <Image
+                                     src={resolveSignatureUrl(doctorName)}
+                                     alt={`${doctorName} 签名`}
+                                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                     style={{
+                                       maxHeight: '36px',
+                                       width: 'auto',
+                                       objectFit: 'contain',
+                                       backgroundColor: 'transparent',
+                                       position: 'absolute',
+                                       bottom: '2px',
+                                       left: '50%',
+                                       transform: 'translateX(-50%)',
+                                       pointerEvents: 'none',
+                                     }}
+                                   />
+                                 ) : null}
+                               </div>
+                             </div>
+                             {/* 日期行 */}
+                             <div
+                               style={{
+                                 display: 'flex',
+                                 alignItems: 'baseline',
+                                 gap: '4px',
+                                 width: '220px',
+                                 position: 'relative',
+                                 zIndex: 2,
+                               }}
+                             >
+                               <span style={{ fontSize: '14px', color: '#000', whiteSpace: 'nowrap', flexShrink: 0, width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character' }}>
+                                 日　　期：
+                               </span>
+                               <div style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, paddingBottom: '1px', fontSize: '14px', color: '#000' }}>
+                                 {visitDateFormatted}
+                               </div>
+                             </div>
+                           </>
+                         );
+                       })()}
                       </div>
                    </div>
               </div>
@@ -2665,7 +2714,7 @@ const ClinicRecordPage = () => {
               </div>
             ))}
           </div>
-           {/* 医师签名：flex 右对齐，多行换行，标签不折行；预留印章空间 */}
+           {/* 医师签名：只显示实际签名医师 + 日期行，旧版格式 */}
            <div
               style={{
                 display: 'flex',
@@ -2681,86 +2730,16 @@ const ClinicRecordPage = () => {
                 <div
                   style={{
                      display: 'flex',
-                     flexWrap: 'wrap',
-                     justifyContent: 'flex-end',
-                     gap: '4px 20px',
+                     flexDirection: 'column',
+                     alignItems: 'flex-start',
+                     gap: '12px',
                      maxWidth: '100%',
                      position: 'relative',
                      overflow: 'visible',
+                     minWidth: '200px',
                    }}
-                  >
-                    {displayDoctors.map((name: string) => {
-                      const hasSig = resolveHasSignature(name);
-                       const visible = signatureVisible[name] !== false;
-                     const showSig = hasSig && visible;
-                     return (
-                       <div
-                         key={name}
-                         style={{
-                           display: 'flex',
-                           alignItems: 'center',
-                           gap: '4px',
-                            height: '32px',
-                            minWidth: '160px',
-                            flexShrink: 0,
-                         }}
-                       >
-                        <span
-                          style={{
-                            fontSize: '13px',
-                             color: '#1a202c',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                          }}
-                        >
-                          医师签名：
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '13px',
-                             color: '#1a202c',
-                             fontWeight: 600,
-                             whiteSpace: 'nowrap',
-                             flexShrink: 0,
-                           }}
-                         >
-                           {name}
-                         </span>
-                          {showSig ? (
-                          <div
-                               style={{
-                                 display: 'flex',
-                                 alignItems: 'center',
-                                 justifyContent: 'center',
-                                 height: '24px',
-                                 minWidth: '64px',
-                                 flexShrink: 0,
-                                 padding: '0',
-                                 overflow: 'visible',
-                               }}
-                            >
-                                <Image
-                                 src={resolveSignatureUrl(name)}
-                                 alt={`${name} 签名`}
-                                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                 style={{
-                                    display: 'block',
-                                   maxWidth: '100px',
-                                   maxHeight: '22px',
-                                    width: 'auto',
-                                    height: '22px',
-                                    objectFit: 'contain',
-                                    backgroundColor: 'transparent',
-                                    transform: 'none',
-                                    border: 'none',
-                                 }}
-                                />
-                           </div>
-                        ) : null}
-                      </div>
-                    );  
-                   })}
-                   {recordStamped && (
+                   >
+                    {recordStamped && (
                      <Image
                        src={hospitalStampImg}
                        alt="医院业务专用章"
@@ -2778,7 +2757,61 @@ const ClinicRecordPage = () => {
                        }}
                      />
                    )}
-                </div>
+                    {(() => {
+                      const signed = displayDoctors.filter((n: string) => {
+                        const hasSig = resolveHasSignature(n);
+                        const visible = signatureVisible[n] !== false;
+                        return hasSig && visible;
+                      });
+                      const doctorName = signed.length > 0 ? signed[0] : displayDoctors[0];
+                      const hasSig = resolveHasSignature(doctorName);
+                      const visible = signatureVisible[doctorName] !== false;
+                      const showSig = hasSig && visible;
+                      return (
+                        <>
+                          {/* 医师签名行 */}
+                          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', width: '200px', position: 'relative', zIndex: 2, borderBottom: '1px solid #2d3748', height: '36px' }}>
+                            <span style={{ fontSize: '13px', color: '#000', whiteSpace: 'nowrap', flexShrink: 0, width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character' }}>
+                              医师签名：
+                            </span>
+                            <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', position: 'relative', height: '100%' }}>
+                              <span style={{ fontSize: '12px', color: '#000', position: 'absolute', bottom: '-1.2em', left: 0, fontWeight: 'normal' }}>
+                                {doctorName}
+                              </span>
+                              {showSig ? (
+                                <Image
+                                  src={resolveSignatureUrl(doctorName)}
+                                  alt={`${doctorName} 签名`}
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  style={{
+                                    maxWidth: '100px',
+                                    maxHeight: '30px',
+                                    width: 'auto',
+                                    height: '30px',
+                                    objectFit: 'contain',
+                                    backgroundColor: 'transparent',
+                                    position: 'absolute',
+                                    bottom: '2px',
+                                    left: '50%',
+                                    transform: 'translateX(-50%)',
+                                  }}
+                                />
+                              ) : null}
+                            </div>
+                          </div>
+                          {/* 日期行 */}
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', width: '200px', position: 'relative', zIndex: 2 }}>
+                            <span style={{ fontSize: '13px', color: '#000', whiteSpace: 'nowrap', flexShrink: 0, width: '5em', textAlign: 'justify', textAlignLast: 'justify', textJustify: 'inter-character' }}>
+                              日　　期：
+                            </span>
+                            <div style={{ flex: 1, borderBottom: '1px solid #2d3748', textAlign: 'center', lineHeight: 1.4, paddingBottom: '1px', fontSize: '13px', color: '#000' }}>
+                              {visitDateFormatted}
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
+                 </div>
              </div>
           </div>
       </div>
