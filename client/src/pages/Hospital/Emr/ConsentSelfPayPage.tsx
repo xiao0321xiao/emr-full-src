@@ -407,23 +407,32 @@ export default function ConsentSelfPayPage() {
               <Plus className="w-3.5 h-3.5 mr-1" />添加项目
             </Button>
           </div>
-          <div className="border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="rounded-lg overflow-hidden">
+            <table className="emr-table">
+              <colgroup>
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '34%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '8%' }} />
+              </colgroup>
               <thead>
-                <tr className="bg-amber-50 text-slate-700">
-                  <th className="text-left py-2 px-2 font-medium w-10">序号</th>
-                  <th className="text-left py-2 px-2 font-medium">项目名称</th>
-                  <th className="text-left py-2 px-2 font-medium w-24">规格</th>
-                  <th className="text-right py-2 px-2 font-medium w-20">单价</th>
-                  <th className="text-right py-2 px-2 font-medium w-16">数量</th>
-                  <th className="text-right py-2 px-2 font-medium w-20">金额</th>
-                  <th className="py-2 px-2 w-10 print:hidden"></th>
+                <tr>
+                  <th>序号</th>
+                  <th className="col-text">项目名称</th>
+                  <th className="col-text">规格</th>
+                  <th className="col-num">单价</th>
+                  <th className="col-num">数量</th>
+                  <th className="col-num">金额</th>
+                  <th className="print:hidden"></th>
                 </tr>
               </thead>
               <tbody>
                 {form.items.map((item, idx) => (
-                  <tr key={item.id} className="border-t border-slate-100">
-                    <td className="py-2 px-2 text-slate-500 text-center">{idx + 1}</td>
+                  <tr key={item.id}>
+                    <td>{idx + 1}</td>
                     <td className="py-2 px-2">
                       <Input
                         value={item.name}
@@ -471,11 +480,11 @@ export default function ConsentSelfPayPage() {
                     </td>
                   </tr>
                 ))}
-                <tr className="border-t-2 border-amber-200 bg-amber-50/50">
-                  <td colSpan={5} className="py-2 px-3 text-right font-medium text-slate-700">
+                <tr className="col-total">
+                  <td colSpan={5} className="col-text">
                     合计金额
                   </td>
-                  <td className="py-2 px-2 text-right font-bold text-amber-600">
+                  <td className="col-num text-amber-600">
                     ¥{totalAmount.toFixed(2)}
                   </td>
                   <td className="print:hidden"></td>

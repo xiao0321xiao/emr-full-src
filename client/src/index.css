@@ -1660,3 +1660,107 @@ img[alt*="sig"] {
     break-after: auto;
   }
 }
+
+/* ========== EMR 文书真表格样式 ========== */
+.emr-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid #000;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #000;
+}
+.emr-table th,
+.emr-table td {
+  border: 1px solid #000;
+  padding: 6px 8px;
+  text-align: center;
+  vertical-align: middle;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+.emr-table th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  border-bottom-width: 2px;
+}
+.emr-table .col-text { text-align: left; }
+.emr-table .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+.emr-table .col-total { font-weight: 600; background-color: #f8fafc; }
+
+/* 打印时确保表格边框和表头背景打印出来 */
+@media print {
+  .emr-table,
+  .emr-table th,
+  .emr-table td {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* 量表条目列布局：按列填充保证编号从上到下连续 */
+.scale-items-columns {
+  column-count: 2;
+  column-gap: 16px;
+}
+
+.scale-items-columns .scale-item {
+  display: flex;
+  align-items: baseline;
+  padding: 3px 0;
+  width: 100%;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.scale-items-columns .scale-item.flex-col {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scale-items-columns .scale-item .doc-field-label {
+  flex-shrink: 0;
+  color: #334155;
+  font-family: "SimSun", "宋体", serif;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@media print {
+  .scale-items-columns {
+    column-count: 2;
+  }
+  .scale-items-columns .scale-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* 就地输入富文本内容样式：列表悬挂缩进 */
+.inline-rich-content ul,
+.inline-rich-content ol {
+  margin: 0;
+  padding-left: 2em;
+}
+
+.inline-rich-content li {
+  text-indent: 0;
+  padding-left: 0;
+  margin: 2px 0;
+}
+
+/* 打印态富文本值样式 */
+.print-rich-value ul,
+.print-rich-value ol {
+  margin: 0;
+  padding-left: 2em;
+}
+
+.print-rich-value li {
+  margin: 2px 0;
+}
+
+.print-rich-value p {
+  margin: 0 0 6px 0;
+}

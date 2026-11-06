@@ -1388,11 +1388,11 @@ export default function RichTextEditor({
   const insertTable = () => {
     focusEditor();
     const widthStyle = tableWidthType === 'percent' ? `${tableWidthValue}%` : `${tableWidthValue}px`;
-    let html = `<table style="border-collapse:collapse;width:${widthStyle};margin:8px 0;" border="1" cellpadding="6" cellspacing="0">`;
+    let html = `<table style="border-collapse:collapse;table-layout:fixed;width:${widthStyle};margin:8px 0;border:1px solid #000;" cellpadding="6" cellspacing="0">`;
     for (let r = 0; r < tableRows; r++) {
       html += '<tr>';
       for (let c = 0; c < tableCols; c++) {
-        html += '<td style="border:1px solid #000;min-width:60px;">&nbsp;</td>';
+        html += '<td style="border:1px solid #000;padding:6px 8px;min-width:60px;text-align:center;vertical-align:middle;word-break:break-word;">&nbsp;</td>';
       }
       html += '</tr>';
     }
@@ -2109,9 +2109,10 @@ export default function RichTextEditor({
       />
       <style>{`
         .rich-editor-wrapper { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-        .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+        .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
         .rich-editor-wrapper [contenteditable] th,
-        .rich-editor-wrapper [contenteditable] td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+        .rich-editor-wrapper [contenteditable] td { border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; word-break: break-word; overflow-wrap: break-word; }
+        .rich-editor-wrapper [contenteditable] th { background-color: #f1f5f9; font-weight: 600; border-bottom-width: 2px; }
         .rich-editor-wrapper [contenteditable] blockquote { margin: 8px 0; padding: 8px 12px 8px 16px; border-left: 3px solid #cbd5e1; background: #f8fafc; color: #475569; font-style: normal; }
         .rich-editor-wrapper [contenteditable]:empty:before {
           content: attr(data-placeholder);
@@ -2265,16 +2266,21 @@ export default function RichTextEditor({
           }
 
           /* 表格打印 */
-          .paper-page table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+          .paper-page table { border-collapse: collapse; table-layout: fixed; width: 100%; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
           .paper-page table td, .paper-page table th {
             border: 1px solid #000 !important;
-            padding: 6px;
+            padding: 6px 8px !important;
             text-align: center;
             vertical-align: middle;
-            word-break: break-all;
+            word-break: break-word;
             overflow-wrap: break-word;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+          }
+          .paper-page table th {
+            background-color: #f1f5f9 !important;
+            font-weight: 600;
+            border-bottom-width: 2px !important;
           }
 
           /* 页脚页码（打印时使用） */

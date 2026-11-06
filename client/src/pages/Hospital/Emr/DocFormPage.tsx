@@ -1712,8 +1712,12 @@ export default function DocFormPage() {
 
   const PRINT_RICH_CSS = `
     .field-placeholder { background: transparent !important; border: none !important; color: inherit !important; padding: 0 !important; display: inline !important; }
-    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
-    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
+    th, td { border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; word-break: break-word; overflow-wrap: break-word; }
+    th { background-color: #f1f5f9; font-weight: 600; border-bottom-width: 2px; }
+    .col-text { text-align: left; }
+    .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .col-total { font-weight: 600; background-color: #f8fafc; }
     .doc-header { text-align: center; }
     .patient-info-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
@@ -2947,10 +2951,35 @@ function isDoctorField(field: DocField): boolean {
 function isStackedField(field: DocField): boolean {
   if (field.fullWidth) return true;
   if (field.type === 'textarea') return true;
-  if ((field.span || 1) === 2) return true;
-  // 标签超过6个汉字（含标点）则换行
+  // span===2 的短字段不再堆叠，保持标签与值同行
+  // 标签超过8个汉字则换行（放宽到8个，让更多字段保持同行）
   const labelLen = field.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
-  if (labelLen > 6) return true;
+  if (labelLen > 8) return true;
+  return false;
+}
+
+// 计算字段标签的合适宽度（按最长标签统一，保证同行对齐）
+function getLabelWidth(field: DocField, allFields?: DocField[]): string {
+  if (!allFields || allFields.length === 0) {
+    const len = Math.max(field.label.replace(/[^\u4e00-\u9fa5]/g, '').length, 2);
+    return `${Math.min(len * 16 + 12, 180)}px`;
+  }
+  let maxLen = 0;
+  for (const f of allFields) {
+    if (isStackedField(f)) continue;
+    const l = f.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
+    if (l > maxLen) maxLen = l;
+  }
+  const len = Math.max(maxLen || 4, 2);
+  return `${Math.min(len * 16 + 12, 200)}px`;
+}
+
+// 判断是否为量表条目 section（需用 columns 布局保证编号连续递增）
+function isScaleItemSection(sectionName: string, fields: DocField[]): boolean {
+  if (/量表因子|量表项目|躯体性焦虑|精神性焦虑|阳性症状|阴性症状|一般精神病理|量表条目|评定项目/.test(sectionName)) {
+    // 进一步确认：字段 label 以数字+点开头（如 "1.xxx"）
+    return fields.some((f) => /^\d+[.．、]/.test(f.label));
+  }
   return false;
 }
 
@@ -3937,6 +3966,157 @@ function renderFormSections(
     return dateFields[0];
   };
 
+  // 纸面就地输入富文本组件：contenteditable + 悬浮工具栏（加粗/有序/无序列表）
+  const InlineRichTextarea = ({ value, onChange, placeholder, isBodyText }: {
+    value: string;
+    onChange: (val: string) => void;
+    placeholder?: string;
+    isBodyText: boolean;
+  }) => {
+    const editorRef = useRef<HTMLDivElement>(null);
+    const [showToolbar, setShowToolbar] = useState(false);
+    const [toolbarPos, setToolbarPos] = useState({ top: 0, left: 0 });
+    const lastValueRef = useRef(value);
+
+    // 初次挂载 & value 从外部变化时同步内容（避免光标跳动，只在真正不同步时更新）
+    useEffect(() => {
+      const el = editorRef.current;
+      if (!el) return;
+      // 如果当前值与外部传入值不一致，且编辑器没有焦点，则更新
+      if (lastValueRef.current !== value && document.activeElement !== el) {
+        el.innerHTML = value || '';
+        lastValueRef.current = value;
+      }
+    }, [value]);
+
+    useEffect(() => {
+      const el = editorRef.current;
+      if (el && el.innerHTML !== value) {
+        el.innerHTML = value || '';
+        lastValueRef.current = value;
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handleInput = () => {
+      const el = editorRef.current;
+      if (!el) return;
+      const html = el.innerHTML;
+      lastValueRef.current = html;
+      onChange(html);
+    };
+
+    const updateToolbarPos = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        setShowToolbar(false);
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setShowToolbar(false);
+        return;
+      }
+      const editorRect = editorRef.current?.getBoundingClientRect();
+      if (!editorRect) return;
+      setToolbarPos({
+        top: rect.top - editorRect.top - 36,
+        left: Math.max(0, rect.left - editorRect.left + rect.width / 2 - 80),
+      });
+      setShowToolbar(true);
+    };
+
+    const execCmd = (cmd: string, val?: string) => {
+      document.execCommand(cmd, false, val);
+      handleInput();
+      editorRef.current?.focus();
+      updateToolbarPos();
+    };
+
+    const handleSelect = () => {
+      setTimeout(updateToolbarPos, 10);
+    };
+
+    const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+      // 点击工具栏时不失焦保存
+      setTimeout(() => {
+        const active = document.activeElement;
+        const toolbar = document.querySelector('.inline-rich-toolbar');
+        if (toolbar && toolbar.contains(active as Node)) return;
+        setShowToolbar(false);
+        handleInput();
+      }, 150);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Ctrl/Cmd + B 加粗
+      if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+        e.preventDefault();
+        execCmd('bold');
+      }
+    };
+
+    return (
+      <div className="relative w-full">
+        {showToolbar && (
+          <div
+            className="inline-rich-toolbar absolute z-10 flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1 py-1 shadow-md"
+            style={{ top: `${toolbarPos.top}px`, left: `${toolbarPos.left}px` }}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <button
+              type="button"
+              onClick={() => execCmd('bold')}
+              className="flex h-6 w-6 items-center justify-center rounded text-sm font-bold hover:bg-slate-100"
+              title="加粗"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              onClick={() => execCmd('insertOrderedList')}
+              className="flex h-6 w-6 items-center justify-center rounded text-xs hover:bg-slate-100"
+              title="有序列表"
+            >
+              1.
+            </button>
+            <button
+              type="button"
+              onClick={() => execCmd('insertUnorderedList')}
+              className="flex h-6 w-6 items-center justify-center rounded text-xs hover:bg-slate-100"
+              title="无序列表"
+            >
+              •
+            </button>
+          </div>
+        )}
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={handleInput}
+          onBlur={handleBlur}
+          onSelect={handleSelect}
+          onKeyDown={handleKeyDown}
+          data-placeholder={placeholder}
+          className="w-full outline-none doc-field-textarea inline-rich-content"
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            fontSize: '14px',
+            lineHeight: '1.8',
+            minHeight: '60px',
+            padding: '4px 0 6px 0',
+            wordBreak: 'break-word',
+            whiteSpace: 'pre-wrap',
+            textIndent: isBodyText ? '2em' : 0,
+            color: value && value !== '<br>' ? '#0f172a' : '#94a3b8',
+          }}
+        />
+      </div>
+    );
+  };
+
   const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
     // type='doctor' 字段：签名样式（多医生 + 姓名+签名图并排 + 日期在下方）
     // 保持原有签名样式，不改花括号
@@ -4121,24 +4301,17 @@ function renderFormSections(
         </div>
       );
     }
-    // textarea 长字段：保持可直接编辑，不加花括号
+    // textarea 长字段：纸面就地输入（contenteditable + 浮动工具栏：加粗/有序/无序列表）
     if (field.type === 'textarea') {
       const isBodyText = /主诉|现病史|既往史|个人史|家族史|婚育史|月经史|生育史|过敏史|用药史|体格检查|专科情况|专科检查|辅助检查|病例特点|拟诊讨论|病程记录|查房记录|护理记录|病情告知|病历摘要|治疗经过|诊疗经过|出院情况|出院医嘱|手术经过|会诊意见|健康教育|护理评估|护理计划|讨论意见|交班小结|阶段小结|康复计划|用药指导|饮食指导|一般检查|系统检查|鉴别诊断|诊疗计划|治疗计划|处理意见|评估|医嘱|报告|死亡|会诊|转科|交接班|随访|营养|疼痛|患者目前病情|目前病情|目前诊断|主要症状|体征|辅助检查结果|拒绝原因|患者声明|患者意见|转科原因|营养评估|疼痛评估|质控|培训记录|会议记录|工作总结|申请|处方|同意书|门诊诊断|诊断|初步诊断|影像检查报告|化验检查结果|其他检查资料|在线评估所见|疗效评估|患者提供资料|目前用药|病程\/症状持续时间|既往诊断/.test(field.label);
+      const rawVal = formData[field.key];
+      const val = Array.isArray(rawVal) ? rawVal.join('') : (rawVal || '');
       return (
-        <Textarea
-          value={formData[field.key] || ''}
-          onChange={(e) => updateField(field.key, e.target.value)}
+        <InlineRichTextarea
+          value={val}
+          onChange={(val: string) => updateField(field.key, val)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border-0 border-b border-slate-300 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
-          style={{
-            fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.8',
-            minHeight: '60px',
-            padding: '4px 0 6px 0',
-            borderBottomColor: '#cbd5e1',
-            boxSizing: 'border-box',
-            textIndent: isBodyText ? '2em' : 0,
-          }}
+          isBodyText={isBodyText}
         />
       );
     }
@@ -4247,10 +4420,45 @@ function renderFormSections(
             {patientInfoBar}
           </div>
         )}
-      <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
+      {isScaleItemSection(section.name, section.fields) ? (
+        <div className="scale-items-columns">
+          {section.fields.map((field) => {
+            const stacked = isStackedField(field);
+            const labelWidth = getLabelWidth(field, section.fields);
+            return (
+              <div
+                key={field.key}
+                className={`scale-item ${stacked ? 'flex-col gap-1' : 'flex items-baseline'}`}
+                style={{ breakInside: 'avoid' }}
+              >
+                <label
+                  className={`doc-field-label text-sm ${stacked ? '' : 'flex-shrink-0'}`}
+                  style={{
+                    width: stacked ? 'auto' : labelWidth,
+                    color: '#334155',
+                    textAlign: 'justify',
+                    fontWeight: 'normal',
+                    whiteSpace: stacked ? 'normal' : 'nowrap',
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: stacked ? '14px' : '14px',
+                    minWidth: stacked ? 'auto' : 'unset',
+                  }}
+                >
+                  {field.label}：
+                </label>
+                <div className="flex-1 min-w-0">
+                  {renderFieldInput(field, section.fields)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
         {section.fields.map((field) => {
           const span = field.span || 1;
           const stacked = isStackedField(field);
+          const labelWidth = getLabelWidth(field, section.fields);
           return (
             <div
               key={field.key}
@@ -4259,8 +4467,8 @@ function renderFormSections(
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && field.label && (
                 <span
-                  className={`text-slate-700 break-words text-left flex-shrink-0 font-bold ${stacked || field.fullWidth ? 'text-sm' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px', whiteSpace: 'nowrap' } : undefined}
+                  className={`text-slate-700 text-left flex-shrink-0 font-bold ${stacked || field.fullWidth ? 'text-sm' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: labelWidth, paddingRight: '8px', whiteSpace: 'nowrap', flexShrink: 0, overflow: 'hidden', textOverflow: 'clip', fontSize: 'clamp(11px, 13px, 14px)' } : undefined}
                 >
                   {field.label}：
                 </span>
@@ -4272,6 +4480,7 @@ function renderFormSections(
           );
         })}
       </div>
+      )}
     </div>
   );
 });
@@ -4752,6 +4961,15 @@ function buildViewDocumentHtml(
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
     .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .scale-print-section {
+      column-count: 2;
+      column-gap: 24px;
+    }
+    .scale-print-section .scale-print-item {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin: 3px 0;
+    }
     .sign-line {
       min-height: 42px;
       display: flex;
@@ -5259,7 +5477,7 @@ function buildPrintSections(
         if (isLong) {
           return `<div class="form-row full">
             <span class="form-label">${field.label}：</span>
-            <span class="form-value">${value || ''}</span>
+            <span class="form-value print-rich-value">${value || ''}</span>
           </div>`;
         }
         return null;
@@ -5268,7 +5486,17 @@ function buildPrintSections(
       const shortFields = section.fields.filter(
         (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isSignField(f)
       );
+      const isScaleSection = shortFields.length > 6 && shortFields.every((f) => /^\d+[.．、]/.test(f.label));
       const shortRows: string[] = [];
+      if (isScaleSection) {
+        for (let i = 0; i < shortFields.length; i++) {
+          const f = shortFields[i];
+          shortRows.push(`<div class="form-row scale-print-item">
+            <span class="form-label">${f.label}：</span>
+            <span class="form-value">${getPrintValue(f)}</span>
+          </div>`);
+        }
+      } else {
       for (let i = 0; i < shortFields.length; i += 2) {
         const a = shortFields[i];
         const b = shortFields[i + 1];
@@ -5290,6 +5518,7 @@ function buildPrintSections(
           </div>`);
         }
       }
+      }
 
       const isFirstSameName = si === 0 && section.name === template.name;
       // 去掉序号前缀（一、二、1. 2、等）
@@ -5298,6 +5527,7 @@ function buildPrintSections(
       const enTitleHtml = enTitle
         ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#475569;letter-spacing:0;margin-top:2px;margin-bottom:6px;text-align:left;display:inline-block;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;text-transform:uppercase;transform-origin:left;">${enTitle.toUpperCase()}</div>`
         : '';
+      const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}
         <div class="section-body ${sectionBodyClass}">
