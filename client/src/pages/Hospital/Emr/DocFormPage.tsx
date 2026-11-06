@@ -568,6 +568,7 @@ function PatientInfoItem({ label, value, labelWidth = '4em' }: { label: string; 
 }
 
 function getFieldPlaceholder(label: string, section?: string): string {
+  if (!label) return '';
   // 1. 精确匹配优先（PLACEHOLDER_MAP 已按完整 label 匹配）
   if (PLACEHOLDER_MAP[label]) return PLACEHOLDER_MAP[label];
   // 2. 关键词模糊匹配（按数组顺序，更具体的关键词排在前面）
@@ -821,6 +822,7 @@ export default function DocFormPage() {
           bedNo: contextPatient.bedNo || '',
           ward: (contextPatient as { ward?: string })?.ward || '',
           inpatientNo: (contextPatient as { inpatientNo?: string })?.inpatientNo || '',
+          admissionDate: (contextPatient as { admissionDate?: string })?.admissionDate || '',
         };
       }
       setRecord(newRec);
@@ -1220,6 +1222,15 @@ export default function DocFormPage() {
   const renderRichHtmlForDisplay = (html: string, formData: Record<string, string | string[]>): string => {
     let result = html;
     result = result.replace(/__EMBLEM_URL__/g, emblemUrl);
+    // 空值的 assistant / assistantSignature 字段整行删除，避免残留「助手」相关标签
+    const emptyHiddenKeys = ['assistant', 'assistantSignature'];
+    for (const k of emptyHiddenKeys) {
+      const v = formData[k];
+      const isEmpty = v === undefined || v === null || (Array.isArray(v) ? v.join('').trim() === '' : String(v).trim() === '');
+      if (isEmpty) {
+        result = result.replace(/<div[^>]*style="[^"]*line-height:1\.8[^"]*"[^>]*>\s*<span[^>]*>[^<]*：<\/span>\s*<span[^>]*data-field="assistantSignature?"[^>]*>[^<]*<\/span>\s*<\/div>/g, '');
+      }
+    }
     result = result.replace(/<div[^>]*style="[^"]*line-height:1\.8[^>]*>\s*<span[^>]*font-weight:bold[^>]*>[^<]*：<\/span>\s*<span[^>]*data-field="([^"]+)"[^>]*>[^<]*<\/span>\s*<\/div>\s*<p[^>]*>\s*<span[^>]*data-field="\1"[^>]*>[^<]*<\/span>\s*<\/p>/g, (_, _key) => {
       return '';
     });
@@ -2917,7 +2928,7 @@ function renderFormSections(
               className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
             >
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
-              {field.type !== 'doctor' && (
+              {field.type !== 'doctor' && field.label && (
                 <span
                   className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
                   style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px' } : undefined}

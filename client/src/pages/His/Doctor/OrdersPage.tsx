@@ -403,11 +403,10 @@ export default function OrdersPage() {
     return match ? match[1].trim() : '—';
   };
 
-  // 检查：部位/标本（从 content 提取，无则显示「—」）
+  // 检查：部位/标本（从 content 提取，无则留空）
   const getExamSite = (content: string): string => {
-    // 常见模式：XXX(部位)、XXX检查(部位)、部位-XXX等，找不到就—
     const m = content.match(/[（(]([^）)]+?)[）)]/);
-    return m ? m[1].trim() : '—';
+    return m ? m[1].trim() : '';
   };
 
   // 检查：执行科室（按名称推断）
@@ -436,36 +435,34 @@ export default function OrdersPage() {
     if (/核素|ECT|PET|骨扫描|碘/.test(content)) {
       return '核医学科';
     }
-    return '—';
+    return '';
   };
 
   // 手术：手术部位/术式（从 content 或 route 提取）
   const getSurgerySite = (order: HisOrder): string => {
-    if (order.content) return order.content;
-    return '—';
+    return order.content || '';
   };
 
   // 手术：麻醉方式（从 route 提取，形如「麻醉方式：xxx；...」）
   const getAnesthesia = (route?: string): string => {
-    if (!route) return '—';
+    if (!route) return '';
     const m = route.match(/麻醉方式[：:][^；;]+/);
     if (m) return m[0].replace(/麻醉方式[：:]\s*/, '').trim();
-    return '—';
+    return '';
   };
 
   // 治疗：治疗时长（从 route 或 content 提取）
   const getTreatmentDuration = (order: HisOrder): string => {
     const text = order.route || order.content || '';
     const m = text.match(/(\d+\s*(分钟|min|小时|hr|次|分钟\/次))/i);
-    return m ? m[1] : '—';
+    return m ? m[1] : '';
   };
 
   // 护理：护理内容（从 content 提取详细项）
   const getNursingContent = (content: string): string => {
-    // 如果 content 包含「；护理内容：」则取后面部分，否则直接返回 content
     const m = content.match(/护理内容[：:](.+)/);
     if (m) return m[1].trim();
-    return content || '—';
+    return content || '';
   };
 
   // 切换患者时，重新检查当前选中药品的过敏情况
@@ -1390,21 +1387,21 @@ export default function OrdersPage() {
                              {orderCategory === 'surgery' && (
                                <>
                                  <td className="px-3 py-2 text-slate-600 text-xs">{getSurgerySite(order)}</td>
-                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || '—'}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || ''}</td>
                                  <td className="px-3 py-2 text-slate-600 text-xs">{getAnesthesia(order.route)}</td>
                                </>
                              )}
                              {orderCategory === 'treatment' && (
                                <>
-                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.content || '—'}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.content || ''}</td>
                                  <td className="px-3 py-2 text-slate-600 text-xs">{getTreatmentDuration(order)}</td>
-                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || '—'}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || ''}</td>
                                </>
                              )}
                              {orderCategory === 'nursing' && (
                                <>
                                  <td className="px-3 py-2 text-slate-600 text-xs">{getNursingContent(order.content)}</td>
-                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || '—'}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || ''}</td>
                                </>
                              )}
                              <td className="px-3 py-2">

@@ -52,24 +52,26 @@ export default function TransferPage() {
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
       try {
-        setLoading(true);
-        const [inpatientRes, depts] = await Promise.all([
-          api.his.listInpatients({
-            page: 1,
-            pageSize: 50,
-            status: 'admitted',
-          }),
-          api.his.listDepartments(),
-        ]);
+        const inpatientRes = await api.his.listInpatients({
+          page: 1,
+          pageSize: 50,
+          status: 'admitted',
+        });
         setInpatients(inpatientRes.items);
+      } catch (e: unknown) {
+        logger.error('加载在院患者列表失败', e);
+        setInpatients([]);
+      }
+      try {
+        const depts = await api.his.listDepartments();
         setDepartments(depts);
       } catch (e: unknown) {
-        logger.error('加载数据失败', e);
-        setError('加载数据失败');
-      } finally {
-        setLoading(false);
+        logger.error('加载科室列表失败', e);
+        setDepartments([]);
       }
+      setLoading(false);
     };
     void load();
   }, []);

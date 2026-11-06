@@ -64,6 +64,7 @@ function contentParagraph(text: string): string {
 
 // 带标签的内容行（标签左对齐，内容下划线）
 function labeledLine(label: string, key: string, content: string): string {
+  if (!label) return '';
   return `
 <div style="line-height:1.8;margin:4px 0;">
   <span style="font-weight:bold;">${label}：</span>
@@ -731,7 +732,7 @@ ${labeledLine('手术名称', 'surgeryName', field('surgeryName', '手术名称'
 ${labeledLine('手术时长', 'surgeryDuration', field('surgeryDuration', '手术时长'))}
 ${labeledLine('麻醉方式', 'anesthesiaType', field('anesthesiaType', '麻醉方式'))}
 ${labeledLine('术　　者', 'surgeonName', field('surgeonName', '术者'))}
-${labeledLine('助　　手', 'assistant', field('assistant', '助手'))}
+${labeledLine('', 'assistant', field('assistant', ''))}
 ${labeledLine('麻醉医师', 'anesthesiologist', field('anesthesiologist', '麻醉医师'))}
 ${labeledLine('手术体位', 'patientPosition', field('patientPosition', '手术体位'))}
 ${labeledLine('切口部位', 'incisionLocation', field('incisionLocation', '切口部位'))}
@@ -753,7 +754,7 @@ ${sectionTitle('术中出血及处理')}
 ${contentParagraph(field('intraoperativeBleeding', '术中出血及处理'))}
 `;
     const signature = signatureBlock(
-      [['术者', 'surgeonName'], ['助手', 'assistant']],
+      [['术者', 'surgeonName']],
       'surgeryDate'
     );
     return header + infoBar + body + signature;

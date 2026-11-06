@@ -33,6 +33,7 @@ import {
   searchDrugSpecs,
   findDrugSpecsByGenericName,
   formatDrugDisplayName,
+  dedupDrugSpecs,
   type DrugSpecItem,
 } from '@client/src/data/drugs';
 import { listDrugInventory } from '@client/src/api/his';
@@ -251,7 +252,7 @@ export function DrugSelect(props: DrugSelectProps) {
       baseResults = searchDrugSpecs(trimmed);
     }
     const customResults = searchCustomDrugs(trimmed);
-    // 库内在前，自定义在后，去重（按 id）
+    // 库内在前，自定义在后，先按 id 去重，再按 通用名+规格+厂家 去重
     const seen = new Set<string>();
     const merged: DrugSpecItem[] = [];
     for (const d of [...baseResults, ...customResults]) {
@@ -260,7 +261,7 @@ export function DrugSelect(props: DrugSelectProps) {
         merged.push(d);
       }
     }
-    return merged;
+    return dedupDrugSpecs(merged);
   };
 
   // 医保库搜索（返回 NhsaDrugItem[]，保留完整字段）
