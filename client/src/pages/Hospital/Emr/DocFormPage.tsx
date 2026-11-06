@@ -892,6 +892,52 @@ export default function DocFormPage() {
     }
   }, [record?.id, template?.id]);
 
+  const fieldTypesForEditor = useMemo<Record<string, {
+    type: string;
+    label: string;
+    options?: string[];
+    placeholder?: string;
+    unit?: string;
+    min?: number;
+    max?: number;
+  }>>(() => {
+    if (!template) return {};
+    const types: Record<string, { type: string; label: string; options?: string[]; placeholder?: string; unit?: string; min?: number; max?: number }> = {};
+    const dateKeys = /date|time|日期|时间/i;
+    const numberKeys = /age|temperature|pulse|respiration|bloodPressure|bp|height|weight|spo2|days|count|amount|体温|脉搏|呼吸|血压|身高|体重|年龄|天数|数量|金额/i;
+    const selectKeys = /gender|sex|department|dept|ward|bed|doctor|nurse|drug|diagnosis|surgery|anesthesia|exam|frequency|route|category|bloodType|性别|科室|病区|床位|医师|护士|药品|诊断|手术|麻醉|检查|频次|途径|类别|血型|婚姻|职业|学历|民族|级别|切口|体位|部位|备血|皮试|ICU|icu/i;
+    const textareaKeys = /chiefComplaint|presentIllness|pastHistory|personalHistory|familyHistory|physicalExam|specialistExam|neuroExam|auxiliaryExam|diagnosisBasis|treatmentPlan|consultOpinion|主诉|现病史|既往史|个人史|家族史|体格检查|专科检查|神经精神|辅助检查|诊断依据|诊疗计划|会诊意见|指征|目的|准备|要求|注意事项|意见|病史/i;
+
+    for (const f of template.fields) {
+      const key = f.key;
+      const label = f.label;
+      if (dateKeys.test(key) || dateKeys.test(label)) {
+        types[key] = { type: 'date', label };
+      } else if (numberKeys.test(key) || numberKeys.test(label)) {
+        let unit = '';
+        let min: number | undefined;
+        let max: number | undefined;
+        if (/temperature|体温/i.test(key) || /体温/i.test(label)) { unit = '℃'; min = 34; max = 42; }
+        else if (/pulse|脉搏/i.test(key) || /脉搏/i.test(label)) { unit = '次/分'; min = 40; max = 180; }
+        else if (/respiration|呼吸/i.test(key) || /呼吸/i.test(label)) { unit = '次/分'; min = 8; max = 50; }
+        else if (/bloodPressure|bp|血压/i.test(key) || /血压/i.test(label)) { unit = 'mmHg'; min = 60; max = 220; }
+        else if (/age|年龄/i.test(key) || /年龄/i.test(label)) { unit = '岁'; min = 0; max = 120; }
+        else if (/height|身高/i.test(key) || /身高/i.test(label)) { unit = 'cm'; min = 30; max = 250; }
+        else if (/weight|体重/i.test(key) || /体重/i.test(label)) { unit = 'kg'; min = 1; max = 200; }
+        else if (/spo2|血氧/i.test(key) || /血氧/i.test(label)) { unit = '%'; min = 50; max = 100; }
+        else if (/days|天数/i.test(key) || /天数/i.test(label)) { unit = '天'; }
+        types[key] = { type: 'number', label, unit, min, max };
+      } else if (selectKeys.test(key) || selectKeys.test(label)) {
+        types[key] = { type: 'select', label };
+      } else if (textareaKeys.test(key) || textareaKeys.test(label)) {
+        types[key] = { type: 'textarea', label, placeholder: `请输入${label}内容...` };
+      } else {
+        types[key] = { type: 'text', label };
+      }
+    }
+    return types;
+  }, [template]);
+
   const updateField = (key: string, value: string) => {
     setRecord((prev) => {
       if (!prev) return prev;
@@ -1682,6 +1728,9 @@ export default function DocFormPage() {
               showTitleBar={true}
               showFieldPanel={true}
               fieldGroups={fieldGroupsForEditor}
+              fieldTypes={fieldTypesForEditor}
+              onFieldChange={(key: string, value: string) => updateField(key, value)}
+              exportFileNamePrefix={`${record?.patientName || '患者'}_${template.name || '病历'}`}
             />
           </div>
         ) : (

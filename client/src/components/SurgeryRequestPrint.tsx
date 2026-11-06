@@ -127,21 +127,25 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
       };
 
   const labelStyle: React.CSSProperties = {
-    width: '10%',
     fontWeight: 700,
     textAlign: 'center',
     verticalAlign: 'middle',
     whiteSpace: 'nowrap',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#fff',
+    padding: '6px 4px',
+    fontSize: FONT_SIZE,
+    fontFamily: FONT,
   };
 
   const valueStyle: React.CSSProperties = {
     textAlign: 'center',
     verticalAlign: 'middle',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    padding: '6px 8px',
+    overflow: 'hidden',
+    textOverflow: 'clip',
+    padding: '6px 6px',
+    fontSize: FONT_SIZE,
+    fontFamily: FONT,
   };
 
   const longValueStyle: React.CSSProperties = {
@@ -194,18 +198,17 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     titleLabel?: string;
     titleValue?: string;
   }> = ({ signLabel, name, sigSrc, dateValue, titleLabel, titleValue }) => {
-    const labelWidth = '6em';
+    const labelWidth = '5em';
     return (
       <div
         className="print-label-row no-break-inside"
         style={{ flex: '1 1 0', minWidth: 0 }}
       >
-        {/* 上行：签名标签 + 姓名 + 签名图（内容在下划线上方居中） */}
+        {/* 上行：签名标签 + 签名区（签名图在横线上方居中 + 姓名在横线下方居中） */}
         <div
           style={{
             display: 'flex',
-            alignItems: 'flex-end',
-            minHeight: '40px',
+            alignItems: 'stretch',
             whiteSpace: 'nowrap',
           }}
         >
@@ -223,7 +226,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               textJustify: 'inter-character',
               paddingRight: '4px',
               whiteSpace: 'nowrap',
-              lineHeight: 1.5,
+              lineHeight: '40px',
             }}
           >
             {signLabel}：
@@ -232,85 +235,69 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             style={{
               flex: '1 1 auto',
               minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 36,
+              position: 'relative',
               display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              gap: '10px',
-              paddingBottom: 2,
-              overflow: 'visible',
+              flexDirection: 'column',
+              alignItems: 'stretch',
             }}
           >
-            {name && (
-              <span
-                style={{
-                  fontFamily: '"KaiTi", "楷体", serif',
-                  fontSize: 18,
-                  color: '#000',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  lineHeight: 1.2,
-                }}
-              >
-                {name}
-              </span>
-            )}
-            {sigSrc ? (
-              <>
+            {/* 签名图：在横线上方居中，底部距横线 2px */}
+            <div
+              style={{
+                height: 34,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                paddingBottom: 2,
+              }}
+            >
+              {sigSrc ? (
                 <Image
                   src={sigSrc}
                   alt={`${name || ''}签名`}
                   style={{
-                    maxHeight: 34,
-                    height: 34,
+                    maxHeight: 32,
+                    height: 32,
                     width: 'auto',
                     objectFit: 'contain',
                     backgroundColor: 'transparent',
                     display: 'block',
-                    flexShrink: 0,
                   }}
                   onError={(e) => {
                     const img = e.currentTarget;
                     img.style.display = 'none';
-                    const fb = img.nextElementSibling as HTMLElement | null;
-                    if (fb) fb.style.display = 'inline-block';
                   }}
                 />
-                <span
-                  style={{
-                    display: 'none',
-                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                    fontSize: 26,
-                    color: '#000',
-                    lineHeight: 1.1,
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                >
-                  {name}
-                </span>
-              </>
-            ) : null}
-            {titleLabel && titleValue && (
+              ) : null}
+            </div>
+            {/* 横线 + 姓名（姓名在横线下方居中） */}
+            <div
+              style={{
+                borderBottom: '1px solid #000',
+                paddingBottom: 2,
+                textAlign: 'center',
+                minHeight: 22,
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'center',
+                paddingTop: 2,
+              }}
+            >
               <span
                 style={{
                   fontFamily: FONT,
-                  fontSize: 11,
+                  fontSize: FONT_SIZE,
                   color: '#000',
                   whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  alignSelf: 'flex-end',
-                  marginLeft: 'auto',
-                  paddingRight: '4px',
+                  lineHeight: 1.4,
                 }}
               >
-                {titleLabel}：{titleValue}
+                {name || ''}
               </span>
-            )}
+            </div>
           </div>
         </div>
-        {/* 下行：日期标签 + 日期值（标签左端与签名标签对齐，内容在下划线上方居中） */}
+        {/* 下行：日期标签 + 日期值（同一根横线上方） */}
         <div
           style={{
             display: 'flex',
@@ -345,7 +332,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               borderBottom: '1px solid #000',
               minHeight: 22,
               display: 'flex',
-              alignItems: 'flex-end',
+              alignItems: 'center',
               justifyContent: 'center',
               paddingBottom: 2,
             }}
@@ -386,26 +373,58 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           subtitleContent={
             <div
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
                 fontFamily: FONT,
                 fontSize: FONT_SIZE,
                 color: '#000',
-                marginBottom: 8,
+                marginBottom: 6,
               }}
               className="no-break-inside"
             >
-              <span>申请单编号：{formatRequestNo(data.id)}{'　'}</span>
-              <span>{'　'}申请科室：{data.dept || ''}{'　'}</span>
-              <span style={{ fontFamily: DATE_FONT }}>{'　'}申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 2,
+                }}
+              >
+                <span>申请单编号：{formatRequestNo(data.id)}</span>
+                <span>申请科室：{data.dept || ''}</span>
+                <span style={{ fontFamily: DATE_FONT }}>申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                  fontStyle: 'italic',
+                  fontSize: 10.5,
+                  color: '#4a5568',
+                  letterSpacing: '0.3px',
+                }}
+              >
+                <span>Request No.: {formatRequestNo(data.id)}</span>
+                <span>Department: {data.dept || ''}</span>
+                <span>Date: {formatDate(data.createdAt) || formatDate(data.date)}</span>
+              </div>
             </div>
           }
           className="no-break-inside"
         />
 
         {/* 信息表格 */}
-        <table className="print-table">
+        <table className="print-table" style={{ tableLayout: 'fixed', width: '100%' }}>
+          <colgroup>
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '16%' }} />
+          </colgroup>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
@@ -584,20 +603,20 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：申请医师 / 科主任 / 麻醉科 三栏并排 */}
+        {/* 审批签名区：申请医师 / 科主任 / 麻醉科 三栏等宽并列 */}
         <div
           style={{
             marginTop: 22,
             display: 'flex',
             flexDirection: 'row',
             flexWrap: 'nowrap',
-            justifyContent: 'flex-end',
+            justifyContent: 'space-between',
             alignItems: 'flex-start',
-            gap: 24,
+            gap: 20,
           }}
           className="no-break-inside"
         >
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+          <div style={{ flex: '1 1 33%', minWidth: 0 }}>
             <SignatureColumn
               signLabel="申请医师"
               name={data.doctor}
@@ -607,7 +626,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               titleValue={data.applicantTitle || ''}
             />
           </div>
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+          <div style={{ flex: '1 1 33%', minWidth: 0 }}>
             <SignatureColumn
               signLabel="科主任审批"
               name={data.directorSignName}
@@ -617,7 +636,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               titleValue={data.directorTitle || ''}
             />
           </div>
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
+          <div style={{ flex: '1 1 33%', minWidth: 0 }}>
             <SignatureColumn
               signLabel="麻醉科审批"
               name={data.anesthesiologistSignName}

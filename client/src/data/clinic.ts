@@ -1159,12 +1159,12 @@ export interface ClinicRecord {
   age: string;
   phone: string;
   visitMethod?: string;
-  cooperation: string;
-  occupation: string;
-  education: string;
-  ethnicity: string;
-  nativePlace: string;
-  address: string;
+  cooperation?: string;
+  occupation?: string;
+  education?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
   chiefComplaint: string;
   presentIllness: string;
   pastHistory: string;

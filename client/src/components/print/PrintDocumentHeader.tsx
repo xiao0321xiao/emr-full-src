@@ -189,19 +189,18 @@ export function PrintDocumentHeader({
         )}
       </div>
 
-      {/* 标题在横线上方 */}
-      {subtitleContent}
-
       {showDivider && (
         <div
           style={{
             borderBottom: `${dividerWidth} solid #000`,
-            marginBottom: 12,
+            marginBottom: 10,
+            marginTop: 6,
           }}
         />
       )}
 
-      {/* 标题在横线下方 */}
+      {subtitleContent}
+
       {title && (
         <div
           style={{

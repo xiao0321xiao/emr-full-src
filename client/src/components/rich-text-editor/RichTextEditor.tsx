@@ -55,6 +55,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -189,6 +190,17 @@ interface RichTextEditorProps {
   onPrint?: () => void;
   onExportImage?: () => void;
   onClose?: () => void;
+  fieldTypes?: Record<string, {
+    type: string;
+    label: string;
+    options?: string[];
+    placeholder?: string;
+    unit?: string;
+    min?: number;
+    max?: number;
+  }>;
+  onFieldChange?: (key: string, value: string) => void;
+  exportFileNamePrefix?: string;
 }
 
 /* ========= 工具函数 ========= */
@@ -431,6 +443,9 @@ export default function RichTextEditor({
   onPrint,
   onExportImage,
   onClose,
+  fieldTypes,
+  onFieldChange,
+  exportFileNamePrefix,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
@@ -497,6 +512,14 @@ export default function RichTextEditor({
   );
 
   const [formatBrushActive, setFormatBrushActive] = useState(false);
+
+  const [fieldDialogOpen, setFieldDialogOpen] = useState(false);
+  const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
+  const [activeFieldLabel, setActiveFieldLabel] = useState('');
+  const [activeFieldValue, setActiveFieldValue] = useState('');
+  const [activeFieldType, setActiveFieldType] = useState('text');
+  const activeFieldElRef = useRef<HTMLElement | null>(null);
+  const [fieldSearchText, setFieldSearchText] = useState('');
   const formatBrushStyles = useRef<{
     color?: string;
     bgColor?: string;
@@ -948,10 +971,73 @@ export default function RichTextEditor({
 
   const insertField = (fieldKey: string, fieldLabel: string) => {
     focusEditor();
-    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="color:inherit;background:transparent;border-bottom:1px dashed #cbd5e1;padding:0 2px;font-size:inherit;">{${fieldLabel}}</span>`;
+    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="color:inherit;background:transparent;border-bottom:1px dashed #cbd5e1;padding:0 2px;font-size:inherit;cursor:pointer;">{${fieldLabel}}</span>`;
     insertHtmlAtCursor(html, editorRef.current);
     setFieldPanelOpen(false);
     handleInput();
+  };
+
+  const handleEditorClick = (e: React.MouseEvent) => {
+    if (readOnly) return;
+    const target = e.target as HTMLElement;
+    const fieldEl = target.closest('.field-placeholder') as HTMLElement | null;
+    if (fieldEl) {
+      const key = fieldEl.getAttribute('data-field');
+      if (!key) return;
+      const rawText = fieldEl.textContent || '';
+      const value = rawText.replace(/[{}]/g, '');
+      setActiveFieldKey(key);
+      setActiveFieldLabel(rawText);
+      setActiveFieldValue(value);
+      setActiveFieldType(fieldTypes?.[key]?.type || 'text');
+      setFieldSearchText('');
+      activeFieldElRef.current = fieldEl;
+      setFieldDialogOpen(true);
+    }
+  };
+
+  const getFieldOptions = (key: string): string[] => {
+    const ft = fieldTypes?.[key];
+    if (ft?.options && ft.options.length > 0) return ft.options;
+    if (ft?.type === 'doctor') return ['乐可', '张医生', '李医生', '王医生', '赵医生'];
+    if (ft?.type === 'department') return ['内科', '外科', '儿科', '妇产科', '精神科'];
+    return [];
+  };
+
+  const QUICK_PHRASES = ['无特殊', '未见异常', '定期复查', '注意休息', '继续观察'];
+
+  const handleFieldConfirm = () => {
+    if (activeFieldElRef.current && activeFieldKey) {
+      activeFieldElRef.current.textContent = activeFieldValue || `{${activeFieldLabel.replace(/[{}]/g, '')}}`;
+      onFieldChange?.(activeFieldKey, activeFieldValue);
+      handleInput();
+    }
+    setFieldDialogOpen(false);
+    setTimeout(() => editorRef.current?.focus(), 0);
+  };
+
+  const handleFieldDialogOpenChange = (open: boolean) => {
+    setFieldDialogOpen(open);
+    if (!open) {
+      setTimeout(() => editorRef.current?.focus(), 0);
+    }
+  };
+
+  const insertPhraseAtCursor = (phrase: string) => {
+    const ta = document.getElementById('field-textarea') as HTMLTextAreaElement | null;
+    if (!ta) {
+      setActiveFieldValue((prev) => prev + phrase);
+      return;
+    }
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const newValue = activeFieldValue.slice(0, start) + phrase + activeFieldValue.slice(end);
+    setActiveFieldValue(newValue);
+    setTimeout(() => {
+      ta.focus();
+      const pos = start + phrase.length;
+      ta.setSelectionRange(pos, pos);
+    }, 0);
   };
 
   /* ==== 表格操作 ==== */
@@ -1163,75 +1249,165 @@ export default function RichTextEditor({
   /* ==== 打印与导出 ==== */
 
   const handlePrint = () => {
-    if (!editorRef.current) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      logger.error('无法打开打印窗口');
+    // 收集页面中所有 img，等待加载完成后再 print，确保一次成功
+    const allImgs: HTMLImageElement[] = Array.from(
+      document.querySelectorAll('.print-main img, .paper-page img, [data-print-content] img')
+    );
+    const pending = allImgs.filter((img) => !img.complete || img.naturalWidth === 0);
+
+    const doPrint = () => {
+      window.print();
+      logger.info('触发打印');
+    };
+
+    if (pending.length === 0) {
+      doPrint();
       return;
     }
-    const content = editorRef.current.innerHTML;
-    const marginCss = pageNumberEnabled
-      ? 'margin: 2.54cm 3.17cm;'
-      : 'margin: 2.54cm 3.17cm;';
-    const pageNumberCss = pageNumberEnabled
-      ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }'
-      : '';
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>文档打印</title>
-        <style>
-          @page { size: A4; ${marginCss} ${pageNumberCss} }
-          body {
-            font-family: 'SimSun', '宋体', serif;
-            font-size: 14px;
-            line-height: 1.8;
-            color: #000;
-            margin: 0;
-          }
-          p { margin: 0; }
-          table { border-collapse: collapse; table-layout: fixed; width: 100%; }
-          table td, table th { border: 1px solid #000; padding: 6px; text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; }
-          .field-placeholder {
-            background: transparent !important;
-            border: none !important;
-            color: inherit !important;
-            padding: 0 !important;
-          }
-          [style*="page-break-after"] { page-break-after: always; }
-        </style>
-      </head>
-      <body>${content}</body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 300);
+
+    let loaded = 0;
+    const checkDone = () => {
+      loaded += 1;
+      if (loaded >= pending.length) {
+        doPrint();
+      }
+    };
+    // 超时兜底，最长等 3 秒
+    const timeoutId = window.setTimeout(() => {
+      doPrint();
+    }, 3000);
+    pending.forEach((img) => {
+      img.addEventListener('load', () => { checkDone(); clearTimeout(timeoutId); }, { once: true });
+      img.addEventListener('error', () => { checkDone(); clearTimeout(timeoutId); }, { once: true });
+    });
   };
 
   const handleExportImage = async () => {
-    const target = paperRef.current || editorRef.current;
-    if (!target) return;
-    try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(target, {
-        backgroundColor: '#ffffff',
-        scale: 2,
-        useCORS: true,
-        logging: false,
-      });
-      const link = document.createElement('a');
-      const dateStr = new Date().toISOString().slice(0, 10);
-      link.download = `文档_${dateStr}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } catch (error) {
-      logger.error('导出图片失败', error);
-      throw error;
+    // 收集所有纸张页面元素
+    const pageElements: HTMLElement[] = [];
+    const wrapper = paperRef.current?.closest('.print-main') || paperRef.current?.parentElement?.parentElement;
+    if (wrapper) {
+      const pages = wrapper.querySelectorAll('.paper-page');
+      pages.forEach((el) => pageElements.push(el as HTMLElement));
     }
+    if (pageElements.length === 0 && paperRef.current) {
+      const paperEl = editorRef.current?.closest('.paper-page') || paperRef.current.querySelector('.paper-page');
+      if (paperEl) {
+        pageElements.push(paperEl as HTMLElement);
+      } else if (editorRef.current) {
+        pageElements.push(editorRef.current);
+      }
+    }
+    if (pageElements.length === 0) {
+      toast.error('未找到可导出的页面内容');
+      return;
+    }
+
+    let html2canvas: ((target: HTMLElement, options?: any) => Promise<HTMLCanvasElement>) | null = null;
+    try {
+      const mod = await import('html2canvas');
+      html2canvas = mod.default;
+    } catch (importError) {
+      logger.error('加载 html2canvas 失败', importError);
+      toast.error('导出图片失败：缺少 html2canvas 库');
+      return;
+    }
+
+    // 预加载所有图片为 dataURL，避免跨域污染 canvas
+    const allImages = new Set<string>();
+    pageElements.forEach((pageEl) => {
+      const imgs = pageEl.querySelectorAll('img');
+      imgs.forEach((img) => {
+        if (img.src && !img.src.startsWith('data:') && !img.src.startsWith('blob:')) {
+          allImages.add(img.src);
+        }
+      });
+    });
+
+    const dataUrlMap = new Map<string, string>();
+    for (const src of allImages) {
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const img = document.createElement('img');
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = img.naturalWidth || img.width || 100;
+              canvas.height = img.naturalHeight || img.height || 100;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) { reject(new Error('canvas 2d 不可用')); return; }
+              ctx.drawImage(img, 0, 0);
+              resolve(canvas.toDataURL('image/png'));
+            } catch (e) {
+              reject(e);
+            }
+          };
+          img.onerror = () => reject(new Error(`图片加载失败: ${src}`));
+          img.src = src;
+        });
+        dataUrlMap.set(src, dataUrl);
+      } catch (imgErr) {
+        logger.warn('图片转 dataURL 失败，尝试用原图导出', imgErr);
+      }
+    }
+
+    // 把页面内所有外链图片替换为 dataURL 版本，避免 canvas 被污染
+    const restoreFns: Array<() => void> = [];
+    pageElements.forEach((pageEl) => {
+      const imgs = pageEl.querySelectorAll('img');
+      imgs.forEach((img) => {
+        const origSrc = img.src;
+        const dataUrl = dataUrlMap.get(origSrc);
+        if (dataUrl && !origSrc.startsWith('data:')) {
+          img.src = dataUrl;
+          restoreFns.push(() => { img.src = origSrc; });
+        }
+      });
+    });
+
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const docTitle = (exportFileNamePrefix || title || '文档').replace(/[\\/:*?"<>|]/g, '_');
+    const isMulti = pageElements.length > 1;
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < pageElements.length; i += 1) {
+      const pageEl = pageElements[i];
+      try {
+        const canvas = await html2canvas(pageEl, {
+          backgroundColor: '#ffffff',
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
+        });
+        const link = document.createElement('a');
+        const pageNum = i + 1;
+        link.download = isMulti
+          ? `${docTitle}_${dateStr}_第${pageNum}页.png`
+          : `${docTitle}_${dateStr}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        successCount += 1;
+      } catch (pageError) {
+        logger.error(`导出第 ${i + 1} 页图片失败`, pageError);
+        const msg = pageError instanceof Error ? pageError.message : String(pageError);
+        toast.error(`导出第 ${i + 1} 页失败：${msg}`);
+        failCount += 1;
+      }
+    }
+
+    // 恢复原图 src
+    restoreFns.forEach((fn) => fn());
+
+    if (successCount > 0) {
+      toast.success(`导出成功，共 ${successCount} 张图片${failCount > 0 ? `，${failCount} 张失败` : ''}`);
+    }
+    logger.info(`导出图片完成，成功 ${successCount} 页，失败 ${failCount} 页`);
   };
 
   const handlePrintPreview = () => {
@@ -1252,7 +1428,7 @@ export default function RichTextEditor({
         }},
         { label: '保存', icon: FileText, onClick: () => { handleInput(); window.dispatchEvent(new CustomEvent('editor-save')); }, shortcut: 'Ctrl+S' },
         { type: 'divider' },
-        { label: '打印预览', icon: Printer, onClick: handlePrintPreview },
+        { label: '打印预览', icon: Printer, onClick: handlePrint },
         { label: '打印', icon: Printer, onClick: handlePrint, shortcut: 'Ctrl+P' },
         { label: '导出图片', icon: Download, onClick: handleExportImage },
         { type: 'divider' },
@@ -1535,6 +1711,75 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+
+        /* 打印样式 */
+        @media print {
+          @page { size: A4; margin: 25mm; }
+
+          body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+          /* 隐藏所有顶层子元素，只保留打印主区域 */
+          .rich-editor-wrapper > * { display: none !important; }
+          .rich-editor-wrapper > .print-main { display: block !important; overflow: visible !important; height: auto !important; }
+
+          /* 打印主区域内：隐藏字段面板 */
+          .print-main > .w-80 { display: none !important; }
+
+          /* 左侧编辑滚动区 */
+          .print-main > div:first-child {
+            overflow: visible !important;
+            background: #ffffff !important;
+            background-image: none !important;
+            width: 100% !important;
+            height: auto !important;
+          }
+
+          /* 纸张容器 */
+          .paper-container {
+            width: 100% !important;
+            padding: 0 !important;
+            transform: none !important;
+            max-width: none !important;
+          }
+
+          .paper-container > div { transform: none !important; }
+
+          /* 每页纸张 */
+          .paper-page {
+            box-shadow: none !important;
+            width: 100% !important;
+            min-height: auto !important;
+            page-break-after: always;
+            break-after: page;
+            margin: 0 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+          }
+
+          .paper-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+          }
+
+          /* 字段占位符：打印时去掉虚线边框 */
+          .field-placeholder {
+            background: transparent !important;
+            border: none !important;
+            color: #000000 !important;
+            padding: 0 !important;
+          }
+
+          /* 表格打印 */
+          .paper-page table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+          .paper-page table td, .paper-page table th {
+            border: 1px solid #000 !important;
+            padding: 6px;
+            text-align: center;
+            vertical-align: middle;
+            word-break: break-all;
+            overflow-wrap: break-word;
+          }
+        }
       `}</style>
 
       {/* 1. 蓝色标题条 */}
@@ -1568,7 +1813,7 @@ export default function RichTextEditor({
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)')}
             >
               <Printer size={14} />
-              打印预览
+              打印
             </button>
             <button
               type="button"
@@ -2063,7 +2308,7 @@ export default function RichTextEditor({
       )}
 
       {/* 7. 主内容区 */}
-      <div className="flex flex-row flex-1 overflow-hidden">
+      <div className="flex flex-row flex-1 overflow-hidden print-main">
         {/* 左侧编辑区 */}
         <div
           className={`flex-1 overflow-auto ${
@@ -2078,7 +2323,7 @@ export default function RichTextEditor({
           }}
         >
           <div
-            className="mx-auto"
+            className="mx-auto paper-container"
             style={{
               width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
               padding: '24px 40px',
@@ -2093,7 +2338,7 @@ export default function RichTextEditor({
                 {pages.map((pageHtml, idx) => (
                   <div
                     key={idx}
-                    className="bg-white relative flex-shrink-0"
+                    className="bg-white relative flex-shrink-0 paper-page"
                     style={{
                       width: `${paperWidth}mm`,
                       minHeight: `${paperHeight}mm`,
@@ -2121,8 +2366,9 @@ export default function RichTextEditor({
                   suppressContentEditableWarning
                   onInput={handleInput}
                   onBlur={handleInput}
+                  onClick={handleEditorClick}
                   data-placeholder={placeholder}
-                  className="bg-white outline-none"
+                  className="bg-white outline-none paper-page"
                   style={{
                     width: `${paperWidth}mm`,
                     minHeight: `${paperHeight}mm`,
@@ -2459,6 +2705,152 @@ export default function RichTextEditor({
           <DialogFooter>
             <Button variant="outline" onClick={() => setPageSetupOpen(false)}>取消</Button>
             <Button onClick={() => setPageSetupOpen(false)}>确定</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 字段编辑对话框 */}
+      <Dialog open={fieldDialogOpen} onOpenChange={handleFieldDialogOpenChange}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              编辑字段：{activeFieldLabel.replace(/[{}]/g, '')}
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* select / radio / doctor / department / drug / surgery / exam 等可选类 */}
+          {['select', 'radio', 'doctor', 'department', 'drug', 'surgery', 'exam'].includes(activeFieldType) && (
+            <div className="space-y-3">
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  placeholder="搜索选项"
+                  value={fieldSearchText}
+                  onChange={(e) => setFieldSearchText(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <div
+                className="border border-slate-200 rounded-md overflow-y-auto"
+                style={{ maxHeight: '300px' }}
+              >
+                {(() => {
+                  const options = getFieldOptions(activeFieldKey || '');
+                  const filtered = options.filter((opt) =>
+                    opt.toLowerCase().includes(fieldSearchText.toLowerCase())
+                  );
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="py-8 text-center text-sm text-slate-400">
+                        暂无选项
+                      </div>
+                    );
+                  }
+                  return filtered.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 hover:text-blue-700 transition-colors border-b border-slate-100 last:border-b-0 ${
+                        activeFieldValue === opt ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                      }`}
+                      onClick={() => {
+                        setActiveFieldValue(opt);
+                        handleFieldConfirm();
+                      }}
+                    >
+                      {opt}
+                    </button>
+                  ));
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* textarea / 长文本类 */}
+          {activeFieldType === 'textarea' && (
+            <div className="space-y-3">
+              <Textarea
+                id="field-textarea"
+                value={activeFieldValue}
+                onChange={(e) => setActiveFieldValue(e.target.value)}
+                placeholder={fieldTypes?.[activeFieldKey || '']?.placeholder || '请输入内容'}
+                style={{ minHeight: '200px' }}
+              />
+              <div className="flex flex-wrap gap-1.5">
+                <span className="text-xs text-slate-400 self-center mr-1">常用短语：</span>
+                {QUICK_PHRASES.map((phrase) => (
+                  <button
+                    key={phrase}
+                    type="button"
+                    className="px-2 py-0.5 text-xs bg-slate-100 text-slate-600 rounded-full hover:bg-blue-100 hover:text-blue-600 transition-colors"
+                    onClick={() => insertPhraseAtCursor(phrase)}
+                  >
+                    {phrase}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* date 类型 */}
+          {activeFieldType === 'date' && (
+            <div className="space-y-3">
+              <Input
+                type="date"
+                value={activeFieldValue || new Date().toISOString().split('T')[0]}
+                onChange={(e) => setActiveFieldValue(e.target.value)}
+              />
+            </div>
+          )}
+
+          {/* number 类型 */}
+          {activeFieldType === 'number' && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={activeFieldValue}
+                  onChange={(e) => setActiveFieldValue(e.target.value)}
+                  min={fieldTypes?.[activeFieldKey || '']?.min}
+                  max={fieldTypes?.[activeFieldKey || '']?.max}
+                  placeholder={fieldTypes?.[activeFieldKey || '']?.placeholder || '请输入数值'}
+                />
+                {fieldTypes?.[activeFieldKey || '']?.unit && (
+                  <span className="text-sm text-slate-500 flex-shrink-0">
+                    {fieldTypes[activeFieldKey || '']?.unit}
+                  </span>
+                )}
+              </div>
+              {(() => {
+                const ft = fieldTypes?.[activeFieldKey || ''];
+                const numVal = Number(activeFieldValue);
+                if (!activeFieldValue || Number.isNaN(numVal)) return null;
+                if (ft?.min !== undefined && numVal < ft.min) {
+                  return <p className="text-xs text-red-500">数值超出正常范围</p>;
+                }
+                if (ft?.max !== undefined && numVal > ft.max) {
+                  return <p className="text-xs text-red-500">数值超出正常范围</p>;
+                }
+                return null;
+              })()}
+            </div>
+          )}
+
+          {/* text 类型（默认） */}
+          {!['select', 'radio', 'doctor', 'department', 'drug', 'surgery', 'exam', 'textarea', 'date', 'number'].includes(activeFieldType) && (
+            <div className="space-y-3">
+              <Input
+                type="text"
+                value={activeFieldValue}
+                onChange={(e) => setActiveFieldValue(e.target.value)}
+                placeholder={fieldTypes?.[activeFieldKey || '']?.placeholder || '请输入内容'}
+              />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFieldDialogOpen(false)}>取消</Button>
+            <Button onClick={handleFieldConfirm}>确定</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
