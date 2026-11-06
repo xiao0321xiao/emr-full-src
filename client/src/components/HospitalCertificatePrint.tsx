@@ -97,9 +97,8 @@ const UnderlineValue: React.FC<{
       verticalAlign: 'baseline',
       paddingBottom: 1,
       lineHeight: 1.6,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      wordBreak: 'break-all',
+      overflowWrap: 'break-word',
     }}
   >
     {value || '\u00A0'}
@@ -117,9 +116,8 @@ const PlainValue: React.FC<{
       textAlign: 'left',
       verticalAlign: 'baseline',
       lineHeight: 1.6,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      wordBreak: 'break-all',
+      overflowWrap: 'break-word',
     }}
   >
     {value || '\u00A0'}

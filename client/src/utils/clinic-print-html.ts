@@ -69,7 +69,7 @@ export function buildLekePrintHtml(
           .map((d: DiagnosisItem, i: number) => {
             const name = getDiagnosisDisplay(d);
             const icd = getDiagnosisIcd10(d.diseaseKey);
-            return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">(${escapeHtml(icd)})</span>` : ''}</div>`;
+            return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">（${escapeHtml(icd)}）</span>` : ''}</div>`;
           })
           .join('')
       : '<div style="color:#94a3b8;">暂无</div>';

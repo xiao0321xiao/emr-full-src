@@ -11,7 +11,7 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { searchIcd, loadIcd10, lookupIcd10ByName, lookupIcd11ByName, formatDiagnosisDualCode, loadIcd11 } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, lookupIcd10ByName, lookupIcd11ByName, formatDiagnosisDualCode, loadIcd11, getIcdTotalCount } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { formatDiagnosisWithCode } from '@client/src/utils/diagnosis-icd';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -465,6 +465,19 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
             width: dropdownPos.width,
           }}
         >
+          {/* 顶部状态栏：匹配数 + 库内总数 */}
+          <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+            <span>
+              {results.length > 0
+                ? `找到 ${results.length} 条匹配`
+                : keyword
+                ? '无匹配结果'
+                : '输入关键词搜索'}
+            </span>
+            <span className="text-slate-400">
+              {isSearching ? '搜索中…' : `共 ${getIcdTotalCount(icdVersion).total.toLocaleString()} 条`}
+            </span>
+          </div>
           <div className="diag-scroll-area max-h-[320px] overflow-y-auto">
             {results.length === 0 ? (
               isSearching ? (

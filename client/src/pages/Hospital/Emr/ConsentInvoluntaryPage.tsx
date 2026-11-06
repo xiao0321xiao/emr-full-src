@@ -810,10 +810,19 @@ export default function ConsentInvoluntaryPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
-                    <Input
-                      type="date"
-                      value={guardianSignDate}
-                      onChange={(e) => setGuardianSignDate(e.target.value)}
+                    <input
+                      type="datetime-local"
+                      value={guardianSignDate ? guardianSignDate.replace(' ', 'T') : ''}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v) {
+                          const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+                          if (m) setGuardianSignDate(`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
+                        } else {
+                          setGuardianSignDate('');
+                        }
+                      }}
+                      className="w-full h-9 px-3 text-sm bg-transparent border border-slate-300 rounded-md focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                     />
                   </div>
                   <div>

@@ -60,6 +60,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
   getDiagnosisWithIcdDisplay,
+  getDiagnosisDisplay as getDiagnosisNameOnly,
   getAllRecords as getLocalClinicRecords,
   deleteRecord as deleteLocalClinicRecord,
   batchDeleteRecords as batchDeleteLocalClinicRecords,
@@ -1697,7 +1698,7 @@ export default function ClinicRecordsPage() {
     const diagnoses: PrintDiagnosisItem[] = (record.diagnoses || [])
       .filter((d: ClinicDiagnosisItem) => d.diseaseKey || d.displayName)
       .map((d: ClinicDiagnosisItem) => ({
-        name: getDiagnosisWithIcdDisplay(d),
+        name: getDiagnosisNameOnly(d, d.displayName),
         icd10: d.icd10 || undefined,
         isSuspected: d.isSuspected || false,
       }));
@@ -2882,17 +2883,20 @@ export default function ClinicRecordsPage() {
                        </div>
                        <DiagnosisSelect
                          value={''}
+                         icdVersion="ICD-11"
+                         dualCodeDisplay={false}
                          onChange={(diag) => {
                            const newDiag: ClinicDiagnosisItem = {
                              diseaseKey: diag.id,
-                             displayName: diag.name,
+                             displayName: `${diag.name}（${diag.code}）`,
+                             icd11: diag.code,
                            };
                            setEditForm((prev) => ({
                              ...prev,
                              diagnoses: [...(prev.diagnoses || []), newDiag],
                            }));
                          }}
-                         placeholder="搜索并添加诊断..."
+                         placeholder="搜索诊断名称/编码/拼音..."
                        />
                      </div>
                    ) : (

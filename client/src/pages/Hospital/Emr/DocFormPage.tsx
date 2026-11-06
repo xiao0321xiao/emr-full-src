@@ -881,8 +881,11 @@ export default function DocFormPage() {
   useEffect(() => {
     if (!record || !template) return;
     const tpl = resolveRichTemplate(template.id);
-    const LEKE_RICH_TEMPLATE_IDS = ['300', '301', '416'];
-    const isRich = !!tpl && !LEKE_RICH_TEMPLATE_IDS.includes(String(template.id));
+    // 以下模板强制使用表单模式（非富文本）：
+    // - 2/3/4: 门诊初诊/复诊/急诊病历
+    // - 300/301/416: LEKE 专属模板
+    const FORM_ONLY_TEMPLATE_IDS = ['2', '3', '4', '300', '301', '416'];
+    const isRich = !!tpl && !FORM_ONLY_TEMPLATE_IDS.includes(String(template.id));
     setUseRichMode(isRich);
     if (isRich && tpl) {
       const savedRich = typeof record.formData.richContent === 'string' ? record.formData.richContent : '';
@@ -2841,41 +2844,34 @@ function renderFormSections(
               width={160}
             />
           </div>
-          {/* 已选签名展示（独立展示行，右对齐；内部左对齐：日期标签与签名标签左对齐，宽度=姓名+签名图宽） */}
+          {/* 已选签名展示：签名左、日期右，同框分散对齐 */}
           {names.length > 0 && (
-            <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  minWidth: 0,
-                }}
-              >
+            <div className="mt-1" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', width: '100%', gap: '16px' }}>
+              <div style={{ flexShrink: 0, minWidth: 0 }}>
                 {renderSignatures()}
-                {/* 日期时间：在签名行正下方，日期标签与签名标签左对齐，日期行宽度=签名行宽度 */}
-                {dateField && (
-                  <div
+              </div>
+              {/* 日期时间：右侧对齐 */}
+              {dateField && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexShrink: 0,
+                    gap: '6px',
+                  }}
+                >
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      marginTop: '4px',
-                      width: '100%',
-                      gap: '6px',
+                      fontSize: '12px',
+                      color: '#64748b',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      fontFamily: 'SimSun, "宋体", serif',
+                      letterSpacing: '0',
                     }}
                   >
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        color: '#64748b',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                        fontFamily: 'SimSun, "宋体", serif',
-                        letterSpacing: '0',
-                      }}
-                    >
-                      日　　期：
-                    </span>
+                    日　　期：
+                  </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -2918,7 +2914,6 @@ function renderFormSections(
                     </div>
                   </div>
                 )}
-              </div>
             </div>
           )}
         </div>
@@ -3093,8 +3088,8 @@ function renderFormSections(
                 updateField(field.key, '');
               }
             }}
-            className="w-full h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-800 pr-7"
-            style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '140px' }}
+            className="w-full h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-800"
+            style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '160px' }}
           />
         </div>
       );
@@ -3193,7 +3188,7 @@ function renderFormSections(
               {field.type !== 'doctor' && field.label && (
                 <span
                   className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px' } : undefined}
+                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px', whiteSpace: 'nowrap' } : undefined}
                 >
                   {field.label}：
                 </span>
@@ -3236,7 +3231,7 @@ function renderSurgerySafetyForm(
     const val = formData[field.key] || '';
     return (
       <div key={field.key} className="flex items-start gap-2 py-1 border-b border-slate-200 last:border-0">
-        <span className="text-xs text-slate-700 flex-1 leading-relaxed">{field.label}</span>
+        <span className="text-xs text-slate-700 flex-1 leading-relaxed" style={{ whiteSpace: 'nowrap' }}>{field.label}</span>
         {field.type === 'select' ? (
           <span className={`text-xs flex-shrink-0 px-1.5 py-0.5 rounded font-medium ${
             val && val !== '有误' && val !== '未' && !val.includes('未') && !val.includes('不')
@@ -3394,8 +3389,8 @@ function renderSurgerySafetyForm(
                             updateField(field.key, '');
                           }
                         }}
-                        className="w-full h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-800 pr-7"
-                        style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
+                        className="w-full h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-800"
+                        style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '160px' }}
                       />
                     </div>
                   ) : (
@@ -3734,18 +3729,22 @@ function buildViewDocumentHtml(
     .sign-block {
       margin-top: 36px;
       display: flex;
-      justify-content: flex-end;
+      justify-content: space-between;
+      align-items: flex-end;
       page-break-inside: avoid;
       break-inside: avoid;
       position: relative;
+      width: 100%;
     }
     .sign-block-inner {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: stretch;
-      min-width: 240px;
+      display: flex;
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
       position: relative;
       z-index: 1;
+      gap: 40px;
     }
     .sign-line-item {
       display: flex;
@@ -3754,6 +3753,7 @@ function buildViewDocumentHtml(
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
       color: #000;
+      flex: 1;
     }
     .sign-label {
       width: 80px;
@@ -3824,8 +3824,8 @@ function buildViewDocumentHtml(
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
       color: #000;
-      margin-top: 4px;
       font-weight: normal;
+      flex-shrink: 0;
     }
     .sign-date-label {
       width: 80px;

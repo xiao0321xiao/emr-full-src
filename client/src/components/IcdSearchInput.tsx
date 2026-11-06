@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
-import { searchIcd, loadIcd10, loadIcd11, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, loadIcd11, getIcd10Entries, getIcd11Entries, getIcdChapters, getIcdByChapter, getIcdTotalCount, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -218,7 +218,20 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const [icd11Loaded, setIcd11Loaded] = useState(false);
   const [icd11Error, setIcd11Error] = useState<string | null>(null);
 
+  // 浏览模式：search（搜索）/ chapter（分类树）
+  const [browseMode, setBrowseMode] = useState<'search' | 'chapter'>('search');
+  // 当前选中的章节（分类树模式）
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  // 章节列表
+  const [chapters, setChapters] = useState<string[]>([]);
+  // 章节内条目
+  const [chapterEntries, setChapterEntries] = useState<GroupedDiagnosis[]>([]);
+  // 键盘选中索引
+  const [activeIndex, setActiveIndex] = useState(0);
+  const dropdownListRef = useRef<HTMLDivElement>(null);
+
   const showDropdown = focused && debouncedQuery.trim() && groupedResults.length > 0;
+  const showChapterDropdown = focused && !debouncedQuery.trim() && browseMode === 'chapter';
 
   useEffect(() => {
     void loadIcd10();
@@ -234,6 +247,44 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
         .finally(() => setIcd11Loading(false));
     }
   }, [icdVersion]);
+
+  // 加载章节列表（数据就绪后）
+  useEffect(() => {
+    const chs = getIcdChapters(icdVersion);
+    setChapters(chs);
+  }, [icdVersion, icd11Loaded, icd11Loading]);
+
+  // 选中章节时加载该章节内条目
+  useEffect(() => {
+    if (!selectedChapter) {
+      setChapterEntries([]);
+      return;
+    }
+    const entries = getIcdByChapter(selectedChapter, icdVersion, 200);
+    // 按名称分组去重
+    const map = new Map<string, GroupedDiagnosis>();
+    for (const entry of entries) {
+      const existing = map.get(entry.name);
+      if (existing) {
+        if (entry.version === 'ICD-10') existing.icd10Code = entry.code;
+        if (entry.version === 'ICD-11') existing.icd11Code = entry.code;
+      } else {
+        map.set(entry.name, {
+          name: entry.name,
+          icd10Code: entry.version === 'ICD-10' ? entry.code : undefined,
+          icd11Code: entry.version === 'ICD-11' ? entry.code : undefined,
+          primaryEntry: entry,
+        });
+      }
+    }
+    setChapterEntries(Array.from(map.values()).slice(0, 200));
+  }, [selectedChapter, icdVersion, icd11Loaded]);
+
+  // 当前显示的结果列表（用于键盘导航）
+  const currentResults = browseMode === 'search' ? groupedResults : chapterEntries;
+
+  // 总条目数
+  const totalCounts = getIcdTotalCount(icdVersion);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -255,7 +306,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
   // 去重：按诊断名称大小写不敏感比较，已存在则不重复添加
   // 过滤：纯英文诊断名且没有中文名时，仍可添加但用编码作为主显示
-  const handleSelect = (group: GroupedDiagnosis) => {
+  const handleSelectGroup = (group: GroupedDiagnosis) => {
     const nameLower = group.name.toLowerCase().trim();
     // 去重检查：忽略编号、疑似前缀和大小写
     const exists = items.some(
@@ -278,7 +329,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     commitItems(newItems);
     setQuery('');
     setFocused(false);
+    setActiveIndex(0);
   };
+
+  const handleSelect = handleSelectGroup;
 
   const clearQuery = () => {
     setQuery('');
@@ -433,8 +487,41 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
         <input
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            // 有输入自动切换到搜索模式
+            if (e.target.value.trim()) {
+              setBrowseMode('search');
+              setSelectedChapter(null);
+            }
+            setActiveIndex(0);
+          }}
           onFocus={() => setFocused(true)}
+          onKeyDown={(e) => {
+            const visibleCount = currentResults.length;
+            if (visibleCount === 0 && !(showChapterDropdown && !selectedChapter)) return;
+            switch (e.key) {
+              case 'ArrowDown':
+                e.preventDefault();
+                setActiveIndex((prev) =>
+                  prev < visibleCount - 1 ? prev + 1 : prev
+                );
+                break;
+              case 'ArrowUp':
+                e.preventDefault();
+                setActiveIndex((prev) => (prev > 0 ? prev - 1 : 0));
+                break;
+              case 'Enter':
+                e.preventDefault();
+                if (activeIndex < visibleCount) {
+                  handleSelectGroup(currentResults[activeIndex]);
+                }
+                break;
+              case 'Escape':
+                setFocused(false);
+                break;
+            }
+          }}
           placeholder={placeholder}
           className="w-full border border-slate-300 rounded-md pl-9 pr-9 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
         />
@@ -449,37 +536,182 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           </button>
         )}
       </div>
-      {showDropdown && (
-        <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
-          <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-            <span>共找到 <span className="font-medium text-slate-700">{groupedResults.length}</span> 条匹配结果</span>
-            <span className="text-slate-400">
-              {icd11Loading ? 'ICD-11 加载中…' : icd11Error ? `ICD-11 加载失败` : icd11Loaded ? 'ICD-10 + ICD-11 全量' : ''}
+
+      {(showDropdown || showChapterDropdown) && (
+        <div className="absolute top-full left-0 right-0 mt-1 flex flex-col bg-white border border-slate-300 rounded-md shadow-lg z-50 overflow-hidden" style={{ maxHeight: '80vh' }}>
+          {/* 顶部 Tab 切换 + 总数 */}
+          <div className="flex items-center justify-between px-2 py-1 bg-slate-50 border-b border-slate-200 flex-shrink-0">
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setBrowseMode('search');
+                  setSelectedChapter(null);
+                  setActiveIndex(0);
+                }}
+                className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                  browseMode === 'search'
+                    ? 'bg-white text-blue-600 font-medium shadow-sm border border-slate-200'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                搜索
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setBrowseMode('chapter');
+                  setSelectedChapter(null);
+                  setActiveIndex(0);
+                }}
+                className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                  browseMode === 'chapter'
+                    ? 'bg-white text-blue-600 font-medium shadow-sm border border-slate-200'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                分类浏览
+              </button>
+            </div>
+            <span className="text-xs text-slate-400 flex-shrink-0">
+              {icd11Loading
+                ? 'ICD-11 加载中…'
+                : icd11Error
+                ? 'ICD-11 加载失败'
+                : `共 ${totalCounts.total.toLocaleString()} 条`}
             </span>
           </div>
-          {groupedResults.map((group) => (
-            <button
-              key={group.primaryEntry.key}
-              type="button"
-              onClick={() => handleSelect(group)}
-              className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
-              title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
-            >
-              <span className="flex-1 whitespace-normal break-words text-slate-800 min-w-0">{group.name}</span>
-              <span className="flex items-center gap-1.5 flex-shrink-0 self-start mt-0.5">
-                {group.icd10Code && (
-                  <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
-                    {group.icd10Code}
+
+          {/* 匹配数 / 章节路径提示 */}
+          {browseMode === 'search' && showDropdown && (
+            <div className="px-3 py-1 text-xs text-slate-500 bg-slate-50/50 border-b border-slate-100 flex-shrink-0">
+              找到 <span className="font-medium text-slate-700">{groupedResults.length}</span> 条匹配结果
+            </div>
+          )}
+          {browseMode === 'chapter' && selectedChapter && (
+            <div className="px-3 py-1 text-xs text-slate-500 bg-slate-50/50 border-b border-slate-100 flex-shrink-0 flex items-center justify-between">
+              <span className="truncate">{selectedChapter}</span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSelectedChapter(null);
+                  setActiveIndex(0);
+                }}
+                className="text-blue-600 hover:text-blue-700 flex-shrink-0 ml-2"
+              >
+                返回分类
+              </button>
+            </div>
+          )}
+
+          {/* 结果列表区 */}
+          <div ref={dropdownListRef} className="overflow-y-auto flex-1 min-h-0">
+            {/* 搜索模式结果 */}
+            {browseMode === 'search' &&
+              groupedResults.map((group, idx) => (
+                <button
+                  key={group.primaryEntry.key}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSelectGroup(group)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  className={`w-full px-3 py-2 text-left text-sm border-b border-slate-100 last:border-b-0 flex items-center gap-2 ${
+                    idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
+                  }`}
+                  title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
+                >
+                  <span className="flex-1 whitespace-normal break-words text-slate-800 min-w-0">
+                    {group.name}
                   </span>
-                )}
-                {group.icd11Code && (
-                  <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-600 flex-shrink-0 font-mono">
-                    {group.icd11Code}
+                  <span className="flex items-center gap-1.5 flex-shrink-0 self-start mt-0.5">
+                    {group.icd10Code && (
+                      <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
+                        {group.icd10Code}
+                      </span>
+                    )}
+                    {group.icd11Code && (
+                      <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-600 flex-shrink-0 font-mono">
+                        {group.icd11Code}
+                      </span>
+                    )}
                   </span>
+                </button>
+              ))}
+
+            {/* 分类树模式：章节目录 */}
+            {browseMode === 'chapter' && !selectedChapter && (
+              <div className="py-1">
+                {chapters.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-sm text-slate-400">
+                    {icd11Loading ? '数据加载中…' : '暂无章节数据'}
+                  </div>
+                ) : (
+                  chapters.map((ch, idx) => (
+                    <button
+                      key={ch}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setSelectedChapter(ch);
+                        setActiveIndex(0);
+                      }}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      className={`w-full px-3 py-1.5 text-left text-sm border-b border-slate-50 last:border-b-0 flex items-center justify-between ${
+                        idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="text-slate-700 truncate">{ch}</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 transform -rotate-90 flex-shrink-0" />
+                    </button>
+                  ))
                 )}
-              </span>
-            </button>
-          ))}
+              </div>
+            )}
+
+            {/* 分类树模式：章节内条目列表 */}
+            {browseMode === 'chapter' && selectedChapter && (
+              <>
+                {chapterEntries.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-sm text-slate-400">
+                    该章节暂无诊断条目
+                  </div>
+                ) : (
+                  chapterEntries.map((group, idx) => (
+                    <button
+                      key={group.primaryEntry.key}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleSelectGroup(group)}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      className={`w-full px-3 py-2 text-left text-sm border-b border-slate-100 last:border-b-0 flex items-center gap-2 ${
+                        idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                      title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
+                    >
+                      <span className="flex-1 whitespace-normal break-words text-slate-800 min-w-0">
+                        {group.name}
+                      </span>
+                      <span className="flex items-center gap-1.5 flex-shrink-0 self-start mt-0.5">
+                        {group.icd10Code && (
+                          <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
+                            {group.icd10Code}
+                          </span>
+                        )}
+                        {group.icd11Code && (
+                          <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-50 text-emerald-600 flex-shrink-0 font-mono">
+                            {group.icd11Code}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
 
