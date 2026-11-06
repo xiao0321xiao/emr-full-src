@@ -11,6 +11,7 @@ import {
   Clock,
   Image as ImageIcon,
   Pencil,
+  Download,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,13 +21,7 @@ import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { DateTimePicker } from '@client/src/components/ui/date-time-picker';
 import PatientSelect from '@client/src/components/PatientSelect';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import {
   Popover,
   PopoverContent,
@@ -38,7 +33,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
-import { printDocument } from './utils/print-utils';
+import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
@@ -373,7 +368,15 @@ export default function EmrRoundsPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead {
+    position: relative;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+    border-bottom: 1.5px solid #334155;
+  }
+  /* 统一患者信息栏三段间距：横线→第一行 / 第一行→第二行 / 第二行→正文 均约 8px */
+  .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
+  .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -484,6 +487,18 @@ export default function EmrRoundsPage() {
     }, 1000);
   };
 
+  const handleExportPdf = async () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    const html = buildPrintHtml();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
+    const fileName = `${patient.name || '患者'}_${inpatientNo}_上级医师查房记录_${dateStr}`;
+    await exportEmrPdf(html, fileName);
+  };
+
   const handleSubmit = () => {
     toast.success('查房记录已提交审核');
   };
@@ -527,6 +542,10 @@ export default function EmrRoundsPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportPdf}>
+            <Download className="w-4 h-4 mr-1" />
+            导出 PDF
           </Button>
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
@@ -643,61 +662,20 @@ export default function EmrRoundsPage() {
         </CardContent>
       </Card>
 
-      {/* 编辑器对话框（新增 + 编辑共用） */}
-      <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingRecord ? '编辑查房记录' : '新增查房记录'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0">查房级别：</span>
-              <div className="flex gap-2">
-                {(['主任医师', '副主任医师', '主治医师'] as const).map((l) => (
-                  <Button
-                    key={l}
-                    size="sm"
-                    variant={editorLevel === l ? 'default' : 'outline'}
-                    onClick={() => setEditorLevel(l)}
-                    className="text-xs"
-                  >
-                    {l}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
-              placeholder="请输入查房记录内容..."
-            />
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
-              <div className="w-48">
-                <SignatureSelect
-                  role="doctor"
-                  value={editorDoctor || undefined}
-                  label=""
-                  editable
-                  variant="button"
-                  onSelect={(doc) => setEditorDoctor(doc.name)}
-                  onRevoke={() => setEditorDoctor('')}
-                />
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
-              <DateTimePicker
-                value={editorDate}
-                onChange={setEditorDate}
-                placeholder="选择日期时间"
-                className="w-48"
-                size="sm"
-              />
-            </div>
-          </div>
-          <DialogFooter>
+      {/* 编辑器对话框（新增 + 编辑共用，A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showEditor}
+        onOpenChange={(open) => !open && setShowEditor(false)}
+        title={editingRecord ? '编辑查房记录' : '新增查房记录'}
+        showToolbar={true}
+        onSave={handleSaveEditor}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
             <Button variant="outline" onClick={() => setShowEditor(false)}>
               取消
             </Button>
@@ -705,9 +683,99 @@ export default function EmrRoundsPage() {
               <Save className="w-4 h-4 mr-1" />
               保存
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 查房级别选择 */}
+          <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>查房级别：</span>
+            <div className="flex gap-2" style={{ gap: '8px' }}>
+              {(['主任医师', '副主任医师', '主治医师'] as const).map((l) => (
+                <Button
+                  key={l}
+                  size="sm"
+                  variant={editorLevel === l ? 'default' : 'outline'}
+                  onClick={() => setEditorLevel(l)}
+                  className="text-xs h-7"
+                >
+                  {l}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '16px', marginBottom: '16px', marginTop: '8px' }}>
+            {editorLevel}查房记录
+          </div>
+
+          {/* 患者信息 + 日期 */}
+          <div style={{ fontSize: '13px', marginBottom: '12px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科别：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+              <span style={{ whiteSpace: 'nowrap' }}>记录日期：</span>
+              <DateTimePicker
+                value={editorDate}
+                onChange={setEditorDate}
+                placeholder="选择日期时间"
+                className="w-56"
+                size="sm"
+              />
+            </div>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={editorContent}
+              onChange={(e) => setEditorContent(e.target.value)}
+              placeholder="请输入查房记录内容..."
+              style={{
+                width: '100%',
+                minHeight: '420px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>签名医生：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={editorDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setEditorDoctor(doc.name)}
+                    onRevoke={() => setEditorDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </A4DocumentDialog>
 
     </div>
   );

@@ -22,6 +22,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -370,7 +371,7 @@ img { max-width: 100%; }
             {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
             {viewMode === 'edit' ? '查看' : '编辑'}
           </Button>
-          <Button variant="default" onClick={handleNew}>
+          <Button variant="default" onClick={() => { setEditingId(null); resetForm(); setShowNew(true); }}>
             <Plus className="w-4 h-4 mr-1" />
             新增讨论
           </Button>
@@ -388,80 +389,119 @@ img { max-width: 100%; }
         </div>
       </div>
 
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">
-              {editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论时间</label>
-                <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论地点</label>
-                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">主持人</label>
-                <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">参加人员</label>
-                <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
-              </div>
+      {/* 新增/编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showNew}
+        onOpenChange={(open: boolean) => { if (!open) { setShowNew(false); setEditingId(null); } }}
+        title={editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
+        showToolbar={false}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            死亡病例讨论记录
+          </div>
+
+          {/* 患者信息 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8, textAlign: 'center' }}>
+            患者：{patientName || '＿＿＿'}
+          </div>
+
+          {/* 基础信息 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 20px', marginBottom: '16px', fontSize: '13px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论时间</label>
+              <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">病例摘要</label>
-              <Textarea
-                value={caseSummary}
-                onChange={(e) => setCaseSummary(e.target.value)}
-                className="min-h-[100px]"
-                placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论地点</label>
+              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">讨论意见</label>
-              <Textarea
-                value={opinions}
-                onChange={(e) => setOpinions(e.target.value)}
-                className="min-h-[120px]"
-                placeholder="请填写各位医师的讨论意见"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>主持人</label>
+              <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">死亡原因分析</label>
-              <Textarea
-                value={deathCause}
-                onChange={(e) => setDeathCause(e.target.value)}
-                className="min-h-[80px]"
-                placeholder="请填写直接死因、主要死因、辅助死因"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>参加人员</label>
+              <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
             </div>
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">总结</label>
-              <Textarea
-                value={conclusion}
-                onChange={(e) => setConclusion(e.target.value)}
-                className="min-h-[100px]"
-                placeholder="请填写讨论总结与改进措施"
-              />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病例摘要</div>
+            <Textarea
+              value={caseSummary}
+              onChange={(e) => setCaseSummary(e.target.value)}
+              placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
+              style={{ minHeight: '80px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>讨论意见</div>
+            <Textarea
+              value={opinions}
+              onChange={(e) => setOpinions(e.target.value)}
+              placeholder="请填写各位医师的讨论意见"
+              style={{ minHeight: '100px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px', color: '#b91c1c' }}>死亡原因分析</div>
+            <Textarea
+              value={deathCause}
+              onChange={(e) => setDeathCause(e.target.value)}
+              placeholder="请填写直接死因、主要死因、辅助死因"
+              style={{ minHeight: '70px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>总结</div>
+            <Textarea
+              value={conclusion}
+              onChange={(e) => setConclusion(e.target.value)}
+              placeholder="请填写讨论总结与改进措施"
+              style={{ minHeight: '80px', width: '100%' }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>主持人签名：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={signingDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setSigningDoctor(doc.name)}
+                    onRevoke={() => setSigningDoctor('')}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
-                取消
-              </Button>
-              <Button variant="default" onClick={handleSave}>
-                <Save className="w-4 h-4 mr-1" />
-                保存
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        </div>
+      </A4DocumentDialog>
 
       {viewMode === 'view' ? (
         <Card>

@@ -10,6 +10,7 @@ import {
   CheckCircle,
   Image as ImageIcon,
   Pencil,
+  Download,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -38,7 +39,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
-import { printDocument } from './utils/print-utils';
+import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
@@ -400,7 +401,15 @@ export default function EmrDailyCoursePage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead {
+    position: relative;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+    border-bottom: 1.5px solid #334155;
+  }
+  /* 统一患者信息栏三段间距：横线→第一行 / 第一行→第二行 / 第二行→正文 均约 8px */
+  .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
+  .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -511,6 +520,18 @@ export default function EmrDailyCoursePage() {
     }, 1000);
   };
 
+  const handleExportPdf = async () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    const html = buildPrintHtml();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
+    const fileName = `${patient.name || '患者'}_${inpatientNo}_日常病程记录_${dateStr}`;
+    await exportEmrPdf(html, fileName);
+  };
+
   const typeColor: Record<DailyCourseNote['type'], string> = {
     '病程记录': 'bg-slate-100 text-slate-700',
     '主治医师查房': 'bg-blue-100 text-blue-700',
@@ -569,6 +590,10 @@ export default function EmrDailyCoursePage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportPdf}>
+            <Download className="w-4 h-4 mr-1" />
+            导出 PDF
           </Button>
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />

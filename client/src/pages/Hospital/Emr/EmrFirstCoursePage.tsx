@@ -9,24 +9,19 @@ import {
   Clock,
   Image as ImageIcon,
   Edit,
+  Download,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
-import { printDocument } from './utils/print-utils';
+import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
@@ -265,7 +260,12 @@ export default function EmrFirstCoursePage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; margin-bottom: 4px; }
+  .print-letterhead { position: relative; margin-bottom: 0 !important; }
+  /* 统一患者信息栏三段间距：横线→第一行 / 第一行→第二行 / 第二行→正文 均约 8px */
+  .print-header { margin-bottom: 0 !important; }
+  .print-header-divider { margin-bottom: 0 !important; }
+  .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
+  .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -376,6 +376,18 @@ export default function EmrFirstCoursePage() {
     }, 1000);
   };
 
+  const handleExportPdf = async () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    const html = buildPrintHtml();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
+    const fileName = `${patient.name || '患者'}_${inpatientNo}_首次病程记录_${dateStr}`;
+    await exportEmrPdf(html, fileName);
+  };
+
   const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
   const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
@@ -409,6 +421,10 @@ export default function EmrFirstCoursePage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportPdf}>
+            <Download className="w-4 h-4 mr-1" />
+            导出 PDF
           </Button>
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
@@ -468,26 +484,81 @@ export default function EmrFirstCoursePage() {
           </div>
       </EmrA4Container>
 
-      {/* 编辑弹窗 */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
-          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
-            <DialogTitle className="text-base font-medium">编辑首次病程记录</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1 whitespace-nowrap">病程内容：</label>
-                <Textarea
-                  value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  className="min-h-[300px] text-sm whitespace-pre-wrap font-[SimSun,宋体,serif] doc-emr-textarea doc-body-text"
-                  placeholder="请输入首次病程记录内容..."
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600 whitespace-nowrap">签名医生：</span>
-                <div className="w-48">
+      {/* 编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showEditDialog}
+        onOpenChange={setShowEditDialog}
+        title="编辑首次病程记录"
+        showToolbar={true}
+        onSave={handleSaveEdit}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSaveEdit}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            首次病程记录
+          </div>
+
+          {/* 患者信息栏 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科别：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
+            </div>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              placeholder="请输入首次病程记录内容..."
+              style={{
+                width: '100%',
+                minHeight: '420px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>医师签名：</span>
+                <div style={{ width: '180px' }}>
                   <SignatureSelect
                     role="doctor"
                     value={newNoteDoctor || undefined}
@@ -501,15 +572,8 @@ export default function EmrFirstCoursePage() {
               </div>
             </div>
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
-            <Button onClick={handleSaveEdit}>
-              <Save className="w-4 h-4 mr-1" />
-              保存
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </A4DocumentDialog>
     </div>
   );
 }

@@ -14,8 +14,11 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
+import {
+  exportToPdf,
+  isCanvasBlank,
+  useBlankPagePadding,
+} from './utils/print-utils';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
@@ -731,15 +734,10 @@ export default function EmrPrintPreview({
   const hEn = hospitalEnName || HOSPITAL_EN;
   const printRef = useRef<HTMLDivElement>(null);
 
-  // 补白开关：默认开启，状态存 localStorage
-  const [blankPagePadding, setBlankPagePadding] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return localStorage.getItem('emr_print_blank_page_padding') !== 'false';
-  });
-
-  useEffect(() => {
-    localStorage.setItem('emr_print_blank_page_padding', String(blankPagePadding));
-  }, [blankPagePadding]);
+  // 补白开关：默认开启，状态存 localStorage（使用共享 hook）
+  const [blankPagePadding, setBlankPagePadding] = useBlankPagePadding(
+    'emr-blank-page-padding',
+  );
 
   // 实际生效的补白开关：props 上的 backBlank 作为总控，UI 开关作为子开关
   const effectiveBackBlank = backBlank && blankPagePadding;
@@ -804,65 +802,6 @@ export default function EmrPrintPreview({
     };
   }, [documents, effectiveBackBlank]);
 
-  // 等待字体和图片加载完成（PDF / 打印共用）
-  const waitForResources = useCallback(async (): Promise<void> => {
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-
-    const imgs: HTMLImageElement[] = printRef.current
-      ? Array.from(printRef.current.querySelectorAll('img'))
-      : [];
-    const pendingImgs = imgs.filter(
-      (img) => !img.complete || img.naturalWidth === 0,
-    );
-
-    const imgReady = new Promise<void>((resolve) => {
-      if (pendingImgs.length === 0) {
-        resolve();
-        return;
-      }
-      let loaded = 0;
-      const check = (): void => {
-        loaded += 1;
-        if (loaded >= pendingImgs.length) resolve();
-      };
-      pendingImgs.forEach((img) => {
-        img.addEventListener('load', check, { once: true });
-        img.addEventListener('error', check, { once: true });
-      });
-      setTimeout(resolve, 5000);
-    });
-
-    await Promise.all([fontReady.catch(() => undefined), imgReady]);
-
-    // 两帧 rAF，确保渲染完成
-    await new Promise<void>((r) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => r())),
-    );
-  }, []);
-
-  // 纯白检测：返回 true 表示该 canvas 基本全白（> 99.9% 像素为纯白）
-  const isCanvasBlank = useCallback((canvas: HTMLCanvasElement): boolean => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return false;
-    const { width, height } = canvas;
-    // 过大时只采样中心区域与四角，提升性能
-    const step = width > 1200 ? 4 : 2;
-    const imageData = ctx.getImageData(0, 0, width, height);
-    const data = imageData.data;
-    let whitePixels = 0;
-    let total = 0;
-    for (let i = 0; i < data.length; i += 4 * step) {
-      total += 1;
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      if (r === 255 && g === 255 && b === 255) {
-        whitePixels += 1;
-      }
-    }
-    return total > 0 && whitePixels / total > 0.999;
-  }, []);
-
   // 文件名前缀：{患者姓名}_{住院号}_住院病历
   const getExportFileName = useCallback(
     (dateSeparator: string = '-'): string => {
@@ -875,55 +814,29 @@ export default function EmrPrintPreview({
     [patient],
   );
 
-  // 导出真正的 PDF 文件（html2canvas + jsPDF）
+  // 导出真正的 PDF 文件（使用共享 exportToPdf）
   const handleExportPDF = useCallback(async () => {
     if (!printRef.current) return;
 
     const loadingToastId = toast.loading('正在生成 PDF，请稍候...');
 
     try {
-      await waitForResources();
+      const fileName = getExportFileName();
 
-      const pages = printRef.current.querySelectorAll<HTMLElement>('.a4-page');
-      if (pages.length === 0) {
-        toast.error('没有可导出的页面');
-        return;
-      }
-
-      const pdf = new jsPDF({
-        unit: 'mm',
-        format: 'a4',
-        orientation: 'portrait',
+      await exportToPdf(printRef.current, fileName, {
+        pageSelector: '.a4-page',
+        scale: 2,
+        onPageCaptured: (canvas, index) => {
+          const pageType = pageTypes[index];
+          const blank = isCanvasBlank(canvas);
+          if (blank && (pageType === 'cover' || pageType === 'doc')) {
+            toast.error(`第 ${index + 1} 页内容为空，导出已终止`);
+            return false; // 中止导出
+          }
+          return true;
+        },
       });
 
-      for (let i = 0; i < pages.length; i += 1) {
-        const pageEl = pages[i];
-        const pageType = pageTypes[i];
-
-        const canvas = await html2canvas(pageEl, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          logging: false,
-        });
-
-        // 纯白检测：本应有内容的页（cover/doc）若纯白，报错终止
-        const blank = isCanvasBlank(canvas);
-        if (blank && (pageType === 'cover' || pageType === 'doc')) {
-          toast.error(`第 ${i + 1} 页内容为空，导出已终止`);
-          return;
-        }
-
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-        if (i > 0) {
-          pdf.addPage();
-        }
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
-      }
-
-      const filename = `${getExportFileName()}.pdf`;
-      pdf.save(filename);
       toast.success('PDF 已导出');
     } catch (err: unknown) {
       logger.error('导出 PDF 失败', err);
@@ -931,7 +844,7 @@ export default function EmrPrintPreview({
     } finally {
       toast.dismiss(loadingToastId);
     }
-  }, [waitForResources, isCanvasBlank, getExportFileName, pageTypes]);
+  }, [getExportFileName, pageTypes]);
 
   const handlePrint = useCallback(async () => {
     if (!printRef.current) return;
@@ -942,43 +855,50 @@ export default function EmrPrintPreview({
     const origTitle = document.title;
     document.title = printTitle;
 
-    // 给 body 添加打印模式 class，用于 @media print 中控制显示区域
-    document.body.classList.add('emr-batch-print-mode');
+    // 给 body 添加 emr-print-mode class，用于 @media print 中覆盖全局 visibility:hidden
+    document.body.classList.add('emr-print-mode');
 
     const cleanup = (): void => {
-      document.body.classList.remove('emr-batch-print-mode');
+      document.body.classList.remove('emr-print-mode');
       document.title = origTitle;
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+
+    const handleAfterPrint = (): void => {
+      cleanup();
     };
 
     const triggerPrint = (): void => {
+      window.addEventListener('afterprint', handleAfterPrint);
+      // 兜底清理（mac 预览应用等场景 afterprint 可能不触发）
+      setTimeout(() => {
+        cleanup();
+      }, 30000);
+
       try {
         window.print();
       } catch (printErr: unknown) {
         logger.error('打印触发失败', printErr);
         cleanup();
-        return;
       }
-      // 监听 afterprint 清理
-      const handleAfterPrint = (): void => {
-        window.removeEventListener('afterprint', handleAfterPrint);
-        cleanup();
-      };
-      window.addEventListener('afterprint', handleAfterPrint);
-      // 兜底清理
-      setTimeout(() => {
-        window.removeEventListener('afterprint', handleAfterPrint);
-        cleanup();
-      }, 30000);
     };
 
     try {
-      await waitForResources();
+      // 等字体就绪 + 两帧 rAF 后再打印，确保渲染稳定
+      await new Promise<void>((resolve) => {
+        const fontReady = document.fonts?.ready ?? Promise.resolve();
+        fontReady.catch(() => undefined).then(() => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve()),
+          );
+        });
+      });
       triggerPrint();
     } catch (err: unknown) {
       logger.error('打印准备失败', err);
       cleanup();
     }
-  }, [getExportFileName, waitForResources]);
+  }, [getExportFileName]);
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
@@ -1047,15 +967,15 @@ export default function EmrPrintPreview({
                 print-color-adjust: exact !important;
               }
               /* 批量打印模式：隐藏页面所有内容，只显示打印预览弹窗的纸张 */
-              body.emr-batch-print-mode > *:not([role="dialog"]) {
+              body.emr-print-mode > *:not([role="dialog"]) {
                 display: none !important;
               }
               /* 隐藏 Dialog overlay */
-              body.emr-batch-print-mode [data-state="open"][class*="fixed"][class*="inset-0"] {
+              body.emr-print-mode [data-state="open"][class*="fixed"][class*="inset-0"] {
                 display: none !important;
               }
               /* Dialog 容器：撑满页面，去掉定位装饰 */
-              body.emr-batch-print-mode [role="dialog"] {
+              body.emr-print-mode [role="dialog"] {
                 position: static !important;
                 left: auto !important;
                 right: auto !important;
@@ -1075,11 +995,11 @@ export default function EmrPrintPreview({
                 overflow: visible !important;
               }
               /* 隐藏 Dialog header */
-              body.emr-batch-print-mode [role="dialog"] header {
+              body.emr-print-mode [role="dialog"] header {
                 display: none !important;
               }
               /* 打印内容容器：去掉滚动和背景 */
-              body.emr-batch-print-mode .print-preview-container {
+              body.emr-print-mode .print-preview-container {
                 overflow: visible !important;
                 background: #fff !important;
                 padding: 0 !important;

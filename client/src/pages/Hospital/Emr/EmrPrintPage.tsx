@@ -21,6 +21,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
+import { useBlankPagePadding } from './utils/print-utils';
 import type { Patient } from '@client/src/data/patients';
 import { getInpatient } from '@client/src/api/his';
 import type { HisInpatient } from '@shared/api.interface';
@@ -69,8 +70,6 @@ const GROUP_ORDER: EmrDocumentGroup[] = [
   'discharge',
   'other',
 ];
-
-const BACK_BLANK_KEY = 'emr_print_back_blank';
 
 // 文书定义（按存储 key 模式匹配）
 interface DocDefinition {
@@ -283,7 +282,13 @@ function scanPatientDocuments(patient: Patient | null): EmrDocumentItem[] {
         if (Array.isArray(arr) && arr.length > 0) {
           hasContent = true;
           itemCount = arr.length;
-          pageCount = Math.max(1, arr.length * (def.defaultPages || 1));
+          // 按每条内容实际长度估算页数（约 800 字/页），再累加，不用固定每页常量
+          let totalChars = 0;
+          for (const item of arr) {
+            const itemContent = item.content || '';
+            totalChars += itemContent.length + 40; // +40 为每条标题/日期/医生行的估算字数
+          }
+          pageCount = Math.max(1, Math.ceil(totalChars / 800));
           // 取最新一条的时间和医生
           const latest = arr[0];
           updatedAt = latest.date || latest.signatureTime || latest.createdAt || '';
@@ -303,7 +308,12 @@ function scanPatientDocuments(patient: Patient | null): EmrDocumentItem[] {
           // 有些可能存的是 { notes: [...] } 结构
           hasContent = true;
           itemCount = parsed.notes.length;
-          pageCount = Math.max(1, parsed.notes.length * (def.defaultPages || 1));
+          let totalChars = 0;
+          for (const item of parsed.notes) {
+            const itemContent = item.content || '';
+            totalChars += itemContent.length + 40;
+          }
+          pageCount = Math.max(1, Math.ceil(totalChars / 800));
           updatedAt = parsed.notes[0]?.date || '';
           doctor = parsed.notes[0]?.doctor || '';
         }
@@ -346,14 +356,9 @@ export default function EmrPrintPage() {
   const [expandedGroups, setExpandedGroups] = useState<Set<EmrDocumentGroup>>(
     new Set(GROUP_ORDER),
   );
-  const [backBlank, setBackBlank] = useState<boolean>(() => {
-    try {
-      const val = localStorage.getItem(BACK_BLANK_KEY);
-      return val === null ? true : val === 'true';
-    } catch {
-      return true;
-    }
-  });
+  const [backBlank, setBackBlank] = useBlankPagePadding(
+    'emr-blank-page-padding',
+  );
   const [showPreview, setShowPreview] = useState(false);
 
   // 住院患者真实档案（来自 HIS 接口）
@@ -421,11 +426,6 @@ export default function EmrPrintPage() {
 
   const handleBackBlankChange = (checked: boolean) => {
     setBackBlank(checked);
-    try {
-      localStorage.setItem(BACK_BLANK_KEY, String(checked));
-    } catch {
-      // ignore
-    }
   };
 
   const toggleDoc = (docId: string) => {
@@ -776,7 +776,7 @@ export default function EmrPrintPage() {
                 htmlFor="back-blank-switch"
                 className="text-sm text-slate-700 cursor-pointer"
               >
-                奇数页自动补空白页（双面打印友好）
+                奇数页补空白页（双面打印用）
               </label>
             </div>
             {backBlank && (

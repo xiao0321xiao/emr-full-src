@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -21,6 +21,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -54,7 +55,6 @@ export default function EmrDeathRecordPage() {
   const [activeTab, setActiveTab] = useState('record');
   const [isEditing, setIsEditing] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [recordContent, setRecordContent] = useState('');
   const [discussionContent, setDiscussionContent] = useState('');
   const [signingDoctor, setSigningDoctor] = useState('');
@@ -316,18 +316,6 @@ export default function EmrDeathRecordPage() {
     toast.success('已提交审核');
   };
 
-  useEffect(() => {
-    if (!viewMode || !viewIframeRef.current) return;
-    const iframe = viewIframeRef.current;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-  }, [viewMode, activeTab, recordContent, discussionContent, signingDoctor, hostDoctorName, patientName, patientGender, patientAge, department, bedNo, patientNo, deathTime, hospitalName, hospitalEnName]);
-
-
-
   return (
     <div className="space-y-4">
       {/* 患者选择栏 */}
@@ -423,9 +411,9 @@ export default function EmrDeathRecordPage() {
                 <Eye className="w-4 h-4 mr-1" />
                 查看
               </Button>
-              <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-                {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                {isEditing ? '预览' : '编辑'}
+              <Button variant="outline" onClick={() => setIsEditing(true)}>
+                <Edit3 className="w-4 h-4 mr-1" />
+                编辑
               </Button>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
@@ -435,12 +423,6 @@ export default function EmrDeathRecordPage() {
                 <ImageIcon className="w-4 h-4 mr-1" />
                 导出图片
               </Button>
-              {isEditing && (
-                <Button variant="outline" onClick={handleSave}>
-                  <Save className="w-4 h-4 mr-1" />
-                  保存
-                </Button>
-              )}
               <Button variant="default" onClick={handleSubmit}>
                 <CheckCircle className="w-4 h-4 mr-1" />
                 提交审核
@@ -475,31 +457,19 @@ export default function EmrDeathRecordPage() {
           {activeTab === 'record' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
               <BilingualTitle level={1} cn="死亡记录" />
-              {isEditing ? (
-                <Textarea
-                  value={recordContent}
-                  onChange={(e) => setRecordContent(e.target.value)}
-                  className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-                  placeholder="请填写死亡记录内容..."
+              {recordContent ? (
+                <div
+                  className="text-sm text-slate-700 leading-relaxed font-sans"
+                  style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                  dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
                 />
               ) : (
-                recordContent ? (
-                  <div
-                    className="text-sm text-slate-700 leading-relaxed font-sans"
-                    style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
-                  />
-                ) : (
-                  <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-                    暂无死亡记录，请点击"编辑"填写
-                  </div>
-                )
+                <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+                  暂无死亡记录，请点击"编辑"填写
+                </div>
               )}
               <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
                 <div>
-                  {isEditing && (
-                    <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
-                  )}
                    <SignatureSelect
                      role="doctor"
                      value={signingDoctor || undefined}
@@ -523,31 +493,19 @@ export default function EmrDeathRecordPage() {
           {activeTab === 'discussion' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
               <BilingualTitle level={1} cn="死亡病例讨论记录" />
-              {isEditing ? (
-                <Textarea
-                  value={discussionContent}
-                  onChange={(e) => setDiscussionContent(e.target.value)}
-                  className="min-h-[500px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-                  placeholder="请填写死亡病例讨论记录..."
+              {discussionContent ? (
+                <div
+                  className="text-sm text-slate-700 leading-relaxed font-sans"
+                  style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                  dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
                 />
               ) : (
-                discussionContent ? (
-                  <div
-                    className="text-sm text-slate-700 leading-relaxed font-sans"
-                    style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
-                  />
-                ) : (
-                  <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-                    暂无死亡讨论记录，请点击"编辑"填写
-                  </div>
-                )
+                <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+                  暂无死亡讨论记录，请点击"编辑"填写
+                </div>
               )}
               <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
                 <div>
-                  {isEditing && (
-                    <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
-                  )}
                    <SignatureSelect
                      role="doctor"
                      value={hostDoctorName || undefined}
@@ -570,37 +528,145 @@ export default function EmrDeathRecordPage() {
         </CardContent>
       </Card>
 
-      {/* 查看模式全屏 A4 文档 */}
+      {/* A4 查看弹窗 */}
       {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto">
-          <div className="relative w-full max-w-[840px]">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={handlePrint}>
-                  <Printer className="w-4 h-4 mr-1" />
-                  打印
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" />
-                  导出图片
-                </Button>
-                <Button variant="default" size="sm" onClick={() => setViewMode(false)}>
-                  <X className="w-4 h-4 mr-1" />
-                  关闭
-                </Button>
-              </div>
+        <A4DocumentDialog
+          open={viewMode}
+          onOpenChange={setViewMode}
+          title={activeTab === 'record' ? '死亡记录 - 预览' : '死亡病例讨论记录 - 预览'}
+          showToolbar={true}
+          onPrint={handlePrint}
+          onExportImage={handleExportImage}
+          paperPadding="20mm 25mm"
+          showPageNumber={false}
+          showCloseButton={true}
+          footerActions={
+            <Button variant="default" onClick={() => setViewMode(false)}>
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          }
+        >
+          <div dangerouslySetInnerHTML={{
+            __html: buildPrintHtml()
+              .replace(/<!DOCTYPE html><html><head>[\s\S]*?<style>[\s\S]*?<\/style><\/head><body>/, '')
+              .replace(/<\/body><\/html>$/, '')
+          }} />
+        </A4DocumentDialog>
+      )}
+
+      {/* 编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={isEditing}
+        onOpenChange={setIsEditing}
+        title={activeTab === 'record' ? '编辑死亡记录' : '编辑死亡病例讨论记录'}
+        showToolbar={true}
+        onSave={handleSave}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            {activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
+          </div>
+
+          {/* 患者信息栏 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patientName || '＿＿＿'}</span>
+              <span>性别：{patientGender || '＿＿＿'}</span>
+              <span>年龄：{patientAge ? patientAge + '岁' : '＿＿＿'}</span>
+              <span>科室：{department || '＿＿＿'}</span>
+              <span>床号：{bedNo || '＿＿＿'}</span>
             </div>
-            <div className="bg-white rounded-lg shadow-2xl overflow-hidden" style={{ width: '794px', margin: '0 auto' }}>
-              <iframe
-                ref={viewIframeRef}
-                title="A4预览"
-                style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
-              />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>{getPatientNoLabel(patientNo || '')}：{patientNo || '＿＿＿'}</span>
+              <span>死亡时间：{deathTime || '＿＿＿'}</span>
+            </div>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={activeTab === 'record' ? recordContent : discussionContent}
+              onChange={(e) => {
+                if (activeTab === 'record') {
+                  setRecordContent(e.target.value);
+                } else {
+                  setDiscussionContent(e.target.value);
+                }
+              }}
+              placeholder={activeTab === 'record' ? '请填写死亡记录内容...' : '请填写死亡病例讨论记录...'}
+              style={{
+                width: '100%',
+                minHeight: '480px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  {activeTab === 'record' ? '医师签名：' : '主持人签名：'}
+                </span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={activeTab === 'record' ? signingDoctor || undefined : hostDoctorName || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => {
+                      if (activeTab === 'record') {
+                        setSigningDoctor(doc.name);
+                      } else {
+                        setHostDoctorName(doc.name);
+                      }
+                      toast.success('签名成功');
+                    }}
+                    onRevoke={() => {
+                      if (activeTab === 'record') {
+                        setSigningDoctor('');
+                      } else {
+                        setHostDoctorName('');
+                      }
+                      toast.info('已撤销签名');
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      )}
+      </A4DocumentDialog>
     </div>
   );
 }

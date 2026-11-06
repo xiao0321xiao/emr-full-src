@@ -21,6 +21,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -51,7 +52,6 @@ export default function EmrAnesthesiaNotePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [isEditing, setIsEditing] = useState(false);
-  const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
   const [content, setContent] = useState('');
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
@@ -411,14 +411,10 @@ img { max-width: 100%; }
               <Badge variant="outline" className="bg-purple-100 text-purple-700 border-0">
                 麻醉完成
               </Badge>
-              <Button variant="outline" size="sm" onClick={() => setViewMode(viewMode === 'edit' ? 'view' : 'edit')}>
-                {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                {viewMode === 'edit' ? '查看' : '编辑'}
-              </Button>
               {status === 'completed' || status === 'draft' ? (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)} disabled={viewMode === 'view'}>
-                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                  {isEditing ? '预览' : '编辑'}
+                <Button variant="outline" onClick={() => setIsEditing(true)}>
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  编辑
                 </Button>
               ) : null}
               <Button variant="outline" onClick={handlePrint}>
@@ -429,12 +425,6 @@ img { max-width: 100%; }
                 <ImageIcon className="w-4 h-4 mr-1" />
                 导出图片
               </Button>
-              {isEditing && (
-                <Button variant="outline" onClick={handleSave}>
-                  <Save className="w-4 h-4 mr-1" />
-                  保存
-                </Button>
-              )}
               {status !== 'completed' && (
                 <Button
                   variant="default"
@@ -458,116 +448,9 @@ img { max-width: 100%; }
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {viewMode === 'view' ? (
-            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
-              <div dangerouslySetInnerHTML={{ __html: buildViewInnerHtml() }} />
-            </div>
-          ) : (
-          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-                  <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                  <div
-                    className="text-xs text-slate-600 mt-0.5"
-                    style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                  >
-                     THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                  </div>
-                </div>
-              </div>
-              <div className="emr-patient-bar text-right text-xs text-slate-600">
-                <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
-                  <span>姓名：{patient?.name || ''}</span>
-                  <span>性别：{patient?.gender || ''}</span>
-                  <span>年龄：{patient?.age || ''}岁</span>
-                </div>
-                <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
-                  <span>科室：{patient?.department || ''}</span>
-                  <span>手术：{surgeryDisplayText || '-'}</span>
-                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</span>
-                </div>
-              </div>
-            </div>
-            <BilingualTitle level={1} cn="麻醉记录" />
-            {isEditing ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-bold text-slate-700 mb-2 block">手术名称</label>
-                  <button
-                    type="button"
-                    onClick={() => setSurgeryPickerOpen(true)}
-                    className="w-full min-h-[40px] px-3 py-1.5 text-left text-sm border border-slate-300 rounded-md bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors flex items-center gap-2"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4 h-4 text-slate-400 flex-shrink-0"
-                    >
-                      <circle cx="11" cy="11" r="8" />
-                      <path d="m21 21-4.3-4.3" />
-                    </svg>
-                    {surgeries.filter((s: string) => s.trim()).length > 0 ? (
-                      <div className="flex flex-wrap gap-1 flex-1 min-w-0">
-                        {surgeries.filter((s: string) => s.trim()).map((s: string, i: number) => (
-                          <span
-                            key={i}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded-md"
-                          >
-                            {s}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const next = surgeries.filter((item: string) => item !== s);
-                                setSurgeries(next.length > 0 ? next : ['']);
-                              }}
-                              className="hover:text-red-600"
-                              aria-label={`删除${s}`}
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-slate-400">点击选择手术名称</span>
-                    )}
-                  </button>
-                </div>
-                <Textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-                />
-              </div>
-            ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
-            )}
-            <EmrSignatureBlock
-              signingDoctor={signingDoctor}
-              signatureImgSrc={
-                signingDoctor
-                  ? getSignatureByName(signingDoctor, 'anesthesia')
-                  : undefined
-              }
-              signLabel="麻醉医师"
-              dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
-            />
+          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
+            <div dangerouslySetInnerHTML={{ __html: buildViewInnerHtml() }} />
           </div>
-          )}
         </CardContent>
       </Card>
 
@@ -763,6 +646,170 @@ img { max-width: 100%; }
         mode="multiple"
         defaultSystem="icd9cm3"
       />
+
+      {/* 编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={isEditing}
+        onOpenChange={setIsEditing}
+        title="编辑麻醉记录"
+        showToolbar={true}
+        onSave={handleSave}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            麻醉记录
+          </div>
+
+          {/* 患者信息栏 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科室：{patient?.department || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>手术：{surgeryDisplayText || '＿＿＿'}</span>
+              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+            </div>
+          </div>
+
+          {/* 手术名称选择 */}
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', fontSize: '14px', marginBottom: '6px', color: '#000' }}>手术名称</div>
+            <button
+              type="button"
+              onClick={() => setSurgeryPickerOpen(true)}
+              style={{
+                width: '100%',
+                minHeight: '40px',
+                padding: '6px 12px',
+                textAlign: 'left',
+                fontSize: '13px',
+                border: '1px solid #cbd5e1',
+                borderRadius: '4px',
+                background: '#fff',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ width: '16px', height: '16px', color: '#94a3b8', flexShrink: 0 }}
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              {surgeries.filter((s: string) => s.trim()).length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', flex: 1, minWidth: 0 }}>
+                  {surgeries.filter((s: string) => s.trim()).map((s: string, i: number) => (
+                    <span
+                      key={i}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 8px',
+                        fontSize: '12px',
+                        background: '#f1f5f9',
+                        color: '#334155',
+                        borderRadius: '4px',
+                      }}
+                    >
+                      {s}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = surgeries.filter((item: string) => item !== s);
+                          setSurgeries(next.length > 0 ? next : ['']);
+                        }}
+                        style={{ color: '#ef4444', cursor: 'pointer', background: 'none', border: 'none', padding: 0, fontSize: '14px' }}
+                        aria-label={`删除${s}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span style={{ color: '#94a3b8' }}>点击选择手术名称</span>
+              )}
+            </button>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="请输入麻醉记录内容..."
+              style={{
+                width: '100%',
+                minHeight: '480px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>麻醉医师：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="anesthesia"
+                    value={signingDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setSigningDoctor(doc.name)}
+                    onRevoke={() => setSigningDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </A4DocumentDialog>
     </>
   );
 }

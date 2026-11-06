@@ -1560,3 +1560,103 @@ img[alt*="sig"] {
     print-color-adjust: exact !important;
   }
 }
+
+/* ========== 住院病历打印专用样式 ========== */
+@media print {
+  /* 覆盖全局 body * visibility:hidden，改用 display:none 隐藏非打印内容 */
+  body.emr-print-mode * {
+    visibility: visible !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 隐藏医院布局的侧边栏、顶部栏等非打印内容 */
+  body.emr-print-mode .hospital-layout__sidebar,
+  body.emr-print-mode .hospital-layout__header,
+  body.emr-print-mode .print-toolbar,
+  body.emr-print-mode [data-hide-on-print] {
+    display: none !important;
+  }
+
+  /* Dialog 模式下：只显示弹窗纸张，隐藏其它页面内容 */
+  body.emr-print-mode > *:not([role="dialog"]) {
+    display: none !important;
+  }
+
+  /* 隐藏 Dialog overlay */
+  body.emr-print-mode [data-state="open"][class*="fixed"][class*="inset-0"] {
+    display: none !important;
+  }
+
+  /* Dialog 容器：撑满页面，去掉定位装饰 */
+  body.emr-print-mode [role="dialog"] {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  /* 隐藏 Dialog header */
+  body.emr-print-mode [role="dialog"] header {
+    display: none !important;
+  }
+
+  /* 打印内容容器：去掉滚动和背景 */
+  body.emr-print-mode .print-preview-container {
+    overflow: visible !important;
+    background: #fff !important;
+    padding: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  body.emr-print-mode .print-hide {
+    display: none !important;
+  }
+
+  body.emr-print-mode .print-only {
+    display: block !important;
+  }
+
+  /* A4 纸张：去阴影、强制分页 */
+  body.emr-print-mode .a4-page,
+  body.emr-print-mode .paper-page {
+    page-break-after: always;
+    break-after: page;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  body.emr-print-mode .a4-page:last-child,
+  body.emr-print-mode .paper-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

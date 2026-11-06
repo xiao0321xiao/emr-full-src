@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -19,6 +19,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
@@ -58,7 +59,6 @@ export default function EmrShiftPage() {
   const [incomingSigningDoctor, setIncomingSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   const STORAGE_KEY = 'emr_shift';
 
@@ -318,16 +318,6 @@ export default function EmrShiftPage() {
     }, 1000);
   };
 
-  useEffect(() => {
-    if (!viewMode || !viewIframeRef.current) return;
-    const iframe = viewIframeRef.current;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-  }, [viewMode, records, patient, outgoingSigningDoctor, incomingSigningDoctor, hospitalName, hospitalEnName]);
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -367,76 +357,96 @@ export default function EmrShiftPage() {
         </div>
       </div>
 
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">新增交接班记录</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">班次类型</label>
-                <div className="flex gap-1">
-                  {(['白班', '夜班', '交接班'] as const).map((t) => (
-                    <Button
-                      key={t}
-                      size="sm"
-                      variant={shiftType === t ? 'default' : 'outline'}
-                      onClick={() => setShiftType(t)}
-                      className="flex-1 text-xs"
-                    >
-                      {t}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">交班医生</label>
-                <DoctorSelect value={outgoing} onChange={(d) => setOutgoing(d.name)} placeholder="搜索选择交班医生" allowCreate />
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">接班医生</label>
-                <DoctorSelect value={incoming} onChange={(d) => setIncoming(d.name)} placeholder="搜索选择接班医生" allowCreate />
+      {/* 新增交班弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showNew}
+        onOpenChange={(open: boolean) => { if (!open) setShowNew(false); }}
+        title="新增交接班记录"
+        showToolbar={false}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setShowNew(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            交接班记录
+          </div>
+
+          {/* 患者信息 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8, textAlign: 'center' }}>
+            患者：{patient?.name || '＿＿＿'} · {patient?.department || '＿＿＿'} · 床号：{patient?.bedNo || '＿＿＿'}
+          </div>
+
+          {/* 基础信息 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px', fontSize: '13px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>班次类型</label>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                {(['白班', '夜班', '交接班'] as const).map((t) => (
+                  <Button
+                    key={t}
+                    size="sm"
+                    variant={shiftType === t ? 'default' : 'outline'}
+                    onClick={() => setShiftType(t)}
+                    style={{ flex: 1, fontSize: '12px' }}
+                  >
+                    {t}
+                  </Button>
+                ))}
               </div>
             </div>
             <div>
-              <label className="text-sm text-slate-600 mb-1 block">入院诊断</label>
-              <Input
-                value={admissionDiagnosis}
-                onChange={(e) => setAdmissionDiagnosis(e.target.value)}
-                placeholder={patient?.diagnosis || '请输入入院诊断'}
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>交班医生</label>
+              <DoctorSelect value={outgoing} onChange={(d) => setOutgoing(d.name)} placeholder="搜索选择交班医生" allowCreate />
             </div>
             <div>
-              <label className="text-sm text-slate-600 mb-1 block">病情摘要</label>
-              <Textarea
-                value={conditionSummary}
-                onChange={(e) => setConditionSummary(e.target.value)}
-                className="min-h-[120px] text-sm whitespace-pre-wrap"
-                placeholder="请输入病情摘要..."
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>接班医生</label>
+              <DoctorSelect value={incoming} onChange={(d) => setIncoming(d.name)} placeholder="搜索选择接班医生" allowCreate />
             </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">交班注意事项</label>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="min-h-[80px] text-sm whitespace-pre-wrap"
-                placeholder="请输入交班注意事项..."
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
-                取消
-              </Button>
-              <Button variant="default" size="sm" onClick={handleSave}>
-                <Save className="w-4 h-4 mr-1" />
-                保存
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>入院诊断</div>
+            <Input
+              value={admissionDiagnosis}
+              onChange={(e) => setAdmissionDiagnosis(e.target.value)}
+              placeholder={patient?.diagnosis || '请输入入院诊断'}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病情摘要</div>
+            <Textarea
+              value={conditionSummary}
+              onChange={(e) => setConditionSummary(e.target.value)}
+              placeholder="请输入病情摘要..."
+              style={{ minHeight: '100px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>交班注意事项</div>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="请输入交班注意事项..."
+              style={{ minHeight: '80px', width: '100%' }}
+            />
+          </div>
+        </div>
+      </A4DocumentDialog>
 
       {records.map((record) => (
         <Card key={record.id} className="overflow-hidden">
@@ -531,40 +541,31 @@ export default function EmrShiftPage() {
         </CardContent>
       </Card>
 
-      {/* 查看模式全屏 A4 文档 */}
+      {/* 查看模式 A4 弹窗 */}
       {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto">
-          <div className="relative w-full max-w-[840px]">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
-              <div className="flex items-center gap-2">
-                <Button variant="default" size="sm" onClick={() => setViewMode(false)} style={{ backgroundColor: "#2b6cb0" }}>
-                  <Edit3 className="w-4 h-4 mr-1" />
-                  重新编辑
-                </Button>
-                <Button variant="outline" size="sm" onClick={handlePrint}>
-                  <Printer className="w-4 h-4 mr-1" />
-                  打印
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" />
-                  导出图片
-                </Button>
-                <Button variant="default" size="sm" onClick={() => setViewMode(false)}>
-                  <X className="w-4 h-4 mr-1" />
-                  关闭
-                </Button>
-              </div>
-            </div>
-            <div style={{ width: "794px", margin: "0 auto", border: "1px solid #2563eb", boxShadow: "0 4px 12px rgba(0,0,0,0.12)", background: "#fff" }}>
-              <iframe
-                ref={viewIframeRef}
-                title="A4预览"
-                style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
-              />
-            </div>
-          </div>
-        </div>
+        <A4DocumentDialog
+          open={viewMode}
+          onOpenChange={setViewMode}
+          title="交接班记录 - 预览"
+          showToolbar={true}
+          onPrint={handlePrint}
+          onExportImage={handleExportImage}
+          paperPadding="20mm 25mm"
+          showPageNumber={false}
+          showCloseButton={true}
+          footerActions={
+            <Button variant="default" onClick={() => setViewMode(false)}>
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          }
+        >
+          <div dangerouslySetInnerHTML={{
+            __html: buildPrintHtml()
+              .replace(/<!DOCTYPE html><html><head>[\s\S]*?<style>[\s\S]*?<\/style><\/head><body>/, '')
+              .replace(/<\/body><\/html>$/, '')
+          }} />
+        </A4DocumentDialog>
       )}
     </div>
   );
