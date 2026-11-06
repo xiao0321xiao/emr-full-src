@@ -1,9 +1,10 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { SECTION_EN_MAP } from '../utils/section-titles';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -94,17 +95,34 @@ export function EmrDocumentHeader({
 
   const dash = '—';
 
+  const emblemUrl = typeof window !== 'undefined'
+    ? new URL(nailongEmblem, window.location.href).href
+    : nailongEmblem;
+
+  const headerHtml = useMemo(() => buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title,
+    titleEn: resolvedTitleEn,
+    showDivider: true,
+    dividerWidth: '1.5px',
+    emblemSize: 46,
+    cnFontSize: 22,
+    enFontSize: 11,
+    titleFontSize: 22,
+    cnLetterSpacing: '2px',
+    enLetterSpacing: '0.5px',
+    titleLetterSpacing: '0.15em',
+    hospitalBlockWidth: 380,
+    rightContentHtml: showPageNo ? '<div style="font-size:12px;color:#64748b;">第 1 页</div>' : '',
+    autoLetterSpacing: true,
+  }), [emblemUrl, hName, hEn, title, resolvedTitleEn, showPageNo]);
+
   return (
     <div className="relative mb-4">
-      <PrintDocumentHeader
-        hospitalName={hName}
-        hospitalEn={hEn}
-        title={title}
-        titleEn={resolvedTitleEn}
-        emblemSize={46}
-        showDivider={true}
-        rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
-      />
+      <style>{PRINT_HEADER_CSS}</style>
+      <div dangerouslySetInnerHTML={{ __html: headerHtml }} />
       <div className="emr-patient-bar" style={{
         width: '100%',
         fontSize: '12.5px',
