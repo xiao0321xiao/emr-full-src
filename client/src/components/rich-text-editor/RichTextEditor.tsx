@@ -999,8 +999,59 @@ export default function RichTextEditor({
   const getFieldOptions = (key: string): string[] => {
     const ft = fieldTypes?.[key];
     if (ft?.options && ft.options.length > 0) return ft.options;
-    if (ft?.type === 'doctor') return ['乐可', '张医生', '李医生', '王医生', '赵医生'];
-    if (ft?.type === 'department') return ['内科', '外科', '儿科', '妇产科', '精神科'];
+    const k = key.toLowerCase();
+    const label = ft?.label || '';
+    const lc = label.toLowerCase();
+    if (ft?.type === 'doctor') return ['乐可', '张医生', '李医生', '王医生', '赵医生', '陈医生', '刘医生', '黄医生'];
+    if (ft?.type === 'nurse' || /护士/.test(label)) return ['乐漂', '王护士', '李护士', '张护士', '陈护士'];
+    if (ft?.type === 'department' || /科室|部门/.test(label) || k === 'department' || k === 'dept')
+      return ['精神心理科', '神经内科', '心血管内科', '呼吸内科', '消化内科', '内分泌科', '普外科', '骨科', '妇产科', '儿科', '急诊科', '重症医学科'];
+    if (/病区|ward/.test(k) || /病区/.test(label))
+      return ['精神一科', '精神二科', '心理科', '神经内科', '内科病区', '外科病区', 'ICU', '急诊观察'];
+    if (/床号|bed/.test(k) || /床号/.test(label))
+      return ['01床', '02床', '03床', '04床', '05床', '06床', '07床', '08床', '09床', '10床'];
+    if (/性别|gender|sex/.test(k) || /性别/.test(label))
+      return ['男', '女'];
+    if (/血型|blood.*type|bloodtype/.test(k) || /血型/.test(label))
+      return ['A型', 'B型', 'AB型', 'O型', 'Rh阳性', 'Rh阴性'];
+    if (/婚姻|marital/.test(k) || /婚姻/.test(label))
+      return ['未婚', '已婚', '离异', '丧偶'];
+    if (/职业|occupation/.test(k) || /职业/.test(label))
+      return ['工人', '农民', '干部', '职员', '学生', '教师', '医生', '自由职业', '退休', '无业'];
+    if (/学历|教育|education/.test(k) || /学历|文化程度/.test(label))
+      return ['小学', '初中', '高中', '大专', '本科', '硕士', '博士'];
+    if (/民族|ethnicity/.test(k) || /民族/.test(label))
+      return ['汉族', '蒙古族', '回族', '藏族', '维吾尔族', '壮族', '满族', '其他'];
+    if (/麻醉|anesthesia/.test(k) || /麻醉/.test(label))
+      return ['全身麻醉', '局部麻醉', '椎管内麻醉', '神经阻滞麻醉', '吸入麻醉', '静脉麻醉', '复合麻醉'];
+    if (/手术级别|level.*surgery|surgery.*level/.test(k) || /手术级别/.test(label))
+      return ['一级', '二级', '三级', '四级'];
+    if (/切口类型|incision/.test(k) || /切口类型/.test(label))
+      return ['Ⅰ类', 'Ⅱ类', 'Ⅲ类', 'Ⅳ类'];
+    if (/急诊|urgency/.test(k) || /急诊类型/.test(label))
+      return ['择期', '急诊', '加急'];
+    if (/icu|是否icu/.test(k) || /是否ICU/.test(label))
+      return ['是', '否'];
+    if (/备血|blood.*prep/.test(k) || /是否备血/.test(label))
+      return ['是', '否'];
+    if (/皮试|skin.*test/.test(k) || /是否皮试/.test(label))
+      return ['是', '否'];
+    if (/手术体位|position/.test(k) || /手术体位/.test(label))
+      return ['仰卧位', '侧卧位', '俯卧位', '截石位', '坐位', '半卧位'];
+    if (/频次|frequency/.test(k) || /频次/.test(label))
+      return ['每日一次', '每日两次', '每日三次', '每6小时一次', '每8小时一次', '每12小时一次', '每周一次', '必要时'];
+    if (/途径|route/.test(k) || /途径/.test(label))
+      return ['口服', '静脉注射', '静脉滴注', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服'];
+    if (/类别|category/.test(k) || /类别/.test(label))
+      return ['普通', '加急', '特急', '常规'];
+    if (/药品|drug|medicine/.test(k) || /药品/.test(label))
+      return ['阿司匹林肠溶片', '硝苯地平缓释片', '奥美拉唑肠溶胶囊', '头孢克肟片', '左氧氟沙星片', '布洛芬缓释胶囊', '二甲双胍片', '阿托伐他汀钙片'];
+    if (/诊断|diagnosis/.test(k) || /诊断/.test(label))
+      return ['精神分裂症', '抑郁症', '焦虑症', '双相情感障碍', '强迫症', '创伤后应激障碍', '睡眠障碍', '高血压病', '2型糖尿病', '冠心病'];
+    if (/手术名称|surgery.*name/.test(k) || /手术名称|拟施手术/.test(label))
+      return ['开颅血肿清除术', '脑室腹腔分流术', '脊柱内固定术', '椎间盘切除术', '颅骨修补术', '脑肿瘤切除术', '脑脊液漏修补术', '周围神经减压术'];
+    if (/检查项目|exam/.test(k) || /检查项目/.test(label))
+      return ['血常规', '尿常规', '肝功能', '肾功能', '电解质', '血糖', '心电图', '胸部CT', '头颅MRI', '腹部B超'];
     return [];
   };
 
@@ -2718,8 +2769,8 @@ export default function RichTextEditor({
             </DialogTitle>
           </DialogHeader>
 
-          {/* select / radio / doctor / department / drug / surgery / exam 等可选类 */}
-          {['select', 'radio', 'doctor', 'department', 'drug', 'surgery', 'exam'].includes(activeFieldType) && (
+          {/* select / radio / doctor / nurse / department / ward / bed / drug / diagnosis / surgery / exam / anesthesia / gender / bloodType 等可选类 */}
+          {['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'diagnosis', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType'].includes(activeFieldType) && (
             <div className="space-y-3">
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2837,7 +2888,7 @@ export default function RichTextEditor({
           )}
 
           {/* text 类型（默认） */}
-          {!['select', 'radio', 'doctor', 'department', 'drug', 'surgery', 'exam', 'textarea', 'date', 'number'].includes(activeFieldType) && (
+          {!['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'diagnosis', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType', 'textarea', 'date', 'number'].includes(activeFieldType) && (
             <div className="space-y-3">
               <Input
                 type="text"

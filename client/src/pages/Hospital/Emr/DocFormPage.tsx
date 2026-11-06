@@ -905,12 +905,26 @@ export default function DocFormPage() {
     const types: Record<string, { type: string; label: string; options?: string[]; placeholder?: string; unit?: string; min?: number; max?: number }> = {};
     const dateKeys = /date|time|日期|时间/i;
     const numberKeys = /age|temperature|pulse|respiration|bloodPressure|bp|height|weight|spo2|days|count|amount|体温|脉搏|呼吸|血压|身高|体重|年龄|天数|数量|金额/i;
-    const selectKeys = /gender|sex|department|dept|ward|bed|doctor|nurse|drug|diagnosis|surgery|anesthesia|exam|frequency|route|category|bloodType|性别|科室|病区|床位|医师|护士|药品|诊断|手术|麻醉|检查|频次|途径|类别|血型|婚姻|职业|学历|民族|级别|切口|体位|部位|备血|皮试|ICU|icu/i;
+    const doctorKeys = /doctor|physician|surgeon|医师|医生/i;
+    const nurseKeys = /nurse|护士/i;
+    const departmentKeys = /department|dept|科室/i;
+    const wardKeys = /ward|病区/i;
+    const bedKeys = /bed|床号/i;
+    const drugKeys = /drug|medicine|pharmacy|药品/i;
+    const diagnosisKeys = /diagnosis|诊断/i;
+    const surgeryKeys = /surgery.*name|operation.*name|手术名称|拟施手术/i;
+    const examKeys = /exam|检查项目/i;
+    const genderKeys = /gender|sex|性别/i;
+    const bloodTypeKeys = /blood.*type|血型/i;
+    const anesthesiaKeys = /anesthesia|麻醉方式/i;
+    const selectKeys = /ward|bed|department|dept|doctor|nurse|drug|diagnosis|surgery|anesthesia|exam|frequency|route|category|bloodType|gender|sex|性别|科室|病区|床位|医师|护士|药品|诊断|手术|麻醉|检查|频次|途径|类别|血型|婚姻|职业|学历|民族|级别|切口|体位|部位|备血|皮试|ICU|icu/i;
     const textareaKeys = /chiefComplaint|presentIllness|pastHistory|personalHistory|familyHistory|physicalExam|specialistExam|neuroExam|auxiliaryExam|diagnosisBasis|treatmentPlan|consultOpinion|主诉|现病史|既往史|个人史|家族史|体格检查|专科检查|神经精神|辅助检查|诊断依据|诊疗计划|会诊意见|指征|目的|准备|要求|注意事项|意见|病史/i;
 
     for (const f of template.fields) {
       const key = f.key;
       const label = f.label;
+      const kl = key.toLowerCase();
+
       if (dateKeys.test(key) || dateKeys.test(label)) {
         types[key] = { type: 'date', label };
       } else if (numberKeys.test(key) || numberKeys.test(label)) {
@@ -927,6 +941,30 @@ export default function DocFormPage() {
         else if (/spo2|血氧/i.test(key) || /血氧/i.test(label)) { unit = '%'; min = 50; max = 100; }
         else if (/days|天数/i.test(key) || /天数/i.test(label)) { unit = '天'; }
         types[key] = { type: 'number', label, unit, min, max };
+      } else if (doctorKeys.test(kl) || /医师|医生/.test(label)) {
+        types[key] = { type: 'doctor', label };
+      } else if (nurseKeys.test(kl) || /护士/.test(label)) {
+        types[key] = { type: 'nurse', label };
+      } else if (departmentKeys.test(kl) || /科室/.test(label)) {
+        types[key] = { type: 'department', label };
+      } else if (wardKeys.test(kl) || /病区/.test(label)) {
+        types[key] = { type: 'ward', label };
+      } else if (bedKeys.test(kl) || /床号/.test(label)) {
+        types[key] = { type: 'bed', label };
+      } else if (drugKeys.test(kl) || /药品/.test(label)) {
+        types[key] = { type: 'drug', label };
+      } else if (surgeryKeys.test(kl) || /手术名称|拟施手术/.test(label)) {
+        types[key] = { type: 'surgery', label };
+      } else if (diagnosisKeys.test(kl) || /诊断/.test(label)) {
+        types[key] = { type: 'diagnosis', label };
+      } else if (examKeys.test(kl) || /检查项目/.test(label)) {
+        types[key] = { type: 'exam', label };
+      } else if (anesthesiaKeys.test(kl) || /麻醉方式/.test(label)) {
+        types[key] = { type: 'anesthesia', label };
+      } else if (genderKeys.test(kl) || /性别/.test(label)) {
+        types[key] = { type: 'gender', label };
+      } else if (bloodTypeKeys.test(kl) || /血型/.test(label)) {
+        types[key] = { type: 'bloodType', label };
       } else if (selectKeys.test(key) || selectKeys.test(label)) {
         types[key] = { type: 'select', label };
       } else if (textareaKeys.test(key) || textareaKeys.test(label)) {
