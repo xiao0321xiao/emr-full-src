@@ -366,12 +366,12 @@ export function PatientSelect(props: PatientSelectProps) {
                 ）
               </span>
             </div>
-            <div className="text-xs text-slate-500 truncate flex items-center gap-1">
-              <span className={cn('font-mono font-medium', noTextClass)}>{noLabel}：{displayNo}</span>
-              {item.department ? <span className="text-slate-400">·</span> : ''}
-              {item.department ? <span className="truncate">{item.department}</span> : ''}
-              {isIp && item.bedNo ? <span className="text-slate-400">·</span> : ''}
-              {isIp && item.bedNo ? <span>{item.bedNo}床</span> : ''}
+            <div className="text-xs text-slate-500 flex items-start gap-1 flex-wrap">
+              <span className={cn('font-mono font-medium shrink-0', noTextClass)}>{noLabel}：{displayNo}</span>
+              {item.department ? <span className="text-slate-400 shrink-0">·</span> : ''}
+              {item.department ? <span className="break-words min-w-0">{item.department}</span> : ''}
+              {isIp && item.bedNo ? <span className="text-slate-400 shrink-0">·</span> : ''}
+              {isIp && item.bedNo ? <span className="shrink-0">{item.bedNo}床</span> : ''}
             </div>
           </div>
         </div>

@@ -83,6 +83,7 @@ interface AnesthesiaData {
   patientGender: string;
   patientAge: string;
   department: string;
+  ward: string;
   bedNo: string;
   patientNo: string;
   preDiagnosis: string;
@@ -168,6 +169,7 @@ export default function ConsentAnesthesiaPage() {
     patientGender: '男',
     patientAge: '',
     department: '',
+    ward: '',
     bedNo: '',
     patientNo: '',
     preDiagnosis: '',
@@ -374,6 +376,7 @@ export default function ConsentAnesthesiaPage() {
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
+      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -433,6 +436,7 @@ export default function ConsentAnesthesiaPage() {
       patientGender: '',
       patientAge: '',
       department: '',
+      ward: '',
       bedNo: '',
       patientNo: '',
       preDiagnosis: '',
@@ -605,13 +609,33 @@ export default function ConsentAnesthesiaPage() {
            >
              麻醉知情同意书
            </div>
-           <div className="text-right text-xs text-slate-600 mt-1 w-full">
-             <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{form.patientAge}岁</div>
-             <div>{formatPatientLine({ department: form.department, bedNo: form.bedNo, patientNo: form.patientNo })}</div>
-           </div>
          </div>
 
-             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
+        {/* 患者信息栏（横线下方，两行横排分散对齐） */}
+        <div
+          className="mb-4"
+          style={{
+            width: '100%',
+            fontSize: '12.5px',
+            fontFamily: 'SimSun, 宋体, serif',
+            color: '#000',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>术前诊断：{form.preDiagnosis || '—'}</span>
+          </div>
+        </div>
+
+             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                  <User className="w-4 h-4" />患者基本信息
                </h3>
@@ -689,7 +713,7 @@ export default function ConsentAnesthesiaPage() {
                       });
                     }}
                     renderItem={(item: DiagnosisOption, _selected: boolean) => (
-                      <span className="text-sm font-medium text-slate-800 truncate">
+                      <span className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">
                         {item.name}
                       </span>
                     )}
@@ -723,7 +747,7 @@ export default function ConsentAnesthesiaPage() {
                       }}
                     >
                       {surgery ? (
-                        <span className="text-sm text-slate-800 flex-1 truncate">{surgery}</span>
+                        <span className="text-sm text-slate-800 flex-1 line-clamp-2 leading-snug">{surgery}</span>
                       ) : (
                         <span className="text-sm text-slate-400 flex-1">点击选择手术</span>
                       )}

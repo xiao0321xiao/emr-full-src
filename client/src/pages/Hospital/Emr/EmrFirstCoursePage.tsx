@@ -259,14 +259,11 @@ export default function EmrFirstCoursePage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; margin-bottom: 4px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12.5px; color: #1e293b;
-    padding: 2px 0; line-height: 1.6;
-  }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
+  .print-patient-bar { font-size: 12.5px; color: #000; padding: 0 2px; margin-bottom: 12px; line-height: 1.7; }
+  .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
+  .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
@@ -292,7 +289,8 @@ export default function EmrFirstCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '首次病程记录',
-      showDivider: false,
+      showDivider: true,
+      dividerWidth: '1.5px',
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -301,9 +299,19 @@ export default function EmrFirstCoursePage() {
       titleLetterSpacing: '0.15em',
       hospitalBlockWidth: 380,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
-      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
+  </div>
+  <div class="print-patient-bar">
+    <div class="print-patient-row">
+      <span>姓名：${patient?.name || '—'}</span>
+      <span>性别：${patient?.gender || '—'}</span>
+      <span>年龄：${patient?.age || ''}岁</span>
+      <span>科别：${patient?.department || '—'}</span>
+      <span>病区：${ward || '—'}</span>
+      <span>床号：${bedNo || '—'}</span>
+    </div>
+    <div class="print-patient-row" style="margin-top: 2px;">
+      <span>${patientNoLabel}：${patientNo || '—'}</span>
+      <span>入院日期：${admitDateStr || '—'}</span>
     </div>
   </div>
   <div class="print-body">${notesHtml}</div>

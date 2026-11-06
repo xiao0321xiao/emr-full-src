@@ -57,6 +57,7 @@ interface CriticalData {
   patientGender: string;
   patientAge: string;
   department: string;
+  ward: string;
   bedNo: string;
   patientNo: string;
   level: 'critical' | 'serious';
@@ -93,8 +94,9 @@ export default function ConsentCriticalPage() {
     patientName: '',
     patientGender: '男',
     patientAge: '',
-    department: '',
-    bedNo: '',
+  department: '',
+  ward: '',
+  bedNo: '',
     patientNo: '',
     level: 'critical',
     diagnosis: '',
@@ -211,8 +213,9 @@ export default function ConsentCriticalPage() {
         patientName: '',
         patientGender: '男',
         patientAge: '',
-        department: '',
-        bedNo: '',
+  department: '',
+  ward: '',
+  bedNo: '',
         patientNo: '',
         diagnosis: '',
       }));
@@ -226,6 +229,7 @@ export default function ConsentCriticalPage() {
       patientGender: patient.gender,
       patientAge: String(patient.age),
       department: patient.department,
+      ward: patient.ward,
       bedNo: patient.bedNo,
       patientNo: patient.patientNo,
       diagnosis: patient.diagnosis,
@@ -247,6 +251,7 @@ export default function ConsentCriticalPage() {
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
+      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -304,8 +309,9 @@ export default function ConsentCriticalPage() {
       patientName: '',
       patientGender: '',
       patientAge: '',
-      department: '',
-      bedNo: '',
+  department: '',
+  ward: '',
+  bedNo: '',
       patientNo: '',
       level: 'critical',
       diagnosis: '',
@@ -516,10 +522,31 @@ export default function ConsentCriticalPage() {
            >
              {levelText}
            </div>
-           <div className="text-right text-xs text-slate-600 mt-1 w-full">
-             <div>病案号：{form.patientNo}</div>
-           </div>
          </div>
+
+        {/* 患者信息栏（横线下方，两行横排分散对齐） */}
+        <div
+          className="mb-4"
+          style={{
+            width: '100%',
+            fontSize: '12.5px',
+            fontFamily: 'SimSun, 宋体, serif',
+            color: '#000',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>诊断：{form.diagnosis || '—'}</span>
+          </div>
+        </div>
 
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700">
@@ -544,7 +571,7 @@ export default function ConsentCriticalPage() {
               </Select>
             </div>
 
-            <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30">
+            <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30 print:hidden">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>

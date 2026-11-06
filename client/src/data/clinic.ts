@@ -199,10 +199,10 @@ export interface PrescriptionItem {
   timing?: string;
   route?: string;
   usage?: string;
-  durationDays?: string;
-  quantity?: string;
+  durationDays?: string | number;
+  quantity?: string | number;
   dosage: string;
-  duration: string;
+  duration?: string;
   dosageUnit?: string;
   // 灵活模式字段
   dosageMode?: 'simple' | 'flexible';
@@ -1197,7 +1197,7 @@ export interface ClinicRecord {
   auxiliaryExamSpecialtyExams?: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses?: DiagnosisItem[];
-  preliminaryImpressions: PreliminaryImpressionItem[];
+  preliminaryImpressions?: PreliminaryImpressionItem[];
   prescriptions: PrescriptionItem[];
   treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;

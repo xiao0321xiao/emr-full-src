@@ -528,10 +528,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-2">
+                          <div className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">
                             {item.name}
                             {item.code && (
-                              <span className="text-xs text-slate-400 font-normal flex-shrink-0">
+                              <span className="text-xs text-slate-400 font-normal">
                                 ({item.code})
                               </span>
                             )}

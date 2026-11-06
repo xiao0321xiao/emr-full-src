@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Printer,
   FileText,
@@ -21,6 +22,8 @@ import { useEmrPatient } from './EmrPatientContext';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
 import type { Patient } from '@client/src/data/patients';
+import { getInpatient } from '@client/src/api/his';
+import type { HisInpatient } from '@shared/api.interface';
 
 // ===== 文书类型定义 =====
 
@@ -352,6 +355,22 @@ export default function EmrPrintPage() {
     }
   });
   const [showPreview, setShowPreview] = useState(false);
+
+  // 住院患者真实档案（来自 HIS 接口）
+  const inpatientId = patient?.inpatientNo ? patient.id : '';
+  const {
+    data: inpatient,
+    isLoading: inpatientLoading,
+    error: inpatientError,
+  } = useQuery<HisInpatient | null>({
+    queryKey: ['inpatient', inpatientId],
+    queryFn: async () => {
+      if (!inpatientId) return null;
+      return await getInpatient(inpatientId);
+    },
+    enabled: !!inpatientId && showPreview,
+    retry: false,
+  });
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
     start: '',
     end: '',
@@ -802,6 +821,9 @@ export default function EmrPrintPage() {
       {showPreview && patient && (
         <EmrPrintPreview
           patient={patient}
+          inpatient={inpatient}
+          inpatientLoading={inpatientLoading}
+          inpatientError={inpatientError}
           documents={selectedDocs}
           backBlank={backBlank}
           onClose={() => setShowPreview(false)}

@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import { DateTimePicker, getNowDateTime, formatDateTimeDisplay } from '@client/src/components/ui/date-time-picker';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
@@ -124,6 +125,7 @@ export default function EmrInpatientRecordPage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
+  const [recordDate, setRecordDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
   const [viewMode, setViewMode] = useState(false);
 
@@ -144,19 +146,44 @@ export default function EmrInpatientRecordPage() {
         const data = JSON.parse(saved);
         setContent(data.content || BLANK_INPATIENT_RECORD_TEMPLATE);
         setSigningDoctor(data.signingDoctor || '');
+        setRecordDate(data.recordDate || extractRecordDate(data.content) || getNowDateTime());
         setStatus(data.status || 'draft');
       } else {
         setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
         setSigningDoctor('');
+        setRecordDate(getNowDateTime());
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
       setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
       setSigningDoctor('');
+      setRecordDate('');
       setStatus('draft');
     }
   }, [patient]);
+
+  const replaceRecordDateInContent = (content: string, date: string): string => {
+    if (!date) return content;
+    return content.replace(
+      /^(记录日期：)(?:\s*年\s*月\s*日\s*时\s*分|\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]*\d{0,2}:?\d{0,2}.*)$/m,
+      (_, prefix) => `${prefix}${date}`,
+    );
+  };
+
+  const extractRecordDate = (content: string): string => {
+    if (!content) return '';
+    const m = content.match(/^记录日期：\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]+\d{1,2}:\d{2})/m);
+    if (m) return formatDateTimeDisplay(m[1]);
+    return '';
+  };
+
+  const handleRecordDateChange = (date: string): void => {
+    setRecordDate(date);
+    if (content) {
+      setContent(replaceRecordDateInContent(content, date));
+    }
+  };
 
   const handleSave = () => {
     if (!patient) {
@@ -165,7 +192,7 @@ export default function EmrInpatientRecordPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status, recordDate }));
       setIsEditing(false);
       toast.success('住院病历已保存');
     } catch {
@@ -209,10 +236,11 @@ export default function EmrInpatientRecordPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; margin-bottom: 4px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
+  .print-patient-bar { font-size: 12.5px; color: #000; padding: 0 2px; margin-bottom: 12px; line-height: 1.7; }
+  .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
+  .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -237,7 +265,8 @@ export default function EmrInpatientRecordPage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '住院病历首页',
-      showDivider: false,
+      showDivider: true,
+      dividerWidth: '1.5px',
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -246,9 +275,19 @@ export default function EmrInpatientRecordPage() {
       titleLetterSpacing: '0.15em',
       hospitalBlockWidth: 380,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
-      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
+  </div>
+  <div class="print-patient-bar">
+    <div class="print-patient-row">
+      <span>姓名：${patient?.name || '—'}</span>
+      <span>性别：${patient?.gender || '—'}</span>
+      <span>年龄：${patient?.age || ''}岁</span>
+      <span>科别：${patient?.department || '—'}</span>
+      <span>病区：${ward || '—'}</span>
+      <span>床号：${bedNo || '—'}</span>
+    </div>
+    <div class="print-patient-row" style="margin-top: 2px;">
+      <span>${patientNoLabel}：${patientNo || '—'}</span>
+      <span>入院日期：${admitDateStr || '—'}</span>
     </div>
   </div>
   <div class="print-body">${contentHtml}</div>
@@ -424,32 +463,104 @@ export default function EmrInpatientRecordPage() {
         </CardHeader>
         <CardContent>
           <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none ${isEditing ? 'border border-slate-200' : 'border-2'}`} style={!isEditing ? { borderColor: '#2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' } : {}}>
-            {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                   </div>
+            {/* 文书页眉（院徽+中英文院名+标题+横线，与打印态一致） */}
+            <div style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}>
+                <Image
+                  src={nailongEmblem}
+                  alt="院徽"
+                  style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', width: 380, flexShrink: 0 }}>
+                  <div
+                    style={{
+                      fontFamily: 'SimSun, 宋体, serif',
+                      fontSize: 22,
+                      fontWeight: 'bold',
+                      color: '#000',
+                      letterSpacing: '2px',
+                      lineHeight: 1.25,
+                      textAlign: 'justify',
+                      textAlignLast: 'justify',
+                      width: 380,
+                      whiteSpace: 'nowrap',
+                      height: 28,
+                    }}
+                  >
+                    奶龙国第一人民医院
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+                      fontSize: 11,
+                      fontStyle: 'italic',
+                      color: '#000',
+                      letterSpacing: '0.5px',
+                      lineHeight: 1.25,
+                      marginTop: 2,
+                      textAlign: 'justify',
+                      textAlignLast: 'justify',
+                      textJustify: 'inter-word',
+                      width: 380,
+                      whiteSpace: 'nowrap',
+                      height: 15,
+                    }}
+                  >
+                    THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                  </div>
                 </div>
               </div>
-                <div className="text-right text-xs text-slate-600">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
-                </div>
+              <div style={{ textAlign: 'center', marginTop: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: 22, fontWeight: 'bold', letterSpacing: '0.15em', fontFamily: 'SimSun, 宋体, serif', color: '#000', lineHeight: 1.3 }}>
+                  住院病历首页
+                </span>
+              </div>
+              <div style={{ borderBottom: '1.5px solid #000', marginTop: 6, marginBottom: 10 }} />
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
+
+            {/* 患者信息栏（横线下方，两行横排分散对齐） */}
+            <div
+              className="mb-4"
+              style={{
+                width: '100%',
+                fontSize: '12.5px',
+                fontFamily: 'SimSun, 宋体, serif',
+                color: '#000',
+                padding: '0 2px',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>姓名：{patient?.name || '—'}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>性别：{patient?.gender || '—'}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>年龄：{patient?.age || ''}岁</span>
+                <span style={{ whiteSpace: 'nowrap' }}>科别：{patient?.department || '—'}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>病区：{deriveWardFromDept(patient?.department || '') || '—'}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>床号：{patient?.bedNo || '—'}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '—'}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>入院日期：{formatDateTime(patient?.admissionDate) || '—'}</span>
+              </div>
+            </div>
             {isEditing ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-sm text-slate-600 shrink-0 font-medium">记录日期：</span>
+                  <DateTimePicker
+                    value={recordDate}
+                    onChange={handleRecordDateChange}
+                    placeholder="选择记录日期时间"
+                    className="w-56"
+                  />
+                  <span className="text-xs text-slate-400">选择后自动同步到正文「记录日期」行</span>
+                </div>
               <Textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
               />
+              </div>
             ) : (
               <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                 {content}

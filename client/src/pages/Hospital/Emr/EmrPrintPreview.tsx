@@ -1,9 +1,10 @@
 import { useRef, useMemo } from 'react';
-import { X, Printer, FileText, Download } from 'lucide-react';
+import { X, Printer, FileText, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
+import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -13,6 +14,12 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
+  /** 住院患者真实档案（来自 HIS 接口），优先于 patient prop */
+  inpatient?: HisInpatient | null;
+  /** 住院档案是否加载中 */
+  inpatientLoading?: boolean;
+  /** 住院档案加载错误 */
+  inpatientError?: unknown;
   documents: EmrDocumentItem[];
   backBlank: boolean;
   onClose: () => void;
@@ -113,18 +120,86 @@ function calcHospitalDays(admissionDate?: string, dischargeDate?: string): strin
   return diff > 0 ? String(diff) : '1';
 }
 
-// 病案首页组件
-function MedicalRecordCover({ patient }: { patient: Patient }) {
-  const ward = patient.ward || deriveWardFromDept(patient.department || '');
-  const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-  const hospitalDays = calcHospitalDays(patient.admissionDate);
+// 从 HisInpatient 提取病案首页展示字段
+function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
+  if (inpatient) {
+    const deptName = inpatient.currentDeptName || inpatient.admittingDeptName || '';
+    const ward = inpatient.ward || deriveWardFromDept(deptName);
+    const admissionDateStr = inpatient.admissionDate
+      ? inpatient.admissionDate.slice(0, 10)
+      : '';
+    const dischargeDateStr = inpatient.dischargeDate
+      ? inpatient.dischargeDate.slice(0, 10)
+      : '';
+    const ageStr = inpatient.age ? `${inpatient.age}岁` : '';
+    return {
+      name: inpatient.patientName || '',
+      gender: inpatient.gender || '',
+      age: ageStr,
+      idCard: inpatient.idCard || '',
+      inpatientNo: inpatient.inpatientNo || '',
+      department: deptName,
+      ward,
+      bedNo: inpatient.bedNo || '',
+      admissionDate: admissionDateStr,
+      dischargeDate: dischargeDateStr,
+      diagnosis: inpatient.diagnosis || '',
+      hospitalDays: calcHospitalDays(admissionDateStr, dischargeDateStr),
+      mainDiagnosisCode: '',
+      attendingDoctor: '',
+    };
+  }
+  // 兜底：用 patient mock 数据（仅在无 inpatient 时保留）
+  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const inpatientNo = patient?.inpatientNo || patient?.patientNo || '';
+  const hospitalDays = calcHospitalDays(patient?.admissionDate);
+  return {
+    name: patient?.name || '',
+    gender: patient?.gender || '',
+    age: patient?.age ? `${patient.age}岁` : '',
+    idCard: patient?.idCard || '',
+    inpatientNo,
+    department: patient?.department || '',
+    ward,
+    bedNo: patient?.bedNo || '',
+    admissionDate: patient?.admissionDate || '',
+    dischargeDate: '',
+    diagnosis: patient?.diagnosis || '',
+    hospitalDays,
+    mainDiagnosisCode: '',
+    attendingDoctor: '',
+  };
+}
 
-  // 出院日期（暂无字段，留空）
-  const dischargeDate = '';
-  // 主诊断编码（暂无字段，留空）
-  const mainDiagnosisCode = '';
-  // 主治医师（暂无字段，留空）
-  const attendingDoctor = '';
+// 病案首页组件
+function MedicalRecordCover({
+  patient,
+  inpatient,
+  loading,
+  error,
+}: {
+  patient: Patient;
+  inpatient?: HisInpatient | null;
+  loading?: boolean;
+  error?: unknown;
+}) {
+  const fields = getCoverFields(inpatient, patient);
+  const {
+    name,
+    gender,
+    age,
+    idCard,
+    inpatientNo,
+    department,
+    ward,
+    bedNo,
+    admissionDate,
+    dischargeDate,
+    diagnosis,
+    hospitalDays,
+    mainDiagnosisCode,
+    attendingDoctor,
+  } = fields;
 
   return (
     <div className="print-page" style={{ pageBreakAfter: 'always' }}>
@@ -191,19 +266,19 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 姓　名
               </td>
               <td className="border border-black text-center px-2 py-1.5 font-medium" style={{ verticalAlign: 'middle' }}>
-                {patient.name || ''}
+                {name || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 性　别
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.gender || ''}
+                {gender || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 年　龄
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.age ? `${patient.age}岁` : ''}
+                {age || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 婚　否
@@ -223,7 +298,7 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 身份证号
               </td>
               <td className="border border-black text-center px-2 py-1.5" colSpan={3} style={{ verticalAlign: 'middle' }}>
-                {patient.idCard || ''}
+                {idCard || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 民　族
@@ -237,7 +312,7 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 住院号
               </td>
               <td className="border border-black text-center px-2 py-1.5 font-mono" style={{ verticalAlign: 'middle' }}>
-                {inpatientNo}
+                {inpatientNo || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 医保类型
@@ -263,7 +338,7 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 入院日期
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.admissionDate || ''}
+                {admissionDate || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 出院日期
@@ -289,13 +364,13 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 入院科别
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.department || ''}
+                {department || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 出院科别
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.department || ''}
+                {department || ''}
               </td>
               <td className="border border-black bg-slate-100 text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
                 病　区
@@ -307,7 +382,7 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
                 床　号
               </td>
               <td className="border border-black text-center px-2 py-1.5" style={{ verticalAlign: 'middle' }}>
-                {patient.bedNo || ''}
+                {bedNo || ''}
               </td>
             </tr>
           </tbody>
@@ -363,7 +438,7 @@ function MedicalRecordCover({ patient }: { patient: Patient }) {
             <tr>
               <td className="border border-black px-2 py-1.5 text-center" style={{ verticalAlign: 'middle' }}>1</td>
               <td className="border border-black px-2 py-1.5 text-left" style={{ verticalAlign: 'middle', minHeight: 32 }}>
-                {patient.diagnosis || ''}
+                {diagnosis || ''}
               </td>
               <td className="border border-black px-2 py-1.5 text-center" style={{ verticalAlign: 'middle' }}>1</td>
               <td className="border border-black px-2 py-1.5 text-center" style={{ verticalAlign: 'middle' }}>√</td>
@@ -689,6 +764,9 @@ function BlankPage() {
 
 export default function EmrPrintPreview({
   patient,
+  inpatient,
+  inpatientLoading,
+  inpatientError,
   documents,
   backBlank,
   onClose,
@@ -977,7 +1055,26 @@ export default function EmrPrintPreview({
                       >
                         第 {item.pageNum} 页 / 共 {totalPages} 页
                       </div>
-                      <MedicalRecordCover patient={patient} />
+                      {/* 患者档案加载错误提示（预览显示，打印隐藏） */}
+                      {inpatientError && (
+                        <div className="print-hide mb-3 p-2 bg-amber-50 border border-amber-200 rounded flex items-start gap-2 text-xs text-amber-800">
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+                          <span>
+                            患者档案加载失败，病案首页字段可能不完整
+                          </span>
+                        </div>
+                      )}
+                      {inpatientLoading && (
+                        <div className="print-hide mb-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700 text-center">
+                          正在加载患者档案...
+                        </div>
+                      )}
+                      <MedicalRecordCover
+                        patient={patient}
+                        inpatient={inpatient}
+                        loading={inpatientLoading}
+                        error={inpatientError}
+                      />
                     </div>
                   </div>
                 );

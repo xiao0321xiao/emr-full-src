@@ -1523,7 +1523,7 @@ export default function ClinicRecordsPage() {
   // 打印门诊病历
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
     try {
-      const html = buildLekePrintHtml(record);
+      const html = buildLekePrintHtml(record as unknown as LocalClinicRecord);
       const printWin = window.open('', '_blank', 'width=900,height=1200');
       if (!printWin) {
         toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -1541,7 +1541,7 @@ export default function ClinicRecordsPage() {
   // 导出病历图片
   const handleExportImage = async (record: ClinicRecord): Promise<void> => {
     try {
-      const html = buildLekePrintHtml(record);
+      const html = buildLekePrintHtml(record as unknown as LocalClinicRecord);
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
       document.body.appendChild(iframe);

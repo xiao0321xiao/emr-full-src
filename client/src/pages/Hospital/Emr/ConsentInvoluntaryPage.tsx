@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -12,10 +12,8 @@ import {
   CheckCircle,
   Stethoscope,
   Image as ImageIcon,
-  Eye,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -133,7 +131,7 @@ export default function ConsentInvoluntaryPage() {
   const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
-  const [viewOpen, setViewOpen] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   // 初始化默认患者（雷琪媛）及日期
   useEffect(() => {
@@ -392,6 +390,7 @@ export default function ConsentInvoluntaryPage() {
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
+      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -481,30 +480,37 @@ export default function ConsentInvoluntaryPage() {
 
   return (
     <div className="space-y-4 pb-8 consent-involuntary-page">
-         <div className="flex items-center justify-between print:hidden">
-           <div className="flex items-center gap-3">
-             <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')}>
-               <ArrowLeft className="w-5 h-5" />
-             </Button>
-             <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
-               <FileWarning className="w-5 h-5 text-white" />
-             </div>
-             <div>
-               <h2 className="text-xl font-bold text-slate-800">非自愿住院通知书</h2>
-               <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
-             </div>
-           </div>
-           <div className="flex items-center gap-2">
-             <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
-                打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-             </div>
-             <Button variant="outline" onClick={() => setViewOpen(true)}><Eye className="w-4 h-4 mr-1" /> 预览</Button>
-             <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" /> 打印</Button>
-             <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" /> 导出图片</Button>
-             <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" /> 保存</Button>
-             <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" /> 提交</Button>
-           </div>
-         </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')} aria-label="返回">
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
+            <FileWarning className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">非自愿住院通知书</h2>
+            <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight w-full md:w-auto md:max-w-[200px]">
+            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+          </div>
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" /> 打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" /> 保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" /> 提交
+          </Button>
+        </div>
+      </div>
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
@@ -517,8 +523,9 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
-      {/* A4 纸张：页内直接渲染 */}
+      {/* A4 纸张：非自愿住院通知书 */}
       <div
+        ref={printContentRef}
         className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
         data-print-content
         style={{
@@ -602,8 +609,31 @@ export default function ConsentInvoluntaryPage() {
           <div style={{ borderBottom: '1.5px solid #000', margin: '4px 0 12px 0' }} />
         </div>
 
-        {/* 患者信息行 */}
-        <div className="text-sm text-slate-700 mb-4 grid grid-cols-3 gap-x-4 gap-y-2" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+        {/* 患者信息栏（显示态，两行横排分散对齐，与打印态一致） */}
+        <div
+          className="mb-4"
+          style={{
+            width: '100%',
+            fontSize: '12.5px',
+            fontFamily: 'SimSun, 宋体, serif',
+            color: '#000',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>诊断：{diagnosisText || '—'}</span>
+          </div>
+        </div>
+
+        {/* 患者信息编辑区（仅页内编辑时显示，打印/导出时隐藏） */}
+        <div className="text-sm text-slate-700 mb-4 grid grid-cols-3 gap-x-4 gap-y-2 print:hidden" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
           <div className="flex items-center gap-1">
             <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">姓名：</span>
             <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
@@ -900,6 +930,8 @@ export default function ConsentInvoluntaryPage() {
                </div>
       </div>
 
+      </div>
+
       <style>{`
         @media print {
           body {
@@ -963,56 +995,6 @@ export default function ConsentInvoluntaryPage() {
            }
          }
       `}</style>
-
-      {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
-        open={viewOpen}
-        onOpenChange={setViewOpen}
-        title="非自愿住院通知书"
-        paperPadding="0"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => setViewOpen(false)}>
-              关闭
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-          </>
-        }
-      >
-        <iframe
-          key={JSON.stringify({
-            patientName, patientGender, patientAge, department, bedNo, patientNo,
-            diagnosisText, selectedBases, customBasisDetail, medicalOpinion,
-            guardianName, guardianRelation, guardianSignDate, guardianPhone,
-            referralUnit, referralPerson, patientOpinion, guardianOpinion,
-            patientSignature, guardianSignature, doctorName, doctorSigned, noticeDate,
-          })}
-          srcDoc={buildPrintHtml()}
-          title="非自愿住院通知书预览"
-          style={{
-            width: '100%',
-            minHeight: '297mm',
-            border: 'none',
-            display: 'block',
-          }}
-          onLoad={(e) => {
-            const iframe = e.currentTarget;
-            try {
-              const doc = iframe.contentDocument;
-              if (doc && doc.body) {
-                const height = doc.body.scrollHeight + 40;
-                iframe.style.height = `${height}px`;
-              }
-            } catch { /* ignore */ }
-          }}
-        />
-      </A4DocumentDialog>
-    </div>
     </div>
   );
 }

@@ -650,6 +650,7 @@ export default function ConsentSurgeryPage() {
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
+      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -1022,11 +1023,6 @@ export default function ConsentSurgeryPage() {
                 {hospitalEnName}
               </div>
             </div>
-            {/* 患者信息：页眉右上角 */}
-            <div className="absolute right-0 top-1 text-right text-xs text-slate-600" style={{ width: '200px', lineHeight: '1.6' }}>
-              <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
-              <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
-            </div>
           </div>
           {/* 主标题：中英文院名下方、横线上方 */}
           <div className="text-center mt-2">
@@ -1044,8 +1040,32 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
 
-        {/* 患者基本信息 */}
-              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
+        {/* 患者信息栏（横线下方，两行横排分散对齐） */}
+        <div
+          className="mb-4"
+          style={{
+            width: '100%',
+            fontSize: '12.5px',
+            fontFamily: 'SimSun, 宋体, serif',
+            color: '#000',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{ward || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>术前诊断：{preDiagnosisItems.length > 0 ? preDiagnosisItems.map((d: DiagnosisOption) => d.name).join('、') : '—'}</span>
+          </div>
+        </div>
+
+        {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
+              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50 print:hidden">
                 <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                   <User className="w-4 h-4" />
                   患者基本信息
@@ -1163,7 +1183,7 @@ export default function ConsentSurgeryPage() {
                       setPreDiagnosisItems((prev: DiagnosisOption[]) => [...prev, newItem]);
                     }}
                     renderItem={(item: DiagnosisOption, _selected: boolean) => (
-                      <span className="text-sm font-medium text-slate-800 truncate">
+                      <span className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">
                         {item.name}
                       </span>
                     )}
