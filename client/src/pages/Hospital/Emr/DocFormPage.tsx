@@ -82,6 +82,7 @@ import {
   type DocRecord,
 } from '@client/src/utils/doc-storage';
 import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
+import { SECTION_EN_MAP } from './utils/section-titles';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -553,7 +554,7 @@ function HospitalHeader({
             <PatientInfoItem label="病区" value={patientInfo.ward} />
             <PatientInfoItem label="床号" value={patientInfo.bedNo} />
             <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate ? formatDateTimeFull(patientInfo.admissionDate).replace(/:\d{2}$/, '') : ''} />
           </div>
         </div>
       )}
@@ -3158,16 +3159,33 @@ function renderFormSections(
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
-    const secNum = visibleSectionIndex(si);
-    const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
+    const sectionEn = SECTION_EN_MAP[section.name] || '';
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
-          <div
-            className={`font-bold doc-section-title ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px', textAlign: isConsent ? 'center' : 'left', letterSpacing: isConsent ? '2px' : '1px' }}
-          >
-            {secNumberPrefix}{section.name}
+          <div style={{ borderTop: '1px solid #cbd5e1', paddingTop: '10px', marginTop: '14px' }}>
+            <div
+              className={`font-bold doc-section-title ${titleClass}`}
+              style={{ fontSize: '15px', marginBottom: '2px', textAlign: 'left', letterSpacing: '1px' }}
+            >
+              {section.name}
+            </div>
+            {sectionEn && (
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: '#475569',
+                  fontFamily: "'Times New Roman', Times, serif",
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  textAlign: 'left',
+                  marginBottom: '8px',
+                  lineHeight: 1.2,
+                }}
+              >
+                {sectionEn}
+              </div>
+            )}
           </div>
         )}
         {showPatientInfoInSection && (
@@ -3187,7 +3205,7 @@ function renderFormSections(
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && field.label && (
                 <span
-                  className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
+                  className={`text-slate-700 break-words text-left flex-shrink-0 font-bold ${stacked || field.fullWidth ? 'text-sm' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
                   style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px', whiteSpace: 'nowrap' } : undefined}
                 >
                   {field.label}：
@@ -3489,23 +3507,34 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
   } = opts;
   const dash = '—';
-  const fields: { label: string; value: string }[] = [
-    { label: '姓名', value: patientName },
-    { label: '性别', value: patientGender },
-    { label: '年龄', value: patientAge },
-    { label: '科别', value: patientDepartment },
-    { label: '病区', value: patientWard },
-    { label: '床号', value: patientBedNo },
-    { label: '住院号', value: patientInpatientNo },
-    { label: '入院日期', value: patientAdmissionDate },
+
+  // 入院日期格式化：ISO 字符串 → YYYY-MM-DD HH:mm（去掉秒）
+  const formattedAdmissionDate = patientAdmissionDate && patientAdmissionDate.includes('T')
+    ? formatDateTimeFull(patientAdmissionDate).replace(/:\d{2}$/, '')
+    : patientAdmissionDate;
+
+  const fields: { label: string; value: string; isDate: boolean }[] = [
+    { label: '姓名', value: patientName, isDate: false },
+    { label: '性别', value: patientGender, isDate: false },
+    { label: '年龄', value: patientAge, isDate: false },
+    { label: '科别', value: patientDepartment, isDate: false },
+    { label: '病区', value: patientWard, isDate: false },
+    { label: '床号', value: patientBedNo, isDate: false },
+    { label: '住院号', value: patientInpatientNo, isDate: false },
+    { label: '入院日期', value: formattedAdmissionDate, isDate: true },
   ];
   const cols = 4;
-  const cells = fields.map((f) => `
+  const cells = fields.map((f) => {
+    const valueStyle = f.isDate
+      ? 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+      : 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;word-break:break-all;overflow-wrap:break-word;';
+    return `
     <div style="display:flex;align-items:baseline;gap:2px;min-width:0;flex:1 1 calc(25% - 12px);padding:2px 0;">
       <span style="flex-shrink:0;white-space:nowrap;font-size:12px;text-align:left;">${f.label}：</span>
-      <span style="flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;word-break:break-all;overflow-wrap:break-word;">${f.value || dash}</span>
+      <span style="${valueStyle}">${f.value || dash}</span>
     </div>
-  `).join('');
+  `;
+  }).join('');
   return `
     <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
@@ -3611,7 +3640,8 @@ function buildViewDocumentHtml(
       letter-spacing: 1px;
       text-align: left;
     }
-    .consent-doc .section-title { text-align: center; font-size: 15px; letter-spacing: 2px; }
+    .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
+    .consent-doc .section-body + .section-title { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
     .consent-doc .sign-grid th,
     .consent-doc .sign-grid td { text-align: center; vertical-align: middle; }
     .print-section-narcotic .section-title { color: #000; }
@@ -3965,6 +3995,46 @@ function buildViewDocumentHtml(
       ${sections}
       ${signatureAreaHtml}
     </div>
+    <script>
+    (function() {
+      function matchEn() {
+        var titles = document.querySelectorAll('.section-title');
+        titles.forEach(function(title) {
+          var en = title.nextElementSibling;
+          if (!en || !en.classList.contains('section-title-en')) return;
+          var targetW = title.offsetWidth;
+          en.style.letterSpacing = '0';
+          en.style.transform = 'none';
+          var enW = en.offsetWidth;
+          var text = en.textContent || '';
+          var gaps = text.length - 1;
+          var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
+          var maxLs = 0.12 * fontSize;
+          if (gaps > 0 && enW > 0 && targetW > 0) {
+            var diff = targetW - enW;
+            var ls = diff / gaps;
+            if (ls <= maxLs) {
+              en.style.letterSpacing = ls + 'px';
+            } else {
+              en.style.letterSpacing = maxLs + 'px';
+              // re-measure with max letter-spacing
+              var newW = en.offsetWidth;
+              var scale = targetW / newW;
+              en.style.transform = 'scaleX(' + scale + ')';
+              en.style.transformOrigin = 'left';
+            }
+          }
+        });
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(matchEn);
+      } else {
+        matchEn();
+      }
+      // Also run on next frame in case fonts are already loaded but layout not settled
+      requestAnimationFrame(function() { setTimeout(matchEn, 0); });
+    })();
+    </script>
   `;
 }
 
@@ -4025,6 +4095,21 @@ const SECTION_ENGLISH_MAP: Record<string, string> = {
   '第二次核查': 'Second Verification',
   '第三次核查': 'Third Verification',
   '三次安全核查': 'Three Safety Verifications',
+  '病情信息': 'Condition Information',
+  '病情告知': 'Condition Notification',
+  '拒绝治疗后果': 'Consequences of Refusing Treatment',
+  '目前诊断和病情严重程度': 'Current Diagnosis and Severity',
+  '医师建议的治疗方案及其必要性和预期效果': 'Recommended Treatment Plan and Its Necessity and Expected Outcome',
+  '病情加重/恶化': 'Condition Worsening/Aggravation',
+  '并发症发生/加重': 'Complications Occurrence/Aggravation',
+  '手术/治疗窗口期丧失': 'Loss of Surgical/Treatment Window',
+  '签字确认': 'Signature Confirmation',
+  '医师信息': 'Physician Information',
+  '替代方案': 'Alternatives',
+  '知情同意': 'Informed Consent',
+  '自费项目说明': 'Self-Pay Item Description',
+  '自费项目明细': 'Self-Pay Item Details',
+  '患者/家属意见': 'Patient/Family Opinion',
 };
 
 const getSectionEnglish = (name: string): string => {
@@ -4073,7 +4158,13 @@ function buildPrintSections(
       if (!isNaN(d.getTime()) && !/\d+:\d+/.test(val)) {
         return formatDate(d);
       }
-      return formatDateTimeFull(val);
+      return formatDateTimeFull(val).replace(/:\d{2}$/, '');
+    }
+    // 字段 key 含 Date/Time/date/time 且值是 ISO 日期格式，格式化为 YYYY-MM-DD HH:mm
+    if (val && /Date|Time|date|time/.test(field.key) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val)) {
+      const formatted = formatDateTimeFull(val);
+      // 去掉秒
+      return formatted.replace(/:\d{2}$/, '');
     }
     return val;
   };
@@ -4147,12 +4238,11 @@ function buildPrintSections(
       }
 
       const isFirstSameName = si === 0 && section.name === template.name;
-      const secIdx = getVisibleSecIndex(si);
-      const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
-      const titleText = `${secPrefix}${section.name}`;
+      // 去掉序号前缀（一、二、1. 2、等）
+      const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
       const enTitle = getSectionEnglish(section.name);
       const enTitleHtml = enTitle
-        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#4a5568;letter-spacing:0.5px;margin-top:2px;margin-bottom:6px;text-align:justify;text-align-last:justify;text-justify:inter-word;width:100%;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;"><span style="display:inline-block;width:100%;">${enTitle.toUpperCase()}</span></div>`
+        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#475569;letter-spacing:0;margin-top:2px;margin-bottom:6px;text-align:left;display:inline-block;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;text-transform:uppercase;transform-origin:left;">${enTitle.toUpperCase()}</div>`
         : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}

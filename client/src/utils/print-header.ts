@@ -259,12 +259,11 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const STD_EN = 11;
   const STD_TITLE = 22;
   const STD_TITLE_EN = 10;
-  const STD_EMBLEM = 42;
   const finalCnSize = STD_CN;
   const finalEnSize = STD_EN;
   const finalTitleSize = STD_TITLE;
   const finalTitleEnSize = STD_TITLE_EN;
-  const finalEmblemSize = STD_EMBLEM;
+  const finalEmblemSize = Math.round(finalCnSize * 1.2 * 1.25);
 
   const cnHeight = Math.round(finalCnSize * 1.2);
   const enHeight = Math.round(finalEnSize * 1.25);
@@ -294,7 +293,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     var text = en.textContent || '';
     var gaps = text.length - 1;
     var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    var maxLsEm = 0.25;
+    var maxLsEm = 0.12;
     var maxLsPx = maxLsEm * fontSize;
 
     if (gaps > 0 && enW > 0 && targetW > 0) {

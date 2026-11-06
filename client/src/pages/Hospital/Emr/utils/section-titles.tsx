@@ -118,7 +118,6 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '术前讨论': 'PREOPERATIVE DISCUSSION',
   '手术指征': 'OPERATIVE INDICATIONS',
   '手术风险': 'OPERATIVE RISKS',
-  '诊疗经过': 'HOSPITAL COURSE',
   '入院情况': 'ADMISSION STATUS',
   '出院情况': 'DISCHARGE STATUS',
   '随访要求': 'FOLLOW-UP REQUIREMENTS',
@@ -168,6 +167,29 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '检查/治疗方式': 'PROCEDURE TYPE',
   '病危通知': 'CRITICAL CONDITION NOTIFICATION',
   '家属知情': 'FAMILY CONSENT',
+
+  // 二级标题补充
+  '病情信息': 'CONDITION INFORMATION',
+  '拒绝治疗后果': 'CONSEQUENCES OF REFUSING TREATMENT',
+  '自费项目说明': 'SELF-PAY ITEM DESCRIPTION',
+  '目前诊断和病情严重程度': 'CURRENT DIAGNOSIS AND SEVERITY',
+  '医师建议的治疗方案及其必要性和预期效果': 'RECOMMENDED TREATMENT PLAN AND ITS NECESSITY AND EXPECTED OUTCOME',
+  '病情加重/恶化': 'CONDITION WORSENING/AGGRAVATION',
+  '并发症发生/加重': 'COMPLICATIONS OCCURRENCE/AGGRAVATION',
+  '手术/治疗窗口期丧失': 'LOSS OF SURGICAL/TREATMENT WINDOW',
+  '诊疗经过': 'CLINICAL COURSE',
+  '目前病情': 'CURRENT CONDITION',
+  '下一步诊疗计划': 'NEXT TREATMENT PLAN',
+  '手术方案': 'SURGICAL PLAN',
+  '术后注意事项': 'POSTOPERATIVE INSTRUCTIONS',
+  '住院天数': 'LENGTH OF STAY',
+  '风险告知': 'RISK NOTIFICATION',
+  '特殊治疗告知': 'SPECIAL TREATMENT NOTIFICATION',
+  '麻醉风险': 'ANESTHESIA RISK',
+  '三次安全核查': 'THREE SAFETY CHECKS',
+  '麻醉实施前': 'BEFORE ANESTHESIA',
+  '切皮前': 'BEFORE INCISION',
+  '离室前': 'BEFORE LEAVING ROOM',
 
   // 三级标题
   '一般情况': 'GENERAL CONDITION',
@@ -611,10 +633,10 @@ export function renderEmrSectionsHtml(text: string): string {
 // React 渲染：把纯文本转成 JSX 元素数组
 // ============================================================
 
-export function renderEmrSectionsReact(text: string): (JSX.Element | string)[] {
+export function renderEmrSectionsReact(text: string): (React.ReactElement | string)[] {
   if (!text) return [];
   const lines = text.split('\n');
-  const result: (JSX.Element | string)[] = [];
+  const result: (React.ReactElement | string)[] = [];
   let paragraphBuf: string[] = [];
   let paraKey = 0;
 
