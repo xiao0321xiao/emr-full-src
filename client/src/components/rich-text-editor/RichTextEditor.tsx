@@ -42,6 +42,8 @@ import {
   Upload,
   Link,
   Sparkles,
+  Gem,
+  Save,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -179,6 +181,14 @@ interface RichTextEditorProps {
   multiPage?: boolean;
   pageNumberEnabled?: boolean;
   onPageNumberChange?: (enabled: boolean) => void;
+  title?: string;
+  showTitleBar?: boolean;
+  showFieldPanel?: boolean;
+  fieldGroups?: Array<{ group: string; count?: number; fields: Array<{ key: string; label: string }> }>;
+  onSave?: () => void;
+  onPrint?: () => void;
+  onExportImage?: () => void;
+  onClose?: () => void;
 }
 
 /* ========= 工具函数 ========= */
@@ -413,6 +423,14 @@ export default function RichTextEditor({
   multiPage = false,
   pageNumberEnabled: pageNumberEnabledProp,
   onPageNumberChange,
+  title,
+  showTitleBar = false,
+  showFieldPanel = false,
+  fieldGroups: fieldGroupsProp,
+  onSave,
+  onPrint,
+  onExportImage,
+  onClose,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
@@ -471,6 +489,12 @@ export default function RichTextEditor({
   });
 
   const [isInTable, setIsInTable] = useState(false);
+
+  const [zoomLevel, setZoomLevel] = useState(100);
+  const [activeFieldKeys] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+    new Set([(fieldGroupsProp || FIELD_GROUPS)[0]?.group || ''])
+  );
 
   const [formatBrushActive, setFormatBrushActive] = useState(false);
   const formatBrushStyles = useRef<{
@@ -1350,7 +1374,143 @@ export default function RichTextEditor({
     },
   ];
 
+  /* ==== DCWriter 风格 10 项菜单栏（基于现有 menuItems 扩展） ==== */
+
+  const dcMenuItems = [
+    { name: '文件(F)', icon: FileText, source: menuItems[0], enabled: true },
+    { name: '编辑(E)', icon: Type, source: menuItems[1], enabled: true },
+    {
+      name: '页面设置(S)',
+      icon: Settings,
+      enabled: true,
+      items: [
+        { label: '页面设置', icon: Settings, onClick: () => setPageSetupOpen(true) },
+        { label: showRuler ? '隐藏标尺' : '显示标尺', onClick: () => setShowRuler(!showRuler) },
+        { label: showGrid ? '隐藏网格线' : '显示网格线', onClick: () => setShowGrid(!showGrid) },
+      ] as any[],
+    },
+    {
+      name: '文档状态(D)',
+      icon: Hash,
+      enabled: true,
+      items: [
+        { label: '字数统计', icon: Hash, onClick: () => toast(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
+        { label: '统计信息', onClick: () => toast(`字数：${wordCount}\n字符数：${charCount}\n页数：${totalPages}`) },
+      ] as any[],
+    },
+    {
+      name: '页眉页脚(F)',
+      icon: Rows,
+      enabled: true,
+      items: [
+        { label: (pageNumberEnabled ? '关闭' : '开启') + '页码', onClick: togglePageNumber },
+        { label: '暂无功能', onClick: () => {} },
+      ] as any[],
+    },
+    {
+      name: '表格(A)',
+      icon: Table,
+      enabled: true,
+      items: [
+        { label: '插入表格', icon: Table, onClick: () => setTableDialogOpen(true) },
+        { type: 'divider' },
+        ...(menuItems[6]?.items || []),
+      ] as any[],
+    },
+    { name: '段落(L)', icon: AlignLeft, source: menuItems[5], enabled: true },
+    { name: '工具(T)', icon: Sparkles, source: menuItems[7], enabled: true },
+    {
+      name: '元素(O)',
+      icon: Image,
+      enabled: true,
+      items: [
+        { label: '图片', icon: Image, onClick: () => setImageDialogOpen(true) },
+        { label: '分页符', icon: Minus, onClick: insertPageBreak },
+        { label: '横线', onClick: insertHorizontalRule },
+        { label: '日期和时间', icon: Calendar, onClick: insertDate },
+        { label: '字段', icon: Hash, onClick: () => setFieldPanelOpen(true) },
+      ] as any[],
+    },
+    {
+      name: '选项(R)',
+      icon: Settings,
+      enabled: true,
+      items: [
+        { label: '关于', onClick: () => toast('专业富文本编辑器\n基于 contentEditable 实现') },
+        { label: '快捷键', onClick: () => toast('Ctrl+B 加粗\nCtrl+I 斜体\nCtrl+U 下划线\nCtrl+Z 撤销\nCtrl+Y 重做\nCtrl+S 保存\nCtrl+F 查找\nCtrl+H 替换\nCtrl+A 全选') },
+      ] as any[],
+    },
+  ];
+
+  const fieldGroupsData = fieldGroupsProp || FIELD_GROUPS.map((g) => ({ ...g, count: g.fields.length }));
+
+  const ZOOM_OPTIONS = [
+    { label: '50%', value: 50 },
+    { label: '75%', value: 75 },
+    { label: '100%', value: 100 },
+    { label: '125%', value: 125 },
+    { label: '150%', value: 150 },
+    { label: '200%', value: 200 },
+    { label: '页宽', value: 75 },
+    { label: '整页', value: 50 },
+  ];
+
+  const toggleGroup = (groupName: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupName)) {
+        next.delete(groupName);
+      } else {
+        next.add(groupName);
+      }
+      return next;
+    });
+  };
+
+  const handleTitleSave = () => {
+    if (onSave) {
+      onSave();
+    } else {
+      handleInput();
+      window.dispatchEvent(new CustomEvent('editor-save'));
+    }
+  };
+
+  const handleTitlePrint = () => {
+    if (onPrint) {
+      onPrint();
+    } else {
+      handlePrint();
+    }
+  };
+
+  const handleTitleExportImage = () => {
+    if (onExportImage) {
+      onExportImage();
+    } else {
+      handleExportImage();
+    }
+  };
+
+  const handleTitleClose = () => {
+    if (onClose) {
+      onClose();
+    } else {
+      window.dispatchEvent(new CustomEvent('editor-close'));
+    }
+  };
+
   /* ==== 渲染 ==== */
+
+  const getMenuItems = (menu: typeof dcMenuItems[0]): any[] => {
+    if (menu.source) return menu.source.items;
+    return menu.items || [];
+  };
+
+  const isMenuEnabled = (menu: typeof dcMenuItems[0]): boolean => {
+    if (menu.source) return menu.source.enabled !== false;
+    return menu.enabled !== false;
+  };
 
   return (
     <div className="rich-editor-wrapper flex flex-col h-full" ref={menuBarRef}>
@@ -1377,528 +1537,684 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
       `}</style>
 
-      {/* 第一行：菜单栏 */}
+      {/* 1. 蓝色标题条 */}
+      {showTitleBar && (
+        <div
+          className="flex items-center justify-between px-4 flex-shrink-0"
+          style={{ height: '44px', backgroundColor: '#1668C1' }}
+        >
+          <div className="flex items-center gap-2 text-white">
+            <FileText size={16} />
+            <span className="text-sm font-medium">{title || '文书'} - 模板编辑器</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTitleSave}
+              className="flex items-center gap-1.5 text-white text-xs px-3 py-1.5 rounded transition-colors"
+              style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)')}
+            >
+              <Save size={14} />
+              保存
+            </button>
+            <button
+              type="button"
+              onClick={handleTitlePrint}
+              className="flex items-center gap-1.5 text-white text-xs px-3 py-1.5 rounded transition-colors"
+              style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)')}
+            >
+              <Printer size={14} />
+              打印预览
+            </button>
+            <button
+              type="button"
+              onClick={handleTitleExportImage}
+              className="flex items-center gap-1.5 text-white text-xs px-3 py-1.5 rounded transition-colors"
+              style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.25)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)')}
+            >
+              <Download size={14} />
+              导出图片
+            </button>
+            <button
+              type="button"
+              onClick={handleTitleClose}
+              aria-label="关闭"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white transition-colors"
+              style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.9)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)')}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. 菜单栏 */}
       {!readOnly && (
-        <div className="flex items-center border-b border-slate-200 bg-white px-1 text-sm text-slate-700 flex-shrink-0">
-          {menuItems.map((menu) => (
-            <div key={menu.name} className="relative">
-              <button
-                type="button"
-                className={`px-3 py-1.5 transition-colors ${
-                  openMenu === `menu-${menu.name}` ? 'bg-blue-50 text-blue-600' : 'hover:bg-slate-100'
-                } ${menu.enabled === false ? 'opacity-40 cursor-not-allowed' : ''}`}
-                onClick={() => {
-                  if (menu.enabled === false) return;
-                  setOpenMenu(openMenu === `menu-${menu.name}` ? null : `menu-${menu.name}`);
-                }}
-                disabled={menu.enabled === false}
-              >
-                {menu.name}
-              </button>
-              {openMenu === `menu-${menu.name}` && (
-                <div
-                  className="absolute z-50 bg-white border border-slate-200 rounded shadow-lg py-1 min-w-[170px]"
-                  style={{ top: '100%', left: 0, marginTop: '1px' }}
+        <div
+          className="flex items-center bg-white border-b border-slate-200 px-2 flex-shrink-0"
+          style={{ height: '34px' }}
+        >
+          {dcMenuItems.map((menu) => {
+            const MenuIcon = menu.icon;
+            const menuKey = `menu-${menu.name}`;
+            const enabled = isMenuEnabled(menu);
+            const items = getMenuItems(menu);
+            return (
+              <div key={menu.name} className="relative">
+                <button
+                  type="button"
+                  className={`flex items-center gap-1 px-3 py-1 text-sm transition-colors ${
+                    openMenu === menuKey
+                      ? 'bg-blue-100 text-blue-700'
+                      : enabled
+                      ? 'text-slate-700 hover:bg-blue-50 hover:text-blue-600'
+                      : 'text-slate-300 cursor-not-allowed'
+                  }`}
+                  onClick={() => {
+                    if (!enabled) return;
+                    setOpenMenu(openMenu === menuKey ? null : menuKey);
+                  }}
+                  disabled={!enabled}
                 >
-                  {menu.items.map((item: any, idx: number) => {
-                    if (item.type === 'divider') {
-                      return <div key={idx} className="border-t border-slate-100 my-1" />;
-                    }
-                    const IconC = item.icon;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2"
-                        onClick={() => {
-                          item.onClick();
-                          setOpenMenu(null);
-                        }}
-                      >
-                        {IconC && <IconC size={14} className="text-slate-400" />}
-                        {!IconC && <span className="w-3.5" />}
-                        <span className="flex-1">{item.label}</span>
-                        {item.shortcut && (
-                          <span className="text-xs text-slate-400">{item.shortcut}</span>
-                        )}
-                      </button>
-                    );
-                  })}
+                  {MenuIcon && <MenuIcon size={14} />}
+                  {menu.name}
+                </button>
+                {openMenu === menuKey && (
+                  <div
+                    className="absolute z-50 bg-white border border-slate-200 rounded shadow-lg py-1 min-w-[170px]"
+                    style={{ top: '100%', left: 0, marginTop: '1px' }}
+                  >
+                    {items.map((item: any, idx: number) => {
+                      if (item.type === 'divider') {
+                        return <div key={idx} className="border-t border-slate-100 my-1" />;
+                      }
+                      const IconC = item.icon;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2"
+                          onClick={() => {
+                            item.onClick?.();
+                            setOpenMenu(null);
+                          }}
+                        >
+                          {IconC && <IconC size={14} className="text-slate-400" />}
+                          {!IconC && <span className="w-3.5" />}
+                          <span className="flex-1">{item.label}</span>
+                          {item.shortcut && (
+                            <span className="text-xs text-slate-400">{item.shortcut}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="ml-auto mr-3 text-xs text-slate-400">
+            {charCount}字
+          </div>
+        </div>
+      )}
+
+      {!readOnly && (
+        <>
+          {/* 3. 工具栏第一行 */}
+          <div
+            className="flex items-center px-2 bg-white border-b border-slate-200 flex-shrink-0 overflow-x-auto gap-1"
+            style={{ height: '46px' }}
+          >
+            {/* 组 1：剪贴板 */}
+            <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Undo2 size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Redo2 size={16} />
+            </ToolbarButton>
+            <ToolbarButton
+              onClick={handleFormatBrush}
+              title="格式刷"
+              active={formatBrushActive}
+              className="border border-slate-300 rounded-sm h-8 hover:border-slate-400"
+            >
+              <Paintbrush size={16} />
+            </ToolbarButton>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 2：字体 */}
+            <div className="relative flex-shrink-0">
+              <select
+                className="h-8 text-sm px-2 pr-6 border border-slate-300 rounded-sm bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
+                onChange={(e) => handleFontName(e.target.value)}
+                value={currentFont}
+                title="字体"
+                style={{ width: '112px' }}
+              >
+                {FONT_OPTIONS.map((f) => (
+                  <option key={f.label} value={f.value}>{f.label}</option>
+                ))}
+              </select>
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+
+            <div className="relative flex-shrink-0">
+              <select
+                className="h-8 text-sm px-2 pr-6 border border-slate-300 rounded-sm bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
+                onChange={(e) => handleFontSize(e.target.value)}
+                value={currentFontSize}
+                title="字号"
+                style={{ width: '80px' }}
+              >
+                {FONT_SIZE_OPTIONS.map((f) => (
+                  <option key={f.value} value={f.value}>{f.label}</option>
+                ))}
+              </select>
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 3：字形 */}
+            <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)" active={activeStates.bold} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Bold size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)" active={activeStates.italic} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Italic size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)" active={activeStates.underline} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Underline size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleStrikethrough} title="删除线" active={activeStates.strikethrough} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Strikethrough size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleSuperscript} title="上标" active={activeStates.superscript} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Superscript size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleSubscript} title="下标" active={activeStates.subscript} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Subscript size={16} />
+            </ToolbarButton>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 4：颜色 */}
+            <div className="relative">
+              <ToolbarButton
+                onClick={() => setOpenMenu(openMenu === 'foreColor' ? null : 'foreColor')}
+                title="字体颜色"
+                className="border border-slate-300 rounded-sm h-8 hover:border-slate-400"
+              >
+                <div className="flex flex-col items-center justify-center gap-px">
+                  <Type size={16} className="text-slate-700" />
+                  <div
+                    className="w-4 h-1 rounded-sm"
+                    style={{ backgroundColor: currentForeColor }}
+                  />
                 </div>
+              </ToolbarButton>
+              {openMenu === 'foreColor' && (
+                <ColorPickerPanel
+                  onSelect={handleForeColor}
+                  onClose={() => setOpenMenu(null)}
+                  currentColor={currentForeColor}
+                />
               )}
             </div>
-          ))}
-          <div className="ml-auto mr-2 text-xs text-slate-400">
-            {charCount} 字
-          </div>
-        </div>
-      )}
 
-      {/* 第二行：格式工具栏 */}
-      {!readOnly && (
-        <div className="flex items-center gap-0.5 px-2 py-1 border-b border-slate-200 bg-white flex-shrink-0 overflow-x-auto">
-          {/* 第1组：剪贴板 */}
-          <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)">
-            <Undo2 size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)">
-            <Redo2 size={16} />
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={handleFormatBrush}
-            title="格式刷"
-            active={formatBrushActive}
-          >
-            <Paintbrush size={16} />
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第2组：字体 */}
-          <div className="relative">
-            <select
-              className="h-7 text-xs px-2 pr-6 border border-slate-300 rounded bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
-              onChange={(e) => handleFontName(e.target.value)}
-              value={currentFont}
-              title="字体"
-              style={{ minWidth: '100px' }}
-            >
-              {FONT_OPTIONS.map((f) => (
-                <option key={f.label} value={f.value}>{f.label}</option>
-              ))}
-            </select>
-            <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
-
-          <div className="relative">
-            <select
-              className="h-7 text-xs px-2 pr-6 border border-slate-300 rounded bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
-              onChange={(e) => handleFontSize(e.target.value)}
-              value={currentFontSize}
-              title="字号"
-              style={{ minWidth: '90px' }}
-            >
-              {FONT_SIZE_OPTIONS.map((f) => (
-                <option key={f.value} value={f.value}>{f.label} {f.pt}</option>
-              ))}
-            </select>
-            <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
-
-          <ToolbarButton onClick={handleFontSizeIncrease} title="字号增大">
-            <Plus size={14} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleFontSizeDecrease} title="字号减小">
-            <Minus size={14} />
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第3组：字形 */}
-          <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)" active={activeStates.bold}>
-            <Bold size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)" active={activeStates.italic}>
-            <Italic size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)" active={activeStates.underline}>
-            <Underline size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleStrikethrough} title="删除线" active={activeStates.strikethrough}>
-            <Strikethrough size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleSuperscript} title="上标" active={activeStates.superscript}>
-            <Superscript size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleSubscript} title="下标" active={activeStates.subscript}>
-            <Subscript size={16} />
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第4组：颜色 */}
-          <div className="relative">
-            <ToolbarButton
-              onClick={() => setOpenMenu(openMenu === 'foreColor' ? null : 'foreColor')}
-              title="字体颜色"
-            >
-              <div className="flex flex-col items-center justify-center gap-px">
-                <Type size={16} className="text-slate-700" />
-                <div
-                  className="w-4 h-1 rounded-sm"
-                  style={{ backgroundColor: currentForeColor }}
+            <div className="relative">
+              <ToolbarButton
+                onClick={() => setOpenMenu(openMenu === 'backColor' ? null : 'backColor')}
+                title="突出显示"
+                className="border border-slate-300 rounded-sm h-8 hover:border-slate-400"
+              >
+                <div className="flex flex-col items-center justify-center gap-px">
+                  <Highlighter size={16} className="text-slate-700" />
+                  <div
+                    className="w-4 h-1 rounded-sm"
+                    style={{ backgroundColor: currentBackColor }}
+                  />
+                </div>
+              </ToolbarButton>
+              {openMenu === 'backColor' && (
+                <ColorPickerPanel
+                  onSelect={handleBackColor}
+                  onClose={() => setOpenMenu(null)}
+                  currentColor={currentBackColor}
                 />
-              </div>
+              )}
+            </div>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 5：对齐 */}
+            <ToolbarButton onClick={handleAlignLeft} title="左对齐" active={activeStates.alignLeft} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <AlignLeft size={16} />
             </ToolbarButton>
-            {openMenu === 'foreColor' && (
-              <ColorPickerPanel
-                onSelect={handleForeColor}
-                onClose={() => setOpenMenu(null)}
-                currentColor={currentForeColor}
-              />
-            )}
-          </div>
-
-          <div className="relative">
-            <ToolbarButton
-              onClick={() => setOpenMenu(openMenu === 'backColor' ? null : 'backColor')}
-              title="突出显示"
-            >
-              <div className="flex flex-col items-center justify-center gap-px">
-                <Highlighter size={16} className="text-slate-700" />
-                <div
-                  className="w-4 h-1 rounded-sm"
-                  style={{ backgroundColor: currentBackColor }}
-                />
-              </div>
+            <ToolbarButton onClick={handleAlignCenter} title="居中" active={activeStates.alignCenter} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <AlignCenter size={16} />
             </ToolbarButton>
-            {openMenu === 'backColor' && (
-              <ColorPickerPanel
-                onSelect={handleBackColor}
-                onClose={() => setOpenMenu(null)}
-                currentColor={currentBackColor}
-              />
-            )}
-          </div>
-
-          <ToolbarDivider />
-
-          {/* 第5组：段落对齐 */}
-          <ToolbarButton onClick={handleAlignLeft} title="左对齐" active={activeStates.alignLeft}>
-            <AlignLeft size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleAlignCenter} title="居中" active={activeStates.alignCenter}>
-            <AlignCenter size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleAlignRight} title="右对齐" active={activeStates.alignRight}>
-            <AlignRight size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleAlignJustify} title="两端对齐" active={activeStates.alignJustify}>
-            <AlignJustify size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleAlignDistribute} title="分散对齐">
-            <span className="text-[10px] font-bold tracking-tighter">分散</span>
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第6组：行距缩进 */}
-          <div className="relative">
-            <ToolbarButton
-              onClick={() => setOpenMenu(openMenu === 'lineHeight' ? null : 'lineHeight')}
-              title="行距"
-            >
-              <div className="flex items-center gap-0.5 text-xs">
-                <Rows size={14} />
-                <ChevronDown size={12} />
-              </div>
+            <ToolbarButton onClick={handleAlignRight} title="右对齐" active={activeStates.alignRight} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <AlignRight size={16} />
             </ToolbarButton>
-            <DropdownPanel isOpen={openMenu === 'lineHeight'} width="120px">
-              {LINE_HEIGHT_OPTIONS.map((lh) => (
-                <button
-                  key={lh.value}
-                  type="button"
-                  className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                  onClick={() => { handleLineHeight(lh.value); setOpenMenu(null); }}
-                >
-                  {lh.label}
-                </button>
-              ))}
-            </DropdownPanel>
-          </div>
-
-          <ToolbarButton onClick={handleParagraphBefore} title="段前间距">
-            <span className="text-[10px] font-medium">段前</span>
-          </ToolbarButton>
-          <ToolbarButton onClick={handleParagraphAfter} title="段后间距">
-            <span className="text-[10px] font-medium">段后</span>
-          </ToolbarButton>
-          <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进">
-            <span className="text-[10px] font-medium">首行</span>
-          </ToolbarButton>
-          <ToolbarButton onClick={handleIndentDecrease} title="减少缩进">
-            <IndentDecrease size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleIndentIncrease} title="增加缩进">
-            <IndentIncrease size={16} />
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第7组：列表引用 */}
-          <ToolbarButton onClick={handleBulletedList} title="项目符号" active={activeStates.ul}>
-            <List size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleNumberedList} title="编号列表" active={activeStates.ol}>
-            <ListOrdered size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleBlockquote} title="引用块">
-            <Quote size={16} />
-          </ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 第8组：插入 */}
-          <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格">
-            <Table size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={() => setImageDialogOpen(true)} title="插入图片">
-            <Image size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={insertPageBreak} title="插入分页符">
-            <Minus size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={insertHorizontalRule} title="插入横线">
-            <span className="text-xs font-bold">—</span>
-          </ToolbarButton>
-          <ToolbarButton onClick={() => setFieldPanelOpen(true)} title="插入字段">
-            <FileText size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={insertDate} title="插入日期">
-            <Calendar size={16} />
-          </ToolbarButton>
-          <div className="relative">
-            <ToolbarButton
-              onClick={() => setOpenMenu(openMenu === 'symbol' ? null : 'symbol')}
-              title="特殊符号"
-            >
-              <span className="text-sm">§</span>
+            <ToolbarButton onClick={handleAlignJustify} title="两端对齐" active={activeStates.alignJustify} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <AlignJustify size={16} />
             </ToolbarButton>
-            <DropdownPanel isOpen={openMenu === 'symbol'} width="180px">
-              <div className="grid grid-cols-9 gap-0.5 p-1">
-                {SPECIAL_SYMBOLS.map((sym) => (
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 6：行距段距 */}
+            <div className="relative flex-shrink-0">
+              <ToolbarButton
+                onClick={() => setOpenMenu(openMenu === 'lineHeight' ? null : 'lineHeight')}
+                title="行距"
+                className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto"
+              >
+                <div className="flex items-center gap-1 text-xs">
+                  <span className="text-slate-700">行距</span>
+                  <ChevronDown size={12} className="text-slate-500" />
+                </div>
+              </ToolbarButton>
+              <DropdownPanel isOpen={openMenu === 'lineHeight'} width="120px">
+                {LINE_HEIGHT_OPTIONS.map((lh) => (
                   <button
-                    key={sym}
+                    key={lh.value}
                     type="button"
-                    className="h-6 w-6 flex items-center justify-center text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 rounded"
-                    onClick={() => insertSymbol(sym)}
+                    className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                    onClick={() => { handleLineHeight(lh.value); setOpenMenu(null); }}
                   >
-                    {sym}
+                    {lh.label}
                   </button>
                 ))}
-              </div>
-            </DropdownPanel>
+              </DropdownPanel>
+            </div>
+
+            <ToolbarButton onClick={handleParagraphBefore} title="段前间距" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto">
+              <span className="text-xs font-medium text-slate-700">段前</span>
+            </ToolbarButton>
+            <ToolbarButton onClick={handleParagraphAfter} title="段后间距" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto">
+              <span className="text-xs font-medium text-slate-700">段后</span>
+            </ToolbarButton>
+            <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto">
+              <span className="text-xs font-medium text-slate-700">首行</span>
+            </ToolbarButton>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 7：列表 */}
+            <ToolbarButton onClick={handleBulletedList} title="项目符号" active={activeStates.ul} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <List size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleNumberedList} title="编号列表" active={activeStates.ol} className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <ListOrdered size={16} />
+            </ToolbarButton>
+            <ToolbarButton onClick={handleBlockquote} title="引用块" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <Quote size={16} />
+            </ToolbarButton>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            {/* 组 8：清除格式 */}
+            <ToolbarButton onClick={handleRemoveFormat} title="清除格式" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400">
+              <RemoveFormatting size={16} />
+            </ToolbarButton>
           </div>
 
-          <ToolbarDivider />
+          {/* 4. 工具栏第二行 */}
+          <div
+            className="flex items-center px-2 bg-white border-b border-slate-200 flex-shrink-0 overflow-x-auto gap-1"
+            style={{ height: '40px' }}
+          >
+            <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto">
+              <Table size={14} />
+            </ToolbarButton>
+            <ToolbarButton onClick={() => setImageDialogOpen(true)} title="插入图片" className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto">
+              <Image size={14} />
+            </ToolbarButton>
+            <ToolbarButton
+              onClick={() => setFieldPanelOpen(!fieldPanelOpen)}
+              title="插入字段"
+              className="border border-slate-300 rounded-sm h-8 hover:border-slate-400 px-2 w-auto"
+            >
+              <div className="flex items-center gap-1 text-xs text-slate-700">
+                <span>插入字段</span>
+                <ChevronDown size={12} className="text-slate-500" />
+              </div>
+            </ToolbarButton>
 
-          {/* 第9组：工具 */}
-          <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找替换">
-            <Search size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleRemoveFormat} title="清除格式">
-            <RemoveFormatting size={16} />
-          </ToolbarButton>
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
 
-          <ToolbarDivider />
+            <div className="relative flex-shrink-0">
+              <select
+                className="h-8 text-sm px-2 pr-6 border border-slate-300 rounded-sm bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none"
+                defaultValue="normal"
+                title="样式"
+                style={{ width: '80px' }}
+              >
+                <option value="normal">普通</option>
+                <option value="heading1">标题 1</option>
+                <option value="heading2">标题 2</option>
+                <option value="heading3">标题 3</option>
+              </select>
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
 
-          {/* 第10组：输出 */}
-          <ToolbarButton onClick={handlePrintPreview} title="打印预览">
-            <FileText size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handlePrint} title="打印">
-            <Printer size={16} />
-          </ToolbarButton>
-          <ToolbarButton onClick={handleExportImage} title="导出图片">
-            <Download size={16} />
-          </ToolbarButton>
-        </div>
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            <div className="relative flex-shrink-0">
+              <select
+                className="h-8 text-sm px-2 pr-6 border border-slate-300 rounded-sm bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none"
+                value={zoomLevel}
+                onChange={(e) => setZoomLevel(Number(e.target.value))}
+                title="缩放"
+                style={{ width: '80px' }}
+              >
+                {ZOOM_OPTIONS.map((opt) => (
+                  <option key={opt.label} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+
+            <div className="w-px h-6 bg-slate-200 mx-1 flex-shrink-0" />
+
+            <div className="relative flex-shrink-0">
+              <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="查找"
+                className="h-8 pl-7 pr-3 border border-slate-300 rounded-sm bg-white text-sm hover:border-slate-400 focus:outline-none focus:border-blue-400"
+                style={{ width: '140px' }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setFindDialogOpen(true);
+                  }
+                }}
+                onClick={() => setFindDialogOpen(true)}
+              />
+            </div>
+          </div>
+
+          {/* 表格工具栏 */}
+          {isInTable && (
+            <div className="flex items-center gap-1 px-2 py-1 border-b border-slate-200 bg-blue-50/60 flex-shrink-0 text-xs">
+              <span className="text-slate-500 mr-1 font-medium">表格工具</span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={() => insertRow('above')}
+              >
+                <Plus size={12} className="mr-1" />上插行
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={() => insertRow('below')}
+              >
+                <Plus size={12} className="mr-1" />下插行
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={() => insertColumn('left')}
+              >
+                <Plus size={12} className="mr-1" />左插列
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={() => insertColumn('right')}
+              >
+                <Plus size={12} className="mr-1" />右插列
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-red-50"
+                onClick={deleteRow}
+              >
+                <Trash2 size={12} className="mr-1" />删除行
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-red-50"
+                onClick={deleteColumn}
+              >
+                <Trash2 size={12} className="mr-1" />删除列
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={mergeCells}
+              >
+                <Merge size={12} className="mr-1" />合并
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+                onClick={splitCell}
+              >
+                <SplitSquareHorizontal size={12} className="mr-1" />拆分
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 text-xs px-2 bg-white hover:bg-red-50 text-red-500"
+                onClick={deleteTable}
+              >
+                <Trash2 size={12} className="mr-1" />删除表格
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
-      {/* 表格工具栏 */}
-      {!readOnly && isInTable && (
-        <div className="flex items-center gap-1 px-2 py-1 border-b border-slate-200 bg-blue-50/60 flex-shrink-0 text-xs">
-          <span className="text-slate-500 mr-1 font-medium">表格工具</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={() => insertRow('above')}
-          >
-            <Plus size={12} className="mr-1" />上插行
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={() => insertRow('below')}
-          >
-            <Plus size={12} className="mr-1" />下插行
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={() => insertColumn('left')}
-          >
-            <Plus size={12} className="mr-1" />左插列
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={() => insertColumn('right')}
-          >
-            <Plus size={12} className="mr-1" />右插列
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-red-50"
-            onClick={deleteRow}
-          >
-            <Trash2 size={12} className="mr-1" />删除行
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-red-50"
-            onClick={deleteColumn}
-          >
-            <Trash2 size={12} className="mr-1" />删除列
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={mergeCells}
-          >
-            <Merge size={12} className="mr-1" />合并
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
-            onClick={splitCell}
-          >
-            <SplitSquareHorizontal size={12} className="mr-1" />拆分
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 text-xs px-2 bg-white hover:bg-red-50 text-red-500"
-            onClick={deleteTable}
-          >
-            <Trash2 size={12} className="mr-1" />删除表格
-          </Button>
-        </div>
-      )}
+      {/* 5. 工具栏分隔线 */}
+      <div className="h-px bg-slate-200 flex-shrink-0" />
 
-      {/* 标尺 */}
+      {/* 6. 标尺 */}
       {showRuler && (
         <div
-          className="bg-slate-50 border-b border-slate-200 flex-shrink-0 flex items-end"
+          className="flex-shrink-0 flex items-end"
           style={{
-            height: '20px',
-            width: `${paperWidth}mm`,
-            margin: '0 auto',
-            paddingLeft: pageMargin.left,
-            paddingRight: pageMargin.right,
-            boxSizing: 'border-box',
-            position: 'relative',
+            height: '22px',
+            backgroundColor: '#f8fafc',
+            borderBottom: '1px solid #e2e8f0',
           }}
         >
           <div
-            className="relative w-full h-full"
+            className="h-full mx-auto"
             style={{
-              backgroundImage: `repeating-linear-gradient(to right, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent 5mm),
-                repeating-linear-gradient(to right, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent 10mm)`,
-              backgroundSize: '5mm 8px, 10mm 12px',
-              backgroundRepeat: 'repeat-x',
-              backgroundPosition: 'bottom',
+              width: `${paperWidth}mm`,
+              paddingLeft: pageMargin.left,
+              paddingRight: pageMargin.right,
+              boxSizing: 'border-box',
+              position: 'relative',
             }}
-          />
+          >
+            <div
+              className="relative w-full h-full"
+              style={{
+                backgroundImage: `repeating-linear-gradient(to right, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent 5mm),
+                  repeating-linear-gradient(to right, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent 10mm)`,
+                backgroundSize: '5mm 8px, 10mm 12px',
+                backgroundRepeat: 'repeat-x',
+                backgroundPosition: 'bottom',
+              }}
+            />
+          </div>
         </div>
       )}
 
-      {/* 工具栏与纸张区分隔线 */}
-      <div className="h-px bg-slate-200 flex-shrink-0" />
-
-      {/* 编辑区（A4 纸张容器） */}
-      <div
-        className={`flex-1 overflow-x-hidden overflow-y-auto ${
-          showGrid ? 'bg-slate-100' : 'bg-[#ededed]'
-        }`}
-        style={{
-          minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
-          backgroundImage: showGrid
-            ? 'linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px)'
-            : 'none',
-          backgroundSize: showGrid ? '20px 20px' : 'auto',
-        }}
-      >
-        {readOnly && multiPage && pages ? (
-          <div className="flex flex-col items-center mx-auto py-4" style={{ gap: '20px' }}>
-            {pages.map((pageHtml, idx) => (
+      {/* 7. 主内容区 */}
+      <div className="flex flex-row flex-1 overflow-hidden">
+        {/* 左侧编辑区 */}
+        <div
+          className={`flex-1 overflow-auto ${
+            showGrid ? 'bg-slate-100' : 'bg-[#ededed]'
+          }`}
+          style={{
+            minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
+            backgroundImage: showGrid
+              ? 'linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px)'
+              : 'none',
+            backgroundSize: showGrid ? '20px 20px' : 'auto',
+          }}
+        >
+          <div
+            className="mx-auto"
+            style={{
+              width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
+              padding: '24px 40px',
+              boxSizing: 'border-box',
+            }}
+          >
+            {readOnly && multiPage && pages ? (
               <div
-                key={idx}
-                className="bg-white relative"
-                style={{
-                  width: `${paperWidth}mm`,
-                  minHeight: `${paperHeight}mm`,
-                  padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
-                  fontSize: '14px',
-                  lineHeight: '1.8',
-                  fontFamily: '"SimSun", "宋体", serif',
-                  color: '#000',
-                  boxSizing: 'border-box',
-                  flexShrink: 0,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                }}
-                dangerouslySetInnerHTML={{ __html: pageHtml }}
-              />
-            ))}
+                className="flex flex-col items-center"
+                style={{ gap: `${24 * (zoomLevel / 100)}px`, transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})` }}
+              >
+                {pages.map((pageHtml, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white relative flex-shrink-0"
+                    style={{
+                      width: `${paperWidth}mm`,
+                      minHeight: `${paperHeight}mm`,
+                      padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                      fontSize: '14px',
+                      lineHeight: '1.8',
+                      fontFamily: '"SimSun", "宋体", serif',
+                      color: '#000',
+                      boxSizing: 'border-box',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                    }}
+                    dangerouslySetInnerHTML={{ __html: pageHtml }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div
+                className="flex justify-center"
+                ref={paperRef}
+                style={{ transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})` }}
+              >
+                <div
+                  ref={editorRef}
+                  contentEditable={!readOnly}
+                  suppressContentEditableWarning
+                  onInput={handleInput}
+                  onBlur={handleInput}
+                  data-placeholder={placeholder}
+                  className="bg-white outline-none"
+                  style={{
+                    width: `${paperWidth}mm`,
+                    minHeight: `${paperHeight}mm`,
+                    padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                    fontSize: '14px',
+                    lineHeight: '1.8',
+                    fontFamily: '"SimSun", "宋体", serif',
+                    color: '#000',
+                    boxSizing: 'border-box',
+                    caretColor: '#000',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                  }}
+                />
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="py-4 flex justify-center" ref={paperRef}>
-            <div
-              ref={editorRef}
-              contentEditable={!readOnly}
-              suppressContentEditableWarning
-              onInput={handleInput}
-              onBlur={handleInput}
-              data-placeholder={placeholder}
-              className="bg-white outline-none"
-              style={{
-                width: `${paperWidth}mm`,
-                minHeight: `${paperHeight}mm`,
-                padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
-                fontSize: '14px',
-                lineHeight: '1.8',
-                fontFamily: '"SimSun", "宋体", serif',
-                color: '#000',
-                boxSizing: 'border-box',
-                caretColor: '#000',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-              }}
-            />
+        </div>
+
+        {/* 右侧字段库面板 */}
+        {showFieldPanel && (
+          <div className="w-80 bg-white border-l border-slate-200 flex flex-col flex-shrink-0">
+            <div className="h-10 flex items-center gap-2 px-3 border-b border-slate-200 flex-shrink-0">
+              <Gem size={16} className="text-blue-500" />
+              <span className="font-medium text-slate-800 text-sm">字段库</span>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {fieldGroupsData.map((group) => {
+                const isExpanded = expandedGroups.has(group.group);
+                const count = group.count ?? group.fields.length;
+                return (
+                  <div key={group.group}>
+                    <div
+                      className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-100 text-xs font-medium text-slate-600 cursor-pointer hover:bg-slate-100"
+                      onClick={() => toggleGroup(group.group)}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span className="text-slate-400">{isExpanded ? '▾' : '▸'}</span>
+                        <span>{group.group}</span>
+                      </div>
+                      <span className="text-slate-400">{count}</span>
+                    </div>
+                    {isExpanded && (
+                      <div className="p-2 flex flex-wrap gap-1.5">
+                        {group.fields.map((field) => {
+                          const isActive = activeFieldKeys.has(field.key);
+                          return (
+                            <button
+                              key={field.key}
+                              type="button"
+                              className={`px-2.5 py-1 text-xs rounded-md cursor-pointer transition-colors ${
+                                isActive
+                                  ? 'border-blue-400 bg-blue-50 text-blue-700 border'
+                                  : 'border border-[#E8C85A] text-slate-700 hover:bg-[#FFE58A]'
+                              }`}
+                              style={!isActive ? { backgroundColor: '#FFF4C2' } : undefined}
+                              onClick={() => insertField(field.key, field.label)}
+                            >
+                              {field.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
 
-      {/* 底部状态栏 */}
-      <div className="flex items-center justify-between px-4 py-1 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex-shrink-0">
+      {/* 8. 底部状态栏 */}
+      <div
+        className="flex items-center justify-between px-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex-shrink-0"
+        style={{ height: '24px' }}
+      >
         <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
-        <span>字数：{wordCount}  字符数：{charCount}</span>
-        <div className="flex items-center gap-2">
-          <span>{paperSize}</span>
-          <button
-            type="button"
-            onClick={togglePageNumber}
-            className={`px-2 py-0.5 rounded text-xs transition-colors ${
-              pageNumberEnabled
-                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100'
-                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
-            }`}
-            title={pageNumberEnabled ? '点击关闭页码' : '点击开启页码'}
-          >
-            页码{pageNumberEnabled ? '开' : '关'}
-          </button>
-        </div>
+        <span>单位：mm</span>
+        <button
+          type="button"
+          className="hover:text-slate-700 transition-colors"
+          onClick={() => setZoomLevel(zoomLevel >= 200 ? 50 : Math.min(200, zoomLevel + 25))}
+          title="点击切换缩放"
+        >
+          {zoomLevel}%
+        </button>
+        <span>字数：{charCount}</span>
+        <span>已保存</span>
       </div>
 
-      {/* 字段侧边面板 */}
-      {fieldPanelOpen && (
+      {/* 字段侧边浮动面板（保留原逻辑） */}
+      {fieldPanelOpen && !showFieldPanel && (
         <div
           className="fixed right-0 top-1/2 -translate-y-1/2 w-72 bg-white border border-slate-200 rounded-l-lg shadow-xl z-40"
           style={{ maxHeight: '70vh', overflow: 'hidden' }}

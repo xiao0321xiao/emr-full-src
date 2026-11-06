@@ -831,6 +831,23 @@ export default function DocFormPage() {
     return () => { cancelled = true; };
   }, [template, recordId]);
 
+  // 富文本编辑器字段分组（按 section 分组，供字段面板使用）
+  const fieldGroupsForEditor = useMemo<Array<{ group: string; fields: Array<{ key: string; label: string }> }>>(() => {
+    if (!template) return [];
+    const groups: Array<{ group: string; fields: Array<{ key: string; label: string }> }> = [];
+    const groupMap = new Map<string, Array<{ key: string; label: string }>>();
+    for (const f of template.fields) {
+      const g = f.section || '其他';
+      if (!groupMap.has(g)) {
+        const arr: Array<{ key: string; label: string }> = [];
+        groupMap.set(g, arr);
+        groups.push({ group: g, fields: arr });
+      }
+      groupMap.get(g)!.push({ key: f.key, label: f.label });
+    }
+    return groups;
+  }, [template]);
+
   useEffect(() => {
     if (!record || !template) return;
     const tpl = resolveRichTemplate(template.id);
@@ -1661,6 +1678,10 @@ export default function DocFormPage() {
               minHeight="100%"
               pageNumberEnabled={pageNumberEnabled}
               onPageNumberChange={setPageNumberEnabled}
+              title={template.name + ' - 模板编辑器'}
+              showTitleBar={true}
+              showFieldPanel={true}
+              fieldGroups={fieldGroupsForEditor}
             />
           </div>
         ) : (

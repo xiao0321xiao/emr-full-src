@@ -2940,6 +2940,99 @@ ${contentParagraph(field('treatmentPlan', '治疗方案：药物/手术/激光�
     ]);
     return header + infoBar + body + signature;
   })(),
+
+  // 261. 突发公共卫生事件报告表
+  '261': (() => {
+    const header = buildHeader('突发公共卫生事件报告表', '#b91c1c');
+    const infoBar = buildPatientInfoBar([
+      ['填报日期', 'reportDate', '8em'],
+      ['报告编号', 'reportNo', '7em'],
+      ['事件类别', 'eventType', '10em'],
+      ['事件分级', 'eventLevel', '8em'],
+      ['事件名称', 'eventName', '14em'],
+      ['报告类型', 'reportType', '7em'],
+      ['第几次报告', 'reportCount', '6em'],
+    ]);
+    const body = `
+${sectionTitle('事件信息')}
+${buildPatientInfoBar([
+  ['事件发现时间', 'discoverTime', '8em'],
+  ['发现人', 'discoverer', '6em'],
+  ['事件发生地点', 'discoverLocation', '14em'],
+  ['事件起始时间', 'eventStartTime', '8em'],
+  ['事件终止时间', 'eventEndTime', '8em'],
+  ['涉及范围/区域', 'affectedArea', '14em'],
+])}
+${sectionTitle('人群影响')}
+${buildPatientInfoBar([
+  ['发病/受害人数', 'totalCases', '7em'],
+  ['其中:重症人数', 'criticalCases', '7em'],
+  ['死亡人数', 'deathCount', '6em'],
+  ['治愈/出院人数', 'curedCount', '7em'],
+  ['密切接触者人数', 'closeContacts', '7em'],
+  ['疑似病例数', 'suspectedCases', '7em'],
+  ['年龄分布', 'ageDistribution', '12em'],
+  ['涉及人群类型', 'populationType', '12em'],
+])}
+${sectionTitle('临床特征')}
+${contentParagraph(field('mainSymptoms', '主要症状/表现'))}
+${sectionTitle('原因分析')}
+${buildPatientInfoBar([
+  ['初步判断原因', 'suspectedCause', '10em'],
+])}
+${contentParagraph(field('causeAnalysis', '原因分析'))}
+${sectionTitle('调查情况')}
+${contentParagraph(field('labResults', '实验室检测结果'))}
+${contentParagraph(field('epidemiologyFindings', '流行病学调查结果'))}
+${buildPatientInfoBar([
+  ['临床诊断', 'clinicalDiagnosis', '14em'],
+  ['病原体/毒物鉴定', 'pathogen', '14em'],
+])}
+${sectionTitle('应急处置')}
+${buildPatientInfoBar([
+  ['应急响应级别', 'responseLevel', '7em'],
+  ['响应启动时间', 'startTime', '8em'],
+  ['成立指挥机构', 'commandGroup', '7em'],
+  ['总指挥', 'commandGroupLeader', '7em'],
+])}
+${contentParagraph(field('takenMeasures', '已采取的措施'))}
+${contentParagraph(field('isolationMeasures', '隔离/控制措施'))}
+${contentParagraph(field('treatmentMeasures', '医疗救治措施'))}
+${contentParagraph(field('supportAssurance', '物资与后勤保障'))}
+${contentParagraph(field('publicityEducation', '健康教育与宣传'))}
+${sectionTitle('报告信息')}
+${buildPatientInfoBar([
+  ['报告单位', 'reportingUnit', '10em'],
+  ['报告人', 'reporter', '6em'],
+  ['职务/职称', 'reporterTitle', '7em'],
+  ['联系电话', 'contactPhone', '8em'],
+  ['上报至', 'reportTo', '14em'],
+  ['上报时间', 'reportTime', '8em'],
+])}
+${sectionTitle('签发')}
+${buildPatientInfoBar([
+  ['单位负责人签字', 'leaderSign', '8em'],
+  ['单位公章', 'unitSeal', '8em'],
+  ['签发日期', 'signDate', '8em'],
+])}
+${sectionTitle('结案信息')}
+${buildPatientInfoBar([
+  ['事件结局', 'eventOutcome', '18em'],
+])}
+${contentParagraph(field('lessonsLearned', '经验教训'))}
+${contentParagraph(field('suggestions', '改进建议'))}
+${sectionTitle('备注')}
+${contentParagraph(field('remarks', '备注'))}
+`;
+    const signature = signatureBlock(
+      [
+        ['报告人', 'reporter'],
+        ['审核人', 'leaderSign'],
+      ],
+      'reportDate'
+    );
+    return header + infoBar + body + signature;
+  })(),
 };
 
 const TEMPLATE_ID_MAP: Record<string, string> = {
