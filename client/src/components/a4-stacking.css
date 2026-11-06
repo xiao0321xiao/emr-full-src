@@ -1,0 +1,116 @@
+/*
+ * A4 纸张堆叠统一样式
+ * 适用场景：所有文书编辑/预览页面的 A4 纸张展示
+ * 纸张尺寸：794px × 1123px（≈ 210mm × 297mm @ 96dpi）
+ * 页间距：24px
+ * 四边留白：约 40px
+ */
+
+/* ===== 画布容器（灰底 + 可滚动） ===== */
+.a4-canvas {
+  background-color: #e2e8f0; /* slate-200 灰底 */
+  padding: 24px 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  scrollbar-width: thin;
+}
+
+.a4-canvas::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.a4-canvas::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.a4-canvas::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ===== 单页 A4 纸 ===== */
+.a4-paper {
+  width: 794px;
+  min-height: 1123px;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1), 0 4px 24px rgba(0, 0, 0, 0.06);
+  padding: 40px; /* 四边留白约 40px */
+  box-sizing: border-box;
+  position: relative;
+  flex-shrink: 0;
+  font-family: 'SimSun', '宋体', serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #000;
+}
+
+/* 打印时去掉阴影和背景 */
+@media print {
+  .a4-canvas {
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .a4-paper {
+    box-shadow: none !important;
+    margin: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-paper:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+/* ===== 多页堆叠间距 ===== */
+.a4-canvas > .a4-paper + .a4-paper {
+  margin-top: 24px; /* 页间距 24px */
+}
+
+/* ===== 段落/表格内部分页保护 ===== */
+.a4-paper .a4-keep-together,
+.a4-paper section,
+.a4-paper table,
+.a4-paper .form-section,
+.a4-paper .section-block {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* 标题避免出现在页尾 */
+.a4-paper h1,
+.a4-paper h2,
+.a4-paper h3,
+.a4-paper .section-title {
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+/* ===== 画布底部状态栏（在灰底上，不在纸上） ===== */
+.a4-statusbar {
+  padding: 8px 24px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  background: #e2e8f0;
+  border-top: 1px solid #cbd5e1;
+}
+
+/* ===== 编辑模式下的 A4 容器高度 ===== */
+.a4-editor-dialog {
+  max-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.a4-editor-dialog .a4-canvas {
+  flex: 1;
+  min-height: 0;
+}

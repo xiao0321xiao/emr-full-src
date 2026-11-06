@@ -1175,6 +1175,7 @@ export interface ClinicRecord {
   visitDate: string;
   department: string;
   departments: string[];
+  patientId?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -1847,6 +1848,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     visitDate,
     department: primaryDept,
     departments: deptKeys,
+    patientId: '',
     patientName: form.patientName,
     gender: form.gender,
     age: form.age,
@@ -2010,6 +2012,7 @@ export function saveEmrAsClinicRecord(params: {
     department,
     departments: [department],
     patientName: patientInfo.name,
+    patientId: patientInfo.id,
     gender: patientInfo.gender,
     age: String(patientInfo.age),
     phone: patientInfo.phone || '',
@@ -2258,6 +2261,7 @@ export function saveHisOutpatientAsClinicRecord(
     visitDate,
     department: hisRecord.department,
     departments: [hisRecord.department],
+    patientId: existing?.patientId || hisRecord.patientId || '',
     patientName: hisRecord.patientName,
     gender: hisRecord.gender || '',
     age: String(hisRecord.age),

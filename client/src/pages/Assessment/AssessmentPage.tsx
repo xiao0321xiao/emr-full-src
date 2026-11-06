@@ -27,6 +27,16 @@ export const AssessmentPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
+  const source = searchParams.get('source');
+  const returnDocTemplateId = searchParams.get('returnDocTemplateId');
+  const urlPatientName = searchParams.get('patientName');
+  const urlGender = searchParams.get('gender');
+  const urlAge = searchParams.get('age');
+  const urlPatientId = searchParams.get('patientId');
+  const urlDept = searchParams.get('dept');
+
+  // 是否为 EMR 来源的量表测评（带患者上下文和回填目标）
+  const isFromEmr = source === 'emr' && !!returnDocTemplateId;
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -79,6 +89,22 @@ export const AssessmentPage: React.FC = () => {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
+  // 当 URL 带患者信息时（EMR 来源），优先用 URL 信息填充并设为只读
+  useEffect(() => {
+    if (!isFromEmr) return;
+    if (!urlPatientName && !urlGender && !urlAge) return;
+    setUserInfo((prev) => ({
+      ...prev,
+      userName: urlPatientName || prev.userName,
+      gender: urlGender || prev.gender,
+      age: urlAge || prev.age,
+      department: urlDept || prev.department,
+      isAnonymous: false,
+    }));
+    setInfoReadOnly(true);
+    setProfileLoaded(true);
+    setClinicRecordLoaded(true);
+  }, [isFromEmr, urlPatientName, urlGender, urlAge, urlDept]);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
@@ -87,6 +113,11 @@ export const AssessmentPage: React.FC = () => {
   // 加载病历信息（扫码进入，优先级最高，填充后锁定只读）
   useEffect(() => {
     if (!clinicRecordId) {
+      setClinicRecordLoaded(true);
+      return;
+    }
+    // EMR 来源已通过 URL 填充，不再请求病历
+    if (isFromEmr) {
       setClinicRecordLoaded(true);
       return;
     }
@@ -119,7 +150,7 @@ export const AssessmentPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clinicRecordId]);
+  }, [clinicRecordId, isFromEmr]);
 
   // 加载用户资料（登录用户自动填充）— 病历信息已填充时跳过姓名性别年龄
   useEffect(() => {
@@ -255,17 +286,27 @@ export const AssessmentPage: React.FC = () => {
             resultLevel: scoringResult.resultLevel,
             resultDiagnosis: scoringResult.resultDiagnosis,
             resultSuggestion: scoringResult.resultSuggestion,
-             symptomDescription: scoringResult.symptomDescription,
-             reliability,
-             durationMs,
-             ...(clinicRecordId ? { clinicRecordId } : {}),
+            symptomDescription: scoringResult.symptomDescription,
+            reliability,
+            durationMs,
+            ...(clinicRecordId ? { clinicRecordId } : {}),
            },
-           userToken ?? undefined,
-         );
+          userToken ?? undefined,
+        );
 
-        // 跳转到报告页
-        const reportUrl = clinicRecordId
-          ? `/report/${response.id}?clinicRecordId=${encodeURIComponent(clinicRecordId)}`
+        // 跳转到报告页，保留回填参数
+        const reportParams = new URLSearchParams();
+        if (clinicRecordId) reportParams.set('clinicRecordId', clinicRecordId);
+        if (isFromEmr) {
+          reportParams.set('source', 'emr');
+          reportParams.set('returnDocTemplateId', returnDocTemplateId || '');
+          if (urlPatientId) reportParams.set('patientId', urlPatientId);
+          if (urlPatientName) reportParams.set('patientName', urlPatientName);
+          if (urlGender) reportParams.set('gender', urlGender);
+          if (urlAge) reportParams.set('age', urlAge);
+        }
+        const reportUrl = reportParams.toString()
+          ? `/report/${response.id}?${reportParams.toString()}`
           : `/report/${response.id}`;
         navigate(reportUrl);
       } catch (error) {
@@ -274,7 +315,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId],
+    [scale, navigate, clinicRecordId, isFromEmr, returnDocTemplateId, urlPatientId, urlPatientName, urlGender, urlAge],
   );
 
   const handleBackHome = useCallback(() => {
@@ -328,6 +369,16 @@ export const AssessmentPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:py-8">
+      {/* EMR 来源：顶部患者信息条 */}
+      {isFromEmr && urlPatientName && (
+        <div className="mb-4 rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center gap-4 text-sm text-slate-500">
+          <span className="font-medium text-slate-700">{urlPatientName}</span>
+          {urlGender && <span>{urlGender}</span>}
+          {urlAge && <span>{urlAge}岁</span>}
+          {urlDept && <span className="ml-auto text-xs text-slate-400">{urlDept}</span>}
+        </div>
+      )}
+
       {phase === 'info' && (
         <InfoForm
           scale={scale}

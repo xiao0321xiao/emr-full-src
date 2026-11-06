@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { printConsent } from '@client/src/utils/consent-print';
 import {
   FileCheck,
   Save,
@@ -737,33 +738,8 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    // 给 body 加打印模式 class，用于隐藏外层 Layout 的侧边栏/顶部栏
-    document.body.classList.add('consent-print-mode');
-    const cleanup = (): void => {
-      document.body.classList.remove('consent-print-mode');
-    };
-    // 等待字体加载后打印
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    fontReady
-      .catch(() => undefined)
-      .finally(() => {
-        requestAnimationFrame(() => {
-          try {
-            window.print();
-          } catch (err: unknown) {
-            logger.error('知情同意书打印失败', err);
-          }
-          const handleAfterPrint = (): void => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          };
-          window.addEventListener('afterprint', handleAfterPrint);
-          setTimeout(() => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          }, 1500);
-        });
-      });
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {

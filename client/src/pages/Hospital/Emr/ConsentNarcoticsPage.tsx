@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { Pill, Save, Printer, Send, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
@@ -15,6 +15,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
 import { BilingualTitle } from './utils/section-titles';
 
 const STORAGE_KEY = 'consent_narcotics_data';
@@ -62,6 +63,7 @@ const CLAUSES = [
 
 export default function ConsentNarcoticsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: NarcoticsData = {
     selectedPatientId: '',
@@ -144,31 +146,8 @@ export default function ConsentNarcoticsPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-    };
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    fontReady
-      .catch(() => undefined)
-      .finally(() => {
-        requestAnimationFrame(() => {
-          try {
-            window.print();
-          } catch {
-            // ignore
-          }
-          const handleAfterPrint = () => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          };
-          window.addEventListener('afterprint', handleAfterPrint);
-          setTimeout(() => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          }, 1500);
-        });
-      });
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleExportImage = () => {
@@ -275,6 +254,7 @@ export default function ConsentNarcoticsPage() {
 
       {/* A4 纸张：页内直接渲染 */}
       <div
+        ref={printContentRef}
         className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
         data-print-content
         style={{

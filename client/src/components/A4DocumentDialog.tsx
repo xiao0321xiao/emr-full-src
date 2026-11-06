@@ -17,6 +17,7 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import './a4-stacking.css';
 import {
   X,
   Printer,
@@ -261,13 +262,13 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="p-0 overflow-hidden flex flex-col"
+          className="p-0 overflow-hidden flex flex-col a4-editor-dialog"
           id={contentId}
           style={{
             width: '1100px',
             maxWidth: '95vw',
-            height: '92vh',
-            maxHeight: '92vh',
+            maxHeight: 'calc(100vh - 140px)',
+            height: 'auto',
             borderRadius: '8px',
           }}
         >
@@ -335,10 +336,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           {/* ===== 中部主体 ===== */}
           <div className="flex-1 min-h-0 flex overflow-hidden">
             {/* —— 左侧 A4 纸张画布 —— */}
-            <div
-              className="overflow-y-auto overflow-x-hidden flex-1 min-h-0"
-              style={{ backgroundColor: '#e2e8f0' }}
-            >
+            <div className="a4-canvas flex-1 min-h-0">
               <A4SinglePaper
                 paperPadding={paperPadding}
                 showPageNumber={showPageNumber}
@@ -573,33 +571,18 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
     return (
       <div
         ref={containerRef}
-        style={{
-          padding: '24px 0',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '20px',
-          minHeight: '100%',
-          width: '100%',
-          boxSizing: 'border-box',
-        }}
+        className="a4-canvas"
       >
         <div
           ref={ref}
+          className="a4-paper"
           style={{
             width: `${paperWidthMm}mm`,
             minHeight: `${paperHeightMm}mm`,
             padding: paperPadding,
             paddingBottom: '16mm', // 底部留出页码空间
-            margin: 0,
-            background: '#fff',
-            border: '1px solid #cbd5e1',
-            boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-            boxSizing: 'border-box',
-            position: 'relative',
             transform: `scale(${scale})`,
             transformOrigin: 'top center',
-            flexShrink: 0,
           }}
         >
           <div style={{ width: '100%', position: 'relative' }}>

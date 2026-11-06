@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -17,17 +17,21 @@ import {
   type DocTemplate,
 } from '@client/src/data/doc-templates';
 import { getDocHistory } from '@client/src/utils/doc-storage';
+import { usePatientStore } from '@client/src/store/patientStore';
+import { toast } from 'sonner';
 import type { DocRecord } from '@shared/api.interface';
+import { useDocTabsSafe } from '@client/src/pages/Hospital/Emr/DocTabsContext';
 
 // 精神专科量表 → 心理测评助手 scaleKey 映射
-// 找不到对应量表时返回 null，保持原有行为（跳空白文书）
+// 找不到对应量表时返回 null，新建按钮会提示题库未配置
 const PSYCH_SCALE_KEY_MAP: Record<string, string | null> = {
   '汉密尔顿抑郁量表(HAMD)报告单': 'hrsd',
   '汉密尔顿焦虑量表(HAMA)报告单': 'hama',
   '阳性与阴性症状量表(PANSS)报告单': 'panss-cn',
-  '社会功能缺陷筛选量表(SDSS)报告单': null, // 暂无对应 scale key
+  '社会功能缺陷筛选量表(SDSS)报告单': 'sdss',
   '躁狂量表(BRMS/杨氏躁狂量表)报告单': 'brms',
   '自杀意念量表报告单': 'sioss',
+  '认知功能评估记录(MMSE/MoCA)': 'mmse',
 };
 
 function getAssessmentScaleKey(doc: DocTemplate): string | null {
@@ -35,6 +39,25 @@ function getAssessmentScaleKey(doc: DocTemplate): string | null {
   const key = PSYCH_SCALE_KEY_MAP[doc.name];
   if (key !== undefined) return key;
   return null;
+}
+
+/** 构建跳转到测评页的 URL，带上患者上下文和回填参数 */
+function buildAssessmentUrl(
+  scaleKey: string,
+  docId: number,
+  patient: { id?: string; name?: string; gender?: string; age?: string | number; department?: string } | null,
+): string {
+  const params = new URLSearchParams();
+  params.set('source', 'emr');
+  params.set('returnDocTemplateId', String(docId));
+  if (patient?.id) params.set('patientId', patient.id);
+  if (patient?.name) params.set('patientName', patient.name);
+  if (patient?.gender) params.set('gender', patient.gender);
+  if (patient?.age !== undefined && patient.age !== '') {
+    params.set('age', String(patient.age));
+  }
+  if (patient?.department) params.set('dept', patient.department);
+  return `/assessment/${scaleKey}?${params.toString()}`;
 }
 
 interface CategoryDocListProps {
@@ -45,6 +68,8 @@ interface CategoryDocListProps {
   showCategoryTabs?: boolean;
   emptyTip?: string;
   className?: string;
+  /** 是否以标签页方式打开（需要外层有 DocTabsProvider） */
+  openInTab?: boolean;
 }
 
 export default function CategoryDocList({
@@ -55,8 +80,39 @@ export default function CategoryDocList({
   showCategoryTabs = true,
   emptyTip = '暂无该类文书',
   className = '',
+  openInTab = false,
 }: CategoryDocListProps) {
   const navigate = useNavigate();
+  const { selectedPatient } = usePatientStore();
+  const tabsCtx = useDocTabsSafe();
+
+  const openDoc = useCallback(
+    (doc: DocTemplate, recordId?: string) => {
+      const rid = recordId || 'new';
+      const tabId = `${doc.id}_${rid}`;
+      const scaleKey = getAssessmentScaleKey(doc);
+
+      // 精神专科量表走原有跳转逻辑
+      if (scaleKey && rid === 'new') {
+        const url = buildAssessmentUrl(scaleKey, doc.id, selectedPatient);
+        navigate(url);
+        return;
+      }
+
+      if (openInTab && tabsCtx) {
+        tabsCtx.openTab({
+          id: tabId,
+          templateId: doc.id,
+          recordId: rid,
+          title: doc.name,
+          category: doc.cat,
+          basePath,
+        });
+      }
+      navigate(`${basePath}/${doc.id}/${rid}`);
+    },
+    [basePath, navigate, openInTab, selectedPatient, tabsCtx],
+  );
 
   // 初始激活分类：优先从 sessionStorage 读取（仅 showCategoryTabs 时启用持久化）
   const getInitialCat = (): string => {
@@ -260,26 +316,15 @@ export default function CategoryDocList({
                     className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
                     onClick={async () => {
                       try {
-                        const history: DocRecord[] = await getDocHistory(doc.id);
+                        const history: DocRecord[] = await getDocHistory(doc.id, selectedPatient?.id);
                         if (history.length > 0) {
-                          navigate(`${basePath}/${doc.id}/${history[0].id}`);
-                        } else {
-                          const scaleKey = getAssessmentScaleKey(doc);
-                          if (scaleKey) {
-                            // 精神专科量表 → 跳心理测评助手答题页
-                            navigate(`/assessment/${scaleKey}`);
-                          } else {
-                            navigate(`${basePath}/${doc.id}/new`);
-                          }
+                          openDoc(doc, history[0].id);
+                          return;
                         }
                       } catch {
-                        const scaleKey = getAssessmentScaleKey(doc);
-                        if (scaleKey) {
-                          navigate(`/assessment/${scaleKey}`);
-                        } else {
-                          navigate(`${basePath}/${doc.id}/new`);
-                        }
+                        // ignore
                       }
+                      openDoc(doc);
                     }}
                   >
                     <CardContent className="p-4">
@@ -311,12 +356,15 @@ export default function CategoryDocList({
                           onClick={(e) => {
                             e.stopPropagation();
                             const scaleKey = getAssessmentScaleKey(doc);
-                            if (scaleKey) {
-                              // 精神专科量表 → 跳心理测评助手答题页
-                              navigate(`/assessment/${scaleKey}`);
-                            } else {
-                              navigate(`${basePath}/${doc.id}/new`);
+                            if (scaleKey === null && doc.cat === '精神专科') {
+                              // 精神专科但未配置对应量表题库
+                              toast.warning('该量表题库未配置', {
+                                description: `${doc.name} 暂未配置对应量表题库，将打开空白文书表单。`,
+                              });
+                              openDoc(doc);
+                              return;
                             }
+                            openDoc(doc);
                           }}
                           className="gap-1"
                         >

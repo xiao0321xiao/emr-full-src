@@ -67,6 +67,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient, SAMPLE_PATIENTS, searchSamplePatients } from '@client/src/data/patients';
 import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { useDocTabsSafe } from './DocTabsContext';
+import '@client/src/components/a4-stacking.css';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -85,6 +87,7 @@ import {
   getAllPatientHistory,
   type DocRecord,
   type PatientHistoryItem,
+  type PatientHistoryGroups,
   type HistoryDocType,
 } from '@client/src/utils/doc-storage';
 import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
@@ -751,9 +754,15 @@ export default function DocFormPage() {
   }, [showViewDialog, record, useRichMode, viewStamped, template, hospitalName, hospitalEnName, isStampEnabled, hospitalStampImg]);
 
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
-  const [showHistory, setShowHistory] = useState(false);
-  // 全量历史文书（右侧抽屉用）
-  const [allHistory, setAllHistory] = useState<PatientHistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(true);
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
+  // 全量历史文书（右侧面板用，按组分）
+  const [historyGroups, setHistoryGroups] = useState<PatientHistoryGroups>({
+    inpatient: [],
+    outpatient: [],
+    leke: [],
+    past: [],
+  });
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
   const [historySearch, setHistorySearch] = useState<string>('');
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
@@ -783,6 +792,75 @@ export default function DocFormPage() {
     return 380;
   });
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
+
+  // ===== 多标签页集成 =====
+  const tabsCtx = useDocTabsSafe();
+  const tabId = template && recordId ? `${template.id}_${recordId}` : '';
+  const basePath = listPath;
+
+  // 挂载时注册标签页
+  useEffect(() => {
+    if (!tabsCtx || !template || !recordId || !tabId) return;
+    tabsCtx.openTab({
+      id: tabId,
+      templateId: template.id,
+      recordId,
+      title: template.name,
+      category: template.cat,
+      basePath,
+    });
+    return () => {
+      // 卸载时不自动关闭，保留标签；草稿由 beforeunload 保存
+    };
+  }, [tabsCtx, template?.id, recordId, tabId, basePath]);
+
+  // 从草稿恢复数据（仅在记录加载完成后、且是新建或有草稿的情况）
+  const draftRestoredRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!tabsCtx || !record || !tabId || draftRestoredRef.current) return;
+    const draft = tabsCtx.getDraft(tabId);
+    if (draft && draft.formData) {
+      // 恢复表单字段草稿
+      setRecord((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          formData: { ...prev.formData, ...draft.formData } as Record<string, string | string[]>,
+        };
+      });
+      // 恢复富文本草稿
+      if (useRichMode && typeof draft.richHtml === 'string' && draft.richHtml) {
+        setRichHtml(draft.richHtml);
+      }
+      // 标记为脏
+      tabsCtx.setTabDirty(tabId, true);
+    }
+    draftRestoredRef.current = true;
+  }, [tabsCtx, record?.id, tabId, useRichMode]);
+
+  // 页面卸载/切换前保存草稿
+  useEffect(() => {
+    if (!tabsCtx || !tabId) return;
+
+    const handleBeforeUnload = (): void => {
+      if (!record) return;
+      const tab = tabsCtx.tabs.find((t) => t.id === tabId);
+      if (!tab?.isDirty) return;
+      tabsCtx.saveDraft(tabId, {
+        formData: record.formData as Record<string, unknown>,
+        richHtml: useRichMode ? richHtml : undefined,
+      });
+    };
+
+    // 监听 beforeunload（刷新/关闭页面）
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      handleBeforeUnload();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [tabsCtx, tabId, record, useRichMode, richHtml]);
+
+  // ===== 多标签页集成结束 =====
   const [firstCourseRecord, setFirstCourseRecord] = useState<DocRecord | null>(null);
   const [firstCourseLoading, setFirstCourseLoading] = useState<boolean>(false);
   const [pageNumberEnabled, setPageNumberEnabled] = useState<boolean>(true);
@@ -1154,6 +1232,7 @@ export default function DocFormPage() {
         formData: { ...prev.formData, [key]: value },
       };
     });
+    if (tabsCtx && tabId) tabsCtx.setTabDirty(tabId, true);
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
@@ -1164,6 +1243,7 @@ export default function DocFormPage() {
         formData: { ...prev.formData, [key]: values },
       };
     });
+    if (tabsCtx && tabId) tabsCtx.setTabDirty(tabId, true);
   };
 
   const handlePatientChange = (patient: Patient | null) => {
@@ -1252,6 +1332,11 @@ export default function DocFormPage() {
       if (!isMountedRef.current) return;
       setRecord(saved);
       toast.success(msgMap[finalStatus] || '已保存');
+      // 保存成功，清除脏状态和草稿
+      if (tabsCtx && tabId) {
+        tabsCtx.setTabDirty(tabId, false);
+        tabsCtx.clearDraft(tabId);
+      }
     } catch (err) {
       if (!isMountedRef.current) return;
       setRecord(toSave);
@@ -1472,10 +1557,10 @@ export default function DocFormPage() {
     toast.warning('请先点击要插入的输入框位置');
   }, []);
 
-  // ===== 加载该患者全部历史文书（右侧抽屉用）=====
+  // ===== 加载该患者全部历史文书（右侧面板用）=====
   useEffect(() => {
     if (!record?.patientId) {
-      setAllHistory([]);
+      setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
       return;
     }
     let cancelled = false;
@@ -1485,19 +1570,21 @@ export default function DocFormPage() {
       record.id,
       String(record.formData?.admissionDate || ''),
       record.patientName || '',
+      String(record.formData?.gender || ''),
+      String(record.formData?.age || ''),
     )
-      .then((list) => {
+      .then((groups) => {
         if (cancelled) return;
-        setAllHistory(list);
+        setHistoryGroups(groups);
       })
       .catch(() => {
-        if (!cancelled) setAllHistory([]);
+        if (cancelled) setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
       })
       .finally(() => {
         if (!cancelled) setHistoryLoading(false);
       });
     return () => { cancelled = true; };
-  }, [record?.patientId, record?.id, record?.formData?.admissionDate, record?.patientName]);
+  }, [record?.patientId, record?.id, record?.formData?.admissionDate, record?.patientName, record?.formData?.gender, record?.formData?.age]);
 
   // ===== 编辑态中英文标题等宽适配 =====
   useEffect(() => {
@@ -1522,10 +1609,10 @@ export default function DocFormPage() {
     };
   }, [template?.id, record?.formData, template?.fields?.length, showHistory]);
 
-  // ===== 历史抽屉宽度拖拽 =====
+  // ===== 历史面板宽度拖拽 =====
   const historyResizeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!showHistory) return;
+    if (!showHistory || historyCollapsed) return;
     const handle = historyResizeRef.current;
     if (!handle) return;
     let isResizing = false;
@@ -1566,17 +1653,23 @@ export default function DocFormPage() {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
     };
-  }, [showHistory, historyDrawerWidth]);
+  }, [showHistory, historyCollapsed, historyDrawerWidth]);
+
+  // 所有历史记录的平铺列表（含搜索过滤）
+  const allHistoryFlat = useMemo(() => {
+    const all: PatientHistoryItem[] = [];
+    for (const t of GROUP_ORDER) {
+      all.push(...historyGroups[t]);
+    }
+    return all;
+  }, [historyGroups]);
 
   // 过滤后的历史列表（仅搜索过滤，不再按 type 过滤——改为分组折叠）
   const filteredHistory = useMemo(() => {
-    let list = allHistory;
-    if (historySearch.trim()) {
-      const kw = historySearch.trim().toLowerCase();
-      list = list.filter((h) => h.name.toLowerCase().includes(kw));
-    }
-    return list;
-  }, [allHistory, historySearch]);
+    if (!historySearch.trim()) return allHistoryFlat;
+    const kw = historySearch.trim().toLowerCase();
+    return allHistoryFlat.filter((h) => h.name.toLowerCase().includes(kw));
+  }, [allHistoryFlat, historySearch]);
 
   // 按类型分组的历史记录
   const GROUP_ORDER: HistoryDocType[] = ['inpatient', 'outpatient', 'leke', 'past'];
@@ -1618,7 +1711,7 @@ export default function DocFormPage() {
 
   // 全量历史转换为 A4DocumentDialog 需要的 ReferenceDoc 格式
   const referenceDocList: ReferenceDoc[] = useMemo(() => {
-    return allHistory.map((h) => ({
+    return allHistoryFlat.map((h) => ({
       id: h.id,
       type: h.type,
       typeLabel: h.typeLabel,
@@ -1626,7 +1719,7 @@ export default function DocFormPage() {
       date: h.date,
       content: h.content,
     }));
-  }, [allHistory]);
+  }, [allHistoryFlat]);
 
   // 历史文书复制全文
   const handleCopyHistoryItem = useCallback(async (item: PatientHistoryItem) => {
@@ -2257,7 +2350,7 @@ export default function DocFormPage() {
             className={`gap-1 ${showHistory ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
           >
             <History size={14} />
-            历史记录 {allHistory.length > 0 && `(${allHistory.length})`}
+            历史记录 {allHistoryFlat.length > 0 && `(${allHistoryFlat.length})`}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setShowViewDialog(true)} className="gap-1">
             <Eye size={14} />
@@ -2358,6 +2451,10 @@ export default function DocFormPage() {
         </div>
       )}
 
+      {/* 主内容区：左编辑 + 右历史 并排布局 */}
+      <div className="flex gap-4 items-start print:block">
+        {/* 左栏：A4 编辑区 */}
+        <div className="flex-1 min-w-0">
       {/* A4 编辑区容器：限高 + 内部滚动，整体A4纸风格 */}
       <div
         className="bg-slate-100 rounded-lg overflow-hidden print:bg-transparent print:rounded-none print:overflow-visible"
@@ -2400,14 +2497,11 @@ export default function DocFormPage() {
             />
           </div>
         ) : (
-        <div
-          className="overflow-x-hidden overflow-y-auto flex-1 p-4 print:overflow-visible print:p-0"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+        <div className="a4-canvas flex-1 min-h-0 print:overflow-visible print:p-0">
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg relative mx-auto"
+          className="a4-paper paper-page mx-auto"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             width: '210mm',
@@ -2416,9 +2510,6 @@ export default function DocFormPage() {
             fontSize: '14px',
             lineHeight: '1.8',
             color: '#000',
-            boxSizing: 'border-box',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-            flexShrink: 0,
           }}
         >
           {template.id === 54 && (
@@ -2618,37 +2709,70 @@ export default function DocFormPage() {
           </div>
         </div>
       </div>
+        </div>
 
-      {/* 右侧历史文书抽屉 */}
+        {/* 右栏：历史文书面板（并排布局，可拖拽调整宽度，可收起） */}
+        {showHistory && (
+          <div className="flex-shrink-0 flex items-stretch print:hidden">
+            {/* 拖拽分隔条 */}
+            <div
+              ref={historyResizeRef}
+              className="w-1 flex-shrink-0 cursor-col-resize hover:bg-blue-400 transition-colors bg-slate-200 rounded-sm self-stretch"
+              title="拖拽调整宽度"
+            />
+            {/* 收起状态：只显示展开按钮窄条 */}
+            {historyCollapsed ? (
+              <div
+                className="flex flex-col items-center justify-start pt-4 bg-white border border-slate-200 rounded-lg w-12 flex-shrink-0"
+                style={{ minHeight: '400px' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setHistoryCollapsed(false)}
+                  className="p-2 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+                  title="展开历史记录面板"
+                  aria-label="展开历史记录面板"
+                >
+                  <BookOpen className="w-4 h-4" />
+                </button>
+                <div className="text-[10px] text-slate-400 mt-1 writing-vertical" style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>
+                  历史记录
+                </div>
+              </div>
+            ) : (
       <div
-        className={
-          'fixed top-0 right-0 h-full bg-white border-l border-slate-200 shadow-lg z-50 print:hidden transition-transform duration-300 ease-out flex flex-col ' +
-          (showHistory ? 'translate-x-0' : 'translate-x-full pointer-events-none')
-        }
-        style={{ width: `${historyDrawerWidth}px` }}
+        className="bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col flex-shrink-0 overflow-hidden"
+        style={{ width: `${historyDrawerWidth}px`, maxHeight: 'calc(100vh - 140px)' }}
         ref={historyPanelRef}
       >
-        {/* 左侧拖拽条 */}
-        <div
-          ref={historyResizeRef}
-          className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-blue-400 transition-colors bg-slate-200 group z-10"
-          title="拖拽调整宽度"
-        />
-
         {/* 头部 */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 flex-shrink-0">
+        <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200 flex-shrink-0">
           <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
             <BookOpen className="w-4 h-4" />
-            参考资料 / 历史文书
+            历史文书
+            <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal text-slate-500">
+              {allHistoryFlat.length}
+            </Badge>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowHistory(false)}
-            className="p-1.5 rounded hover:bg-slate-100"
-            aria-label="关闭历史记录"
-          >
-            <X className="w-4 h-4 text-slate-500" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setHistoryCollapsed(true)}
+              className="p-1.5 rounded hover:bg-slate-100"
+              title="收起面板"
+              aria-label="收起历史记录面板"
+            >
+              <GripVertical className="w-4 h-4 text-slate-400" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHistory(false)}
+              className="p-1.5 rounded hover:bg-slate-100"
+              aria-label="关闭历史记录"
+            >
+              <X className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
         </div>
 
         {/* 搜索 + 全部展开/折叠 */}
@@ -2687,7 +2811,7 @@ export default function DocFormPage() {
             <div className="flex flex-col items-center justify-center py-10 text-slate-400">
               <BookOpen className="w-10 h-10 mb-2 opacity-30" />
               <div className="text-xs">
-                {allHistory.length === 0
+                {allHistoryFlat.length === 0
                   ? '暂无该患者的历史文书记录'
                   : '未找到匹配的文书'}
               </div>
@@ -2812,6 +2936,10 @@ export default function DocFormPage() {
             </div>
           )}
         </div>
+      </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* A4 查看弹窗（复用 A4DocumentDialog，支持右侧参考资料抽屉） */}

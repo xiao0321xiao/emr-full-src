@@ -1559,6 +1559,174 @@ img[alt*="sig"] {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  /* ===== 成品模式：隐藏所有编辑控件视觉元素 ===== */
+
+  /* 隐藏单选视觉元素 */
+  body.consent-print-mode [data-print-content] [role="radio"],
+  body.consent-print-mode [data-print-content] input[type="radio"],
+  body.consent-print-mode [data-print-content] .radio-group-item,
+  body.consent-print-mode [data-print-content] .shadcn-radio,
+  body.consent-print-mode [data-print-content] .rbg-form-item {
+    display: none !important;
+  }
+
+  /* 隐藏复选框视觉元素 */
+  body.consent-print-mode [data-print-content] [role="checkbox"],
+  body.consent-print-mode [data-print-content] input[type="checkbox"],
+  body.consent-print-mode [data-print-content] .checkbox {
+    display: none !important;
+  }
+
+  /* 隐藏下拉箭头 */
+  body.consent-print-mode [data-print-content] select::-ms-expand {
+    display: none !important;
+  }
+  body.consent-print-mode [data-print-content] [role="combobox"] svg,
+  body.consent-print-mode [data-print-content] .select-trigger svg,
+  body.consent-print-mode [data-print-content] select + svg,
+  body.consent-print-mode [data-print-content] [data-slot="select-trigger"] svg {
+    display: none !important;
+  }
+  body.consent-print-mode [data-print-content] select {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+  }
+
+  /* Select trigger 打印无边框 */
+  body.consent-print-mode [data-print-content] [data-slot="select-trigger"] {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  /* 隐藏日期控件图标 + 日期外观 */
+  body.consent-print-mode [data-print-content] input[type="date"]::-webkit-calendar-picker-indicator,
+  body.consent-print-mode [data-print-content] .date-picker-icon,
+  body.consent-print-mode [data-print-content] .calendar-icon,
+  body.consent-print-mode [data-print-content] [data-slot="calendar-icon"] {
+    display: none !important;
+  }
+  body.consent-print-mode [data-print-content] input[type="date"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    border: none !important;
+    background: transparent !important;
+  }
+  /* 日期为空时下划线 */
+  body.consent-print-mode [data-print-content] input[type="date"].print-empty-field {
+    border-bottom: 1px solid #000 !important;
+    min-width: 8em !important;
+  }
+
+  /* 输入框/textarea/select 无边框、无背景、黑字 */
+  body.consent-print-mode [data-print-content] input:not([type="hidden"]),
+  body.consent-print-mode [data-print-content] select,
+  body.consent-print-mode [data-print-content] textarea {
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-box-shadow: none !important;
+    color: #000 !important;
+    resize: none !important;
+  }
+
+  /* 占位文字透明 */
+  body.consent-print-mode [data-print-content] input::placeholder,
+  body.consent-print-mode [data-print-content] textarea::placeholder,
+  body.consent-print-mode [data-print-content] input::-webkit-input-placeholder,
+  body.consent-print-mode [data-print-content] textarea::-webkit-input-placeholder {
+    color: transparent !important;
+  }
+
+  /* 隐藏红色徽章、警示色背景和文字（去色但保留文字内容） */
+  body.consent-print-mode [data-print-content] [class*="badge"],
+  body.consent-print-mode [data-print-content] [class*="critical"],
+  body.consent-print-mode [data-print-content] .bg-red-500,
+  body.consent-print-mode [data-print-content] .bg-red-100,
+  body.consent-print-mode [data-print-content] .bg-amber-100,
+  body.consent-print-mode [data-print-content] .bg-teal-100,
+  body.consent-print-mode [data-print-content] .bg-purple-100 {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  body.consent-print-mode [data-print-content] .text-red-600,
+  body.consent-print-mode [data-print-content] .text-red-700,
+  body.consent-print-mode [data-print-content] .text-amber-600,
+  body.consent-print-mode [data-print-content] .text-teal-600,
+  body.consent-print-mode [data-print-content] .text-purple-600 {
+    color: #000 !important;
+  }
+  body.consent-print-mode [data-print-content] .rounded-full {
+    background: transparent !important;
+  }
+
+  /* 隐藏加号图标 */
+  body.consent-print-mode [data-print-content] .plus-icon,
+  body.consent-print-mode [data-print-content] .add-icon,
+  body.consent-print-mode [data-print-content] .lucide-plus,
+  body.consent-print-mode [data-print-content] [data-lucide="plus"] {
+    display: none !important;
+  }
+
+  /* 隐藏滚动条 */
+  body.consent-print-mode [data-print-content] ::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  /* 隐藏悬浮按钮、操作条、打印时隐藏类 */
+  body.consent-print-mode .action-bar,
+  body.consent-print-mode .floating-btn,
+  body.consent-print-mode .print\:hidden,
+  body.consent-print-mode [class*="print:hidden"] {
+    display: none !important;
+  }
+
+  /* 隐藏弹出层/下拉内容/dialog/popover */
+  body.consent-print-mode .popover,
+  body.consent-print-mode .dropdown,
+  body.consent-print-mode .dialog,
+  body.consent-print-mode [role="dialog"],
+  body.consent-print-mode [role="popover"] {
+    display: none !important;
+  }
+
+  /* 选中标记（JS 插入的 .print-checked-mark）打印时显示 */
+  body.consent-print-mode [data-print-content] .print-checked-mark {
+    display: inline-block !important;
+    color: #000 !important;
+  }
+
+  /* 空值输入框显示空白横线 */
+  body.consent-print-mode [data-print-content] .print-empty-field {
+    border-bottom: 1px solid #000 !important;
+    min-height: 1.5em !important;
+  }
+
+  /* 可编辑区域打印无边框、无占位符 */
+  body.consent-print-mode .consent-editable {
+    border-bottom: none !important;
+  }
+  body.consent-print-mode .consent-editable:empty::before {
+    content: '' !important;
+  }
+
+  /* SignatureBlock 打印态：横线加深、纯黑白 */
+  body.consent-print-mode [data-print-content] .signature-block span[style*="border-bottom"] {
+    border-bottom-color: #000 !important;
+  }
+
+  /* 英文二级标题：letter-spacing 拉满 0.12em 后仍超出则 scaleX 收缩
+     （屏幕态由 BilingualTitle 组件 JS 计算并写入内联样式；
+        打印态继承内联 transform: scaleX，此处只兜底确保不撑满） */
+  body.consent-print-mode [data-print-content] .emr-section-title-en,
+  body.consent-print-mode [data-print-content] .bilingual-title-en {
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
 }
 
 /* ========== 住院病历打印专用样式 ========== */

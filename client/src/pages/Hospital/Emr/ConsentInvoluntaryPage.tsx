@@ -33,6 +33,7 @@ import { type Patient } from '@client/src/data/patients';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   BilingualTitle,
@@ -274,31 +275,8 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-    };
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    fontReady
-      .catch(() => undefined)
-      .finally(() => {
-        requestAnimationFrame(() => {
-          try {
-            window.print();
-          } catch {
-            // ignore
-          }
-          const handleAfterPrint = () => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          };
-          window.addEventListener('afterprint', handleAfterPrint);
-          setTimeout(() => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          }, 1500);
-        });
-      });
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   interface InvoluntaryPrintData {

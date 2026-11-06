@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -33,6 +33,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { printConsent } from '@client/src/utils/consent-print';
 import { BilingualTitle } from './utils/section-titles';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 
@@ -168,6 +169,7 @@ interface SpecialData {
 
 export default function ConsentSpecialPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: SpecialData = {
     selectedPatientId: '',
@@ -304,19 +306,8 @@ export default function ConsentSpecialPage() {
   );
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(cleanup, 5000);
-    const doPrint = () => window.print();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(doPrint).catch(doPrint);
-    } else {
-      doPrint();
-    }
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleExportImage = () => {
@@ -409,6 +400,7 @@ export default function ConsentSpecialPage() {
 
       {/* A4 纸张：页内直接渲染 */}
       <div
+        ref={printContentRef}
         className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
         data-print-content
         style={{

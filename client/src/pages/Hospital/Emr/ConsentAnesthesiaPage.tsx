@@ -44,6 +44,7 @@ import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByN
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import {
@@ -448,15 +449,8 @@ export default function ConsentAnesthesiaPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    // 兜底：afterprint 可能不触发
-    setTimeout(cleanup, 5000);
-    window.print();
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
   const handleSave = () => {
     try {

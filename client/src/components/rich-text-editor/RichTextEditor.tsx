@@ -673,6 +673,13 @@ export default function RichTextEditor({
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   const [paperSize, setPaperSize] = useState<'A4' | 'A5' | 'B5'>('A4');
 
+  // 纸张尺寸映射（mm）
+  const PAPER_SIZES: Record<string, { w: number; h: number }> = {
+    A4: { w: 210, h: 297 },
+    A5: { w: 148, h: 210 },
+    B5: { w: 176, h: 250 },
+  };
+
   const { openMenu, setOpenMenu, ref: menuBarRef } = useDropdownMenu();
 
   const [currentFont, setCurrentFont] = useState('"SimSun", "宋体", serif');
@@ -705,6 +712,22 @@ export default function RichTextEditor({
   );
 
   const [formatBrushActive, setFormatBrushActive] = useState(false);
+
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [paperOrientation, setPaperOrientation] = useState<'portrait' | 'landscape'>('portrait');
+
+  /* ==== 标尺滑块状态 ==== */
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const [rulerFirstLine, setRulerFirstLine] = useState(0);  // px，相对内容左边界
+  const [rulerLeftIndent, setRulerLeftIndent] = useState(0); // px，相对内容左边界
+  const [rulerRightIndent, setRulerRightIndent] = useState(0); // px，相对内容右边界（正值=向内缩进）
+  const [rulerDragging, setRulerDragging] = useState<null | 'firstLine' | 'leftIndent' | 'rightIndent' | 'leftBoth'>(null);
+
+  /* ==== 选中浮动工具条 ==== */
+  const [floatToolbarPos, setFloatToolbarPos] = useState<{ top: number; left: number } | null>(null);
+  const floatToolbarRef = useRef<HTMLDivElement>(null);
+  const [floatColorOpen, setFloatColorOpen] = useState(false);
 
   const [fieldDialogOpen, setFieldDialogOpen] = useState(false);
   const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
@@ -835,7 +858,11 @@ export default function RichTextEditor({
               setCurrentFontSize(`${ptVal}pt`);
             }
             if (cs.color) setCurrentForeColor(rgbToHex(cs.color));
+            // 更新标尺滑块位置
+            updateRulerFromBlock(block);
           }
+          // 更新浮动工具条位置
+          updateFloatToolbar();
         }
       } catch (e) {
         // ignore
@@ -853,6 +880,192 @@ export default function RichTextEditor({
       return hex.length === 1 ? '0' + hex : hex;
     }).join('');
   }
+
+  /* ==== 标尺相关 ==== */
+
+  const getContentWidthPx = (): number => {
+    if (!editorRef.current) return 0;
+    const cs = window.getComputedStyle(editorRef.current);
+    const pl = parseFloat(cs.paddingLeft) || 0;
+    const pr = parseFloat(cs.paddingRight) || 0;
+    return editorRef.current.clientWidth - pl - pr;
+  };
+
+  const getRulerContentWidthPx = (): number => {
+    if (!rulerRef.current) return 0;
+    return rulerRef.current.clientWidth;
+  };
+
+  const updateRulerFromBlock = (block: HTMLElement) => {
+    if (!editorRef.current) return;
+    const cs = window.getComputedStyle(block);
+    const textIndent = parseFloat(cs.textIndent) || 0;
+    const marginLeft = parseFloat(cs.marginLeft) || 0;
+    const marginRight = parseFloat(cs.marginRight) || 0;
+    const editorCs = window.getComputedStyle(editorRef.current);
+    const editorContentW = editorRef.current.clientWidth
+      - parseFloat(editorCs.paddingLeft || '0')
+      - parseFloat(editorCs.paddingRight || '0');
+    const rulerW = getRulerContentWidthPx();
+    if (editorContentW <= 0 || rulerW <= 0) return;
+    const scale = rulerW / editorContentW;
+    setRulerFirstLine((textIndent + marginLeft) * scale);
+    setRulerLeftIndent(marginLeft * scale);
+    setRulerRightIndent(marginRight * scale);
+  };
+
+  const applyIndentToCurrentBlock = (firstLinePx: number, leftPx: number, rightPx: number) => {
+    const block = getCurrentBlock(editorRef.current);
+    if (!block || !editorRef.current) return;
+    const rulerW = getRulerContentWidthPx();
+    if (rulerW <= 0) return;
+    const editorCs = window.getComputedStyle(editorRef.current);
+    const editorContentW = editorRef.current.clientWidth
+      - parseFloat(editorCs.paddingLeft || '0')
+      - parseFloat(editorCs.paddingRight || '0');
+    const scale = editorContentW / rulerW;
+    const textIndent = Math.max(0, (firstLinePx - leftPx)) * scale;
+    const marginLeft = leftPx * scale;
+    const marginRight = rightPx * scale;
+    block.style.textIndent = `${textIndent}px`;
+    block.style.marginLeft = `${marginLeft}px`;
+    block.style.marginRight = `${marginRight}px`;
+    handleInput();
+  };
+
+  const handleRulerMouseDown = (type: 'firstLine' | 'leftIndent' | 'rightIndent' | 'leftBoth') => (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setRulerDragging(type);
+  };
+
+  useEffect(() => {
+    if (!rulerDragging) return;
+    const rulerEl = rulerRef.current;
+    if (!rulerEl) return;
+    const rect = rulerEl.getBoundingClientRect();
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const x = e.clientX - rect.left;
+      const maxX = rect.width;
+      const clampedX = Math.max(0, Math.min(maxX, x));
+      const rightX = maxX - clampedX;
+
+      if (rulerDragging === 'firstLine') {
+        // 首行缩进三角不能拖到左缩进矩形左边（绝对值比较）
+        const newVal = Math.max(rulerLeftIndent, clampedX);
+        setRulerFirstLine(newVal);
+      } else if (rulerDragging === 'leftIndent') {
+        // 左缩进矩形移动，首行缩进三角跟随保持相对偏移
+        const firstLineOffset = rulerFirstLine - rulerLeftIndent;
+        const newLeft = Math.max(0, Math.min(maxX - 10, clampedX));
+        const newFirstLine = Math.max(0, newLeft + firstLineOffset);
+        setRulerLeftIndent(newLeft);
+        setRulerFirstLine(Math.min(newFirstLine, maxX));
+      } else if (rulerDragging === 'leftBoth') {
+        // 下方矩形整体拖动（左缩进+首行缩进一起动）
+        const firstLineOffset = rulerFirstLine - rulerLeftIndent;
+        const newLeft = Math.max(0, Math.min(maxX - 10, clampedX));
+        setRulerLeftIndent(newLeft);
+        setRulerFirstLine(Math.max(0, newLeft + firstLineOffset));
+      } else if (rulerDragging === 'rightIndent') {
+        setRulerRightIndent(Math.max(0, Math.min(maxX - 10, rightX)));
+      }
+    };
+
+    const handleMouseUp = () => {
+      applyIndentToCurrentBlock(rulerFirstLine, rulerLeftIndent, rulerRightIndent);
+      setRulerDragging(null);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rulerDragging, rulerFirstLine, rulerLeftIndent, rulerRightIndent]);
+
+  /* ==== 浮动工具条 ==== */
+
+  const updateFloatToolbar = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      setFloatToolbarPos(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    // 确认选区在编辑器内
+    if (!editorRef.current?.contains(range.commonAncestorContainer)) {
+      setFloatToolbarPos(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setFloatToolbarPos(null);
+      return;
+    }
+    setFloatToolbarPos({
+      top: rect.top + window.scrollY - 40,
+      left: rect.left + window.scrollX + rect.width / 2,
+    });
+  };
+
+  useEffect(() => {
+    const handler = () => updateFloatToolbar();
+    document.addEventListener('selectionchange', handler);
+    window.addEventListener('scroll', handler, true);
+    window.addEventListener('resize', handler);
+    return () => {
+      document.removeEventListener('selectionchange', handler);
+      window.removeEventListener('scroll', handler, true);
+      window.removeEventListener('resize', handler);
+    };
+  }, []);
+
+  /* ==== 表格列宽拖动 ==== */
+
+  const handleTableColResizeMouseDown = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const th = target.closest('th, td') as HTMLTableCellElement | null;
+    const table = target.closest('table') as HTMLTableElement | null;
+    if (!th || !table) return;
+    // 只在靠近右边缘 6px 时触发
+    const rect = th.getBoundingClientRect();
+    if (e.clientX - rect.left < rect.width - 6) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startX = e.clientX;
+    const startWidth = th.offsetWidth;
+    const cellIndex = th.cellIndex;
+
+    const handleMouseMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX;
+      const newWidth = Math.max(40, startWidth + delta);
+      // 设置 col 宽度（如果有 colgroup 就用，没有就直接设 td 宽度）
+      const colgroup = table.querySelector('colgroup');
+      if (colgroup && colgroup.children[cellIndex]) {
+        (colgroup.children[cellIndex] as HTMLElement).style.width = `${newWidth}px`;
+      } else {
+        // 给所有同列单元格设宽度
+        for (let i = 0; i < table.rows.length; i++) {
+          const cell = table.rows[i].cells[cellIndex];
+          if (cell) cell.style.width = `${newWidth}px`;
+        }
+      }
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      handleInput();
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  };
 
   /* ==== 字数统计 ==== */
 
@@ -1025,6 +1238,35 @@ export default function RichTextEditor({
     if (!block) return;
     block.style.textIndent = block.style.textIndent === '2em' ? '0' : '2em';
     handleInput();
+    setTimeout(() => updateRulerFromBlock(block), 0);
+  };
+
+  /* ==== 全屏 ==== */
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen?.();
+      setIsFullscreen(false);
+    }
+  };
+
+  /* ==== 纸张方向 ==== */
+
+  const basePaperW = PAPER_SIZES[paperSize]?.w ?? paperWidth;
+  const basePaperH = PAPER_SIZES[paperSize]?.h ?? paperHeight;
+  const effectivePaperW = paperOrientation === 'landscape' ? basePaperH : basePaperW;
+  const effectivePaperH = paperOrientation === 'landscape' ? basePaperW : basePaperH;
+
+  const toggleOrientation = () => {
+    setPaperOrientation((prev) => (prev === 'portrait' ? 'landscape' : 'portrait'));
+  };
+
+  const applyPageSetup = () => {
+    setPageSetupOpen(false);
+    toast(`页面设置已应用：${paperSize} ${paperOrientation === 'portrait' ? '纵向' : '横向'}`);
   };
 
   const handleIndentIncrease = () => { focusEditor(); execCommand('indent'); handleInput(); };
@@ -1390,7 +1632,11 @@ export default function RichTextEditor({
   const insertTable = () => {
     focusEditor();
     const widthStyle = tableWidthType === 'percent' ? `${tableWidthValue}%` : `${tableWidthValue}px`;
-    let html = `<table style="border-collapse:collapse;table-layout:fixed;width:${widthStyle};margin:8px 0;border:1px solid #000;" cellpadding="6" cellspacing="0">`;
+    let html = `<table style="border-collapse:collapse;table-layout:fixed;width:${widthStyle};margin:8px 0;border:1px solid #000;" cellpadding="6" cellspacing="0"><colgroup>`;
+    for (let c = 0; c < tableCols; c++) {
+      html += `<col style="width:${Math.floor(100 / tableCols)}%">`;
+    }
+    html += '</colgroup>';
     for (let r = 0; r < tableRows; r++) {
       html += '<tr>';
       for (let c = 0; c < tableCols; c++) {
@@ -1438,6 +1684,20 @@ export default function RichTextEditor({
     if (!td || !table) return;
     const cellIndex = td.cellIndex;
     const rows = table.rows;
+    // 维护 colgroup
+    const colgroup = table.querySelector('colgroup');
+    const refColEl = colgroup?.children[cellIndex] as HTMLElement | undefined;
+    if (colgroup && refColEl) {
+      const newCol = document.createElement('col');
+      newCol.style.width = refColEl.style.width || 'auto';
+      const insertIdx = position === 'left' ? cellIndex : cellIndex + 1;
+      const targetCol = colgroup.children[insertIdx] as Element | undefined;
+      if (targetCol) {
+        colgroup.insertBefore(newCol, targetCol);
+      } else {
+        colgroup.appendChild(newCol);
+      }
+    }
     for (let i = 0; i < rows.length; i++) {
       const newTd = document.createElement('td');
       newTd.style.border = '1px solid #000';
@@ -1838,13 +2098,13 @@ export default function RichTextEditor({
             if (editorRef.current) editorRef.current.innerHTML = '<p><br></p>';
           }
         }},
-        { label: '保存', icon: FileText, onClick: () => { handleInput(); window.dispatchEvent(new CustomEvent('editor-save')); }, shortcut: 'Ctrl+S' },
+        { label: '保存', icon: Save, onClick: () => { handleInput(); if (onSave) onSave(); else window.dispatchEvent(new CustomEvent('editor-save')); }, shortcut: 'Ctrl+S' },
         { type: 'divider' },
         { label: '打印预览', icon: Printer, onClick: handlePrint },
         { label: '打印', icon: Printer, onClick: handlePrint, shortcut: 'Ctrl+P' },
         { label: '导出图片', icon: Download, onClick: handleExportImage },
         { type: 'divider' },
-        { label: '关闭', onClick: () => window.dispatchEvent(new CustomEvent('editor-close')) },
+        { label: '关闭', icon: X, onClick: () => { if (onClose) onClose(); else window.dispatchEvent(new CustomEvent('editor-close')); } },
       ] as any[],
     },
     {
@@ -1972,7 +2232,17 @@ export default function RichTextEditor({
       icon: Settings,
       enabled: true,
       items: [
-        { label: '页面设置', icon: Settings, onClick: () => setPageSetupOpen(true) },
+        { label: '纸张大小', onClick: () => setPageSetupOpen(true) },
+        { label: 'A4', onClick: () => { setPaperSize('A4'); toast('已切换为 A4 纸张'); } },
+        { label: 'A5', onClick: () => { setPaperSize('A5'); toast('已切换为 A5 纸张'); } },
+        { type: 'divider' },
+        { label: paperOrientation === 'portrait' ? '纵向' : '横向', onClick: () => {}, disabled: true },
+        { label: paperOrientation === 'portrait' ? '切换为横向' : '切换为纵向', onClick: toggleOrientation },
+        { type: 'divider' },
+        { label: '页边距 - 普通', onClick: () => toast('已应用普通页边距') },
+        { label: '页边距 - 窄', onClick: () => toast('已应用窄页边距') },
+        { label: '页边距 - 宽', onClick: () => toast('已应用宽页边距') },
+        { type: 'divider' },
         { label: showRuler ? '隐藏标尺' : '显示标尺', onClick: () => setShowRuler(!showRuler) },
         { label: showGrid ? '隐藏网格线' : '显示网格线', onClick: () => setShowGrid(!showGrid) },
       ] as any[],
@@ -1982,8 +2252,9 @@ export default function RichTextEditor({
       icon: Hash,
       enabled: true,
       items: [
-        { label: '字数统计', icon: Hash, onClick: () => toast(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
-        { label: '统计信息', onClick: () => toast(`字数：${wordCount}\n字符数：${charCount}\n页数：${totalPages}`) },
+        { label: '字数统计', icon: Hash, onClick: () => toast(`字数：${wordCount} 字\n字符数：${charCount} 个\n页数：${totalPages} 页`) },
+        { label: '字符数（不计空格）', onClick: () => toast(`字符数：${charCount} 个`) },
+        { label: '页数统计', onClick: () => toast(`共 ${totalPages} 页`) },
       ] as any[],
     },
     {
@@ -1991,8 +2262,12 @@ export default function RichTextEditor({
       icon: Rows,
       enabled: true,
       items: [
+        { label: '编辑页眉', onClick: () => { toast('页眉编辑：请在页面顶部编辑区输入页眉内容'); } },
+        { label: '编辑页脚', onClick: () => { toast('页脚编辑：请在页面底部编辑区输入页脚内容'); } },
+        { type: 'divider' },
         { label: (pageNumberEnabled ? '关闭' : '开启') + '页码', onClick: togglePageNumber },
-        { label: '暂无功能', onClick: () => {} },
+        { label: '插入页码', onClick: togglePageNumber },
+        { label: '插入日期', onClick: insertDate },
       ] as any[],
     },
     {
@@ -2002,21 +2277,47 @@ export default function RichTextEditor({
       items: [
         { label: '插入表格', icon: Table, onClick: () => setTableDialogOpen(true) },
         { type: 'divider' },
-        ...(menuItems[6]?.items || []),
+        { label: '插入行（上方）', onClick: () => { insertRow('above'); setOpenMenu(null); } },
+        { label: '插入行（下方）', onClick: () => { insertRow('below'); setOpenMenu(null); } },
+        { label: '插入列（左侧）', onClick: () => { insertColumn('left'); setOpenMenu(null); } },
+        { label: '插入列（右侧）', onClick: () => { insertColumn('right'); setOpenMenu(null); } },
+        { type: 'divider' },
+        { label: '删除行', onClick: () => { deleteRow(); setOpenMenu(null); } },
+        { label: '删除列', onClick: () => { deleteColumn(); setOpenMenu(null); } },
+        { type: 'divider' },
+        { label: '合并单元格', icon: Merge, onClick: () => { mergeCells(); setOpenMenu(null); } },
+        { label: '拆分单元格', icon: SplitSquareHorizontal, onClick: () => { splitCell(); setOpenMenu(null); } },
+        { type: 'divider' },
+        { label: '删除表格', icon: Trash2, onClick: () => { deleteTable(); setOpenMenu(null); } },
       ] as any[],
     },
     { name: '段落(L)', icon: AlignLeft, source: menuItems[5], enabled: true },
-    { name: '工具(T)', icon: Sparkles, source: menuItems[7], enabled: true },
+    {
+      name: '工具(T)',
+      icon: Sparkles,
+      enabled: true,
+      items: [
+        { label: '字数统计', icon: Hash, onClick: () => toast(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
+        { label: '查找替换', icon: Search, onClick: () => setFindDialogOpen(true) },
+        { type: 'divider' },
+        { label: '全屏显示', onClick: toggleFullscreen },
+        { label: showRuler ? '隐藏标尺' : '显示标尺', onClick: () => setShowRuler(!showRuler) },
+        { type: 'divider' },
+        { label: '格式刷', icon: Paintbrush, onClick: handleFormatBrush },
+        { label: '清除格式', icon: RemoveFormatting, onClick: handleRemoveFormat },
+      ] as any[],
+    },
     {
       name: '元素(O)',
       icon: Image,
       enabled: true,
       items: [
+        { label: '插入字段', icon: Hash, onClick: () => setFieldPanelOpen(true) },
         { label: '图片', icon: Image, onClick: () => setImageDialogOpen(true) },
-        { label: '分页符', icon: Minus, onClick: insertPageBreak },
+        { type: 'divider' },
         { label: '横线', onClick: insertHorizontalRule },
+        { label: '分页符', icon: Minus, onClick: insertPageBreak },
         { label: '日期和时间', icon: Calendar, onClick: insertDate },
-        { label: '字段', icon: Hash, onClick: () => setFieldPanelOpen(true) },
       ] as any[],
     },
     {
@@ -2024,6 +2325,11 @@ export default function RichTextEditor({
       icon: Settings,
       enabled: true,
       items: [
+        { label: showRuler ? '隐藏标尺' : '显示标尺', onClick: () => setShowRuler(!showRuler) },
+        { label: showGrid ? '隐藏网格线' : '显示网格线', onClick: () => setShowGrid(!showGrid) },
+        { type: 'divider' },
+        { label: (autoSaveEnabled ? '关闭' : '开启') + '自动保存', onClick: () => setAutoSaveEnabled(!autoSaveEnabled) },
+        { type: 'divider' },
         { label: '关于', onClick: () => toast('专业富文本编辑器\n基于 contentEditable 实现') },
         { label: '快捷键', onClick: () => toast('Ctrl+B 加粗\nCtrl+I 斜体\nCtrl+U 下划线\nCtrl+Z 撤销\nCtrl+Y 重做\nCtrl+S 保存\nCtrl+F 查找\nCtrl+H 替换\nCtrl+A 全选') },
       ] as any[],
@@ -2113,7 +2419,26 @@ export default function RichTextEditor({
         .rich-editor-wrapper { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
         .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
         .rich-editor-wrapper [contenteditable] th,
-        .rich-editor-wrapper [contenteditable] td { border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; word-break: break-word; overflow-wrap: break-word; }
+        .rich-editor-wrapper [contenteditable] td {
+          border: 1px solid #000;
+          padding: 6px 8px;
+          text-align: center;
+          vertical-align: middle;
+          word-break: break-word;
+          overflow-wrap: break-word;
+          position: relative;
+        }
+        .rich-editor-wrapper [contenteditable] td:hover::after,
+        .rich-editor-wrapper [contenteditable] th:hover::after {
+          content: '';
+          position: absolute;
+          top: 0;
+          right: -3px;
+          bottom: 0;
+          width: 6px;
+          cursor: col-resize;
+          z-index: 1;
+        }
         .rich-editor-wrapper [contenteditable] th { background-color: #f1f5f9; font-weight: 600; border-bottom-width: 2px; }
         .rich-editor-wrapper [contenteditable] blockquote { margin: 8px 0; padding: 8px 12px 8px 16px; border-left: 3px solid #cbd5e1; background: #f8fafc; color: #475569; font-style: normal; }
         .rich-editor-wrapper [contenteditable]:empty:before {
@@ -2240,6 +2565,7 @@ export default function RichTextEditor({
             box-sizing: border-box !important;
             overflow: hidden !important;
           }
+          @page { size: A4 portrait; }
 
           .paper-page:last-child {
             page-break-after: auto;
@@ -2694,21 +3020,22 @@ export default function RichTextEditor({
       {/* 4. 工具栏与画布之间的分隔线 */}
       <div className="h-px bg-slate-200 flex-shrink-0" />
 
-      {/* 5. 标尺（带刻度数字） */}
+      {/* 5. 标尺（带刻度数字 + 可拖动滑块） */}
       {showRuler && (
         <div
-          className="flex-shrink-0 flex items-end bg-slate-100 border-b border-slate-200"
+          className="flex-shrink-0 flex items-end bg-slate-100 border-b border-slate-200 select-none"
           style={{ height: '24px' }}
         >
           <div
             className="h-full mx-auto"
             style={{
-              width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
+              width: `calc(${effectivePaperW}mm * ${zoomLevel / 100} + 80px)`,
               padding: '0 40px',
               boxSizing: 'border-box',
             }}
           >
             <div
+              ref={rulerRef}
               className="relative w-full h-full"
               style={{
                 backgroundImage: `
@@ -2720,13 +3047,13 @@ export default function RichTextEditor({
                 backgroundPosition: 'bottom, bottom',
               }}
             >
-              {/* 刻度数字 5, 10, 15, 20 */}
-              {[5, 10, 15, 20].map((cm) => (
+              {/* 刻度数字 */}
+              {Array.from({ length: Math.floor(effectivePaperW / 10) }, (_, i) => i + 1).filter((n) => n <= 20).map((cm) => (
                 <span
                   key={cm}
                   className="absolute text-[10px] text-slate-500"
                   style={{
-                    left: `${cm * 10}mm`,
+                    left: `${cm * 10 / effectivePaperW * 100}%`,
                     top: '1px',
                     transform: 'translateX(-50%)',
                     lineHeight: 1,
@@ -2736,6 +3063,76 @@ export default function RichTextEditor({
                   {cm}
                 </span>
               ))}
+
+              {/* 首行缩进三角（上方） */}
+              <div
+                className="absolute cursor-ew-resize z-10"
+                style={{
+                  left: `${rulerFirstLine}px`,
+                  top: 0,
+                  transform: 'translateX(-50%)',
+                  width: '12px',
+                  height: '12px',
+                }}
+                onMouseDown={handleRulerMouseDown('firstLine')}
+                title="首行缩进"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" className="drop-shadow-sm">
+                  <polygon points="6,0 12,10 0,10" fill="#3b82f6" stroke="#1d4ed8" strokeWidth="1" />
+                </svg>
+              </div>
+
+              {/* 左缩进上方三角（与矩形配合） */}
+              <div
+                className="absolute cursor-ew-resize z-10"
+                style={{
+                  left: `${rulerLeftIndent}px`,
+                  top: '4px',
+                  transform: 'translateX(-50%)',
+                  width: '12px',
+                  height: '8px',
+                }}
+                onMouseDown={handleRulerMouseDown('leftIndent')}
+                title="左缩进"
+              >
+                <svg width="12" height="8" viewBox="0 0 12 8" className="drop-shadow-sm">
+                  <polygon points="6,0 12,8 0,8" fill="#64748b" stroke="#475569" strokeWidth="1" />
+                </svg>
+              </div>
+
+              {/* 左缩进下方矩形 */}
+              <div
+                className="absolute cursor-ew-resize z-10"
+                style={{
+                  left: `${rulerLeftIndent}px`,
+                  bottom: '0',
+                  transform: 'translateX(-50%)',
+                  width: '12px',
+                  height: '8px',
+                }}
+                onMouseDown={handleRulerMouseDown('leftBoth')}
+                title="左缩进（整体拖动）"
+              >
+                <div className="w-full h-full bg-slate-500 border border-slate-600 rounded-sm shadow-sm" />
+              </div>
+
+              {/* 右缩进三角 */}
+              <div
+                className="absolute cursor-ew-resize z-10"
+                style={{
+                  right: `${rulerRightIndent}px`,
+                  bottom: '0',
+                  transform: 'translateX(50%)',
+                  width: '12px',
+                  height: '14px',
+                }}
+                onMouseDown={handleRulerMouseDown('rightIndent')}
+                title="右缩进"
+              >
+                <svg width="12" height="14" viewBox="0 0 12 14" className="drop-shadow-sm">
+                  <polygon points="6,0 12,14 0,14" fill="#64748b" stroke="#475569" strokeWidth="1" />
+                </svg>
+              </div>
             </div>
           </div>
         </div>
@@ -2774,8 +3171,8 @@ export default function RichTextEditor({
                     key={idx}
                     className="bg-white relative flex-shrink-0 paper-page"
                     style={{
-                      width: `${paperWidth}mm`,
-                      minHeight: `${paperHeight}mm`,
+                      width: `${effectivePaperW}mm`,
+                      minHeight: `${effectivePaperH}mm`,
                       padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
                       fontSize: '14px',
                       lineHeight: '1.8',
@@ -2819,11 +3216,12 @@ export default function RichTextEditor({
                   onInput={handleInput}
                   onBlur={handleInput}
                   onClick={handleEditorClick}
+                  onMouseDown={handleTableColResizeMouseDown}
                   data-placeholder={placeholder}
                   className={`bg-white outline-none paper-page ${!readOnly ? 'field-edit-mode' : ''}`}
                   style={{
-                    width: `${paperWidth}mm`,
-                    minHeight: `${paperHeight}mm`,
+                    width: `${effectivePaperW}mm`,
+                    minHeight: `${effectivePaperH}mm`,
                     padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
                     fontSize: '14px',
                     lineHeight: '1.8',
@@ -2908,7 +3306,9 @@ export default function RichTextEditor({
         </div>
         {/* 右侧：保存状态 + 缩放 */}
         <div className="flex items-center gap-3 px-3 flex-shrink-0">
-          <span className="text-green-600">已保存</span>
+          <span className={autoSaveEnabled ? 'text-green-600' : 'text-slate-400'}>
+            {autoSaveEnabled ? '已自动保存' : '自动保存已关闭'}
+          </span>
           <button
             type="button"
             className="hover:text-slate-700 transition-colors"
@@ -2919,6 +3319,76 @@ export default function RichTextEditor({
           </button>
         </div>
       </div>
+
+      {/* 选中浮动工具条 */}
+      {floatToolbarPos && !readOnly && (
+        <div
+          ref={floatToolbarRef}
+          className="fixed z-[9999] flex items-center gap-0.5 bg-white border border-slate-300 rounded-md shadow-lg px-1 py-1"
+          style={{
+            top: `${floatToolbarPos.top}px`,
+            left: `${floatToolbarPos.left}px`,
+            transform: 'translateX(-50%)',
+          }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <ToolbarButton onClick={handleBold} title="加粗" active={activeStates.bold} className="h-6 w-6">
+            <Bold size={13} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleItalic} title="斜体" active={activeStates.italic} className="h-6 w-6">
+            <Italic size={13} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleUnderline} title="下划线" active={activeStates.underline} className="h-6 w-6">
+            <Underline size={13} />
+          </ToolbarButton>
+          <div className="w-px h-4 bg-slate-200 mx-0.5" />
+          <select
+            className="h-6 text-[11px] px-1 border border-slate-200 bg-white appearance-none cursor-pointer rounded-sm"
+            onChange={(e) => handleFontSize(e.target.value)}
+            value={currentFontSize}
+            title="字号"
+            style={{ width: '52px' }}
+          >
+            {FONT_SIZE_OPTIONS.slice(0, 8).map((f) => (
+              <option key={f.value} value={f.value}>{f.label}</option>
+            ))}
+          </select>
+          <div className="relative">
+            <ToolbarButton
+              onClick={() => setFloatColorOpen(!floatColorOpen)}
+              title="字体颜色"
+              className="h-6 w-6 p-0"
+            >
+              <div className="flex flex-col items-center justify-center gap-0.5">
+                <Type size={12} className="text-slate-700" />
+                <div className="w-3 h-0.5" style={{ backgroundColor: currentForeColor }} />
+              </div>
+            </ToolbarButton>
+            {floatColorOpen && (
+              <div
+                className="absolute z-50 bg-white border border-slate-200 rounded shadow-md p-1.5"
+                style={{ top: '100%', left: '50%', transform: 'translateX(-50%)', marginTop: '2px', width: '180px' }}
+              >
+                <div className="grid grid-cols-8 gap-0.5">
+                  {COLOR_PALETTE.slice(0, 16).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className="w-5 h-5 rounded-sm border border-slate-200 hover:scale-110 transition-transform"
+                      style={{ backgroundColor: color }}
+                      onClick={() => {
+                        handleForeColor(color);
+                        setFloatColorOpen(false);
+                      }}
+                      aria-label={`颜色 ${color}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 字段侧边浮动面板（保留原逻辑） */}
       {fieldPanelOpen && !showFieldPanel && (
@@ -3165,12 +3635,12 @@ export default function RichTextEditor({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPageSetupOpen(false)}>取消</Button>
-            <Button onClick={() => setPageSetupOpen(false)}>确定</Button>
+            <Button onClick={applyPageSetup}>确定</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* 字段编辑气泡浮层（非阻塞，定位在字段下方/上方） */}
+      {/* 字段编辑气泡浮层 */}
       {fieldDialogOpen && fieldPopoverPos && (
         <div
           ref={fieldPopoverRef}

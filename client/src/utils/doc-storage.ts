@@ -24,6 +24,13 @@ export interface PatientHistoryItem {
   rawRecord: DocRecord | ClinicRecord;
 }
 
+export interface PatientHistoryGroups {
+  inpatient: PatientHistoryItem[];
+  outpatient: PatientHistoryItem[];
+  leke: PatientHistoryItem[];
+  past: PatientHistoryItem[];
+}
+
 // 兼容旧导入：从 shared 重新导出 DocRecord 类型
 export type { DocRecord, DocRecordStatus };
 
@@ -345,13 +352,13 @@ function clinicRecordToHistoryItem(record: ClinicRecord): PatientHistoryItem {
   };
 }
 
-/** 从日期字符串中提取 YYYY-MM-DD 部分用于比较 */
+/**
+ * 从日期字符串中提取 YYYY-MM-DD 部分用于比较
+ */
 function extractDatePart(dtStr: string): string {
   if (!dtStr) return '';
-  // 尝试匹配 YYYY-MM-DD 格式
   const m = dtStr.match(/^(\d{4}-\d{2}-\d{2})/);
   if (m) return m[1];
-  // 尝试 new Date
   const d = new Date(dtStr);
   if (!isNaN(d.getTime())) {
     const y = d.getFullYear();
@@ -363,117 +370,242 @@ function extractDatePart(dtStr: string): string {
 }
 
 /**
+ * 从 DocRecord 的 formData 中提取可用于患者身份匹配的 ID 类字段
+ * 优先级：patientId（记录本身） > 住院号 > 门诊号 > 身份证号 > 手机号
+ */
+function extractPatientIdentifiers(record: DocRecord): {
+  patientId: string;
+  inpatientNo: string;
+  outpatientNo: string;
+  idCard: string;
+  phone: string;
+  patientName: string;
+  gender: string;
+  age: string;
+} {
+  const fd = record.formData || {};
+  return {
+    patientId: record.patientId || '',
+    inpatientNo: String(fd.inpatientNo || fd.patientNo || '').trim(),
+    outpatientNo: String(fd.outpatientNo || fd.visitNo || fd.clinicNo || '').trim(),
+    idCard: String(fd.idCard || fd.idcard || fd.id_card || '').trim(),
+    phone: String(fd.phone || fd.mobile || fd.tel || '').trim(),
+    patientName: record.patientName || String(fd.patientName || '').trim(),
+    gender: String(fd.gender || '').trim(),
+    age: String(fd.age || '').trim(),
+  };
+}
+
+/**
+ * 判断两个患者身份是否匹配
+ * 规则：
+ * 1. 优先用 patientId / 住院号 / 门诊号 / 身份证号 精确匹配
+ * 2. 上述 ID 类字段都没有时，用姓名 + 性别 + 年龄 组合兜底匹配
+ * 3. 只有姓名不足以匹配（防止同名串）
+ */
+function isSamePatient(
+  a: {
+    patientId?: string;
+    inpatientNo?: string;
+    outpatientNo?: string;
+    idCard?: string;
+    phone?: string;
+    patientName?: string;
+    gender?: string;
+    age?: string;
+  },
+  b: {
+    patientId?: string;
+    inpatientNo?: string;
+    outpatientNo?: string;
+    idCard?: string;
+    phone?: string;
+    patientName?: string;
+    gender?: string;
+    age?: string;
+  },
+): boolean {
+  const norm = (v: string | undefined): string => (v || '').trim();
+  const aId = norm(a.patientId);
+  const bId = norm(b.patientId);
+  const aIn = norm(a.inpatientNo);
+  const bIn = norm(b.inpatientNo);
+  const aOut = norm(a.outpatientNo);
+  const bOut = norm(b.outpatientNo);
+  const aIdCard = norm(a.idCard);
+  const bIdCard = norm(b.idCard);
+
+  // ID 类精确匹配（任一匹配即确认是同一人）
+  if (aId && bId && aId === bId) return true;
+  if (aIn && bIn && aIn === bIn) return true;
+  if (aOut && bOut && aOut === bOut) return true;
+  if (aIdCard && bIdCard && aIdCard === bIdCard) return true;
+
+  // 检查双方是否都有 ID 类字段但不匹配 → 明确不是同一人
+  const aHasId = aId || aIn || aOut || aIdCard;
+  const bHasId = bId || bIn || bOut || bIdCard;
+  if (aHasId && bHasId) return false;
+
+  // 兜底：姓名 + 性别 + 年龄 三者都匹配才算同一人（降低同名误匹配概率）
+  const aName = norm(a.patientName);
+  const bName = norm(b.patientName);
+  const aGender = norm(a.gender);
+  const bGender = norm(b.gender);
+  const aAge = norm(a.age);
+  const bAge = norm(b.age);
+
+  if (!aName || !bName || aName !== bName) return false;
+  if (aGender && bGender && aGender !== bGender) return false;
+  // 年龄：只要双方都提供且不一致 → 不匹配；任一方缺失就放宽
+  if (aAge && bAge && aAge !== bAge) return false;
+  // 至少性别或年龄其中之一有匹配，避免纯姓名匹配
+  if (!(aGender && bGender) && !(aAge && bAge)) return false;
+
+  return true;
+}
+
+/**
  * 获取该患者的全部历史文书（住院 + 门诊 + LEKE门诊 + 既往住院）
- * 返回统一格式列表，按时间倒序
+ * 按四组返回，每组独立数组；空组返回空数组，由上层展示「暂无记录」
+ * 匹配优先级：patientId / 住院号 / 门诊号 > 姓名+性别+年龄兜底
  */
 export async function getAllPatientHistory(
   patientId: string,
   currentRecordId?: string,
   currentAdmissionDate?: string,
   patientName?: string,
-): Promise<PatientHistoryItem[]> {
-  if (!patientId) return [];
+  patientGender?: string,
+  patientAge?: string,
+): Promise<PatientHistoryGroups> {
+  // 目标患者身份（用于匹配）
+  const target = {
+    patientId,
+    patientName: patientName || '',
+    gender: patientGender || '',
+    age: patientAge || '',
+    inpatientNo: '',
+    outpatientNo: '',
+    idCard: '',
+    phone: '',
+  };
 
   let records: DocRecord[] = [];
 
-  // 1. 先尝试云端：不传 docId 拿该患者全部住院文书
+  // 1. 先尝试云端：不传 docId 拿该患者全部住院/门诊文书
   try {
     const res = await listDocRecords({ patientId });
     const items = res.items || [];
-    // 同步写入 localStorage
     items.forEach((item) => saveLocal(item));
     records = items;
     logger.debug(`云端获取患者全部文书成功，共 ${items.length} 条`);
   } catch (error) {
     logger.warn('云端获取患者全部文书失败，降级到本地存储', error);
-    // 2. 降级：从 localStorage 读取该患者所有本地记录
+    // 降级：从 localStorage 读取该患者所有本地记录（patientId 精确匹配）
     records = getAllLocalRecords().filter(
       (r) => r.patientId === patientId,
     );
+    // 如果 patientId 匹配不到，尝试身份兜底匹配（兼容旧数据 patientId 为空的情况）
+    if (records.length === 0 && patientName) {
+      records = getAllLocalRecords().filter((r) =>
+        isSamePatient(extractPatientIdentifiers(r), target)
+      );
+    }
   }
 
-  // 3. 转换 DocRecord 为统一格式，区分 inpatient / outpatient / past
   const currentAdmDate = extractDatePart(currentAdmissionDate || '');
-  const docItems: PatientHistoryItem[] = records
-    .filter((r) => r && r.id)
-    .map((r): PatientHistoryItem => {
-      const docIdNum = Number(r.docId) || 0;
-      const { type: baseType, typeLabel: baseLabel } = classifyDocType(docIdNum);
-      const dateStr = r.updatedAt || r.createdAt || '';
-      let displayDate = dateStr;
-      try {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          const h = String(d.getHours()).padStart(2, '0');
-          const min = String(d.getMinutes()).padStart(2, '0');
-          displayDate = `${y}-${m}-${day} ${h}:${min}`;
-        }
-      } catch {
-        // keep original
+
+  // 2. 转换 DocRecord → PatientHistoryItem，并区分 inpatient / outpatient / past
+  const inpatientItems: PatientHistoryItem[] = [];
+  const outpatientItems: PatientHistoryItem[] = [];
+  const pastItems: PatientHistoryItem[] = [];
+
+  for (const r of records) {
+    if (!r || !r.id) continue;
+    if (r.id === currentRecordId) continue; // 排除当前正在编辑的记录
+
+    const docIdNum = Number(r.docId) || 0;
+    const { type: baseType, typeLabel: baseLabel } = classifyDocType(docIdNum);
+    const dateStr = r.updatedAt || r.createdAt || '';
+    let displayDate = dateStr;
+    try {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const h = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        displayDate = `${y}-${m}-${day} ${h}:${min}`;
       }
+    } catch {
+      // keep original
+    }
 
-      // 判断是否为"既往住院"
-      let finalType: HistoryDocType = baseType;
-      let finalLabel = baseLabel;
-      if (
-        baseType === 'inpatient' &&
-        currentRecordId &&
-        r.id !== currentRecordId
-      ) {
-        const admDate = extractDatePart(
-          (r.formData?.admissionDate as string) || '',
-        );
-        const isPast = !currentAdmDate || (admDate && admDate < currentAdmDate);
-        if (isPast) {
-          finalType = 'past';
-          finalLabel = '既往住院';
-        }
+    const item: PatientHistoryItem = {
+      id: r.id,
+      name: r.docName || `文书 ${docIdNum}`,
+      type: baseType,
+      typeLabel: baseLabel,
+      date: displayDate,
+      content: formDataToPlainText(r.formData || {}),
+      templateId: docIdNum,
+      rawRecord: r,
+    };
+
+    if (baseType === 'outpatient') {
+      outpatientItems.push(item);
+    } else if (baseType === 'inpatient') {
+      // 判断是否为"既往住院"：入院日期早于当前
+      const admDate = extractDatePart(
+        (r.formData?.admissionDate as string) || '',
+      );
+      const isPast = currentAdmDate && admDate && admDate < currentAdmDate;
+      if (isPast) {
+        pastItems.push({ ...item, type: 'past', typeLabel: '既往住院' });
+      } else {
+        inpatientItems.push(item);
       }
+    }
+  }
 
-      return {
-        id: r.id,
-        name: r.docName || `文书 ${docIdNum}`,
-        type: finalType,
-        typeLabel: finalLabel,
-        date: displayDate,
-        content: formDataToPlainText(r.formData || {}),
-        templateId: docIdNum,
-        rawRecord: r,
-      };
-    });
-
-  // 4. 并行拉取 LEKE 门诊病历（按患者姓名匹配）
+  // 3. LEKE 门诊病历：先用 patientId 匹配，再用身份兜底
   let lekeItems: PatientHistoryItem[] = [];
   try {
-    const targetName = patientName?.trim();
-    if (targetName) {
-      const allClinic = getAllClinicRecords();
-      lekeItems = allClinic
-        .filter((r) => r && r.patientName?.trim() === targetName)
-        .map((r) => clinicRecordToHistoryItem(r));
-    }
+    const allClinic = getAllClinicRecords();
+    lekeItems = allClinic
+      .filter((r) => {
+        if (!r) return false;
+        const clinicIdent = {
+          patientId: r.patientId || '',
+          patientName: r.patientName || '',
+          gender: r.gender || '',
+          age: r.age || '',
+          inpatientNo: '',
+          outpatientNo: r.recordNo || '',
+          idCard: '',
+          phone: r.phone || '',
+        };
+        return isSamePatient(clinicIdent, target);
+      })
+      .map((r) => clinicRecordToHistoryItem(r));
   } catch (error) {
     logger.warn('获取 LEKE 门诊病历失败', error);
   }
 
-  // 5. 合并所有来源并按时间倒序
-  const allItems: PatientHistoryItem[] = [...docItems, ...lekeItems]
-    .sort((a, b) => b.date.localeCompare(a.date));
+  // 4. 各组按时间倒序
+  const sortDesc = (a: PatientHistoryItem, b: PatientHistoryItem): number =>
+    b.date.localeCompare(a.date);
+  inpatientItems.sort(sortDesc);
+  outpatientItems.sort(sortDesc);
+  lekeItems.sort(sortDesc);
+  pastItems.sort(sortDesc);
 
-  // 6. 去重（按 id）
-  const seen = new Set<string>();
-  const deduped: PatientHistoryItem[] = [];
-  for (const item of allItems) {
-    if (!seen.has(item.id)) {
-      seen.add(item.id);
-      deduped.push(item);
-    }
-  }
-
-  return deduped;
+  return {
+    inpatient: inpatientItems,
+    outpatient: outpatientItems,
+    leke: lekeItems,
+    past: pastItems,
+  };
 }
 
 /**

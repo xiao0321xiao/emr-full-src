@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import '@client/src/components/a4-stacking.css';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { SECTION_EN_MAP } from '../utils/section-titles';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -159,13 +160,11 @@ interface EmrA4ContainerProps {
 export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps) {
   return (
     <div
-      className={`mx-auto bg-white border border-slate-300 rounded-lg shadow-sm print:border-0 print:shadow-none ${className}`}
+      className={`a4-paper mx-auto ${className}`}
       style={{
         width: '210mm',
-        maxWidth: '100%',
         minHeight: '297mm',
         padding: '20mm 25mm',
-        boxSizing: 'border-box',
       }}
     >
       {children}
