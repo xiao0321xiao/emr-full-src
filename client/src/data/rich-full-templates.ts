@@ -2,10 +2,13 @@
 // key 与 docTemplates 的 id 对齐
 // 模板结构：院徽+中英文院名居中 → 文书标题 → 患者信息栏 → 分节内容 → 签名落款
 
-const FIELD_STYLE = 'color:#000;background:transparent;padding:0 2px;cursor:text;display:inline-block;min-width:6em;border-bottom:1px solid #94a3b8;text-align:center;';
+const FIELD_STYLE =
+  'color:#475569;background-color:#f8fafc;padding:0 2px;cursor:pointer;' +
+  'white-space:nowrap;vertical-align:baseline;font-size:inherit;' +
+  'line-height:inherit;font-family:inherit;display:inline;';
 
 function field(key: string, label: string): string {
-  return `<span class="field-placeholder" data-field="${key}" style="${FIELD_STYLE}">${'\u00A0'.repeat(4)}</span>`;
+  return `<span class="field-placeholder" data-field="${key}" data-label="${label}" style="${FIELD_STYLE}">{{${label}}}</span>`;
 }
 
 // 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中）

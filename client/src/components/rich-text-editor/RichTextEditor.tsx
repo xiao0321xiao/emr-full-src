@@ -1203,7 +1203,9 @@ export default function RichTextEditor({
     if (fieldEl) {
       const key = fieldEl.getAttribute('data-field');
       if (!key) return;
-      const label = fieldEl.getAttribute('data-label') || key;
+      const label = fieldEl.getAttribute('data-label')
+        || fieldEl.textContent?.replace(/^\{\{|\}\}$/g, '').trim()
+        || key;
       const savedValue = fieldEl.getAttribute('data-value') || '';
       const category = detectFieldType(key, label);
       setActiveFieldKey(key);
@@ -2155,21 +2157,8 @@ export default function RichTextEditor({
           line-height: inherit;
           font-family: inherit;
           text-align: left;
-          position: relative;
           border: none;
           border-radius: 0;
-        }
-        .rich-editor-wrapper .field-edit-mode .field-placeholder::before {
-          content: '{{';
-          color: #94a3b8;
-          margin-right: 1px;
-          font-weight: 500;
-        }
-        .rich-editor-wrapper .field-edit-mode .field-placeholder::after {
-          content: '}}';
-          color: #94a3b8;
-          margin-left: 1px;
-          font-weight: 500;
         }
         .rich-editor-wrapper .field-edit-mode .field-placeholder:hover {
           background-color: #f1f5f9;
@@ -2179,22 +2168,12 @@ export default function RichTextEditor({
         .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""] {
           display: inline;
           border-bottom: none;
-          min-width: 0;
+          min-width: 4em;
           text-align: left;
           color: #94a3b8 !important;
           padding: 0 2px;
           vertical-align: baseline;
           white-space: nowrap;
-        }
-        .rich-editor-wrapper .field-edit-mode .field-placeholder:not([data-value])::before,
-        .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""]::before {
-          content: '{{';
-          color: #cbd5e1;
-        }
-        .rich-editor-wrapper .field-edit-mode .field-placeholder:not([data-value])::after,
-        .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""]::after {
-          content: '}}';
-          color: #cbd5e1;
         }
 
         /* 打印样式 */
@@ -2273,11 +2252,6 @@ export default function RichTextEditor({
             display: inline !important;
             font-family: inherit !important;
             font-size: inherit !important;
-          }
-          .field-placeholder::before,
-          .field-placeholder::after {
-            content: none !important;
-            display: none !important;
           }
           /* 打印时无值的字段显示下划线 */
           .field-placeholder:not([data-value]),

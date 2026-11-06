@@ -7,6 +7,8 @@ import {
   deleteDocRecord as apiDeleteDocRecord,
 } from '@client/src/api/emr-docs';
 import { docTemplates } from '@client/src/data/doc-templates';
+import { getAllRecords as getAllClinicRecords } from '@client/src/data/clinic';
+import type { ClinicRecord } from '@client/src/data/clinic';
 import type { DocRecord, DocRecordStatus, QcDocStatus } from '@shared/api.interface';
 
 export type HistoryDocType = 'inpatient' | 'outpatient' | 'leke' | 'past';
@@ -19,7 +21,7 @@ export interface PatientHistoryItem {
   date: string;
   content: string;
   templateId: number;
-  rawRecord: DocRecord;
+  rawRecord: DocRecord | ClinicRecord;
 }
 
 // 兼容旧导入：从 shared 重新导出 DocRecord 类型
@@ -294,12 +296,81 @@ function formDataToPlainText(
   return parts.join('\n');
 }
 
+/** 将 ClinicRecord 转为纯文本摘要（主诉+现病史+既往史+诊断，每段一行） */
+function clinicRecordToPlainText(record: ClinicRecord): string {
+  const parts: string[] = [];
+  if (record.chiefComplaint?.trim()) {
+    parts.push(`主诉：${record.chiefComplaint.trim()}`);
+  }
+  if (record.presentIllness?.trim()) {
+    parts.push(`现病史：${record.presentIllness.trim()}`);
+  }
+  if (record.pastHistory?.trim()) {
+    parts.push(`既往史：${record.pastHistory.trim()}`);
+  }
+  if (record.diagnoses && record.diagnoses.length > 0) {
+    const dxNames = record.diagnoses
+      .map((d) => d.displayName || d.customName || d.diseaseKey)
+      .filter(Boolean);
+    if (dxNames.length > 0) {
+      parts.push(`诊断：${dxNames.join('、')}`);
+    }
+  }
+  return parts.join('\n');
+}
+
+/** 将 ClinicRecord 转为 PatientHistoryItem（LEKE 门诊来源） */
+function clinicRecordToHistoryItem(record: ClinicRecord): PatientHistoryItem {
+  const name = `${record.department}门诊 - ${record.chiefComplaint || '初诊'}`;
+  let dateStr = record.visitDate || '';
+  // 格式化为 YYYY-MM-DD
+  if (dateStr) {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      dateStr = `${y}-${m}-${day}`;
+    }
+  }
+  return {
+    id: `leke_${record.id}`,
+    name,
+    type: 'leke',
+    typeLabel: 'LEKE门诊',
+    date: dateStr,
+    content: clinicRecordToPlainText(record),
+    templateId: 0,
+    rawRecord: record,
+  };
+}
+
+/** 从日期字符串中提取 YYYY-MM-DD 部分用于比较 */
+function extractDatePart(dtStr: string): string {
+  if (!dtStr) return '';
+  // 尝试匹配 YYYY-MM-DD 格式
+  const m = dtStr.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  // 尝试 new Date
+  const d = new Date(dtStr);
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${mo}-${day}`;
+  }
+  return '';
+}
+
 /**
- * 获取该患者的全部历史文书（住院各类型 + 门诊 + 本地兜底）
+ * 获取该患者的全部历史文书（住院 + 门诊 + LEKE门诊 + 既往住院）
  * 返回统一格式列表，按时间倒序
  */
 export async function getAllPatientHistory(
   patientId: string,
+  currentRecordId?: string,
+  currentAdmissionDate?: string,
+  patientName?: string,
 ): Promise<PatientHistoryItem[]> {
   if (!patientId) return [];
 
@@ -321,12 +392,13 @@ export async function getAllPatientHistory(
     );
   }
 
-  // 3. 转换为统一格式
-  const items: PatientHistoryItem[] = records
+  // 3. 转换 DocRecord 为统一格式，区分 inpatient / outpatient / past
+  const currentAdmDate = extractDatePart(currentAdmissionDate || '');
+  const docItems: PatientHistoryItem[] = records
     .filter((r) => r && r.id)
     .map((r): PatientHistoryItem => {
       const docIdNum = Number(r.docId) || 0;
-      const { type, typeLabel } = classifyDocType(docIdNum);
+      const { type: baseType, typeLabel: baseLabel } = classifyDocType(docIdNum);
       const dateStr = r.updatedAt || r.createdAt || '';
       let displayDate = dateStr;
       try {
@@ -342,24 +414,59 @@ export async function getAllPatientHistory(
       } catch {
         // keep original
       }
+
+      // 判断是否为"既往住院"
+      let finalType: HistoryDocType = baseType;
+      let finalLabel = baseLabel;
+      if (
+        baseType === 'inpatient' &&
+        currentRecordId &&
+        r.id !== currentRecordId
+      ) {
+        const admDate = extractDatePart(
+          (r.formData?.admissionDate as string) || '',
+        );
+        const isPast = !currentAdmDate || (admDate && admDate < currentAdmDate);
+        if (isPast) {
+          finalType = 'past';
+          finalLabel = '既往住院';
+        }
+      }
+
       return {
         id: r.id,
         name: r.docName || `文书 ${docIdNum}`,
-        type,
-        typeLabel,
+        type: finalType,
+        typeLabel: finalLabel,
         date: displayDate,
         content: formDataToPlainText(r.formData || {}),
         templateId: docIdNum,
         rawRecord: r,
       };
-    })
-    // 按时间倒序
+    });
+
+  // 4. 并行拉取 LEKE 门诊病历（按患者姓名匹配）
+  let lekeItems: PatientHistoryItem[] = [];
+  try {
+    const targetName = patientName?.trim();
+    if (targetName) {
+      const allClinic = getAllClinicRecords();
+      lekeItems = allClinic
+        .filter((r) => r && r.patientName?.trim() === targetName)
+        .map((r) => clinicRecordToHistoryItem(r));
+    }
+  } catch (error) {
+    logger.warn('获取 LEKE 门诊病历失败', error);
+  }
+
+  // 5. 合并所有来源并按时间倒序
+  const allItems: PatientHistoryItem[] = [...docItems, ...lekeItems]
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  // 4. 去重（按 id）
+  // 6. 去重（按 id）
   const seen = new Set<string>();
   const deduped: PatientHistoryItem[] = [];
-  for (const item of items) {
+  for (const item of allItems) {
     if (!seen.has(item.id)) {
       seen.add(item.id);
       deduped.push(item);

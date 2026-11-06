@@ -724,4 +724,50 @@ export const EMR_SECTION_TITLE_CSS = `
   }
 `
 
+// ============================================================
+// 中英文标题等宽适配（编辑态复用）
+// ============================================================
+
+/**
+ * 让 .section-title-en 英文标题与上一个兄弟元素 .section-title / .doc-section-title 中文标题等宽
+ * 算法：测量中文宽度 → letter-spacing 拉伸英文 → 超 maxLs(0.12em) 时 scaleX 拉伸
+ * 英文宽度最终 = 中文宽度，误差 ±2px
+ * @param containerEl 容器元素，内部查找所有标题对（不传则用 document）
+ */
+export function fitEnTitleWidth(
+  containerEl?: HTMLElement | Document,
+): void {
+  const root = containerEl ?? document;
+  const titles = root.querySelectorAll<HTMLElement>(
+    '.section-title, .doc-section-title',
+  );
+  titles.forEach((title) => {
+    const en = title.nextElementSibling as HTMLElement | null;
+    if (!en || !en.classList.contains('section-title-en')) return;
+    const targetW = title.offsetWidth;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    const enW = en.offsetWidth;
+    const text = en.textContent || '';
+    const gaps = text.length - 1;
+    const fontSize =
+      parseFloat(window.getComputedStyle(en).fontSize) || 11;
+    const maxLs = 0.12 * fontSize;
+    if (gaps > 0 && enW > 0 && targetW > 0) {
+      const diff = targetW - enW;
+      const ls = diff / gaps;
+      if (ls <= maxLs) {
+        en.style.letterSpacing = `${ls}px`;
+      } else {
+        en.style.letterSpacing = `${maxLs}px`;
+        // 重新测量应用最大 letter-spacing 后的宽度
+        const newW = en.offsetWidth;
+        const scale = targetW / newW;
+        en.style.transform = `scaleX(${scale})`;
+        en.style.transformOrigin = 'left';
+      }
+    }
+  });
+}
+
 export default BilingualTitle;
