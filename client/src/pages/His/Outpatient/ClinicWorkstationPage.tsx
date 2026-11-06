@@ -4042,8 +4042,8 @@ export default function ClinicWorkstationPage() {
 
       {/* ============ 门诊接诊完整病历弹窗 ============ */}
       <Dialog open={consultOpen} onOpenChange={setConsultOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="flex flex-row items-center justify-between">
+        <DialogContent className="sm:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden p-0 gap-0">
+          <DialogHeader className="flex flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
              <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
              <div className="flex items-center gap-2">
                {/* 盖章按钮（醒目位置） */}
@@ -4092,7 +4092,22 @@ export default function ClinicWorkstationPage() {
             </div>
            </DialogHeader>
 
-           <div id="print-content" className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed">
+           <div className="flex-1 overflow-y-auto min-h-0" style={{ backgroundColor: '#f1f5f9', padding: '20px 24px' }}>
+            <div
+              id="print-content"
+              className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed"
+              style={{
+                width: '210mm',
+                maxWidth: '100%',
+                minHeight: '297mm',
+                padding: '15mm 18mm',
+                margin: '0 auto',
+                background: '#fff',
+                border: '1px solid #cbd5e1',
+                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                boxSizing: 'border-box',
+              }}
+            >
              {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
                 <div className="flex items-center gap-3">
@@ -4533,7 +4548,7 @@ export default function ClinicWorkstationPage() {
                                   key={check.name + check.category}
                                   className="flex items-center gap-2 py-1.5"
                                 >
-                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 truncate" title={check.name}>
+                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
                                     {check.name}
                                   </div>
                                   <Input
@@ -4589,14 +4604,14 @@ export default function ClinicWorkstationPage() {
                                 key={check.name + check.category}
                                 className="flex items-center gap-2 py-1.5 border-b border-amber-100"
                               >
-                                <div className="text-sm text-slate-700 w-44 flex-shrink-0 truncate" title={check.name}>
-                                  {check.name}
-                                </div>
-                                <Input
-                                  value={check.result}
-                                  onChange={(e) => updateAuxResult(index, e.target.value)}
-                                  placeholder="请输入检查结果"
-                                  className="doc-emr-input flex-1"
+                                <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
+                                {check.name}
+                              </div>
+                              <Input
+                                value={check.result}
+                                onChange={(e) => updateAuxResult(index, e.target.value)}
+                                placeholder="请输入检查结果"
+                                className="doc-emr-input flex-1"
                                 />
                                 <Input
                                   value={check.unit}
@@ -4820,7 +4835,7 @@ export default function ClinicWorkstationPage() {
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2 flex-1 min-w-0">
                                 <Scissors size={14} className="text-blue-600 flex-shrink-0" />
-                                <span className={`font-medium text-sm truncate ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
+                                <span className={`font-medium text-sm whitespace-normal break-words ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
                                   {item.surgeryName}
                                 </span>
                                 <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5 flex-shrink-0">
@@ -4831,7 +4846,7 @@ export default function ClinicWorkstationPage() {
                                     患者拒绝
                                   </Badge>
                                 )}
-                                <span className="text-xs text-slate-400 truncate">{item.department}</span>
+                                <span className="text-xs text-slate-400 whitespace-normal break-words">{item.department}</span>
                               </div>
                               <div className="flex items-center gap-1 flex-shrink-0">
                                 <div className="flex items-center gap-1 mr-1">
@@ -5365,7 +5380,7 @@ export default function ClinicWorkstationPage() {
                                         {item.brandName && item.brandName !== item.genericName && (
                                           <div className={`text-xs leading-tight mt-1 whitespace-normal break-words ${item.patientRefused ? 'text-slate-300' : 'text-slate-500'}`} title={item.brandName}>（{item.brandName}）</div>
                                         )}
-                                        <div className="text-[11px] text-slate-400 leading-tight mt-1 truncate" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
+                                        <div className="text-[11px] text-slate-400 leading-tight mt-1 whitespace-normal break-words" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
                                       </div>
                                       {item.patientRefused && (
                                         <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
@@ -5778,7 +5793,7 @@ export default function ClinicWorkstationPage() {
                             <Badge variant="secondary" className="bg-blue-50 text-blue-600">
                               {record.department}
                             </Badge>
-                             <span className="text-slate-600 max-w-[200px] truncate" title={record.diagnosis}>
+                             <span className="text-slate-600 max-w-[280px] whitespace-normal break-words" title={record.diagnosis}>
                                {record.diagnosis}
                              </span>
                             <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
@@ -6029,8 +6044,9 @@ export default function ClinicWorkstationPage() {
                </div>
            </div>
 
+            </div>
            {/* ===== 底部操作按钮 ===== */}
-           <DialogFooter className="gap-2 print:hidden">
+           <DialogFooter className="gap-2 print:hidden flex-shrink-0 border-t border-slate-200 px-5 py-3 m-0">
             <Button variant="outline" onClick={() => setConsultOpen(false)}>
               取消
             </Button>

@@ -23,6 +23,7 @@ import {
   FileText,
   Edit3,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -69,6 +70,7 @@ import {
   submitConsultation,
   replyConsultation,
   cancelConsultation,
+  deleteConsultation,
 } from '@client/src/api/his';
 import type {
   HisConsultation,
@@ -476,6 +478,21 @@ export default function ConsultationPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteConsultation(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('已删除');
+      setActionDialog({ type: '', open: false });
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('删除失败', err);
+      toast.error('删除失败');
+    },
+  });
+
   const resetForm = () => {
     setForm({
       patientName: '',
@@ -667,13 +684,17 @@ export default function ConsultationPage() {
       case 'cancel':
         cancelMutation.mutate(selectedRecord.id);
         break;
+      case 'delete':
+        deleteMutation.mutate(selectedRecord.id);
+        break;
     }
   };
 
   const isActionPending =
     submitMutation.isPending ||
     replyMutation.isPending ||
-    cancelMutation.isPending;
+    cancelMutation.isPending ||
+    deleteMutation.isPending;
 
   // ===== A4 文档版式 =====
   const buildPrintHtml = (r: HisConsultation): string => {
@@ -1093,8 +1114,20 @@ export default function ConsultationPage() {
                           variant="ghost"
                           className="h-7 text-xs text-red-500"
                           onClick={() => handleAction('cancel', item)}
+                          title="取消申请"
                         >
                           <X className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {activeTab === 'mine' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => handleAction('delete', item)}
+                          title="删除"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       )}
                     </div>
@@ -1468,6 +1501,20 @@ export default function ConsultationPage() {
             <Button variant="outline" onClick={handleExportTemplate}>
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
+            {selectedRecord && activeTab === 'mine' && (
+              <Button
+                variant="outline"
+                className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                onClick={() => {
+                  setDetailOpen(false);
+                  setTimeout(() => {
+                    if (selectedRecord) handleAction('delete', selectedRecord);
+                  }, 50);
+                }}
+              >
+                <Trash2 className="w-4 h-4 mr-1" /> 删除
+              </Button>
+            )}
             <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
               <Printer className="w-4 h-4 mr-1" /> 打印
             </Button>
@@ -1539,6 +1586,9 @@ export default function ConsultationPage() {
             {actionDialog.type === 'cancel' && (
               <p className="text-sm text-slate-600">确定取消该会诊申请？取消后不可恢复。</p>
             )}
+            {actionDialog.type === 'delete' && (
+              <p className="text-sm text-slate-600">确定删除该会诊申请？删除后不可恢复，请谨慎操作。</p>
+            )}
           </div>
           <DialogFooter className="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-3 m-0 flex-shrink-0">
             <Button variant="outline" onClick={() => setActionDialog({ type: '', open: false })}>
@@ -1546,7 +1596,7 @@ export default function ConsultationPage() {
             </Button>
             <Button
               className={
-                actionDialog.type === 'cancel'
+                actionDialog.type === 'cancel' || actionDialog.type === 'delete'
                   ? 'bg-red-500 hover:bg-red-600'
                   : 'bg-[#2b6cb0] hover:bg-[#2c5282]'
               }

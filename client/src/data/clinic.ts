@@ -1173,7 +1173,7 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   auxiliaryExamScales?: string[];
-  auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
+  auxiliaryExamSpecialtyExams?: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];
   preliminaryImpressions: PreliminaryImpressionItem[];

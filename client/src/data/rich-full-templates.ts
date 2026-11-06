@@ -2,10 +2,10 @@
 // key 与 docTemplates 的 id 对齐
 // 模板结构：院徽+中英文院名居中 → 文书标题 → 患者信息栏 → 分节内容 → 签名落款
 
-const FIELD_STYLE = 'color:#1a202c;border-bottom:1px dashed #c8c8c8;padding:0 2px;cursor:text;display:inline-block;min-width:40px;';
+const FIELD_STYLE = 'color:#000;background:transparent;padding:0 2px;cursor:text;display:inline-block;min-width:6em;border-bottom:1px solid #94a3b8;text-align:center;';
 
 function field(key: string, label: string): string {
-  return `<span class="field-placeholder" data-field="${key}" style="${FIELD_STYLE}">{${label}}</span>`;
+  return `<span class="field-placeholder" data-field="${key}" style="${FIELD_STYLE}">${'\u00A0'.repeat(4)}</span>`;
 }
 
 // 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中）
@@ -35,7 +35,7 @@ function buildPatientInfoBar(fields: Array<[string, string, string]>): string {
   // fields: [label, fieldKey, minWidth]
   const cells = fields.map(([label, key, minW]) => `
     <div style="display:flex;align-items:flex-end;gap:2px;min-width:${minW};flex:1 1 calc(25% - 8px);padding:2px 0;">
-      <span style="font-size:12px;white-space:nowrap;flex-shrink:0;">${label}：</span>
+      <span style="font-size:12px;white-space:nowrap;flex-shrink:0;text-align:left;">${label}：</span>
       <span style="flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;">
         ${field(key, label)}
       </span>
@@ -66,9 +66,11 @@ function contentParagraph(text: string): string {
 function labeledLine(label: string, key: string, content: string): string {
   if (!label) return '';
   return `
-<div style="line-height:1.8;margin:4px 0;">
-  <span style="font-weight:bold;">${label}：</span>
-  ${key ? field(key, label) : content}
+<div style="display:flex;align-items:flex-end;gap:4px;line-height:1.8;margin:4px 0;">
+  <span style="font-weight:bold;white-space:nowrap;flex-shrink:0;">${label}：</span>
+  <span style="flex:1;min-width:0;">
+    ${key ? field(key, label) : content}
+  </span>
 </div>`;
 }
 
@@ -117,32 +119,22 @@ export const richFullTemplates: Record<string, string> = {
     const body = `
 ${sectionTitle('病　史')}
 ${labeledLine('主　　诉', 'chiefComplaint', '')}
-${contentParagraph(field('chiefComplaint', '主诉'))}
 ${labeledLine('现 病 史', 'presentIllness', '')}
-${contentParagraph(field('presentIllness', '现病史'))}
 ${labeledLine('既 往 史', 'pastHistory', '')}
-${contentParagraph(field('pastHistory', '既往史'))}
 ${labeledLine('个 人 史', 'personalHistory', '')}
-${contentParagraph(field('personalHistory', '个人史'))}
 ${labeledLine('家 族 史', 'familyHistory', '')}
-${contentParagraph(field('familyHistory', '家族史'))}
 ${sectionTitle('体格检查')}
 ${labeledLine('生命体征', 'vitalSigns', field('vitalSigns', '生命体征'))}
 ${contentParagraph(field('generalExam', '一般检查'))}
 ${contentParagraph(field('systemExam', '系统检查'))}
 ${labeledLine('专科检查', 'specialExam', '')}
-${contentParagraph(field('specialExam', '专科检查'))}
 ${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', '辅助检查'))}
 ${sectionTitle('诊断与处理')}
 ${labeledLine('初步诊断', 'preliminaryDiagnosis', '')}
-${contentParagraph(field('preliminaryDiagnosis', '初步诊断'))}
 ${labeledLine('鉴别诊断', 'differentialDiagnosis', '')}
-${contentParagraph(field('differentialDiagnosis', '鉴别诊断'))}
 ${labeledLine('处理意见', 'treatmentPlan', '')}
-${contentParagraph(field('treatmentPlan', '处理意见'))}
 ${labeledLine('复诊安排', 'followUp', '')}
-${contentParagraph(field('followUp', '复诊安排'))}
 `;
     const signature = signatureBlock([['医师签名', 'doctorName']], 'visitDate');
     return header + infoBar + body + signature;
@@ -162,26 +154,17 @@ ${contentParagraph(field('followUp', '复诊安排'))}
     const body = `
 ${sectionTitle('复诊情况')}
 ${labeledLine('病情变化', 'conditionChange', '')}
-${contentParagraph(field('conditionChange', '病情变化'))}
 ${labeledLine('主诉症状变化', 'symptomReview', '')}
-${contentParagraph(field('symptomReview', '主诉症状变化'))}
 ${labeledLine('用药后反应', 'medicationEffect', '')}
-${contentParagraph(field('medicationEffect', '用药后反应'))}
 ${labeledLine('不良反应', 'sideEffects', '')}
-${contentParagraph(field('sideEffects', '不良反应'))}
 ${labeledLine('本次查体发现', 'examFindings', '')}
-${contentParagraph(field('examFindings', '本次查体发现'))}
 ${sectionTitle('辅助检查回报')}
 ${contentParagraph(field('auxiliaryResults', '辅助检查回报'))}
 ${sectionTitle('诊断处理')}
 ${labeledLine('本次诊断', 'currentDiagnosis', '')}
-${contentParagraph(field('currentDiagnosis', '本次诊断'))}
 ${labeledLine('治疗方案调整', 'treatmentAdjust', '')}
-${contentParagraph(field('treatmentAdjust', '治疗方案调整'))}
 ${labeledLine('下一步安排', 'nextPlan', '')}
-${contentParagraph(field('nextPlan', '下一步安排'))}
 ${labeledLine('复诊时间', 'followUpDate', '')}
-${contentParagraph(field('followUpDate', '复诊时间'))}
 `;
     const signature = signatureBlock([['医师签名', 'doctorName']], 'visitDate');
     return header + infoBar + body + signature;
@@ -201,35 +184,21 @@ ${contentParagraph(field('followUpDate', '复诊时间'))}
     const body = `
 ${sectionTitle('转诊信息')}
 ${labeledLine('转出机构', 'transferFrom', '')}
-${contentParagraph(field('transferFrom', '转出机构'))}
 ${labeledLine('拟转往机构', 'transferTo', '')}
-${contentParagraph(field('transferTo', '拟转往机构'))}
 ${labeledLine('拟转科室', 'transferDept', '')}
-${contentParagraph(field('transferDept', '拟转科室'))}
 ${labeledLine('转诊日期', 'transferDate', '')}
-${contentParagraph(field('transferDate', '转诊日期'))}
 ${labeledLine('诊　　断', 'diagnosis', '')}
-${contentParagraph(field('diagnosis', '诊断'))}
 ${sectionTitle('病情摘要')}
 ${labeledLine('主　　诉', 'chiefComplaint', '')}
-${contentParagraph(field('chiefComplaint', '主诉'))}
 ${labeledLine('现病史摘要', 'presentIllness', '')}
-${contentParagraph(field('presentIllness', '现病史摘要'))}
 ${labeledLine('主要查体发现', 'examFindings', '')}
-${contentParagraph(field('examFindings', '主要查体发现'))}
 ${labeledLine('重要辅助检查', 'auxiliaryResults', '')}
-${contentParagraph(field('auxiliaryResults', '重要辅助检查'))}
 ${sectionTitle('转诊原因与目的')}
 ${labeledLine('已给予治疗', 'treatmentGiven', '')}
-${contentParagraph(field('treatmentGiven', '已给予治疗'))}
 ${labeledLine('转诊原因', 'transferReason', '')}
-${contentParagraph(field('transferReason', '转诊原因'))}
 ${labeledLine('转诊目的', 'transferPurpose', '')}
-${contentParagraph(field('transferPurpose', '转诊目的'))}
 ${labeledLine('转送方式', 'transferMode', '')}
-${contentParagraph(field('transferMode', '转送方式'))}
 ${labeledLine('陪同医师', 'accompanyingDoctor', '')}
-${contentParagraph(field('accompanyingDoctor', '陪同医师'))}
 `;
     const signature = signatureBlock([['转出医师', 'transferringDoctor']], 'issueDate');
     return header + infoBar + body + signature;

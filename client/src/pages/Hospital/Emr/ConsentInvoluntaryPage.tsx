@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -7,17 +7,13 @@ import {
   Save,
   Printer,
   Send,
-  User,
   ArrowLeft,
   AlertTriangle,
   CheckCircle,
   Stethoscope,
   Image as ImageIcon,
-  FileText,
   Eye,
-  Edit3,
 } from 'lucide-react';
-import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
@@ -137,28 +133,68 @@ export default function ConsentInvoluntaryPage() {
   const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
-  const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+
+  // 初始化默认患者（雷琪媛）及日期
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    // 如果还没有选中患者，尝试从 EMR 全局上下文 localStorage 或默认值加载
+    if (!selectedPatientId) {
+      try {
+        const globalRaw = localStorage.getItem('emr_selected_patient');
+        if (globalRaw) {
+          const p = JSON.parse(globalRaw);
+          if (p && p.id) {
+            handlePatientChange(p);
+            return;
+          }
+        }
+      } catch { /* ignore */ }
+      // 默认：雷琪媛 - 住院患者
+      const defaultPatient: Patient = {
+        id: 'default-lei-qiyuan',
+        patientNo: 'ZY2206104954',
+        inpatientNo: 'ZY2206104954',
+        name: '雷琪媛',
+        gender: '女',
+        age: '17',
+        phone: '13800138002',
+        idCard: '110102200905151234',
+        address: '北京市海淀区中关村大街1号',
+        department: '精神心理科',
+        ward: '精神心理科一病区',
+        bedNo: '006',
+        patientType: '住院',
+        admissionDate: '2026-10-25T09:15:00+08:00',
+        diagnosis: '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍',
+        status: 'active',
+      };
+      handlePatientChange(defaultPatient);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 初始化日期
   useEffect(() => {
     setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
   }, [selectedPatientId]);
 
-  // localStorage 持久化
+  // localStorage 持久化（仅在有有效患者数据时加载，否则保留默认患者）
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved);
-        if (data.selectedPatientId) setSelectedPatientId(data.selectedPatientId);
-        if (data.patientName) setPatientName(data.patientName);
+        // 仅当保存的数据中包含有效患者 ID 时才加载，避免空数据覆盖默认患者
+        if (!data.selectedPatientId) return;
+        setSelectedPatientId(data.selectedPatientId);
+        if (data.patientName !== undefined) setPatientName(data.patientName);
         if (data.patientGender) setPatientGender(data.patientGender);
         if (data.patientAge !== undefined) setPatientAge(data.patientAge);
-        if (data.department) setDepartment(data.department);
+        if (data.department !== undefined) setDepartment(data.department);
         if (data.bedNo !== undefined) setBedNo(data.bedNo);
-        if (data.patientNo) setPatientNo(data.patientNo);
+        if (data.patientNo !== undefined) setPatientNo(data.patientNo);
         if (data.diagnosisText !== undefined) {
           setDiagnosisText(data.diagnosisText);
           setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
@@ -167,9 +203,9 @@ export default function ConsentInvoluntaryPage() {
         if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
         if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
         if (data.guardianName !== undefined) setGuardianName(data.guardianName);
-      if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
-      if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
-      if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
+        if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
+        if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
+        if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
         if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
         if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
         if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
@@ -463,8 +499,10 @@ export default function ConsentInvoluntaryPage() {
                 打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
              </div>
              <Button variant="outline" onClick={() => setViewOpen(true)}><Eye className="w-4 h-4 mr-1" /> 预览</Button>
-             <Button variant="outline" onClick={() => setEditOpen(true)}><Edit3 className="w-4 h-4 mr-1" /> 编辑</Button>
-             <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}><Save className="w-4 h-4 mr-1" /> 保存</Button>
+             <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" /> 打印</Button>
+             <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" /> 导出图片</Button>
+             <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" /> 保存</Button>
+             <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" /> 提交</Button>
            </div>
          </div>
 
@@ -479,28 +517,22 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
-      {/* 编辑弹窗 */}
-      <A4DocumentDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        title="非自愿住院通知书"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
-              <Eye className="w-4 h-4 mr-1" /> 预览
-            </Button>
-            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 提交
-            </Button>
-          </>
-        }
+      {/* A4 纸张：页内直接渲染 */}
+      <div
+        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
+        data-print-content
+        style={{
+          width: '210mm',
+          maxWidth: '100%',
+          minHeight: '297mm',
+          padding: '15mm 18mm',
+          margin: '0 auto',
+          boxSizing: 'border-box',
+        }}
       >
-        <div className="w-full" data-print-content>
-        <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center justify-center gap-[6px] w-full relative">
+        {/* 页眉：院徽 + 中英文院名 + 主标题 + 分隔线（与 buildHeader/xiangyaHeaderHtml 版式一致） */}
+        <div className="print-header text-center mb-4">
+          <div className="flex items-center justify-center gap-[6px] w-full">
             <Image
               src={nailongEmblem}
               alt="院徽"
@@ -509,10 +541,10 @@ export default function ConsentInvoluntaryPage() {
             />
             <div
               className="flex flex-col items-stretch justify-center flex-shrink-0"
-              style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+              style={{ width: `${Math.max(320, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(320, hospitalName.length * 24 + 24)}px` }}
             >
               <div
-                className="font-bold text-black"
+                className="font-bold"
                 style={{
                   fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
                   fontSize: '24px',
@@ -523,99 +555,87 @@ export default function ConsentInvoluntaryPage() {
                   width: '100%',
                   whiteSpace: 'nowrap',
                   height: '30px',
+                  color: '#1a365d',
                 }}
               >
                 {hospitalName}
               </div>
               <div
-                className="text-black"
                 style={{
                   fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
                   fontSize: '13px',
-                  fontWeight: 600,
                   fontStyle: 'italic',
+                  fontWeight: 500,
                   letterSpacing: '1.5px',
                   wordSpacing: '0.18em',
                   lineHeight: 1.25,
-                  marginTop: '1px',
+                  marginTop: '2px',
                   textAlign: 'justify',
                   textAlignLast: 'justify',
                   textJustify: 'inter-word',
                   width: '100%',
                   whiteSpace: 'nowrap',
                   height: '18px',
+                  color: '#4a5568',
                 }}
               >
                 {hospitalEnName}
               </div>
             </div>
           </div>
-          <div className="text-right text-xs text-slate-600 mt-2 w-full">
-            <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
-            <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
+          {/* 主标题 */}
+          <div
+            style={{
+              fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+              fontSize: '20px',
+              fontWeight: 'bold',
+              letterSpacing: '0.15em',
+              color: '#000',
+              marginTop: '10px',
+              marginBottom: '8px',
+              lineHeight: 1.3,
+            }}
+          >
+            非自愿住院治疗通知书
           </div>
+          {/* 分隔线 */}
+          <div style={{ borderBottom: '1.5px solid #000', margin: '4px 0 12px 0' }} />
         </div>
 
-        <Card>
-          <CardContent className="p-8">
-             <div className="flex flex-col items-center mb-6">
-               <div className="flex items-center gap-3">
-                 <Image
-                   src={nailongEmblem}
-                   alt="院徽"
-                   className="w-12 h-12 rounded-full object-cover flex-shrink-0"
-                 />
-                 <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                    <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                      {hospitalName}
-                     </div>
-                    <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                      {hospitalEnName}
-                    </div>
-                 </div>
-               </div>
-             </div>
-<h1 className="text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
-
-            {/* 患者基本信息 */}
-            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
-              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                <User className="w-4 h-4" />患者基本信息
-              </h3>
-              <div className="grid grid-cols-3 gap-3 text-sm">
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">姓名：</span>
-                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">性别：</span>
-                  <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">年龄：</span>
-                  <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                  <span className="text-slate-500">岁</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">科室：</span>
-                  <Input value={department} onChange={(e) => setDepartment(e.target.value)}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">床号：</span>
-                  <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">住院号：</span>
-                  <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                </div>
-              </div>
-            </div>
+        {/* 患者信息行 */}
+        <div className="text-sm text-slate-700 mb-4 grid grid-cols-3 gap-x-4 gap-y-2" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">姓名：</span>
+            <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">性别：</span>
+            <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">年龄：</span>
+            <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+            <span className="text-slate-600 flex-shrink-0">岁</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">科室：</span>
+            <Input value={department} onChange={(e) => setDepartment(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">床号：</span>
+            <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">住院号：</span>
+            <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+        </div>
 
             {/* 诊断：ICD搜索 */}
             <div className="mb-4">
@@ -869,11 +889,7 @@ export default function ConsentInvoluntaryPage() {
                       </div>
                     </div>
                </div>
-            </div>
-          </CardContent>
-        </Card>
-        </div>
-      </A4DocumentDialog>
+      </div>
 
       <style>{`
         @media print {
@@ -918,8 +934,9 @@ export default function ConsentInvoluntaryPage() {
            .print-header {
              text-align: center !important;
              margin-bottom: 16px !important;
-             padding-bottom: 12px !important;
-             border-bottom: 2px solid #334155 !important;
+           }
+           .print-header > div:last-child {
+             border-bottom-color: #000 !important;
            }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -946,8 +963,8 @@ export default function ConsentInvoluntaryPage() {
         paperPadding="0"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
-              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            <Button variant="outline" onClick={() => setViewOpen(false)}>
+              关闭
             </Button>
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
@@ -986,6 +1003,7 @@ export default function ConsentInvoluntaryPage() {
           }}
         />
       </A4DocumentDialog>
+    </div>
     </div>
   );
 }

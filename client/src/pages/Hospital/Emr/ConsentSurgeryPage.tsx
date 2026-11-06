@@ -4,7 +4,7 @@
 //   2. 床号 Input → BedSelect (selectors/)
 //   3. 主治医师选择 → DoctorSelect (selectors/) 联动职称
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -18,14 +18,11 @@ import {
   CheckCircle,
   Image as ImageIcon,
   FileText,
-  Edit3,
-  Eye,
   X,
   Plus,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import html2canvas from 'html2canvas';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -53,10 +50,8 @@ import {
   xiangyaHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
-  formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import { printDocument } from './utils/print-utils';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -167,8 +162,7 @@ export default function ConsentSurgeryPage() {
   const [ward, setWard] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
-  const [editOpen, setEditOpen] = useState(true);
-  const [viewOpen, setViewOpen] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
@@ -262,6 +256,32 @@ export default function ConsentSurgeryPage() {
     } catch {
       // ignore
     }
+
+    // 默认患者：雷琪媛
+    try {
+      const savedPatient = localStorage.getItem('emr_selected_patient');
+      if (savedPatient) {
+        const p = JSON.parse(savedPatient) as Patient;
+        handlePatientChange(p);
+      } else {
+        handlePatientChange({
+          id: 'default-leiqiyuan',
+          name: '雷琪媛',
+          gender: '女',
+          age: 17,
+          department: '精神心理科',
+          bedNo: '006',
+          patientNo: 'ZY2206104954',
+          diagnosis: '',
+          ward: '精神心理科一病区',
+        } as Patient);
+        // 手动补病区（handlePatientChange 里 ward 被设为 ''，需要重新设置）
+        setWard('精神心理科一病区');
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // localStorage 持久化
@@ -426,8 +446,25 @@ export default function ConsentSurgeryPage() {
   };
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '手术知情同意书')
-      .then(() => toast.success('导出图片成功'))
+    const el = printContentRef.current;
+    if (!el) {
+      toast.error('导出失败：内容未就绪');
+      return;
+    }
+    html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      windowWidth: el.scrollWidth,
+    })
+      .then((canvas) => {
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '手术知情同意书.png';
+        a.click();
+        toast.success('导出图片成功');
+      })
       .catch(() => toast.error('导出图片失败'));
   };
 
@@ -692,7 +729,7 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    printDocument(buildPrintHtml(), '手术知情同意书');
+    window.print();
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -825,12 +862,6 @@ export default function ConsentSurgeryPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => setViewOpen(true)}>
-            <Eye className="w-4 h-4 mr-1" /> 预览
-          </Button>
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Edit3 className="w-4 h-4 mr-1" /> 编辑
-          </Button>
           <Button variant="outline" onClick={handleSave}>
              <Save className="w-4 h-4 mr-1" />
             保存
@@ -854,107 +885,94 @@ export default function ConsentSurgeryPage() {
         </div>
       </div>
 
-      {/* 编辑弹窗 */}
-      <A4DocumentDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        title="手术知情同意书"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
-              <Eye className="w-4 h-4 mr-1" /> 预览
-            </Button>
-            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 提交
-            </Button>
-          </>
-        }
+      {/* A4 纸张：手术知情同意书 */}
+      <div
+        ref={printContentRef}
+        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
+        data-print-content
+        style={{
+          width: '210mm',
+          maxWidth: '100%',
+          minHeight: '297mm',
+          padding: '15mm 18mm',
+          margin: '0 auto',
+          boxSizing: 'border-box',
+        }}
       >
-        <div className="w-full" data-print-content>
-          <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
-            <div className="flex items-center justify-center gap-[6px] w-full relative">
-              <Image
-                src={nailongEmblem}
-                alt="院徽"
-                className="rounded-full object-cover flex-shrink-0 block"
-                style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
-              />
+        {/* 页眉：院徽 + 中英文院名 + 主标题 + 横线 + 患者信息（右上） */}
+        <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="flex items-center justify-center gap-[6px] w-full relative">
+            <Image
+              src={nailongEmblem}
+              alt="院徽"
+              className="rounded-full object-cover flex-shrink-0 block"
+              style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
+            />
+            <div
+              className="flex flex-col items-stretch justify-center flex-shrink-0"
+              style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+            >
               <div
-                className="flex flex-col items-stretch justify-center flex-shrink-0"
-                style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+                className="font-bold text-black"
+                style={{
+                  fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+                  fontSize: '24px',
+                  letterSpacing: '2px',
+                  lineHeight: 1.25,
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  width: '100%',
+                  whiteSpace: 'nowrap',
+                  height: '30px',
+                }}
               >
-                <div
-                  className="font-bold text-black"
-                  style={{
-                    fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-                    fontSize: '24px',
-                    letterSpacing: '2px',
-                    lineHeight: 1.25,
-                    textAlign: 'justify',
-                    textAlignLast: 'justify',
-                    width: '100%',
-                    whiteSpace: 'nowrap',
-                    height: '30px',
-                  }}
-                >
-                  {hospitalName}
-                </div>
-                <div
-                  className="text-black"
-                  style={{
-                    fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    fontStyle: 'italic',
-                    letterSpacing: '1.5px',
-                    wordSpacing: '0.18em',
-                    lineHeight: 1.25,
-                    marginTop: '1px',
-                    textAlign: 'justify',
-                    textAlignLast: 'justify',
-                    textJustify: 'inter-word',
-                    width: '100%',
-                    whiteSpace: 'nowrap',
-                    height: '18px',
-                  }}
-                >
-                  {hospitalEnName}
-                </div>
+                {hospitalName}
+              </div>
+              <div
+                className="text-black"
+                style={{
+                  fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  fontStyle: 'italic',
+                  letterSpacing: '1.5px',
+                  wordSpacing: '0.18em',
+                  lineHeight: 1.25,
+                  marginTop: '1px',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                  textJustify: 'inter-word',
+                  width: '100%',
+                  whiteSpace: 'nowrap',
+                  height: '18px',
+                }}
+              >
+                {hospitalEnName}
               </div>
             </div>
-            <div className="text-right text-xs text-slate-600 mt-2 w-full">
+            {/* 患者信息：页眉右上角 */}
+            <div className="absolute right-0 top-0 text-right text-xs text-slate-600">
               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
               <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
             </div>
           </div>
+          {/* 主标题：中英文院名下方、横线上方 */}
+          <div className="text-center mt-2">
+            <h1
+              className="font-bold text-black inline-block"
+              style={{
+                fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+                fontSize: '20px',
+                letterSpacing: '4px',
+                lineHeight: 1.3,
+              }}
+            >
+              手术知情同意书
+            </h1>
+          </div>
+        </div>
 
-        <Card className="overflow-hidden">
-          <CardContent className="p-0">
-            <div className="bg-white p-8">
-               <div className="flex flex-col items-center mb-6">
-                 <div className="flex items-center gap-3">
-                   <Image
-                     src={nailongEmblem}
-                     alt="院徽"
-                     className="w-12 h-12 rounded-full object-cover flex-shrink-0"
-                   />
-                   <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                      <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                        {hospitalName}
-                      </div>
-                      <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                        {hospitalEnName}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-               {/* 标题 */}
-               <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
-
-              {/* 患者信息 */}
+        {/* 患者基本信息 */}
               <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
                 <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                   <User className="w-4 h-4" />
@@ -1390,76 +1408,7 @@ export default function ConsentSurgeryPage() {
                   我已认真阅读并理解全部内容，自主做出以上决定。如有疑问，我已得到满意解答。
                 </p>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-        </div>
-      </A4DocumentDialog>
-
-      {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
-        open={viewOpen}
-        onOpenChange={setViewOpen}
-        title="手术知情同意书"
-        paperPadding="0"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
-              <Edit3 className="w-4 h-4 mr-1" /> 编辑
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-          </>
-        }
-      >
-        <iframe
-          key={JSON.stringify({
-            name: patientName,
-            gender: patientGender,
-            age: patientAge,
-            dept: department,
-            bed: bedNo,
-            no: patientNo,
-            diagLen: preDiagnosisItems.length,
-            surg: surgeryDisplayText,
-            grade: surgeryGrade,
-            anes: anesthesia,
-            risks: selectedRisks.join(','),
-            other: otherRisks,
-            alt: alternative,
-            opinion: consentOpinion,
-            famRel: familyRelation,
-            famDate: familySignDate,
-            surgeon: surgeonName,
-            surgeonSigned: doctorSigned,
-            senior: seniorDoctorName,
-            seniorSigned: seniorDoctorSigned,
-            date: consentDate,
-          })}
-          srcDoc={buildPrintHtml()}
-          title="手术知情同意书预览"
-          style={{
-            width: '100%',
-            minHeight: '297mm',
-            border: 'none',
-            display: 'block',
-          }}
-          onLoad={(e) => {
-            const iframe = e.currentTarget;
-            try {
-              const doc = iframe.contentDocument;
-              if (doc && doc.body) {
-                const height = doc.body.scrollHeight + 40;
-                iframe.style.height = `${height}px`;
-              }
-            } catch { /* ignore */ }
-          }}
-        />
-      </A4DocumentDialog>
+      </div>
       <SurgeryPicker
         open={surgeryPickerOpen}
         onClose={() => setSurgeryPickerOpen(false)}

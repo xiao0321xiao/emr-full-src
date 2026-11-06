@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
-import { searchIcd, loadIcd10, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, loadIcd11, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -18,13 +18,45 @@ interface IcdSearchInputProps {
 
 interface DiagnosisItem {
   text: string;
+  icdCode?: string;
   isPrimary: boolean;
   isSuspected: boolean;
+}
+
+// 判断是否为纯英文诊断名（不含中文字符）
+function isPureEnglishName(name: string): boolean {
+  return !/[\u4e00-\u9fa5]/.test(name);
+}
+
+// 清理 ICD 编码前缀，去掉 icd11: / icd10: 等前缀，只保留编码本身
+function cleanIcdCode(code: string): string {
+  return code.replace(/^icd1[01]:/i, '').trim();
+}
+
+// 格式化单条诊断显示：中文诊断名（ICD编码）
+// - 纯英文名且无中文名时，用编码作为名称显示
+// - 去掉 icd11:/icd10: 前缀
+function formatDiagnosisDisplay(name: string, code?: string): string {
+  const displayName = name.trim();
+  const cleanCode = code ? cleanIcdCode(code) : '';
+  // 纯英文诊断名：如果有编码，用编码作为名称显示（括号内为英文名）
+  if (isPureEnglishName(displayName)) {
+    if (cleanCode) {
+      return `${cleanCode}（${displayName}）`;
+    }
+    return displayName;
+  }
+  // 中文名 + 编码
+  if (cleanCode) {
+    return `${displayName}（${cleanCode}）`;
+  }
+  return displayName;
 }
 
 // 解析已有文本为诊断条目列表，兼容带编号和不带编号的格式
 // 作用：将已有的纯文本诊断列表转换为结构化条目，便于后续增删排序和重新编号
 // 主诊断规则：第一条（编号 1. 开头）被标记为 isPrimary=true，用于列表高亮和排序时的位置保持
+// 同时尝试从「病名（编码）」格式中分离出 icdCode
 function parseDiagnosisText(text: string): DiagnosisItem[] {
   if (!text.trim()) return [];
   const lines = text.split('\n').filter((line) => line.trim().length > 0);
@@ -35,12 +67,21 @@ function parseDiagnosisText(text: string): DiagnosisItem[] {
     const rawText = line.replace(/^\d+\.\s*/, '').trim();
     const isSuspected = rawText.startsWith('疑似：');
     const diagText = isSuspected ? rawText.slice(4).trim() : rawText;
-    const key = diagText.toLowerCase().trim();
+    // 尝试从「病名（编码）」中分离出编码
+    const match = diagText.match(/^(.+?)[（(]([^()（）]+)[)）]\s*$/);
+    let diagnosisName: string = diagText;
+    let icdCode: string | undefined;
+    if (match) {
+      diagnosisName = match[1].trim();
+      icdCode = cleanIcdCode(match[2].trim());
+    }
+    const key = diagnosisName.toLowerCase().trim();
     // 跳过重复诊断（忽略大小写和疑似前缀）
     if (seen.has(key)) continue;
     seen.add(key);
     items.push({
-      text: diagText,
+      text: diagnosisName,
+      icdCode,
       isPrimary: i === 0,
       isSuspected,
     });
@@ -49,12 +90,13 @@ function parseDiagnosisText(text: string): DiagnosisItem[] {
 }
 
 // 将诊断条目列表格式化为带编号的文本
-// 作用：结构化条目写回 textarea 时统一格式，保证输出始终是「N. 诊断名」的编号列表
+// 作用：结构化条目写回 textarea 时统一格式，保证输出始终是「N. 诊断名（编码）」的编号列表
 // 设计原因：内部操作的是结构化 items，写回时统一格式化，避免手动编辑时编号混乱
 function formatDiagnosisText(items: DiagnosisItem[], enableNumbering: boolean): string {
   if (items.length === 0) return '';
   const formatLine = (item: DiagnosisItem): string => {
-    return item.isSuspected ? `疑似：${item.text}` : item.text;
+    const display = formatDiagnosisDisplay(item.text, item.icdCode);
+    return item.isSuspected ? `疑似：${display}` : display;
   };
   if (!enableNumbering) {
     return items.map((item) => formatLine(item)).join('\n');
@@ -143,9 +185,17 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return Array.from(map.values()).slice(0, 20);
   }, [results, icdVersion]);
 
-  // 生成诊断显示文本（仅疾病名，不带 ICD 编码后缀）
-  const formatDualCodeDisplay = (name: string, _icd10?: string, _icd11?: string): string => {
-    return name;
+  // 生成诊断显示文本：中文诊断名（ICD编码）
+  // 优先显示 ICD-11 编码，其次 ICD-10
+  // 纯英文诊断名时用编码作为主名称
+  const formatDualCodeDisplay = (name: string, icd10?: string, icd11?: string): string => {
+    const code = icd11 || icd10;
+    return formatDiagnosisDisplay(name, code);
+  };
+
+  // 从搜索结果中获取 ICD 编码（用于写入 DiagnosisItem）
+  const getCodeFromGroup = (group: GroupedDiagnosis): string | undefined => {
+    return group.icd11Code || group.icd10Code;
   };
 
   // 根据诊断名从全量 ICD 数据中查找双码（用于已选诊断补全）
@@ -164,11 +214,26 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return result;
   };
 
+  const [icd11Loading, setIcd11Loading] = useState(false);
+  const [icd11Loaded, setIcd11Loaded] = useState(false);
+  const [icd11Error, setIcd11Error] = useState<string | null>(null);
+
   const showDropdown = focused && debouncedQuery.trim() && groupedResults.length > 0;
 
   useEffect(() => {
     void loadIcd10();
   }, []);
+
+  useEffect(() => {
+    if (icdVersion === 'ICD-11' || icdVersion === 'all') {
+      setIcd11Loading(true);
+      setIcd11Error(null);
+      loadIcd11()
+        .then(() => setIcd11Loaded(true))
+        .catch((err: unknown) => setIcd11Error(err instanceof Error ? err.message : '加载失败'))
+        .finally(() => setIcd11Loading(false));
+    }
+  }, [icdVersion]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -185,16 +250,16 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     onChange(formatDiagnosisText(newItems, enableNumbering));
   };
 
-  // 选中诊断条目：拼接到列表末尾，自动续号（仅疾病名，不带 ICD 编码后缀）
-  // 输出格式："N. 疾病名"
+  // 选中诊断条目：拼接到列表末尾，自动续号
+  // 输出格式："N. 中文诊断名（ICD编码）"
   // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
-  // 去重：按诊断名称大小写不敏感比较，已存在则不重复添加并提示用户
+  // 去重：按诊断名称大小写不敏感比较，已存在则不重复添加
+  // 过滤：纯英文诊断名且没有中文名时，仍可添加但用编码作为主显示
   const handleSelect = (group: GroupedDiagnosis) => {
-    const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);
-    const lineLower = line.toLowerCase().trim();
+    const nameLower = group.name.toLowerCase().trim();
     // 去重检查：忽略编号、疑似前缀和大小写
     const exists = items.some(
-      (item) => item.text.toLowerCase().trim() === lineLower
+      (item) => item.text.toLowerCase().trim() === nameLower
     );
     if (exists) {
       setQuery('');
@@ -203,7 +268,12 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     }
     const newItems: DiagnosisItem[] = [
       ...items,
-      { text: line, isPrimary: items.length === 0, isSuspected: false },
+      {
+        text: group.name,
+        icdCode: getCodeFromGroup(group),
+        isPrimary: items.length === 0,
+        isSuspected: false,
+      },
     ];
     commitItems(newItems);
     setQuery('');
@@ -292,14 +362,14 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     setEditSuspected(false);
   };
 
-  // 编辑时选中ICD搜索结果，替换该条诊断（双码）
+  // 编辑时选中ICD搜索结果，替换该条诊断
   const handleEditSelectEntry = (group: GroupedDiagnosis) => {
     if (editingIndex === null) return;
-    const line = formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code);
     const newItems = [...items];
     newItems[editingIndex] = {
       ...newItems[editingIndex],
-      text: line,
+      text: group.name,
+      icdCode: getCodeFromGroup(group),
       isSuspected: editSuspected,
     };
     commitItems(newItems);
@@ -354,7 +424,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const showEditDropdown = editFocused && debouncedEditQuery.trim() && editGroupedResults.length > 0 && editingIndex !== null;
 
   return (
-    <div className={`relative ${className}`} ref={wrapperRef}>
+    <div className={`relative w-full max-w-full ${className}`} ref={wrapperRef}>
       {label && (
         <label className="block text-sm text-slate-600 mb-1">{label}</label>
       )}
@@ -381,6 +451,12 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
       </div>
       {showDropdown && (
         <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+          <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+            <span>共找到 <span className="font-medium text-slate-700">{groupedResults.length}</span> 条匹配结果</span>
+            <span className="text-slate-400">
+              {icd11Loading ? 'ICD-11 加载中…' : icd11Error ? `ICD-11 加载失败` : icd11Loaded ? 'ICD-10 + ICD-11 全量' : ''}
+            </span>
+          </div>
           {groupedResults.map((group) => (
             <button
               key={group.primaryEntry.key}
@@ -389,8 +465,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
               className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
               title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
             >
-              <span className="flex-1 truncate text-slate-800">{group.name}</span>
-              <span className="flex items-center gap-1.5 flex-shrink-0">
+              <span className="flex-1 whitespace-normal break-words text-slate-800 min-w-0">{group.name}</span>
+              <span className="flex items-center gap-1.5 flex-shrink-0 self-start mt-0.5">
                 {group.icd10Code && (
                   <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
                     {group.icd10Code}
@@ -409,7 +485,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
       {/* 诊断条目列表（带操作按钮） */}
       {enableNumbering && items.length > 0 && (
-        <div className="mt-2 border border-slate-300 rounded-md overflow-hidden">
+        <div className="mt-2 border border-slate-300 rounded-md overflow-x-visible overflow-y-hidden">
           {items.map((item, index) => (
             <div
               key={index}
@@ -458,8 +534,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                               className="w-full px-3 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
                               title={formatDualCodeDisplay(group.name, group.icd10Code, group.icd11Code)}
                             >
-                              <span className="flex-1 truncate text-slate-800">{group.name}</span>
-                              <span className="flex items-center gap-1.5 flex-shrink-0">
+                              <span className="flex-1 whitespace-normal break-words text-slate-800 min-w-0">{group.name}</span>
+                              <span className="flex items-center gap-1.5 flex-shrink-0 self-start mt-0.5">
                                 {group.icd10Code && (
                                   <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0 font-mono">
                                     {group.icd10Code}
@@ -506,23 +582,27 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 px-3 py-2 text-sm">
+                <div className="flex items-start gap-2 px-3 py-2 text-sm min-w-0 w-full">
                   <span
-                    className={`flex-shrink-0 w-7 text-xs font-medium ${
+                    className={`flex-shrink-0 w-6 text-xs font-medium pt-0.5 ${
                       item.isPrimary ? 'text-blue-600' : 'text-slate-400'
                     }`}
                   >
                     {index + 1}.
                   </span>
-                  <span
-                    className={`flex-1 truncate ${
+                  <div
+                    className={`flex-1 min-w-0 break-words whitespace-normal leading-relaxed ${
                       item.isSuspected ? 'text-slate-500' : 'text-slate-800'
                     }`}
-                    title={item.isSuspected ? `疑似：${item.text}` : item.text}
+                    title={item.isSuspected
+                      ? `疑似：${formatDiagnosisDisplay(item.text, item.icdCode)}`
+                      : formatDiagnosisDisplay(item.text, item.icdCode)}
                   >
-                    {item.isSuspected ? `疑似：${item.text}` : item.text}
-                  </span>
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    {item.isSuspected
+                      ? `疑似：${formatDiagnosisDisplay(item.text, item.icdCode)}`
+                      : formatDiagnosisDisplay(item.text, item.icdCode)}
+                  </div>
+                  <div className="flex items-center gap-0.5 flex-shrink-0 self-start pt-0.5">
                     <button
                       type="button"
                       onClick={() => handleStartEdit(index)}
