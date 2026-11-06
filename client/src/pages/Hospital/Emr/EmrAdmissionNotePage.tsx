@@ -1,27 +1,23 @@
 import { useState, useEffect } from 'react';
-import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { useNavigate } from 'react-router-dom';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
+  ArrowLeft,
   FileText,
-  User,
-  BedDouble,
-  Calendar,
-  Save,
-  CheckCircle,
   Printer,
   Edit3,
   Eye,
   Image as ImageIcon,
+  Save,
+  CheckCircle,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Switch } from '@client/src/components/ui/switch';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { showConfirm } from '@lark-apaas/client-toolkit';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -29,11 +25,10 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import { useEmrPatient } from './EmrPatientContext';
 import {
   EmrDocumentHeader,
-  EmrA4Container,
-  EmrSignatureBlock,
   formatDateTime,
   formatDate,
 } from './components/EmrDocumentHeader';
+import { SignatureBlock } from '@client/src/components/SignatureBlock';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -69,6 +64,7 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrAdmissionNotePage() {
+  const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState('');
@@ -197,16 +193,17 @@ export default function EmrAdmissionNotePage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; word-break: normal; overflow-wrap: normal; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; }
   ${EMR_SECTION_TITLE_CSS}
-  .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
-  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
-  .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-signature-block { margin-top: 28px; display: flex; justify-content: flex-end; }
+  .print-signature-inner { display: inline-flex; flex-direction: column; gap: 14px; }
+  .print-sign-row { display: flex; align-items: flex-end; }
+  .print-sign-label { width: 80px; flex-shrink: 0; text-align: right; padding-right: 4px; font-family: "SimHei", "黑体", sans-serif; font-size: 14px; font-weight: bold; white-space: nowrap; line-height: 40px; color: #000; }
+  .print-sign-value { width: 200px; flex-shrink: 0; height: 40px; position: relative; border-bottom: 1px solid #94a3b8; display: flex; align-items: center; justify-content: center; }
+  .print-sign-value img { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); max-width: 80%; max-height: 34px; width: auto; height: auto; object-fit: contain; background: transparent; pointer-events: none; }
+  .print-sign-name-text { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; white-space: nowrap; }
+  .print-sign-date-text { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-family: "SimSun", "宋体", serif; font-size: 13px; color: #000; white-space: nowrap; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -248,13 +245,20 @@ export default function EmrAdmissionNotePage() {
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
-        <span>医师签名：</span>
-        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
-        ${signImgUrl ? `<span class="print-sign-img"><img src="${signImgUrl}" alt="医师签名" /></span>` : ''}
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-value">
+          ${signImgUrl
+            ? `<img src="${signImgUrl}" alt="医师签名" />`
+            : signingDoctor
+              ? `<span class="print-sign-name-text">${signingDoctor}</span>`
+              : ''}
+        </span>
       </div>
-      <div class="print-sign-date-row">
-        <span>日　　期</span>
-        <span>${today}</span>
+      <div class="print-sign-row">
+        <span class="print-sign-label">日　期：</span>
+        <span class="print-sign-value">
+          ${today ? `<span class="print-sign-date-text">${today}</span>` : ''}
+        </span>
       </div>
     </div>
   </div>
@@ -312,100 +316,146 @@ export default function EmrAdmissionNotePage() {
 
 
 
+  const signImgUrl = signingDoctor
+    ? getSignatureByName(signingDoctor, 'doctor')
+    : '';
+  const todayStr = formatDate(new Date().toISOString());
+
   return (
-    <div className="space-y-4">
-      {/* 顶部信息栏 */}
-      <Card className="print:hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                <User className="w-6 h-6 text-blue-600" />
-              </div>
-              <div>
-                <div className="font-bold text-slate-800 text-lg">
-                  {patient?.name || '未选择'}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁</span>
-                </div>
-                <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate) || '-'}</span>
-                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
-                  {loadingBackend && <span className="text-blue-500">（加载中...）</span>}
-                </div>
-              </div>
-            </div>
+    <div className="min-h-screen bg-slate-100 print:bg-white">
+      {/* 顶部工具条 */}
+      <div className="sticky top-0 z-10 bg-white border-b border-slate-200 print:hidden">
+        <div className="max-w-[1200px] mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="返回">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
             <div className="flex items-center gap-2">
-              <div className="w-56">
-                <PatientSelect
-                  value={patient?.id}
-                  onChange={setPatient}
-                  placeholder="选择患者"
-                  patientType="inpatient"
-                />
-              </div>
-              <Button variant="outline" onClick={() => setIsEditing(true)}>
-                <Edit3 className="w-4 h-4 mr-1" />
-                编辑
-              </Button>
-              <Button variant="outline" onClick={handlePrint}>
-                <Printer className="w-4 h-4 mr-1" />
-                打印
-              </Button>
-              <Button variant="outline" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4 mr-1" />
-                导出图片
-              </Button>
-              {status !== 'completed' && (
-                <Button
-                  variant="default"
-                  onClick={handleSubmit}
-                  disabled={status === 'pending-review'}
-                >
-                  <CheckCircle className="w-4 h-4 mr-1" />
-                  {status === 'pending-review' ? '待质控中' : '提交审核'}
-                </Button>
+              <FileText className="w-5 h-5 text-blue-600" />
+              <span className="font-semibold text-slate-800">入院记录</span>
+              {status === 'pending-review' && (
+                <span className="text-xs px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full">待质控</span>
+              )}
+              {status === 'completed' && (
+                <span className="text-xs px-2 py-0.5 bg-green-100 text-green-700 rounded-full">已完成</span>
               )}
             </div>
           </div>
-        </CardHeader>
-      </Card>
-
-      {/* 入院记录内容 */}
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            入 院 记 录
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div data-print-content>
-            <EmrA4Container>
-              <EmrDocumentHeader title="入院记录" patient={patient} />
-              <div
-                className="text-sm text-slate-700 leading-relaxed font-sans"
-                style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          <div className="flex items-center gap-2">
+            <div className="w-52 mr-2">
+              <PatientSelect
+                value={patient?.id}
+                onChange={setPatient}
+                placeholder="选择患者"
+                patientType="inpatient"
               />
-              <EmrSignatureBlock
-                signingDoctor={signingDoctor}
-                signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
-                dateValue={formatDate(new Date().toISOString())}
-                editable={!signingDoctor}
-                onSelectDoctor={(name) => {
-                  setSigningDoctor(name);
-                  toast.success('医师签名成功');
-                }}
-                onRevoke={() => {
-                  setSigningDoctor('');
-                  toast.info('已撤销医师签名');
-                }}
-              />
-            </EmrA4Container>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => {}}>
+              <Eye className="w-4 h-4 mr-1" />
+              预览
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+              <Edit3 className="w-4 h-4 mr-1" />
+              编辑
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" />
+              导出图片
+            </Button>
+            {status !== 'completed' && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleSave}
+              >
+                <Save className="w-4 h-4 mr-1" />
+                保存
+              </Button>
+            )}
+            {status !== 'completed' && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleSubmit}
+                disabled={status === 'pending-review'}
+              >
+                <CheckCircle className="w-4 h-4 mr-1" />
+                {status === 'pending-review' ? '待质控中' : '提交审核'}
+              </Button>
+            )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+
+      {/* 灰底画布 + 居中 A4 纸 */}
+      <div className="py-6 px-4 print:p-0 print:bg-white">
+        {loadingBackend && (
+          <div className="text-center text-sm text-slate-500 mb-4 print:hidden">
+            加载中...
+          </div>
+        )}
+        <div
+          className="mx-auto bg-white shadow-lg print:shadow-none print:border-0"
+          style={{
+            width: '794px',
+            maxWidth: '100%',
+            minHeight: '1123px',
+            padding: '60px 70px',
+            boxSizing: 'border-box',
+          }}
+          data-print-content
+        >
+          <EmrDocumentHeader title="入院记录" patient={patient} />
+          <div
+            style={{
+              fontFamily: 'SimSun, 宋体, serif',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#000',
+              wordBreak: 'normal',
+              overflowWrap: 'normal',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          />
+          {/* 右下角签名 */}
+          <div className="flex justify-end mt-8">
+            {signingDoctor ? (
+              <SignatureBlock
+                label1="医师签名："
+                label2="日　期："
+                value1={signingDoctor}
+                signatureUrl={signImgUrl}
+                value2={todayStr}
+                align="right"
+                lineWidth={200}
+                labelWidth={80}
+              />
+            ) : (
+              <div
+                onClick={() => {
+                  setIsEditing(true);
+                }}
+                className="cursor-pointer"
+              >
+                <SignatureBlock
+                  label1="医师签名："
+                  label2="日　期："
+                  value1=""
+                  signatureUrl=""
+                  value2=""
+                  align="right"
+                  lineWidth={200}
+                  labelWidth={80}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* 编辑弹窗（A4 纸张样式） */}
       <A4DocumentDialog
@@ -500,7 +550,6 @@ export default function EmrAdmissionNotePage() {
           </div>
         </div>
       </A4DocumentDialog>
-
     </div>
   );
 }

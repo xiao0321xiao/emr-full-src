@@ -51,6 +51,7 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { Image } from '@client/src/components/ui/image';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -854,7 +855,7 @@ export default function ConsentInvoluntaryPage() {
                               overflow: 'visible',
                             }}
                           >
-                             <img
+                             <Image
                               src={hospitalStampImg}
                               alt="医院业务专用章"
                               style={{

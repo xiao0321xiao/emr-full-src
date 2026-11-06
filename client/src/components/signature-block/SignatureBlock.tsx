@@ -1,4 +1,5 @@
 import './signature-block.css';
+import { Image } from '@client/src/components/ui/image';
 
 export interface SignatureBlockProps {
   /** 医师姓名（无签名图时显示，有签名图时不显示） */
@@ -46,7 +47,7 @@ export function SignatureBlock({
           style={{ width: `${valueWidth}px` }}
         >
           {signatureImg ? (
-            <img
+            <Image
               src={signatureImg}
               alt="医师签名"
               className="sig-img"

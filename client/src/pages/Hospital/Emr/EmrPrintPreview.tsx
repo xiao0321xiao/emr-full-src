@@ -17,6 +17,7 @@ import {
   useBlankPagePadding,
 } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
+import { Image } from '@client/src/components/ui/image';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
@@ -132,7 +133,7 @@ function MedicalRecordCover({
         {/* 院徽 + 院名 */}
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3">
-            <img
+            <Image
               src={nailongEmblem}
               alt="院徽"
               style={{ width: 67, height: 67, borderRadius: '50%', objectFit: 'cover' }}
