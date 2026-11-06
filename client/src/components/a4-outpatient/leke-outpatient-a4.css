@@ -1,24 +1,10 @@
 /* ============================================================
- * A4 门诊病历打印/导出样式
- * 与 print-header.ts 页眉规范保持一致
+ * A4 门诊病历打印/导出 — 内容样式
+ * 纸张容器（尺寸、阴影、灰底）由 a4-stacking.css 的 .a4-canvas / .a4-paper 统一提供
  * ============================================================ */
 
-.a4op-wrapper {
-  width: 100%;
-  background: #f1f5f9;
-  padding: 16px;
-  box-sizing: border-box;
-}
-
-.paper-page.a4op-page {
-  position: relative;
-  width: 210mm;
-  min-height: 297mm;
-  margin: 0 auto;
-  padding: 17mm 18mm 15mm 18mm;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  box-sizing: border-box;
+/* 内容区字体与行高（覆盖 a4-paper 默认值） */
+.a4-paper.padding-tight {
   font-family: "SimSun", "宋体", "Songti SC", serif;
   font-size: 14px;
   line-height: 1.6;
@@ -258,23 +244,15 @@
 }
 
 /* 清除浮动 */
-.paper-page.a4op-page::after {
+.a4-paper.padding-tight::after {
   content: "";
   display: table;
   clear: both;
 }
 
-/* ===== 打印样式覆盖 ===== */
+/* ===== 打印样式覆盖（a4-stacking.css 已处理容器，这里只保留内容级覆盖） ===== */
 @media print {
-  .a4op-wrapper {
-    background: transparent;
-    padding: 0;
-  }
-  .paper-page.a4op-page {
-    box-shadow: none;
-    margin: 0;
-    width: 100%;
-    min-height: auto;
+  .a4-paper.padding-tight {
     padding: 17mm 18mm 15mm 18mm;
   }
 }

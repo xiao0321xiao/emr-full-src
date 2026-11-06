@@ -716,6 +716,49 @@ const ReportPage: React.FC = () => {
         formData.cognitiveImpairmentLevel = record.resultLevel || scoringResult.resultLevel || '';
       }
 
+      // MoCA 量表专属回填：各认知域得分 + 教育校正 + 总分
+      if (record.scaleKey === 'moca') {
+        const mocaFactorScores = factorScores;
+        const totalRaw = record.totalScore ?? scoringResult.totalScore ?? 0;
+
+        // 各认知域（视空间执行/命名/注意/语言/抽象/延迟回忆/定向）
+        const factorMap: Record<string, string> = {
+          '视空间执行': 'mocaVisuospatial',
+          '命名': 'mocaNaming',
+          '注意': 'mocaAttention',
+          '语言': 'mocaLanguage',
+          '抽象': 'mocaAbstraction',
+          '延迟回忆': 'mocaDelayedRecall',
+          '定向': 'mocaOrientation',
+        };
+        for (const [factorName, fieldKey] of Object.entries(factorMap)) {
+          if (tpl.fields.some((f) => f.key === fieldKey)) {
+            formData[fieldKey] = String(mocaFactorScores[factorName] ?? 0);
+          }
+        }
+
+        // 总分（原模板兼容字段）
+        if (tpl.fields.some((f) => f.key === 'mocaTotalScore')) {
+          formData.mocaTotalScore = String(totalRaw);
+        }
+
+        // 教育校正：受教育年限未知时默认加1分（临床常用默认），最高不超30
+        // 真实受教育年限需从评估信息或 patient 信息中读取，此处先按规则给出校正值
+        const educationBonusApplied = false; // 未知教育年限时不默认加分，由医生确认
+        const correctedScore = totalRaw;
+        if (tpl.fields.some((f) => f.key === 'mocaEducationBonus')) {
+          formData.mocaEducationBonus = educationBonusApplied ? '加1分' : '不加';
+        }
+        if (tpl.fields.some((f) => f.key === 'mocaCorrectedScore')) {
+          formData.mocaCorrectedScore = String(correctedScore);
+        }
+
+        // 使用量表类型字段（兼容老模板）
+        if (tpl.fields.some((f) => f.key === 'scaleType')) {
+          formData.scaleType = 'MoCA 蒙特利尔认知评估';
+        }
+      }
+
       // 结果解释
       const interpretationParts: string[] = [];
       if (record.resultDiagnosis || scoringResult.resultDiagnosis) {

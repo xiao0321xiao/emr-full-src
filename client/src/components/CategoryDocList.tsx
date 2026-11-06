@@ -32,6 +32,7 @@ const PSYCH_SCALE_KEY_MAP: Record<string, string | null> = {
   '躁狂量表(BRMS/杨氏躁狂量表)报告单': 'brms',
   '自杀意念量表报告单': 'sioss',
   '认知功能评估记录(MMSE/MoCA)': 'mmse',
+  '蒙特利尔认知评估量表(MoCA)报告单': 'moca',
 };
 
 function getAssessmentScaleKey(doc: DocTemplate): string | null {

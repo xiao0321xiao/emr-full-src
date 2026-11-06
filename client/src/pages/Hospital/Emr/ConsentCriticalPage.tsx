@@ -52,6 +52,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import html2canvas from 'html2canvas';
+import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
 
@@ -410,7 +411,7 @@ export default function ConsentCriticalPage() {
   };
 
   return (
-    <div className="consent-page consent-critical-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse">
@@ -459,19 +460,12 @@ export default function ConsentCriticalPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -799,11 +793,12 @@ export default function ConsentCriticalPage() {
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200">
-          <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
-            注：本通知书一式两份，医院及患者家属各执一份。
-            本通知书仅为病情告知之用，并非治疗无望的表示。
-          </p>
+          <div className="mt-6 pt-4 border-t border-slate-200">
+            <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
+              注：本通知书一式两份，医院及患者家属各执一份。
+              本通知书仅为病情告知之用，并非治疗无望的表示。
+            </p>
+          </div>
         </div>
       </div>
 

@@ -16,6 +16,7 @@ import { type Patient } from '@client/src/data/patients';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
+import '@client/src/components/a4-stacking.css';
 import { BilingualTitle } from './utils/section-titles';
 
 const STORAGE_KEY = 'consent_narcotics_data';
@@ -203,7 +204,7 @@ export default function ConsentNarcoticsPage() {
   const signParts = splitDate(form.signDate);
 
   return (
-    <div className="consent-page consent-narcotics-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       {/* 顶栏 */}
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
@@ -253,19 +254,12 @@ export default function ConsentNarcoticsPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -430,6 +424,7 @@ export default function ConsentNarcoticsPage() {
               <span className="text-xs text-slate-700">{form.signDate}</span>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import html2canvas from 'html2canvas';
+import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
@@ -770,7 +771,7 @@ export default function ConsentSurgeryPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8 consent-surgery-page consent-page">
+    <div className="space-y-4 pb-8">
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
         <div className="flex items-center gap-3">
@@ -824,19 +825,12 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* A4 纸张：手术知情同意书 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 主标题 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -1732,6 +1726,7 @@ export default function ConsentSurgeryPage() {
               日　　期：{consentDate || new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

@@ -8,13 +8,15 @@
 
 /* ===== 画布容器（灰底 + 可滚动） ===== */
 .a4-canvas {
-  background-color: #e2e8f0; /* slate-200 灰底 */
+  background-color: #e5e7eb;
   padding: 24px 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   scrollbar-width: thin;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .a4-canvas::-webkit-scrollbar {
@@ -33,11 +35,11 @@
 
 /* ===== 单页 A4 纸 ===== */
 .a4-paper {
-  width: 794px;
-  min-height: 1123px;
+  width: 794px; /* ≈ 210mm @ 96dpi */
+  min-height: 1123px; /* ≈ 297mm @ 96dpi */
   background: #ffffff;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1), 0 4px 24px rgba(0, 0, 0, 0.06);
-  padding: 40px; /* 四边留白约 40px */
+  padding: 40px; /* 四边留白约 40px（≈29.6pt/10.5mm） */
   box-sizing: border-box;
   position: relative;
   flex-shrink: 0;
@@ -45,6 +47,22 @@
   font-size: 14px;
   line-height: 1.8;
   color: #000;
+  max-width: 100%;
+}
+
+/* 自定义 padding 变体（门诊病历等需要 17mm 顶部） */
+.a4-paper.padding-tight {
+  padding: 17mm 18mm 15mm 18mm;
+}
+
+.a4-paper.padding-consent {
+  padding: 15mm 18mm;
+}
+
+.a4-paper.padding-leke {
+  padding: 3mm 15mm 12mm 15mm;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* 打印时去掉阴影和背景 */
@@ -60,11 +78,29 @@
     margin: 0 !important;
     page-break-after: always;
     break-after: page;
+    border: none !important;
   }
 
   .a4-paper:last-child {
     page-break-after: auto;
     break-after: auto;
+  }
+
+  /* 同意书打印净化：隐藏 canvas 内非打印内容（与 consent-page 行为一致） */
+  body.consent-print-mode .a4-canvas > *:not([data-print-content]) {
+    display: none !important;
+  }
+
+  body.consent-print-mode .a4-paper[data-print-content] {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 15mm 18mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #fff !important;
+    overflow: visible !important;
   }
 }
 
@@ -102,7 +138,7 @@
   border-top: 1px solid #cbd5e1;
 }
 
-/* ===== 编辑模式下的 A4 容器高度 ===== */
+/* ===== 弹窗编辑模式下的 A4 容器高度 ===== */
 .a4-editor-dialog {
   max-height: calc(100vh - 140px);
   display: flex;
@@ -111,6 +147,19 @@
 }
 
 .a4-editor-dialog .a4-canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ===== Dialog 内 A4 预览通用约束 ===== */
+.a4-dialog-content {
+  max-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.a4-dialog-content .a4-canvas {
   flex: 1;
   min-height: 0;
 }

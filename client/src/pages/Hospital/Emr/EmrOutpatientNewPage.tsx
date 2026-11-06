@@ -66,6 +66,7 @@ import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
+import '@client/src/components/a4-stacking.css';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AUXILIARY_EXAM_CATEGORIES,
@@ -111,7 +112,7 @@ function collectA4PrintStyles(): string {
         const rule = cssRules[i];
         const text = rule.cssText;
         // 抽取 a4op / paper-page 相关的规则
-        if (/\.a4op|\.paper-page|\.doctor-sig|\.signature-img/.test(text)) {
+        if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img/.test(text)) {
           rules.push(text);
         }
       }
@@ -122,8 +123,8 @@ function collectA4PrintStyles(): string {
   // 兜底：关键样式内联（保证即使收集不到也能正常打印）
   if (rules.length < 5) {
     rules.push(`
-.a4op-wrapper { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
-.paper-page.a4op-page { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 17mm 18mm 15mm 18mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
+.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
+.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 17mm 18mm 15mm 18mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
 .a4op-header { margin-bottom: 10px; }
 .a4op-header-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .a4op-emblem { width: 41px; height: 41px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
@@ -150,7 +151,7 @@ function collectA4PrintStyles(): string {
 .a4op-sig-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; line-height: 28px; height: 28px; }
 .a4op-sig-line { flex: 1; border-bottom: 1px solid #2d3748; height: 28px; display: flex; align-items: center; padding-left: 6px; }
 .a4op-sig-date { font-size: 13px; color: #4a5568; padding-left: 6px; }
-.paper-page.a4op-page::after { content: ""; display: table; clear: both; }
+.a4-paper::after { content: ""; display: table; clear: both; }
 `);
   }
   return rules.join('\n');
@@ -315,9 +316,9 @@ html, body { margin: 0; padding: 0; background: #fff; }
 body { visibility: visible !important; display: block !important; }
 ${cssStyles}
 @media print {
-  .a4op-wrapper { background: transparent; padding: 0; }
-  .paper-page.a4op-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 17mm 18mm 15mm 18mm; page-break-after: always; }
-  .paper-page.a4op-page:last-child { page-break-after: auto; }
+  .a4-canvas { background: transparent; padding: 0; }
+  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 17mm 18mm 15mm 18mm; page-break-after: always; }
+  .a4-paper:last-child { page-break-after: auto; }
 }
 </style>
 <script>
@@ -387,7 +388,7 @@ ${bodyHtml}
       toast.error('预览区域未就绪，请稍后重试');
       return;
     }
-    const paperPage = previewEl.querySelector('.paper-page') as HTMLElement | null;
+    const paperPage = previewEl.querySelector('.a4-paper') as HTMLElement | null;
     if (!paperPage) {
       toast.error('预览内容未就绪，请稍后重试');
       return;
@@ -398,10 +399,10 @@ ${bodyHtml}
       const dateStr = new Date().toISOString().slice(0, 10);
       const fileName = `${selectedPatient.name}_门诊病历_${dateStr}`;
 
-      // 提取 paper-page 的内部内容（不含 paper-page 自身的 wrapper 样式）
+      // 提取 a4-paper 的内部内容（不含 a4-paper 自身的 wrapper 样式）
       // exportA4PagedImages 会自己处理 A4 尺寸、页边距、按行分页
       const exportContainer = document.createElement('div');
-      // 深克隆 paper-page 的所有子节点到 exportContainer
+      // 深克隆 a4-paper 的所有子节点到 exportContainer
       const childNodes = Array.from(paperPage.childNodes);
       for (const node of childNodes) {
         exportContainer.appendChild(node.cloneNode(true));
@@ -1267,8 +1268,8 @@ ${bodyHtml}
               {selectedPatient ? (
                 <LekeOutpatientRecordA4 {...getRecordProps()} />
               ) : (
-                <div className="a4op-wrapper">
-                  <div className="paper-page a4op-page flex items-center justify-center">
+                <div className="a4-canvas">
+                  <div className="a4-paper padding-tight flex items-center justify-center">
                     <div className="text-center text-slate-400">
                       <div className="text-lg mb-2">请先选择患者</div>
                       <div className="text-sm">选择患者后将在此处显示 A4 预览</div>

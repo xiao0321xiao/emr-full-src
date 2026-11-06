@@ -23,6 +23,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
+import '@client/src/components/a4-stacking.css';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { BilingualTitle } from './utils/section-titles';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
@@ -228,7 +229,7 @@ export default function ConsentSelfPayPage() {
   };
 
   return (
-    <div className="consent-selfpay-page consent-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
@@ -270,19 +271,12 @@ export default function ConsentSelfPayPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -570,6 +564,7 @@ export default function ConsentSelfPayPage() {
               className="inline-block w-40 text-sm"
             />
           </div>
+        </div>
         </div>
       </div>
 

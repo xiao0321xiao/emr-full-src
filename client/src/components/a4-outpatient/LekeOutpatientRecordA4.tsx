@@ -7,6 +7,7 @@ import { getHospitalName, getHospitalEnName } from '@client/src/hooks/useHospita
 import { measureTextWidth } from '@client/src/pages/Hospital/Emr/utils/section-titles';
 
 import './leke-outpatient-a4.css';
+import '@client/src/components/a4-stacking.css';
 
 export interface LekeOutpatientRecordA4Props {
   patientName: string;
@@ -166,8 +167,8 @@ export const LekeOutpatientRecordA4: React.FC<LekeOutpatientRecordA4Props> = ({
   };
 
   return (
-    <div className="a4op-wrapper" data-a4-pages={allPages ? 'auto' : '1'}>
-      <div className="paper-page a4op-page">
+    <div className="a4-canvas" data-a4-pages={allPages ? 'auto' : '1'}>
+      <div className="a4-paper padding-tight a4op-page">
         {/* ===== 页眉：院徽 + 院名 ===== */}
         <div className="a4op-header">
           <div className="a4op-header-row">

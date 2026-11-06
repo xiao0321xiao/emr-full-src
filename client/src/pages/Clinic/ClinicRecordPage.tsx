@@ -38,6 +38,7 @@ import {
 } from '@client/src/pages/Hospital/Emr/utils/section-titles';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
+import '@client/src/components/a4-stacking.css';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -2495,14 +2496,9 @@ const ClinicRecordPage = () => {
 
       {/* A4 病历单（流式单页）- 屏幕端展示，打印时隐藏 */}
        <main className="py-6 md:py-8 px-4 print:hidden">
-         <div
-           ref={recordRef}
-           className="record-pages-container mx-auto flex flex-col items-center"
-           style={{ width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
-         >
+         <div className="a4-canvas" ref={recordRef}>
            <div
-             className="a4-page bg-white shadow-md print:shadow-none border border-[#bee3f8] print:border-0"
-             style={pageStyle}
+             className="a4-paper padding-leke"
            >
              {headerNode}
 
