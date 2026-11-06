@@ -2157,7 +2157,7 @@ function isDoctorField(field: DocField): boolean {
   // label 关键词匹配（含职称类前缀的医师字段）
   const doctorLabelKws = [
     '医师', '医生', '主任', '经治', '主治', '上级', '值班', '术者',
-    '麻醉医师', '医师签名', '主刀', '助手',
+    '麻醉医师', '医师签名', '主刀',
   ];
   if (doctorLabelKws.some((kw) => field.label.includes(kw))) return true;
   // key 匹配
@@ -2790,9 +2790,9 @@ function renderFormSections(
               <button
                 type="button"
                 className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '3em' }}
+                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '100px' }}
               >
-                <span className="inline-flex items-center gap-1 w-full">
+                <span className="inline-flex items-center gap-1 w-full overflow-hidden">
                   <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
                   <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
                 </span>
@@ -2919,8 +2919,8 @@ function renderFormSections(
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && (
                 <span
-                  className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '100px', textAlign: 'right', paddingRight: '8px' } : undefined}
+                  className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px' } : undefined}
                 >
                   {field.label}：
                 </span>

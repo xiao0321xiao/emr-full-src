@@ -28,6 +28,8 @@ export interface SurgeryBillData {
   surgeryDate: string;
   surgeryLevel: string;
   anesthesiaType: string;
+  ward?: string;
+  admissionDate?: string;
   items: BillDetailItem[];
   total: number;
   status: 'pending' | 'paid';
@@ -227,6 +229,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
       <div style={outerStyle}>
         <PrintDocumentHeader
           title="手术费用清单"
+          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
           cnFontSize={24}
           enFontSize={13}
           cnLetterSpacing="2px"
@@ -237,96 +240,120 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           showDivider={true}
           dividerWidth="3px"
           titleMarginBottom={2}
-          subtitleContent={
-            <div style={{ padding: '0 4px', marginBottom: 6 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: 12.5,
-                  fontFamily: '"SimSun", "宋体", serif',
-                  color: '#000',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>单号：{data.billNo || data.id}</span>
-                <span>
-                  状态：
-                  {data.status === 'paid' ? (
-                    <span style={{ color: '#38a169', fontWeight: 'bold' }}>已缴费</span>
-                  ) : (
-                    <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>待缴费</span>
-                  )}
-                </span>
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: 10.5,
-                  fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
-                  fontStyle: 'italic',
-                  color: '#000',
-                  marginTop: 2,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>Bill No.: {data.billNo || data.id}</span>
-                <span>
-                  Status:{' '}
-                  {data.status === 'paid' ? (
-                    <span style={{ color: '#38a169', fontWeight: 'bold' }}>PAID</span>
-                  ) : (
-                    <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>PENDING</span>
-                  )}
-                </span>
-              </div>
-            </div>
-          }
         />
 
-        {/* 患者信息表格 */}
+        {/* 单号与状态（横线下） */}
+        <div style={{ padding: '0 4px', marginBottom: 10 }} className="no-break-inside">
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 12.5,
+              fontFamily: FONT,
+              color: '#000',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>单号：{data.billNo || data.id}</span>
+            <span>
+              状态：
+              {data.status === 'paid' ? (
+                <span style={{ color: '#38a169', fontWeight: 'bold' }}>已缴费</span>
+              ) : (
+                <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>待缴费</span>
+              )}
+            </span>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 10.5,
+              fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+              fontStyle: 'italic',
+              color: '#000',
+              marginTop: 2,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>Bill No.: {data.billNo || data.id}</span>
+            <span>
+              Status:{' '}
+              {data.status === 'paid' ? (
+                <span style={{ color: '#38a169', fontWeight: 'bold' }}>PAID</span>
+              ) : (
+                <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>PENDING</span>
+              )}
+            </span>
+          </div>
+        </div>
+
+        {/* 患者信息条（两行分散对齐） */}
+        <div
+          style={{
+            marginBottom: 10,
+            fontFamily: FONT,
+            fontSize: FONT_SIZE,
+            color: '#000',
+            lineHeight: 1.8,
+          }}
+          className="no-break-inside"
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              marginBottom: 2,
+              gap: 10,
+            }}
+          >
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>姓名：</b>{get(data.patient)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>性别：</b>{get(data.gender)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>年龄：</b>{get(data.age)}岁</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>科室：</b>{get(data.dept)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>病区：</b>{get(data.ward)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>床号：{get(data.bedNo)}</b></span>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              gap: 10,
+            }}
+          >
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>住院号：</b>{get(data.patientNo)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>入院日期：</b>{formatDate(data.admissionDate) || DASH}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>手术日期：</b>{formatDate(data.surgeryDate)}</span>
+            <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}><b>手术级别：</b>{get(data.surgeryLevel)}</span>
+          </div>
+        </div>
+
+        {/* 手术名称 & 麻醉方式 */}
         <table style={tableStyle}>
           <colgroup>
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '70%' }} />
             <col style={{ width: '9%' }} />
-            <col style={{ width: '16%' }} />
             <col style={{ width: '9%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '28%' }} />
           </colgroup>
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>姓名</td>
-              <td style={valueStyle}>{data.patient || DASH}</td>
-              <td style={labelStyle}>性别</td>
-              <td style={valueStyle}>{data.gender || DASH}</td>
-              <td style={labelStyle}>年龄</td>
-              <td style={valueStyle}>{data.age || DASH}岁</td>
-              <td style={labelStyle}>科室</td>
-              <td style={valueStyle}>{data.dept || DASH}</td>
-            </tr>
-            <tr className="no-break-inside">
-              <td style={labelStyle}>床号</td>
-              <td style={valueStyle}>{data.bedNo || DASH}</td>
-              <td style={labelStyle}>住院号</td>
-              <td style={valueStyle}>{data.patientNo || DASH}</td>
-              <td style={labelStyle}>手术日期</td>
-              <td style={valueStyle} colSpan={3}>{formatDate(data.surgeryDate)}</td>
-            </tr>
-            <tr className="no-break-inside">
               <td style={labelStyle}>手术名称</td>
-              <td style={{ ...valueStyle, minHeight: 32, whiteSpace: 'normal' }} colSpan={5}>
+              <td style={{ ...valueStyle, whiteSpace: 'normal', wordBreak: 'break-all' }}>
                 {data.surgeryName || DASH}
               </td>
               <td style={labelStyle}>手术级别</td>
-              <td style={valueStyle}>{data.surgeryLevel || DASH}</td>
+              <td style={valueStyle}>{get(data.surgeryLevel)}</td>
             </tr>
             <tr className="no-break-inside">
               <td style={labelStyle}>麻醉方式</td>
-              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={7}>{data.anesthesiaType || DASH}</td>
+              <td style={{ ...valueStyle, whiteSpace: 'normal', wordBreak: 'break-all' }} colSpan={3}>
+                {data.anesthesiaType || DASH}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -351,35 +378,35 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         {/* 费用明细表 */}
         <table style={tableStyle}>
           <colgroup>
-            <col style={{ width: '6%' }} />
+            <col style={{ width: '7%' }} />
             <col style={{ width: '12%' }} />
-            <col style={{ width: '34%' }} />
+            <col style={{ width: '33%' }} />
             <col style={{ width: '18%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '20%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '22%' }} />
           </colgroup>
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '6%' }}>序号</th>
+              <th style={{ ...thStyle, width: '7%', whiteSpace: 'nowrap', writingMode: 'horizontal-tb' }}>序号</th>
               <th style={{ ...thStyle, width: '12%' }}>费用类别</th>
-              <th style={{ ...thStyle, width: '34%' }}>项目名称</th>
+              <th style={{ ...thStyle, width: '33%' }}>项目名称</th>
               <th style={{ ...thStyle, width: '18%' }}>规格/单位</th>
-              <th style={{ ...thStyle, width: '10%' }}>数量</th>
-              <th style={{ ...thStyle, width: '20%' }}>金额(元)</th>
+              <th style={{ ...thStyle, width: '8%' }}>数量</th>
+              <th style={{ ...thStyle, width: '22%' }}>金额(元)</th>
             </tr>
           </thead>
           <tbody>
             {data.items && data.items.length > 0 ? (
               data.items.map((item, idx) => (
                 <tr key={item.id} className="no-break-inside">
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>{idx + 1}</td>
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>{item.category}</td>
-                  <td style={cellStyle}>{item.name}</td>
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>
+                  <td style={{ ...cellStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>{idx + 1}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>{item.category}</td>
+                  <td style={{ ...cellStyle, wordBreak: 'break-all', overflowWrap: 'break-word' }}>{item.name}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     {item.spec ? `${item.spec} / ` : ''}{item.unit}
                   </td>
-                  <td style={{ ...cellStyle, textAlign: 'center' }}>{item.qty}</td>
-                  <td style={{ ...cellStyle, textAlign: 'right' }}>{item.amount.toFixed(2)}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>{item.qty}</td>
+                  <td style={{ ...cellStyle, textAlign: 'right', paddingRight: '12px', whiteSpace: 'nowrap' }}>{item.amount.toFixed(2)}</td>
                 </tr>
               ))
             ) : (
@@ -392,10 +419,10 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           </tbody>
           <tfoot>
             <tr className="no-break-inside">
-              <td colSpan={5} style={{ ...cellStyle, textAlign: 'right', fontWeight: 'bold' }}>
+              <td colSpan={5} style={{ ...cellStyle, textAlign: 'right', fontWeight: 'bold', paddingRight: '12px' }}>
                 合计（人民币大写）
               </td>
-              <td style={{ ...cellStyle, textAlign: 'right', fontWeight: 'bold' }}>
+              <td style={{ ...cellStyle, textAlign: 'right', fontWeight: 'bold', paddingRight: '12px' }}>
                 ¥ {total.toFixed(2)}
               </td>
             </tr>
@@ -419,20 +446,16 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           className="no-break-inside"
         >
           {/* 左侧：签名区 */}
-          <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', gap: 20, flexWrap: 'nowrap' }}>
-              <div style={{ flex: '1 1 33%', minWidth: 0 }}>
-                <PrintSignatureColumn
-                  signLabel="收费员"
-                  name={data.cashier || ''}
-                  sigSrc={cashierSigSrc || ''}
-                  dateValue={formatDate(data.createdAt)}
-                  dateLabel="收费日期"
-                  fontFamily={FONT}
-                  fontSize={FONT_SIZE}
-                />
-              </div>
-            </div>
+          <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <PrintSignatureColumn
+              signLabel="收费员"
+              name={data.cashier || ''}
+              sigSrc={cashierSigSrc || ''}
+              dateValue={formatDate(data.createdAt)}
+              dateLabel="收费日期"
+              fontFamily={FONT}
+              fontSize={FONT_SIZE}
+            />
           </div>
 
           {/* 右侧：扫码缴费区 */}

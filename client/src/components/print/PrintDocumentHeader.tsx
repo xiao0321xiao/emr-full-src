@@ -234,17 +234,17 @@ export function PrintDocumentHeader({
         </div>
       )}
 
-      {subtitleContent}
-
       {showDivider && (
         <div
           style={{
             borderBottom: `${dividerWidth} solid #000`,
             marginBottom: 10,
-            marginTop: title || subtitleContent ? 6 : 6,
+            marginTop: title ? 6 : 6,
           }}
         />
       )}
+
+      {subtitleContent}
 
       {/* 患者信息栏（横线下方） */}
       {info && (
