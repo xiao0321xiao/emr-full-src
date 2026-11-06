@@ -22,6 +22,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -30,6 +31,12 @@ import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  EMR_SECTION_TITLE_CSS,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
 
 interface DiscussionRecord {
   id: string;
@@ -252,9 +259,8 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
 .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+${EMR_SECTION_TITLE_CSS}
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
@@ -273,12 +279,16 @@ img { max-width: 100%; }
         <div class="print-hospital-en">${hospitalEnName}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>患者：${escapeHtml(patientName)}</div>
-      <div>共 ${records.length} 条死亡讨论记录</div>
+    <div class="emr-patient-bar" style="text-align:right;">
+      <div class="emr-patient-row" style="justify-content:flex-end;">
+        <span>患者：${escapeHtml(patientName)}</span>
+      </div>
+      <div class="emr-patient-row" style="justify-content:flex-end;">
+        <span>共 ${records.length} 条死亡讨论记录</span>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">死亡病例讨论记录</h1>
+  ${buildBilingualTitleHtml('死亡病例讨论记录', SECTION_EN_MAP['死亡病例讨论记录'] || '', 1)}
   <div class="print-body">
     ${recordsHtml}
   </div>
@@ -344,7 +354,7 @@ img { max-width: 100%; }
             <MessageSquare className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-800">死亡病例讨论记录</h2>
+            <BilingualTitle level={1} cn="死亡病例讨论记录" />
             <p className="text-sm text-slate-500">患者：{patientName} · 共 {records.length} 条</p>
           </div>
         </div>
@@ -361,7 +371,7 @@ img { max-width: 100%; }
             {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
             {viewMode === 'edit' ? '查看' : '编辑'}
           </Button>
-          <Button variant="default" onClick={handleNew}>
+          <Button variant="default" onClick={() => { setEditingId(null); resetForm(); setShowNew(true); }}>
             <Plus className="w-4 h-4 mr-1" />
             新增讨论
           </Button>
@@ -379,80 +389,119 @@ img { max-width: 100%; }
         </div>
       </div>
 
-      {showNew && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">
-              {editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论时间</label>
-                <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论地点</label>
-                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">主持人</label>
-                <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-1 block">参加人员</label>
-                <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
-              </div>
+      {/* 新增/编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showNew}
+        onOpenChange={(open: boolean) => { if (!open) { setShowNew(false); setEditingId(null); } }}
+        title={editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
+        showToolbar={false}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            死亡病例讨论记录
+          </div>
+
+          {/* 患者信息 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8, textAlign: 'center' }}>
+            患者：{patientName || '＿＿＿'}
+          </div>
+
+          {/* 基础信息 */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 20px', marginBottom: '16px', fontSize: '13px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论时间</label>
+              <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">病例摘要</label>
-              <Textarea
-                value={caseSummary}
-                onChange={(e) => setCaseSummary(e.target.value)}
-                className="min-h-[100px]"
-                placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论地点</label>
+              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">讨论意见</label>
-              <Textarea
-                value={opinions}
-                onChange={(e) => setOpinions(e.target.value)}
-                className="min-h-[120px]"
-                placeholder="请填写各位医师的讨论意见"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>主持人</label>
+              <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
             </div>
             <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">死亡原因分析</label>
-              <Textarea
-                value={deathCause}
-                onChange={(e) => setDeathCause(e.target.value)}
-                className="min-h-[80px]"
-                placeholder="请填写直接死因、主要死因、辅助死因"
-              />
+              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>参加人员</label>
+              <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
             </div>
-            <div>
-              <label className="text-sm font-medium text-slate-700 mb-1 block">总结</label>
-              <Textarea
-                value={conclusion}
-                onChange={(e) => setConclusion(e.target.value)}
-                className="min-h-[100px]"
-                placeholder="请填写讨论总结与改进措施"
-              />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病例摘要</div>
+            <Textarea
+              value={caseSummary}
+              onChange={(e) => setCaseSummary(e.target.value)}
+              placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
+              style={{ minHeight: '80px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>讨论意见</div>
+            <Textarea
+              value={opinions}
+              onChange={(e) => setOpinions(e.target.value)}
+              placeholder="请填写各位医师的讨论意见"
+              style={{ minHeight: '100px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px', color: '#b91c1c' }}>死亡原因分析</div>
+            <Textarea
+              value={deathCause}
+              onChange={(e) => setDeathCause(e.target.value)}
+              placeholder="请填写直接死因、主要死因、辅助死因"
+              style={{ minHeight: '70px', width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>总结</div>
+            <Textarea
+              value={conclusion}
+              onChange={(e) => setConclusion(e.target.value)}
+              placeholder="请填写讨论总结与改进措施"
+              style={{ minHeight: '80px', width: '100%' }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>主持人签名：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={signingDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setSigningDoctor(doc.name)}
+                    onRevoke={() => setSigningDoctor('')}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
-                取消
-              </Button>
-              <Button variant="default" onClick={handleSave}>
-                <Save className="w-4 h-4 mr-1" />
-                保存
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        </div>
+      </A4DocumentDialog>
 
       {viewMode === 'view' ? (
         <Card>
@@ -582,12 +631,16 @@ img { max-width: 100%; }
                  <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
-            <div className="print-patient-info">
-              <div>患者：{patientName}</div>
-              <div>共 {records.length} 条死亡讨论记录</div>
+            <div className="emr-patient-bar text-right">
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+                <span>患者：{patientName}</span>
+              </div>
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+                <span>共 {records.length} 条死亡讨论记录</span>
+              </div>
             </div>
           </div>
-          <h1 className="print-title">死亡病例讨论记录</h1>
+          <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('死亡病例讨论记录', SECTION_EN_MAP['死亡病例讨论记录'] || '', 1) }} />
           <div className="print-body">
             {records.length === 0 ? (
               <p className="print-empty">暂无死亡病例讨论记录</p>
@@ -666,12 +719,14 @@ img { max-width: 100%; }
           .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
            .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
            .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
-          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
-          .print-title {
-            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
-            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
-          }
           .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
+          .emr-bilingual-title { text-align: left !important; }
+          .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
+          .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
+          .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 12px !important; color: #475569 !important; }
+          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
+          .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
+          .emr-patient-bar span { white-space: nowrap !important; }
           .print-section { margin-bottom: 16px; }
           .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 8px; font-size: 15px; }
           .print-pre {

@@ -33,6 +33,7 @@ import {
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { SECTION_EN_MAP } from './utils/section-titles';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -265,6 +266,7 @@ export default function EmrInpatientRecordPage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '住院病历首页',
+      titleEn: SECTION_EN_MAP['住院病历首页'],
       showDivider: true,
       dividerWidth: '1.5px',
       cnFontSize: 22,

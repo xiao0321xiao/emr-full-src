@@ -339,7 +339,7 @@ export default function EmrTemporaryOrdersPage() {
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; flex: 1; }
   .print-logo { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: "Times New Roman", Times, "SimSun", serif; font-style: normal; font-weight: 500; }
   .print-title { flex: 1; text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.2em; }
   .print-header-right { flex: 1; }
   .print-patient-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid #94a3b8; margin-bottom: 12px; font-size: 12px; }

@@ -1,0 +1,10 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开入院记录页，预期页面主标题为中文28px+英文20px两行等长居中（入院记录 ADMISSION RECORD）"},
+  {"id":2,"priority":"p0","description":"打开日常病程记录页，预期主标题为中文+英文两行等长居中（日常病程记录 DAILY PROGRESS NOTE）"},
+  {"id":3,"priority":"p0","description":"打开会诊单页，预期主标题使用 PrintDocumentHeader 显示院名+会诊单+英文两行（会诊单 CONSULTATION SHEET）"},
+  {"id":4,"priority":"p0","description":"打开门诊新建病历页，预期主标题为新建门诊病历+NEW OUTPATIENT RECORD中英两行等长，英文无斜体"},
+  {"id":5,"priority":"p0","description":"打开手术知情同意书页，预期A4纸内主标题为手术知情同意书+SURGICAL INFORMED CONSENT中英两行等长"},
+  {"id":6,"priority":"p1","description":"打开住院病历一键打印预览页，预期每份文书标题区都是中文+英文两行样式"},
+  {"id":7,"priority":"p1","description":"打开死亡记录页，预期主标题死亡记录+DEATH RECORD中英两行等长"},
+  {"id":8,"priority":"p1","description":"全站英文标题与院名均为正体（font-style: normal），无 italic"}
+]}

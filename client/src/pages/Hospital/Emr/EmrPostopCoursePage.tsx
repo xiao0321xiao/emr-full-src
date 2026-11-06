@@ -20,8 +20,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -76,9 +84,6 @@ const BLANK_POSTOP_COURSE_TEMPLATE = `【一般项目】
 5. 并发症预防：
 6. 复查项目：
 `;
-
-const escapeHtml = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export default function EmrPostopCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -226,8 +231,6 @@ export default function EmrPostopCoursePage() {
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
-    const contentHtml = escapeHtml(content);
-
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>术后首次病程记录</title>
 <style>
@@ -238,10 +241,9 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
 .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+.print-pre { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+${EMR_SECTION_TITLE_CSS}
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: relative; padding-right: 10mm; padding-bottom: 30mm; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; position: relative; z-index: 1; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
@@ -260,14 +262,20 @@ img { max-width: 100%; }
         <div class="print-hospital-en">${hospitalEnName}</div>
       </div>
     </div>
-    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;text-align:right;">
+      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+        <span>姓名：${patient?.name || ''}</span>
+        <span>性别：${patient?.gender || ''}</span>
+        <span>年龄：${patient?.age || ''}岁</span>
+      </div>
+      <div class="emr-patient-row" style="justify-content:flex-end;">
+        <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">术后首次病程记录</h1>
+  ${buildBilingualTitleHtml('术后首次病程记录', SECTION_EN_MAP['术后首次病程记录'] || '', 1)}
   <div class="print-body">
-    <pre class="print-pre">${contentHtml}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-row">
@@ -358,9 +366,9 @@ img { max-width: 100%; }
                 />
               </div>
               {status === 'draft' && (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                  {isEditing ? '预览' : '编辑'}
+                <Button variant="outline" onClick={() => setIsEditing(true)}>
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  编辑
                 </Button>
               )}
               <Button variant="outline" onClick={handlePrint}>
@@ -373,14 +381,8 @@ img { max-width: 100%; }
               </Button>
               <Button variant="outline" size="sm" onClick={() => setViewMode(viewMode === 'edit' ? 'view' : 'edit')}>
                 {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                {viewMode === 'edit' ? '查看' : '编辑'}
+                {viewMode === 'edit' ? '查看' : '预览'}
               </Button>
-              {isEditing && (
-                <Button variant="outline" onClick={() => handleSave('saved')}>
-                  <Save className="w-4 h-4 mr-1" />
-                  保存
-                </Button>
-              )}
               {status !== 'qc_done' && (
                 <Button
                   variant="default"
@@ -425,23 +427,23 @@ img { max-width: 100%; }
                    </div>
                 </div>
               </div>
-                <div className="text-right text-xs text-slate-600">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                <div className="emr-patient-bar text-right text-xs text-slate-600">
+                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+                    <span>姓名：{patient?.name || ''}</span>
+                    <span>性别：{patient?.gender || ''}</span>
+                    <span>年龄：{patient?.age || ''}岁</span>
+                  </div>
+                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+                    <span>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
+                  </div>
                 </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">术后首次病程记录</h2>
-            {isEditing ? (
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-              />
-            ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
-            )}
+            <BilingualTitle level={1} cn="术后首次病程记录" />
+            <div
+              className="text-sm text-slate-700 leading-relaxed font-sans"
+              style={{ fontFamily: 'SimSun, 宋体, serif' }}
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            />
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right relative">
                 <SignatureSelect
@@ -467,6 +469,97 @@ img { max-width: 100%; }
         </CardContent>
       </Card>
 
+      {/* 编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={isEditing}
+        onOpenChange={setIsEditing}
+        title="编辑术后首次病程记录"
+        showToolbar={true}
+        onSave={() => handleSave('saved')}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={() => handleSave('saved')}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            术后首次病程记录
+          </div>
+
+          {/* 患者信息栏 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科别：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
+            </div>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="请输入术后首次病程记录内容..."
+              style={{
+                width: '100%',
+                minHeight: '520px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>医师签名：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={signingDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setSigningDoctor(doc.name)}
+                    onRevoke={() => setSigningDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </A4DocumentDialog>
+
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
         <div className="print-page">
@@ -479,18 +572,27 @@ img { max-width: 100%; }
                  <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
-            <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+            <div className="emr-patient-bar text-right">
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                <span>姓名：{patient?.name || ''}</span>
+                <span>性别：{patient?.gender || ''}</span>
+                <span>年龄：{patient?.age || ''}岁</span>
+              </div>
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+                <span>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
+              </div>
             </div>
           </div>
 
           {/* 文书标题 */}
-          <h1 className="print-title">术后首次病程记录</h1>
+          <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('术后首次病程记录', SECTION_EN_MAP['术后首次病程记录'] || '', 1) }} />
 
           {/* 正文内容 */}
           <div className="print-body">
-            <pre className="print-pre">{content}</pre>
+            <div
+              className="print-pre"
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            />
           </div>
 
           {/* 签名区 */}
@@ -571,34 +673,29 @@ img { max-width: 100%; }
              text-align: justify !important;
              text-align-last: justify !important;
            }
-          .print-patient-info {
-            text-align: right !important;
-            font-size: 12px !important;
-            color: #475569 !important;
-            line-height: 1.8 !important;
-          }
-           .print-title {
-             text-align: center !important;
-             font-size: 22px !important;
-            font-weight: bold !important;
-            color: #1e293b !important;
-            margin: 10px 0 24px 0 !important;
-            letter-spacing: 0.2em !important;
-          }
           .print-body {
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
           }
           .print-pre {
-            white-space: pre-wrap !important;
-            word-wrap: break-word !important;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
             margin: 0 !important;
           }
+          .emr-section-title { margin: 12px 0 6px !important; }
+          .emr-section-title-cn { font-size: 15.4px !important; font-weight: bold !important; color: #1a202c !important; line-height: 1.4 !important; }
+          .emr-section-title-en { font-size: 11.5px !important; font-weight: 500 !important; color: #475569 !important; letter-spacing: 0.12em !important; line-height: 1.4 !important; margin-top: 1px !important; text-transform: uppercase !important; }
+          .emr-paragraph { margin: 0 !important; font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; white-space: normal !important; }
+          .emr-bilingual-title { text-align: left !important; }
+          .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
+          .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
+          .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 12px !important; color: #475569 !important; }
+          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
+          .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
+          .emr-patient-bar span { white-space: nowrap !important; }
           .print-signature-block {
             margin-top: 40px !important;
             padding-top: 16px !important;

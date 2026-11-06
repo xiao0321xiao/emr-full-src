@@ -13,9 +13,9 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { BilingualTitle } from './utils/section-titles';
 
 const STORAGE_KEY = 'consent_narcotics_data';
 
@@ -98,7 +98,7 @@ export default function ConsentNarcoticsPage() {
     }
   }, [form]);
 
-  // 初始化默认患者（雷琪媛）
+  // 初始化患者：优先从 EMR 全局 localStorage 恢复，不设默认 mock 患者
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!form.selectedPatientId) {
@@ -112,25 +112,6 @@ export default function ConsentNarcoticsPage() {
           }
         }
       } catch { /* ignore */ }
-      const defaultPatient: Patient = {
-        id: 'default-lei-qiyuan',
-        patientNo: 'ZY2206104954',
-        inpatientNo: 'ZY2206104954',
-        name: '雷琪媛',
-        gender: '女',
-        age: '17',
-        phone: '13800138002',
-        idCard: '110102200905151234',
-        address: '北京市海淀区中关村大街1号',
-        department: '精神心理科',
-        ward: '精神心理科一病区',
-        bedNo: '006',
-        patientType: '住院',
-        admissionDate: '2026-10-25T09:15:00+08:00',
-        diagnosis: '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍',
-        status: 'active',
-      };
-      handlePatientChange(defaultPatient);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -163,7 +144,31 @@ export default function ConsentNarcoticsPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    document.body.classList.add('consent-print-mode');
+    const cleanup = () => {
+      document.body.classList.remove('consent-print-mode');
+    };
+    const fontReady = document.fonts?.ready ?? Promise.resolve();
+    fontReady
+      .catch(() => undefined)
+      .finally(() => {
+        requestAnimationFrame(() => {
+          try {
+            window.print();
+          } catch {
+            // ignore
+          }
+          const handleAfterPrint = () => {
+            window.removeEventListener('afterprint', handleAfterPrint);
+            cleanup();
+          };
+          window.addEventListener('afterprint', handleAfterPrint);
+          setTimeout(() => {
+            window.removeEventListener('afterprint', handleAfterPrint);
+            cleanup();
+          }, 1500);
+        });
+      });
   };
 
   const handleExportImage = () => {
@@ -219,7 +224,7 @@ export default function ConsentNarcoticsPage() {
   const signParts = splitDate(form.signDate);
 
   return (
-    <div className="consent-narcotics-page space-y-4 pb-8">
+    <div className="consent-page consent-narcotics-page space-y-4 pb-8">
       {/* 顶栏 */}
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
@@ -227,9 +232,7 @@ export default function ConsentNarcoticsPage() {
             <Pill className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-800">
-              麻精药品院外使用知情同意书
-            </h2>
+            <BilingualTitle level={1} cn="麻醉药品和精神药品院外使用知情同意书" />
             <p className="text-sm text-slate-500">
               患者：{form.patientName || '未选择'}
             </p>
@@ -284,64 +287,12 @@ export default function ConsentNarcoticsPage() {
         }}
       >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <div className="print-header relative mb-5 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center justify-center gap-[6px] w-full relative">
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
-              className="rounded-full object-cover flex-shrink-0 block"
-              style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
-            />
-            <div
-              className="flex flex-col items-stretch justify-center flex-shrink-0"
-              style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
-            >
-              <div
-                className="font-bold text-black"
-                style={{
-                  fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-                  fontSize: '24px',
-                  letterSpacing: '2px',
-                  lineHeight: 1.25,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                  height: '30px',
-                }}
-              >
-                {hospitalName}
-              </div>
-              <div
-                className="text-black"
-                style={{
-                  fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  fontStyle: 'italic',
-                  letterSpacing: '1.5px',
-                  wordSpacing: '0.18em',
-                  lineHeight: 1.25,
-                  marginTop: '1px',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  textJustify: 'inter-word',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                  height: '18px',
-                }}
-              >
-                {hospitalEnName}
-              </div>
-            </div>
-          </div>
-          <div
-            className="font-bold text-slate-800 text-center"
-            style={{ fontSize: '22px', margin: '20px 0' }}
-          >
-            麻醉药品和精神药品院外使用知情同意书
-          </div>
-        </div>
+        <ConsentHeader
+          hospitalCnName={hospitalName}
+          hospitalEnName={hospitalEnName}
+          titleCn="麻醉药品和精神药品院外使用知情同意书"
+          titleEn="NARCOTICS OUTPATIENT USE INFORMED CONSENT"
+        />
 
         {/* 患者信息行 */}
         <div className="mb-4" style={{ fontSize: '14px', lineHeight: 2, fontFamily: '"SimSun", "宋体", serif' }}>
@@ -393,6 +344,7 @@ export default function ConsentNarcoticsPage() {
             fontFamily: '"SimSun", "宋体", serif',
           }}
         >
+          <BilingualTitle cn="使用须知" level={2} align="left" />
           {CLAUSES.map((clause, i) => (
             <div key={i} className="mb-1">
               {i + 1}.{clause}
@@ -400,7 +352,7 @@ export default function ConsentNarcoticsPage() {
           ))}
         </div>
 
-        {/* 签名区 */}
+        {/* 知情同意签名区 */}
         <div
           className="pt-4"
           style={{
@@ -411,6 +363,7 @@ export default function ConsentNarcoticsPage() {
             fontFamily: '"SimSun", "宋体", serif',
           }}
         >
+          <BilingualTitle cn="知情同意" level={2} align="left" />
           {/* 第一行：患者签名 + 日期 */}
           <div className="flex justify-between gap-6 mb-3">
             <div className="flex items-baseline flex-1">
@@ -492,69 +445,13 @@ export default function ConsentNarcoticsPage() {
               label="经治医师签名"
               width={140}
             />
-            <div className="text-right">
-              <div className="text-xs text-slate-500">
-                日　　期：{form.signDate}
-              </div>
+            <div>
+              <span className="text-xs text-slate-500 font-bold">日　　期：</span>
+              <span className="text-xs text-slate-700">{form.signDate}</span>
             </div>
           </div>
         </div>
       </div>
-
-      <style>{`
-        @media print {
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-          }
-          .consent-narcotics-page > *:not([data-print-content]) {
-            display: none !important;
-          }
-          [data-print-content] {
-            display: block !important;
-            max-width: none !important;
-            margin: 0 !important;
-            width: 100% !important;
-            padding: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-          }
-          [data-print-content] section,
-          [data-print-content] .mb-4,
-          [data-print-content] .mb-5,
-          [data-print-content] .mb-6 {
-            break-inside: avoid;
-            page-break-inside: auto;
-          }
-          [data-print-content] input {
-            border: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            color: #1a202c !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          [data-print-content] .border-b {
-            border-bottom: 1px solid #94a3b8 !important;
-          }
-          .print-header {
-            text-align: center !important;
-            margin-bottom: 16px !important;
-            padding-bottom: 12px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-            size: A4 portrait;
-            margin: 15mm;
-          }
-        }
-      `}</style>
     </div>
   );
 }

@@ -36,3 +36,7 @@
 - DocFormPage 文书保存默认用 localStorage，后端接口另建
 - 打印/导出图片/查看 三态使用同一套 A4 文档版式（buildViewDocumentHtml）
 - 通用文书签名字段（type='doctor' 或 label 含"签名"）在打印模式下从 section body 移出，集中到底部 sign-grid 签名区渲染为电子签名图，无签名字段的模板保留固定医师签名兜底
+- 住院病历打印走两套路径：EmrPrintPreview 用共享 exportToPdf(containerEl, selector) 逐页截图；病程类单文书用 exportEmrPdf(htmlString) iframe 渲染后切片；两者都走 html2canvas(scale=2) + jsPDF(A4 portrait)
+- 全局打印样式有 body * { visibility: hidden }，住院病历打印需加 body.emr-print-mode 类恢复，同意书走 consent-print-mode，不可混用
+- 空白页补白开关统一用 useBlankPagePadding('emr-blank-page-padding') hook，PrintPage 和 Preview 共享同一个 localStorage key
+- 所有住院文书编辑入口统一用 A4DocumentDialog 组件（灰底画布 + 居中 A4 纸 + 弹窗内滚动），禁止页内全宽编辑布局

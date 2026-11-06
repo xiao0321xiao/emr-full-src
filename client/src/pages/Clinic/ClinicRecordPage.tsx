@@ -31,6 +31,11 @@ import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { QRCodeSVG } from 'qrcode.react';
+import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+} from '@client/src/pages/Hospital/Emr/utils/section-titles';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
@@ -158,9 +163,9 @@ const CONTENT_WIDTH_PX = (PAGE_WIDTH_MM - PAGE_PADDING_SIDE_MM * 2) * MM_TO_PX;
 const BODY_FONT_SIZE_PX = 13;
 const BODY_LINE_HEIGHT = 1.6;
 
-/** LEKE 专属模板院名 */
+/** LEKE 专属模板院名（兜底值，优先使用 useHospitalName 返回的院名） */
 const LEKE_HOSPITAL_NAME = '奶龙国第一人民医院';
-const LEKE_HOSPITAL_EN_NAME = 'NAILONG FIRST PEOPLE\'S HOSPITAL';
+const LEKE_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;
@@ -1041,9 +1046,11 @@ const ClinicRecordPage = () => {
 
     const visitDateStr = formatVisitDate(record.visitDate);
 
-    // LEKE 专属：英文院名等宽对齐中文（按字符数估算 scaleX）
-    const printCnLen = LEKE_HOSPITAL_NAME.length;
-    const printEnLen = LEKE_HOSPITAL_EN_NAME.length;
+    // 英文院名等宽对齐中文（按字符数估算 scaleX）
+    const printCnName = hospitalName || LEKE_HOSPITAL_NAME;
+    const printEnName = hospitalEnName || LEKE_HOSPITAL_EN_NAME;
+    const printCnLen = printCnName.length;
+    const printEnLen = printEnName.length;
     const printEnScale = printEnLen > 0 ? (printCnLen * 18) / (printEnLen * 9 * 0.58) : 1;
     const clampedEnScale = Math.max(0.5, Math.min(1.8, printEnScale));
 
@@ -1520,8 +1527,8 @@ const ClinicRecordPage = () => {
       .hospital-en {
         font-size: 9pt;
         color: #1a202c;
-        font-family: "Palatino", "Palatino Linotype", "Palatino LT STD", Georgia, serif;
-        font-style: italic;
+        font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif;
+        font-style: normal;
         line-height: 1.25;
         white-space: nowrap;
         display: inline-block;
@@ -1807,7 +1814,7 @@ const ClinicRecordPage = () => {
         margin-top: 1px;
         padding-left: 1em;
         color: #1a202c;
-        font-style: italic;
+        font-style: normal;
         font-size: 9.5pt;
       }
       /* ===== 心理测评结果 ===== */
@@ -2008,13 +2015,13 @@ const ClinicRecordPage = () => {
      <div class="header-top">
        <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
        <div class="hospital-text">
-         <div class="hospital-name">${LEKE_HOSPITAL_NAME}</div>
+         <div class="hospital-name">${printCnName}</div>
          <div class="hospital-en-wrapper">
-           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: left center;">${LEKE_HOSPITAL_EN_NAME}</div>
+           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: left center;">${printEnName}</div>
          </div>
        </div>
      </div>
-     <div class="record-title">心理门诊病历</div>
+     ${buildBilingualTitleHtml('门（急）诊病历', SECTION_EN_MAP['门（急）诊病历'] || 'OUTPATIENT MEDICAL RECORD', 1)}
      <div class="header-divider"></div>
    </div>
 
@@ -2207,9 +2214,11 @@ const ClinicRecordPage = () => {
 
    const visitDateFormatted = formatVisitDate(record.visitDate);
 
-   // LEKE 旧版：英文院名等宽对齐中文院名（基于字符数估算 scaleX）
-   const lekeCnLen = LEKE_HOSPITAL_NAME.length;
-   const lekeEnLen = LEKE_HOSPITAL_EN_NAME.length;
+   // 英文院名等宽对齐中文院名（基于字符数估算 scaleX）
+   const screenCnName = hospitalName || LEKE_HOSPITAL_NAME;
+   const screenEnName = hospitalEnName || LEKE_HOSPITAL_EN_NAME;
+   const lekeCnLen = screenCnName.length;
+   const lekeEnLen = screenEnName.length;
    const lekeEnScale = lekeEnLen > 0 ? (lekeCnLen * 20) / (lekeEnLen * 10 * 0.58) : 1;
    const lekeEnScaleClamped = Math.max(0.5, Math.min(1.8, lekeEnScale));
 
@@ -2248,14 +2257,14 @@ const ClinicRecordPage = () => {
                 whiteSpace: 'nowrap',
               }}
             >
-              {LEKE_HOSPITAL_NAME}
+              {screenCnName}
             </span>
             <span
               style={{
                 fontSize: '10px',
                 color: '#1a202c',
-                fontFamily: '"Palatino", "Palatino Linotype", Georgia, serif',
-                fontStyle: 'italic',
+                fontFamily: '"SimSun", "宋体", "Songti SC", "Times New Roman", serif',
+                fontStyle: 'normal',
                 lineHeight: 1.25,
                 whiteSpace: 'nowrap',
                 marginTop: '3px',
@@ -2265,25 +2274,14 @@ const ClinicRecordPage = () => {
                 letterSpacing: '0.5px',
               }}
             >
-              {LEKE_HOSPITAL_EN_NAME}
+              {screenEnName}
             </span>
           </div>
         </div>
 
         {/* 标题居中，位于横线上方 */}
-        <div style={{ textAlign: 'center', marginTop: '6px' }}>
-          <span
-            style={{
-              fontSize: '22px',
-              fontWeight: 'bold',
-              color: '#1a202c',
-              fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
-              letterSpacing: '0.35em',
-              textIndent: '0.35em',
-            }}
-          >
-            心理门诊病历
-          </span>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '6px' }}>
+          <BilingualTitle level={1} cn="门（急）诊病历" />
         </div>
       </div>
 

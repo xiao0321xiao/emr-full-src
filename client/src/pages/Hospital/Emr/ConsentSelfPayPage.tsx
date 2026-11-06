@@ -5,7 +5,6 @@ import {
   Save,
   Printer,
   Send,
-  User,
   CheckCircle,
   Plus,
   Trash2,
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
-import { Textarea } from '@client/src/components/ui/textarea';
 import {
   RadioGroup,
   RadioGroupItem,
@@ -23,10 +21,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { BilingualTitle } from './utils/section-titles';
+import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 
 const STORAGE_KEY = 'consent_selfpay_data';
 
@@ -59,33 +57,30 @@ interface SelfPayData {
   noticeContent: string;
 }
 
-const DEFAULT_ITEMS: SelfPayItem[] = [
-  { id: '1', name: '进口药物（不在医保目录内）', spec: '', unitPrice: '2000', quantity: '1', amount: '2000' },
-  { id: '2', name: '一次性特殊耗材', spec: '', unitPrice: '3500', quantity: '1', amount: '3500' },
-];
-
 export default function ConsentSelfPayPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const initialState: SelfPayData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
   department: '',
   ward: '',
   bedNo: '',
     patientNo: '',
-    items: DEFAULT_ITEMS,
+    items: [
+      { id: '1', name: '', spec: '', unitPrice: '', quantity: '1', amount: '' },
+      { id: '2', name: '', spec: '', unitPrice: '', quantity: '1', amount: '' },
+    ],
     consentOpinion: 'agree',
      patientSignature: '',
      patientSigUrl: '',
     patientRelation: '本人',
-    doctorName: '乐可',
+    doctorName: '',
     doctorSigned: false,
     signatureDate: new Date().toLocaleDateString('zh-CN'),
-    noticeContent:
-      '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。医师已向我详细告知各项目的必要性、费用及医保政策，我已充分理解并自愿选择是否使用。我了解这些项目不在医保报销范围内，不因此向医院提出任何异议。',
+    noticeContent: '',
   };
 
   const [form, setForm] = useState<SelfPayData>(() => {
@@ -110,7 +105,7 @@ export default function ConsentSelfPayPage() {
     }
   }, [form]);
 
-  // 初始化默认患者（雷琪媛）
+  // 从全局上下文恢复已选患者（无默认 mock）
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!form.selectedPatientId) {
@@ -124,25 +119,6 @@ export default function ConsentSelfPayPage() {
           }
         }
       } catch { /* ignore */ }
-      const defaultPatient: Patient = {
-        id: 'default-lei-qiyuan',
-        patientNo: 'ZY2206104954',
-        inpatientNo: 'ZY2206104954',
-        name: '雷琪媛',
-        gender: '女',
-        age: '17',
-        phone: '13800138002',
-        idCard: '110102200905151234',
-        address: '北京市海淀区中关村大街1号',
-        department: '精神心理科',
-        ward: '精神心理科一病区',
-        bedNo: '006',
-        patientType: '住院',
-        admissionDate: '2026-10-25T09:15:00+08:00',
-        diagnosis: '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍',
-        status: 'active',
-      };
-      handlePatientChange(defaultPatient);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -156,9 +132,10 @@ export default function ConsentSelfPayPage() {
       ...prev,
       selectedPatientId: patient?.id ?? '',
       patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '男',
+      patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
+      ward: patient?.ward ?? '',
       bedNo: patient?.bedNo ?? '',
       patientNo: patient?.patientNo ?? '',
     }));
@@ -200,7 +177,19 @@ export default function ConsentSelfPayPage() {
   }, 0);
 
   const handlePrint = () => {
-    window.print();
+    document.body.classList.add('consent-print-mode');
+    const cleanup = () => {
+      document.body.classList.remove('consent-print-mode');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 5000);
+    const doPrint = () => window.print();
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(doPrint).catch(doPrint);
+    } else {
+      doPrint();
+    }
   };
 
   const handleExportImage = () => {
@@ -248,14 +237,14 @@ export default function ConsentSelfPayPage() {
   };
 
   return (
-    <div className="consent-selfpay-page space-y-4 pb-8">
+    <div className="consent-selfpay-page consent-page space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
             <Wallet className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-800">自费项目知情同意书</h2>
+            <BilingualTitle level={1} cn="自费项目知情同意书" />
             <p className="text-sm text-slate-500">患者：{form.patientName}</p>
           </div>
         </div>
@@ -302,76 +291,13 @@ export default function ConsentSelfPayPage() {
           boxSizing: 'border-box',
         }}
       >
-        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 + 患者信息右下 */}
-        <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center justify-center gap-[6px] w-full relative">
-             <Image
-              src={nailongEmblem}
-              alt="院徽"
-              className="rounded-full object-cover flex-shrink-0 block"
-              style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
-            />
-            <div
-              className="flex flex-col items-stretch justify-center flex-shrink-0"
-              style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
-            >
-               <div
-                className="font-bold text-black"
-                style={{
-                  fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-                  fontSize: '24px',
-                  letterSpacing: '2px',
-                  lineHeight: 1.25,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                  height: '30px',
-                }}
-              >
-                {hospitalName}
-              </div>
-              <div
-                className="text-black"
-                style={{
-                  fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  fontStyle: 'italic',
-                  letterSpacing: '1.5px',
-                  wordSpacing: '0.18em',
-                  lineHeight: 1.25,
-                  marginTop: '1px',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  textJustify: 'inter-word',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                  height: '18px',
-                }}
-              >
-                {hospitalEnName}
-              </div>
-            </div>
-          </div>
-
-          {/* 文书标题 */}
-          <div
-            className="font-bold text-center"
-            style={{
-              fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-              fontSize: '22px',
-              letterSpacing: '0.15em',
-              color: '#000',
-              marginTop: '12px',
-              marginBottom: '8px',
-              lineHeight: 1.3,
-            }}
-          >
-            自费项目知情同意书
-          </div>
-
-        </div>
+        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
+        <ConsentHeader
+          hospitalCnName={hospitalName}
+          hospitalEnName={hospitalEnName}
+          titleCn="自费项目知情同意书"
+          titleEn="SELF-PAY ITEMS INFORMED CONSENT"
+        />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}
         <div
@@ -383,25 +309,23 @@ export default function ConsentSelfPayPage() {
             color: '#000',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.9', gap: '24px', flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '________'}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.9', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '________'}</span>
             <span style={{ whiteSpace: 'nowrap' }}>费用类型：自费</span>
           </div>
         </div>
 
         {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
         <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <User className="w-4 h-4" />患者基本信息
-          </h3>
+          <BilingualTitle cn="患者基本信息" level={2} align="left" />
           <div className="grid grid-cols-3 gap-3 text-sm">
             <div className="flex items-center gap-1">
               <span className="text-slate-500 flex-shrink-0">姓名：</span>
@@ -457,17 +381,23 @@ export default function ConsentSelfPayPage() {
 
         {/* 告知内容 */}
         <div className="mb-5">
-          <Textarea
-            value={form.noticeContent}
-            onChange={(e) => updateField('noticeContent', e.target.value)}
-            className="min-h-[80px] text-sm text-slate-700 leading-relaxed bg-amber-50/30 border-amber-200"
-          />
+          <BilingualTitle cn="费用告知" level={2} align="left" />
+          <div
+            contentEditable
+            suppressContentEditableWarning
+            onBlur={(e) => updateField('noticeContent', e.currentTarget.innerText)}
+            className="min-h-[80px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none"
+            style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8, fontSize: 15 }}
+          >
+            {form.noticeContent}
+          </div>
         </div>
 
         {/* 自费项目清单 */}
         <div className="mb-5">
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-sm font-bold text-slate-700">自费项目清单</label>
+          <BilingualTitle cn="自费项目明细" level={2} align="left" />
+          <div className="flex items-center justify-between mb-2 print:hidden">
+            <span className="text-sm font-bold text-slate-700 print:hidden">自费项目清单</span>
             <Button
               size="sm"
               variant="outline"
@@ -589,7 +519,7 @@ export default function ConsentSelfPayPage() {
 
         {/* 签字区 */}
         <div className="border-t-2 border-slate-300 pt-4 mt-2">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+          <BilingualTitle cn="签字区" level={2} align="left" />
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
@@ -642,64 +572,7 @@ export default function ConsentSelfPayPage() {
         </div>
       </div>
 
-      <style>{`
-        @media print {
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-          }
-          .consent-selfpay-page > *:not([data-print-content]) {
-            display: none !important;
-          }
-          [data-print-content] {
-            display: block !important;
-            max-width: none !important;
-            margin: 0 !important;
-            width: 100% !important;
-            padding: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-          }
-          [data-print-content] section,
-          [data-print-content] .mb-4,
-          [data-print-content] .mb-5 {
-            break-inside: avoid;
-            page-break-inside: auto;
-          }
-          [data-print-content] input,
-          [data-print-content] textarea {
-            border: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            color: #1a202c !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          [data-print-content] table {
-            border-collapse: collapse !important;
-          }
-          [data-print-content] table th,
-          [data-print-content] table td {
-            border: 1px solid #cbd5e1 !important;
-          }
-          .print-header {
-            text-align: center !important;
-            margin-bottom: 16px !important;
-            padding-bottom: 12px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          @page {
-             size: A4 portrait;
-             margin: 15mm;
-           }
-        }
-      `}</style>
+
     </div>
   );
 }

@@ -18,8 +18,16 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
@@ -121,10 +129,9 @@ export default function EmrDischargeSummaryPage() {
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; }
   .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; }
@@ -147,14 +154,20 @@ export default function EmrDischargeSummaryPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;text-align:right;">
+      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+        <span>姓名：${patient?.name || ''}</span>
+        <span>性别：${patient?.gender || ''}</span>
+        <span>年龄：${patient?.age || ''}岁</span>
+      </div>
+      <div class="emr-patient-row" style="justify-content:flex-end;">
+        <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">出 院 小 结</h1>
+  ${buildBilingualTitleHtml('出院小结', SECTION_EN_MAP['出院小结'] || '', 1)}
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
@@ -278,9 +291,9 @@ export default function EmrDischargeSummaryPage() {
                 出院小结
               </Badge>
               {status !== 'completed' && (
-                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
-                  {isEditing ? '预览' : '编辑'}
+                <Button variant="outline" onClick={() => setIsEditing(true)}>
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  编辑
                 </Button>
               )}
               <Button variant="outline" onClick={handlePrint}>
@@ -291,12 +304,6 @@ export default function EmrDischargeSummaryPage() {
                 <ImageIcon className="w-4 h-4 mr-1" />
                 导出图片
               </Button>
-              {isEditing && (
-                <Button variant="outline" onClick={handleSave}>
-                  <Save className="w-4 h-4 mr-1" />
-                  保存
-                </Button>
-              )}
               {status !== 'completed' && (
                 <Button
                   variant="default"
@@ -334,24 +341,27 @@ export default function EmrDischargeSummaryPage() {
                    </div>
                 </div>
               </div>
-                <div className="text-xs text-slate-700 grid grid-cols-3 gap-2">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                  <div>科室：{patient?.department || ''} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：-</div>
-                  <div className="text-right">{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
-              </div>
+                <div className="emr-patient-bar text-xs text-slate-700">
+                  <div className="emr-patient-row" style={{ gap: '12px' }}>
+                    <span>姓名：{patient?.name || ''}</span>
+                    <span>性别：{patient?.gender || ''}</span>
+                    <span>年龄：{patient?.age || ''}岁</span>
+                    <span>科室：{patient?.department || ''}</span>
+                    <span>入院：{formatDateTime(patient?.admissionDate)}</span>
+                    <span>出院：-</span>
+                  </div>
+                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                    <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</span>
+                    <span>住院天数：-天</span>
+                  </div>
+                </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">出 院 小 结</h2>
-            {isEditing ? (
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-              />
-            ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
-            )}
+            <BilingualTitle level={1} cn="出院小结" />
+            <div
+              className="text-sm text-slate-700 leading-relaxed font-sans"
+              style={{ fontFamily: 'SimSun, 宋体, serif' }}
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            />
             <EmrSignatureBlock
               signingDoctor={signingDoctor}
               signatureImgSrc={
@@ -365,6 +375,97 @@ export default function EmrDischargeSummaryPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 编辑弹窗（A4 纸张样式） */}
+      <A4DocumentDialog
+        open={isEditing}
+        onOpenChange={setIsEditing}
+        title="编辑出院小结"
+        showToolbar={true}
+        onSave={handleSave}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        showCloseButton={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              取消
+            </Button>
+            <Button variant="default" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 文书标题 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
+            出院小结
+          </div>
+
+          {/* 患者信息栏 */}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科室：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
+            </div>
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="请输入出院小结内容..."
+              style={{
+                width: '100%',
+                minHeight: '520px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>医师签名：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={signingDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setSigningDoctor(doc.name)}
+                    onRevoke={() => setSigningDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </A4DocumentDialog>
 
     </div>
   );

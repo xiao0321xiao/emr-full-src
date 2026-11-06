@@ -3,6 +3,7 @@ import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { SECTION_EN_MAP } from '../utils/section-titles';
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -14,6 +15,14 @@ export function formatDateTime(dateStr: string | undefined | null): string {
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+export function formatDateTimeMinute(dateStr: string | undefined | null): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function formatDate(dateStr: string | undefined | null): string {
@@ -36,6 +45,12 @@ export function getNowDateTimeString(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+export function getNowDateTimeMinuteString(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 interface EmrDocumentHeaderProps {
   title: string;
   patient: Patient | null;
@@ -43,6 +58,7 @@ interface EmrDocumentHeaderProps {
   extraRightInfo?: string;
   admissionDateLabel?: string;
   admissionDateValue?: string;
+  titleEn?: string;
 }
 
 export function EmrDocumentHeader({
@@ -52,10 +68,19 @@ export function EmrDocumentHeader({
   extraRightInfo = '',
   admissionDateLabel = '入院日期',
   admissionDateValue,
+  titleEn: titleEnProp = '',
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
   const hEn = hospitalEnName || DEFAULT_HOSPITAL_EN;
+
+  const resolvedTitleEn: string = (() => {
+    if (titleEnProp) return titleEnProp;
+    if (SECTION_EN_MAP[title]) return SECTION_EN_MAP[title];
+    const readmissionMatch = title.match(/^第\d+次入院记录$/);
+    if (readmissionMatch) return 'READMISSION RECORD';
+    return '';
+  })();
 
   const bedNo = patient?.bedNo || '—';
   const patientNo = patient?.patientNo || '—';
@@ -64,8 +89,8 @@ export function EmrDocumentHeader({
   const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
   const wardDisplay = ward || '—';
   const admitDate = admissionDateValue
-    ? formatDateTime(admissionDateValue)
-    : formatDateTime(patient?.admissionDate);
+    ? formatDateTimeMinute(admissionDateValue)
+    : formatDateTimeMinute(patient?.admissionDate);
 
   const dash = '—';
 
@@ -75,29 +100,19 @@ export function EmrDocumentHeader({
         hospitalName={hName}
         hospitalEn={hEn}
         title={title}
-        cnFontSize={24}
-        enFontSize={13}
-        cnLetterSpacing="2px"
-        enLetterSpacing="0.5px"
-        titleFontSize={24}
-        titleLetterSpacing="0.15em"
-        hospitalBlockWidth={420}
+        titleEn={resolvedTitleEn}
+        emblemSize={46}
         showDivider={true}
-        dividerWidth="1.5px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
       />
-      <div
-        style={{
-          width: '100%',
-          fontSize: '12.5px',
-          fontFamily: 'SimSun, 宋体, serif',
-          color: '#000',
-          marginTop: '2px',
-          padding: '0 2px',
-          boxSizing: 'border-box',
-          marginBottom: 12,
-        }}
-      >
+      <div className="emr-patient-bar" style={{
+        width: '100%',
+        fontSize: '12.5px',
+        fontFamily: 'SimSun, 宋体, serif',
+        color: '#000',
+        padding: '0 2px',
+        boxSizing: 'border-box',
+      }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
           <span style={{ whiteSpace: 'nowrap' }}>姓名：{patient?.name || dash}</span>
           <span style={{ whiteSpace: 'nowrap' }}>性别：{patient?.gender || dash}</span>
@@ -106,7 +121,7 @@ export function EmrDocumentHeader({
           <span style={{ whiteSpace: 'nowrap' }}>病区：{wardDisplay}</span>
           <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '8px', flexWrap: 'nowrap' }}>
           <span style={{ whiteSpace: 'nowrap' }}>{patientNoLabel}：{patientNo}</span>
           {extraRightInfo && <span style={{ whiteSpace: 'nowrap' }}>{extraRightInfo}</span>}
           <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>{admissionDateLabel}：{admitDate}</span>
@@ -165,7 +180,7 @@ export function EmrSignatureBlock({
 }: EmrSignatureBlockProps) {
   const [imgError, setImgError] = useState(false);
   const handleImgError = useCallback(() => setImgError(true), []);
-  const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
+  const dateTimeStr = dateValue ? formatDateTimeMinute(dateValue) : getNowDateTimeMinuteString();
   const dash = '—';
 
   // 标签宽度：容纳最宽的"日　　期："（5 个全角字宽 + 余量），两行标签左对齐
