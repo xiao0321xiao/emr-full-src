@@ -924,7 +924,7 @@ export default function RichTextEditor({
 
   const insertField = (fieldKey: string, fieldLabel: string) => {
     focusEditor();
-    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="background:#fef3c7;color:#d97706;padding:1px 4px;border-radius:2px;font-size:0.9em;">{${fieldLabel}}</span>`;
+    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="color:inherit;background:transparent;border-bottom:1px dashed #cbd5e1;padding:0 2px;font-size:inherit;">{${fieldLabel}}</span>`;
     insertHtmlAtCursor(html, editorRef.current);
     setFieldPanelOpen(false);
     handleInput();
@@ -1811,10 +1811,13 @@ export default function RichTextEditor({
         </div>
       )}
 
+      {/* 工具栏与纸张区分隔线 */}
+      <div className="h-px bg-slate-200 flex-shrink-0" />
+
       {/* 编辑区（A4 纸张容器） */}
       <div
         className={`flex-1 overflow-x-hidden overflow-y-auto ${
-          showGrid ? 'bg-slate-50' : 'bg-slate-100'
+          showGrid ? 'bg-slate-100' : 'bg-[#ededed]'
         }`}
         style={{
           minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
