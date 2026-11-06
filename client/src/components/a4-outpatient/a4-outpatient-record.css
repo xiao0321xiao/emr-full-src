@@ -1,280 +1,679 @@
 /* ============================================================
- * A4 门诊病历打印/导出样式
- * 与 print-header.ts 页眉规范保持一致
+ * 门诊病历 A4 统一版式（打印 + 导出图片共用）
+ * 尺寸：A4 纵向 210mm × 297mm
+ * 页边距：上 12mm / 下 15mm / 左右 15mm
+ * 单位优先用 mm / pt，保证打印与屏幕一致
  * ============================================================ */
 
-.a4op-wrapper {
-  width: 100%;
-  background: #f1f5f9;
-  padding: 16px;
-  box-sizing: border-box;
+/* ---------- 页面尺寸 ---------- */
+@page {
+  size: A4 portrait;
+  margin: 12mm 15mm 15mm 15mm;
 }
 
-.paper-page.a4op-page {
-  position: relative;
+/* 打印时：body 重置，去除背景色/边距 */
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .a4-record-print,
+  .a4-record-print * {
+    visibility: visible;
+  }
+  .a4-record-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    page-break-after: always;
+  }
+  /* 打印时隐藏操作按钮、输入控件 */
+  .print-hide,
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ---------- 基础排版 ---------- */
+.a4-record-print {
+  box-sizing: border-box;
   width: 210mm;
   min-height: 297mm;
+  padding: 12mm 15mm 15mm 15mm;
   margin: 0 auto;
-  padding: 17mm 18mm 15mm 18mm;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  box-sizing: border-box;
-  font-family: "SimSun", "宋体", "Songti SC", serif;
-  font-size: 14px;
-  line-height: 1.6;
+  background: #fff;
   color: #000;
-  overflow: hidden;
+  font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
+  font-size: 10.5pt;
+  line-height: 1.6;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
-/* ===== 页眉 ===== */
-.a4op-header {
-  margin-bottom: 10px;
+.a4-record-print *,
+.a4-record-print *::before,
+.a4-record-print *::after {
+  box-sizing: border-box;
 }
 
-.a4op-header-row {
+.a4-record-print p {
+  margin: 0;
+  padding: 0;
+}
+
+/* 防止孤行寡行 */
+.a4-record-print p {
+  orphans: 3;
+  widows: 2;
+}
+
+/* ---------- 页眉 ---------- */
+.a4-record-print .record-header {
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-bottom: 3mm;
+  position: relative;
+}
+
+.a4-record-print .header-top {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
 }
 
-.a4op-emblem {
-  width: 41px;
-  height: 41px;
+.a4-record-print .emblem-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+}
+
+.a4-record-print .hospital-emblem {
+  width: 67px;
+  height: 67px;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  display: block;
-  background: transparent;
 }
 
-.a4op-hospital-block {
+.a4-record-print .hospital-names {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  flex-shrink: 0;
-  min-width: 320px;
+  align-items: stretch;
+  width: 420px;
 }
 
-.a4op-hospital-cn {
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-  font-size: 27px;
+.a4-record-print .hospital-name-cn {
+  font-family: "SimHei", "微软雅黑", "黑体", "STHeiti", sans-serif;
+  font-size: 24px;
   font-weight: bold;
-  color: #1a365d;
-  line-height: 1.2;
-  height: 32px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.a4op-hospital-en {
-  font-family: "Times New Roman", Times, "SimSun", serif;
-  font-size: 11px;
-  font-weight: normal;
-  font-style: normal;
-  color: #4a5568;
-  line-height: 1.2;
-  margin-top: 2px;
-  height: 14px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-/* ===== 标题 ===== */
-.a4op-title-block {
-  text-align: center;
-  margin-top: 6px;
-  margin-bottom: 2px;
-}
-
-.a4op-title {
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-  font-size: 22px;
-  font-weight: bold;
-  color: #000;
-  letter-spacing: 0.5em;
   line-height: 1.3;
-  text-indent: 0.5em; /* 补偿末尾字距，让文字视觉居中 */
-}
-
-.a4op-title-en {
-  display: none; /* 删除英文副标题 */
-}
-
-.a4op-title-divider {
-  border-bottom: 1px solid #000;
-  margin-top: 8px;
-  margin-bottom: 10px;
-}
-
-/* ===== 患者信息区 ===== */
-.a4op-patient-info {
-  margin-bottom: 14px;
-}
-
-.a4op-info-row {
-  display: flex;
-  align-items: baseline;
-  gap: 4px 16px;
-  padding-bottom: 2px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid #000;
-}
-
-.a4op-info-field {
-  display: flex;
-  align-items: baseline;
-  flex: 1;
-  min-width: 0;
-}
-
-.a4op-info-field-wide {
-  flex: 2;
-}
-
-.a4op-info-label {
-  display: inline-block;
-  width: 5em;
-  min-width: 5em;
+  letter-spacing: 2px;
+  color: #000;
   text-align: justify;
   text-align-last: justify;
-  text-justify: inter-character;
-  white-space: nowrap;
-  vertical-align: baseline;
-  flex-shrink: 0;
-  font-size: 14px;
-  color: #000;
-  line-height: 1.8;
+  width: 100%;
 }
 
-.a4op-info-value {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  padding-bottom: 1px;
-  font-size: 14px;
-  color: #000;
-  word-break: normal;
-  overflow-wrap: normal;
-  line-height: 1.6;
-}
-
-/* 门诊号/登记号：一整串完整显示，不拆行，不省略 */
-.a4op-info-value.a4op-info-value-recordno {
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  font-family: Consolas, "Courier New", monospace;
+.a4-record-print .hospital-name-en {
+  font-family: "Times New Roman", Times, "SimSun", serif;
+  font-style: normal;
   font-size: 13px;
-  overflow: visible;
-  text-overflow: clip;
-  letter-spacing: 0;
-}
-
-/* 科别：整词换行，不压碎成单字 */
-.a4op-info-value.a4op-info-value-dept {
-  word-break: normal;
-  overflow-wrap: normal;
-  white-space: normal;
+  font-weight: 500;
+  color: #000;
   line-height: 1.4;
-  font-size: 13px;
+  margin-top: 3px;
+  letter-spacing: 0.5px;
+  text-align: justify;
+  text-align-last: justify;
+  width: 100%;
+}
+
+.a4-record-print .record-title-block {
   text-align: center;
+  margin-top: 2mm;
 }
 
-/* 住址：值铺满整行 */
-.a4op-info-field.a4op-info-field-full {
-  flex: 1 1 100%;
-}
-
-.a4op-info-value.a4op-info-value-address {
-  text-align: left;
-  padding-left: 4px;
-}
-
-/* ===== 正文 ===== */
-.a4op-body {
-  font-size: 14px;
-  line-height: 1.8;
-  color: #000;
-  text-align: left;
-}
-
-.a4op-section {
-  margin-bottom: 4px;
-  text-align: left;
-}
-
-.a4op-section-label {
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+.a4-record-print .record-title-cn {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 20px;
   font-weight: bold;
-  font-size: 15px;
+  letter-spacing: 0.15em;
+  line-height: 1.5;
   color: #000;
-  display: inline;
-  margin-right: 4px;
 }
 
-.a4op-section-content {
-  display: inline;
-  font-size: 14px;
+.a4-record-print .record-title-en {
+  font-size: 8pt;
   color: #000;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  word-break: normal;
-  overflow-wrap: normal;
+  letter-spacing: 1px;
+  margin-top: 2px;
+  line-height: 1.2;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
-/* block 模式：内容独占一行，首行缩进两字 */
-.a4op-section.a4op-section-block .a4op-section-label {
+/* ---------- 患者信息栏 ---------- */
+.a4-record-print .patient-info-bar {
+  width: 100%;
+  margin-top: 2mm;
+  margin-bottom: 2mm;
+  padding-bottom: 1.5mm;
+  border-bottom: 1px solid #000;
+  font-size: 10.5pt;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .patient-info-bar .info-row {
+  display: flex;
+  width: 100%;
+  margin-bottom: 1mm;
+}
+
+.a4-record-print .patient-info-bar .info-row:last-child {
+  margin-bottom: 0;
+}
+
+.a4-record-print .patient-info-bar .info-item {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.a4-record-print .patient-info-bar .label {
+  flex-shrink: 0;
+  width: 5em;
+  text-align: justify;
+  text-align-last: justify;
+  color: #000;
+  white-space: nowrap;
+}
+
+.a4-record-print .patient-info-bar .value {
+  flex: 1;
+  color: #000;
+  font-weight: 500;
+  border-bottom: 1px solid #000;
+  min-height: 1.4em;
+  line-height: 1.4;
+  padding: 0 0.3em;
+  margin-left: 0.3em;
+  white-space: normal;
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+/* ---------- 正文段落（带下划线效果） ---------- */
+.a4-record-print .record-section {
+  page-break-inside: auto;
+  break-inside: auto;
+  margin-bottom: 1.5mm;
+}
+
+/* section 标题避免单独留在页尾 */
+.a4-record-print .record-section > .section-label {
   display: block;
-  margin-right: 0;
+  page-break-after: avoid;
+  break-after: avoid;
+  font-weight: bold;
+  padding-bottom: 0.5mm;
+  margin-bottom: 1mm;
+  border-bottom: 1px solid #000;
+  width: 100%;
 }
 
-.a4op-section.a4op-section-block .a4op-section-content {
+.a4-record-print .section-inline {
+  display: inline;
+}
+
+.a4-record-print .section-inline .section-content {
+  display: inline;
+}
+
+/* section-inline 的 section-label 与内容同行，不加底部横线 */
+.a4-record-print .record-section.section-inline > .section-label,
+.a4-record-print .section-inline .section-label {
+  display: inline;
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  font-weight: normal;
+  width: auto;
+}
+
+.a4-record-print .section-block .section-content {
   display: block;
   text-indent: 2em;
+  white-space: pre-wrap;
 }
 
-/* ===== 签名区（右下角） ===== */
-.a4op-signature-wrap {
-  position: relative;
-  margin-top: 30px;
+/* 空内容的下划线占位 */
+.a4-record-print .underline-empty {
+  display: inline-block;
+  min-width: 8em;
+  border-bottom: 1px solid #94a3b8;
+  vertical-align: baseline;
+  margin-left: 0.5em;
+}
+
+.a4-record-print .section-block .underline-empty {
+  display: block;
   width: 100%;
-  display: flex;
-  justify-content: flex-end;
-  page-break-inside: avoid;
-  clear: both;
+  border-bottom: 1px solid #94a3b8;
+  margin-top: 1mm;
+  min-height: 1.6em;
 }
 
-.a4op-seal {
+/* ---------- 两列布局（个人史/家族史） ---------- */
+.a4-record-print .two-col-section {
+  display: flex;
+  gap: 6mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  margin-bottom: 1.5mm;
+}
+
+.a4-record-print .two-col-section .col {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- 编号列表（诊断、诊疗意见） ---------- */
+.a4-record-print .numbered-list {
+  page-break-inside: auto;
+  break-inside: auto;
+  margin: 0;
+  padding-left: 2em;
+  text-indent: 0;
+  list-style: none;
+  counter-reset: diag-counter;
+}
+
+.a4-record-print .numbered-list > li {
+  counter-increment: diag-counter;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3em;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  padding: 0.5px 0;
+  line-height: 1.5;
+}
+
+.a4-record-print .numbered-list > li::before {
+  content: counter(diag-counter) ".";
+  flex-shrink: 0;
+  font-weight: normal;
+  min-width: 1.5em;
+}
+
+.a4-record-print .numbered-list .item-main {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+.a4-record-print .numbered-list .item-icd {
+  font-size: 9pt;
+  color: #000;
+  font-family: Consolas, Monaco, monospace;
+  margin-left: 0.5em;
+  flex-shrink: 0;
+}
+
+/* ---------- 辅助检查 ---------- */
+.a4-record-print .aux-exam-section {
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.a4-record-print .aux-exam-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4mm;
+}
+
+.a4-record-print .aux-exam-lines {
+  flex: 1;
+  min-width: 0;
+  padding-left: 2em;
+  text-indent: 0;
+}
+
+.a4-record-print .aux-exam-line {
+  padding: 0.5px 0;
+  line-height: 1.5;
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+/* 二维码：放在辅助检查内右侧，不单独成页 */
+.a4-record-print .aux-qr-box {
+  flex-shrink: 0;
+  width: 24mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .aux-qr-box svg,
+.a4-record-print .aux-qr-box canvas,
+.a4-record-print .aux-qr-box img {
+  width: 22mm;
+  height: 22mm;
+  display: block;
+}
+
+.a4-record-print .aux-qr-label {
+  font-size: 8pt;
+  color: #000;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* ---------- 诊疗意见子分区 ---------- */
+.a4-record-print .treatment-subsections {
+  padding-left: 2em;
+  text-indent: 0;
+}
+
+.a4-record-print .treatment-subsection {
+  margin-bottom: 1mm;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.a4-record-print .treatment-subtitle {
+  font-weight: bold;
+  font-size: 10.5pt;
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-top: 0.5mm;
+  margin-bottom: 0.3mm;
+}
+
+.a4-record-print .treatment-assessment-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4mm;
+}
+
+.a4-record-print .treatment-assessment-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.a4-record-print .treatment-qr-box {
+  flex-shrink: 0;
+  width: 24mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .treatment-qr-box svg,
+.a4-record-print .treatment-qr-box canvas,
+.a4-record-print .treatment-qr-box img {
+  width: 22mm;
+  height: 22mm;
+  display: block;
+}
+
+.a4-record-print .treatment-qr-label {
+  font-size: 8pt;
+  color: #000;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.a4-record-print .treatment-qr-sublabel {
+  font-size: 7pt;
+  color: #000;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* ---------- 处方 Rx ---------- */
+.a4-record-print .rx-section {
+  page-break-inside: auto;
+  break-inside: auto;
+  margin-top: 1mm;
+}
+
+.a4-record-print .rx-label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: bold;
+  font-size: 12pt;
+  margin-bottom: 1mm;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.a4-record-print .rx-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #000;
+  font-size: 10pt;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.a4-record-print .rx-table th,
+.a4-record-print .rx-table td {
+  border: 1px solid #000;
+  padding: 1mm 2mm;
+  text-align: left;
+  vertical-align: middle;
+  color: #000;
+}
+
+.a4-record-print .rx-table th {
+  font-weight: bold;
+  background: #f7fafc;
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 9.5pt;
+}
+
+.a4-record-print .rx-table thead {
+  display: table-header-group;
+}
+
+/* 表格表头在每页顶部重复（浏览器打印原生支持） */
+.a4-record-print .rx-table tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .rx-usage {
+  font-size: 9.5pt;
+  color: #000;
+}
+
+.a4-record-print .rx-remark {
+  font-size: 9pt;
+  color: #000;
+}
+
+/* ---------- 神经精神检查 ---------- */
+.a4-record-print .neuro-section {
+  margin-top: 0.5mm;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.a4-record-print .neuro-subtitle {
+  font-weight: bold;
+  font-size: 10.5pt;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.a4-record-print .neuro-list {
+  padding-left: 2em;
+  text-indent: 0;
+}
+
+.a4-record-print .neuro-item {
+  padding: 0.5px 0;
+  line-height: 1.5;
+  font-size: 10pt;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* ---------- 页脚 / 签名区 ---------- */
+.a4-record-print .signature-block {
+  margin-top: 8mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  position: relative;
+  width: 100%;
+  min-height: 28mm;
+  padding-bottom: 2mm;
+  color: #000;
+}
+
+/* 签名组：整体右对齐，两行（医师签名 + 日期）标签左端对齐、横线等长 */
+.a4-record-print .signature-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1.5mm;
+  position: relative;
+  z-index: 2;
+}
+
+.a4-record-print .signature-line {
+  display: flex;
+  align-items: flex-end;
+  width: 70mm;
+}
+
+.a4-record-print .sig-label {
+  flex-shrink: 0;
+  width: 5em;
+  text-align: justify;
+  text-align-last: justify;
+  font-size: 10.5pt;
+  font-weight: 500;
+  color: #000;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.a4-record-print .sig-line-box {
+  flex: 1;
+  position: relative;
+  height: 8mm;
+  overflow: visible;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  border-bottom: 1px solid #000;
+  margin-left: 0.3em;
+}
+
+.a4-record-print .sig-name {
+  font-size: 10.5pt;
+  font-weight: 600;
+  color: #000;
+  white-space: nowrap;
+  line-height: 1;
+  padding-bottom: 1px;
+}
+
+.a4-record-print .sig-date {
+  font-size: 10.5pt;
+  color: #000;
+  white-space: nowrap;
+  line-height: 1;
+  padding-bottom: 1px;
+}
+
+.a4-record-print .sig-image {
   position: absolute;
   right: 0;
-  top: -30px;
-  width: 100px;
-  height: 100px;
-  opacity: 0.85;
+  bottom: 1px;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  background: transparent;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* 印章：右下角，完整显示不裁切 — 50mm 直径 */
+.a4-record-print .hospital-stamp {
+  position: absolute;
+  right: 5mm;
+  bottom: 0;
+  width: 50mm;
+  height: 50mm;
+  z-index: 1;
+  opacity: 0.75;
   pointer-events: none;
   object-fit: contain;
-  z-index: 0;
+  background: transparent;
 }
 
-/* 清除浮动 */
-.paper-page.a4op-page::after {
-  content: "";
-  display: table;
-  clear: both;
+/* 有印章时签名区底部留空间，避免印章被页边裁切 */
+.a4-record-print .signature-block.has-stamp {
+  min-height: 55mm;
+  padding-right: 58mm;
+  padding-bottom: 3mm;
 }
 
-/* ===== 打印样式覆盖 ===== */
-@media print {
-  .a4op-wrapper {
-    background: transparent;
-    padding: 0;
-  }
-  .paper-page.a4op-page {
-    box-shadow: none;
-    margin: 0;
-    width: 100%;
-    min-height: auto;
-    padding: 17mm 18mm 15mm 18mm;
-  }
+
+
+/* ---------- 短段落整组不拆 ---------- */
+.a4-record-print .keep-together {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.a4-record-print .short-section {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* ---------- html2canvas 导出用：A4 容器 ---------- */
+/* 导出图片时，内容是连续长图，由 exportA4PagedImages 负责分页 */
+.a4-record-print.export-mode {
+  padding: 12mm 15mm 15mm 15mm;
+  width: 210mm;
+  min-height: auto;
+  height: auto;
+}
+
+/* ---------- 工具类 ---------- */
+.a4-record-print .whitespace-pre-wrap {
+  white-space: pre-wrap;
+}
+
+.a4-record-print .text-indent-2 {
+  text-indent: 2em;
 }

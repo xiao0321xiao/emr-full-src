@@ -65,7 +65,7 @@ import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { OutpatientRecordA4 } from '@client/src/components/a4-outpatient/OutpatientRecordA4';
+import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AUXILIARY_EXAM_CATEGORIES,
@@ -297,7 +297,7 @@ export default function EmrOutpatientNewPage() {
     }
     // 用 OutpatientRecordA4 组件渲染为 HTML 字符串，注入 iframe 打印（同源同版式）
     const props = getRecordProps();
-    const reactElement = <OutpatientRecordA4 {...props} />;
+    const reactElement = <LekeOutpatientRecordA4 {...props} />;
     const bodyHtml = renderToStaticMarkup(reactElement);
 
     // 收集 A4 组件所需的 CSS
@@ -848,6 +848,7 @@ ${bodyHtml}
   ];
 
   return (
+    <>
     <div className="min-h-screen bg-slate-100">
       {/* 顶部工具条 */}
       <div className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
@@ -1264,7 +1265,7 @@ ${bodyHtml}
               }}
             >
               {selectedPatient ? (
-                <OutpatientRecordA4 {...getRecordProps()} />
+                <LekeOutpatientRecordA4 {...getRecordProps()} />
               ) : (
                 <div className="a4op-wrapper">
                   <div className="paper-page a4op-page flex items-center justify-center">
@@ -1275,11 +1276,9 @@ ${bodyHtml}
                   </div>
                 </div>
               )}
-            </div>
           </div>
         </div>
       </div>
-    </div>
 
       {/* 开具辅助检查弹窗 */}
       <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
@@ -1617,6 +1616,6 @@ ${bodyHtml}
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
