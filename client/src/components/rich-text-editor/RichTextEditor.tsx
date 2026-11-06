@@ -44,6 +44,8 @@ import {
   Sparkles,
   Gem,
   Save,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -2297,28 +2299,72 @@ export default function RichTextEditor({
         }
       `}</style>
 
-      {/* 1. 蓝色标题条 */}
+      {/* 1. 蓝色标题条（DCWriter5 风格） */}
       {showTitleBar && (
         <div
           className="flex items-center justify-between px-3 flex-shrink-0 text-white select-none"
-          style={{ height: '32px', backgroundColor: '#2b6cb0', fontSize: '12px' }}
+          style={{
+            height: '36px',
+            background: 'linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)',
+            fontSize: '13px',
+          }}
         >
-          <div className="flex items-center gap-1.5">
-            <FileText size={14} />
-            <span className="font-medium">{title || '文书'}</span>
+          <div className="flex items-center gap-2">
+            <div
+              className="flex items-center justify-center rounded-sm"
+              style={{ width: '22px', height: '22px', backgroundColor: 'rgba(255,255,255,0.2)' }}
+            >
+              <FileText size={14} />
+            </div>
+            <span className="font-medium text-sm">{title || '文书'}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span>字数：{charCount}</span>
-            <span>缩放：{zoomLevel}%</span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded hover:bg-white/20 transition-colors text-xs"
+              onClick={handleTitleSave}
+              title="保存"
+            >
+              <Save size={14} />
+              <span>保存</span>
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded hover:bg-white/20 transition-colors text-xs"
+              onClick={handleTitlePrint}
+              title="打印预览"
+            >
+              <Printer size={14} />
+              <span>打印预览</span>
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded hover:bg-white/20 transition-colors text-xs"
+              onClick={handleTitleExportImage}
+              title="导出图片"
+            >
+              <Download size={14} />
+              <span>导出图片</span>
+            </button>
+            <div className="w-px h-5 bg-white/30 mx-1" />
+            <button
+              type="button"
+              className="flex items-center justify-center w-7 h-7 rounded hover:bg-red-500/80 transition-colors"
+              onClick={handleTitleClose}
+              title="关闭"
+              aria-label="关闭"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}
 
-      {/* 2. 菜单栏 */}
+      {/* 2. 菜单栏（白底） */}
       {!readOnly && (
         <div
-          className="flex items-center border-b border-slate-300 px-1 flex-shrink-0 select-none"
-          style={{ height: '26px', backgroundColor: '#f0f0f0', fontSize: '12px' }}
+          className="flex items-center border-b border-slate-200 px-1 flex-shrink-0 select-none bg-white"
+          style={{ height: '28px', fontSize: '12px' }}
         >
           {dcMenuItems.map((menu) => {
             const menuKey = `menu-${menu.name}`;
@@ -2328,11 +2374,11 @@ export default function RichTextEditor({
               <div key={menu.name} className="relative">
                 <button
                   type="button"
-                  className={`px-2 h-full transition-colors ${
+                  className={`px-2.5 h-full transition-colors rounded-sm ${
                     openMenu === menuKey
-                      ? 'bg-[#2b6cb0] text-white'
+                      ? 'bg-blue-600 text-white'
                       : enabled
-                      ? 'text-slate-700 hover:bg-[#2b6cb0] hover:text-white'
+                      ? 'text-slate-700 hover:bg-blue-50 hover:text-blue-600'
                       : 'text-slate-400 cursor-not-allowed'
                   }`}
                   onClick={() => {
@@ -2345,29 +2391,29 @@ export default function RichTextEditor({
                 </button>
                 {openMenu === menuKey && (
                   <div
-                    className="absolute z-50 bg-white border border-slate-300 shadow-lg py-1 min-w-[170px]"
-                    style={{ top: '100%', left: 0, marginTop: '0', fontSize: '12px' }}
+                    className="absolute z-50 bg-white border border-slate-200 shadow-md py-1 min-w-[170px] rounded-sm"
+                    style={{ top: '100%', left: 0, marginTop: '2px', fontSize: '12px' }}
                   >
                     {items.map((item: any, idx: number) => {
                       if (item.type === 'divider') {
-                        return <div key={idx} className="border-t border-slate-200 my-1" />;
+                        return <div key={idx} className="border-t border-slate-100 my-1" />;
                       }
                       const IconC = item.icon;
                       return (
                         <button
                           key={idx}
                           type="button"
-                          className="w-full px-3 py-1 text-left text-slate-700 hover:bg-[#2b6cb0] hover:text-white flex items-center gap-2"
+                          className="w-full px-3 py-1.5 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-2"
                           onClick={() => {
                             item.onClick?.();
                             setOpenMenu(null);
                           }}
                         >
-                          {IconC && <IconC size={12} className="text-slate-500" />}
-                          {!IconC && <span className="w-3" />}
+                          {IconC && <IconC size={13} className="text-slate-400" />}
+                          {!IconC && <span className="w-4" />}
                           <span className="flex-1">{item.label}</span>
                           {item.shortcut && (
-                            <span className="text-xs text-slate-400">{item.shortcut}</span>
+                            <span className="text-[11px] text-slate-400">{item.shortcut}</span>
                           )}
                         </button>
                       );
@@ -2382,81 +2428,81 @@ export default function RichTextEditor({
 
       {!readOnly && (
         <>
-          {/* 3. 单行工具栏 */}
+          {/* 3. 单行工具栏（白底，单行可横向滚动） */}
           <div
-            className="flex items-center px-1 border-b border-slate-300 flex-shrink-0 overflow-x-auto gap-0.5 whitespace-nowrap"
-            style={{ height: '30px', backgroundColor: '#f7f7f7' }}
+            className="flex items-center px-2 border-b border-slate-200 flex-shrink-0 overflow-x-auto gap-0.5 whitespace-nowrap bg-white"
+            style={{ height: '34px' }}
           >
             {/* 组 1：字体 */}
             <div className="relative flex-shrink-0">
               <select
-                className="h-6 text-xs px-1 pr-5 border border-slate-300 bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none"
+                className="h-7 text-xs px-2 pr-6 border border-slate-200 bg-white appearance-none cursor-pointer hover:border-slate-300 focus:outline-none focus:border-blue-400 rounded-sm"
                 onChange={(e) => handleFontName(e.target.value)}
                 value={currentFont}
                 title="字体"
-                style={{ width: '90px' }}
+                style={{ width: '96px' }}
               >
                 {FONT_OPTIONS.map((f) => (
                   <option key={f.label} value={f.value}>{f.label}</option>
                 ))}
               </select>
-              <ChevronDown size={10} className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </div>
 
             <div className="relative flex-shrink-0">
               <select
-                className="h-6 text-xs px-1 pr-5 border border-slate-300 bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none"
+                className="h-7 text-xs px-2 pr-6 border border-slate-200 bg-white appearance-none cursor-pointer hover:border-slate-300 focus:outline-none focus:border-blue-400 rounded-sm"
                 onChange={(e) => handleFontSize(e.target.value)}
                 value={currentFontSize}
                 title="字号"
-                style={{ width: '60px' }}
+                style={{ width: '64px' }}
               >
                 {FONT_SIZE_OPTIONS.map((f) => (
                   <option key={f.value} value={f.value}>{f.label}</option>
                 ))}
               </select>
-              <ChevronDown size={10} className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </div>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 2：字形 */}
-            <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)" active={activeStates.bold} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Bold size={13} />
+            <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)" active={activeStates.bold} className="h-7 w-7 rounded-sm">
+              <Bold size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)" active={activeStates.italic} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Italic size={13} />
+            <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)" active={activeStates.italic} className="h-7 w-7 rounded-sm">
+              <Italic size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)" active={activeStates.underline} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Underline size={13} />
+            <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)" active={activeStates.underline} className="h-7 w-7 rounded-sm">
+              <Underline size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleStrikethrough} title="删除线" active={activeStates.strikethrough} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Strikethrough size={13} />
+            <ToolbarButton onClick={handleStrikethrough} title="删除线" active={activeStates.strikethrough} className="h-7 w-7 rounded-sm">
+              <Strikethrough size={15} />
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 3：上下标 */}
-            <ToolbarButton onClick={handleSuperscript} title="上标" active={activeStates.superscript} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Superscript size={13} />
+            <ToolbarButton onClick={handleSuperscript} title="上标" active={activeStates.superscript} className="h-7 w-7 rounded-sm">
+              <Superscript size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleSubscript} title="下标" active={activeStates.subscript} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Subscript size={13} />
+            <ToolbarButton onClick={handleSubscript} title="下标" active={activeStates.subscript} className="h-7 w-7 rounded-sm">
+              <Subscript size={15} />
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 4：字体颜色 */}
             <div className="relative">
               <ToolbarButton
                 onClick={() => setOpenMenu(openMenu === 'foreColor' ? null : 'foreColor')}
                 title="字体颜色"
-                className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm p-0"
+                className="h-7 w-7 rounded-sm p-0"
               >
-                <div className="flex flex-col items-center justify-center gap-px">
-                  <Type size={12} className="text-slate-700" />
+                <div className="flex flex-col items-center justify-center gap-0.5">
+                  <Type size={14} className="text-slate-700" />
                   <div
-                    className="w-3 h-0.5 rounded-sm"
+                    className="w-4 h-1 rounded-sm"
                     style={{ backgroundColor: currentForeColor }}
                   />
                 </div>
@@ -2470,39 +2516,39 @@ export default function RichTextEditor({
               )}
             </div>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 5：对齐 */}
-            <ToolbarButton onClick={handleAlignLeft} title="左对齐" active={activeStates.alignLeft} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <AlignLeft size={13} />
+            <ToolbarButton onClick={handleAlignLeft} title="左对齐" active={activeStates.alignLeft} className="h-7 w-7 rounded-sm">
+              <AlignLeft size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleAlignCenter} title="居中" active={activeStates.alignCenter} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <AlignCenter size={13} />
+            <ToolbarButton onClick={handleAlignCenter} title="居中" active={activeStates.alignCenter} className="h-7 w-7 rounded-sm">
+              <AlignCenter size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleAlignRight} title="右对齐" active={activeStates.alignRight} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <AlignRight size={13} />
+            <ToolbarButton onClick={handleAlignRight} title="右对齐" active={activeStates.alignRight} className="h-7 w-7 rounded-sm">
+              <AlignRight size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleAlignJustify} title="两端对齐" active={activeStates.alignJustify} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <AlignJustify size={13} />
+            <ToolbarButton onClick={handleAlignJustify} title="两端对齐" active={activeStates.alignJustify} className="h-7 w-7 rounded-sm">
+              <AlignJustify size={15} />
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 6：行距 + 段前 + 段后 + 首行缩进 */}
             <div className="relative flex-shrink-0">
               <ToolbarButton
                 onClick={() => setOpenMenu(openMenu === 'lineHeight' ? null : 'lineHeight')}
                 title="行距"
-                className="border border-slate-300 h-6 hover:border-slate-400 rounded-sm px-1.5 w-auto"
+                className="h-7 hover:bg-slate-100 rounded-sm px-2 w-auto border border-slate-200"
               >
-                <span className="text-[11px] text-slate-700">行距</span>
+                <span className="text-xs text-slate-700">行距 1.5</span>
               </ToolbarButton>
-              <DropdownPanel isOpen={openMenu === 'lineHeight'} width="120px">
+              <DropdownPanel isOpen={openMenu === 'lineHeight'} width="130px">
                 {LINE_HEIGHT_OPTIONS.map((lh) => (
                   <button
                     key={lh.value}
                     type="button"
-                    className="w-full px-3 py-1 text-left text-xs text-slate-700 hover:bg-[#2b6cb0] hover:text-white"
+                    className="w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-600"
                     onClick={() => { handleLineHeight(lh.value); setOpenMenu(null); }}
                   >
                     {lh.label}
@@ -2511,82 +2557,98 @@ export default function RichTextEditor({
               </DropdownPanel>
             </div>
 
-            <ToolbarButton onClick={handleParagraphBefore} title="段前间距" className="border border-slate-300 h-6 hover:border-slate-400 rounded-sm px-1 w-auto">
-              <span className="text-[11px] font-medium text-slate-700">段前</span>
+            <ToolbarButton onClick={handleParagraphBefore} title="段前间距" className="h-7 rounded-sm px-2 w-auto border border-slate-200">
+              <span className="text-xs text-slate-700">段前 0</span>
             </ToolbarButton>
-            <ToolbarButton onClick={handleParagraphAfter} title="段后间距" className="border border-slate-300 h-6 hover:border-slate-400 rounded-sm px-1 w-auto">
-              <span className="text-[11px] font-medium text-slate-700">段后</span>
+            <ToolbarButton onClick={handleParagraphAfter} title="段后间距" className="h-7 rounded-sm px-2 w-auto border border-slate-200">
+              <span className="text-xs text-slate-700">段后 8</span>
             </ToolbarButton>
-            <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进" className="border border-slate-300 h-6 hover:border-slate-400 rounded-sm px-1 w-auto">
-              <span className="text-[11px] font-medium text-slate-700">首行</span>
+            <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进" className="h-7 rounded-sm px-2 w-auto border border-slate-200">
+              <span className="text-xs text-slate-700">首行缩进</span>
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 7：列表 + 分栏 */}
-            <ToolbarButton onClick={handleBulletedList} title="项目符号" active={activeStates.ul} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <List size={13} />
+            <ToolbarButton onClick={handleBulletedList} title="项目符号" active={activeStates.ul} className="h-7 w-7 rounded-sm">
+              <List size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleNumberedList} title="编号列表" active={activeStates.ol} className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <ListOrdered size={13} />
+            <ToolbarButton onClick={handleNumberedList} title="编号列表" active={activeStates.ol} className="h-7 w-7 rounded-sm">
+              <ListOrdered size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleBlockquote} title="分栏" className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Rows size={13} />
+            <ToolbarButton onClick={handleBlockquote} title="分栏" className="h-7 w-7 rounded-sm">
+              <Rows size={15} />
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 8：表格 + 插入字段 */}
-            <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格" className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Table size={13} />
+            <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格" className="h-7 w-7 rounded-sm">
+              <Table size={15} />
             </ToolbarButton>
 
             <ToolbarButton
               onClick={() => setFieldPanelOpen(!fieldPanelOpen)}
               title="插入字段"
-              className="border border-slate-300 h-6 hover:border-slate-400 rounded-sm px-1.5 w-auto"
+              className="h-7 rounded-sm px-2 w-auto border border-slate-200"
             >
-              <span className="text-[11px] text-slate-700">字段</span>
+              <span className="text-xs text-slate-700">插入字段</span>
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 9：撤销重做格式刷 */}
-            <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)" className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Undo2 size={13} />
+            <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)" className="h-7 w-7 rounded-sm">
+              <Undo2 size={15} />
             </ToolbarButton>
-            <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)" className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Redo2 size={13} />
+            <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)" className="h-7 w-7 rounded-sm">
+              <Redo2 size={15} />
             </ToolbarButton>
             <ToolbarButton
               onClick={handleFormatBrush}
               title="格式刷"
               active={formatBrushActive}
-              className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm"
+              className="h-7 w-7 rounded-sm"
             >
-              <Paintbrush size={13} />
+              <Paintbrush size={15} />
             </ToolbarButton>
 
-            <div className="w-px h-4 bg-slate-300 mx-0.5 flex-shrink-0" />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 10：缩放 + 查找 */}
+            <ToolbarButton
+              onClick={() => setZoomLevel(Math.max(50, zoomLevel - 25))}
+              title="缩小"
+              className="h-7 w-7 rounded-sm"
+            >
+              <ZoomOut size={15} />
+            </ToolbarButton>
             <div className="relative flex-shrink-0">
               <select
-                className="h-6 text-xs px-1 pr-5 border border-slate-300 bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none"
+                className="h-7 text-xs px-2 pr-6 border border-slate-200 bg-white appearance-none cursor-pointer hover:border-slate-300 focus:outline-none focus:border-blue-400 rounded-sm"
                 value={zoomLevel}
                 onChange={(e) => setZoomLevel(Number(e.target.value))}
                 title="缩放"
-                style={{ width: '60px' }}
+                style={{ width: '68px' }}
               >
                 {ZOOM_OPTIONS.map((opt) => (
                   <option key={opt.label} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
-              <ChevronDown size={10} className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </div>
+            <ToolbarButton
+              onClick={() => setZoomLevel(Math.min(200, zoomLevel + 25))}
+              title="放大"
+              className="h-7 w-7 rounded-sm"
+            >
+              <ZoomIn size={15} />
+            </ToolbarButton>
 
-            <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找 (Ctrl+F)" className="border border-slate-300 h-6 w-6 hover:border-slate-400 rounded-sm">
-              <Search size={13} />
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
+
+            <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找替换 (Ctrl+F)" className="h-7 w-7 rounded-sm">
+              <Search size={15} />
             </ToolbarButton>
           </div>
 
@@ -2629,49 +2691,62 @@ export default function RichTextEditor({
         </>
       )}
 
-      {/* 5. 工具栏分隔线 */}
+      {/* 4. 工具栏与画布之间的分隔线 */}
       <div className="h-px bg-slate-200 flex-shrink-0" />
 
-      {/* 6. 标尺 */}
+      {/* 5. 标尺（带刻度数字） */}
       {showRuler && (
         <div
-          className="flex-shrink-0 flex items-end"
-          style={{
-            height: '22px',
-            backgroundColor: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
-          }}
+          className="flex-shrink-0 flex items-end bg-slate-100 border-b border-slate-200"
+          style={{ height: '24px' }}
         >
           <div
             className="h-full mx-auto"
             style={{
-              width: `${paperWidth}mm`,
-              paddingLeft: pageMargin.left,
-              paddingRight: pageMargin.right,
+              width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
+              padding: '0 40px',
               boxSizing: 'border-box',
-              position: 'relative',
             }}
           >
             <div
               className="relative w-full h-full"
               style={{
-                backgroundImage: `repeating-linear-gradient(to right, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent 5mm),
-                  repeating-linear-gradient(to right, #94a3b8 0, #94a3b8 1px, transparent 1px, transparent 10mm)`,
-                backgroundSize: '5mm 8px, 10mm 12px',
+                backgroundImage: `
+                  linear-gradient(to right, #94a3b8 1px, transparent 1px),
+                  linear-gradient(to right, #cbd5e1 1px, transparent 1px)
+                `,
+                backgroundSize: '10mm 14px, 5mm 8px',
                 backgroundRepeat: 'repeat-x',
-                backgroundPosition: 'bottom',
+                backgroundPosition: 'bottom, bottom',
               }}
-            />
+            >
+              {/* 刻度数字 5, 10, 15, 20 */}
+              {[5, 10, 15, 20].map((cm) => (
+                <span
+                  key={cm}
+                  className="absolute text-[10px] text-slate-500"
+                  style={{
+                    left: `${cm * 10}mm`,
+                    top: '1px',
+                    transform: 'translateX(-50%)',
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {cm}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
       {/* 7. 主内容区 */}
       <div className="flex flex-row flex-1 overflow-hidden print-main">
-        {/* 左侧编辑区 */}
+        {/* 左侧编辑区（画布：灰色底 + 居中白纸） */}
         <div
           className={`flex-1 overflow-auto ${
-            showGrid ? 'bg-slate-100' : 'bg-[#ededed]'
+            showGrid ? 'bg-slate-100' : 'bg-[#e5e7eb]'
           }`}
           style={{
             minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
@@ -2707,7 +2782,8 @@ export default function RichTextEditor({
                       fontFamily: '"SimSun", "宋体", serif',
                       color: '#000',
                       boxSizing: 'border-box',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                      boxShadow: '0 4px 16px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)',
+                      borderRadius: '1px',
                     }}
                   >
                     <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
@@ -2755,7 +2831,8 @@ export default function RichTextEditor({
                     color: '#000',
                     boxSizing: 'border-box',
                     caretColor: '#000',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)',
+                    borderRadius: '1px',
                   }}
                 />
               </div>
@@ -2816,23 +2893,31 @@ export default function RichTextEditor({
         )}
       </div>
 
-      {/* 8. 底部状态栏 */}
+      {/* 6. 底部状态栏（三栏布局） */}
       <div
-        className="flex items-center justify-between px-4 border-t border-slate-200 bg-white text-xs text-slate-500 flex-shrink-0"
-        style={{ height: '32px' }}
+        className="flex items-center border-t border-slate-200 text-xs text-slate-500 flex-shrink-0"
+        style={{ height: '26px', backgroundColor: '#f1f5f9' }}
       >
-        <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
-        <span>单位：mm</span>
-        <button
-          type="button"
-          className="hover:text-slate-700 transition-colors"
-          onClick={() => setZoomLevel(zoomLevel >= 200 ? 50 : Math.min(200, zoomLevel + 25))}
-          title="点击切换缩放"
-        >
-          {zoomLevel}%
-        </button>
-        <span>字数：{charCount}</span>
-        <span>已保存</span>
+        {/* 左侧：页码 */}
+        <div className="flex items-center gap-3 px-3 flex-shrink-0">
+          <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
+        </div>
+        {/* 中间：字数（居中） */}
+        <div className="flex-1 text-center">
+          <span>字数：{charCount} 字</span>
+        </div>
+        {/* 右侧：保存状态 + 缩放 */}
+        <div className="flex items-center gap-3 px-3 flex-shrink-0">
+          <span className="text-green-600">已保存</span>
+          <button
+            type="button"
+            className="hover:text-slate-700 transition-colors"
+            onClick={() => setZoomLevel(zoomLevel >= 200 ? 50 : Math.min(200, zoomLevel + 25))}
+            title="点击切换缩放"
+          >
+            {zoomLevel}%
+          </button>
+        </div>
       </div>
 
       {/* 字段侧边浮动面板（保留原逻辑） */}

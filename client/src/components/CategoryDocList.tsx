@@ -19,6 +19,24 @@ import {
 import { getDocHistory } from '@client/src/utils/doc-storage';
 import type { DocRecord } from '@shared/api.interface';
 
+// 精神专科量表 → 心理测评助手 scaleKey 映射
+// 找不到对应量表时返回 null，保持原有行为（跳空白文书）
+const PSYCH_SCALE_KEY_MAP: Record<string, string | null> = {
+  '汉密尔顿抑郁量表(HAMD)报告单': 'hrsd',
+  '汉密尔顿焦虑量表(HAMA)报告单': 'hama',
+  '阳性与阴性症状量表(PANSS)报告单': 'panss-cn',
+  '社会功能缺陷筛选量表(SDSS)报告单': null, // 暂无对应 scale key
+  '躁狂量表(BRMS/杨氏躁狂量表)报告单': 'brms',
+  '自杀意念量表报告单': 'sioss',
+};
+
+function getAssessmentScaleKey(doc: DocTemplate): string | null {
+  if (doc.cat !== '精神专科') return null;
+  const key = PSYCH_SCALE_KEY_MAP[doc.name];
+  if (key !== undefined) return key;
+  return null;
+}
+
 interface CategoryDocListProps {
   categories?: string[];
   docIds?: number[];
@@ -246,10 +264,21 @@ export default function CategoryDocList({
                         if (history.length > 0) {
                           navigate(`${basePath}/${doc.id}/${history[0].id}`);
                         } else {
-                          navigate(`${basePath}/${doc.id}/new`);
+                          const scaleKey = getAssessmentScaleKey(doc);
+                          if (scaleKey) {
+                            // 精神专科量表 → 跳心理测评助手答题页
+                            navigate(`/assessment/${scaleKey}`);
+                          } else {
+                            navigate(`${basePath}/${doc.id}/new`);
+                          }
                         }
                       } catch {
-                        navigate(`${basePath}/${doc.id}/new`);
+                        const scaleKey = getAssessmentScaleKey(doc);
+                        if (scaleKey) {
+                          navigate(`/assessment/${scaleKey}`);
+                        } else {
+                          navigate(`${basePath}/${doc.id}/new`);
+                        }
                       }
                     }}
                   >
@@ -281,7 +310,13 @@ export default function CategoryDocList({
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`${basePath}/${doc.id}/new`);
+                            const scaleKey = getAssessmentScaleKey(doc);
+                            if (scaleKey) {
+                              // 精神专科量表 → 跳心理测评助手答题页
+                              navigate(`/assessment/${scaleKey}`);
+                            } else {
+                              navigate(`${basePath}/${doc.id}/new`);
+                            }
                           }}
                           className="gap-1"
                         >

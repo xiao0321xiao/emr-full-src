@@ -53,7 +53,8 @@ import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-library';
-import { SURGERY_LIBRARY, searchSurgeries } from '@client/src/data/surgery-library';
+import { SURGERY_LIBRARY, searchSurgeries, getSurgeryGrade } from '@client/src/data/surgery-library';
+import type { SurgeryGrade } from '@client/src/data/surgery-library';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { EXAM_ITEMS, searchExamItems } from '@client/src/data/exam-items';
 import type { DrugSpecItem } from '@client/src/data/drugs';
@@ -3743,7 +3744,73 @@ function BraceField({
                     key={surg.id}
                     className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors"
                     onClick={() => {
+                      const grade = getSurgeryGrade(surg);
                       onChange(surg.name);
+                      // 手术→麻醉/等级/切口联动
+                      if (onBatchUpdate && sectionFields.length > 0) {
+                        const updates: Record<string, string> = {};
+                        const GRADE_LABEL: Record<SurgeryGrade, string> = {
+                          '一级': '一级手术',
+                          '二级': '二级手术',
+                          '三级': '三级手术',
+                          '四级': '四级手术',
+                        };
+                        const ANESTHESIA_BY_GRADE: Record<SurgeryGrade, string> = {
+                          '一级': '局部麻醉',
+                          '二级': '局部麻醉',
+                          '三级': '椎管内麻醉',
+                          '四级': '全身麻醉',
+                        };
+                        const DEFAULT_INCISION = 'Ⅰ类切口';
+                        // 默认麻醉方式集合（用户未手动修改过的判定依据：空值或与默认推断值相同系列）
+                        const defaultAnesthesiaSet = new Set(['', '局部麻醉', '椎管内麻醉', '全身麻醉', '神经阻滞麻醉', '表面麻醉']);
+                        // 切口类别默认集合
+                        const defaultIncisionSet = new Set([
+                          '', 'Ⅰ类切口', 'Ⅱ类切口', 'Ⅲ类切口', 'Ⅳ类切口',
+                          'Ⅰ类切口（清洁）', 'Ⅱ类切口（清洁-污染）', 'Ⅲ类切口（污染）', 'Ⅳ类切口（感染）',
+                        ]);
+                        for (const f of sectionFields) {
+                          if (f.key === field.key) continue;
+                          const k = f.key.toLowerCase();
+                          const curVal = String(formData[f.key] || '');
+                          // 麻醉方式字段：key 含 anesthesia
+                          if (/anesthesia/i.test(k) || /麻醉方式|麻醉方法/.test(f.label)) {
+                            // 只在值为空或仍为默认候选项时覆盖（避免冲掉用户手动修改）
+                            if (defaultAnesthesiaSet.has(curVal)) {
+                              updates[f.key] = ANESTHESIA_BY_GRADE[grade];
+                            }
+                          }
+                          // 手术等级/级别字段：key 含 surgeryLevel 或 operationLevel，或 label 含 手术级别/手术等级
+                          else if (/surgerylevel|operationlevel/i.test(k) || /手术级别|手术等级/.test(f.label)) {
+                            // 等级字段若为 select，选项可能是「一级」或「一级手术」两种格式
+                            // 只在值为空时写入，避免覆盖已有值
+                            if (!curVal) {
+                              // 优先匹配 options 中的格式
+                              if (f.options && f.options.length > 0) {
+                                const matchGrade = f.options.find((opt: string) => opt === grade || opt === GRADE_LABEL[grade]);
+                                updates[f.key] = matchGrade || GRADE_LABEL[grade];
+                              } else {
+                                updates[f.key] = GRADE_LABEL[grade];
+                              }
+                            }
+                          }
+                          // 切口类别字段：key 含 incision
+                          else if (/incision/i.test(k) || /切口类别|切口等级|伤口分级|手术切口/.test(f.label)) {
+                            if (defaultIncisionSet.has(curVal) || !curVal) {
+                              // 优先匹配 options 中的格式
+                              if (f.options && f.options.length > 0) {
+                                const matchInc = f.options.find((opt: string) => opt === DEFAULT_INCISION || opt.startsWith(DEFAULT_INCISION));
+                                updates[f.key] = matchInc || DEFAULT_INCISION;
+                              } else {
+                                updates[f.key] = DEFAULT_INCISION;
+                              }
+                            }
+                          }
+                        }
+                        if (Object.keys(updates).length > 0) {
+                          onBatchUpdate(updates);
+                        }
+                      }
                       setOpen(false);
                       setSearchText('');
                     }}
