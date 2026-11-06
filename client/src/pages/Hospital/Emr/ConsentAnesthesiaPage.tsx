@@ -2,13 +2,17 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+  EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+} from './utils/section-titles';
+import {
   Syringe,
   Save,
   Printer,
   Send,
-  User,
   Calendar,
-  AlertTriangle,
   CheckCircle,
   Image as ImageIcon,
   FileText,
@@ -387,7 +391,7 @@ export default function ConsentAnesthesiaPage() {
         bedNo: d.bedNo,
       })}
 
-      <div class="xy-section-title">术前诊断</div>
+      ${buildBilingualTitleHtml('术前诊断', SECTION_EN_MAP['术前诊断'] || 'PREOPERATIVE DIAGNOSIS', 2)}
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -397,13 +401,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title">麻醉风险及可能发生的并发症</div>
+      ${buildBilingualTitleHtml('麻醉风险及可能发生的并发症', SECTION_EN_MAP['麻醉风险及可能发生的并发症'] || 'ANESTHESIA RISKS AND COMPLICATIONS', 2)}
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title">患者/家属意见</div>
+      ${buildBilingualTitleHtml('患者家属意见', SECTION_EN_MAP['患者家属意见'] || 'PATIENT/FAMILY OPINION', 2)}
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -426,7 +430,7 @@ export default function ConsentAnesthesiaPage() {
       </div>
     `;
 
-    return xiangyaWrapHtml('麻醉知情同意书', '', body);
+    return xiangyaWrapHtml('麻醉知情同意书', EMR_SECTION_TITLE_CSS, body);
   };
 
   const handleExportTemplate = () => {
@@ -636,9 +640,7 @@ export default function ConsentAnesthesiaPage() {
         </div>
 
              <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                 <User className="w-4 h-4" />患者基本信息
-               </h3>
+               <BilingualTitle cn="患者基本信息" level={3} />
                <div className="grid grid-cols-3 gap-3 text-sm">
                  <div className="flex items-center gap-1">
                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
@@ -809,10 +811,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-500" />
-                麻醉风险及并发症
-              </label>
+              <BilingualTitle cn="麻醉风险及并发症" level={3} />
               <div className="border border-slate-200 rounded-lg p-4 bg-purple-50/20 space-y-2">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {ANESTHESIA_RISKS.map((risk) => (
@@ -868,7 +867,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-                 <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+                 <div className="mb-3"><BilingualTitle cn="签字区" level={3} align="center" /></div>
                  <div className={`grid gap-4 mb-3 ${form.familyRelation === '本人' ? 'grid-cols-1 md:grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
                   <div>
                     <span className="inline-flex items-baseline gap-2 w-full">

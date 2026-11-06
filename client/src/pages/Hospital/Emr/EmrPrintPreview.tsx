@@ -1,6 +1,7 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { X, Printer, FileText, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
+import { Switch } from '@client/src/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
@@ -12,6 +13,9 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
@@ -727,36 +731,66 @@ export default function EmrPrintPreview({
   const hEn = hospitalEnName || HOSPITAL_EN;
   const printRef = useRef<HTMLDivElement>(null);
 
+  // 补白开关：默认开启，状态存 localStorage
+  const [blankPagePadding, setBlankPagePadding] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('emr_print_blank_page_padding') !== 'false';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('emr_print_blank_page_padding', String(blankPagePadding));
+  }, [blankPagePadding]);
+
+  // 实际生效的补白开关：props 上的 backBlank 作为总控，UI 开关作为子开关
+  const effectiveBackBlank = backBlank && blankPagePadding;
+
   // 计算页码序列与总页数
-  const { pageItems, totalPages, blankCount } = useMemo(() => {
+  // 注意：pageItems 中每页记录 type，PDF 导出时用于纯白检测判断是否为预期空白页
+  const { pageItems, totalPages, blankCount, pageTypes } = useMemo(() => {
     const items: Array<
       | { type: 'cover'; pageNum: number }
       | { type: 'doc'; doc: EmrDocumentItem; startPage: number; isFirst: boolean }
       | { type: 'blank'; pageNum: number }
     > = [];
+    const types: Array<'cover' | 'doc' | 'blank'> = [];
 
     let currentPage = 1;
     let blanks = 0;
 
-    // 病案首页
+    // 病案首页（固定 1 页）
     items.push({ type: 'cover', pageNum: currentPage });
+    types.push('cover');
     currentPage += 1;
 
     // 补白页（病案首页 1 页，奇数）
-    if (backBlank && 1 % 2 === 1) {
+    if (effectiveBackBlank && 1 % 2 === 1) {
       items.push({ type: 'blank', pageNum: currentPage });
+      types.push('blank');
       currentPage += 1;
       blanks += 1;
     }
 
-    // 每份文书
+    // 每份文书：按真实分页页数（doc.pageCount）逐份统计，奇数则补一张空白页
     for (const doc of documents) {
+      // 每份文书的第一页（分页由 DocPrintPage 内部样式控制，这里用 pageCount 表示真实页数）
       items.push({ type: 'doc', doc, startPage: currentPage, isFirst: true });
+      types.push('doc');
+      // 其余页（如果有多页，也标记为 doc）
+      for (let p = 1; p < doc.pageCount; p += 1) {
+        items.push({
+          type: 'doc',
+          doc,
+          startPage: currentPage + p,
+          isFirst: false,
+        });
+        types.push('doc');
+      }
       currentPage += doc.pageCount;
 
       // 奇数页后补白
-      if (backBlank && doc.pageCount % 2 === 1) {
+      if (effectiveBackBlank && doc.pageCount % 2 === 1) {
         items.push({ type: 'blank', pageNum: currentPage });
+        types.push('blank');
         currentPage += 1;
         blanks += 1;
       }
@@ -766,39 +800,143 @@ export default function EmrPrintPreview({
       pageItems: items,
       totalPages: Math.max(1, currentPage - 1),
       blankCount: blanks,
+      pageTypes: types,
     };
-  }, [documents, backBlank]);
+  }, [documents, effectiveBackBlank]);
 
-  const handleExportPdf = () => {
+  // 等待字体和图片加载完成（PDF / 打印共用）
+  const waitForResources = useCallback(async (): Promise<void> => {
+    const fontReady = document.fonts?.ready ?? Promise.resolve();
+
+    const imgs: HTMLImageElement[] = printRef.current
+      ? Array.from(printRef.current.querySelectorAll('img'))
+      : [];
+    const pendingImgs = imgs.filter(
+      (img) => !img.complete || img.naturalWidth === 0,
+    );
+
+    const imgReady = new Promise<void>((resolve) => {
+      if (pendingImgs.length === 0) {
+        resolve();
+        return;
+      }
+      let loaded = 0;
+      const check = (): void => {
+        loaded += 1;
+        if (loaded >= pendingImgs.length) resolve();
+      };
+      pendingImgs.forEach((img) => {
+        img.addEventListener('load', check, { once: true });
+        img.addEventListener('error', check, { once: true });
+      });
+      setTimeout(resolve, 5000);
+    });
+
+    await Promise.all([fontReady.catch(() => undefined), imgReady]);
+
+    // 两帧 rAF，确保渲染完成
+    await new Promise<void>((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => r())),
+    );
+  }, []);
+
+  // 纯白检测：返回 true 表示该 canvas 基本全白（> 99.9% 像素为纯白）
+  const isCanvasBlank = useCallback((canvas: HTMLCanvasElement): boolean => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    const { width, height } = canvas;
+    // 过大时只采样中心区域与四角，提升性能
+    const step = width > 1200 ? 4 : 2;
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    let whitePixels = 0;
+    let total = 0;
+    for (let i = 0; i < data.length; i += 4 * step) {
+      total += 1;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      if (r === 255 && g === 255 && b === 255) {
+        whitePixels += 1;
+      }
+    }
+    return total > 0 && whitePixels / total > 0.999;
+  }, []);
+
+  // 文件名前缀：{患者姓名}_{住院号}_住院病历
+  const getExportFileName = useCallback(
+    (dateSeparator: string = '-'): string => {
+      const today = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const dateStr = `${today.getFullYear()}${dateSeparator}${pad(today.getMonth() + 1)}${dateSeparator}${pad(today.getDate())}`;
+      const inpatientNo = patient.inpatientNo || patient.patientNo || '';
+      return `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
+    },
+    [patient],
+  );
+
+  // 导出真正的 PDF 文件（html2canvas + jsPDF）
+  const handleExportPDF = useCallback(async () => {
     if (!printRef.current) return;
 
-    // 打印前设置 document.title，浏览器"另存为PDF"文件名即为此
-    const originalTitle = document.title;
-    const today = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dateStr = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
-    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const newTitle = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
-    document.title = newTitle;
+    const loadingToastId = toast.loading('正在生成 PDF，请稍候...');
 
     try {
-      window.print();
-    } finally {
-      // 打印对话框关闭后恢复标题（延后一点，避免打印时被改回）
-      setTimeout(() => {
-        document.title = originalTitle;
-      }, 1000);
-    }
-  };
+      await waitForResources();
 
-  const handlePrint = () => {
+      const pages = printRef.current.querySelectorAll<HTMLElement>('.a4-page');
+      if (pages.length === 0) {
+        toast.error('没有可导出的页面');
+        return;
+      }
+
+      const pdf = new jsPDF({
+        unit: 'mm',
+        format: 'a4',
+        orientation: 'portrait',
+      });
+
+      for (let i = 0; i < pages.length; i += 1) {
+        const pageEl = pages[i];
+        const pageType = pageTypes[i];
+
+        const canvas = await html2canvas(pageEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+        });
+
+        // 纯白检测：本应有内容的页（cover/doc）若纯白，报错终止
+        const blank = isCanvasBlank(canvas);
+        if (blank && (pageType === 'cover' || pageType === 'doc')) {
+          toast.error(`第 ${i + 1} 页内容为空，导出已终止`);
+          return;
+        }
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+        if (i > 0) {
+          pdf.addPage();
+        }
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+      }
+
+      const filename = `${getExportFileName()}.pdf`;
+      pdf.save(filename);
+      toast.success('PDF 已导出');
+    } catch (err: unknown) {
+      logger.error('导出 PDF 失败', err);
+      toast.error('导出 PDF 失败，请稍后重试');
+    } finally {
+      toast.dismiss(loadingToastId);
+    }
+  }, [waitForResources, isCanvasBlank, getExportFileName, pageTypes]);
+
+  const handlePrint = useCallback(async () => {
     if (!printRef.current) return;
 
-    // 打印文件名：{患者姓名}_{住院号}_住院病历_{日期}
-    const today = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const printTitle = `${patient.name || '患者'}_${inpatientNo}_住院病历_${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
+    const printTitle = getExportFileName('');
 
     // 设置文档标题（打印时可能作为文件名）
     const origTitle = document.title;
@@ -812,54 +950,35 @@ export default function EmrPrintPreview({
       document.title = origTitle;
     };
 
-    // 等待字体和图片加载完成后打印
     const triggerPrint = (): void => {
-      requestAnimationFrame(() => {
-        try {
-          window.print();
-        } catch (printErr: unknown) {
-          logger.error('批量打印触发失败', printErr);
-        }
-        // 监听 afterprint 清理
-        const handleAfterPrint = (): void => {
-          window.removeEventListener('afterprint', handleAfterPrint);
-          cleanup();
-        };
-        window.addEventListener('afterprint', handleAfterPrint);
-        // 兜底清理
-        setTimeout(() => {
-          window.removeEventListener('afterprint', handleAfterPrint);
-          cleanup();
-        }, 1500);
-      });
+      try {
+        window.print();
+      } catch (printErr: unknown) {
+        logger.error('打印触发失败', printErr);
+        cleanup();
+        return;
+      }
+      // 监听 afterprint 清理
+      const handleAfterPrint = (): void => {
+        window.removeEventListener('afterprint', handleAfterPrint);
+        cleanup();
+      };
+      window.addEventListener('afterprint', handleAfterPrint);
+      // 兜底清理
+      setTimeout(() => {
+        window.removeEventListener('afterprint', handleAfterPrint);
+        cleanup();
+      }, 30000);
     };
 
-    // 等待字体加载
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    // 收集所有图片等待加载
-    const imgs: HTMLImageElement[] = Array.from(printRef.current.querySelectorAll('img'));
-    const pendingImgs = imgs.filter((img) => !img.complete || img.naturalWidth === 0);
-
-    let imgReady = Promise.resolve();
-    if (pendingImgs.length > 0) {
-      imgReady = new Promise<void>((resolve) => {
-        let loaded = 0;
-        const check = (): void => {
-          loaded += 1;
-          if (loaded >= pendingImgs.length) resolve();
-        };
-        pendingImgs.forEach((img) => {
-          img.addEventListener('load', check, { once: true });
-          img.addEventListener('error', check, { once: true });
-        });
-        setTimeout(resolve, 3000);
-      });
-    }
-
-    Promise.all([fontReady.catch(() => undefined), imgReady]).then(() => {
+    try {
+      await waitForResources();
       triggerPrint();
-    });
-  };
+    } catch (err: unknown) {
+      logger.error('打印准备失败', err);
+      cleanup();
+    }
+  }, [getExportFileName, waitForResources]);
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
@@ -875,15 +994,25 @@ export default function EmrPrintPreview({
               共 {totalPages} 页 · {documents.length} 份文书
             </span>
           </DialogTitle>
-          <div className="flex items-center gap-2">
-            <Button onClick={handleExportPdf} size="sm" variant="outline" className="gap-1.5">
-              <Download className="w-4 h-4" />
-              导出 PDF
-            </Button>
-            <Button onClick={handlePrint} size="sm" className="gap-1.5">
-              <Printer className="w-4 h-4" />
-              打印
-            </Button>
+          <div className="flex items-center gap-4">
+            {/* 补白开关 */}
+            <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+              <Switch
+                checked={blankPagePadding}
+                onCheckedChange={(v) => setBlankPagePadding(v)}
+              />
+              奇数页补空白页（双面打印用）
+            </label>
+            <div className="flex items-center gap-2">
+              <Button onClick={handleExportPDF} size="sm" variant="outline" className="gap-1.5">
+                <Download className="w-4 h-4" />
+                导出 PDF
+              </Button>
+              <Button onClick={handlePrint} size="sm" className="gap-1.5">
+                <Printer className="w-4 h-4" />
+                打印
+              </Button>
+            </div>
             <Button
               variant="ghost"
               size="icon"
@@ -1031,14 +1160,55 @@ export default function EmrPrintPreview({
                 );
               }
               if (item.type === 'doc') {
+                // 非首页的 doc 页：作为同一份文书的续页，不重复渲染整页结构，
+                // 而是渲染一个空 a4-page（内容由 DocPrintPage 内部的分页 CSS 自然流动）。
+                // 由于我们按 pageCount 展开了多个 doc item，这里只给第一页渲染完整内容，
+                // 其余续页仅保留空 a4-page 占位以匹配打印分页。
+                if (!item.isFirst) {
+                  return (
+                    <div key={`doc-${item.doc.id}-${idx}`} className="relative">
+                      {/* 页码（纸张外底部，预览显示） */}
+                      <div className="print-page-footer print-hide text-center text-xs text-slate-400 mt-1 mb-1">
+                        第 {item.startPage} 页 / 共 {totalPages} 页
+                      </div>
+                      <div
+                        className="a4-page shadow-lg bg-white relative"
+                        style={{
+                          width: '210mm',
+                          minHeight: '297mm',
+                          padding: '12mm 15mm 15mm 18mm',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        {/* 打印页脚（打印时显示） */}
+                        <div
+                          className="print-only"
+                          style={{
+                            position: 'absolute',
+                            bottom: '8mm',
+                            left: 0,
+                            right: 0,
+                            textAlign: 'center',
+                            fontSize: 12,
+                            color: '#666',
+                          }}
+                        >
+                          第 {item.startPage} 页 / 共 {totalPages} 页
+                        </div>
+                        <DocPrintPage
+                          doc={item.doc}
+                          patient={patient}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
                 return (
                   <div key={`doc-${item.doc.id}-${idx}`} className="relative">
                     {/* 起始页标注（纸张外顶部，仅预览显示） */}
-                    {item.isFirst && (
-                      <div className="print-hide text-center text-xs text-slate-400 mb-2 font-medium">
-                        {item.doc.name} · 第{item.startPage}页起 · 共{item.doc.pageCount}页
-                      </div>
-                    )}
+                    <div className="print-hide text-center text-xs text-slate-400 mb-2 font-medium">
+                      {item.doc.name} · 第{item.startPage}页起 · 共{item.doc.pageCount}页
+                    </div>
                     {/* 页码（纸张外底部，预览显示） */}
                     <div className="print-page-footer print-hide text-center text-xs text-slate-400 mt-1 mb-1">
                       第 {item.startPage} 页 / 共 {totalPages} 页
@@ -1075,9 +1245,13 @@ export default function EmrPrintPreview({
                   </div>
                 );
               }
-              // blank 页：完全空白，纯白A4，无任何文字/水印/页码
+              // blank 页：完全空白，纯白A4，无任何文字/水印/页码/边框/阴影
               return (
-                <div key={`blank-${idx}`} className="relative">
+                <div key={`blank-${idx}`} className="relative print-hide-pagenum">
+                  {/* 预览时显示「空白补页」小字标签，打印和 PDF 时完全隐藏 */}
+                  <div className="print-hide text-center text-xs text-slate-300 mt-1 mb-1">
+                    空白补页
+                  </div>
                   <div
                     className="a4-page bg-white"
                     style={{
@@ -1085,6 +1259,7 @@ export default function EmrPrintPreview({
                       minHeight: '297mm',
                       background: '#fff',
                       boxSizing: 'border-box',
+                      boxShadow: 'none',
                     }}
                   />
                 </div>

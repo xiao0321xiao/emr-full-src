@@ -1,3 +1,4 @@
+import { useRef, useLayoutEffect, useState } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
@@ -78,9 +79,69 @@ export function PrintDocumentHeader({
   // hospitalEnName 优先，hospitalEn 作为向后兼容别名
   const resolvedHospitalEn = hospitalEnName ?? hospitalEn ?? DEFAULT_HOSPITAL_EN_NAME;
 
-  const resolvedBlockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
+
+  // Refs for width measurement
+  const cnHospitalRef = useRef<HTMLDivElement>(null);
+  const enHospitalRef = useRef<HTMLDivElement>(null);
+  const cnTitleRef = useRef<HTMLDivElement>(null);
+  const enTitleRef = useRef<HTMLDivElement>(null);
+
+  // Dynamically calculated letter-spacing for English lines
+  const [hospitalEnLs, setHospitalEnLs] = useState<string | null>(null);
+  const [titleEnLs, setTitleEnLs] = useState<string | null>(null);
+
+  // Measure Chinese line width, then calculate English letter-spacing to match
+  useLayoutEffect(() => {
+    // --- Hospital name ---
+    if (cnHospitalRef.current && enHospitalRef.current) {
+      const cnWidth = cnHospitalRef.current.getBoundingClientRect().width;
+      const el = enHospitalRef.current;
+      const savedLs = el.style.letterSpacing;
+      el.style.letterSpacing = '0';
+      const enNaturalWidth = el.getBoundingClientRect().width;
+      const chars = resolvedHospitalEn.length;
+      if (chars > 1 && enNaturalWidth > 0 && cnWidth > enNaturalWidth) {
+        const ls = (cnWidth - enNaturalWidth) / (chars - 1);
+        setHospitalEnLs(`${ls}px`);
+      } else {
+        setHospitalEnLs(savedLs || enLetterSpacing);
+      }
+    }
+
+    // --- Main title ---
+    if (title && titleEn && cnTitleRef.current && enTitleRef.current) {
+      const cnWidth = cnTitleRef.current.getBoundingClientRect().width;
+      const el = enTitleRef.current;
+      const savedLs = el.style.letterSpacing;
+      el.style.letterSpacing = '0';
+      const enNaturalWidth = el.getBoundingClientRect().width;
+      const chars = titleEn.length;
+      if (chars > 1 && enNaturalWidth > 0 && cnWidth > enNaturalWidth) {
+        const ls = (cnWidth - enNaturalWidth) / (chars - 1);
+        setTitleEnLs(`${ls}px`);
+      } else {
+        setTitleEnLs(savedLs || titleEnLetterSpacing);
+      }
+    }
+  }, [
+    hospitalName,
+    resolvedHospitalEn,
+    title,
+    titleEn,
+    cnFontSize,
+    enFontSize,
+    titleFontSize,
+    titleEnFontSize,
+    cnLetterSpacing,
+    titleLetterSpacing,
+    enLetterSpacing,
+    titleEnLetterSpacing,
+  ]);
+
+  const effectiveEnLetterSpacing = hospitalEnLs ?? enLetterSpacing;
+  const effectiveTitleEnLetterSpacing = titleEnLs ?? titleEnLetterSpacing;
 
   const cnFontStyle: React.CSSProperties = {
     fontFamily: cnFontFamily,
@@ -89,16 +150,9 @@ export function PrintDocumentHeader({
     color: '#000',
     letterSpacing: cnLetterSpacing,
     lineHeight: 1.25,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    width: resolvedBlockWidth,
-    minWidth: resolvedBlockWidth,
-    maxWidth: resolvedBlockWidth,
-    display: 'block',
+    display: 'inline-block',
     height: cnHeight,
     whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'clip',
     flexShrink: 0,
   };
 
@@ -108,21 +162,13 @@ export function PrintDocumentHeader({
     fontWeight: 400,
     fontStyle: 'normal',
     color: '#000',
-    letterSpacing: enLetterSpacing,
+    letterSpacing: effectiveEnLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    textJustify: 'inter-word',
-    width: resolvedBlockWidth,
-    minWidth: resolvedBlockWidth,
-    maxWidth: resolvedBlockWidth,
-    display: 'block',
+    display: 'inline-block',
     height: enHeight,
     whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'clip',
     flexShrink: 0,
   };
 
@@ -163,19 +209,15 @@ export function PrintDocumentHeader({
           style={{
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'stretch',
+            alignItems: 'flex-start',
             justifyContent: 'center',
-            width: resolvedBlockWidth,
-            minWidth: resolvedBlockWidth,
-            maxWidth: resolvedBlockWidth,
             flexShrink: 0,
-            overflow: 'hidden',
           }}
         >
-          <div style={cnFontStyle}>
+          <div ref={cnHospitalRef} style={cnFontStyle}>
             {hospitalName}
           </div>
-          <div style={enFontStyle}>
+          <div ref={enHospitalRef} style={enFontStyle}>
             {resolvedHospitalEn}
           </div>
         </div>
@@ -201,6 +243,7 @@ export function PrintDocumentHeader({
         <div style={{ textAlign: 'center', marginTop: titleMarginTop, marginBottom: 4 }}>
           <div style={{ display: 'inline-block', textAlign: 'center' }}>
             <div
+              ref={cnTitleRef}
               style={{
                 fontSize: titleFontSize,
                 fontWeight: 700,
@@ -216,9 +259,11 @@ export function PrintDocumentHeader({
             </div>
             {titleEn && (
               <div
+                ref={enTitleRef}
                 style={{
                   fontSize: titleEnFontSize,
                   fontWeight: 500,
+                  fontStyle: 'normal',
                   fontFamily: "'Times New Roman', Times, serif",
                   color: '#000',
                   lineHeight: 1.3,
@@ -226,8 +271,7 @@ export function PrintDocumentHeader({
                   marginTop: 2,
                   display: 'block',
                   width: '100%',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
+                  letterSpacing: effectiveTitleEnLetterSpacing,
                 }}
               >
                 {titleEn}

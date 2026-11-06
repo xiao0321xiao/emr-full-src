@@ -22,6 +22,7 @@ export interface BuildPrintHeaderOptions {
   hospitalName?: string;
   hospitalEn?: string;
   title: string;
+  titleEn?: string;
   emblemSize?: number;
   cnFontSize?: number;
   enFontSize?: number;
@@ -31,16 +32,21 @@ export interface BuildPrintHeaderOptions {
   showDivider?: boolean;
   dividerWidth?: string;
   titleLetterSpacing?: string;
+  titleEnFontSize?: number;
+  titleEnLetterSpacing?: string;
   rightContentHtml?: string;
   subtitleHtml?: string;
   cnFontFamily?: string;
   enFontFamily?: string;
   titleFontFamily?: string;
+  titleEnFontFamily?: string;
   hospitalBlockWidth?: number;
   titleMarginBottom?: number;
   titleMarginTop?: number;
   cnEnGap?: number;
   bottomInfoHtml?: string;
+  /** 是否启用动态字距测量脚本，默认 true */
+  autoLetterSpacing?: boolean;
 }
 
 const DEFAULT_HOSPITAL_NAME = '中南大学湘雅二医院';
@@ -143,8 +149,21 @@ export const PRINT_HEADER_CSS = `
     font-family: ${DEFAULT_TITLE_FONT};
     color: #000;
     margin-top: 3px;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     line-height: 1.3;
+  }
+  .print-title-en {
+    font-size: 11px;
+    font-weight: 500;
+    font-style: normal;
+    text-align: center;
+    font-family: "Times New Roman", Times, serif;
+    color: #000;
+    margin-top: 2px;
+    margin-bottom: 6px;
+    line-height: 1.3;
+    white-space: nowrap;
+    display: block;
   }
   .print-header-divider {
     border-bottom: 2px solid #1a365d;
@@ -220,22 +239,67 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     titleLetterSpacing = '6px',
     rightContentHtml = '',
     subtitleHtml = '',
+    titleEn = '',
     cnFontFamily = DEFAULT_CN_FONT,
     enFontFamily = DEFAULT_EN_FONT,
     titleFontFamily = DEFAULT_TITLE_FONT,
+    titleEnFontFamily = '"Times New Roman", Times, serif',
     hospitalBlockWidth = XIANGYA_HEADER_BLOCK_WIDTH,
     titleMarginBottom = 8,
     titleMarginTop = 3,
     cnEnGap = 1,
     bottomInfoHtml = '',
+    titleEnFontSize = 11,
+    titleEnLetterSpacing = '0.3em',
+    autoLetterSpacing = true,
   } = opts;
 
   const blockWidth = hospitalBlockWidth;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
+  const titleEnHtml = titleEn
+    ? `<div class="print-title-en" data-print-title-en style="font-size:${titleEnFontSize}px;letter-spacing:${titleEnLetterSpacing};font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;">${titleEn}</div>`
+    : '';
+
   const dividerHtml = showDivider
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
+    : '';
+
+  // 动态字距测量脚本：量中文行宽度，反算英文字距使两端严格对齐
+  const autoLsScript = autoLetterSpacing
+    ? `<script>
+(function() {
+  function adjustEnLetterSpacing(cnSelector, enSelector) {
+    var cn = document.querySelector(cnSelector);
+    var en = document.querySelector(enSelector);
+    if (!cn || !en) return;
+    var cnW = cn.getBoundingClientRect().width;
+    var origLs = en.style.letterSpacing;
+    en.style.letterSpacing = '0';
+    var enW = en.getBoundingClientRect().width;
+    var text = en.textContent || '';
+    var chars = text.length;
+    if (chars > 1 && enW > 0 && cnW > enW) {
+      var ls = (cnW - enW) / (chars - 1);
+      en.style.letterSpacing = ls + 'px';
+    } else {
+      en.style.letterSpacing = origLs || '';
+    }
+  }
+  function adjustAll() {
+    try {
+      adjustEnLetterSpacing('.hospital-cn', '.hospital-en');
+      adjustEnLetterSpacing('.print-title', '.print-title-en');
+    } catch (e) { /* 测量失败不影响打印 */ }
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(adjustAll, 0);
+  } else {
+    window.addEventListener('load', function () { setTimeout(adjustAll, 0); });
+  }
+})();
+<\/script>`
     : '';
 
   return `
@@ -244,14 +308,16 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${emblemSize}px;height:${emblemSize}px;" />
     <div class="hospital-block" style="width:${blockWidth}px;min-width:${blockWidth}px;">
       <div class="hospital-cn" style="font-size:${cnFontSize}px;letter-spacing:${cnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;min-width:${blockWidth}px;">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
+      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
     </div>
     ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>
-  <div class="print-title" style="font-size:${titleFontSize}px;letter-spacing:${titleLetterSpacing};font-family:${titleFontFamily};margin-top:${titleMarginTop}px;margin-bottom:${titleMarginBottom}px;">${title}</div>
+  <div class="print-title" style="font-size:${titleFontSize}px;letter-spacing:${titleLetterSpacing};font-family:${titleFontFamily};margin-top:${titleMarginTop}px;margin-bottom:${titleEn ? 2 : titleMarginBottom}px;">${title}</div>
+  ${titleEnHtml}
   ${subtitleHtml}
   ${bottomInfoHtml ? `<div class="print-header-bottom-info" style="margin-top:2px;margin-bottom:8px;">${bottomInfoHtml}</div>` : ''}
   ${dividerHtml}
+  ${autoLsScript}
 </div>`;
 }
 

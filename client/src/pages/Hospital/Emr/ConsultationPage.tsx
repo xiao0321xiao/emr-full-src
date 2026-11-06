@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useState, useMemo, useCallback } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { SECTION_EN_MAP } from './utils/section-titles';
+import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -127,26 +127,6 @@ const consValueStyle: CSSProperties = {
   fontFamily: '"Songti SC", "SimSun", "宋体", serif',
 };
 
-const consSectionTitleStyle: CSSProperties = {
-  fontWeight: 'bold',
-  fontSize: 15.4,
-  marginTop: 14,
-  marginBottom: 2,
-  color: '#1a202c',
-  lineHeight: 1.4,
-};
-
-const consSectionTitleEnStyle: CSSProperties = {
-  fontSize: 11.5,
-  fontWeight: 500,
-  color: '#475569',
-  letterSpacing: '0.12em',
-  lineHeight: 1.4,
-  marginTop: 1,
-  marginBottom: 4,
-  textTransform: 'uppercase',
-};
-
 const consSectionDividerStyle: CSSProperties = {
   borderBottom: '1px solid #ccc',
   marginBottom: 6,
@@ -251,20 +231,19 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
         </tbody>
       </table>
 
-      <div style={consSectionTitleStyle}>诊断</div>
-      {SECTION_EN_MAP['诊断'] && <div style={consSectionTitleEnStyle}>{SECTION_EN_MAP['诊断']}</div>}
+      <BilingualTitle cn="诊断" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 56 }}>{record.diagnosis || ''}</div>
 
-      <div style={consSectionTitleStyle}>会诊目的 / 请求</div>
+      <BilingualTitle cn="会诊目的" en="PURPOSE OF CONSULTATION" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 60 }}>{record.consultationReason || ''}</div>
 
-      <div style={consSectionTitleStyle}>病情摘要</div>
+      <BilingualTitle cn="病情摘要" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 80 }}>{record.conditionSummary || ''}</div>
 
-      <div style={consSectionTitleStyle}>会诊意见 / 结论</div>
+      <BilingualTitle cn="会诊意见" en="CONSULTATION OPINION" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 120 }}>{record.replyContent || ''}</div>
 
@@ -757,9 +736,8 @@ export default function ConsultationPage() {
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 10px; font-size: 14px; height: 34px; vertical-align: middle; }
   .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 10px; }
   .info-label::after { content: "："; }
-  .section-title { font-weight: bold; font-size: 15.4px; margin: 14px 0 2px; color: #1a202c; line-height: 1.4; }
-  .section-title-en { font-size: 11.5px; font-weight: 500; color: #475569; letter-spacing: 0.12em; line-height: 1.4; margin: 1px 0 4px; text-transform: uppercase; }
   .section-divider { border-bottom: 1px solid #ccc; margin-bottom: 6px; }
+  ${EMR_SECTION_TITLE_CSS}
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; }
   .signature-col { flex: 1; display: flex; flex-direction: column; }
@@ -829,20 +807,19 @@ export default function ConsultationPage() {
       </tr>
     </table>
 
-    <div class="section-title">诊断</div>
-    <div class="section-title-en">DIAGNOSIS</div>
+    ${buildBilingualTitleHtml('诊断', 'DIAGNOSIS', 2)}
     <div class="section-divider"></div>
     <div class="content-box">${r.diagnosis || ''}</div>
 
-    <div class="section-title">会诊目的 / 请求</div>
+    ${buildBilingualTitleHtml('会诊目的', 'PURPOSE OF CONSULTATION', 2)}
     <div class="section-divider"></div>
     <div class="content-box" style="min-height: 60px;">${r.consultationReason || ''}</div>
 
-    <div class="section-title">病情摘要</div>
+    ${buildBilingualTitleHtml('病情摘要', SECTION_EN_MAP['病情摘要'] || 'SUMMARY OF CONDITION', 2)}
     <div class="section-divider"></div>
     <div class="content-box" style="min-height: 80px;">${r.conditionSummary || ''}</div>
 
-    <div class="section-title">会诊意见 / 结论</div>
+    ${buildBilingualTitleHtml('会诊意见', 'CONSULTATION OPINION', 2)}
     <div class="section-divider"></div>
     <div class="content-box" style="min-height: 120px;">${r.replyContent || ''}</div>
 
