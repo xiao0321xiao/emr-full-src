@@ -37,6 +37,12 @@ import {
   formatDateTime,
   getNowDateTimeString,
 } from './components/EmrDocumentHeader';
+import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  EMR_SECTION_TITLE_CSS,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -255,9 +261,8 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
 .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+${EMR_SECTION_TITLE_CSS}
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
@@ -277,12 +282,20 @@ img { max-width: 100%; }
         <div class="print-hospital-en">${hospitalEnName}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
+    <div class="emr-patient-bar" style="text-align:right;">
+      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+        <span>姓名：${patient?.name || ''}</span>
+        <span>性别：${patient?.gender || ''}</span>
+        <span>年龄：${patient?.age || ''}岁</span>
+      </div>
+      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+        <span>科室：${patient?.department || ''}</span>
+        <span>手术：${escapeHtml(surgeryDisplayText || '-')}</span>
+        <span>${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</span>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">麻 醉 记 录</h1>
+  ${buildBilingualTitleHtml('麻醉记录', SECTION_EN_MAP['麻醉记录'] || '', 1)}
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
@@ -465,12 +478,20 @@ img { max-width: 100%; }
                   </div>
                 </div>
               </div>
-              <div className="text-right text-xs text-slate-600">
-                <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</div>
+              <div className="emr-patient-bar text-right text-xs text-slate-600">
+                <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                  <span>姓名：{patient?.name || ''}</span>
+                  <span>性别：{patient?.gender || ''}</span>
+                  <span>年龄：{patient?.age || ''}岁</span>
+                </div>
+                <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                  <span>科室：{patient?.department || ''}</span>
+                  <span>手术：{surgeryDisplayText || '-'}</span>
+                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</span>
+                </div>
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">麻 醉 记 录</h2>
+            <BilingualTitle level={1} cn="麻醉记录" />
             {isEditing ? (
               <div className="space-y-4">
                 <div>
@@ -561,12 +582,20 @@ img { max-width: 100%; }
                  <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
-            <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
-              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
+            <div className="emr-patient-bar text-right">
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                <span>姓名：{patient?.name || ''}</span>
+                <span>性别：{patient?.gender || '-'}</span>
+                <span>年龄：{patient?.age || '-'}岁</span>
+              </div>
+              <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
+                <span>科室：{patient?.department || '-'}</span>
+                <span>手术：{surgeryDisplayText || '-'}</span>
+                <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
+              </div>
             </div>
           </div>
-          <h1 className="print-title">麻 醉 记 录</h1>
+          <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('麻醉记录', SECTION_EN_MAP['麻醉记录'] || '', 1) }} />
           <div className="print-body">
             <pre className="print-pre">{content}</pre>
           </div>
@@ -647,25 +676,18 @@ img { max-width: 100%; }
              text-align: justify !important;
              text-align-last: justify !important;
            }
-          .print-patient-info {
-            text-align: right !important;
-            font-size: 12px !important;
-            color: #475569 !important;
-            line-height: 1.8 !important;
-          }
-          .print-title {
-            text-align: center !important;
-            font-size: 22px !important;
-            font-weight: bold !important;
-            color: #1e293b !important;
-            margin: 10px 0 24px 0 !important;
-            letter-spacing: 0.2em !important;
-          }
           .print-body {
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
           }
+          .emr-bilingual-title { text-align: left !important; }
+          .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
+          .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
+          .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 12px !important; color: #475569 !important; }
+          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
+          .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
+          .emr-patient-bar span { white-space: nowrap !important; }
           .print-pre {
             white-space: pre-wrap !important;
             word-wrap: break-word !important;

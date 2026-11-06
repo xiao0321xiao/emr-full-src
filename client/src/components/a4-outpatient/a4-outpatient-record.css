@@ -129,10 +129,10 @@
 }
 
 .a4-record-print .hospital-name-en {
-  font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive;
-  font-style: italic;
+  font-family: "Times New Roman", Times, "SimSun", serif;
+  font-style: normal;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: #000;
   line-height: 1.4;
   margin-top: 3px;

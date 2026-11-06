@@ -352,7 +352,7 @@ export function xiangyaHeaderHtml(
     titleMarginBottom: subtitleEn ? 4 : 8,
     showDivider: false,
     subtitleHtml: subtitleEn
-      ? `<div class="print-header-subtitle" style="width:${XIANGYA_HEADER_BLOCK_WIDTH}px;margin:0 auto 6px;font-size:11px;letter-spacing:3px;color:#555;text-align:justify;text-align-last:justify;text-justify:inter-word;font-family:${XIANGYA_EN_FONT};font-style:italic;">${subtitleEn}</div>`
+      ? `<div class="print-header-subtitle" style="width:${XIANGYA_HEADER_BLOCK_WIDTH}px;margin:0 auto 6px;font-size:11px;letter-spacing:3px;color:#555;text-align:justify;text-align-last:justify;text-justify:inter-word;font-family:${XIANGYA_EN_FONT};font-style:normal;">${subtitleEn}</div>`
       : '',
   });
 }
@@ -518,7 +518,7 @@ export function xiangyaEmrOverrideStyles(): string {
     }
     .hospital-en {
       font-family: ${XIANGYA_EN_FONT} !important;
-      font-style: italic !important;
+      font-style: normal !important;
       letter-spacing: 1.5px !important;
       color: #4a5568 !important;
       text-align: justify;
@@ -527,7 +527,7 @@ export function xiangyaEmrOverrideStyles(): string {
     }
     .print-header-subtitle {
       font-family: ${XIANGYA_EN_FONT} !important;
-      font-style: italic !important;
+      font-style: normal !important;
       text-align: justify;
       text-align-last: justify;
       text-justify: inter-word;

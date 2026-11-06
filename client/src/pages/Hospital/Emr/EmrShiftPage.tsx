@@ -27,6 +27,12 @@ import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  EMR_SECTION_TITLE_CSS,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
 
 interface ShiftRecord {
   id: string;
@@ -199,9 +205,8 @@ export default function EmrShiftPage() {
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
@@ -224,12 +229,18 @@ export default function EmrShiftPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+  </div>
+  <div class="emr-patient-bar">
+    <div class="emr-patient-row">
+      <span>姓名：${patient?.name || ''}</span>
+      <span>性别：${patient?.gender || ''}</span>
+      <span>年龄：${patient?.age || ''}岁</span>
+    </div>
+    <div class="emr-patient-row">
+      <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
     </div>
   </div>
-  <h1 class="print-title">交 接 班 记 录</h1>
+  ${buildBilingualTitleHtml('交接班记录', SECTION_EN_MAP['交接班记录'] || '', 1)}
   <div class="print-body">${recordsHtml}</div>
   <div class="print-signature-block">
     <div>
@@ -325,7 +336,7 @@ export default function EmrShiftPage() {
             <ArrowRightLeft className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold text-slate-800">交接班记录</h2>
+            <BilingualTitle level={1} cn="交接班记录" />
             <p className="text-sm text-slate-500">{patient?.name || ''} · {patient?.department || '-'} · 共 {records.length} 条</p>
           </div>
         </div>

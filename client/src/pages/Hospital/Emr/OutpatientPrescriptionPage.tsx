@@ -62,6 +62,11 @@ import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDia
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
 import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
+import {
   listPrescriptions,
   createPrescription,
   updatePrescription,
@@ -479,10 +484,10 @@ export default function OutpatientPrescriptionPage() {
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif; font-style: normal; font-weight: 500; }
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
+  .emr-patient-bar.print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
   .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
@@ -510,8 +515,8 @@ export default function OutpatientPrescriptionPage() {
       <div>处方类型：门诊处方</div>
     </div>
   </div>
-  <h1 class="print-title">门诊处方笺</h1>
-  <div class="print-patient-bar">
+  ${buildBilingualTitleHtml('门诊处方笺', SECTION_EN_MAP['门诊处方笺'] || 'OUTPATIENT PRESCRIPTION', 1)}
+  <div class="emr-patient-bar print-patient-bar">
     <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(source.patientAge || '-')}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
@@ -613,7 +618,7 @@ export default function OutpatientPrescriptionPage() {
             <Pill className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-800">门诊处方管理</h1>
+            <BilingualTitle level={1} cn="门诊处方笺" />
             <p className="text-sm text-slate-500">医生开方 · 发送收费</p>
           </div>
         </div>

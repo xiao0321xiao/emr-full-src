@@ -32,6 +32,9 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
 } from './utils/section-titles';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -220,8 +223,6 @@ export default function EmrDeathRecordPage() {
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -246,12 +247,18 @@ export default function EmrDeathRecordPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${patientAge || ''}岁</div>
-      <div>${formatPatientLine({ department, bedNo, patientNo })}</div>
+    <div class="emr-patient-bar" style="text-align:right;">
+      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+        <span>姓名：${patientName || ''}</span>
+        <span>性别：${patientGender || ''}</span>
+        <span>年龄：${patientAge || ''}岁</span>
+      </div>
+      <div class="emr-patient-row" style="justify-content:flex-end;">
+        <span>${formatPatientLine({ department, bedNo, patientNo })}</span>
+      </div>
     </div>
   </div>
-  <h1 class="print-title">死 亡 记 录</h1>
+  ${buildBilingualTitleHtml('死亡记录', SECTION_EN_MAP['死亡记录'] || '', 1)}
   <div class="print-body">${bodyHtml}</div>
 </body></html>
     `;
@@ -467,7 +474,7 @@ export default function EmrDeathRecordPage() {
         <CardContent className="py-5">
           {activeTab === 'record' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死 亡 记 录</h2>
+              <BilingualTitle level={1} cn="死亡记录" />
               {isEditing ? (
                 <Textarea
                   value={recordContent}
@@ -515,7 +522,7 @@ export default function EmrDeathRecordPage() {
 
           {activeTab === 'discussion' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死亡病例讨论记录</h2>
+              <BilingualTitle level={1} cn="死亡病例讨论记录" />
               {isEditing ? (
                 <Textarea
                   value={discussionContent}

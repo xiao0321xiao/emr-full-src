@@ -11,6 +11,7 @@ import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
 import DoctorSignature from './DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
+import { BilingualTitle, EMR_SECTION_TITLE_CSS } from '@client/src/pages/Hospital/Emr/utils/section-titles';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -1402,31 +1403,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
     color: '#333',
   };
 
-  const mainTitleStyle: React.CSSProperties = {
-    fontSize: '24px',
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: '8px',
-    color: '#000',
-    letterSpacing: '4px',
-  };
-
-  const subTitleStyle: React.CSSProperties = {
-    fontSize: '16px',
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: '16px',
-    color: '#333',
-  };
-
-  const sectionTitleStyle: React.CSSProperties = {
-    fontSize: '15px',
-    fontWeight: 'bold',
-    margin: '16px 0 8px',
-    color: '#000',
-    textAlign: 'center',
-  };
-
   const infoRowStyle: React.CSSProperties = {
     fontSize: '13px',
     lineHeight: '2',
@@ -1617,6 +1593,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
         #report-content.for-export .signature-line {
           display: inline-block !important;
         }
+        ${EMR_SECTION_TITLE_CSS}
+        /* 报告内双语标题：节标题居中 */
+        #report-content .emr-bilingual-title {
+          text-align: center;
+        }
       `}</style>
 
       {/* 报告头部 - 打印时不拆页 */}
@@ -1624,11 +1605,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         {/* 1. 右上角编号 */}
         <div style={reportIdStyle}>编号：{reportNo}</div>
 
-        {/* 2. 主标题 */}
-        <div style={mainTitleStyle}>心理测评报告单</div>
-
-        {/* 3. 量表名称 */}
-        <div style={subTitleStyle}>{scale.name}</div>
+        {/* 2. 主标题（量表名，中英双语等长） */}
+        <BilingualTitle level={1} cn={scale.name} />
 
         {/* 4. 信息行 */}
         <div style={infoRowStyle}>
@@ -1649,7 +1627,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         typeof record.reliability === 'object' &&
         !Array.isArray(record.reliability) && (
           <div className="report-section">
-            <div style={sectionTitleStyle}>作答可靠性评估</div>
+            <BilingualTitle level={2} cn="可靠性评估" align="center" />
             <div
               style={{
                 border: '1px solid #ddd',
@@ -1710,7 +1688,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* E-N 二维坐标散点图 */}
           <div className="report-section">
-            <div style={sectionTitleStyle}>E-N 人格剖面图</div>
+            <BilingualTitle level={2} cn="E-N 人格剖面图" align="center" />
             {epqData.hasData ? (
               <div style={{ textAlign: 'center', margin: '10px 0' }}>
                 <svg
@@ -1975,7 +1953,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* 四维度结果表 */}
           <div className="report-section">
-            <div style={sectionTitleStyle}>测验结果</div>
+            <BilingualTitle level={2} cn="测验结果" align="center" />
             {epqData.hasData ? (
               <table
                 style={{
@@ -2107,7 +2085,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           {/* 各维度详细解读 */}
           {epqData.hasData && epqData.interpretations && (
             <div className="report-section">
-              <div style={sectionTitleStyle}>维度分析与解读</div>
+              <BilingualTitle level={2} cn="维度分析与解读" align="center" />
               <div style={{ fontSize: '14px', lineHeight: '1.8', color: '#333' }}>
                 {[
                   { key: 'P', title: 'P 精神质（倔强性）' },
@@ -2135,7 +2113,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 5. 测验结果 四列表格（EPQ 专用报告已覆盖，跳过通用表） */}
       {!epqData && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>测验结果</div>
+          <BilingualTitle level={2} cn="测验结果" align="center" />
           <table
             style={{
               width: '100%',
@@ -2248,7 +2226,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* SCL-90 专用：五项汇总表 */}
       {scl90Summary && (
         <>
-          <div style={sectionTitleStyle}>测验结果汇总</div>
+          <BilingualTitle level={2} cn="测验结果汇总" align="center" />
           <table
             style={{
               width: '100%',
@@ -2383,7 +2361,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 6. 临床诊断提示（金赛有专用解读，跳过通用） */}
       {!kinseyData && (
         <div>
-          <div style={sectionTitleStyle}>临床诊断提示</div>
+          <BilingualTitle level={2} cn="临床诊断提示" align="center" />
           <div
             style={{
               borderLeft: `5px solid ${PRIMARY_COLOR}`,
@@ -2403,7 +2381,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 性取向（Kinsey）专用：连续谱可视化 + 双维度对比 */}
       {kinseyData && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>性取向连续谱定位</div>
+          <BilingualTitle level={2} cn="性取向连续谱定位" align="center" />
           <div className="chart-block" style={{ margin: '12px auto 8px', textAlign: 'center' }}>
             <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', height: '200px' }}>
               <ReactECharts
@@ -2437,7 +2415,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>倾向维度对比</div>
+          <div style={{ marginTop: '20px' }}>
+            <BilingualTitle level={2} cn="倾向维度对比" align="center" />
+          </div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '140px' }}>
               <ReactECharts
@@ -2469,7 +2449,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>结果解读</div>
+          <div style={{ marginTop: '20px' }}>
+            <BilingualTitle level={2} cn="结果解读" align="center" />
+          </div>
           <div
             style={{
               borderLeft: `5px solid ${kinseyData.levelInfo.color}`,
@@ -2484,7 +2466,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             <p style={{ margin: 0, textIndent: '2em' }}>{kinseyData.levelInfo.diagnosis}</p>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '16px' }}>建议</div>
+          <div style={{ marginTop: '16px' }}>
+            <BilingualTitle level={2} cn="建议" align="center" />
+          </div>
           <div
             style={{
               fontSize: '14px',
@@ -2502,7 +2486,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* VIA性格优势专用报告 */}
       {viaData && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>24项性格优势概览</div>
+          <BilingualTitle level={2} cn="24项性格优势概览" align="center" />
 
           <div
             style={{
@@ -2552,7 +2536,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>您的TOP 5标志性优势</div>
+          <div style={{ marginTop: '20px' }}>
+            <BilingualTitle level={2} cn="您的TOP 5标志性优势" align="center" />
+          </div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '500px', margin: '0 auto', width: '100%', height: '220px' }}>
               <ReactECharts
@@ -2563,7 +2549,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>六大美德汇总</div>
+          <div style={{ marginTop: '20px' }}>
+            <BilingualTitle level={2} cn="六大美德汇总" align="center" />
+          </div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '320px' }}>
               <ReactECharts
@@ -2612,7 +2600,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>24项优势详解</div>
+          <div style={{ marginTop: '20px' }}>
+            <BilingualTitle level={2} cn="24项优势详解" align="center" />
+          </div>
           <div style={{ fontSize: '12px', color: '#555', marginTop: '8px' }}>
             {viaData.virtueGroups.map(group => (
               <div key={group.virtue} style={{ marginBottom: '12px' }}>
@@ -2663,7 +2653,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化） */}
       {scoreGaugeOption && !epqData && !kinseyData && !viaData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
-          <div style={sectionTitleStyle}>得分梯度</div>
+          <BilingualTitle level={2} cn="得分梯度" align="center" />
           <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
@@ -2737,7 +2727,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
       {hasValidFactors && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
-          <div style={sectionTitleStyle}>维度分析</div>
+          <BilingualTitle level={2} cn="维度分析" align="center" />
           <table
             style={{
               width: '100%',
@@ -2926,7 +2916,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>条目得分分布</div>
+          <BilingualTitle level={2} cn="条目得分分布" align="center" />
           <div
             style={{
               display: 'flex',
@@ -3003,7 +2993,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 8. 症状描述段落 */}
       {record.symptomDescription && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>症状描述</div>
+          <BilingualTitle level={2} cn="症状描述" align="center" />
           <div
             style={{
               fontSize: '14px',
@@ -3022,7 +3012,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 9. 专业建议（纯文本，无背景色；金赛有专用建议，跳过通用） */}
       {!kinseyData && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>专业建议</div>
+          <BilingualTitle level={2} cn="专业建议" align="center" />
           <div
             style={{
               fontSize: '14px',

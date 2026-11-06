@@ -30,6 +30,8 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+  SECTION_EN_MAP,
 } from './utils/section-titles';
 import {
   EmrDocumentHeader,
@@ -264,10 +266,6 @@ export default function EmrFirstCoursePage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; margin-bottom: 4px; }
-  .print-title { color: #1e293b; }
-  .print-patient-bar { font-size: 12.5px; color: #000; padding: 0 2px; margin-bottom: 12px; line-height: 1.7; }
-  .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
-  .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -294,6 +292,7 @@ export default function EmrFirstCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '首次病程记录',
+      titleEn: SECTION_EN_MAP['首次病程记录'],
       showDivider: true,
       dividerWidth: '1.5px',
       cnFontSize: 22,
@@ -305,8 +304,8 @@ export default function EmrFirstCoursePage() {
       hospitalBlockWidth: 380,
     })}
   </div>
-  <div class="print-patient-bar">
-    <div class="print-patient-row">
+  <div class="emr-patient-bar">
+    <div class="emr-patient-row">
       <span>姓名：${patient?.name || '—'}</span>
       <span>性别：${patient?.gender || '—'}</span>
       <span>年龄：${patient?.age || ''}岁</span>
@@ -314,7 +313,7 @@ export default function EmrFirstCoursePage() {
       <span>病区：${ward || '—'}</span>
       <span>床号：${bedNo || '—'}</span>
     </div>
-    <div class="print-patient-row" style="margin-top: 2px;">
+    <div class="emr-patient-row">
       <span>${patientNoLabel}：${patientNo || '—'}</span>
       <span>入院日期：${admitDateStr || '—'}</span>
     </div>
@@ -391,7 +390,7 @@ export default function EmrFirstCoursePage() {
             <Stethoscope className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold text-slate-800">首次病程记录</h2>
+            <BilingualTitle level={1} cn="首次病程记录" />
             <p className="text-sm text-slate-500">
               患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} {patient?.bedNo || ''}床 · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}

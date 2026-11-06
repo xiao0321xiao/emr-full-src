@@ -65,6 +65,12 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import {
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
+} from './utils/section-titles';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
 } from '@client/src/data/auxiliary-exam';
@@ -89,6 +95,7 @@ interface EmrFormData {
 }
 
 export default function EmrOutpatientNewPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const navigate = useNavigate();
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<EmrPatient | null>(null);
@@ -378,10 +385,10 @@ export default function EmrOutpatientNewPage() {
     .hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: 380px; }
     .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 24px; font-weight: bold; line-height: 1.25; letter-spacing: 3px; white-space: nowrap; text-align: justify; text-align-last: justify; width: 100%; color: #000; height: 30px; }
-    .hospital-name-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: italic; font-weight: 600; text-align: justify; text-align-last: justify; width: 100%; }
+    .hospital-name-en { font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: normal; font-weight: 600; text-align: justify; text-align-last: justify; width: 100%; }
     .record-title-block { text-align: center; margin-top: 4px; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.3; }
-    .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
+    .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif; font-style: normal; }
     .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; }
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-top: 6px; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
@@ -396,13 +403,12 @@ export default function EmrOutpatientNewPage() {
     <div class="header-top">
       <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
       <div class="hospital-names">
-        <div class="hospital-name-cn">奶龙国第一人民医院</div>
-        <div class="hospital-name-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
+        <div class="hospital-name-cn">${hospitalName || '奶龙国第一人民医院'}</div>
+        <div class="hospital-name-en">${hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG"}</div>
       </div>
     </div>
     <div class="record-title-block">
-      <div class="record-title-cn">门 诊 病 历</div>
-      <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
+      ${buildBilingualTitleHtml('门诊病历', SECTION_EN_MAP['门诊病历'], 1)}
     </div>
     <div class="header-divider"></div>
     <table class="patient-info-table">
@@ -867,7 +873,7 @@ export default function EmrOutpatientNewPage() {
             <FilePlus className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-800">新建门诊病历</h2>
+            <BilingualTitle level={1} cn="新建门诊病历" />
             <p className="text-sm text-slate-500">请选择患者并书写病历内容</p>
           </div>
         </div>

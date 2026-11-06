@@ -38,6 +38,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  SECTION_EN_MAP,
 } from './utils/section-titles';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】
@@ -195,9 +196,6 @@ export default function EmrAdmissionNotePage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-title { color: #1e293b; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -218,6 +216,7 @@ export default function EmrAdmissionNotePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '入院记录',
+      titleEn: SECTION_EN_MAP['入院记录'],
       showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
@@ -227,9 +226,19 @@ export default function EmrAdmissionNotePage() {
       titleLetterSpacing: '0.15em',
       hospitalBlockWidth: 380,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
-      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
+    <div class="emr-patient-bar">
+      <div class="emr-patient-row">
+        <span>姓名：${patient?.name || ''}</span>
+        <span>性别：${patient?.gender || ''}</span>
+        <span>年龄：${patient?.age || ''}岁</span>
+        <span>科别：${patient?.department || ''}</span>
+        <span>病区：${ward || ''}</span>
+        <span>床号：${bedNo || ''}</span>
+      </div>
+      <div class="emr-patient-row">
+        <span>${patientNoLabel}：${patientNo || ''}</span>
+        <span>入院日期：${admitDateStr || ''}</span>
+      </div>
     </div>
   </div>
   <div class="print-body">

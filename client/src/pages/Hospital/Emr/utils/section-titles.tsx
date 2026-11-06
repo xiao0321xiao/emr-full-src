@@ -5,6 +5,76 @@ import { useEffect, useRef, useState } from 'react';
 // ============================================================
 
 export const SECTION_EN_MAP: Record<string, string> = {
+  // 一级标题（住院文书）
+  '入院记录': 'ADMISSION RECORD',
+  '再入院记录': 'READMISSION RECORD',
+  '首次病程记录': 'FIRST COURSE RECORD',
+  '日常病程记录': 'DAILY PROGRESS NOTE',
+  '上级医师查房记录': 'SENIOR PHYSICIAN WARD ROUND RECORD',
+  '术前小结': 'PREOPERATIVE SUMMARY',
+  '术后首次病程记录': 'FIRST POSTOPERATIVE NOTE',
+  '疑难病例讨论': 'DIFFICULT CASE DISCUSSION',
+  '疑难病例讨论记录': 'DIFFICULT CASE DISCUSSION RECORD',
+  '交接班记录': 'HANDOVER RECORD',
+  '转科记录': 'TRANSFER RECORD',
+  '手术记录': 'OPERATION RECORD',
+  '麻醉记录': 'ANESTHESIA RECORD',
+  '出院小结': 'DISCHARGE SUMMARY',
+  '死亡记录': 'DEATH RECORD',
+  '死亡病例讨论记录': 'DEATH CASE DISCUSSION RECORD',
+  '住院病历首页': 'INPATIENT MEDICAL RECORD HOME PAGE',
+  '会诊单': 'CONSULTATION SHEET',
+  '转诊单': 'REFERRAL FORM',
+
+  // 一级标题（门诊）
+  '门诊病历': 'OUTPATIENT MEDICAL RECORD',
+  '门（急）诊病历': 'OUTPATIENT MEDICAL RECORD',
+  '心理门诊病历': 'PSYCHOLOGICAL OUTPATIENT RECORD',
+  '门诊处方笺': 'OUTPATIENT PRESCRIPTION',
+  '新建门诊病历': 'NEW OUTPATIENT RECORD',
+
+  // 一级标题（知情同意书）
+  '手术知情同意书': 'SURGICAL INFORMED CONSENT',
+  '麻醉知情同意书': 'ANESTHESIA INFORMED CONSENT',
+  '特殊检查治疗知情同意书': 'SPECIAL PROCEDURE INFORMED CONSENT',
+  '自费项目知情同意书': 'SELF-PAY ITEMS INFORMED CONSENT',
+  '病危病重通知书': 'CRITICAL CONDITION NOTICE',
+  '麻醉药品和精神药品院外使用知情同意书': 'NARCOTICS OUTPATIENT USE INFORMED CONSENT',
+  '非自愿住院通知书': 'INVOLUNTARY HOSPITALIZATION NOTICE',
+  '住院须知': 'ADMISSION NOTICE',
+  '入院告知': 'ADMISSION NOTICE',
+  '住院须知/入院告知': 'ADMISSION NOTICE',
+  '知情同意书': 'INFORMED CONSENT',
+
+  // 一级标题（量表报告）
+  '症状自评量表 SCL-90': 'SYMPTOM CHECKLIST 90',
+  'SCL-90 症状自评量表': 'SYMPTOM CHECKLIST 90',
+  '抑郁自评量表 SDS': 'SELF-RATING DEPRESSION SCALE',
+  '焦虑自评量表 SAS': 'SELF-RATING ANXIETY SCALE',
+  '倍克拉范森躁狂量表 BRMS': 'BECCH-RAFAELSEN MANIA RATING SCALE',
+  '阳性症状评定量表 SAPS': 'SCALE FOR ASSESSMENT OF POSITIVE SYMPTOMS',
+  '日常生活能力量表 ADL': 'ACTIVITY OF DAILY LIVING SCALE',
+  '副反应量表 TESS': 'TREATMENT EMERGENT SYMPTOM SCALE',
+  '汉密尔顿抑郁量表 HRSD': 'HAMILTON DEPRESSION RATING SCALE',
+  '汉密尔顿焦虑量表 HAMA': 'HAMILTON ANXIETY RATING SCALE',
+  '心境障碍问卷 MDQ': 'MOOD DISORDER QUESTIONNAIRE',
+  '自杀意念量表 SSI': 'SCALE FOR SUICIDAL IDEATION',
+  '创伤后应激障碍检查表 PCL-5': 'PTSD CHECKLIST FOR DSM-5',
+  '军人心理应激自评问卷 MSSMHS': 'MILITARY STRESS SELF-RATING QUESTIONNAIRE',
+  '患者健康问卷 PHQ-9': 'PATIENT HEALTH QUESTIONNAIRE 9',
+  '广泛性焦虑量表 GAD-7': 'GENERALIZED ANXIETY DISORDER 7',
+  '爱丁堡产后抑郁量表 EPDS': 'EDINBURGH POSTNATAL DEPRESSION SCALE',
+  '轻躁狂自评量表 HCL-32': 'HYPOMANIA CHECKLIST 32',
+  '艾森克人格问卷 EPQ': 'EYSENCK PERSONALITY QUESTIONNAIRE',
+  '智力测验 IQ': 'INTELLIGENCE QUOTIENT TEST',
+  '金赛性学调查': 'KINSEY SEXUALITY STUDY',
+  '社会功能缺陷筛选量表 SDSS': 'SOCIAL DISABILITY SCREENING SCHEDULE',
+  '简明精神症状评定量表 PANSS': 'POSITIVE AND NEGATIVE SYNDROME SCALE',
+  '阳性与阴性症状量表 PANSS': 'POSITIVE AND NEGATIVE SYNDROME SCALE',
+  '简易精神状态检查 MMSE': 'MINI-MENTAL STATE EXAMINATION',
+  '蒙特利尔认知评估 MoCA': 'MONTREAL COGNITIVE ASSESSMENT',
+  '心理测评报告单': 'PSYCHOLOGICAL ASSESSMENT REPORT',
+
   // 二级标题
   '病历特点': 'CASE FEATURES',
   '初步诊断': 'INITIAL DIAGNOSIS',
@@ -13,7 +83,6 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '诊疗计划': 'TREATMENT PLAN',
   '基本信息': 'BASIC INFORMATION',
   '医护团队': 'MEDICAL TEAM',
-  '住院须知': 'ADMISSION NOTICE',
   '安全告知': 'SAFETY NOTICE',
   '医疗告知': 'MEDICAL NOTICE',
   '费用告知': 'FEE NOTICE',
@@ -62,6 +131,43 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '患者家属意见': 'PATIENT/FAMILY OPINION',
   '患者基本信息': 'PATIENT BASIC INFORMATION',
   '签字区': 'SIGNATURE AREA',
+  '签字确认': 'SIGNATURE CONFIRMATION',
+  '病情告知与治疗方案': 'DISEASE NOTIFICATION AND TREATMENT PLAN',
+  '预期疗效': 'EXPECTED EFFICACY',
+  '可能的风险及并发症': 'POSSIBLE RISKS AND COMPLICATIONS',
+  '可能存在的风险及并发症': 'POSSIBLE RISKS AND COMPLICATIONS',
+  '药物治疗风险': 'DRUG THERAPY RISKS',
+  '检查相关风险': 'EXAMINATION-RELATED RISKS',
+  '病情变化风险': 'RISK OF CONDITION CHANGE',
+  '其他不可预见的医疗风险': 'OTHER UNFORESEEABLE MEDICAL RISKS',
+  '替代方案': 'ALTERNATIVES',
+  '替代治疗方案': 'ALTERNATIVE TREATMENT OPTIONS',
+  '知情同意': 'INFORMED CONSENT',
+  '医师信息': 'PHYSICIAN INFORMATION',
+  '患者意见': "PATIENT'S OPINION",
+  '签署日期': 'DATE OF SIGNATURE',
+  '使用须知': 'USAGE INSTRUCTIONS',
+  '法律告知': 'LEGAL NOTICE',
+  '非自愿住院依据': 'BASIS FOR INVOLUNTARY HOSPITALIZATION',
+  '医学诊断意见': 'MEDICAL DIAGNOSIS OPINION',
+  '患者权利': 'PATIENT RIGHTS',
+  '监护人信息': 'GUARDIAN INFORMATION',
+  '再次诊断与鉴定': 'REDIAGNOSIS AND EXPERTISE',
+  '意见与签字': 'OPINION AND SIGNATURE',
+  '手术风险及可能发生的并发症': 'OPERATIVE RISKS AND COMPLICATIONS',
+  '拟施手术名称': 'PROPOSED OPERATION NAME',
+  '手术分级': 'SURGERY GRADE',
+  '拟行麻醉方式': 'PROPOSED ANESTHESIA METHOD',
+  '拟行手术': 'PROPOSED OPERATION',
+  '临床诊断': 'CLINICAL DIAGNOSIS',
+  '病情告知': 'CONDITION NOTIFICATION',
+  '拟采取的救治措施': 'PROPOSED TREATMENT MEASURES',
+  '救治措施': 'TREATMENT MEASURES',
+  '自费项目清单': 'SELF-PAY ITEMS LIST',
+  '自费项目明细': 'SELF-PAY ITEMS DETAILS',
+  '检查/治疗方式': 'PROCEDURE TYPE',
+  '病危通知': 'CRITICAL CONDITION NOTIFICATION',
+  '家属知情': 'FAMILY CONSENT',
 
   // 三级标题
   '一般情况': 'GENERAL CONDITION',
@@ -121,7 +227,24 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '睡眠': 'SLEEP',
   '食欲': 'APPETITE',
   '大小便': 'BOWEL AND BLADDER',
-  '过敏史': 'ALLERGIC HISTORY',
+  '心理测评报告': 'PSYCHOLOGICAL ASSESSMENT REPORT',
+  '测评结果': 'ASSESSMENT RESULT',
+  '因子分析': 'FACTOR ANALYSIS',
+  '维度分析': 'DIMENSION ANALYSIS',
+  '专业建议': 'PROFESSIONAL RECOMMENDATIONS',
+  '诊断提示': 'DIAGNOSTIC INDICATION',
+  '可靠性评估': 'RELIABILITY ASSESSMENT',
+  '总分': 'TOTAL SCORE',
+  '均分': 'MEAN SCORE',
+  '阳性项目数': 'NUMBER OF POSITIVE ITEMS',
+  '因子分': 'FACTOR SCORE',
+  '严重指数': 'SEVERITY INDEX',
+  '应答模式': 'RESPONSE PATTERN',
+  '答题速度': 'RESPONSE SPEED',
+  '结果解释': 'RESULT INTERPRETATION',
+  '干预建议': 'INTERVENTION RECOMMENDATIONS',
+  '就诊建议': 'CLINICAL RECOMMENDATIONS',
+  '自查建议': 'SELF-CHECK RECOMMENDATIONS',
 };
 
 // ============================================================
@@ -553,6 +676,30 @@ export const EMR_SECTION_TITLE_CSS = `
     color: #1a202c;
     white-space: normal;
   }
-`;
+  /* ===== 患者信息栏统一间距 =====
+     横线 → 第一行 8px
+     第一行 → 第二行 8px（行与行 marginTop）
+     第二行 → 下区块 8px（marginBottom）
+  */
+  .emr-patient-bar {
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+  .emr-patient-bar .emr-patient-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    line-height: 1.7;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+  .emr-patient-bar .emr-patient-row + .emr-patient-row {
+    margin-top: 8px;
+  }
+  .emr-patient-bar span {
+    white-space: nowrap;
+  }
+`
 
 export default BilingualTitle;

@@ -22,7 +22,6 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
-import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -46,6 +45,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -170,7 +170,7 @@ export default function ConsentAnesthesiaPage() {
   const initialState: AnesthesiaData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
     department: '',
     ward: '',
@@ -180,8 +180,8 @@ export default function ConsentAnesthesiaPage() {
     preDiagnosisItems: [],
     surgeries: [''],
     surgeryCode: '',
-    anesthesia: '全身麻醉',
-    selectedRisks: ['a1', 'a4', 'a5', 'a12'],
+    anesthesia: '',
+    selectedRisks: [],
     otherRisks: '',
     consentOpinion: 'agree',
      patientSignature: '',
@@ -234,7 +234,7 @@ export default function ConsentAnesthesiaPage() {
     return Array.from(customMap.values());
   }, [customDiagnoses]);
 
-  // 初始化默认患者（雷琪媛）
+  // 全局患者同步
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!form.selectedPatientId) {
@@ -248,26 +248,6 @@ export default function ConsentAnesthesiaPage() {
           }
         }
       } catch { /* ignore */ }
-      // 默认：雷琪媛 - 住院患者
-      const defaultPatient: Patient = {
-        id: 'default-lei-qiyuan',
-        patientNo: 'ZY2206104954',
-        inpatientNo: 'ZY2206104954',
-        name: '雷琪媛',
-        gender: '女',
-        age: '17',
-        phone: '13800138002',
-        idCard: '110102200905151234',
-        address: '北京市海淀区中关村大街1号',
-        department: '精神心理科',
-        ward: '精神心理科一病区',
-        bedNo: '006',
-        patientType: '住院',
-        admissionDate: '2026-10-25T09:15:00+08:00',
-        diagnosis: '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍',
-        status: 'active',
-      };
-      handlePatientChange(defaultPatient);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -302,9 +282,10 @@ export default function ConsentAnesthesiaPage() {
       ...prev,
       selectedPatientId: patient?.id ?? '',
       patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '男',
+      patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
+      ward: patient?.ward ?? '',
       bedNo: patient?.bedNo ?? '',
       patientNo: patient?.patientNo ?? '',
       preDiagnosis: formatDiagnosisString(diagItems),
@@ -467,6 +448,14 @@ export default function ConsentAnesthesiaPage() {
   };
 
   const handlePrint = () => {
+    document.body.classList.add('consent-print-mode');
+    const cleanup = () => {
+      document.body.classList.remove('consent-print-mode');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    // 兜底：afterprint 可能不触发
+    setTimeout(cleanup, 5000);
     window.print();
   };
   const handleSave = () => {
@@ -489,7 +478,7 @@ export default function ConsentAnesthesiaPage() {
   };
 
   return (
-    <div className="consent-anesthesia-page space-y-4 pb-8">
+    <div className="consent-anesthesia-page consent-page space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center">
@@ -545,75 +534,13 @@ export default function ConsentAnesthesiaPage() {
           boxSizing: 'border-box',
         }}
       >
-         {/* 打印抬头 */}
-         <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
-           <div className="flex items-center justify-center gap-[6px] w-full relative">
-             <Image
-               src={nailongEmblem}
-               alt="院徽"
-               className="rounded-full object-cover flex-shrink-0 block"
-               style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
-             />
-             <div
-               className="flex flex-col items-stretch justify-center flex-shrink-0"
-               style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
-             >
-               <div
-                 className="font-bold text-black"
-                 style={{
-                   fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-                   fontSize: '24px',
-                   letterSpacing: '2px',
-                   lineHeight: 1.25,
-                   textAlign: 'justify',
-                   textAlignLast: 'justify',
-                   width: '100%',
-                   whiteSpace: 'nowrap',
-                   height: '30px',
-                 }}
-               >
-                 {hospitalName}
-               </div>
-               <div
-                 className="text-black"
-                 style={{
-                   fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
-                   fontSize: '13px',
-                   fontWeight: 600,
-                   fontStyle: 'italic',
-                   letterSpacing: '1.5px',
-                   wordSpacing: '0.18em',
-                   lineHeight: 1.25,
-                   marginTop: '1px',
-                   textAlign: 'justify',
-                   textAlignLast: 'justify',
-                   textJustify: 'inter-word',
-                   width: '100%',
-                   whiteSpace: 'nowrap',
-                   height: '18px',
-                 }}
-               >
-                  {hospitalEnName}
-               </div>
-             </div>
-           </div>
-           {/* 文书标题 */}
-           <div
-             style={{
-               fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-               fontSize: '20px',
-               fontWeight: 'bold',
-               letterSpacing: '0.15em',
-               color: '#000',
-               textAlign: 'center',
-               marginTop: '10px',
-               marginBottom: '6px',
-               lineHeight: 1.3,
-             }}
-           >
-             麻醉知情同意书
-           </div>
-         </div>
+        {/* 打印抬头 */}
+        <ConsentHeader
+          hospitalCnName={hospitalName}
+          hospitalEnName={hospitalEnName}
+          titleCn="麻醉知情同意书"
+          titleEn="ANESTHESIA INFORMED CONSENT"
+        />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}
         <div
@@ -625,22 +552,22 @@ export default function ConsentAnesthesiaPage() {
             color: '#000',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.9', gap: '24px', flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '________'}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>术前诊断：{form.preDiagnosis || '—'}</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.9', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '________'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>术前诊断：{form.preDiagnosis || '________'}</span>
           </div>
         </div>
 
              <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-               <BilingualTitle cn="患者基本信息" level={3} />
+               <BilingualTitle cn="患者基本信息" level={2} />
                <div className="grid grid-cols-3 gap-3 text-sm">
                  <div className="flex items-center gap-1">
                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
@@ -677,7 +604,7 @@ export default function ConsentAnesthesiaPage() {
              </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">术前诊断</label>
+                <BilingualTitle cn="术前诊断" level={2} />
                 <div className="print:hidden">
                   <SearchableSelect<DiagnosisOption>
                     items={allDiagnosisOptions}
@@ -737,7 +664,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
+                <BilingualTitle cn="拟行手术" level={2} align="left" />
                 <div className="print:hidden space-y-2">
                   {form.surgeries.map((surgery: string, index: number) => (
                     <div
@@ -795,7 +722,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
              <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">拟行麻醉方式</label>
+                <BilingualTitle cn="拟行麻醉方式" level={2} align="left" />
                <Select value={form.anesthesia} onValueChange={(v) => updateField('anesthesia', v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -811,7 +738,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
             <div className="mb-4">
-              <BilingualTitle cn="麻醉风险及并发症" level={3} />
+              <BilingualTitle cn="麻醉风险及并发症" level={2} />
               <div className="border border-slate-200 rounded-lg p-4 bg-purple-50/20 space-y-2">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {ANESTHESIA_RISKS.map((risk) => (
@@ -830,12 +757,19 @@ export default function ConsentAnesthesiaPage() {
                 </div>
                 <div className="pt-2 border-t border-purple-200/50">
                   <label className="text-sm text-slate-600 mb-1 block">其他风险</label>
-                  <Textarea
-                   value={form.otherRisks}
-                   onChange={(e) => updateField('otherRisks', e.target.value)}
-                    className="min-h-[50px] text-sm bg-white"
-                    placeholder="请补充..."
-                  />
+                  <div
+                    contentEditable
+                    suppressContentEditableWarning
+                    onBlur={(e) => updateField('otherRisks', e.currentTarget.innerText)}
+                    className="consent-editable min-h-[32px] text-sm text-slate-800 leading-relaxed focus:outline-none"
+                    style={{
+                      borderBottom: '1px dashed #cbd5e1',
+                      padding: '2px 0',
+                    }}
+                    data-placeholder="请补充..."
+                  >
+                    {form.otherRisks}
+                  </div>
                 </div>
               </div>
             </div>
@@ -867,11 +801,11 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-                 <div className="mb-3"><BilingualTitle cn="签字区" level={3} align="center" /></div>
+                  <div className="mb-3"><BilingualTitle cn="签字区" level={2} /></div>
                  <div className={`grid gap-4 mb-3 ${form.familyRelation === '本人' ? 'grid-cols-1 md:grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
                   <div>
                     <span className="inline-flex items-baseline gap-2 w-full">
-                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">患者签名：</span>
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 pb-0.5">患者签名：</span>
                       <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
                     </span>
                   </div>
@@ -879,7 +813,7 @@ export default function ConsentAnesthesiaPage() {
                   <div>
                     <div className="flex gap-2 items-center flex-wrap">
                       <span className="inline-flex items-baseline gap-2 flex-1 min-w-0">
-                        <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
+                        <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 pb-0.5">家属签名：</span>
                         <span className="flex-1 border-b border-slate-400 min-w-[80px] h-5 inline-block" />
                       </span>
                       </div>
@@ -938,64 +872,16 @@ export default function ConsentAnesthesiaPage() {
       </div>
 
       <style>{`
-        @media print {
-          body {
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-          }
-          .consent-anesthesia-page > *:not([data-print-content]) {
-            display: none !important;
-          }
-          [data-print-content] {
-            display: block !important;
-            max-width: none !important;
-            margin: 0 !important;
-            width: 100% !important;
-          }
-          [data-print-content] .card,
-          [data-print-content] .overflow-hidden {
-            overflow: visible !important;
-            box-shadow: none !important;
-            border: none !important;
-          }
-          [data-print-content] .rounded-lg,
-          [data-print-content] .rounded-md {
-            border-radius: 0 !important;
-          }
-          [data-print-content] section,
-          [data-print-content] .mb-4,
-          [data-print-content] .mb-5 {
-            break-inside: avoid;
-            page-break-inside: auto;
-          }
-          [data-print-content] input,
-          [data-print-content] textarea {
-            border: none !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            color: #1a202c !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          [data-print-content] .border-b {
-            border-bottom: 1px solid #94a3b8 !important;
-          }
-           .print-header {
-             text-align: center !important;
-             margin-bottom: 16px !important;
-             padding-bottom: 12px !important;
-             border-bottom: 2px solid #334155 !important;
-           }
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-           @page {
-             size: A4 portrait;
-             margin: 15mm;
-           }
+        .consent-editable:empty::before {
+          content: attr(data-placeholder);
+          color: #94a3b8;
+          pointer-events: none;
+        }
+        .consent-editable:focus {
+          border-bottom: 1px solid #3b82f6 !important;
+        }
+        body.consent-print-mode .consent-editable {
+          border-bottom: none !important;
         }
       `}</style>
       <SurgeryPicker

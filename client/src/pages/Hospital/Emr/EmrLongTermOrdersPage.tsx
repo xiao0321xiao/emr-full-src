@@ -399,7 +399,7 @@ export default function EmrLongTermOrdersPage() {
   .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
   .print-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 18px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.3px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.3px; margin-top: 2px; font-family: "Times New Roman", Times, "SimSun", serif; font-style: normal; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 12px 0; letter-spacing: 0.2em; }
   .print-patient-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid #64748b; font-size: 12px; margin-bottom: 10px; }
   .print-patient-cell { padding: 6px 10px; border-right: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; }

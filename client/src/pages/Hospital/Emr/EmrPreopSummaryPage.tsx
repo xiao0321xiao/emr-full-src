@@ -22,6 +22,9 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  BilingualTitle,
+  buildBilingualTitleHtml,
+  SECTION_EN_MAP,
 } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -160,8 +163,6 @@ export default function EmrPreopSummaryPage() {
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
   .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -185,14 +186,14 @@ export default function EmrPreopSummaryPage() {
         <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info" style="position:absolute;right:0;bottom:12px;text-align:left;font-size:12px;color:#475569;line-height:2;">
-      <div style="display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:2px;">
+    <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;left:0;">
+      <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;margin-bottom:2px;">
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">姓名</span><span style="display:inline-block;min-width:60px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.name || ''}</span></span>
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">性别</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.gender || ''}</span></span>
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">年龄</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.age || ''}岁</span></span>
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">科别</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.department || ''}</span></span>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px 18px;">
+      <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;">
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">病区</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${(patient?.ward || deriveWardFromDept(patient?.department || '')) || ''}</span></span>
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">床号</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.bedNo || ''}</span></span>
         <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">${getPatientNoLabel(patient?.patientNo || '')}</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.patientNo || ''}</span></span>
@@ -200,7 +201,7 @@ export default function EmrPreopSummaryPage() {
       </div>
     </div>
   </div>
-  <h1 class="print-title">术 前 小 结</h1>
+  ${buildBilingualTitleHtml('术前小结', SECTION_EN_MAP['术前小结'] || '', 1)}
   <div class="print-body">
     <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
@@ -363,14 +364,14 @@ export default function EmrPreopSummaryPage() {
                    </div>
                 </div>
               </div>
-                <div className="text-left text-xs text-slate-600" style={{ lineHeight: 2 }}>
-                  <div className="flex flex-wrap gap-x-5 gap-y-1 mb-1">
+                <div className="emr-patient-bar text-left text-xs text-slate-600">
+                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px 18px' }}>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>姓名</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 60 }}>{patient?.name || ''}</span></span>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>性别</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.gender || ''}</span></span>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>年龄</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.age || ''}岁</span></span>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>科别</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 80 }}>{patient?.department || ''}</span></span>
                   </div>
-                  <div className="flex flex-wrap gap-x-5 gap-y-1">
+                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px 18px' }}>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>病区</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 80 }}>{patient?.ward || deriveWardFromDept(patient?.department || '') || ''}</span></span>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>床号</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.bedNo || ''}</span></span>
                     <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>{getPatientNoLabel(patient?.patientNo || '')}</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 100 }}>{patient?.patientNo || ''}</span></span>
@@ -378,7 +379,7 @@ export default function EmrPreopSummaryPage() {
                   </div>
                 </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mt-4 mb-5">术 前 小 结</h2>
+            <BilingualTitle level={1} cn="术前小结" />
             {isEditing ? (
               <Textarea
                 value={content}

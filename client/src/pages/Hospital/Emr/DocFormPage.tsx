@@ -3922,6 +3922,7 @@ function buildViewDocumentHtml(
     hospitalName,
     hospitalEn: hospitalEnName,
     title: template.name,
+    titleEn: getSectionEnglish(template.name),
     cnFontSize: 24,
     enFontSize: 13,
     titleFontSize: 20,
@@ -4151,7 +4152,7 @@ function buildPrintSections(
       const titleText = `${secPrefix}${section.name}`;
       const enTitle = getSectionEnglish(section.name);
       const enTitleHtml = enTitle
-        ? `<div class="section-title-en" style="font-size:11px;font-style:italic;color:#4a5568;letter-spacing:0.5px;margin-top:2px;margin-bottom:6px;text-align:justify;text-align-last:justify;text-justify:inter-word;width:100%;white-space:nowrap;line-height:1.2;font-family:'Palatino','Book Antiqua',Georgia,serif;"><span style="display:inline-block;width:100%;">${enTitle.toUpperCase()}</span></div>`
+        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#4a5568;letter-spacing:0.5px;margin-top:2px;margin-bottom:6px;text-align:justify;text-align-last:justify;text-justify:inter-word;width:100%;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;"><span style="display:inline-block;width:100%;">${enTitle.toUpperCase()}</span></div>`
         : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}
