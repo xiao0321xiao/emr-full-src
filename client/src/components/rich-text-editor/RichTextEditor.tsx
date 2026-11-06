@@ -2141,26 +2141,60 @@ export default function RichTextEditor({
           padding: 0 2px;
           vertical-align: baseline;
         }
-        /* 编辑态：父容器有 .field-edit-mode 时，字段显示花括号样式 */
+        /* 编辑态：父容器有 .field-edit-mode 时，字段显示花括号样式 {{字段名}} */
         .rich-editor-wrapper .field-edit-mode .field-placeholder {
           display: inline;
-          background: #eff6ff;
-          border: 1px dashed #93c5fd;
-          padding: 1px 4px;
-          border-radius: 3px;
-          color: #1e40af;
+          background-color: #f8fafc;
+          color: #475569;
+          padding: 0 2px;
           cursor: pointer;
-          white-space: normal;
-          word-break: keep-all;
+          white-space: nowrap;
           vertical-align: baseline;
           transition: background-color 0.15s ease;
           font-size: inherit;
           line-height: inherit;
           font-family: inherit;
           text-align: left;
+          position: relative;
+          border: none;
+          border-radius: 0;
+        }
+        .rich-editor-wrapper .field-edit-mode .field-placeholder::before {
+          content: '{{';
+          color: #94a3b8;
+          margin-right: 1px;
+          font-weight: 500;
+        }
+        .rich-editor-wrapper .field-edit-mode .field-placeholder::after {
+          content: '}}';
+          color: #94a3b8;
+          margin-left: 1px;
+          font-weight: 500;
         }
         .rich-editor-wrapper .field-edit-mode .field-placeholder:hover {
-          background-color: #dbeafe;
+          background-color: #f1f5f9;
+        }
+        /* 编辑态空值：花括号显示字段名占位，底部不加下划线 */
+        .rich-editor-wrapper .field-edit-mode .field-placeholder:not([data-value]),
+        .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""] {
+          display: inline;
+          border-bottom: none;
+          min-width: 0;
+          text-align: left;
+          color: #94a3b8 !important;
+          padding: 0 2px;
+          vertical-align: baseline;
+          white-space: nowrap;
+        }
+        .rich-editor-wrapper .field-edit-mode .field-placeholder:not([data-value])::before,
+        .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""]::before {
+          content: '{{';
+          color: #cbd5e1;
+        }
+        .rich-editor-wrapper .field-edit-mode .field-placeholder:not([data-value])::after,
+        .rich-editor-wrapper .field-edit-mode .field-placeholder[data-value=""]::after {
+          content: '}}';
+          color: #cbd5e1;
         }
 
         /* 打印样式 */
@@ -2239,6 +2273,11 @@ export default function RichTextEditor({
             display: inline !important;
             font-family: inherit !important;
             font-size: inherit !important;
+          }
+          .field-placeholder::before,
+          .field-placeholder::after {
+            content: none !important;
+            display: none !important;
           }
           /* 打印时无值的字段显示下划线 */
           .field-placeholder:not([data-value]),

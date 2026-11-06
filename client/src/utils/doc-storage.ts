@@ -6,7 +6,21 @@ import {
   updateDocRecord as apiUpdateDocRecord,
   deleteDocRecord as apiDeleteDocRecord,
 } from '@client/src/api/emr-docs';
+import { docTemplates } from '@client/src/data/doc-templates';
 import type { DocRecord, DocRecordStatus, QcDocStatus } from '@shared/api.interface';
+
+export type HistoryDocType = 'inpatient' | 'outpatient' | 'leke' | 'past';
+
+export interface PatientHistoryItem {
+  id: string;
+  name: string;
+  type: HistoryDocType;
+  typeLabel: string;
+  date: string;
+  content: string;
+  templateId: number;
+  rawRecord: DocRecord;
+}
 
 // 兼容旧导入：从 shared 重新导出 DocRecord 类型
 export type { DocRecord, DocRecordStatus };
@@ -247,6 +261,112 @@ export async function deleteDocRecord(id: string): Promise<void> {
   }
   // 本地始终删除
   deleteLocal(id);
+}
+
+const INPATIENT_CATS = new Set([
+  '住院病案', '专科记录', '护理文书', '手术麻醉', '检验检查报告',
+  '精神专科', '医技报告', '妇产科', '产科', '病理',
+]);
+const OUTPATIENT_CATS = new Set(['门急诊病历']);
+
+function classifyDocType(docId: number): { type: HistoryDocType; typeLabel: string } {
+  const tpl = docTemplates.find((t) => t.id === docId);
+  if (!tpl) return { type: 'inpatient', typeLabel: '住院' };
+  if (OUTPATIENT_CATS.has(tpl.cat)) return { type: 'outpatient', typeLabel: '门诊' };
+  if (INPATIENT_CATS.has(tpl.cat)) return { type: 'inpatient', typeLabel: '住院' };
+  return { type: 'inpatient', typeLabel: '住院' };
+}
+
+function formDataToPlainText(
+  formData: Record<string, string | string[]>,
+): string {
+  const parts: string[] = [];
+  for (const [, value] of Object.entries(formData)) {
+    if (!value) continue;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) parts.push(trimmed);
+    } else if (Array.isArray(value)) {
+      const joined = value.filter(Boolean).join('、');
+      if (joined) parts.push(joined);
+    }
+  }
+  return parts.join('\n');
+}
+
+/**
+ * 获取该患者的全部历史文书（住院各类型 + 门诊 + 本地兜底）
+ * 返回统一格式列表，按时间倒序
+ */
+export async function getAllPatientHistory(
+  patientId: string,
+): Promise<PatientHistoryItem[]> {
+  if (!patientId) return [];
+
+  let records: DocRecord[] = [];
+
+  // 1. 先尝试云端：不传 docId 拿该患者全部住院文书
+  try {
+    const res = await listDocRecords({ patientId });
+    const items = res.items || [];
+    // 同步写入 localStorage
+    items.forEach((item) => saveLocal(item));
+    records = items;
+    logger.debug(`云端获取患者全部文书成功，共 ${items.length} 条`);
+  } catch (error) {
+    logger.warn('云端获取患者全部文书失败，降级到本地存储', error);
+    // 2. 降级：从 localStorage 读取该患者所有本地记录
+    records = getAllLocalRecords().filter(
+      (r) => r.patientId === patientId,
+    );
+  }
+
+  // 3. 转换为统一格式
+  const items: PatientHistoryItem[] = records
+    .filter((r) => r && r.id)
+    .map((r): PatientHistoryItem => {
+      const docIdNum = Number(r.docId) || 0;
+      const { type, typeLabel } = classifyDocType(docIdNum);
+      const dateStr = r.updatedAt || r.createdAt || '';
+      let displayDate = dateStr;
+      try {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) {
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          const h = String(d.getHours()).padStart(2, '0');
+          const min = String(d.getMinutes()).padStart(2, '0');
+          displayDate = `${y}-${m}-${day} ${h}:${min}`;
+        }
+      } catch {
+        // keep original
+      }
+      return {
+        id: r.id,
+        name: r.docName || `文书 ${docIdNum}`,
+        type,
+        typeLabel,
+        date: displayDate,
+        content: formDataToPlainText(r.formData || {}),
+        templateId: docIdNum,
+        rawRecord: r,
+      };
+    })
+    // 按时间倒序
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  // 4. 去重（按 id）
+  const seen = new Set<string>();
+  const deduped: PatientHistoryItem[] = [];
+  for (const item of items) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      deduped.push(item);
+    }
+  }
+
+  return deduped;
 }
 
 /**
