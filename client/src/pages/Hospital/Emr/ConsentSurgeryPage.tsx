@@ -1419,13 +1419,13 @@ export default function ConsentSurgeryPage() {
                                onChange={(e) => {
                                  const v = e.target.value;
                                  if (v) {
-                                   const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                                   if (m) setFamilySignDate(`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
+                                   const mt = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+                                   if (mt) setFamilySignDate(`${mt[1]}-${mt[2]}-${mt[3]} ${mt[4]}:${mt[5]}`);
                                  } else {
                                    setFamilySignDate('');
                                  }
                                }}
-                               className="text-sm w-44 h-7 px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500"
+                               className="text-sm w-44 h-8 px-2 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
                              />
                            </div>
                          )}
@@ -1433,10 +1433,10 @@ export default function ConsentSurgeryPage() {
                      )}
                    </div>
 
-                  {/* 医师签名 + 日期：同框分散对齐（医师左，日期右） */}
+                  {/* 医师签名 */}
                   <div className="mt-4 pt-3 border-t border-dashed border-slate-300">
-                    <div className="flex items-end justify-between gap-4 flex-wrap">
-                       <div className="flex items-end gap-4 flex-wrap">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <div>
                          <SignatureSelect
                            role="doctor"
                            value={surgeonName}
@@ -1447,6 +1447,8 @@ export default function ConsentSurgeryPage() {
                            label="经治医师签名"
                            width={140}
                          />
+                       </div>
+                       <div>
                          <SignatureSelect
                            role="doctor"
                            value={seniorDoctorName}
@@ -1458,14 +1460,15 @@ export default function ConsentSurgeryPage() {
                            width={140}
                          />
                        </div>
-                       <div 
-                        className="flex items-end"
+                    </div>
+                      <div 
+                        className="text-right mt-2 flex items-end justify-end"
                         style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                       >
-                         <div className="relative text-center" style={{ minWidth: '200px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
+                         <div className="relative inline-block px-4 text-center" style={{ minWidth: '240px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
                           <label className="relative z-10 text-sm text-slate-600 mb-1 block text-left">
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                            签署日期
+                            日期时间
                           </label>
                           <input
                             type="datetime-local"
@@ -1473,14 +1476,13 @@ export default function ConsentSurgeryPage() {
                             onChange={(e) => {
                               const v = e.target.value;
                               if (v) {
-                                const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                                if (m) setConsentDate(`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
+                                const mt = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+                                if (mt) setConsentDate(`${mt[1]}-${mt[2]}-${mt[3]} ${mt[4]}:${mt[5]}`);
                               } else {
                                 setConsentDate('');
                               }
                             }}
-                            className="relative z-10 text-sm w-full h-7 px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500"
-                            style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '180px' }}
+                            className="relative z-10 text-sm w-44 h-8 px-2 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
                           />
                         </div>
                       </div>
@@ -1913,7 +1915,7 @@ export default function ConsentSurgeryPage() {
               }}
             />
             <div style={{ position: 'relative', zIndex: 1, fontSize: '14px', lineHeight: 1.4 }}>
-              日　　期：{consentDate || new Date().toLocaleString('zh-CN', { hour12: false })}
+              日　　期：{consentDate || new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')}
             </div>
           </div>
         </div>
