@@ -27,6 +27,7 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import SignatureBlock from '@client/src/components/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -36,7 +37,6 @@ import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
   xiangyaPatientInfoHtml,
-  xiangyaSignatureLineHtml,
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
@@ -268,17 +268,34 @@ export default function ConsentCriticalPage() {
         ${knownText || '家属未明确表态。'}
       </div>
 
-      <div class="xy-signature-block print-signature-block">
-        <div class="xy-signature-row print-signature-row">
-          ${xiangyaSignatureLineHtml('家属签名')}
-          ${xiangyaSignatureLineHtml(
-            '经治医师签名',
-            doctorSigUrl || undefined
-          )}
+      <div style="display:flex;justify-content:space-between;gap:24px;margin-top:28px;page-break-inside:avoid;">
+        <div style="display:inline-block;">
+          <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+            <span style="width:80px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">家属签名：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${d.familySignature ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.familySignature}</span>` : ''}
+            </span>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <span style="width:80px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">与患者关系：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${d.familyRelation ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:13px;color:#000;white-space:nowrap;">${d.familyRelation}</span>` : ''}
+            </span>
+          </div>
         </div>
-        <div class="xy-signature-row print-signature-row">
-          ${xiangyaSignatureLineHtml('与患者关系', undefined, d.familyRelation || undefined)}
-          ${xiangyaSignatureLineHtml('日　　期', undefined, familyDateText)}
+        <div style="display:inline-block;">
+          <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">经治医师签名：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${doctorSigUrl ? `<img src="${doctorSigUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:80%;max-height:34px;width:auto;height:auto;object-fit:contain;background:transparent;pointer-events:none;" alt="经治医师签名"/>` : d.doctorName ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.doctorName}</span>` : ''}
+            </span>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">日　期：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${familyDateText ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:13px;color:#000;white-space:nowrap;">${familyDateText}</span>` : ''}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -353,13 +370,92 @@ export default function ConsentCriticalPage() {
 
   const handlePrint = () => {
     document.body.classList.add('consent-print-mode');
+
+    const printRoot = printContentRef.current;
+
+    // B2: 隐藏未选中的 radio/checkbox 整行，并在选中项 label 前加 ●/☑ 标记
+    const hiddenRows: HTMLElement[] = [];
+    const checkedMarks: { el: HTMLElement; mark: string }[] = [];
+    if (printRoot) {
+      // RadioGroup
+      const radios = printRoot.querySelectorAll<HTMLElement>('[role="radio"]');
+      radios.forEach((radio) => {
+        const row = radio.closest('.radio-option-row, .flex.items-center') as HTMLElement | null;
+        if (!row) return;
+        const state = radio.getAttribute('data-state');
+        if (state === 'unchecked') {
+          row.style.display = 'none';
+          hiddenRows.push(row);
+        } else if (state === 'checked') {
+          // 选中项：前加 ●
+          const label = row.querySelector('label') || row.querySelector('.text-sm');
+          if (label) {
+            const mark = document.createElement('span');
+            mark.className = 'print-checked-mark';
+            mark.textContent = '● ';
+            mark.style.cssText = 'display:inline-block;margin-right:2px;color:#000;font-size:12px;';
+            label.insertBefore(mark, label.firstChild);
+            checkedMarks.push({ el: mark, mark: '● ' });
+          }
+        }
+      });
+
+      // Checkbox
+      const checkboxes = printRoot.querySelectorAll<HTMLElement>('[role="checkbox"]');
+      checkboxes.forEach((cb) => {
+        const row = cb.closest('.flex.items-center') as HTMLElement | null;
+        if (!row) return;
+        const state = cb.getAttribute('data-state');
+        if (state === 'unchecked') {
+          row.style.display = 'none';
+          hiddenRows.push(row);
+        } else if (state === 'checked') {
+          const label = row.querySelector('label') || row.querySelector('.text-sm');
+          if (label) {
+            const mark = document.createElement('span');
+            mark.className = 'print-checked-mark';
+            mark.textContent = '☑ ';
+            mark.style.cssText = 'display:inline-block;margin-right:2px;color:#000;font-size:12px;';
+            label.insertBefore(mark, label.firstChild);
+            checkedMarks.push({ el: mark, mark: '☑ ' });
+          }
+        }
+      });
+
+      // B4: 空值输入框加下划线（通过 data-print-empty 标记）
+      const inputs = printRoot.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        'input:not([type="hidden"]), textarea, select'
+      );
+      const emptyInputs: HTMLElement[] = [];
+      inputs.forEach((inp) => {
+        const val = (inp as HTMLInputElement).value ?? '';
+        if (!val || val.trim() === '') {
+          inp.classList.add('print-empty-field');
+          emptyInputs.push(inp);
+        }
+      });
+    }
+
     const cleanup = () => {
       document.body.classList.remove('consent-print-mode');
+      // 恢复隐藏的行
+      hiddenRows.forEach((row) => {
+        row.style.display = '';
+      });
+      // 移除选中标记
+      checkedMarks.forEach(({ el }) => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      // 移除空值标记
+      if (printRoot) {
+        const marked = printRoot.querySelectorAll('.print-empty-field');
+        marked.forEach((el) => el.classList.remove('print-empty-field'));
+      }
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);
     // 兜底：afterprint 可能因浏览器差异不触发
-    setTimeout(cleanup, 5000);
+    setTimeout(cleanup, 10000);
     const doPrint = () => window.print();
     if (document.fonts?.ready) {
       document.fonts.ready.then(doPrint).catch(doPrint);
@@ -679,8 +775,8 @@ export default function ConsentCriticalPage() {
         {/* 签字确认区 */}
         <div className="border-t-2 border-red-300 pt-5 mt-4">
           <BilingualTitle level={2} cn="签字确认" />
-          <div className="mb-4">
-            <label className="text-sm font-medium text-slate-700 mb-2 block">
+          <div className="mb-4 print-opinion-group">
+            <label className="text-sm font-medium text-slate-700 mb-2 block print:hidden">
               患者近亲属/监护人意见：
             </label>
             <RadioGroup
@@ -688,13 +784,13 @@ export default function ConsentCriticalPage() {
               onValueChange={(v) => updateField('known', v)}
               className="flex gap-6 flex-wrap"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 radio-option-row">
                 <RadioGroupItem value="yes" id="known-yes" />
                 <Label htmlFor="known-yes" className="text-sm">
                   我已了解病情，同意医院诊疗方案，愿意配合治疗
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 radio-option-row">
                 <RadioGroupItem value="refuse" id="known-refuse" />
                 <Label htmlFor="known-refuse" className="text-sm text-red-600">
                   拒绝治疗，后果自负
@@ -702,64 +798,93 @@ export default function ConsentCriticalPage() {
               </div>
             </RadioGroup>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
-              <span className="inline-flex items-baseline gap-2 w-full">
-                <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">家属签名：</span>
-                <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
-              </span>
+
+          {/* 编辑态：家属信息填写区（仅屏幕显示） */}
+          <div className="border border-slate-200 rounded-lg p-4 mb-4 bg-slate-50/50 print:hidden">
+            <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <User className="w-4 h-4" />家属及签字信息
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">家属签名：</span>
+                <Input
+                  value={form.familySignature}
+                  onChange={(e) => updateField('familySignature', e.target.value)}
+                  placeholder="请输入家属姓名"
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">与患者关系：</span>
+                <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                  <SelectTrigger className="h-8 text-sm">
+                    <SelectValue placeholder="请选择关系" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                      '祖父母', '外祖父母', '孙辈', '其他亲属',
+                      '法定代理人', '监护人', '代办人', '其他',
+                    ].map((opt) => (
+                      <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">签字日期：</span>
+                <Input
+                  type="date"
+                  value={form.familySignDate}
+                  onChange={(e) => updateField('familySignDate', e.target.value)}
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">联系电话：</span>
+                <Input
+                  value={form.contactPhone}
+                  onChange={(e) => updateField('contactPhone', e.target.value)}
+                  placeholder="请输入电话"
+                  className="h-8 text-sm"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-              <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择关系" />
-                </SelectTrigger>
-                <SelectContent>
-                  {[
-                    '本人', '配偶', '父母', '子女', '兄弟姐妹',
-                    '祖父母', '外祖父母', '孙辈', '其他亲属',
-                    '法定代理人', '监护人', '代办人', '其他',
-                  ].map((opt) => (
-                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">签字日期</label>
-              <Input
-                type="date"
-                value={form.familySignDate}
-                onChange={(e) => updateField('familySignDate', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
-              <Input
-                value={form.contactPhone}
-                onChange={(e) => updateField('contactPhone', e.target.value)}
-                placeholder="请输入电话"
+            <div className="mt-3 pt-3 border-t border-dashed border-slate-300">
+              <SignatureSelect
+                role="doctor"
+                value={form.doctorName}
+                editable
+                variant="text"
+                onSelect={handleDoctorSelect}
+                onRevoke={() => updateField('doctorSigned', false)}
+                label="经治医师签名"
+                width={140}
               />
             </div>
           </div>
-          <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
-            <SignatureSelect
-              role="doctor"
-              value={form.doctorName}
-              editable
-              variant="text"
-              onSelect={handleDoctorSelect}
-              onRevoke={() => updateField('doctorSigned', false)}
-              label="经治医师签名"
-              width={140}
+
+          {/* 签名展示区（屏幕 + 打印 双态共用） */}
+          <div className="flex justify-between items-end flex-wrap gap-4 print-signature-area">
+            <SignatureBlock
+              label1="家属签名："
+              label2="与患者关系："
+              value1={form.familySignature}
+              value2={form.familyRelation}
+              lineWidth={200}
+              labelWidth={90}
             />
-            <div className="text-right">
-              <Badge variant="destructive" className="print:hidden">
-                {form.level === 'critical' ? '病危' : '病重'}
-              </Badge>
-              <div className="text-xs text-slate-500 mt-1">{form.noticeTime}</div>
+            <div style={{ textAlign: 'right' }}>
+              <SignatureBlock
+                label1="经治医师签名："
+                label2="日　期："
+                value1={form.doctorName}
+                signatureUrl={form.doctorSigned ? getSignatureByName(form.doctorName, 'doctor') : ''}
+                value2={formatDateChinese(form.familySignDate)}
+                lineWidth={200}
+                labelWidth={110}
+              />
+              <div className="text-xs text-slate-500 mt-2 print:hidden">{form.noticeTime}</div>
             </div>
           </div>
         </div>
@@ -786,12 +911,168 @@ export default function ConsentCriticalPage() {
           color: #a0aec0;
           pointer-events: none;
         }
+
+        /* ===== 同意书打印成品样式 =====
+           通过 body.consent-print-mode + @media print 双重控制
+           确保打印出来是纯静态成品，无任何编辑态控件残留 */
         @media print {
-          .consent-editable {
+          body.consent-print-mode * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+
+          /* B1: 隐藏所有单选视觉元素 */
+          body.consent-print-mode [data-print-content] [role="radio"],
+          body.consent-print-mode [data-print-content] input[type="radio"],
+          body.consent-print-mode [data-print-content] .radio-group-item,
+          body.consent-print-mode [data-print-content] .shadcn-radio,
+          body.consent-print-mode [data-print-content] .rbg-form-item {
+            display: none !important;
+          }
+
+          /* B1: 隐藏所有复选框视觉元素 */
+          body.consent-print-mode [data-print-content] [role="checkbox"],
+          body.consent-print-mode [data-print-content] input[type="checkbox"],
+          body.consent-print-mode [data-print-content] .checkbox {
+            display: none !important;
+          }
+
+          /* B1: 隐藏下拉箭头 */
+          body.consent-print-mode [data-print-content] select::-ms-expand {
+            display: none !important;
+          }
+          body.consent-print-mode [data-print-content] [role="combobox"] svg,
+          body.consent-print-mode [data-print-content] .select-trigger svg,
+          body.consent-print-mode [data-print-content] select + svg,
+          body.consent-print-mode [data-print-content] [data-slot="select-trigger"] svg {
+            display: none !important;
+          }
+          body.consent-print-mode [data-print-content] select {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+          }
+
+          /* B1 + B3: 隐藏日期控件图标 + 日期外观 */
+          body.consent-print-mode [data-print-content] input[type="date"]::-webkit-calendar-picker-indicator,
+          body.consent-print-mode [data-print-content] .date-picker-icon,
+          body.consent-print-mode [data-print-content] .calendar-icon,
+          body.consent-print-mode [data-print-content] [data-slot="calendar-icon"] {
+            display: none !important;
+          }
+          body.consent-print-mode [data-print-content] input[type="date"] {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            border: none !important;
+            background: transparent !important;
+          }
+          /* 日期为空时下划线 */
+          body.consent-print-mode [data-print-content] input[type="date"].print-empty-field {
+            border-bottom: 1px solid #000 !important;
+            min-width: 8em !important;
+          }
+
+          /* B1: 输入框无边框、无背景 */
+          body.consent-print-mode [data-print-content] input,
+          body.consent-print-mode [data-print-content] select,
+          body.consent-print-mode [data-print-content] textarea {
+            border: none !important;
+            outline: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            -webkit-box-shadow: none !important;
+            color: #000 !important;
+          }
+
+          /* B1: 占位文字透明 */
+          body.consent-print-mode [data-print-content] input::placeholder,
+          body.consent-print-mode [data-print-content] textarea::placeholder,
+          body.consent-print-mode [data-print-content] input::-webkit-input-placeholder,
+          body.consent-print-mode [data-print-content] textarea::-webkit-input-placeholder {
+            color: transparent !important;
+          }
+
+          /* B1: 隐藏红色病危/病重徽章 */
+          body.consent-print-mode [data-print-content] .critical-badge,
+          body.consent-print-mode [data-print-content] .badge-critical,
+          body.consent-print-mode [data-print-content] .bg-red-500,
+          body.consent-print-mode [data-print-content] .bg-red-100,
+          body.consent-print-mode [data-print-content] .text-red-600,
+          body.consent-print-mode [data-print-content] .text-red-700 {
+            color: #000 !important;
+            background: transparent !important;
+          }
+          body.consent-print-mode [data-print-content] .rounded-full {
+            background: transparent !important;
+          }
+          /* 仅隐藏徽章本身，不隐藏文字内容 */
+          body.consent-print-mode [data-print-content] [class*="badge"],
+          body.consent-print-mode [data-print-content] [class*="critical"] {
+            background: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+          }
+
+          /* B1: 隐藏加号图标 */
+          body.consent-print-mode [data-print-content] .plus-icon,
+          body.consent-print-mode [data-print-content] .add-icon,
+          body.consent-print-mode [data-print-content] .lucide-plus,
+          body.consent-print-mode [data-print-content] [data-lucide="plus"] {
+            display: none !important;
+          }
+
+          /* B1: 隐藏滚动条 */
+          body.consent-print-mode [data-print-content] ::-webkit-scrollbar {
+            display: none !important;
+          }
+
+          /* B1: 隐藏悬浮按钮、操作条 */
+          body.consent-print-mode .action-bar,
+          body.consent-print-mode .floating-btn,
+          body.consent-print-mode .print\:hidden,
+          body.consent-print-mode [class*="print:hidden"] {
+            display: none !important;
+          }
+
+          /* B1: 隐藏弹出层/下拉内容 */
+          body.consent-print-mode .popover,
+          body.consent-print-mode .dropdown,
+          body.consent-print-mode .dialog,
+          body.consent-print-mode [role="dialog"],
+          body.consent-print-mode [role="popover"] {
+            display: none !important;
+          }
+
+          /* B2: 选中标记（JS 插入的 .print-checked-mark）打印时显示 */
+          body.consent-print-mode [data-print-content] .print-checked-mark {
+            display: inline-block !important;
+            color: #000 !important;
+          }
+
+          /* B4: 空值输入框显示空白横线 */
+          body.consent-print-mode [data-print-content] .print-empty-field {
+            border-bottom: 1px solid #000 !important;
+            min-height: 1.5em !important;
+          }
+
+          /* 可编辑区域打印无边框 */
+          body.consent-print-mode .consent-editable {
             border-bottom: none !important;
           }
-          .consent-editable:empty::before {
+          body.consent-print-mode .consent-editable:empty::before {
             content: '';
+          }
+
+          /* Select trigger 打印无边框 */
+          body.consent-print-mode [data-print-content] [data-slot="select-trigger"] {
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+          }
+
+          /* SignatureBlock 打印态：横线加深、纯黑白 */
+          body.consent-print-mode [data-print-content] .signature-block span[style*="border-bottom"] {
+            border-bottom-color: #000 !important;
           }
         }
       `}</style>

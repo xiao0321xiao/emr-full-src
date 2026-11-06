@@ -433,18 +433,24 @@ export function BilingualTitle({
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const resolvedEn = enProp ?? SECTION_EN_MAP[cn] ?? '';
   const cnRef = useRef<HTMLDivElement>(null);
-  const [enSpacing, setEnSpacing] = useState<number | null>(null);
+  const enRef = useRef<HTMLDivElement>(null);
+  const [enSpacing, setEnSpacing] = useState<number>(0);
+  const [enScaleX, setEnScaleX] = useState<number>(1);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!resolvedEn) {
       setEnSpacing(0);
+      setEnScaleX(1);
+      setReady(true);
       return;
     }
-    const el = cnRef.current;
-    if (!el) return;
+    const cnEl = cnRef.current;
+    const enEl = enRef.current;
+    if (!cnEl) return;
 
     const compute = () => {
-      const cnWidth = el.getBoundingClientRect().width;
+      const cnWidth = cnEl.getBoundingClientRect().width;
       if (cnWidth === 0) return;
 
       const enFontSize = style.enFontSize;
@@ -455,12 +461,29 @@ export function BilingualTitle({
         style.enFontWeight,
       );
       const gapCount = resolvedEn.length - 1;
-      if (gapCount <= 0) {
+      const maxLs = 0.12 * enFontSize;
+
+      if (gapCount <= 0 || enNativeWidth <= 0) {
         setEnSpacing(0);
+        setEnScaleX(1);
+        setReady(true);
         return;
       }
-      const spacing = (cnWidth - enNativeWidth) / gapCount;
-      setEnSpacing(spacing);
+
+      const neededLs = (cnWidth - enNativeWidth) / gapCount;
+      if (neededLs <= maxLs) {
+        // letter-spacing 够用
+        setEnSpacing(Math.max(0, neededLs));
+        setEnScaleX(1);
+      } else {
+        // letter-spacing 拉满后仍不够，用 scaleX 补到精确宽度
+        setEnSpacing(maxLs);
+        // 应用最大 letter-spacing 后的预期宽度
+        const stretchedW = enNativeWidth + maxLs * gapCount;
+        const scale = cnWidth / stretchedW;
+        setEnScaleX(scale > 0 ? scale : 1);
+      }
+      setReady(true);
     };
 
     compute();
@@ -472,6 +495,7 @@ export function BilingualTitle({
   }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight]);
 
   const textAlign = align ?? style.align;
+  const transformOrigin = textAlign === 'center' ? 'center' : 'left';
 
   const containerStyle: React.CSSProperties = {
     marginTop: style.marginTop,
@@ -495,14 +519,23 @@ export function BilingualTitle({
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: enSpacing != null ? `${enSpacing}px` : '0.1em',
+    letterSpacing: `${enSpacing}px`,
     lineHeight: style.enLineHeight,
     color: '#475569',
     whiteSpace: 'nowrap',
     marginTop: 1,
-    display: textAlign === 'center' ? 'block' : 'block',
+    display: 'inline-block',
     fontStyle: 'normal',
     textTransform: 'uppercase',
+    transform: ready ? `scaleX(${enScaleX})` : 'none',
+    transformOrigin,
+  };
+
+  // 外层用 block 保证 scaleX 不影响宽度占位
+  const enWrapStyle: React.CSSProperties = {
+    display: textAlign === 'center' ? 'flex' : 'block',
+    justifyContent: textAlign === 'center' ? 'center' : 'flex-start',
+    lineHeight: 0,
   };
 
   return (
@@ -511,8 +544,10 @@ export function BilingualTitle({
         {cn}
       </div>
       {resolvedEn && (
-        <div className="emr-bilingual-title-en" style={enStyle}>
-          {resolvedEn}
+        <div style={enWrapStyle}>
+          <div className="emr-bilingual-title-en" ref={enRef} style={enStyle}>
+            {resolvedEn}
+          </div>
         </div>
       )}
     </div>

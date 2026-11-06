@@ -984,6 +984,80 @@ export default function DocFormPage() {
     }
   }, [record?.id, template?.id]);
 
+  // 富文本模式下：中英文标题等宽调整
+  // 使用 MutationObserver 监听编辑器内容变化，自动调整英文标题字间距匹配中文宽度
+  useEffect(() => {
+    if (!useRichMode || !richHtml) return;
+
+    const fitSectionTitles = (): void => {
+      const root = document.getElementById('docform-editor-root');
+      if (!root) return;
+      const titles = root.querySelectorAll<HTMLElement>('.emr-section-title');
+      titles.forEach((title) => {
+        const cnEl = title.querySelector<HTMLElement>('.emr-section-title-cn');
+        const enEl = title.querySelector<HTMLElement>('.emr-section-title-en');
+        if (!cnEl || !enEl) return;
+        const targetW = cnEl.offsetWidth;
+        enEl.style.letterSpacing = '0';
+        enEl.style.transform = 'none';
+        const enW = enEl.offsetWidth;
+        const text = enEl.textContent || '';
+        const gaps = text.length - 1;
+        const fontSize = parseFloat(window.getComputedStyle(enEl).fontSize) || 11;
+        const maxLs = 0.18 * fontSize;
+        if (gaps > 0 && enW > 0 && targetW > 0) {
+          const diff = targetW - enW;
+          const ls = diff / gaps;
+          if (ls <= maxLs && ls >= -maxLs) {
+            enEl.style.letterSpacing = `${ls}px`;
+          } else if (ls > maxLs) {
+            enEl.style.letterSpacing = `${maxLs}px`;
+            const newW = enEl.offsetWidth;
+            if (newW > 0 && targetW > 0) {
+              const scale = targetW / newW;
+              enEl.style.transform = `scaleX(${scale})`;
+              enEl.style.transformOrigin = 'left';
+            }
+          }
+        }
+      });
+    };
+
+    // 初始调整 + 字体加载后再调整
+    fitSectionTitles();
+    const fontPromise = document.fonts?.ready ?? Promise.resolve();
+    fontPromise.catch(() => { /* ignore */ }).finally(() => {
+      requestAnimationFrame(() => fitSectionTitles());
+      setTimeout(() => fitSectionTitles(), 300);
+    });
+
+    // 监听编辑器内容变化
+    const root = document.getElementById('docform-editor-root');
+    if (!root) return;
+    const observer = new MutationObserver(() => {
+      requestAnimationFrame(() => fitSectionTitles());
+    });
+    const paperPage = root.querySelector('.paper-page');
+    if (paperPage) {
+      observer.observe(paperPage, { childList: true, subtree: true, characterData: true });
+    } else {
+      // paper-page 可能还没渲染，延迟再试
+      const timeoutId = window.setTimeout(() => {
+        const pp = root.querySelector('.paper-page');
+        if (pp) observer.observe(pp, { childList: true, subtree: true, characterData: true });
+        fitSectionTitles();
+      }, 100);
+      return () => {
+        observer.disconnect();
+        clearTimeout(timeoutId);
+      };
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [useRichMode, richHtml, template?.id]);
+
   const fieldTypesForEditor = useMemo<Record<string, {
     type: string;
     label: string;
@@ -1611,9 +1685,14 @@ export default function DocFormPage() {
       seenFields.add(key);
       return '<span style="display:inline-block;min-width:6em;border-bottom:1px solid #000;padding:0 4px;text-align:center;font-size:inherit;">　</span>';
     });
-    result = result.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
-    result = result.replace(/color:#475569;?/g, 'color:inherit;');
-    result = result.replace(/cursor:pointer;?/g, '');
+    // 仅针对字段占位符（field-placeholder）做样式替换，避免影响标题等元素
+    result = result.replace(/(<span[^>]*class="field-placeholder"[^>]*style=")([^"]*)(")/gi, (match, prefix, style, suffix) => {
+      let s = style;
+      s = s.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
+      s = s.replace(/color:#475569;?/g, 'color:inherit;');
+      s = s.replace(/cursor:pointer;?/g, '');
+      return prefix + s + suffix;
+    });
     result = result.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) => {
       // 已通过 data-field 渲染过的字段不再重复显示
       if (seenFields.has(key)) return '';
@@ -1640,6 +1719,9 @@ export default function DocFormPage() {
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
+    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; border-top: 1px solid #000; text-align: left; color: #000; }
+    .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; white-space: nowrap; display: inline-block; }
+    .emr-section-title-en { font-size: 11px; font-weight: 600; line-height: 1.3; color: #475569; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; margin-top: 2px; display: inline-block; }
   `;
 
   const handlePrint = () => {
@@ -2135,6 +2217,17 @@ export default function DocFormPage() {
               {QC_DOC_STATUS_LABELS[record.qcStatus] || '质控中'}
             </Badge>
           )}
+          {hasRichTemplate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setUseRichMode((prev) => !prev)}
+              className={`gap-1 ${useRichMode ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
+            >
+              <FileText size={14} />
+              {useRichMode ? '富文本模式' : '表单模式'}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -2276,12 +2369,16 @@ export default function DocFormPage() {
             <RichTextEditor
               value={(() => {
                 let v = richHtml.replace(/__EMBLEM_URL__/g, emblemUrl);
-                v = v.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
-                v = v.replace(/color:#475569;?/g, 'color:inherit;');
-                v = v.replace(/cursor:pointer;?/g, '');
-                v = v.replace(/white-space:nowrap;?/g, '');
-                v = v.replace(/vertical-align:baseline;?/g, '');
-                v = v.replace(/padding:0 2px;?/g, 'padding:0 2px;');
+                // 仅针对字段占位符（field-placeholder）做样式替换，避免影响标题等元素
+                v = v.replace(/(<span[^>]*class="field-placeholder"[^>]*style=")([^"]*)(")/gi, (match, prefix, style, suffix) => {
+                  let s = style;
+                  s = s.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
+                  s = s.replace(/color:#475569;?/g, 'color:inherit;');
+                  s = s.replace(/cursor:pointer;?/g, '');
+                  s = s.replace(/white-space:nowrap;?/g, '');
+                  s = s.replace(/vertical-align:baseline;?/g, '');
+                  return prefix + s + suffix;
+                });
                 return v;
               })()}
               onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}

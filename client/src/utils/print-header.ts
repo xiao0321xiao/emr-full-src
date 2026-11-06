@@ -78,12 +78,6 @@ export const PRINT_HEADER_CSS = `
     width: 100%;
   }
   .print-emblem {
-    width: 42px !important;
-    height: 42px !important;
-    max-width: 42px !important;
-    max-height: 42px !important;
-    min-width: 42px !important;
-    min-height: 42px !important;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
@@ -331,6 +325,19 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     try {
       matchWidth('.hospital-cn', '.hospital-en', 'left');
       matchWidth('.print-title', '.print-title-en', 'center');
+      // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
+      // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
+      var sectionTitles = document.querySelectorAll('.section-title, .doc-section-title');
+      for (var i = 0; i < sectionTitles.length; i++) {
+        var cnEl = sectionTitles[i];
+        var next = cnEl.nextElementSibling;
+        if (!next || !next.classList || !next.classList.contains('section-title-en')) continue;
+        var cnCls = 'st-tmp-' + i;
+        var enCls = 'ste-tmp-' + i;
+        cnEl.classList.add(cnCls);
+        next.classList.add(enCls);
+        matchWidth('.' + cnCls, '.' + enCls, 'left');
+      }
     } catch (e) { /* 测量失败不影响打印 */ }
   }
   if (document.readyState === 'complete') {
