@@ -90,7 +90,9 @@ import {
   extractDoseUnitFromSpec,
   formatDrugDisplayName,
   searchDrugSpecs,
+  DRUG_SPEC_LIST,
 } from '@client/src/data/drugs';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
@@ -772,17 +774,9 @@ export default function ClinicWorkstationPage() {
 
   // 处方药品
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>([]);
-  // 加药弹窗
-  const [drugDialogOpen, setDrugDialogOpen] = useState(false);
-  const [drugDialogDrug, setDrugDialogDrug] = useState<DrugSpecItem | null>(null);
-  const [drugDialogDosage, setDrugDialogDosage] = useState('');
-  const [drugDialogDosageUnit, setDrugDialogDosageUnit] = useState('mg');
-  const [drugDialogUsage, setDrugDialogUsage] = useState('');
-  const [drugDialogFrequency, setDrugDialogFrequency] = useState('每日1次(QD)');
-  const [drugDialogDays, setDrugDialogDays] = useState(7);
-  const [drugDialogQuantity, setDrugDialogQuantity] = useState(1);
-  const [drugDialogUnit, setDrugDialogUnit] = useState('盒');
-  const [drugDialogNote, setDrugDialogNote] = useState('');
+  // 处方医嘱弹窗（OrderDialog）
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  const [orderInitialData, setOrderInitialData] = useState<Partial<OrderFormData> | undefined>(undefined);
 
   // 历史病历
   const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
@@ -3137,49 +3131,56 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 处方操作 ==========
-  // 选择药品后打开加药配置弹窗，让医生填写用法、用量、单位、天数、数量、备注等
+  // 选择药品后打开 OrderDialog 配置完整处方医嘱
   const addDrugToPrescription = (drug: DrugSpecItem) => {
-    setDrugDialogDrug(drug);
-    setDrugDialogDosage(drug.defaultDosage || '');
-    setDrugDialogDosageUnit(extractDoseUnitFromSpec(drug.spec) || 'mg');
-    setDrugDialogUsage(drug.defaultUsage || '口服');
-    setDrugDialogFrequency(drug.defaultFrequency || '每日1次(QD)');
-    setDrugDialogDays(7);
-    setDrugDialogQuantity(1);
-    setDrugDialogUnit(drug.unit || '盒');
-    setDrugDialogNote('');
-    setDrugDialogOpen(true);
+    const doseNumMatch = drug.defaultDosage?.match(/([\d.]+)/);
+    const doseAmount = doseNumMatch ? doseNumMatch[1] : '';
+    const initial: Partial<OrderFormData> = {
+      drugId: drug.id,
+      drugName: drug.genericName,
+      brandName: drug.brandName,
+      manufacturer: drug.manufacturer,
+      spec: drug.spec,
+      packageSpec: drug.packageSpec || '',
+      unit: drug.unit || '盒',
+      doseAmount,
+      doseUnit: extractDoseUnitFromSpec(drug.spec) || 'mg',
+      frequency: drug.defaultFrequency || '每日1次(QD)',
+      usageRoute: drug.defaultUsage || '口服',
+      courseDays: '7',
+      boxCount: '1',
+      remark: '',
+    };
+    setOrderInitialData(initial);
+    setOrderDialogOpen(true);
   };
 
-  const confirmDrugDialog = () => {
-    if (!drugDialogDrug) return;
+  const handleOrderDialogConfirm = (data: OrderFormData) => {
+    const price = DRUG_SPEC_LIST.find((d) => d.id === data.drugId)?.price ?? 0;
+    const daysNum = parseInt(data.courseDays) || 7;
+    const qtyNum = parseInt(data.boxCount) || 1;
     const newItem: PrescriptionItem = {
       id: `presc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      drugId: drugDialogDrug.id,
-      genericName: drugDialogDrug.genericName,
-      brandName: drugDialogDrug.brandName,
-      dosageForm: drugDialogDrug.dosageForm,
-      spec: drugDialogDrug.spec,
-      manufacturer: drugDialogDrug.manufacturer,
-      usage: drugDialogUsage,
-      dosage: drugDialogDosage,
-      dosageUnit: drugDialogDosageUnit,
-      frequency: drugDialogFrequency,
-      days: drugDialogDays,
-      quantity: drugDialogQuantity,
-      unit: drugDialogUnit,
-      price: drugDialogDrug.price,
-      note: drugDialogNote,
-      patientRefused: false,
+      drugId: data.drugId,
+      genericName: data.drugName,
+      brandName: data.brandName,
+      dosageForm: (DRUG_SPEC_LIST.find((d) => d.id === data.drugId)?.dosageForm) || '',
+      spec: data.spec,
+      manufacturer: data.manufacturer,
+      usage: data.usageRoute,
+      dosage: data.doseAmount,
+      dosageUnit: data.doseUnit,
+      frequency: data.frequency,
+      days: daysNum,
+      quantity: qtyNum,
+      unit: data.unit || '盒',
+      price,
+      note: data.remark,
+      patientRefused: !!data.isRefused,
     };
     setPrescriptions((prev) => [...prev, newItem]);
-    setDrugDialogOpen(false);
-    setDrugDialogDrug(null);
-  };
-
-  const cancelDrugDialog = () => {
-    setDrugDialogOpen(false);
-    setDrugDialogDrug(null);
+    setOrderDialogOpen(false);
+    setOrderInitialData(undefined);
   };
 
   const updatePrescription = (id: string, field: keyof PrescriptionItem, value: string | number | boolean) => {
@@ -3718,150 +3719,16 @@ export default function ClinicWorkstationPage() {
         </DialogContent>
        </Dialog>
 
-       {/* 加药配置弹窗 */}
-      <Dialog open={drugDialogOpen} onOpenChange={(o) => !o && cancelDrugDialog()}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="text-lg flex items-center gap-2">
-              <Pill size={18} className="text-blue-600" />
-              添加药品
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto space-y-4 py-2">
-            {/* 药品信息 */}
-            {drugDialogDrug && (
-              <div className="bg-blue-50/50 border border-blue-100 rounded-lg p-3 space-y-1">
-                <div className="font-semibold text-slate-800">
-                  {drugDialogDrug.genericName}
-                  {drugDialogDrug.brandName && drugDialogDrug.brandName !== drugDialogDrug.genericName && (
-                    <span className="text-slate-500 font-normal ml-1">
-                      （{drugDialogDrug.brandName}）
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
-                  <span>{drugDialogDrug.dosageForm}</span>
-                  <span className="text-slate-300">|</span>
-                  <span>{drugDialogDrug.spec}</span>
-                  <span className="text-slate-300">|</span>
-                  <span>{drugDialogDrug.manufacturer}</span>
-                  <span className="text-slate-300">|</span>
-                  <span className="text-blue-600 font-medium">¥{drugDialogDrug.price.toFixed(2)}/{drugDialogDrug.unit}</span>
-                </div>
-              </div>
-            )}
-
-            {/* 用法 */}
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-slate-700">用法</Label>
-              <Select value={drugDialogUsage} onValueChange={setDrugDialogUsage}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {USAGE_OPTIONS.map((u) => (
-                    <SelectItem key={u} value={u}>{u}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 用量 + 单位 */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-slate-700">每次用量</Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={drugDialogDosage}
-                    onChange={(e) => setDrugDialogDosage(e.target.value)}
-                    placeholder="用量"
-                    className="flex-1"
-                  />
-                  <Select
-                    value={drugDialogDosageUnit}
-                    onValueChange={setDrugDialogDosageUnit}
-                  >
-                    <SelectTrigger className="w-24">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DOSAGE_UNIT_OPTIONS.map((u) => (
-                        <SelectItem key={u} value={u}>{u}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-slate-700">频次</Label>
-                <Select value={drugDialogFrequency} onValueChange={setDrugDialogFrequency}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FREQUENCY_OPTIONS.map((f) => (
-                      <SelectItem key={f} value={f}>{f}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* 天数 + 数量 + 单位 */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-slate-700">用药天数</Label>
-                <Input
-                  type="number"
-                  value={drugDialogDays}
-                  onChange={(e) => setDrugDialogDays(parseInt(e.target.value) || 1)}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-slate-700">数量</Label>
-                <Input
-                  type="number"
-                  value={drugDialogQuantity}
-                  onChange={(e) => setDrugDialogQuantity(parseInt(e.target.value) || 1)}
-                  min={1}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-slate-700">计量单位</Label>
-                <Select value={drugDialogUnit} onValueChange={setDrugDialogUnit}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DOSAGE_UNIT_OPTIONS.map((u) => (
-                      <SelectItem key={u} value={u}>{u}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* 备注 */}
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-slate-700">备注 / 注意事项</Label>
-              <Textarea
-                value={drugDialogNote}
-                onChange={(e) => setDrugDialogNote(e.target.value)}
-                placeholder="如：饭后服用、睡前服用、皮试、注意过敏等"
-                rows={2}
-              />
-            </div>
-          </div>
-          <DialogFooter className="gap-2 pt-2">
-            <Button variant="outline" onClick={cancelDrugDialog}>取消</Button>
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={confirmDrugDialog}>
-              <Plus size={14} className="mr-1.5" />
-              确认添加
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+       {/* 处方医嘱弹窗（新版 OrderDialog） */}
+      <OrderDialog
+        open={orderDialogOpen}
+        onOpenChange={setOrderDialogOpen}
+        title="添加处方药品"
+        orderType="long_term"
+        initialData={orderInitialData}
+        onConfirm={handleOrderDialogConfirm}
+        categoryOptions={['药物治疗']}
+      />
 
       {/* 辅助检查项目选择弹窗 */}
       <Dialog open={auxCheckModalOpen} onOpenChange={setAuxCheckModalOpen}>

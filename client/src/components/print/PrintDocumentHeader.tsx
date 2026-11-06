@@ -9,8 +9,10 @@ export interface PrintHeaderProps {
   hospitalEnName?: string;
   /** @deprecated 请使用 hospitalEnName */
   hospitalEn?: string;
-  /** 文书二级标题，如"手 术 记 录" */
+  /** 文书主标题中文，如"手术记录" */
   title?: string;
+  /** 文书主标题英文，如"SURGICAL RECORD" */
+  titleEn?: string;
   emblemSize?: number;
   cnFontSize?: number;
   enFontSize?: number;
@@ -20,6 +22,8 @@ export interface PrintHeaderProps {
   showDivider?: boolean;
   dividerWidth?: string;
   titleLetterSpacing?: string;
+  titleEnFontSize?: number;
+  titleEnLetterSpacing?: string;
   rightContent?: React.ReactNode;
   subtitleContent?: React.ReactNode;
   /** 患者信息栏内容，显示在横线下方 */
@@ -61,9 +65,12 @@ export function PrintDocumentHeader({
   cnFontFamily = DEFAULT_CN_FONT,
   enFontFamily = DEFAULT_EN_FONT,
   titleFontFamily = DEFAULT_TITLE_FONT,
+  titleEn,
+  titleEnFontSize = 14,
+  titleEnLetterSpacing = '2px',
   className = '',
-  titleMarginBottom = 6,
-  titleMarginTop = 3,
+  titleMarginBottom = 10,
+  titleMarginTop = 8,
   hospitalBlockWidth,
   cnEnGap = 2,
   info,
@@ -189,39 +196,57 @@ export function PrintDocumentHeader({
         )}
       </div>
 
-      {/* 标题在横线上方 */}
-      {subtitleContent}
+      {/* 主标题区（横线上方） */}
+      {title && (
+        <div style={{ textAlign: 'center', marginTop: titleMarginTop, marginBottom: 4 }}>
+          <div
+            style={{
+              fontSize: titleFontSize,
+              fontWeight: 'bold',
+              letterSpacing: titleLetterSpacing,
+              fontFamily: titleFontFamily,
+              color: '#000',
+              lineHeight: 1.3,
+              whiteSpace: 'nowrap',
+              display: 'inline-block',
+            }}
+          >
+            {title}
+          </div>
+          {titleEn && (
+            <div
+              style={{
+                fontSize: titleEnFontSize,
+                fontWeight: 500,
+                letterSpacing: titleEnLetterSpacing,
+                fontFamily: enFontFamily,
+                fontStyle: 'italic',
+                color: '#000',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+                marginTop: 2,
+                display: 'inline-block',
+              }}
+            >
+              {titleEn}
+            </div>
+          )}
+        </div>
+      )}
 
       {showDivider && (
         <div
           style={{
             borderBottom: `${dividerWidth} solid #000`,
-            marginBottom: 12,
+            marginBottom: 10,
+            marginTop: title ? 6 : 6,
           }}
         />
       )}
 
-      {/* 标题在横线下方 */}
-      {title && (
-        <div
-          style={{
-            fontSize: titleFontSize,
-            fontWeight: 'bold',
-            textAlign: 'center',
-            letterSpacing: titleLetterSpacing,
-            fontFamily: titleFontFamily,
-            color: '#000',
-            marginTop: titleMarginTop,
-            marginBottom: titleMarginBottom,
-            lineHeight: 1.3,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </div>
-      )}
+      {subtitleContent}
 
-      {/* 患者信息栏 */}
+      {/* 患者信息栏（横线下方） */}
       {info && (
         <div
           style={{

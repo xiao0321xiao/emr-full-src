@@ -610,15 +610,7 @@ export default function SchedulePage() {
                   allowCreate
                 />
               </div>
-               <div className="space-y-1">
-                 <Label className="text-xs">助手</Label>
-                 <DoctorSelect
-                   value={formData.assistant}
-                   onChange={(d) => setFormData({ ...formData, assistant: d.name })}
-                   placeholder="搜索或输入助手姓名"
-                   allowCreate
-                 />
-               </div>
+
               <div className="space-y-1">
                 <Label className="text-xs">预约时间</Label>
                 <Select value={formData.appointmentTime} onValueChange={(v) => setFormData({ ...formData, appointmentTime: v })}>

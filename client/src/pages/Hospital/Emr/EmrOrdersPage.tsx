@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import {
   Pill,
   Plus,
@@ -56,6 +57,9 @@ interface OrderItem {
   status: string;
   doctor: string;
   stopTime?: string;
+  content: string;
+  category: string;
+  orderType: 'long_term' | 'temp';
 }
 
 interface OrderTemplateItem {
@@ -88,6 +92,9 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
     doctor: '乐康',
+    content: '阿司匹林肠溶片 100mg\n厂家：拜耳\n剂量：每次100mg，每日1次(QD)\n用法：口服\n数量：1盒\n类别：药物治疗',
+    category: '药物治疗',
+    orderType: 'long_term',
   },
   {
     id: 'lt-2',
@@ -100,6 +107,9 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
     doctor: '乐清',
+    content: '硝苯地平控释片 30mg\n厂家：拜新同\n剂量：每次30mg，每日1次(QD)\n用法：口服\n数量：1盒\n类别：药物治疗',
+    category: '药物治疗',
+    orderType: 'long_term',
   },
   {
     id: 'lt-3',
@@ -112,6 +122,9 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
     doctor: '乐怡',
+    content: '二级护理',
+    category: '护理常规',
+    orderType: 'long_term',
   },
 ];
 
@@ -127,6 +140,9 @@ const INITIAL_TEMP_ORDERS: OrderItem[] = [
     execTime: '2026-10-22 09:00',
     status: 'completed',
     doctor: '乐意',
+    content: '血常规\n类别：检查化验\n执行时间：2026-10-22 09:00',
+    category: '检查化验',
+    orderType: 'temp',
   },
   {
     id: 'tmp-2',
@@ -139,6 +155,9 @@ const INITIAL_TEMP_ORDERS: OrderItem[] = [
     execTime: '2026-10-23 10:00',
     status: 'pending',
     doctor: '乐辉',
+    content: '心电图\n类别：检查化验\n执行时间：2026-10-23 10:00',
+    category: '检查化验',
+    orderType: 'temp',
   },
 ];
 
@@ -271,6 +290,10 @@ export default function EmrOrdersPage() {
   const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);
   const [tempOrders, setTempOrders] = useState<OrderItem[]>(INITIAL_TEMP_ORDERS);
 
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<OrderItem | null>(null);
+  const [orderDialogType, setOrderDialogType] = useState<'long_term' | 'temp'>('long_term');
+
   // 模板弹窗状态
   const [templateDialogOpen, setTemplateDialogOpen] = useState<boolean>(false);
   const [templateSearch, setTemplateSearch] = useState<string>('');
@@ -368,21 +391,36 @@ export default function EmrOrdersPage() {
     const baseTs = Date.now();
     const currentList = isLongTerm ? longTermOrders : tempOrders;
     const existingNames = new Set(currentList.map((o: OrderItem) => o.name));
+    const categoryMap: Record<string, string> = {
+      药品: '药物治疗', 检查: '检查化验', 检验: '检查化验', 治疗: '其他', 护理: '护理常规', 饮食: '饮食',
+    };
     const newItems: OrderItem[] = tpl.items
       .filter((item: OrderTemplateItem) => !existingNames.has(item.name))
-      .map((item: OrderTemplateItem, idx: number) => ({
-        id: `tpl-${tpl.id}-${baseTs}-${idx}`,
-        type: item.type,
-        name: item.name,
-        specification: item.specification,
-        dosage: item.dosage,
-        frequency: item.frequency,
-        route: item.route,
-        startTime: isLongTerm ? dateStr : undefined,
-        execTime: isLongTerm ? undefined : dateStr,
-        status: 'pending',
-        doctor: '乐可',
-      }));
+      .map((item: OrderTemplateItem, idx: number) => {
+        const contentLines = [
+          `${item.name}${item.specification && item.specification !== '-' ? ` ${item.specification}` : ''}`,
+        ];
+        if (item.dosage && item.dosage !== '-') contentLines.push(`剂量：${item.dosage}`);
+        contentLines.push(`用法：${item.route || '-'}`);
+        contentLines.push(`频次：${item.frequency}`);
+        contentLines.push(`类别：${categoryMap[item.type] || '其他'}`);
+        return {
+          id: `tpl-${tpl.id}-${baseTs}-${idx}`,
+          type: item.type,
+          name: item.name,
+          specification: item.specification,
+          dosage: item.dosage,
+          frequency: item.frequency,
+          route: item.route,
+          startTime: isLongTerm ? dateStr : undefined,
+          execTime: isLongTerm ? undefined : dateStr,
+          status: 'pending',
+          doctor: '乐可',
+          content: contentLines.join('\n'),
+          category: categoryMap[item.type] || '其他',
+          orderType: isLongTerm ? 'long_term' : 'temp',
+        };
+      });
     if (newItems.length === 0) {
       toast.info(`模板「${tpl.name}」中的医嘱均已存在，无新增`);
       return;
@@ -426,12 +464,90 @@ export default function EmrOrdersPage() {
   };
 
   const handleAddOrder = () => {
-    toast('添加医嘱功能待实现');
+    setOrderDialogType(activeTab === 'long-term' ? 'long_term' : 'temp');
+    setEditingOrder(null);
+    setOrderDialogOpen(true);
   };
 
-  const handleModifyOrder = () => {
-    toast('修改医嘱功能待实现');
+  const handleOrderConfirm = (data: OrderFormData) => {
+    const isLongTerm = orderDialogType === 'long_term';
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
+    const newOrder: OrderItem = {
+      id: `ord-${Date.now()}`,
+      type: '药品',
+      name: data.drugName,
+      specification: data.spec,
+      dosage: dosageText,
+      frequency: data.frequency,
+      route: data.usageRoute,
+      startTime: isLongTerm ? dateStr : undefined,
+      execTime: isLongTerm ? undefined : dateStr,
+      status: 'pending',
+      doctor: '乐可',
+      content: data.contentText,
+      category: data.category,
+      orderType: orderDialogType,
+    };
+    const setter = isLongTerm ? setLongTermOrders : setTempOrders;
+    setter((prev) => [newOrder, ...prev]);
+    setOrderDialogOpen(false);
+    toast.success('医嘱已开具');
   };
+
+  const handleModifyOrder = (order: OrderItem) => {
+    setEditingOrder(order);
+    setOrderDialogType(order.orderType);
+    setOrderDialogOpen(true);
+  };
+
+  const handleOrderEditConfirm = (data: OrderFormData) => {
+    if (!editingOrder) return;
+    const dosageText = data.usageMode === 'simple'
+      ? `${data.doseAmount}${data.doseUnit}`
+      : data.segments
+          .filter((s) => s.doseAmount && parseFloat(s.doseAmount) > 0)
+          .map((s) => `${s.timePoint}${s.doseAmount}${s.doseUnit}`)
+          .join('、');
+    const patch = {
+      name: data.drugName,
+      specification: data.spec,
+      dosage: dosageText,
+      frequency: data.frequency,
+      route: data.usageRoute,
+      content: data.contentText,
+      category: data.category,
+    };
+    if (editingOrder.orderType === 'long_term') {
+      setLongTermOrders((prev) => prev.map((o) => o.id === editingOrder.id ? { ...o, ...patch } : o));
+    } else {
+      setTempOrders((prev) => prev.map((o) => o.id === editingOrder.id ? { ...o, ...patch } : o));
+    }
+    setEditingOrder(null);
+    setOrderDialogOpen(false);
+    toast.success('医嘱已更新');
+  };
+
+  const orderDialogInitialData = useMemo(() => {
+    if (!editingOrder) return undefined;
+    return {
+      drugName: editingOrder.name,
+      spec: editingOrder.specification,
+      doseAmount: editingOrder.dosage.replace(/[a-zA-Z\u4e00-\u9fa5]+/g, ''),
+      doseUnit: editingOrder.dosage.match(/[a-zA-Z\u4e00-\u9fa5]+/)?.[0] || 'mg',
+      frequency: editingOrder.frequency,
+      usageRoute: editingOrder.route,
+      category: editingOrder.category,
+      contentText: editingOrder.content,
+    };
+  }, [editingOrder]);
 
   return (
     <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
@@ -605,11 +721,7 @@ export default function EmrOrdersPage() {
                         />
                       </TableHead>
                       <TableHead>类型</TableHead>
-                      <TableHead>医嘱名称</TableHead>
-                      <TableHead>规格</TableHead>
-                      <TableHead>剂量</TableHead>
-                      <TableHead>频次</TableHead>
-                      <TableHead>途径</TableHead>
+                      <TableHead style={{ width: '40%' }}>医嘱内容</TableHead>
                       <TableHead>开始时间</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>开具医生</TableHead>
@@ -626,17 +738,15 @@ export default function EmrOrdersPage() {
                           />
                         </TableCell>
                         <TableCell>{getTypeBadge(order.type)}</TableCell>
-                        <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.specification}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.dosage}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.frequency}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.route}</TableCell>
+                        <TableCell className="align-top">
+                          <div className="whitespace-pre-wrap text-sm leading-relaxed">{order.content}</div>
+                        </TableCell>
                         <TableCell className="text-sm text-slate-600">{order.startTime}</TableCell>
                         <TableCell>{getStatusBadge(order.status)}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={handleModifyOrder}>修改</Button>
+                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={() => handleModifyOrder(order)}>修改</Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -667,11 +777,7 @@ export default function EmrOrdersPage() {
                         />
                       </TableHead>
                       <TableHead>类型</TableHead>
-                      <TableHead>医嘱名称</TableHead>
-                      <TableHead>规格</TableHead>
-                      <TableHead>剂量</TableHead>
-                      <TableHead>频次</TableHead>
-                      <TableHead>途径</TableHead>
+                      <TableHead style={{ width: '40%' }}>医嘱内容</TableHead>
                       <TableHead>执行时间</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>开具医生</TableHead>
@@ -688,11 +794,9 @@ export default function EmrOrdersPage() {
                           />
                         </TableCell>
                         <TableCell>{getTypeBadge(order.type)}</TableCell>
-                        <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.specification}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.dosage}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.frequency}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.route}</TableCell>
+                        <TableCell className="align-top">
+                          <div className="whitespace-pre-wrap text-sm leading-relaxed">{order.content}</div>
+                        </TableCell>
                         <TableCell className="text-sm text-slate-600">{order.execTime}</TableCell>
                         <TableCell>{getStatusBadge(order.status)}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
@@ -719,6 +823,19 @@ export default function EmrOrdersPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* OrderDialog 新增/编辑弹窗 */}
+      <OrderDialog
+        open={orderDialogOpen}
+        onOpenChange={(open) => {
+          setOrderDialogOpen(open);
+          if (!open) setEditingOrder(null);
+        }}
+        title={editingOrder ? '编辑医嘱' : (orderDialogType === 'long_term' ? '新开长期医嘱' : '新开临时医嘱')}
+        orderType={orderDialogType}
+        initialData={orderDialogInitialData}
+        onConfirm={editingOrder ? handleOrderEditConfirm : handleOrderConfirm}
+      />
 
       {/* 模板引用弹窗 */}
       <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>

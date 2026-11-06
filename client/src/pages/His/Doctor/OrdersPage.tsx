@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
-import { showConfirm } from '@lark-apaas/client-toolkit';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -27,6 +26,7 @@ import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Image as ImageIcon, Eye, FileText, X as XIcon } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
+import { getSurgeryDetails } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data';
 
@@ -285,6 +285,7 @@ export default function OrdersPage() {
   const [surgeryDate, setSurgeryDate] = useState('');
   const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
   const [surgeryGrade, setSurgeryGrade] = useState('');
+  const [surgeryDirty, setSurgeryDirty] = useState({ grade: false, anesthesia: false });
 
   // 护理医嘱状态
   const [nursingLevel, setNursingLevel] = useState('一级护理');
@@ -363,13 +364,106 @@ export default function OrdersPage() {
     };
   }, [selectedPatient, activeTab]);
 
-  // 按当前 tab 过滤医嘱
+  // 判断一条 examination 类医嘱是否为手术类（route 含「麻醉方式」）
+  const isSurgeryOrder = (o: HisOrder): boolean => {
+    return o.orderCategory === 'examination' && !!o.route && /麻醉方式/.test(o.route);
+  };
+
+  // 按当前 tab 和医嘱类别过滤医嘱
+  // 注意：手术医嘱后端存为 examination 类，通过 route 中是否含「麻醉方式」区分
   const filteredOrders = orders.filter((o) => {
+    // 手术类：从 examination 中筛选含麻醉方式的
+    if (orderCategory === 'surgery') {
+      if (!isSurgeryOrder(o)) return false;
+    } else if (orderCategory === 'examination') {
+      // 检查类：examination 但不含麻醉方式（排除手术）
+      if (o.orderCategory !== 'examination' || isSurgeryOrder(o)) return false;
+    } else {
+      // 其他类别直接匹配
+      if (o.orderCategory !== orderCategory) return false;
+    }
     if (activeTab === 'long_term') return o.orderType === 'long_term';
     if (activeTab === 'temporary') return o.orderType === 'temporary' && o.orderUrgency !== 'stat';
     // stat tab
     return o.orderType === 'temporary' && o.orderUrgency === 'stat';
   });
+
+  // ========== 各类别医嘱字段提取 ==========
+  // 从 route 中提取基础途径（去掉括号内的时间/用法说明）
+  const extractRouteBase = (route?: string): string => {
+    if (!route) return '—';
+    const match = route.match(/^[^（(]+/);
+    return match ? match[0].trim() : route;
+  };
+
+  // 从 route 中提取用法/时间说明（括号内部分）
+  const extractRouteTiming = (route?: string): string => {
+    if (!route) return '—';
+    const match = route.match(/[（(]([^）)]+)[）)]/);
+    return match ? match[1].trim() : '—';
+  };
+
+  // 检查：部位/标本（从 content 提取，无则留空）
+  const getExamSite = (content: string): string => {
+    const m = content.match(/[（(]([^）)]+?)[）)]/);
+    return m ? m[1].trim() : '';
+  };
+
+  // 检查：执行科室（按名称推断）
+  const getExamDept = (content: string): string => {
+    if (/检验|常规|生化|免疫|血|尿|便|粪便|培养|药敏|凝血|肝功能|肾功能|血脂|血糖|电解质|心肌酶|甲功|肿瘤标志物|激素/.test(content)) {
+      return '检验科';
+    }
+    if (/CT|磁共振|MRI|DR|CR|X光|X线|拍片|胸部|腹部平片|造影|介入放射/.test(content)) {
+      return '放射科';
+    }
+    if (/B超|彩超|超声|多普勒|心动图|四维/.test(content)) {
+      return '超声科';
+    }
+    if (/心电|心电图|动态心电|Holter/.test(content)) {
+      return '心电图室';
+    }
+    if (/脑电图|脑电|肌电图|神经电生理/.test(content)) {
+      return '神经电生理室';
+    }
+    if (/内镜|胃镜|肠镜|支气管镜|喉镜|膀胱镜|宫腔镜|腹腔镜/.test(content)) {
+      return '内镜中心';
+    }
+    if (/病理|活检|细胞学/.test(content)) {
+      return '病理科';
+    }
+    if (/核素|ECT|PET|骨扫描|碘/.test(content)) {
+      return '核医学科';
+    }
+    return '';
+  };
+
+  // 手术：手术部位/术式（从 content 或 route 提取）
+  const getSurgerySite = (order: HisOrder): string => {
+    return order.content || '';
+  };
+
+  // 手术：麻醉方式（从 route 提取，形如「麻醉方式：xxx；...」）
+  const getAnesthesia = (route?: string): string => {
+    if (!route) return '';
+    const m = route.match(/麻醉方式[：:][^；;]+/);
+    if (m) return m[0].replace(/麻醉方式[：:]\s*/, '').trim();
+    return '';
+  };
+
+  // 治疗：治疗时长（从 route 或 content 提取）
+  const getTreatmentDuration = (order: HisOrder): string => {
+    const text = order.route || order.content || '';
+    const m = text.match(/(\d+\s*(分钟|min|小时|hr|次|分钟\/次))/i);
+    return m ? m[1] : '';
+  };
+
+  // 护理：护理内容（从 content 提取详细项）
+  const getNursingContent = (content: string): string => {
+    const m = content.match(/护理内容[：:](.+)/);
+    if (m) return m[1].trim();
+    return content || '';
+  };
 
   // 切换患者时，重新检查当前选中药品的过敏情况
   useEffect(() => {
@@ -529,6 +623,7 @@ export default function OrdersPage() {
     setSurgeryDate('');
     setAnesthesiaType('全身麻醉');
     setSurgeryGrade('');
+    setSurgeryDirty({ grade: false, anesthesia: false });
     setNursingLevel('一级护理');
     setSelectedNursingItems([]);
     setFrequency('qd(每日一次)');
@@ -537,12 +632,23 @@ export default function OrdersPage() {
     setAllergyWarning('');
   };
 
-  // 选择手术（SurgeryPicker 回调）
-  // 注意：新数据的 level 是「类目/亚目/细目」，与手术等级语义不同，grade 留空由用户手动选择
+  // 选择手术（SurgeryPicker 回调）——联动填充手术等级、麻醉方式
+  // 用户手动改过的字段不被联动覆盖
   const handleSurgeryPick = (items: SurgeryEntry[]) => {
     if (items.length > 0) {
       setSelectedSurgery(items[0]);
-      // grade 不自动填充，保持用户之前选择或空
+      const details = getSurgeryDetails(
+        items[0].name,
+        items[0].code,
+        items[0].system,
+      );
+      if (!surgeryDirty.grade) {
+        setSurgeryGrade(details.surgeryGrade);
+      }
+      if (!surgeryDirty.anesthesia) {
+        setAnesthesiaType(details.anesthesiaType || '全身麻醉');
+      }
+      setSurgeryDirty({ grade: false, anesthesia: false });
     } else {
       setSelectedSurgery(null);
     }
@@ -764,16 +870,6 @@ export default function OrdersPage() {
       logger.error('停止医嘱失败', err);
       toast('停止医嘱失败');
     }
-  };
-
-  const handleCancelOrder = async (id: string) => {
-    if (!await showConfirm('确定要作废这条医嘱吗？作废后将不可恢复。')) return;
-    const updated = orders.map((o) =>
-      o.id === id ? { ...o, status: 'cancelled' as const, billingStatus: 'unbilled' as const } : o
-    );
-    setOrders(updated);
-    syncOrdersToStorage(updated);
-    toast('医嘱已作废');
   };
 
   // 统计数据
@@ -1184,35 +1280,62 @@ export default function OrdersPage() {
                     <ListLoader />
                  ) : filteredOrders.length === 0 ? (
                    <div className="p-6 text-slate-400 text-center text-sm">
-                     暂无{activeTab === 'long_term' ? '长期' : activeTab === 'temporary' ? '临时' : '即刻'}医嘱
+                      暂无{ORDER_CATEGORIES.find((c) => c.value === orderCategory)?.label || ''}{activeTab === 'long_term' ? '长期' : activeTab === 'temporary' ? '临时' : '即刻'}医嘱
                    </div>
                  ) : (
-                   <table className="w-full text-sm">
+                     <table className="w-full text-sm">
                      <thead className="bg-slate-50 sticky top-0">
                        <tr>
                          <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-10">序号</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-40">开嘱时间</th>
                          <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200">医嘱内容</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">剂量/频次</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-16">用法</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-16">医生</th>
+                         {orderCategory === 'drug' && (
+                           <>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">剂量/频次</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">用法</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">途径</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-36">起始时间</th>
+                           </>
+                         )}
+                         {orderCategory === 'examination' && (
+                           <>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">部位/标本</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">执行科室</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-36">预约时间</th>
+                           </>
+                         )}
+                         {orderCategory === 'surgery' && (
+                           <>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-32">手术部位/术式</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">术者</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">麻醉方式</th>
+                           </>
+                         )}
+                         {orderCategory === 'treatment' && (
+                           <>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-32">治疗项目</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">治疗时长</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">频次</th>
+                           </>
+                         )}
+                         {orderCategory === 'nursing' && (
+                           <>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-48">护理内容</th>
+                             <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">频次</th>
+                           </>
+                         )}
                          <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">状态</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">计费</th>
                          <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">操作</th>
                        </tr>
                      </thead>
                      <tbody>
                        {filteredOrders.map((order, index) => {
                          const statusInfo = STATUS_MAP[order.status] || STATUS_MAP.pending;
-                         const billingStatus = order.status === 'executed' ? 'billed' : 'unbilled';
-                         const billingInfo = BILLING_STATUS_MAP[billingStatus];
                          const orderTypeTag = order.orderUrgency === 'stat'
-                           ? ORDER_TYPE_TAG.stat
+                            ? ORDER_TYPE_TAG.stat
                            : order.orderType === 'long_term'
                              ? ORDER_TYPE_TAG.long_term
                              : ORDER_TYPE_TAG.temporary;
                          const canStop = order.orderType === 'long_term' && order.status !== 'stopped' && order.status !== 'cancelled' && order.status !== 'executed';
-                         const canCancel = order.status === 'pending';
                          const canExecute = order.status === 'pending' || order.status === 'active';
                         return (
                            <tr
@@ -1226,9 +1349,6 @@ export default function OrdersPage() {
                              }`}
                            >
                             <td className="px-3 py-2 text-slate-500 text-xs">{index + 1}</td>
-                            <td className="px-3 py-2 text-slate-600 text-xs whitespace-nowrap">
-                              {order.startTime ? order.startTime.slice(0, 16).replace('T', ' ') : '—'}
-                            </td>
                             <td className="px-3 py-2 text-slate-800">
                                <div className="flex items-start gap-2">
                                  <span className={`inline-block px-1.5 py-0.5 text-[10px] rounded font-medium flex-shrink-0 mt-0.5 ${orderTypeTag.className}`}>
@@ -1242,20 +1362,51 @@ export default function OrdersPage() {
                                  </div>
                                </div>
                              </td>
-                             <td className="px-3 py-2 text-slate-600 text-xs">
-                               {order.dosage || '—'}
-                               {order.frequency ? ` / ${order.frequency}` : ''}
-                             </td>
-                             <td className="px-3 py-2 text-slate-600 text-xs">{order.route || '—'}</td>
-                             <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || '—'}</td>
+                             {orderCategory === 'drug' && (
+                               <>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">
+                                   {order.dosage || '—'}
+                                   {order.frequency ? ` / ${order.frequency}` : ''}
+                                 </td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{extractRouteTiming(order.route)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{extractRouteBase(order.route)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs whitespace-nowrap">
+                                   {order.startTime ? order.startTime.slice(0, 16).replace('T', ' ') : '—'}
+                                 </td>
+                               </>
+                             )}
+                             {orderCategory === 'examination' && (
+                               <>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getExamSite(order.content)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getExamDept(order.content)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs whitespace-nowrap">
+                                   {order.startTime ? order.startTime.slice(0, 16).replace('T', ' ') : '—'}
+                                 </td>
+                               </>
+                             )}
+                             {orderCategory === 'surgery' && (
+                               <>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getSurgerySite(order)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || ''}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getAnesthesia(order.route)}</td>
+                               </>
+                             )}
+                             {orderCategory === 'treatment' && (
+                               <>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.content || ''}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getTreatmentDuration(order)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || ''}</td>
+                               </>
+                             )}
+                             {orderCategory === 'nursing' && (
+                               <>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{getNursingContent(order.content)}</td>
+                                 <td className="px-3 py-2 text-slate-600 text-xs">{order.frequency || ''}</td>
+                               </>
+                             )}
                              <td className="px-3 py-2">
                                <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${statusInfo.className}`}>
                                  {statusInfo.label}
-                               </span>
-                             </td>
-                             <td className="px-3 py-2">
-                               <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${billingInfo.className}`}>
-                                 {billingInfo.label}
                                </span>
                              </td>
                              <td className="px-3 py-2">
@@ -1275,21 +1426,24 @@ export default function OrdersPage() {
                                      className="text-amber-600 hover:text-amber-700 text-xs font-medium"
                                    >
                                      停止
-                                  </button>
-                                )}
-                                {canCancel && (
-                                  <button
-                                    onClick={() => handleCancelOrder(order.id)}
-                                    className="text-red-600 hover:text-red-700 text-xs font-medium"
-                                  >
-                                    作废
-                                  </button>
-                                )}
-                                {order.status === 'executed' && (
-                                  <span className="text-slate-300 text-xs">—</span>
-                                )}
-                              </div>
-                            </td>
+                                   </button>
+                                 )}
+                                 {!canExecute && !canStop && order.status === 'executed' && (
+                                   <button
+                                     onClick={() => toast.info('该医嘱已执行')}
+                                     className="text-slate-400 text-xs font-medium cursor-default"
+                                   >
+                                     已执行
+                                   </button>
+                                 )}
+                                 {!canExecute && !canStop && order.status === 'stopped' && (
+                                   <span className="text-slate-400 text-xs">已停止</span>
+                                 )}
+                                 {!canExecute && !canStop && order.status === 'cancelled' && (
+                                   <span className="text-slate-400 text-xs">已作废</span>
+                                 )}
+                               </div>
+                             </td>
                           </tr>
                         );
                       })}
@@ -1409,18 +1563,18 @@ export default function OrdersPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-4 gap-4">
-                      <div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="min-w-0">
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           剂量
                         </label>
-                         <div className="flex items-center gap-1">
+                         <div className="flex items-center gap-1.5">
                            <input
                              type="text"
                              value={dosage}
                              onChange={(e) => setDosage(e.target.value)}
                              placeholder="剂量"
-                             className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
+                             className="flex-1 min-w-0 w-0 px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
                            />
                             <ComboboxSelect
                               value={dosageUnit}
@@ -1429,15 +1583,15 @@ export default function OrdersPage() {
                               placeholder="单位"
                               searchPlaceholder="搜索单位..."
                               allowCustom={true}
-                              className="w-16"
+                              className="w-20 flex-shrink-0"
                             />
                          </div>
                        </div>
-                       <div>
+                       <div className="min-w-0">
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                           用法
+                           用法（途径）
                          </label>
-                          <ComboboxSelect
+                           <ComboboxSelect
                             value={route}
                             onChange={setRoute}
                             options={ROUTES.map((r) => ({ value: r, label: r }))}
@@ -1446,7 +1600,7 @@ export default function OrdersPage() {
                             allowCustom={true}
                           />
                        </div>
-                       <div>
+                       <div className="min-w-0">
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
                            时间
                          </label>
@@ -1459,7 +1613,7 @@ export default function OrdersPage() {
                             allowCustom={true}
                           />
                        </div>
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">
                              频次
                            </label>
@@ -1467,7 +1621,7 @@ export default function OrdersPage() {
                              <ComboboxSelect
                                value={frequency}
                                onChange={setFrequency}
-                               options={[...LONG_TERM_FREQUENCIES]}
+                                options={[...LONG_TERM_FREQUENCIES]}
                                placeholder="请选择频次"
                                searchPlaceholder="搜索频次..."
                                allowCustom={false}
@@ -1477,17 +1631,17 @@ export default function OrdersPage() {
                                <span className={activeTab === 'stat' ? 'text-red-600 font-medium' : 'text-slate-600'}>
                                  {activeTab === 'stat' ? 'st(即刻执行)' : '单次执行'}
                                </span>
-                             </div>
+                              </div>
                            )}
                          </div>
                       </div>
-                      <div className="grid grid-cols-4 gap-4">
-                       <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                       <div className="min-w-0 sm:col-span-1">
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
                            天数
                          </label>
                          <input
-                           type="number"
+                            type="number"
                            value={days}
                            onChange={(e) => setDays(parseInt(e.target.value) || 1)}
                            min={1}
@@ -1649,7 +1803,10 @@ export default function OrdersPage() {
                          </label>
                          <ComboboxSelect
                            value={surgeryGrade}
-                           onChange={setSurgeryGrade}
+                           onChange={(v) => {
+                             setSurgeryGrade(v);
+                             setSurgeryDirty((prev) => ({ ...prev, grade: true }));
+                           }}
                            options={['一级', '二级', '三级', '四级'].map((g) => ({ value: g, label: g }))}
                            placeholder="请选择手术等级"
                            searchPlaceholder="搜索手术等级..."
@@ -1674,13 +1831,16 @@ export default function OrdersPage() {
                            麻醉方式
                          </label>
                            <ComboboxSelect
-                             value={anesthesiaType}
-                             onChange={setAnesthesiaType}
-                             options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                             placeholder="请选择麻醉方式"
-                             searchPlaceholder="搜索麻醉方式..."
-                             allowCustom={true}
-                           />
+                              value={anesthesiaType}
+                              onChange={(v) => {
+                                setAnesthesiaType(v);
+                                setSurgeryDirty((prev) => ({ ...prev, anesthesia: true }));
+                              }}
+                              options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                              placeholder="请选择麻醉方式"
+                              searchPlaceholder="搜索麻醉方式..."
+                              allowCustom={true}
+                            />
                        </div>
                      </div>
                      <SurgeryPicker

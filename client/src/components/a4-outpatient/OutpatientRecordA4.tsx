@@ -434,7 +434,7 @@ export function OutpatientRecordA4({
                 return displayDoctor ? (
                   <>
                     {displayDoctor.signatureUrl && (
-                      <img
+                      <Image
                         src={displayDoctor.signatureUrl}
                         alt={`${displayDoctor.name} 签名`}
                         className="sig-image"

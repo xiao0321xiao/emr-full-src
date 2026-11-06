@@ -176,7 +176,7 @@ function SignatureItem({
         </span>
         {sigUrl ? (
           <div className="sig-image-wrap">
-            <img
+            <Image
               src={sigUrl}
               alt={`${doctorName}签名`}
               className="progress-signature-image"

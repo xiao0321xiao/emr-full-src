@@ -171,21 +171,21 @@ export function specialtyHasExamSite(category: string): boolean {
 export interface PhysicalExam {
   general: string;
   consciousness: string[];
-  consciousnessNotes: string;
+  consciousnessNotes?: string;
   orientation: string[];
-  orientationNotes: string;
+  orientationNotes?: string;
   perception: string[];
-  perceptionNotes: string;
+  perceptionNotes?: string;
   thinking: string[];
-  thinkingNotes: string;
+  thinkingNotes?: string;
   emotion: string[];
-  emotionNotes: string;
+  emotionNotes?: string;
   cognition: string[];
-  cognitionNotes: string;
+  cognitionNotes?: string;
   behavior: string[];
-  behaviorNotes: string;
+  behaviorNotes?: string;
   notes: string;
-  customSpecialtyExams: SpecialtyExamItem[];
+  customSpecialtyExams?: SpecialtyExamItem[];
 }
 
 export interface PrescriptionItem {
@@ -1158,13 +1158,13 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
-  visitMethod: string;
-  cooperation: string;
-  occupation: string;
-  education: string;
-  ethnicity: string;
-  nativePlace: string;
-  address: string;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  education?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
   chiefComplaint: string;
   presentIllness: string;
   pastHistory: string;
@@ -1172,7 +1172,7 @@ export interface ClinicRecord {
   familyHistory: string;
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
-  auxiliaryExamScales: string[];
+  auxiliaryExamScales?: string[];
   auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];

@@ -22,6 +22,7 @@ import {
   Eye,
   FileText,
   X as XIcon,
+  Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -57,6 +58,8 @@ import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
 import {
   listPrescriptions,
@@ -103,6 +106,7 @@ const STATUS_LABELS: Record<HisPrescriptionStatus, string> = {
 
 type DraftItem = Omit<HisPrescriptionItem, 'id' | 'prescriptionId'> & {
   _key: string;
+  contentText?: string;
 };
 
 function emptyDraft(): {
@@ -153,6 +157,8 @@ export default function OutpatientPrescriptionPage() {
 
   const [draft, setDraft] = useState(emptyDraft());
   const [viewMode, setViewMode] = useState(false);
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -262,26 +268,75 @@ export default function OutpatientPrescriptionPage() {
   };
 
   const handleAddItem = () => {
-    setDraft((d) => ({
-      ...d,
-      items: [
-        ...d.items,
-        {
-          _key: crypto.randomUUID(),
-          drugName: '',
-          specLabel: '',
-          dosage: '',
-          frequency: '',
-          route: '口服',
-          quantity: 1,
-          unit: '盒',
-          unitPrice: 0,
-          subtotal: 0,
-          durationDays: 7,
-          sortOrder: d.items.length + 1,
-        },
-      ],
-    }));
+    setEditingItemKey(null);
+    setOrderDialogOpen(true);
+  };
+
+  const handleEditItem = (key: string) => {
+    setEditingItemKey(key);
+    setOrderDialogOpen(true);
+  };
+
+  const buildDraftItemFromOrder = (data: OrderFormData): DraftItem => {
+    const drug = DRUG_SPEC_LIST.find((d) => d.id === data.drugId);
+    const price = drug?.price ?? 0;
+    const qty = Number(data.boxCount) || 1;
+    const dosage = data.doseAmount && data.doseUnit
+      ? `${data.doseAmount}${data.doseUnit}`
+      : '';
+    return {
+      _key: crypto.randomUUID(),
+      drugName: data.drugName,
+      specLabel: data.spec,
+      dosage,
+      frequency: data.frequency,
+      route: data.usageRoute,
+      quantity: qty,
+      unit: drug?.unit || data.unit || '盒',
+      unitPrice: price,
+      subtotal: qty * price,
+      durationDays: data.courseDays ? Number(data.courseDays) : undefined,
+      sortOrder: 0,
+      contentText: data.contentText,
+    };
+  };
+
+  const buildInitialDataFromItem = (item: DraftItem): Partial<OrderFormData> => {
+    const doseMatch = item.dosage?.match(/^([\d.]+)(.*)$/);
+    const doseAmount = doseMatch ? doseMatch[1] : '';
+    const doseUnit = doseMatch ? doseMatch[2] : 'mg';
+    const drug = DRUG_SPEC_LIST.find(
+      (d) => d.genericName === item.drugName && d.spec === item.specLabel,
+    );
+    return {
+      drugId: drug?.id,
+      drugName: item.drugName,
+      spec: item.specLabel,
+      doseAmount,
+      doseUnit,
+      frequency: item.frequency,
+      usageRoute: item.route || '口服',
+      courseDays: item.durationDays ? String(item.durationDays) : '',
+      boxCount: String(item.quantity || 1),
+      unit: item.unit,
+    };
+  };
+
+  const handleOrderConfirm = (data: OrderFormData) => {
+    const newItem = buildDraftItemFromOrder(data);
+    setDraft((d) => {
+      if (editingItemKey) {
+        const idx = d.items.findIndex((it) => it._key === editingItemKey);
+        if (idx === -1) return d;
+        const updated = [...d.items];
+        updated[idx] = { ...newItem, _key: editingItemKey, sortOrder: d.items[idx].sortOrder };
+        return { ...d, items: updated };
+      }
+      newItem.sortOrder = d.items.length + 1;
+      return { ...d, items: [...d.items, newItem] };
+    });
+    setOrderDialogOpen(false);
+    setEditingItemKey(null);
   };
 
   const handleRemoveItem = (key: string) => {
@@ -289,21 +344,6 @@ export default function OutpatientPrescriptionPage() {
     setDraft((d) => ({
       ...d,
       items: d.items.filter((it) => it._key !== key),
-    }));
-  };
-
-  const handleItemChange = (key: string, field: keyof DraftItem, value: string | number) => {
-    setDraft((d) => ({
-      ...d,
-      items: d.items.map((it) => {
-        if (it._key !== key) return it;
-        const updated = { ...it, [field]: value };
-        if (field === 'quantity' || field === 'unitPrice') {
-          updated.subtotal =
-            (Number(updated.quantity) || 0) * (Number(updated.unitPrice) || 0);
-        }
-        return updated;
-      }),
     }));
   };
 
@@ -867,86 +907,28 @@ export default function OutpatientPrescriptionPage() {
                             const editable = isCreating || isDetailDraft;
                             return (
                               <TableRow key={key}>
-                                <TableCell className="p-1">
-                                  <Input
-                                    value={item.drugName}
-                                    onChange={(e) =>
-                                      editable && handleItemChange(key, 'drugName', e.target.value)
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs"
-                                    placeholder="药品名"
-                                  />
+                                <TableCell className="py-2 text-xs font-medium text-slate-800">
+                                  {item.drugName || '-'}
                                 </TableCell>
-                                <TableCell className="p-1">
-                                  <Input
-                                    value={item.specLabel || ''}
-                                    onChange={(e) =>
-                                      editable && handleItemChange(key, 'specLabel', e.target.value)
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs w-20"
-                                    placeholder="规格"
-                                  />
+                                <TableCell className="py-2 text-xs text-slate-600">
+                                  {item.specLabel || '-'}
                                 </TableCell>
-                                <TableCell className="p-1">
-                                  <Input
-                                    value={item.dosage || ''}
-                                    onChange={(e) =>
-                                      editable && handleItemChange(key, 'dosage', e.target.value)
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs w-20"
-                                    placeholder="剂量"
-                                  />
+                                <TableCell className="py-2 text-xs text-slate-600">
+                                  {item.dosage || '-'}
                                 </TableCell>
-                                <TableCell className="p-1">
-                                  <Input
-                                    value={item.frequency || ''}
-                                    onChange={(e) =>
-                                      editable && handleItemChange(key, 'frequency', e.target.value)
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs w-20"
-                                    placeholder="频次"
-                                  />
+                                <TableCell className="py-2 text-xs text-slate-600">
+                                  {item.frequency || '-'}
                                 </TableCell>
-                                <TableCell className="p-1">
-                                  <Input
-                                    value={item.route || ''}
-                                    onChange={(e) =>
-                                      editable && handleItemChange(key, 'route', e.target.value)
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs w-20"
-                                    placeholder="用法"
-                                  />
+                                <TableCell className="py-2 text-xs text-slate-600">
+                                  {item.route || '-'}
                                 </TableCell>
-                                <TableCell className="p-1 text-right">
-                                  <Input
-                                    type="number"
-                                    value={item.quantity}
-                                    onChange={(e) =>
-                                      editable &&
-                                      handleItemChange(key, 'quantity', Number(e.target.value))
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs text-right w-16"
-                                  />
+                                <TableCell className="py-2 text-xs text-right text-slate-600">
+                                  {item.quantity}{item.unit || ''}
                                 </TableCell>
-                                <TableCell className="p-1 text-right">
-                                  <Input
-                                    type="number"
-                                    value={item.unitPrice || 0}
-                                    onChange={(e) =>
-                                      editable &&
-                                      handleItemChange(key, 'unitPrice', Number(e.target.value))
-                                    }
-                                    readOnly={!editable}
-                                    className="h-8 text-xs text-right w-20"
-                                  />
+                                <TableCell className="py-2 text-xs text-right text-slate-600">
+                                  ¥{(Number(item.unitPrice) || 0).toFixed(2)}
                                 </TableCell>
-                                <TableCell className="text-right text-sm font-medium text-slate-700 w-20">
+                                <TableCell className="py-2 text-xs text-right font-medium text-slate-700 w-20">
                                   ¥
                                   {(
                                     (Number(item.quantity) || 0) *
@@ -955,18 +937,29 @@ export default function OutpatientPrescriptionPage() {
                                 </TableCell>
                                 {editable && (
                                   <TableCell className="text-center">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-                                      onClick={() => handleRemoveItem(key)}
-                                      disabled={
-                                        (isCreating ? draft.items.length : detail?.items?.length ?? 1) <= 1
-                                      }
-                                      aria-label="删除药品"
-                                    >
-                                      <MinusCircle className="w-4 h-4" />
-                                    </Button>
+                                    <div className="flex items-center justify-center gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 w-7 p-0 text-blue-500 hover:text-blue-600 hover:bg-blue-50"
+                                        onClick={() => handleEditItem(key)}
+                                        aria-label="编辑药品"
+                                      >
+                                        <Pencil className="w-4 h-4" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                        onClick={() => handleRemoveItem(key)}
+                                        disabled={
+                                          (isCreating ? draft.items.length : detail?.items?.length ?? 1) <= 1
+                                        }
+                                        aria-label="删除药品"
+                                      >
+                                        <MinusCircle className="w-4 h-4" />
+                                      </Button>
+                                    </div>
                                   </TableCell>
                                 )}
                               </TableRow>
@@ -1087,6 +1080,25 @@ export default function OutpatientPrescriptionPage() {
           </div>
         </div>
       )}
+
+      {/* 医嘱/药品 OrderDialog */}
+      <OrderDialog
+        open={orderDialogOpen}
+        onOpenChange={(o) => {
+          setOrderDialogOpen(o);
+          if (!o) setEditingItemKey(null);
+        }}
+        title={editingItemKey ? '编辑药品' : '添加药品'}
+        orderType="long_term"
+        initialData={
+          editingItemKey
+            ? buildInitialDataFromItem(
+                draft.items.find((it) => it._key === editingItemKey)!,
+              )
+            : undefined
+        }
+        onConfirm={handleOrderConfirm}
+      />
 
       {/* 发送收费确认对话框 */}
       <Dialog open={!!sendDialogId} onOpenChange={(o) => !o && setSendDialogId(null)}>

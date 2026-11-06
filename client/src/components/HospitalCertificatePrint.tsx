@@ -3,6 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -201,28 +202,70 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* ===== 表头：中文院名 + 英文院名 整体居中（旧版无院徽） ===== */}
+        {/* ===== 表头：院徽院名→英文院名→二级标题→横线→主标题 ===== */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            marginBottom: 16,
+            marginBottom: 8,
           }}
         >
           <div style={cnFontStyle}>{CN_TEXT}</div>
           <div style={enFontStyle}>{EN_TEXT}</div>
         </div>
 
-        {/* ===== 标题行：住院证（大字，居中偏左）+ 登记号（右对齐同行） ===== */}
+        {/* ===== 二级标题（中文 + 英文双行） ===== */}
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            marginBottom: 8,
+            alignItems: 'center',
+            marginBottom: 6,
+            padding: '0 4px',
           }}
+          className="no-break-inside"
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div
+              style={{
+                fontSize: 12.5,
+                fontFamily: '"SimSun", "宋体", serif',
+                color: '#000',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.4,
+              }}
+            >
+              登记号：{data.registrationNo || ''}
+            </div>
+            <div
+              style={{
+                fontSize: 10.5,
+                fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                fontStyle: 'italic',
+                color: '#000',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.3,
+              }}
+            >
+              Registration No.: {data.registrationNo || ''}
+            </div>
+          </div>
+        </div>
+
+        {/* ===== 横线 ===== */}
+        <div style={{ borderBottom: '2px solid #000', marginBottom: 12 }} />
+
+        {/* ===== 主标题：住院证（大字，居中） ===== */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 16,
+          }}
+          className="no-break-inside"
         >
           <div
             style={{
@@ -233,30 +276,12 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               letterSpacing: '0.4em',
               textAlign: 'center',
               lineHeight: 1.3,
-              flex: 1,
               paddingLeft: '0.4em', // 抵消最后一个字的 letterSpacing 让视觉更居中
             }}
           >
             住　　院　　证
           </div>
-          <div
-            style={{
-              fontFamily: FONT,
-              fontSize: 15,
-              fontWeight: 'normal',
-              color: '#000',
-              whiteSpace: 'nowrap',
-              textAlign: 'right',
-              paddingBottom: 4,
-              width: 160,
-            }}
-          >
-            登记号：{data.registrationNo || ''}
-          </div>
         </div>
-
-        {/* ===== 横线 ===== */}
-        <div style={{ borderBottom: '2px solid #000', marginBottom: 20 }} />
 
         {/* ===== 信息栏：标签等宽分散对齐，值横线等宽 ===== */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT, lineHeight: LINE_HEIGHT }}>
@@ -446,130 +471,27 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
+              flexDirection: 'row',
+              justifyContent: 'flex-end',
               alignItems: 'flex-end',
-              gap: 12,
+              gap: 20,
               position: 'relative',
               zIndex: 1,
             }}
           >
-            {/* 医生签字行 */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                fontSize: FONT_SIZE,
-                fontFamily: FONT,
-                color: '#000',
-              }}
-            >
-              <FieldLabel>医生签字：</FieldLabel>
-              <div
-                style={{
-                  position: 'relative',
-                  width: 160,
-                  height: 50,
-                  borderBottom: '1px solid #000',
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'center',
-                }}
-              >
-                {/* 签名图：在横线上方居中，不压线；加载失败时隐藏，显示手写体姓名兜底 */}
-                {data.doctorSignature ? (
-                  <>
-                    <Image
-                      src={data.doctorSignature}
-                      alt="医生签名"
-                      placeholder="empty"
-                      style={{
-                        height: 36,
-                        maxHeight: 36,
-                        width: 'auto',
-                        maxWidth: '100%',
-                        objectFit: 'contain',
-                        backgroundColor: 'transparent',
-                        display: 'block',
-                        position: 'absolute',
-                        bottom: 2,
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        zIndex: 1,
-                      }}
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        target.style.display = 'none';
-                        const fallback = target.nextElementSibling as HTMLElement | null;
-                        if (fallback) fallback.style.display = 'block';
-                      }}
-                    />
-                    <span
-                      style={{
-                        display: 'none',
-                        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                        fontSize: 26,
-                        color: '#000',
-                        position: 'absolute',
-                        bottom: 2,
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        lineHeight: 1,
-                        zIndex: 1,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {data.prescribingDoctorName || ''}
-                    </span>
-                  </>
-                ) : (
-                  <span
-                    style={{
-                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                      fontSize: 26,
-                      color: '#000',
-                      position: 'absolute',
-                      bottom: 2,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      lineHeight: 1,
-                      zIndex: 1,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {data.prescribingDoctorName || ''}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* 日期行 */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                fontSize: FONT_SIZE,
-                fontFamily: FONT,
-                color: '#000',
-              }}
-            >
-              <FieldLabel>日　　期：</FieldLabel>
-              <div
-                style={{
-                  width: 160,
-                  height: 28,
-                  borderBottom: '1px solid #000',
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  paddingBottom: 1,
-                  lineHeight: 1.6,
-                }}
-              >
-                <span style={{ fontSize: FONT_SIZE - 2 }}>
-                  {formatDate(data.outpatientDate) || '\u00A0'}
-                </span>
-              </div>
+            {/* 医生签字 */}
+            <div style={{ flex: '0 0 200px', width: 200, minWidth: 0 }}>
+              <PrintSignatureColumn
+                signLabel="医生签字"
+                name={data.prescribingDoctorName || ''}
+                sigSrc={data.doctorSignature || ''}
+                dateValue={formatDate(data.outpatientDate)}
+                dateLabel="日期"
+                fontFamily={FONT}
+                fontSize={FONT_SIZE - 2}
+                labelWidth="5em"
+                signatureHeight={36}
+              />
             </div>
           </div>
 

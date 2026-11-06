@@ -19,12 +19,13 @@ export interface DrugSpecItem {
   category: string;         // 药品分类（精神科/抗生素/消化系统等）
   controlledSubstance?: '第一类' | '第二类'; // 精神药品类别
   needSkinTest?: boolean;   // 是否需要皮试
+  approvalNumber?: string;   // 批准文号（国药准字），优先用于去重
 }
 
 // 辅助函数：生成药品ID
 const did = (prefix: string, n: number): string => `drug_${prefix}_${String(n).padStart(3, '0')}`;
 
-export const DRUG_SPEC_LIST: DrugSpecItem[] = [
+const RAW_DRUG_SPEC_LIST: DrugSpecItem[] = [
   // ========== 抗精神病药 - 第二代（非典型） ==========
 
   // 喹硫平（思瑞康/启维/舒思/平强等）
@@ -2736,7 +2737,34 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
 
 ];
 
-// 获取药品总数
+// 按「通用名 + 规格 + 厂家」去重：优先保留有库存的，其次保留 id 最小的稳定条目
+export function dedupDrugSpecs(list: DrugSpecItem[]): DrugSpecItem[] {
+  const map = new Map<string, DrugSpecItem>();
+  for (const drug of list) {
+    // 优先用「批准文号 + 规格 + 厂家」去重；无批准文号时回退到「通用名 + 规格 + 厂家」
+    const key = drug.approvalNumber
+      ? `apr:${drug.approvalNumber}|${drug.spec}|${drug.manufacturer}`
+      : `gen:${drug.genericName}|${drug.spec}|${drug.manufacturer}`;
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, drug);
+    } else {
+      // 优先保留有库存的；库存相同则保留有批准文号的；都相同时保留 id 较小的稳定条目
+      if (existing.stock !== drug.stock) {
+        map.set(key, existing.stock > drug.stock ? existing : drug);
+      } else if (!!existing.approvalNumber !== !!drug.approvalNumber) {
+        map.set(key, existing.approvalNumber ? existing : drug);
+      } else {
+        map.set(key, existing.id <= drug.id ? existing : drug);
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
+export const DRUG_SPEC_LIST: DrugSpecItem[] = dedupDrugSpecs(RAW_DRUG_SPEC_LIST);
+
+// 获取药品总数（去重后）
 export const DRUG_SPEC_COUNT = DRUG_SPEC_LIST.length;
 
 // 按通用名分组查找（用于规格选择弹窗）
@@ -2810,7 +2838,7 @@ export function checkDrugAllergy(drug: DrugSpecItem, allergyHistory: string): bo
   });
 }
 
-// 格式化药品显示名：通用名（商品名）剂型 规格 厂家
+// 格式化药品显示名：通用名（商品名）剂型 规格 厂家，空字段不显示
 export function formatDrugDisplayName(drug: DrugSpecItem): string {
   const parts: string[] = [];
   if (drug.brandName && drug.brandName !== drug.genericName) {
@@ -2818,9 +2846,9 @@ export function formatDrugDisplayName(drug: DrugSpecItem): string {
   } else {
     parts.push(drug.genericName);
   }
-  parts.push(drug.dosageForm);
-  parts.push(drug.spec);
-  parts.push(drug.manufacturer);
+  if (drug.dosageForm) parts.push(drug.dosageForm);
+  if (drug.spec) parts.push(drug.spec);
+  if (drug.manufacturer) parts.push(drug.manufacturer);
   return parts.join(' ');
 }
 

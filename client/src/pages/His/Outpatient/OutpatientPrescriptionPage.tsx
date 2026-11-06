@@ -10,6 +10,7 @@ import {
   Eye,
   DollarSign,
 } from 'lucide-react';
+import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -51,6 +52,7 @@ interface PrescriptionItem {
   totalAmount: number;
   status: PrescriptionStatus;
   createTime: string;
+  drugDetails: OrderFormData[];
 }
 
 const mockPrescriptions: PrescriptionItem[] = [];
@@ -74,15 +76,13 @@ export default function OutpatientPrescriptionPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
 
   // 处方表单
   const [formPatient, setFormPatient] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
-  const [selectedDrugs, setSelectedDrugs] = useState<{ name: string; dosage: string; quantity: number }[]>([]);
-  const [currentDrug, setCurrentDrug] = useState('');
-  const [currentDosage, setCurrentDosage] = useState('');
-  const [currentQty, setCurrentQty] = useState(1);
+  const [selectedDrugs, setSelectedDrugs] = useState<OrderFormData[]>([]);
 
   const filtered = useMemo(() => {
     return prescriptions.filter((p) => {
@@ -97,31 +97,23 @@ export default function OutpatientPrescriptionPage() {
 
   const departments = Array.from(new Set(prescriptions.map((p) => p.department)));
 
-  const addDrug = () => {
-    if (!currentDrug) {
-      toast.error('请选择药品');
-      return;
-    }
-    setSelectedDrugs((prev) => [...prev, { name: currentDrug, dosage: currentDosage || '口服 每日3次', quantity: currentQty }]);
-    setCurrentDrug('');
-    setCurrentDosage('');
-    setCurrentQty(1);
+  const handleAddDrugFromOrder = (data: OrderFormData) => {
+    setSelectedDrugs((prev) => [...prev, data]);
+    setOrderDialogOpen(false);
+    toast.success('已添加药品');
   };
 
   const removeDrug = (index: number) => {
     setSelectedDrugs((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const estimateAmount = selectedDrugs.length * 15 + 8; // 模拟计价
+  const estimateAmount = selectedDrugs.length * 15 + 8;
 
   const resetForm = () => {
     setFormPatient('');
     setFormDept('');
     setFormDoctor('');
     setSelectedDrugs([]);
-    setCurrentDrug('');
-    setCurrentDosage('');
-    setCurrentQty(1);
   };
 
   const handleSubmit = () => {
@@ -144,7 +136,8 @@ export default function OutpatientPrescriptionPage() {
       patientName: formPatient.trim(),
       department: formDept,
       doctor: formDoctor || '乐医生',
-      drugs: selectedDrugs.map((d) => `${d.name} ${d.dosage}`),
+      drugs: selectedDrugs.map((d) => d.contentText),
+      drugDetails: selectedDrugs,
       totalAmount: estimateAmount,
       status: '待审核',
       createTime: now.toISOString().slice(0, 16).replace('T', ' '),
@@ -308,9 +301,9 @@ export default function OutpatientPrescriptionPage() {
                       <TableCell className="font-medium">{p.patientName}</TableCell>
                       <TableCell>{p.department}</TableCell>
                       <TableCell>{p.doctor}</TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <div className="text-sm text-slate-600 truncate" title={p.drugs.join('、')}>
-                          {p.drugs.join('、')}
+                      <TableCell className="max-w-[280px]">
+                        <div className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed">
+                          {p.drugs.join('\n---\n')}
                         </div>
                       </TableCell>
                       <TableCell className="font-medium text-blue-600">¥{p.totalAmount.toFixed(2)}</TableCell>
@@ -337,14 +330,14 @@ export default function OutpatientPrescriptionPage() {
 
       {/* 新建处方弹窗 */}
       <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
-        <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>新建门诊处方</DialogTitle>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b">
+            <DialogTitle className="text-lg font-semibold text-[#1a202c]">新建门诊处方</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="px-6 py-4 border-b bg-slate-50 space-y-3">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="rx-patient">患者姓名 *</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="rx-patient" className="text-xs">患者姓名 *</Label>
                 <Input
                   id="rx-patient"
                   value={formPatient}
@@ -352,8 +345,8 @@ export default function OutpatientPrescriptionPage() {
                   placeholder="请输入患者姓名"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="rx-dept">科室 *</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="rx-dept" className="text-xs">科室 *</Label>
                 <Select value={formDept} onValueChange={setFormDept}>
                   <SelectTrigger id="rx-dept">
                     <SelectValue placeholder="请选择科室" />
@@ -366,69 +359,57 @@ export default function OutpatientPrescriptionPage() {
                 </Select>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>药品明细</Label>
-              <div className="border border-slate-200 rounded-lg p-3 space-y-2">
-                {selectedDrugs.length === 0 ? (
-                  <div className="text-center py-4 text-sm text-slate-400">暂无药品，请添加</div>
-                ) : (
-                  selectedDrugs.map((d, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded">
-                      <div>
-                        <div className="text-sm font-medium">{d.name}</div>
-                        <div className="text-xs text-slate-500">{d.dosage} × {d.quantity}</div>
-                      </div>
-                      <Button variant="ghost" size="sm" onClick={() => removeDrug(idx)}>
-                        <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                      </Button>
-                    </div>
-                  ))
-                )}
-                <div className="pt-2 border-t border-slate-200 grid grid-cols-3 gap-2">
-                  <div className="col-span-1">
-                    <Select value={currentDrug} onValueChange={setCurrentDrug}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="选择药品" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {drugOptions.map((d) => (
-                          <SelectItem key={d} value={d}>{d}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="col-span-1">
-                    <Input
-                      value={currentDosage}
-                      onChange={(e) => setCurrentDosage(e.target.value)}
-                      placeholder="用法用量"
-                    />
-                  </div>
-                  <div className="col-span-1 flex gap-1">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={currentQty}
-                      onChange={(e) => setCurrentQty(Number(e.target.value))}
-                      placeholder="数量"
-                    />
-                    <Button onClick={addDrug}>
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-lg flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <span className="text-sm text-slate-600">预估金额</span>
               <span className="text-lg font-bold text-blue-600">¥{estimateAmount.toFixed(2)}</span>
             </div>
           </div>
-          <DialogFooter>
+          <div className="px-6 py-4 flex-1 overflow-y-auto">
+            <div className="flex items-center justify-between mb-3">
+              <Label className="text-sm font-medium text-slate-700">药品明细</Label>
+              <Button size="sm" onClick={() => setOrderDialogOpen(true)}>
+                <Plus className="w-4 h-4 mr-1" />
+                添加药品
+              </Button>
+            </div>
+            <div className="border border-slate-200 rounded-lg divide-y divide-slate-100">
+              {selectedDrugs.length === 0 ? (
+                <div className="text-center py-10 text-sm text-slate-400">
+                  <Pill className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                  <div>暂无药品，请点击「添加药品」</div>
+                </div>
+              ) : (
+                selectedDrugs.map((d, idx) => (
+                  <div key={idx} className="p-3 flex items-start gap-3 hover:bg-slate-50">
+                    <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0 text-xs font-medium">
+                      {idx + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-800 truncate">{d.drugName} {d.spec}</div>
+                      <div className="text-xs text-slate-500 whitespace-pre-wrap leading-relaxed mt-1">{d.contentText}</div>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => removeDrug(idx)} aria-label="删除药品">
+                      <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+          <DialogFooter className="px-6 py-3 border-t">
             <Button variant="outline" onClick={() => { setDialogOpen(false); resetForm(); }}>取消</Button>
-            <Button onClick={handleSubmit}>开具处方</Button>
+            <Button onClick={handleSubmit} disabled={selectedDrugs.length === 0}>开具处方</Button>
           </DialogFooter>
         </DialogContent>
+
+        {/* OrderDialog 药品明细录入子弹窗 */}
+        <OrderDialog
+          open={orderDialogOpen}
+          onOpenChange={setOrderDialogOpen}
+          title="添加药品"
+          orderType="long_term"
+          onConfirm={handleAddDrugFromOrder}
+        />
       </Dialog>
     </div>
   );

@@ -226,7 +226,7 @@ const PLACEHOLDER_MAP: Record<string, string> = {
   '病程记录': '记录日期时间\n患者一般情况：\n症状变化：\n治疗措施：\n病情评估：',
   '查房记录': '___医师查房，患者一般情况可/差。查体：___。指示：___。遵嘱执行。',
   '护理记录': '生命体征：T P R BP\n病情观察：\n护理措施：\n效果评价：',
-  '同意书': '一、病情及诊断\n二、治疗/手术名称\n三、风险及并发症\n四、替代方案\n五、患者意见：',
+  '同意书': '病情及诊断\n治疗/手术名称\n风险及并发症\n替代方案\n患者意见：',
   '评估': '评估日期：\n评估方法：\n评估结果：\n风险等级：\n干预措施：',
   '医嘱': '1. 护理级别：\n2. 饮食：\n3. 药物治疗：\n4. 检查项目：\n5. 其他处置：',
   '处方': '药品名称 规格\n  用法用量\n  疗程',
@@ -254,7 +254,7 @@ const PLACEHOLDER_MAP: Record<string, string> = {
   '生育史': '孕次：___  产次：___  现有子女：___人\n避孕方式：',
   '知情告知': '病情介绍：\n治疗方案：\n可能风险：\n患者意见：',
   '病例特点': '1. 患者___（性别/年龄），___起病\n2. 主要临床表现：___\n3. 既往史：___\n4. 体格检查：___\n5. 辅助检查：___',
-  '拟诊讨论': '一、诊断及依据：\n二、鉴别诊断：\n三、诊疗计划：',
+  '拟诊讨论': '诊断及依据：\n鉴别诊断：\n诊疗计划：',
   '病情告知': '病情诊断：\n严重程度：\n治疗方案：\n预后风险：\n患者/家属意见：',
   '病历摘要': '患者___，性别___，年龄___岁。\n主诉：___\n现病史：___\n既往史：___\n查体：___\n辅助检查：___\n诊断：___',
   '治疗经过': '入院后完善相关检查，予___治疗。\n患者症状逐渐缓解/加重。\n目前病情：___。',
@@ -266,18 +266,18 @@ const PLACEHOLDER_MAP: Record<string, string> = {
   '术前准备': '1. 完善术前检查\n2. 术前讨论已完成\n3. 患者及家属知情同意\n4. 术前禁食水___小时\n5. 备皮、皮试、肠道准备',
   '死亡原因': '直接死因：\n主要死因：\n辅助死因：',
   '死亡诊断': '1. 直接死亡原因\n2. 主要疾病诊断\n3. 其他疾病诊断',
-  '上级医师查房意见': '___医师查房，详细询问病史，仔细查体后指示：\n一、病情评估：\n二、诊断分析：\n三、治疗调整：\n四、注意事项：',
-  '讨论意见': '一、诊断讨论：\n二、治疗方案讨论：\n三、预后评估：\n四、最终决定：',
+  '上级医师查房意见': '___医师查房，详细询问病史，仔细查体后指示：\n病情评估：\n诊断分析：\n治疗调整：\n注意事项：',
+  '讨论意见': '诊断讨论：\n治疗方案讨论：\n预后评估：\n最终决定：',
   '交班小结': '患者___，性别___，年龄___岁，诊断：___。\n目前病情：___\n治疗方案：___\n注意事项：___\n下一班需观察：___',
   '转入诊疗计划': '1. 转入原因：\n2. 转入后诊断：\n3. 诊疗计划：\n4. 护理级别：',
   '阶段小结': '入院日期：\n小结日期：\n住院天数：\n入院诊断：\n目前诊断：\n诊疗经过：\n目前病情：\n下一步诊疗计划：',
-  '会诊意见': '会诊时间：\n会诊医师：\n一、病史特点：\n二、诊断意见：\n三、治疗建议：\n四、注意事项：',
-  '健康教育': '一、疾病知识宣教\n二、用药指导\n三、饮食指导\n四、运动与康复\n五、复诊与随访\n六、注意事项与紧急情况处理',
-  '护理评估': '一、一般资料\n二、健康状况评估\n三、心理社会评估\n四、护理体检\n五、主要护理问题',
+  '会诊意见': '会诊时间：\n会诊医师：\n病史特点：\n诊断意见：\n治疗建议：\n注意事项：',
+  '健康教育': '疾病知识宣教\n用药指导\n饮食指导\n运动与康复\n复诊与随访\n注意事项与紧急情况处理',
+  '护理评估': '一般资料\n健康状况评估\n心理社会评估\n护理体检\n主要护理问题',
   '护理计划': '护理诊断：\n1. \n2. \n护理目标：\n1. \n2. \n护理措施：\n1. \n2. ',
   '培训记录': '培训时间：\n培训主题：\n参加人员：\n培训内容：\n考核结果：',
   '会议记录': '时间：\n地点：\n主持人：\n议题：\n内容：\n决议：',
-  '工作总结': '一、工作概况\n二、主要完成工作\n三、存在问题\n四、下一步计划',
+  '工作总结': '工作概况\n主要完成工作\n存在问题\n下一步计划',
   '手术具体名称': '搜索并选择手术名称，可多选',
   '手术名称': '搜索并选择手术名称，可多选',
   '拟行手术': '搜索并选择手术名称，可多选',
@@ -347,7 +347,7 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['病程记录', '记录日期时间\n患者一般情况：\n症状变化：\n治疗措施：\n病情评估：'],
   ['查房记录', '___医师查房，患者一般情况。查体：___。指示：___。'],
   ['护理记录', '生命体征：T P R BP\n病情观察：\n护理措施：\n效果评价：'],
-  ['同意书', '一、病情及诊断\n二、治疗/手术名称\n三、风险及并发症\n四、替代方案\n五、患者意见'],
+  ['同意书', '病情及诊断\n治疗/手术名称\n风险及并发症\n替代方案\n患者意见'],
   ['评估', '评估日期：\n评估方法：\n评估结果：\n风险等级：\n干预措施：'],
   ['记录', '时间：\n内容：\n签名：'],
   ['医嘱', '1. 护理级别：\n2. 饮食：\n3. 药物治疗：\n4. 检查项目：\n5. 其他处置：'],
@@ -369,9 +369,9 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['质控', '检查项目：\n存在问题：\n整改措施：\n整改结果：'],
   ['培训', '培训主题：\n培训时间：\n参加人员：\n培训内容：\n考核结果：'],
   ['会议', '时间：\n地点：\n主持人：\n议题：\n内容：\n决议：'],
-  ['总结', '一、工作概况\n二、主要成果\n三、存在问题\n四、下一步计划'],
+  ['总结', '工作概况\n主要成果\n存在问题\n下一步计划'],
   ['随访', '随访日期：\n随访方式：\n随访内容：\n处理意见：\n下次随访：'],
-  ['教育', '一、疾病知识\n二、用药指导\n三、饮食指导\n四、注意事项\n五、复诊安排'],
+  ['教育', '疾病知识\n用药指导\n饮食指导\n注意事项\n复诊安排'],
   ['康复', '康复评估：\n康复目标：\n训练内容：\n注意事项：\n复诊计划：'],
   ['营养', '营养评估：\n营养诊断：\n营养方案：\n监测指标：'],
   ['疼痛', '疼痛部位：\n疼痛性质：\n疼痛评分：___分\n疼痛规律：\n处理措施：\n效果评价：'],
@@ -380,7 +380,7 @@ const KEYWORD_PLACEHOLDERS: [string, string][] = [
   ['病情', '患者目前病情：\n主要症状：\n体征：\n辅助检查结果：'],
   ['病史', '患者___（性别/年龄），___起病，___病程。\n主要症状：___\n既往史：___'],
   ['病例特点', '1. 一般情况：性别、年龄、职业\n2. 主诉及主要症状\n3. 既往史要点\n4. 体格检查阳性发现\n5. 辅助检查重要结果'],
-  ['拟诊讨论', '一、诊断及依据：\n二、鉴别诊断：\n三、诊疗计划：'],
+  ['拟诊讨论', '诊断及依据：\n鉴别诊断：\n诊疗计划：'],
   ['用药指导', '1. 药物名称及用法用量\n2. 常见不良反应及处理\n3. 注意事项\n4. 切勿自行增减药量或停药'],
   ['饮食指导', '1. 饮食类型：普食/半流/低盐/低脂等\n2. 推荐食物\n3. 禁忌食物\n4. 进食注意事项'],
   ['生命体征', 'T:___℃  P:___次/分  R:___次/分  BP:___/___mmHg'],
@@ -568,6 +568,7 @@ function PatientInfoItem({ label, value, labelWidth = '4em' }: { label: string; 
 }
 
 function getFieldPlaceholder(label: string, section?: string): string {
+  if (!label) return '';
   // 1. 精确匹配优先（PLACEHOLDER_MAP 已按完整 label 匹配）
   if (PLACEHOLDER_MAP[label]) return PLACEHOLDER_MAP[label];
   // 2. 关键词模糊匹配（按数组顺序，更具体的关键词排在前面）
@@ -821,6 +822,7 @@ export default function DocFormPage() {
           bedNo: contextPatient.bedNo || '',
           ward: (contextPatient as { ward?: string })?.ward || '',
           inpatientNo: (contextPatient as { inpatientNo?: string })?.inpatientNo || '',
+          admissionDate: (contextPatient as { admissionDate?: string })?.admissionDate || '',
         };
       }
       setRecord(newRec);
@@ -830,6 +832,23 @@ export default function DocFormPage() {
     loadRecord();
     return () => { cancelled = true; };
   }, [template, recordId]);
+
+  // 富文本编辑器字段分组（按 section 分组，供字段面板使用）
+  const fieldGroupsForEditor = useMemo<Array<{ group: string; fields: Array<{ key: string; label: string }> }>>(() => {
+    if (!template) return [];
+    const groups: Array<{ group: string; fields: Array<{ key: string; label: string }> }> = [];
+    const groupMap = new Map<string, Array<{ key: string; label: string }>>();
+    for (const f of template.fields) {
+      const g = f.section || '其他';
+      if (!groupMap.has(g)) {
+        const arr: Array<{ key: string; label: string }> = [];
+        groupMap.set(g, arr);
+        groups.push({ group: g, fields: arr });
+      }
+      groupMap.get(g)!.push({ key: f.key, label: f.label });
+    }
+    return groups;
+  }, [template]);
 
   useEffect(() => {
     if (!record || !template) return;
@@ -874,6 +893,90 @@ export default function DocFormPage() {
       }
     }
   }, [record?.id, template?.id]);
+
+  const fieldTypesForEditor = useMemo<Record<string, {
+    type: string;
+    label: string;
+    options?: string[];
+    placeholder?: string;
+    unit?: string;
+    min?: number;
+    max?: number;
+  }>>(() => {
+    if (!template) return {};
+    const types: Record<string, { type: string; label: string; options?: string[]; placeholder?: string; unit?: string; min?: number; max?: number }> = {};
+    const dateKeys = /date|time|日期|时间/i;
+    const numberKeys = /age|temperature|pulse|respiration|bloodPressure|bp|height|weight|spo2|days|count|amount|体温|脉搏|呼吸|血压|身高|体重|年龄|天数|数量|金额/i;
+    const doctorKeys = /doctor|physician|surgeon|医师|医生/i;
+    const nurseKeys = /nurse|护士/i;
+    const departmentKeys = /department|dept|科室/i;
+    const wardKeys = /ward|病区/i;
+    const bedKeys = /bed|床号/i;
+    const drugKeys = /drug|medicine|pharmacy|药品/i;
+    const diagnosisKeys = /diagnosis|诊断/i;
+    const surgeryKeys = /surgery.*name|operation.*name|手术名称|拟施手术/i;
+    const examKeys = /exam|检查项目/i;
+    const genderKeys = /gender|sex|性别/i;
+    const bloodTypeKeys = /blood.*type|血型/i;
+    const anesthesiaKeys = /anesthesia|麻醉方式/i;
+    const selectKeys = /ward|bed|department|dept|doctor|nurse|drug|diagnosis|surgery|anesthesia|exam|frequency|route|category|bloodType|gender|sex|性别|科室|病区|床位|医师|护士|药品|诊断|手术|麻醉|检查|频次|途径|类别|血型|婚姻|职业|学历|民族|级别|切口|体位|部位|备血|皮试|ICU|icu/i;
+    const textareaKeys = /chiefComplaint|presentIllness|pastHistory|personalHistory|familyHistory|physicalExam|specialistExam|neuroExam|auxiliaryExam|diagnosisBasis|treatmentPlan|consultOpinion|主诉|现病史|既往史|个人史|家族史|体格检查|专科检查|神经精神|辅助检查|诊断依据|诊疗计划|会诊意见|指征|目的|准备|要求|注意事项|意见|病史/i;
+
+    for (const f of template.fields) {
+      const key = f.key;
+      const label = f.label;
+      const kl = key.toLowerCase();
+
+      if (dateKeys.test(key) || dateKeys.test(label)) {
+        types[key] = { type: 'date', label };
+      } else if (numberKeys.test(key) || numberKeys.test(label)) {
+        let unit = '';
+        let min: number | undefined;
+        let max: number | undefined;
+        if (/temperature|体温/i.test(key) || /体温/i.test(label)) { unit = '℃'; min = 34; max = 42; }
+        else if (/pulse|脉搏/i.test(key) || /脉搏/i.test(label)) { unit = '次/分'; min = 40; max = 180; }
+        else if (/respiration|呼吸/i.test(key) || /呼吸/i.test(label)) { unit = '次/分'; min = 8; max = 50; }
+        else if (/bloodPressure|bp|血压/i.test(key) || /血压/i.test(label)) { unit = 'mmHg'; min = 60; max = 220; }
+        else if (/age|年龄/i.test(key) || /年龄/i.test(label)) { unit = '岁'; min = 0; max = 120; }
+        else if (/height|身高/i.test(key) || /身高/i.test(label)) { unit = 'cm'; min = 30; max = 250; }
+        else if (/weight|体重/i.test(key) || /体重/i.test(label)) { unit = 'kg'; min = 1; max = 200; }
+        else if (/spo2|血氧/i.test(key) || /血氧/i.test(label)) { unit = '%'; min = 50; max = 100; }
+        else if (/days|天数/i.test(key) || /天数/i.test(label)) { unit = '天'; }
+        types[key] = { type: 'number', label, unit, min, max };
+      } else if (doctorKeys.test(kl) || /医师|医生/.test(label)) {
+        types[key] = { type: 'doctor', label };
+      } else if (nurseKeys.test(kl) || /护士/.test(label)) {
+        types[key] = { type: 'nurse', label };
+      } else if (departmentKeys.test(kl) || /科室/.test(label)) {
+        types[key] = { type: 'department', label };
+      } else if (wardKeys.test(kl) || /病区/.test(label)) {
+        types[key] = { type: 'ward', label };
+      } else if (bedKeys.test(kl) || /床号/.test(label)) {
+        types[key] = { type: 'bed', label };
+      } else if (drugKeys.test(kl) || /药品/.test(label)) {
+        types[key] = { type: 'drug', label };
+      } else if (surgeryKeys.test(kl) || /手术名称|拟施手术/.test(label)) {
+        types[key] = { type: 'surgery', label };
+      } else if (diagnosisKeys.test(kl) || /诊断/.test(label)) {
+        types[key] = { type: 'diagnosis', label };
+      } else if (examKeys.test(kl) || /检查项目/.test(label)) {
+        types[key] = { type: 'exam', label };
+      } else if (anesthesiaKeys.test(kl) || /麻醉方式/.test(label)) {
+        types[key] = { type: 'anesthesia', label };
+      } else if (genderKeys.test(kl) || /性别/.test(label)) {
+        types[key] = { type: 'gender', label };
+      } else if (bloodTypeKeys.test(kl) || /血型/.test(label)) {
+        types[key] = { type: 'bloodType', label };
+      } else if (selectKeys.test(key) || selectKeys.test(label)) {
+        types[key] = { type: 'select', label };
+      } else if (textareaKeys.test(key) || textareaKeys.test(label)) {
+        types[key] = { type: 'textarea', label, placeholder: `请输入${label}内容...` };
+      } else {
+        types[key] = { type: 'text', label };
+      }
+    }
+    return types;
+  }, [template]);
 
   const updateField = (key: string, value: string) => {
     setRecord((prev) => {
@@ -1119,6 +1222,15 @@ export default function DocFormPage() {
   const renderRichHtmlForDisplay = (html: string, formData: Record<string, string | string[]>): string => {
     let result = html;
     result = result.replace(/__EMBLEM_URL__/g, emblemUrl);
+    // 空值的 assistant / assistantSignature 字段整行删除，避免残留「助手」相关标签
+    const emptyHiddenKeys = ['assistant', 'assistantSignature'];
+    for (const k of emptyHiddenKeys) {
+      const v = formData[k];
+      const isEmpty = v === undefined || v === null || (Array.isArray(v) ? v.join('').trim() === '' : String(v).trim() === '');
+      if (isEmpty) {
+        result = result.replace(/<div[^>]*style="[^"]*line-height:1\.8[^"]*"[^>]*>\s*<span[^>]*>[^<]*：<\/span>\s*<span[^>]*data-field="assistantSignature?"[^>]*>[^<]*<\/span>\s*<\/div>/g, '');
+      }
+    }
     result = result.replace(/<div[^>]*style="[^"]*line-height:1\.8[^>]*>\s*<span[^>]*font-weight:bold[^>]*>[^<]*：<\/span>\s*<span[^>]*data-field="([^"]+)"[^>]*>[^<]*<\/span>\s*<\/div>\s*<p[^>]*>\s*<span[^>]*data-field="\1"[^>]*>[^<]*<\/span>\s*<\/p>/g, (_, _key) => {
       return '';
     });
@@ -1644,7 +1756,33 @@ export default function DocFormPage() {
           flexDirection: 'column',
         }}
       >
-        {/* 编辑区内部可滚动 */}
+        {/* 编辑区：富文本模式下编辑器撑满容器（菜单/工具栏/标尺在纸外），表单模式保留 A4 白纸结构 */}
+        {useRichMode ? (
+          <div className="flex-1 flex flex-col overflow-hidden print:overflow-visible">
+            <RichTextEditor
+              value={(() => {
+                let v = richHtml.replace(/__EMBLEM_URL__/g, emblemUrl);
+                v = v.replace(/background:#fef3c7;?/g, 'background:transparent;');
+                v = v.replace(/color:#d97706;?/g, 'color:inherit;');
+                v = v.replace(/border-radius:2px;?/g, '');
+                v = v.replace(/padding:1px 4px;?/g, 'padding:0 2px;');
+                v = v.replace(/font-size:0\.9em;?/g, 'font-size:inherit;');
+                return v;
+              })()}
+              onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}
+              minHeight="100%"
+              pageNumberEnabled={pageNumberEnabled}
+              onPageNumberChange={setPageNumberEnabled}
+              title={template.name + ' - 模板编辑器'}
+              showTitleBar={true}
+              showFieldPanel={true}
+              fieldGroups={fieldGroupsForEditor}
+              fieldTypes={fieldTypesForEditor}
+              onFieldChange={(key: string, value: string) => updateField(key, value)}
+              exportFileNamePrefix={`${record?.patientName || '患者'}_${template.name || '病历'}`}
+            />
+          </div>
+        ) : (
         <div
           className="overflow-x-hidden overflow-y-auto flex-1 p-4 print:overflow-visible print:p-0"
           style={{ scrollbarWidth: 'thin' }}
@@ -1712,15 +1850,7 @@ export default function DocFormPage() {
               )}
 
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
-              {useRichMode ? (
-                <RichTextEditor
-                  value={richHtml.replace(/__EMBLEM_URL__/g, emblemUrl)}
-                  onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}
-                  minHeight="800px"
-                  pageNumberEnabled={pageNumberEnabled}
-                  onPageNumberChange={setPageNumberEnabled}
-                />
-              ) : template.id === 79
+              {template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
                 : (
                   <>
@@ -1824,6 +1954,7 @@ export default function DocFormPage() {
             </div>
         </div>
         </div>
+        )}
 
         {/* 底部固定操作栏（sticky，编辑时始终可见） */}
         <div
@@ -2037,7 +2168,7 @@ function isDoctorField(field: DocField): boolean {
   // label 关键词匹配（含职称类前缀的医师字段）
   const doctorLabelKws = [
     '医师', '医生', '主任', '经治', '主治', '上级', '值班', '术者',
-    '麻醉医师', '医师签名', '主刀', '助手',
+    '麻醉医师', '医师签名', '主刀',
   ];
   if (doctorLabelKws.some((kw) => field.label.includes(kw))) return true;
   // key 匹配
@@ -2670,9 +2801,9 @@ function renderFormSections(
               <button
                 type="button"
                 className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '3em' }}
+                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '100px' }}
               >
-                <span className="inline-flex items-center gap-1 w-full">
+                <span className="inline-flex items-center gap-1 w-full overflow-hidden">
                   <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
                   <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
                 </span>
@@ -2797,10 +2928,10 @@ function renderFormSections(
               className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
             >
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
-              {field.type !== 'doctor' && (
+              {field.type !== 'doctor' && field.label && (
                 <span
-                  className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '100px', textAlign: 'right', paddingRight: '8px' } : undefined}
+                  className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px' } : undefined}
                 >
                   {field.label}：
                 </span>

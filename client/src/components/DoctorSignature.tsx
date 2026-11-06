@@ -71,7 +71,7 @@ const SignatureContent: React.FC<{
         className="inline-flex items-center justify-center overflow-visible"
         style={{ minWidth: '40px', minHeight: maxHeight }}
       >
-        <img
+        <Image
           src={url}
           alt={`${name}签名`}
           onError={handleError}
@@ -172,7 +172,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     }
   };
 
-  // 过滤医生列表
+  // 过滤医生列表（按姓名去重，同名只保留第一个，优先保留有签名的）
   const filteredDoctors = useMemo(() => {
     const kw = debouncedKeyword.toLowerCase();
     let results = doctors;
@@ -185,8 +185,21 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         );
       });
     }
+    // 按姓名去重：同名只保留一个，优先保留有签名图片的
+    const seen = new Map<string, Doctor>();
+    for (const doc of results) {
+      const existing = seen.get(doc.name);
+      if (!existing) {
+        seen.set(doc.name, doc);
+      } else if (!existing.hasSignature && doc.hasSignature) {
+        // 已有条目无签名、新条目有签名 → 替换为有签名的
+        seen.set(doc.name, doc);
+      }
+      // 否则保留第一个
+    }
+    const deduped = Array.from(seen.values());
     // 最多渲染 100 条
-    return results.slice(0, 100);
+    return deduped.slice(0, 100);
   }, [doctors, debouncedKeyword]);
 
   const handleSelectDoctor = (doc: Doctor) => {
@@ -411,12 +424,28 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                       </div>
                     </div>
                     {url ? (
-                      <div className="w-16 h-6 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      <div
+                        className="flex-shrink-0 flex items-center justify-center"
+                        style={{
+                          width: '72px',
+                          height: '28px',
+                          overflow: 'visible',
+                        }}
+                      >
                         <Image
                           src={url}
                           alt={`${doc.name}签名`}
-                          className="w-full h-full object-contain opacity-80"
-                          style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
+                          style={{
+                            maxWidth: '100%',
+                            maxHeight: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            display: 'block',
+                            backgroundColor: 'transparent',
+                            backgroundImage: 'none',
+                            opacity: 0.85,
+                          }}
                         />
                       </div>
                     ) : (

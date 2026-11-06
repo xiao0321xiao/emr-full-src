@@ -494,12 +494,12 @@ export default function NisVitalSignsPage() {
                 <TableHead>患者</TableHead>
                 <TableHead>床号</TableHead>
                 <TableHead>测量时间</TableHead>
-                <TableHead>体温(℃)</TableHead>
-                <TableHead>脉搏(次/分)</TableHead>
-                <TableHead>呼吸(次/分)</TableHead>
-                <TableHead>血压(mmHg)</TableHead>
-                <TableHead>血氧饱和度 SpO₂(%)</TableHead>
-                <TableHead>护士</TableHead>
+                <TableHead className="min-w-[72px] whitespace-nowrap">体温(℃)</TableHead>
+                <TableHead className="min-w-[88px] whitespace-nowrap">脉搏(次/分)</TableHead>
+                <TableHead className="min-w-[88px] whitespace-nowrap">呼吸(次/分)</TableHead>
+                <TableHead className="min-w-[96px] whitespace-nowrap">血压(mmHg)</TableHead>
+                <TableHead className="min-w-[130px] whitespace-nowrap">血氧饱和度 SpO₂(%)</TableHead>
+                <TableHead className="min-w-[64px] whitespace-nowrap">护士</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>

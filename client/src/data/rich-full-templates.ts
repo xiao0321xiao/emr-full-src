@@ -2,7 +2,7 @@
 // key 与 docTemplates 的 id 对齐
 // 模板结构：院徽+中英文院名居中 → 文书标题 → 患者信息栏 → 分节内容 → 签名落款
 
-const FIELD_STYLE = 'background:#fef3c7;color:#d97706;padding:1px 4px;border-radius:2px;font-size:0.9em;display:inline-block;';
+const FIELD_STYLE = 'color:#1a202c;border-bottom:1px dashed #c8c8c8;padding:0 2px;cursor:text;display:inline-block;min-width:40px;';
 
 function field(key: string, label: string): string {
   return `<span class="field-placeholder" data-field="${key}" style="${FIELD_STYLE}">{${label}}</span>`;
@@ -30,22 +30,22 @@ function buildHeader(title: string, titleColor = '#000'): string {
 </div>`;
 }
 
-// 患者信息栏（表格布局，两列或三列字段）
+// 患者信息栏（flex 自动换行布局，每行自适应列数，字段不挤压）
 function buildPatientInfoBar(fields: Array<[string, string, string]>): string {
   // fields: [label, fieldKey, minWidth]
   const cells = fields.map(([label, key, minW]) => `
-    <td style="padding:3px 6px;font-size:12px;white-space:nowrap;">
-      <span>${label}：</span>
-      <span style="display:inline-block;min-width:${minW};border-bottom:1px solid #94a3b8;text-align:center;padding:0 2px;line-height:1.4;">
+    <div style="display:flex;align-items:flex-end;gap:2px;min-width:${minW};flex:1 1 calc(25% - 8px);padding:2px 0;">
+      <span style="font-size:12px;white-space:nowrap;flex-shrink:0;">${label}：</span>
+      <span style="flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;">
         ${field(key, label)}
       </span>
-    </td>
+    </div>
   `).join('');
   return `
 <div style="margin-bottom:12px;font-family:SimSun,'宋体',serif;">
-  <table style="width:100%;border-collapse:collapse;font-size:12px;">
-    <tr>${cells}</tr>
-  </table>
+  <div style="display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box;">
+    ${cells}
+  </div>
 </div>`;
 }
 
@@ -64,6 +64,7 @@ function contentParagraph(text: string): string {
 
 // 带标签的内容行（标签左对齐，内容下划线）
 function labeledLine(label: string, key: string, content: string): string {
+  if (!label) return '';
   return `
 <div style="line-height:1.8;margin:4px 0;">
   <span style="font-weight:bold;">${label}：</span>
@@ -390,10 +391,10 @@ ${contentParagraph('病情评估：')}
 ${sectionTitle('查房意见')}
 ${contentParagraph(field('roundsOpinion', '上级医师查房意见'))}
 ${labeledLine('查房医师', 'supervisingDoctor', field('supervisingDoctor', '查房医师'))}
-${contentParagraph('一、病情评估：')}
-${contentParagraph('二、诊断分析：')}
-${contentParagraph('三、治疗调整：')}
-${contentParagraph('四、注意事项：')}
+${contentParagraph('病情评估：')}
+${contentParagraph('诊断分析：')}
+${contentParagraph('治疗调整：')}
+${contentParagraph('注意事项：')}
 ${contentParagraph('遵嘱执行。')}
 `;
     const signature = signatureBlock(
@@ -454,15 +455,15 @@ ${contentParagraph(field('familyOpinion', '家属意见'))}
 ${sectionTitle('讨论情况')}
 ${labeledLine('主持人', 'discussionHost', field('discussionHost', '主持人'))}
 ${labeledLine('参加人员', 'participants', field('participants', '参加人员'))}
-${contentParagraph('一、病历摘要：')}
+${contentParagraph('病历摘要：')}
 ${contentParagraph(field('caseSummary', '病历摘要'))}
-${contentParagraph('二、诊断讨论：')}
+${contentParagraph('诊断讨论：')}
 ${contentParagraph(field('diagnosisDiscussion', '诊断讨论'))}
-${contentParagraph('三、手术方案讨论：')}
+${contentParagraph('手术方案讨论：')}
 ${contentParagraph(field('surgeryDiscussion', '手术方案讨论'))}
-${contentParagraph('四、麻醉方案讨论：')}
+${contentParagraph('麻醉方案讨论：')}
 ${contentParagraph(field('anesthesiaDiscussion', '麻醉方案讨论'))}
-${contentParagraph('五、术后注意事项：')}
+${contentParagraph('术后注意事项：')}
 ${contentParagraph(field('postoperativeNotes', '术后注意事项'))}
 ${sectionTitle('总结意见')}
 ${contentParagraph(field('summaryOpinion', '总结意见'))}
@@ -731,7 +732,7 @@ ${labeledLine('手术名称', 'surgeryName', field('surgeryName', '手术名称'
 ${labeledLine('手术时长', 'surgeryDuration', field('surgeryDuration', '手术时长'))}
 ${labeledLine('麻醉方式', 'anesthesiaType', field('anesthesiaType', '麻醉方式'))}
 ${labeledLine('术　　者', 'surgeonName', field('surgeonName', '术者'))}
-${labeledLine('助　　手', 'assistant', field('assistant', '助手'))}
+${labeledLine('', 'assistant', field('assistant', ''))}
 ${labeledLine('麻醉医师', 'anesthesiologist', field('anesthesiologist', '麻醉医师'))}
 ${labeledLine('手术体位', 'patientPosition', field('patientPosition', '手术体位'))}
 ${labeledLine('切口部位', 'incisionLocation', field('incisionLocation', '切口部位'))}
@@ -753,7 +754,7 @@ ${sectionTitle('术中出血及处理')}
 ${contentParagraph(field('intraoperativeBleeding', '术中出血及处理'))}
 `;
     const signature = signatureBlock(
-      [['术者', 'surgeonName'], ['助手', 'assistant']],
+      [['术者', 'surgeonName']],
       'surgeryDate'
     );
     return header + infoBar + body + signature;
@@ -941,21 +942,21 @@ ${contentParagraph(field('departmentOpinion', '科室意见'))}
       ['谈话日期', 'recordDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、病情告知')}
+${sectionTitle('病情告知')}
 ${contentParagraph(field('diseaseIntroduction', '病情介绍'))}
-${sectionTitle('二、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '诊断'))}
-${sectionTitle('三、治疗方案')}
+${sectionTitle('治疗方案')}
 ${contentParagraph(field('treatmentPlan', '治疗方案'))}
-${sectionTitle('四、可能风险及并发症')}
+${sectionTitle('可能风险及并发症')}
 ${contentParagraph(field('possibleRisks', '可能风险及并发症'))}
 ${contentParagraph('1. 病情危重，随时可能危及生命')}
 ${contentParagraph('2. 多器官功能衰竭')}
 ${contentParagraph('3. 治疗效果不佳或病情进展')}
 ${contentParagraph('4. 其他不可预知的风险')}
-${sectionTitle('五、替代方案')}
+${sectionTitle('替代方案')}
 ${contentParagraph(field('alternativeOptions', '替代方案'))}
-${sectionTitle('六、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph(field('patientOpinion', '患者及家属意见'))}
 ${contentParagraph('患者及家属对病情、治疗方案及风险后果已充分了解，自愿同意/拒绝上述治疗，后果自行承担。')}
 `;
@@ -1000,18 +1001,18 @@ ${contentParagraph('患者及家属对病情、治疗方案及风险后果已充
       ['手术日期', 'surgeryDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、拟行手术')}
+${sectionTitle('拟行手术')}
 ${contentParagraph(field('surgeryName', '拟行手术'))}
-${sectionTitle('二、拟行麻醉方式')}
+${sectionTitle('拟行麻醉方式')}
 ${contentParagraph(field('anesthesiaType', '拟行麻醉方式'))}
-${sectionTitle('三、麻醉风险及可能并发症')}
+${sectionTitle('麻醉风险及可能并发症')}
 ${contentParagraph(field('anesthesiaRisks', '麻醉风险及可能并发症'))}
 ${contentParagraph('1. 麻醉药物过敏、中毒反应')}
 ${contentParagraph('2. 循环系统并发症（低血压、心律失常、心跳骤停等）')}
 ${contentParagraph('3. 呼吸系统并发症（窒息、呼吸道梗阻、吸入性肺炎等）')}
 ${contentParagraph('4. 椎管内麻醉可能出现头痛、神经损伤等')}
 ${contentParagraph('5. 其他不可预知的麻醉意外')}
-${sectionTitle('四、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已详细了解以上麻醉风险，同意接受上述麻醉方式，愿意承担相应风险。')}
 `;
     const signature = `
@@ -1047,13 +1048,13 @@ ${contentParagraph('我已详细了解以上麻醉风险，同意接受上述麻
       ['手术日期', 'surgeryDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、术前诊断')}
+${sectionTitle('术前诊断')}
 ${contentParagraph(field('preoperativeDiagnosis', '术前诊断'))}
-${sectionTitle('二、拟行手术名称')}
+${sectionTitle('拟行手术名称')}
 ${contentParagraph(field('surgeryName', '拟行手术名称'))}
-${sectionTitle('三、手术指征')}
+${sectionTitle('手术指征')}
 ${contentParagraph(field('surgeryIndication', '手术指征'))}
-${sectionTitle('四、手术风险及可能并发症')}
+${sectionTitle('手术风险及可能并发症')}
 ${contentParagraph(field('surgeryRisks', '手术风险及可能并发症'))}
 ${contentParagraph('1. 麻醉意外、过敏反应、心脑血管意外')}
 ${contentParagraph('2. 术中出血、损伤周围组织器官、必要时输血')}
@@ -1061,9 +1062,9 @@ ${contentParagraph('3. 术后感染、伤口愈合不良、切口疝')}
 ${contentParagraph('4. 根据术中情况改变手术方式')}
 ${contentParagraph('5. 术后并发症（根据具体手术填写）')}
 ${contentParagraph('6. 其他不可预知的风险')}
-${sectionTitle('五、替代方案')}
+${sectionTitle('替代方案')}
 ${contentParagraph(field('alternativeOptions', '替代方案'))}
-${sectionTitle('六、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已详细了解以上手术风险，同意接受手术治疗，愿意承担相应风险。')}
 `;
     const signature = `
@@ -1099,19 +1100,19 @@ ${contentParagraph('我已详细了解以上手术风险，同意接受手术治
       ['谈话日期', 'recordDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '诊断'))}
-${sectionTitle('二、输血指征')}
+${sectionTitle('输血指征')}
 ${contentParagraph(field('transfusionIndication', '输血指征'))}
-${sectionTitle('三、拟输血液成分及量')}
+${sectionTitle('拟输血液成分及量')}
 ${contentParagraph(field('transfusionPlan', '拟输血液成分及量'))}
-${sectionTitle('四、输血风险')}
+${sectionTitle('输血风险')}
 ${contentParagraph(field('transfusionRisks', '输血风险'))}
 ${contentParagraph('1. 输血反应（发热、过敏、溶血等）')}
 ${contentParagraph('2. 经血液传播疾病（肝炎、艾滋病、梅毒等）')}
 ${contentParagraph('3. 循环超负荷、电解质紊乱')}
 ${contentParagraph('4. 其他不可预知的输血反应')}
-${sectionTitle('五、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已详细了解以上输血风险，同意接受输血治疗，愿意承担相应风险。')}
 `;
     const signature = `
@@ -1147,21 +1148,21 @@ ${contentParagraph('我已详细了解以上输血风险，同意接受输血治
       ['申请日期', 'recordDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '诊断'))}
-${sectionTitle('二、拟行特殊检查')}
+${sectionTitle('拟行特殊检查')}
 ${contentParagraph(field('specialExamName', '特殊检查名称'))}
-${sectionTitle('三、检查目的')}
+${sectionTitle('检查目的')}
 ${contentParagraph(field('examPurpose', '检查目的'))}
-${sectionTitle('四、检查风险及可能并发症')}
+${sectionTitle('检查风险及可能并发症')}
 ${contentParagraph(field('examRisks', '检查风险及可能并发症'))}
 ${contentParagraph('1. 造影剂过敏反应')}
 ${contentParagraph('2. 局部出血、感染')}
 ${contentParagraph('3. 器械相关并发症')}
 ${contentParagraph('4. 其他不可预知的风险')}
-${sectionTitle('五、替代方案')}
+${sectionTitle('替代方案')}
 ${contentParagraph(field('alternativeOptions', '替代方案'))}
-${sectionTitle('六、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已详细了解以上风险，同意接受上述特殊检查，愿意承担相应风险。')}
 `;
     const signature = `
@@ -1197,20 +1198,20 @@ ${contentParagraph('我已详细了解以上风险，同意接受上述特殊检
       ['治疗日期', 'recordDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '诊断'))}
-${sectionTitle('二、拟行特殊治疗')}
+${sectionTitle('拟行特殊治疗')}
 ${contentParagraph(field('specialTreatmentName', '特殊治疗名称'))}
-${sectionTitle('三、治疗目的')}
+${sectionTitle('治疗目的')}
 ${contentParagraph(field('treatmentPurpose', '治疗目的'))}
-${sectionTitle('四、治疗风险及可能并发症')}
+${sectionTitle('治疗风险及可能并发症')}
 ${contentParagraph(field('treatmentRisks', '治疗风险及可能并发症'))}
 ${contentParagraph('1. 治疗相关不良反应')}
 ${contentParagraph('2. 治疗效果不佳或病情进展')}
 ${contentParagraph('3. 其他不可预知的风险')}
-${sectionTitle('五、替代方案')}
+${sectionTitle('替代方案')}
 ${contentParagraph(field('alternativeOptions', '替代方案'))}
-${sectionTitle('六、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已详细了解以上风险，同意接受上述特殊治疗，愿意承担相应风险。')}
 `;
     const signature = `
@@ -1246,15 +1247,15 @@ ${contentParagraph('我已详细了解以上风险，同意接受上述特殊治
       ['告知日期', 'recordDate', '12em'],
     ]);
     const body = `
-${sectionTitle('一、自费项目名称')}
+${sectionTitle('自费项目名称')}
 ${contentParagraph(field('selfPayItemName', '自费项目名称'))}
-${sectionTitle('二、使用原因及必要性')}
+${sectionTitle('使用原因及必要性')}
 ${contentParagraph(field('selfPayReason', '使用原因及必要性'))}
-${sectionTitle('三、预估费用')}
+${sectionTitle('预估费用')}
 ${contentParagraph(field('estimatedCost', '预估费用'))}
-${sectionTitle('四、医保政策告知')}
+${sectionTitle('医保政策告知')}
 ${contentParagraph('以上项目属于自费项目，不在医保报销范围内，所需费用由患者自行承担。')}
-${sectionTitle('五、患者及家属意见')}
+${sectionTitle('患者及家属意见')}
 ${contentParagraph('我已充分了解上述自费项目的内容、费用及医保政策，自愿选择使用该自费项目，费用自行承担。')}
 `;
     const signature = `
@@ -1301,11 +1302,11 @@ ${sectionTitle('家族史')}
 ${contentParagraph(field('familyHistory', '家族史'))}
 ${sectionTitle('精神检查')}
 ${contentParagraph(field('mentalExam', '精神检查'))}
-${contentParagraph('一、一般表现：')}
-${contentParagraph('二、认知活动：')}
-${contentParagraph('三、情感活动：')}
-${contentParagraph('四、意志行为：')}
-${contentParagraph('五、自知力：')}
+${contentParagraph('一般表现：')}
+${contentParagraph('认知活动：')}
+${contentParagraph('情感活动：')}
+${contentParagraph('意志行为：')}
+${contentParagraph('自知力：')}
 ${sectionTitle('心理评估')}
 ${contentParagraph(field('psychologicalAssessment', '心理评估'))}
 ${sectionTitle('诊断')}
@@ -1871,28 +1872,28 @@ ${sectionTitle('患者离开手术室前（三方共同核查）')}
       ['评估日期', 'assessmentDate', '120px'],
     ]);
     const body = `
-${sectionTitle('一、手术切口清洁程度分类')}
+${sectionTitle('手术切口清洁程度分类')}
 <div style="line-height:2;margin:4px 0;">
   <div>☐ Ⅰ类（清洁） &nbsp; ☐ Ⅱ类（清洁-污染） &nbsp; ☐ Ⅲ类（污染） &nbsp; ☐ Ⅳ类（感染）</div>
   <div>说明：${field('incisionTypeNote', '切口分类依据')}</div>
 </div>
-${sectionTitle('二、麻醉分级（ASA分级）')}
+${sectionTitle('麻醉分级（ASA分级）')}
 <div style="line-height:2;margin:4px 0;">
   <div>☐ Ⅰ级 &nbsp; ☐ Ⅱ级 &nbsp; ☐ Ⅲ级 &nbsp; ☐ Ⅳ级 &nbsp; ☐ Ⅴ级 &nbsp; ☐ Ⅵ级</div>
   <div>急诊手术：☐ 是 &nbsp; ☐ 否</div>
   <div>ASA分级依据：${field('asaGradeNote', 'ASA分级依据')}</div>
 </div>
-${sectionTitle('三、手术持续时间')}
+${sectionTitle('手术持续时间')}
 <div style="line-height:2;margin:4px 0;">
   <div>预计手术时间：${field('estimatedDuration', '预计手术时间（小时）')}</div>
   <div>☐ ≤3小时 &nbsp; ☐ ＞3小时</div>
 </div>
-${sectionTitle('四、手术风险等级')}
+${sectionTitle('手术风险等级')}
 <div style="line-height:2;margin:4px 0;">
   <div>NNIS风险指数：${field('nnisScore', 'NNIS风险指数（0-3分）')}</div>
   <div>风险等级：${field('riskLevel', '风险等级：低度/中度/高度')}</div>
 </div>
-${sectionTitle('五、风险评估与处理措施')}
+${sectionTitle('风险评估与处理措施')}
 ${contentParagraph(field('riskAssessment', '主要风险因素分析及预防处理措施：出血、感染、脏器功能损害、麻醉意外等'))}
 `;
     const signature = signatureBlock([
@@ -1918,7 +1919,7 @@ ${contentParagraph(field('riskAssessment', '主要风险因素分析及预防处
       ['访视日期', 'visitDate', '120px'],
     ]);
     const body = `
-${sectionTitle('一、病史摘要')}
+${sectionTitle('病史摘要')}
 <div style="line-height:2;margin:4px 0;">
   <div>现病史：${field('presentIllness', '现病史摘要')}</div>
   <div>既往史：${field('pastHistory', '既往病史')}</div>
@@ -1926,7 +1927,7 @@ ${sectionTitle('一、病史摘要')}
   <div>药物过敏史：${field('allergyHistory', '药物过敏史')}</div>
   <div>家族遗传病史：${field('familyHistory', '家族遗传病史')}</div>
 </div>
-${sectionTitle('二、体格检查')}
+${sectionTitle('体格检查')}
 <div style="line-height:2;margin:4px 0;">
   <div>一般情况：${field('generalCondition', '身高、体重、精神状态、营养状况')}</div>
   <div>生命体征：BP ${field('bloodPressure', '血压')} mmHg &nbsp; P ${field('pulse', '脉搏')} 次/分 &nbsp; R ${field('respiration', '呼吸')} 次/分 &nbsp; T ${field('temperature', '体温')}℃</div>
@@ -1934,11 +1935,11 @@ ${sectionTitle('二、体格检查')}
   <div>气道评估：${field('airwayAssessment', '张口度、甲颏间距、颈椎活动度、Mallampati分级')}</div>
   <div>重要脏器情况：${field('organFunction', '心、肺、肝、肾、脑等重要脏器功能')}</div>
 </div>
-${sectionTitle('三、辅助检查')}
+${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', '实验室检查、心电图、影像等重要检查结果'))}
-${sectionTitle('四、麻醉前评估')}
+${sectionTitle('麻醉前评估')}
 ${contentParagraph(field('preanesthesiaAssessment', 'ASA分级、麻醉风险评估、特殊情况说明'))}
-${sectionTitle('五、麻醉方案')}
+${sectionTitle('麻醉方案')}
 <div style="line-height:2;margin:4px 0;">
   <div>麻醉方式：${field('anesthesiaPlan', '拟行麻醉方式：全麻/椎管内/神经阻滞/复合麻醉等')}</div>
   <div>麻醉用药计划：${field('anesthesiaDrugs', '拟用麻醉药物及监测方案')}</div>
@@ -1969,7 +1970,7 @@ ${sectionTitle('五、麻醉方案')}
       ['访视时间', 'visitTime', '120px'],
     ]);
     const body = `
-${sectionTitle('一、全麻术后访视')}
+${sectionTitle('全麻术后访视')}
 <div style="line-height:2;margin:4px 0;">
   <div>意识状态：${field('consciousness', '清醒/嗜睡/昏睡/昏迷')}</div>
   <div>呼吸道通畅情况：${field('airwayPatency', '呼吸道是否通畅、有无梗阻')}</div>
@@ -1979,16 +1980,16 @@ ${sectionTitle('一、全麻术后访视')}
   <div>恶心呕吐：${field('nauseaVomiting', '有无恶心呕吐及处理')}</div>
   <div>其他并发症：${field('otherComplications', '其他麻醉相关并发症')}</div>
 </div>
-${sectionTitle('二、椎管内麻醉术后访视')}
+${sectionTitle('椎管内麻醉术后访视')}
 <div style="line-height:2;margin:4px 0;">
   <div>感觉阻滞恢复：${field('sensoryRecovery', '感觉阻滞平面及恢复情况')}</div>
   <div>运动阻滞恢复：${field('motorRecovery', '运动阻滞恢复情况')}</div>
   <div>头痛：${field('postopHeadache', '有无头痛、背痛及处理')}</div>
   <div>其他：${field('spinalOther', '其他情况')}</div>
 </div>
-${sectionTitle('三、处理措施')}
+${sectionTitle('处理措施')}
 ${contentParagraph(field('postopTreatment', '访视发现的问题及处理措施、随访结果'))}
-${sectionTitle('四、总体评价')}
+${sectionTitle('总体评价')}
 ${contentParagraph(field('overallEvaluation', '麻醉后恢复总体评价、麻醉质量总结'))}
 `;
     const signature = signatureBlock([
@@ -2063,11 +2064,11 @@ ${contentParagraph(field('dischargeDestination', '出室去向：回病房/ICU/�
       ['拟定手术', 'surgeryName', '220px'],
     ]);
     const body = `
-${sectionTitle('一、病情及手术必要性')}
+${sectionTitle('病情及手术必要性')}
 ${contentParagraph(field('diseaseSituation', '病情介绍、诊断依据、手术治疗的必要性及目的'))}
-${sectionTitle('二、手术方案及替代方案')}
+${sectionTitle('手术方案及替代方案')}
 ${contentParagraph(field('surgeryPlan', '拟行手术方式、麻醉方式；保守治疗等替代方案及其利弊'))}
-${sectionTitle('三、手术风险及可能并发症')}
+${sectionTitle('手术风险及可能并发症')}
 <div style="line-height:1.9;margin:4px 0;font-size:13px;">
   <p style="text-indent:2em;">医师已向我详细告知以下风险和并发症（包括但不限于）：</p>
   <div style="padding-left:2em;">1. ${field('risk1', '麻醉意外、过敏、心跳呼吸骤停等麻醉相关风险')}</div>
@@ -2079,7 +2080,7 @@ ${sectionTitle('三、手术风险及可能并发症')}
   <div style="padding-left:2em;">7. ${field('risk7', '肿瘤无法根治切除或术后复发、转移')}</div>
   <div style="padding-left:2em;">8. ${field('risk8', '其他不可预见的意外情况及并发症')}</div>
 </div>
-${sectionTitle('四、患者/家属知情选择')}
+${sectionTitle('患者/家属知情选择')}
 ${contentParagraph(field('informedChoice', '我已充分了解病情和手术风险，经慎重考虑，同意接受手术治疗，愿意承担相应风险。我理解手术中可能出现预料之外的情况，授权医师根据实际情况做出合理处置。'))}
 `;
     const signature = `
@@ -2125,9 +2126,9 @@ ${contentParagraph(field('informedChoice', '我已充分了解病情和手术风
       ['麻醉方式', 'anesthesiaType', '220px'],
     ]);
     const body = `
-${sectionTitle('一、麻醉方式介绍')}
+${sectionTitle('麻醉方式介绍')}
 ${contentParagraph(field('anesthesiaIntroduction', '拟实施的麻醉方式及选择依据'))}
-${sectionTitle('二、麻醉风险及可能并发症')}
+${sectionTitle('麻醉风险及可能并发症')}
 <div style="line-height:1.9;margin:4px 0;font-size:13px;padding-left:2em;">
   <div>1. ${field('risk1', '麻醉药物过敏、高敏反应、局麻药中毒')}</div>
   <div>2. ${field('risk2', '呼吸抑制、缺氧、呼吸道梗阻、误吸')}</div>
@@ -2138,9 +2139,9 @@ ${sectionTitle('二、麻醉风险及可能并发症')}
   <div>7. ${field('risk7', '输血及输液相关并发症')}</div>
   <div>8. ${field('risk8', '其他不可预见的麻醉意外及并发症')}</div>
 </div>
-${sectionTitle('三、特殊情况说明')}
+${sectionTitle('特殊情况说明')}
 ${contentParagraph(field('specialInstructions', '患者特殊体质、合并症对麻醉的影响及应对措施'))}
-${sectionTitle('四、知情选择')}
+${sectionTitle('知情选择')}
 ${contentParagraph(field('informedChoice', '我已充分了解麻醉相关风险，同意接受上述麻醉方式。我理解在麻醉过程中可能出现预料之外的情况，授权麻醉医师根据实际情况做出合理处置。'))}
 `;
     const signature = `
@@ -2181,11 +2182,11 @@ ${contentParagraph(field('informedChoice', '我已充分了解麻醉相关风险
       ['输血目的', 'transfusionPurpose', '220px'],
     ]);
     const body = `
-${sectionTitle('一、输血必要性')}
+${sectionTitle('输血必要性')}
 ${contentParagraph(field('transfusionNecessity', '病情需要输血治疗的原因及目的'))}
-${sectionTitle('二、拟输血液成分及剂量')}
+${sectionTitle('拟输血液成分及剂量')}
 ${contentParagraph(field('transfusionPlan', '拟输成分：红细胞/血浆/血小板/冷沉淀等；预计输血量'))}
-${sectionTitle('三、输血风险及可能不良反应')}
+${sectionTitle('输血风险及可能不良反应')}
 <div style="line-height:1.9;margin:4px 0;font-size:13px;padding-left:2em;">
   <div>1. ${field('risk1', '非溶血性发热反应、过敏反应')}</div>
   <div>2. ${field('risk2', '溶血反应（急性/迟发性）')}</div>
@@ -2195,7 +2196,7 @@ ${sectionTitle('三、输血风险及可能不良反应')}
   <div>6. ${field('risk6', '枸橼酸盐中毒、高钾血症、酸碱平衡紊乱等')}</div>
   <div>7. ${field('risk7', '其他不可预见的输血不良反应')}</div>
 </div>
-${sectionTitle('四、知情选择')}
+${sectionTitle('知情选择')}
 ${contentParagraph(field('informedChoice', '我已充分了解输血的必要性和风险，经慎重考虑，同意/不同意接受输血治疗。我理解输血存在上述风险，愿意承担相应后果。'))}
 `;
     const signature = `
@@ -2236,11 +2237,11 @@ ${contentParagraph(field('informedChoice', '我已充分了解输血的必要性
       ['检查目的', 'examPurpose', '220px'],
     ]);
     const body = `
-${sectionTitle('一、检查目的及必要性')}
+${sectionTitle('检查目的及必要性')}
 ${contentParagraph(field('examNecessity', '检查的目的、意义及对诊断治疗的必要性'))}
-${sectionTitle('二、检查方法简述')}
+${sectionTitle('检查方法简述')}
 ${contentParagraph(field('examMethod', '检查方法、操作过程及注意事项'))}
-${sectionTitle('三、检查风险及可能并发症')}
+${sectionTitle('检查风险及可能并发症')}
 <div style="line-height:1.9;margin:4px 0;font-size:13px;padding-left:2em;">
   <div>1. ${field('risk1', '造影剂/药物过敏反应')}</div>
   <div>2. ${field('risk2', '出血、血肿、血管损伤')}</div>
@@ -2250,7 +2251,7 @@ ${sectionTitle('三、检查风险及可能并发症')}
   <div>6. ${field('risk6', '检查失败或结果不明确，可能需要复查或追加检查')}</div>
   <div>7. ${field('risk7', '其他不可预见的意外及并发症')}</div>
 </div>
-${sectionTitle('四、知情选择')}
+${sectionTitle('知情选择')}
 ${contentParagraph(field('informedChoice', '我已充分了解该特殊检查的目的、方法和风险，经慎重考虑，同意接受该项检查。我理解检查中可能出现意外情况，授权医师根据实际情况做出合理处置。'))}
 `;
     const signature = `
@@ -2291,11 +2292,11 @@ ${contentParagraph(field('informedChoice', '我已充分了解该特殊检查的
       ['治疗项目', 'treatmentItem', '220px'],
     ]);
     const body = `
-${sectionTitle('一、治疗目的及必要性')}
+${sectionTitle('治疗目的及必要性')}
 ${contentParagraph(field('treatmentNecessity', '特殊治疗的目的、意义及必要性'))}
-${sectionTitle('二、治疗方案简介')}
+${sectionTitle('治疗方案简介')}
 ${contentParagraph(field('treatmentPlan', '治疗方法、操作过程、预计疗程及注意事项'))}
-${sectionTitle('三、治疗风险及可能并发症')}
+${sectionTitle('治疗风险及可能并发症')}
 <div style="line-height:1.9;margin:4px 0;font-size:13px;padding-left:2em;">
   <div>1. ${field('risk1', '药物/器械过敏反应、毒性反应')}</div>
   <div>2. ${field('risk2', '治疗效果不确定、病情无明显改善甚至加重')}</div>
@@ -2305,7 +2306,7 @@ ${sectionTitle('三、治疗风险及可能并发症')}
   <div>6. ${field('risk6', '需追加治疗或更换治疗方案')}</div>
   <div>7. ${field('risk7', '其他不可预见的意外及并发症')}</div>
 </div>
-${sectionTitle('四、知情选择')}
+${sectionTitle('知情选择')}
 ${contentParagraph(field('informedChoice', '我已充分了解该特殊治疗的目的、方法和风险，经慎重考虑，同意接受该项治疗。我理解治疗效果存在个体差异，愿意配合治疗并承担相应风险。'))}
 `;
     const signature = `
@@ -2392,9 +2393,9 @@ ${contentParagraph(field('familyOpinion', '我已了解患者病情危重，医�
       ['签字日期', 'signDate', '220px'],
     ]);
     const body = `
-${sectionTitle('一、自费项目说明')}
+${sectionTitle('自费项目说明')}
 ${contentParagraph(field('selfPayDescription', '根据医保政策规定，以下药品/材料/检查/治疗项目不属于医保报销范围，需由患者个人全部承担费用。医师已向我详细告知上述项目的必要性、费用及医保报销政策。'))}
-${sectionTitle('二、自费项目明细')}
+${sectionTitle('自费项目明细')}
 <table style="width:100%;border-collapse:collapse;font-size:12px;margin:8px 0;">
   <tr style="border-bottom:1px solid #94a3b8;">
     <th style="text-align:left;padding:4px 6px;">项目类别</th>
@@ -2421,7 +2422,7 @@ ${sectionTitle('二、自费项目明细')}
     <td style="padding:4px 6px;">${field('item3Usage', '用途说明')}</td>
   </tr>
 </table>
-${sectionTitle('三、患者/家属意见')}
+${sectionTitle('患者/家属意见')}
 ${contentParagraph(field('patientOpinion', '我已了解以上自费项目的用途、费用及医保政策，经慎重考虑，同意使用以上自费项目，费用由我个人承担。'))}
 `;
     const signature = `
@@ -2659,19 +2660,19 @@ ${sectionTitle('处理意见')}
       ['记录日期时间', 'recordDateTime', '200px'],
     ]);
     const body = `
-${sectionTitle('一、生命体征')}
+${sectionTitle('生命体征')}
 <div style="line-height:2;margin:4px 0;">
   <div>T：${field('temperature', '体温')}℃ &nbsp; P：${field('pulse', '脉搏')} 次/分 &nbsp; R：${field('respiration', '呼吸')} 次/分</div>
   <div>BP：${field('bloodPressure', '血压')} mmHg &nbsp; SpO₂：${field('spo2', '血氧饱和度')}%</div>
   <div>疼痛评分：${field('painScore', '疼痛评分（NRS）')} 分</div>
 </div>
-${sectionTitle('二、病情观察')}
+${sectionTitle('病情观察')}
 ${contentParagraph(field('conditionObservation', '患者意识状态、精神状态、症状变化、治疗反应等'))}
-${sectionTitle('三、护理措施')}
+${sectionTitle('护理措施')}
 ${contentParagraph(field('nursingMeasures', '执行的护理操作、治疗执行情况、基础护理、专科护理、安全护理、健康教育等'))}
-${sectionTitle('四、护理效果评价')}
+${sectionTitle('护理效果评价')}
 ${contentParagraph(field('nursingEvaluation', '护理措施效果、患者反应、存在问题及改进措施'))}
-${sectionTitle('五、注意事项')}
+${sectionTitle('注意事项')}
 ${contentParagraph(field('notes', '下一步观察重点、需注意事项、交接班重点'))}
 `;
     const signature = signatureBlock([
@@ -2697,9 +2698,9 @@ ${contentParagraph(field('notes', '下一步观察重点、需注意事项、交
       ['联系电话', 'phone', '120px'],
     ]);
     const body = `
-${sectionTitle('一、病史摘要')}
+${sectionTitle('病史摘要')}
 ${contentParagraph(field('medicalHistory', '起病时间、主要症状、诊疗经过、病情演变、目前诊断及治疗情况（需连续治疗一年以上）'))}
-${sectionTitle('二、精神检查')}
+${sectionTitle('精神检查')}
 <div style="line-height:2;margin:4px 0;">
   <div>一般表现：${field('generalExam', '意识、仪态、接触合作程度')}</div>
   <div>感知思维：${field('thoughtExam', '感知觉、思维形式及内容')}</div>
@@ -2707,11 +2708,11 @@ ${sectionTitle('二、精神检查')}
   <div>意志行为：${field('volitionExam', '意志活动、行为表现')}</div>
   <div>智能自知力：${field('insightExam', '记忆力、计算力、定向力、自知力')}</div>
 </div>
-${sectionTitle('三、辅助检查')}
+${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', '相关辅助检查结果（脑电、影像、心理测评等）'))}
-${sectionTitle('四、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '诊断及诊断依据（按ICD-10标准）'))}
-${sectionTitle('五、社会功能评估')}
+${sectionTitle('社会功能评估')}
 <div style="line-height:2;margin:4px 0;">
   <div>个人生活自理能力：${field('selfCareAbility', '完全/大部分/部分/不能自理')}</div>
   <div>家庭生活职能表现：${field('familyFunction', '良好/一般/较差/丧失')}</div>
@@ -2719,7 +2720,7 @@ ${sectionTitle('五、社会功能评估')}
   <div>职业劳动能力：${field('vocationalAbility', '正常/轻度下降/中度下降/重度丧失')}</div>
   <div>社交活动能力：${field('socialAbility', '正常/轻度下降/中度下降/重度丧失')}</div>
 </div>
-${sectionTitle('六、鉴定结论')}
+${sectionTitle('鉴定结论')}
 <div style="line-height:2;margin:4px 0;">
   <div>精神残疾等级：${field('disabilityLevel', '一级/二级/三级/四级')}</div>
   <div>鉴定依据：${field('鉴定依据', '依据《精神残疾评定标准》评定')}</div>
@@ -2766,21 +2767,21 @@ ${sectionTitle('六、鉴定结论')}
       ['质控评分', 'qcScore', '60px'],
     ]);
     const body = `
-${sectionTitle('一、病历质量评分')}
+${sectionTitle('病历质量评分')}
 <div style="line-height:2;margin:4px 0;">
   <div>总分：${field('qcScore', '质控评分')} 分 &nbsp;&nbsp; 等级：${field('qcGrade', '甲级/乙级/丙级')}</div>
   <div>单项扣分：${field('deductions', '各项扣分明细')}</div>
 </div>
-${sectionTitle('二、存在问题')}
+${sectionTitle('存在问题')}
 <div style="line-height:2;margin:4px 0;">
-  <div>（一）书写缺陷：${field('writingDefects', '书写方面存在的问题')}</div>
-  <div>（二）内容缺陷：${field('contentDefects', '内容方面存在的问题')}</div>
-  <div>（三）时限缺陷：${field('timingDefects', '时限方面存在的问题')}</div>
-  <div>（四）其他问题：${field('otherDefects', '其他方面问题')}</div>
+  <div>书写缺陷：${field('writingDefects', '书写方面存在的问题')}</div>
+  <div>内容缺陷：${field('contentDefects', '内容方面存在的问题')}</div>
+  <div>时限缺陷：${field('timingDefects', '时限方面存在的问题')}</div>
+  <div>其他问题：${field('otherDefects', '其他方面问题')}</div>
 </div>
-${sectionTitle('三、整改意见')}
+${sectionTitle('整改意见')}
 ${contentParagraph(field('rectificationOpinions', '具体整改意见和要求，限期整改时间'))}
-${sectionTitle('四、整改反馈')}
+${sectionTitle('整改反馈')}
 ${contentParagraph(field('rectificationFeedback', '科室整改情况及反馈意见'))}
 `;
     const signature = `
@@ -2820,11 +2821,11 @@ ${contentParagraph(field('rectificationFeedback', '科室整改情况及反馈�
       ['入院日期', 'admissionDate', '120px'],
     ]);
     const body = `
-${sectionTitle('一、月经婚育史')}
+${sectionTitle('月经婚育史')}
 ${contentParagraph(field('obstetricHistory', '初潮年龄、月经周期、经期、经量；结婚年龄、配偶健康；孕产史、流产史、难产史、产后出血史；前次分娩方式及新生儿情况'))}
-${sectionTitle('二、本次妊娠经过')}
+${sectionTitle('本次妊娠经过')}
 ${contentParagraph(field('pregnancyCourse', '早孕反应、胎动时间、孕期产检情况、孕期并发症（妊高症、糖尿病、贫血等）、孕期用药及感染史'))}
-${sectionTitle('三、产科检查')}
+${sectionTitle('产科检查')}
 <div style="line-height:2;margin:4px 0;">
   <div>宫高：${field('fundalHeight', '宫高')} cm &nbsp; 腹围：${field('abdominalCircumference', '腹围')} cm</div>
   <div>胎方位：${field('fetalPosition', '胎方位（LOA/ROA等）')} &nbsp; 胎心：${field('fetalHeart', '胎心音')} 次/分</div>
@@ -2832,11 +2833,11 @@ ${sectionTitle('三、产科检查')}
   <div>宫缩：${field('contraction', '宫缩情况：有/无、频率、强度')}</div>
   <div>阴道检查：${field('vaginalExam', '宫颈消退、宫口扩张、先露位置、胎膜情况')}</div>
 </div>
-${sectionTitle('四、辅助检查')}
+${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', 'B超、胎心监护、血尿常规、凝血功能、生化等重要检查结果'))}
-${sectionTitle('五、初步诊断')}
+${sectionTitle('初步诊断')}
 ${contentParagraph(field('preliminaryDiagnosis', '诊断：孕X产X 宫内妊娠X周 胎位 妊娠合并症等'))}
-${sectionTitle('六、处理计划')}
+${sectionTitle('处理计划')}
 ${contentParagraph(field('managementPlan', '分娩方式评估、待产计划、终止妊娠指征及时机、分娩镇痛计划、新生儿复苏准备'))}
 `;
     const signature = signatureBlock([
@@ -2864,13 +2865,13 @@ ${contentParagraph(field('managementPlan', '分娩方式评估、待产计划、
       ['供史者', 'informant', '80px'],
     ]);
     const body = `
-${sectionTitle('一、出生及喂养史')}
+${sectionTitle('出生及喂养史')}
 ${contentParagraph(field('birthFeedingHistory', '胎龄、出生体重、分娩方式、有无窒息、Apgar评分；喂养方式（母乳/人工/混合）、食欲、大小便情况；生长发育情况'))}
-${sectionTitle('二、既往史及预防接种')}
+${sectionTitle('既往史及预防接种')}
 ${contentParagraph(field('pastHistory', '既往患病史、过敏史、手术外伤史、输血史；预防接种完成情况'))}
-${sectionTitle('三、家族史')}
+${sectionTitle('家族史')}
 ${contentParagraph(field('familyHistory', '父母年龄、健康状况、有无遗传性疾病史；兄弟姐妹健康情况；家族中有无类似疾病患者'))}
-${sectionTitle('四、体格检查')}
+${sectionTitle('体格检查')}
 <div style="line-height:2;margin:4px 0;">
   <div>一般状况：${field('generalExam', '精神状态、面色、哭声、反应、发育营养')}</div>
   <div>皮肤黏膜：${field('skinExam', '皮肤颜色、弹性、皮疹、黄染、出血点')}</div>
@@ -2882,9 +2883,9 @@ ${sectionTitle('四、体格检查')}
   <div>脊柱四肢肛门：${field('spineLimbExam', '脊柱、四肢、关节、肛门')}</div>
   <div>神经系统：${field('neuroExam', '原始反射、肌力肌张力、病理征')}</div>
 </div>
-${sectionTitle('五、辅助检查')}
+${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', '相关实验室检查、影像检查结果'))}
-${sectionTitle('六、初步诊断及治疗计划')}
+${sectionTitle('初步诊断及治疗计划')}
 ${contentParagraph(field('diagnosisPlan', '初步诊断、诊断依据、鉴别诊断、治疗方案'))}
 `;
     const signature = signatureBlock([
@@ -2910,11 +2911,11 @@ ${contentParagraph(field('diagnosisPlan', '初步诊断、诊断依据、鉴别�
       ['视力（OD/OS）', 'visualAcuity', '120px'],
     ]);
     const body = `
-${sectionTitle('一、主诉')}
+${sectionTitle('主诉')}
 ${contentParagraph(field('chiefComplaint', '主要症状及持续时间'))}
-${sectionTitle('二、现病史')}
+${sectionTitle('现病史')}
 ${contentParagraph(field('presentIllness', '疾病发生发展、诊治经过、目前情况'))}
-${sectionTitle('三、眼科专科检查')}
+${sectionTitle('眼科专科检查')}
 <div style="line-height:2;margin:4px 0;font-size:13px;">
   <div>视力：右眼 ${field('odV', '右眼视力')} &nbsp; 左眼 ${field('osV', '左眼视力')}</div>
   <div>眼压：右眼 ${field('odIop', '右眼眼压')} mmHg &nbsp; 左眼 ${field('osIop', '左眼眼压')} mmHg</div>
@@ -2928,16 +2929,109 @@ ${sectionTitle('三、眼科专科检查')}
   <div>玻璃体：${field('vitreous', '玻璃体情况')}</div>
   <div>眼底：${field('fundus', '视盘、黄斑、视网膜血管、周边视网膜')}</div>
 </div>
-${sectionTitle('四、辅助检查')}
+${sectionTitle('辅助检查')}
 ${contentParagraph(field('auxiliaryExam', '相关专科检查：OCT、视野、眼底造影、B超、角膜内皮计数等'))}
-${sectionTitle('五、诊断')}
+${sectionTitle('诊断')}
 ${contentParagraph(field('diagnosis', '初步诊断及诊断依据'))}
-${sectionTitle('六、治疗计划')}
+${sectionTitle('治疗计划')}
 ${contentParagraph(field('treatmentPlan', '治疗方案：药物/手术/激光等，随访计划'))}
 `;
     const signature = signatureBlock([
       ['医师签名', 'doctorSignature'],
     ]);
+    return header + infoBar + body + signature;
+  })(),
+
+  // 261. 突发公共卫生事件报告表
+  '261': (() => {
+    const header = buildHeader('突发公共卫生事件报告表', '#b91c1c');
+    const infoBar = buildPatientInfoBar([
+      ['填报日期', 'reportDate', '8em'],
+      ['报告编号', 'reportNo', '7em'],
+      ['事件类别', 'eventType', '10em'],
+      ['事件分级', 'eventLevel', '8em'],
+      ['事件名称', 'eventName', '14em'],
+      ['报告类型', 'reportType', '7em'],
+      ['第几次报告', 'reportCount', '6em'],
+    ]);
+    const body = `
+${sectionTitle('事件信息')}
+${buildPatientInfoBar([
+  ['事件发现时间', 'discoverTime', '8em'],
+  ['发现人', 'discoverer', '6em'],
+  ['事件发生地点', 'discoverLocation', '14em'],
+  ['事件起始时间', 'eventStartTime', '8em'],
+  ['事件终止时间', 'eventEndTime', '8em'],
+  ['涉及范围/区域', 'affectedArea', '14em'],
+])}
+${sectionTitle('人群影响')}
+${buildPatientInfoBar([
+  ['发病/受害人数', 'totalCases', '7em'],
+  ['其中:重症人数', 'criticalCases', '7em'],
+  ['死亡人数', 'deathCount', '6em'],
+  ['治愈/出院人数', 'curedCount', '7em'],
+  ['密切接触者人数', 'closeContacts', '7em'],
+  ['疑似病例数', 'suspectedCases', '7em'],
+  ['年龄分布', 'ageDistribution', '12em'],
+  ['涉及人群类型', 'populationType', '12em'],
+])}
+${sectionTitle('临床特征')}
+${contentParagraph(field('mainSymptoms', '主要症状/表现'))}
+${sectionTitle('原因分析')}
+${buildPatientInfoBar([
+  ['初步判断原因', 'suspectedCause', '10em'],
+])}
+${contentParagraph(field('causeAnalysis', '原因分析'))}
+${sectionTitle('调查情况')}
+${contentParagraph(field('labResults', '实验室检测结果'))}
+${contentParagraph(field('epidemiologyFindings', '流行病学调查结果'))}
+${buildPatientInfoBar([
+  ['临床诊断', 'clinicalDiagnosis', '14em'],
+  ['病原体/毒物鉴定', 'pathogen', '14em'],
+])}
+${sectionTitle('应急处置')}
+${buildPatientInfoBar([
+  ['应急响应级别', 'responseLevel', '7em'],
+  ['响应启动时间', 'startTime', '8em'],
+  ['成立指挥机构', 'commandGroup', '7em'],
+  ['总指挥', 'commandGroupLeader', '7em'],
+])}
+${contentParagraph(field('takenMeasures', '已采取的措施'))}
+${contentParagraph(field('isolationMeasures', '隔离/控制措施'))}
+${contentParagraph(field('treatmentMeasures', '医疗救治措施'))}
+${contentParagraph(field('supportAssurance', '物资与后勤保障'))}
+${contentParagraph(field('publicityEducation', '健康教育与宣传'))}
+${sectionTitle('报告信息')}
+${buildPatientInfoBar([
+  ['报告单位', 'reportingUnit', '10em'],
+  ['报告人', 'reporter', '6em'],
+  ['职务/职称', 'reporterTitle', '7em'],
+  ['联系电话', 'contactPhone', '8em'],
+  ['上报至', 'reportTo', '14em'],
+  ['上报时间', 'reportTime', '8em'],
+])}
+${sectionTitle('签发')}
+${buildPatientInfoBar([
+  ['单位负责人签字', 'leaderSign', '8em'],
+  ['单位公章', 'unitSeal', '8em'],
+  ['签发日期', 'signDate', '8em'],
+])}
+${sectionTitle('结案信息')}
+${buildPatientInfoBar([
+  ['事件结局', 'eventOutcome', '18em'],
+])}
+${contentParagraph(field('lessonsLearned', '经验教训'))}
+${contentParagraph(field('suggestions', '改进建议'))}
+${sectionTitle('备注')}
+${contentParagraph(field('remarks', '备注'))}
+`;
+    const signature = signatureBlock(
+      [
+        ['报告人', 'reporter'],
+        ['审核人', 'leaderSign'],
+      ],
+      'reportDate'
+    );
     return header + infoBar + body + signature;
   })(),
 };

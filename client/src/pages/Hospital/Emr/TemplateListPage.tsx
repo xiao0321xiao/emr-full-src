@@ -26,6 +26,7 @@ import {
   type UnifiedCategory,
 } from '@client/src/data/unified-templates';
 import TemplateCreateDialog from './TemplateCreateDialog';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 function formatDate(ts: number): string {
   const d = new Date(ts);
@@ -180,13 +181,13 @@ export default function TemplateListPage() {
     navigate(`/hospital/emr/templates/${selectedTemplateId}`);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!selectedTemplateId) return;
     if (isOfficialTemplate) {
       toast.error('正式模板不可删除');
       return;
     }
-    if (!window.confirm('确定要删除该模板吗？')) return;
+    if (!await showConfirm('确定要删除该模板吗？')) return;
     const ok = deleteTemplate(selectedTemplateId);
     if (ok) {
       toast.success('模板已删除');
