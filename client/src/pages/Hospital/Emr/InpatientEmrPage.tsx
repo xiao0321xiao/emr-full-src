@@ -318,7 +318,7 @@ export default function InpatientEmrPage() {
                 <div className="text-xs text-slate-500 ml-9">
                   {patient.gender} · {patient.age}岁 · {patient.dept}
                 </div>
-                <div className="text-xs text-slate-400 ml-9 mt-1 truncate">
+                <div className="text-xs text-slate-400 ml-9 mt-1 line-clamp-2 leading-snug">
                   {patient.diagnosis}
                 </div>
               </div>

@@ -777,7 +777,7 @@ const AdminClinicDetailPage: React.FC = () => {
     <span class="full-width">住址：${record.address || '________________________________________'}</span>
   </div>
   <div class="patient-row second">
-    <span class="dept-cell">就诊科室：${getDepartmentDisplayName(record.department)}门诊</span>
+    <span class="dept-cell">就诊科室：${(() => { const d = getDepartmentDisplayName(record.department); return d.endsWith('门诊') ? d : d + '门诊'; })()}</span>
     <span>就诊日期：${visitDateStr}</span>
   </div>
 

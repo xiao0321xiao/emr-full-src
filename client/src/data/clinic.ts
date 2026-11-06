@@ -199,10 +199,10 @@ export interface PrescriptionItem {
   timing?: string;
   route?: string;
   usage?: string;
-  durationDays?: string;
-  quantity?: string;
+  durationDays?: string | number;
+  quantity?: string | number;
   dosage: string;
-  duration: string;
+  duration?: string;
   dosageUnit?: string;
   // 灵活模式字段
   dosageMode?: 'simple' | 'flexible';
@@ -638,8 +638,29 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
 }
 
 export function getDiagnosisWithIcdDisplay(item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; customIcd10?: string; icd10?: string; icd11?: string; subtype?: string; isSuspected?: boolean }, diseaseNameFallback?: string): string {
-  const baseDisplay = getDiagnosisDisplay(item as DiagnosisItem, diseaseNameFallback);
-  return baseDisplay;
+  // 优先使用 displayName 作为中文名兜底（ClinicDiagnosisItem 有该字段）
+  const nameFallback = (item as { displayName?: string }).displayName || diseaseNameFallback;
+  const baseDisplay = getDiagnosisDisplay(item as DiagnosisItem, nameFallback);
+  // 去掉英文病名（形如 " / English Name" 或 "（English Name）" 的后缀）
+  let cleanName = baseDisplay
+    .replace(/\s*\/\s*[A-Za-z][A-Za-z\s'-]*$/, '')
+    .replace(/（[A-Za-z][A-Za-z\s'-]*）$/, '')
+    .trim();
+  // 获取 ICD-10 编码：优先直接读取 item.icd10，其次通过 diseaseKey 查找
+  let icdCode: string | undefined;
+  if ((item as { icd10?: string }).icd10) {
+    icdCode = (item as { icd10: string }).icd10;
+  } else {
+    icdCode = getDiagnosisItemIcd10(item as DiagnosisItem);
+  }
+  if (icdCode) {
+    // 去掉可能存在的 icd10:/icd11: 前缀
+    const cleanCode = icdCode.replace(/^icd\d+:\s*/i, '').trim();
+    if (cleanCode) {
+      return `${cleanName}（${cleanCode}）`;
+    }
+  }
+  return cleanName;
 }
 
 export function getDiagnosisDepartmentsForBrowse(): { key: string; name: string; diseaseKeys: string[] }[] {
@@ -1173,10 +1194,10 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   auxiliaryExamScales?: string[];
-  auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
+  auxiliaryExamSpecialtyExams?: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
-  preliminaryDiagnoses: DiagnosisItem[];
-  preliminaryImpressions: PreliminaryImpressionItem[];
+  preliminaryDiagnoses?: DiagnosisItem[];
+  preliminaryImpressions?: PreliminaryImpressionItem[];
   prescriptions: PrescriptionItem[];
   treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;

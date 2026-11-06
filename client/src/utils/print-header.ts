@@ -154,14 +154,12 @@ export const PRINT_HEADER_CSS = `
   /* ===== 信息栏等宽分散对齐标签 ===== */
   .info-label {
     display: inline-block;
-    width: 5em;
-    min-width: 5em;
-    text-align: justify;
-    text-align-last: justify;
-    text-justify: inter-character;
+    width: auto;
+    min-width: auto;
     white-space: nowrap;
     vertical-align: baseline;
     flex-shrink: 0;
+    text-align: left;
   }
   .info-value {
     flex: 1;
@@ -184,7 +182,9 @@ export const PRINT_HEADER_CSS = `
   .info-row {
     display: flex;
     align-items: baseline;
-    gap: 1em;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
   }
   /* ===== 签名区等宽分散对齐标签 ===== */
   .sig-label-justified {

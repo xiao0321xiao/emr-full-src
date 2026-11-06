@@ -149,6 +149,7 @@ import DocCenterPage from './pages/Hospital/Emr/DocCenterPage';
 import DocFormPage from './pages/Hospital/Emr/DocFormPage';
 import EmrOutpatientDocsPage from './pages/Hospital/Emr/EmrOutpatientDocsPage';
 import EmrInpatientDocsPage from './pages/Hospital/Emr/EmrInpatientDocsPage';
+import EmrPrintPage from './pages/Hospital/Emr/EmrPrintPage';
 import EmrSpecialtyDocsPage from './pages/Hospital/Emr/EmrSpecialtyDocsPage';
 import EmrConsentDocsPage from './pages/Hospital/Emr/EmrConsentDocsPage';
 import EmrOrdersDocsPage from './pages/Hospital/Emr/EmrOrdersDocsPage';
@@ -700,6 +701,7 @@ const RoutesComponent = () => {
             <Route path="inpatient/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="inpatient/death" element={<EmrDeathRecordPage />} />
             <Route path="inpatient/death-discussion" element={<EmrDeathDiscussionPage />} />
+            <Route path="inpatient/print" element={<EmrPrintPage />} />
             <Route path="orders" element={<EmrOrdersPage />} />
             <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />

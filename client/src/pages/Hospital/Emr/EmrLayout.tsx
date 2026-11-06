@@ -29,6 +29,7 @@ import {
   MessageSquare,
   Menu,
   X,
+  Printer,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 
@@ -79,6 +80,7 @@ const menuItems: MenuItem[] = [
       { key: 'ip-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
       { key: 'ip-death', label: '死亡记录/死亡讨论', path: '/hospital/emr/inpatient/death' },
       { key: 'ip-docs', label: '住院病案文书', path: '/hospital/emr/inpatient-docs' },
+      { key: 'ip-print', label: '住院病历打印', path: '/hospital/emr/inpatient/print' },
     ],
   },
   {

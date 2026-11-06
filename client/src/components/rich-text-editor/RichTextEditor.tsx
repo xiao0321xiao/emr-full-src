@@ -59,6 +59,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
 /* ========= 配置常量 ========= */
 
@@ -238,6 +239,51 @@ function insertHtmlAtCursor(html: string, editorEl: HTMLElement | null): boolean
 function execCommand(command: string, value?: string): boolean {
   document.execCommand('styleWithCSS', false, 'true');
   return document.execCommand(command, false, value);
+}
+
+/** 将任意日期字符串转为 input type=date 需要的 YYYY-MM-DD 格式 */
+function toDateInputValue(val: string): string {
+  if (!val) return '';
+  // 已经是 YYYY-MM-DD 格式直接返回
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val.trim())) return val.trim();
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return val;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** 将任意日期时间字符串转为 datetime-local 需要的 YYYY-MM-DDTHH:mm 格式 */
+function toDateTimeLocalValue(val: string): string {
+  if (!val) return '';
+  // 已经是 datetime-local 格式直接返回
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val.trim())) return val.trim();
+  const d = new Date(val);
+  if (isNaN(d.getTime())) {
+    // 尝试解析 YYYY-MM-DD HH:mm(:ss) 格式
+    const m = val.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[\sT]+(\d{1,2}):(\d{1,2})/);
+    if (m) {
+      return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}T${String(m[4]).padStart(2, '0')}:${String(m[5]).padStart(2, '0')}`;
+    }
+    return '';
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${h}:${min}`;
+}
+
+/** 将 datetime-local 值转为 YYYY-MM-DD HH:mm 格式存储 */
+function fromDateTimeLocalValue(localStr: string): string {
+  if (!localStr) return '';
+  const m = localStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (m) {
+    return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`;
+  }
+  return localStr;
 }
 
 function getCurrentBlock(editorEl: HTMLElement | null): HTMLElement | null {
@@ -520,6 +566,8 @@ export default function RichTextEditor({
   const [activeFieldType, setActiveFieldType] = useState('text');
   const activeFieldElRef = useRef<HTMLElement | null>(null);
   const [fieldSearchText, setFieldSearchText] = useState('');
+  const [fieldPopoverPos, setFieldPopoverPos] = useState<{ top: number; left: number } | null>(null);
+  const fieldPopoverRef = useRef<HTMLDivElement | null>(null);
   const formatBrushStyles = useRef<{
     color?: string;
     bgColor?: string;
@@ -564,6 +612,28 @@ export default function RichTextEditor({
     }
     historyRef.current = [value || ''];
     historyIndexRef.current = 0;
+
+    // 监听外部自定义事件，允许父组件通过 dispatchEvent 触发打印/导出
+    const handleEditorPrint = (): void => {
+      if (onPrint) {
+        onPrint();
+      } else {
+        handlePrint();
+      }
+    };
+    const handleEditorExportImage = (): void => {
+      if (onExportImage) {
+        onExportImage();
+      } else {
+        void handleExportImage();
+      }
+    };
+    window.addEventListener('editor-print', handleEditorPrint);
+    window.addEventListener('editor-export-image', handleEditorExportImage);
+    return () => {
+      window.removeEventListener('editor-print', handleEditorPrint);
+      window.removeEventListener('editor-export-image', handleEditorExportImage);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -971,7 +1041,7 @@ export default function RichTextEditor({
 
   const insertField = (fieldKey: string, fieldLabel: string) => {
     focusEditor();
-    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="color:inherit;background:transparent;border-bottom:1px dashed #cbd5e1;padding:0 2px;font-size:inherit;cursor:pointer;">{${fieldLabel}}</span>`;
+    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="color:inherit;background:transparent;padding:0;font-size:inherit;cursor:text;">{${fieldLabel}}</span>`;
     insertHtmlAtCursor(html, editorRef.current);
     setFieldPanelOpen(false);
     handleInput();
@@ -992,6 +1062,12 @@ export default function RichTextEditor({
       setActiveFieldType(fieldTypes?.[key]?.type || 'text');
       setFieldSearchText('');
       activeFieldElRef.current = fieldEl;
+      // 计算字段元素的位置，用于浮层定位（fixed 定位用视口坐标）
+      const rect = fieldEl.getBoundingClientRect();
+      setFieldPopoverPos({
+        top: rect.bottom + 4,
+        left: rect.left,
+      });
       setFieldDialogOpen(true);
     }
   };
@@ -1064,15 +1140,45 @@ export default function RichTextEditor({
       handleInput();
     }
     setFieldDialogOpen(false);
+    setFieldPopoverPos(null);
     setTimeout(() => editorRef.current?.focus(), 0);
+  };
+
+  const closeFieldPopover = () => {
+    setFieldDialogOpen(false);
+    setFieldPopoverPos(null);
   };
 
   const handleFieldDialogOpenChange = (open: boolean) => {
     setFieldDialogOpen(open);
     if (!open) {
+      setFieldPopoverPos(null);
       setTimeout(() => editorRef.current?.focus(), 0);
     }
   };
+
+  // 字段浮层：点击外部自动收起
+  useEffect(() => {
+    if (!fieldDialogOpen) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as Node;
+      // 点击在字段占位符上：由 handleEditorClick 处理（切换字段）
+      if ((target as HTMLElement).closest?.('.field-placeholder')) return;
+      // 点击在浮层内：不关闭
+      if (fieldPopoverRef.current?.contains(target)) return;
+      // 其他地方：关闭浮层（保留已填内容）
+      setFieldDialogOpen(false);
+      setFieldPopoverPos(null);
+    };
+    // 延迟一帧绑定，避免本次点击立即触发关闭
+    const timer = setTimeout(() => {
+      document.addEventListener('mousedown', handler);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', handler);
+    };
+  }, [fieldDialogOpen]);
 
   const insertPhraseAtCursor = (phrase: string) => {
     const ta = document.getElementById('field-textarea') as HTMLTextAreaElement | null;
@@ -1336,9 +1442,9 @@ export default function RichTextEditor({
   const handleExportImage = async () => {
     // 收集所有纸张页面元素
     const pageElements: HTMLElement[] = [];
-    const wrapper = paperRef.current?.closest('.print-main') || paperRef.current?.parentElement?.parentElement;
-    if (wrapper) {
-      const pages = wrapper.querySelectorAll('.paper-page');
+    const printMain = paperRef.current?.closest('.print-main') || paperRef.current?.parentElement?.parentElement;
+    if (printMain) {
+      const pages = printMain.querySelectorAll('.paper-page');
       pages.forEach((el) => pageElements.push(el as HTMLElement));
     }
     if (pageElements.length === 0 && paperRef.current) {
@@ -1354,6 +1460,55 @@ export default function RichTextEditor({
       return;
     }
 
+    // 找到包含 transform: scale 的容器，截图前临时去掉 scale
+    const scaleParents: HTMLElement[] = [];
+    let cur: HTMLElement | null = pageElements[0].parentElement;
+    while (cur && cur !== document.body) {
+      const cs = getComputedStyle(cur);
+      const tf = cs.transform;
+      if (tf && tf !== 'none' && tf.startsWith('matrix(')) {
+        scaleParents.push(cur);
+      }
+      cur = cur.parentElement;
+    }
+    const origStyles = scaleParents.map((el) => el.getAttribute('style') || '');
+    const restoreScale = (): void => {
+      scaleParents.forEach((el, i) => {
+        if (origStyles[i]) {
+          el.setAttribute('style', origStyles[i]);
+        } else {
+          el.removeAttribute('style');
+        }
+      });
+    };
+    scaleParents.forEach((el) => {
+      el.style.setProperty('transform', 'none', 'important');
+    });
+
+    try {
+      // 等待字体加载完成，确保文字不空白
+      if (typeof document !== 'undefined' && document.fonts) {
+        try {
+          await document.fonts.ready;
+        } catch (fontErr: unknown) {
+          logger.warn('等待字体加载失败', fontErr);
+        }
+      }
+      // 等待两帧重绘 + 短暂延时，确保 scale 移除后重新布局稳定
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+      // 二次确认页面元素尺寸正常
+      const firstPage = pageElements[0];
+      if (firstPage.offsetWidth < 100 || firstPage.offsetHeight < 100) {
+        logger.warn('导出图片前页面尺寸异常，再等 300ms', firstPage.offsetWidth, firstPage.offsetHeight);
+        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+      }
+    } catch {
+      // 忽略等待过程中的异常，继续导出
+    }
+
     let html2canvas: ((target: HTMLElement, options?: any) => Promise<HTMLCanvasElement>) | null = null;
     try {
       const mod = await import('html2canvas');
@@ -1361,6 +1516,7 @@ export default function RichTextEditor({
     } catch (importError) {
       logger.error('加载 html2canvas 失败', importError);
       toast.error('导出图片失败：缺少 html2canvas 库');
+      restoreScale();
       return;
     }
 
@@ -1454,6 +1610,8 @@ export default function RichTextEditor({
 
     // 恢复原图 src
     restoreFns.forEach((fn) => fn());
+    // 恢复 transform scale
+    restoreScale();
 
     if (successCount > 0) {
       toast.success(`导出成功，共 ${successCount} 张图片${failCount > 0 ? `，${failCount} 张失败` : ''}`);
@@ -1762,16 +1920,37 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+        /* 字段占位符：编辑器内只保留文字和可点击性，去掉边框背景等装饰 */
+        .rich-editor-wrapper .field-placeholder {
+          background: transparent !important;
+          border: none !important;
+          color: inherit !important;
+          padding: 0 !important;
+          display: inline !important;
+        }
 
         /* 打印样式 */
         @media print {
-          @page { size: A4; margin: 25mm; }
+          @page { size: A4 portrait; margin: 0; }
 
-          body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            width: 210mm !important;
+          }
 
           /* 隐藏所有顶层子元素，只保留打印主区域 */
           .rich-editor-wrapper > * { display: none !important; }
-          .rich-editor-wrapper > .print-main { display: block !important; overflow: visible !important; height: auto !important; }
+          .rich-editor-wrapper > .print-main {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+            width: 100% !important;
+            max-width: none !important;
+          }
 
           /* 打印主区域内：隐藏字段面板 */
           .print-main > .w-80 { display: none !important; }
@@ -1791,6 +1970,7 @@ export default function RichTextEditor({
             padding: 0 !important;
             transform: none !important;
             max-width: none !important;
+            margin: 0 !important;
           }
 
           .paper-container > div { transform: none !important; }
@@ -1798,13 +1978,17 @@ export default function RichTextEditor({
           /* 每页纸张 */
           .paper-page {
             box-shadow: none !important;
-            width: 100% !important;
-            min-height: auto !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            height: 297mm !important;
             page-break-after: always;
             break-after: page;
             margin: 0 !important;
+            padding: 0 !important;
             background: #ffffff !important;
             color: #000000 !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
           }
 
           .paper-page:last-child {
@@ -1812,12 +1996,13 @@ export default function RichTextEditor({
             break-after: auto;
           }
 
-          /* 字段占位符：打印时去掉虚线边框 */
+          /* 字段占位符：打印时去掉装饰 */
           .field-placeholder {
             background: transparent !important;
             border: none !important;
             color: #000000 !important;
             padding: 0 !important;
+            display: inline !important;
           }
 
           /* 表格打印 */
@@ -1829,7 +2014,21 @@ export default function RichTextEditor({
             vertical-align: middle;
             word-break: break-all;
             overflow-wrap: break-word;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
+
+          /* 页脚页码（打印时使用） */
+          .paper-page [style*="bottom: 16px"] {
+            position: absolute !important;
+            bottom: 16px !important;
+            left: 0 !important;
+            right: 0 !important;
+            text-align: center !important;
+          }
+
+          /* 确保所有图片正常打印 */
+          .paper-page img { max-width: 100%; height: auto; }
         }
       `}</style>
 
@@ -2377,7 +2576,7 @@ export default function RichTextEditor({
             className="mx-auto paper-container"
             style={{
               width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
-              padding: '24px 40px',
+              padding: '40px 40px 40px 40px',
               boxSizing: 'border-box',
             }}
           >
@@ -2401,15 +2600,32 @@ export default function RichTextEditor({
                       boxSizing: 'border-box',
                       boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                     }}
-                    dangerouslySetInnerHTML={{ __html: pageHtml }}
-                  />
+                  >
+                    <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
+                    {pageNumberEnabled && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: '16px',
+                          textAlign: 'center',
+                          fontSize: '12px',
+                          color: '#666',
+                          lineHeight: 1,
+                        }}
+                      >
+                        — {idx + 1} —
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             ) : (
               <div
                 className="flex justify-center"
                 ref={paperRef}
-                style={{ transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})` }}
+                style={{ transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})`, marginBottom: '16px' }}
               >
                 <div
                   ref={editorRef}
@@ -2493,8 +2709,8 @@ export default function RichTextEditor({
 
       {/* 8. 底部状态栏 */}
       <div
-        className="flex items-center justify-between px-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex-shrink-0"
-        style={{ height: '24px' }}
+        className="flex items-center justify-between px-4 border-t border-slate-200 bg-white text-xs text-slate-500 flex-shrink-0"
+        style={{ height: '32px' }}
       >
         <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
         <span>单位：mm</span>
@@ -2760,17 +2976,40 @@ export default function RichTextEditor({
         </DialogContent>
       </Dialog>
 
-      {/* 字段编辑对话框 */}
-      <Dialog open={fieldDialogOpen} onOpenChange={handleFieldDialogOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              编辑字段：{activeFieldLabel.replace(/[{}]/g, '')}
-            </DialogTitle>
-          </DialogHeader>
+      {/* 字段编辑气泡浮层（非阻塞，定位在字段下方） */}
+      {fieldDialogOpen && fieldPopoverPos && (
+        <div
+          ref={fieldPopoverRef}
+          className="fixed z-[9999] bg-white rounded-lg shadow-xl border border-slate-200 p-4 w-80 max-w-[calc(100vw-32px)]"
+          style={{
+            top: `${Math.min(fieldPopoverPos.top, window.innerHeight - 200)}px`,
+            left: `${Math.min(fieldPopoverPos.left, window.innerWidth - 340)}px`,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="text-sm font-medium text-slate-700 mb-3 pb-2 border-b border-slate-100">
+            编辑字段：{activeFieldLabel.replace(/[{}]/g, '')}
+          </div>
 
-          {/* select / radio / doctor / nurse / department / ward / bed / drug / diagnosis / surgery / exam / anesthesia / gender / bloodType 等可选类 */}
-          {['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'diagnosis', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType'].includes(activeFieldType) && (
+          {/* diagnosis 类型：ICD-11 全量诊断库搜索 */}
+          {activeFieldType === 'diagnosis' && (
+            <div className="space-y-3">
+              <IcdSearchInput
+                value={activeFieldValue}
+                onChange={setActiveFieldValue}
+                icdVersion="ICD-11"
+                enableNumbering={true}
+                placeholder="搜索诊断名称、ICD编码或拼音首字母"
+                rows={4}
+              />
+              <p className="text-xs text-slate-400">
+                支持中文名、ICD-11 编码、拼音首字母检索；可添加多条诊断并自动编号
+              </p>
+            </div>
+          )}
+
+          {/* select / radio / doctor / nurse / department / ward / bed / drug / surgery / exam / anesthesia / gender / bloodType 等可选类 */}
+          {['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType'].includes(activeFieldType) && (
             <div className="space-y-3">
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2783,7 +3022,7 @@ export default function RichTextEditor({
               </div>
               <div
                 className="border border-slate-200 rounded-md overflow-y-auto"
-                style={{ maxHeight: '300px' }}
+                style={{ maxHeight: '240px' }}
               >
                 {(() => {
                   const options = getFieldOptions(activeFieldKey || '');
@@ -2792,7 +3031,7 @@ export default function RichTextEditor({
                   );
                   if (filtered.length === 0) {
                     return (
-                      <div className="py-8 text-center text-sm text-slate-400">
+                      <div className="py-6 text-center text-sm text-slate-400">
                         暂无选项
                       </div>
                     );
@@ -2825,7 +3064,7 @@ export default function RichTextEditor({
                 value={activeFieldValue}
                 onChange={(e) => setActiveFieldValue(e.target.value)}
                 placeholder={fieldTypes?.[activeFieldKey || '']?.placeholder || '请输入内容'}
-                style={{ minHeight: '200px' }}
+                style={{ minHeight: '160px' }}
               />
               <div className="flex flex-wrap gap-1.5">
                 <span className="text-xs text-slate-400 self-center mr-1">常用短语：</span>
@@ -2848,8 +3087,21 @@ export default function RichTextEditor({
             <div className="space-y-3">
               <Input
                 type="date"
-                value={activeFieldValue || new Date().toISOString().split('T')[0]}
+                value={activeFieldValue ? toDateInputValue(activeFieldValue) : new Date().toISOString().split('T')[0]}
                 onChange={(e) => setActiveFieldValue(e.target.value)}
+                className="pr-8"
+              />
+            </div>
+          )}
+
+          {/* datetime 类型 */}
+          {activeFieldType === 'datetime' && (
+            <div className="space-y-3">
+              <Input
+                type="datetime-local"
+                value={toDateTimeLocalValue(activeFieldValue) || toDateTimeLocalValue(new Date().toISOString())}
+                onChange={(e) => setActiveFieldValue(fromDateTimeLocalValue(e.target.value))}
+                className="pr-8"
               />
             </div>
           )}
@@ -2888,7 +3140,7 @@ export default function RichTextEditor({
           )}
 
           {/* text 类型（默认） */}
-          {!['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'diagnosis', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType', 'textarea', 'date', 'number'].includes(activeFieldType) && (
+          {!['select', 'radio', 'doctor', 'nurse', 'department', 'ward', 'bed', 'drug', 'diagnosis', 'surgery', 'exam', 'anesthesia', 'gender', 'bloodType', 'textarea', 'date', 'datetime', 'number', 'diagnosis'].includes(activeFieldType) && (
             <div className="space-y-3">
               <Input
                 type="text"
@@ -2899,12 +3151,12 @@ export default function RichTextEditor({
             </div>
           )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFieldDialogOpen(false)}>取消</Button>
-            <Button onClick={handleFieldConfirm}>确定</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div className="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+            <Button variant="outline" size="sm" onClick={closeFieldPopover}>取消</Button>
+            <Button size="sm" onClick={handleFieldConfirm}>确定</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

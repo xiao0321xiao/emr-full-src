@@ -3,6 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import emblemImg from '@client/src/assets/hospital/nailong-emblem.png';
 import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 interface HospitalCertificatePrintProps {
@@ -96,9 +97,8 @@ const UnderlineValue: React.FC<{
       verticalAlign: 'baseline',
       paddingBottom: 1,
       lineHeight: 1.6,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      wordBreak: 'break-all',
+      overflowWrap: 'break-word',
     }}
   >
     {value || '\u00A0'}
@@ -116,9 +116,8 @@ const PlainValue: React.FC<{
       textAlign: 'left',
       verticalAlign: 'baseline',
       lineHeight: 1.6,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+      wordBreak: 'break-all',
+      overflowWrap: 'break-word',
     }}
   >
     {value || '\u00A0'}
@@ -202,35 +201,77 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* ===== 表头：院徽院名→英文院名→二级标题→横线→主标题 ===== */}
+        {/* ===== 表头：院徽 + 中文院名 + 英文院名（整体居中） ===== */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            marginBottom: 8,
+            marginBottom: 6,
           }}
         >
+          <Image
+            src={emblemImg}
+            alt="院徽"
+            placeholder="empty"
+            style={{
+              width: 56,
+              height: 56,
+              objectFit: 'contain',
+              marginBottom: 4,
+              display: 'block',
+            }}
+          />
           <div style={cnFontStyle}>{CN_TEXT}</div>
           <div style={enFontStyle}>{EN_TEXT}</div>
         </div>
 
-        {/* ===== 二级标题（中文 + 英文双行） ===== */}
+        {/* ===== 主标题：住院证（大字居中） + 登记号（标题右侧） ===== */}
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 6,
-            padding: '0 4px',
+            alignItems: 'flex-end',
+            marginBottom: 10,
+            position: 'relative',
           }}
           className="no-break-inside"
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {/* 左侧占位，保持标题居中 */}
+          <div style={{ width: 120, visibility: 'hidden', flexShrink: 0 }} />
+          {/* 主标题居中 */}
+          <div
+            style={{
+              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+              fontSize: 30,
+              fontWeight: 'bold',
+              color: '#000',
+              letterSpacing: '0.4em',
+              textAlign: 'center',
+              lineHeight: 1.3,
+              paddingLeft: '0.4em',
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            住　　院　　证
+          </div>
+          {/* 登记号在标题右侧 */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              alignItems: 'flex-end',
+              flexShrink: 0,
+              width: 120,
+              paddingBottom: 4,
+            }}
+          >
             <div
               style={{
-                fontSize: 12.5,
+                fontSize: 12,
                 fontFamily: '"SimSun", "宋体", serif',
                 color: '#000',
                 whiteSpace: 'nowrap',
@@ -241,7 +282,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </div>
             <div
               style={{
-                fontSize: 10.5,
+                fontSize: 10,
                 fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
                 fontStyle: 'italic',
                 color: '#000',
@@ -254,34 +295,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* ===== 横线 ===== */}
-        <div style={{ borderBottom: '2px solid #000', marginBottom: 12 }} />
-
-        {/* ===== 主标题：住院证（大字，居中） ===== */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginBottom: 16,
-          }}
-          className="no-break-inside"
-        >
-          <div
-            style={{
-              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-              fontSize: 30,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.4em',
-              textAlign: 'center',
-              lineHeight: 1.3,
-              paddingLeft: '0.4em', // 抵消最后一个字的 letterSpacing 让视觉更居中
-            }}
-          >
-            住　　院　　证
-          </div>
-        </div>
+        {/* ===== 分隔横线（仅一条） ===== */}
+        <div style={{ borderBottom: '2px solid #000', marginBottom: 16 }} />
 
         {/* ===== 信息栏：标签等宽分散对齐，值横线等宽 ===== */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT, lineHeight: LINE_HEIGHT }}>
@@ -290,21 +305,21 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '1em',
-              marginBottom: 14,
+              gap: '1.5em',
+              marginBottom: 12,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>姓名：</FieldLabel>
-              <PlainValue value={data.patientName || ''} flex={1} />
+              <UnderlineValue value={data.patientName || ''} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>性别：</FieldLabel>
-              <PlainValue value={data.patientGender || ''} flex={1} />
+              <UnderlineValue value={data.patientGender || ''} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>年龄：</FieldLabel>
-              <PlainValue value={data.patientAge ? `${data.patientAge}岁` : ''} flex={1} />
+              <UnderlineValue value={data.patientAge ? `${data.patientAge}岁` : ''} flex={1} align="left" />
             </div>
           </div>
 
@@ -313,8 +328,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '1em',
-              marginBottom: 14,
+              gap: '1.5em',
+              marginBottom: 12,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
@@ -328,27 +343,27 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '1em',
-              marginBottom: 14,
+              gap: '1.5em',
+              marginBottom: 12,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>联系人：</FieldLabel>
-              <PlainValue value={data.contactPerson || ''} flex={1} />
+              <UnderlineValue value={data.contactPerson || ''} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>联系人电话：</FieldLabel>
-              <PlainValue value={data.contactPersonPhone || ''} flex={1} />
+              <UnderlineValue value={data.contactPersonPhone || ''} flex={1} align="left" />
             </div>
           </div>
 
-          {/* 初步诊断：标签固定宽，值占剩余宽度，多行自然换行左对齐 */}
+          {/* 初步诊断：标签固定宽，值占剩余宽度，底部横线 */}
           <div
             style={{
               display: 'flex',
-              alignItems: 'flex-start',
+              alignItems: 'flex-end',
               gap: 0,
-              marginBottom: 14,
+              marginBottom: 12,
             }}
           >
             <FieldLabel>初步诊断：</FieldLabel>
@@ -357,12 +372,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 flex: 1,
                 minWidth: 0,
                 display: 'inline-block',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                textJustify: 'inter-character',
+                borderBottom: '1px solid #000',
                 verticalAlign: 'baseline',
                 lineHeight: 1.6,
-                minHeight: 36,
+                minHeight: 28,
+                paddingBottom: 1,
                 wordBreak: 'break-all',
                 whiteSpace: 'pre-wrap',
               }}
@@ -377,11 +391,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               display: 'flex',
               alignItems: 'flex-end',
               gap: 0,
-              marginBottom: 14,
+              marginBottom: 12,
             }}
           >
             <FieldLabel>预约科室：</FieldLabel>
-            <PlainValue value={data.appointmentDepartment || ''} flex={1} />
+            <UnderlineValue value={data.appointmentDepartment || ''} flex={1} align="left" />
           </div>
 
           {/* 预约病区 */}
@@ -390,13 +404,14 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               display: 'flex',
               alignItems: 'flex-end',
               gap: 0,
-              marginBottom: 14,
+              marginBottom: 12,
             }}
           >
             <FieldLabel>预约病区：</FieldLabel>
-            <PlainValue
+            <UnderlineValue
               value={data.appointmentWard ? `${data.appointmentWard}${data.appointmentBed ? `  ${data.appointmentBed}床` : ''}` : ''}
               flex={1}
+              align="left"
             />
           </div>
 
@@ -405,21 +420,21 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '1em',
-              marginBottom: 14,
+              gap: '1.5em',
+              marginBottom: 12,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>门诊日期：</FieldLabel>
-              <PlainValue value={formatDate(data.outpatientDate)} flex={1} />
+              <UnderlineValue value={formatDate(data.outpatientDate)} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>病情：</FieldLabel>
-              <PlainValue value={conditionLabel(data.condition)} flex={1} />
+              <UnderlineValue value={conditionLabel(data.condition)} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>是否日间：</FieldLabel>
-              <PlainValue value={data.isDaycare ? '是' : '否'} flex={1} />
+              <UnderlineValue value={data.isDaycare ? '是' : '否'} flex={1} align="left" />
             </div>
           </div>
 
@@ -429,7 +444,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               display: 'flex',
               alignItems: 'flex-end',
               gap: 0,
-              marginBottom: 14,
+              marginBottom: 12,
             }}
           >
             <FieldLabel>住院押金：</FieldLabel>
@@ -442,17 +457,17 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              gap: '1em',
-              marginBottom: 14,
+              gap: '1.5em',
+              marginBottom: 12,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>申请科室：</FieldLabel>
-              <PlainValue value={data.applyDepartment || ''} flex={1} />
+              <UnderlineValue value={data.applyDepartment || ''} flex={1} align="left" />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', flex: 1, minWidth: 0 }}>
               <FieldLabel>开证医师：</FieldLabel>
-              <PlainValue value={data.prescribingDoctorName || ''} flex={1} />
+              <UnderlineValue value={data.prescribingDoctorName || ''} flex={1} align="left" />
             </div>
           </div>
         </div>
@@ -516,8 +531,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           )}
         </div>
 
-        {/* ===== 底部横线 ===== */}
-        <div style={{ borderTop: '1px solid #000', marginTop: 20 }} className="no-break-inside" />
       </div>
     </div>
   );

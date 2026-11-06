@@ -808,7 +808,8 @@ export function buildPrintHtml(
   </div>`;
 
    // 科室显示
-   const deptDisplay = getDepartmentDisplayName(record.department);
+   const deptRaw = getDepartmentDisplayName(record.department);
+   const deptDisplay = deptRaw.endsWith('门诊') ? deptRaw : `${deptRaw}门诊`;
 
    return `
 <!DOCTYPE html>
@@ -893,9 +894,8 @@ ${PRINT_HEADER_CSS}
       text-align: center;
       vertical-align: baseline;
       padding-bottom: 1px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      word-break: break-all;
       line-height: 1.6;
     }
     .patient-value.dept {
@@ -1227,7 +1227,7 @@ ${PRINT_HEADER_CSS}
     <div class="patient-info-row">
       <div class="patient-field">
         <span class="patient-label">科别：</span>
-        <span class="patient-value dept">${deptDisplay}门诊</span>
+         <span class="patient-value dept">${deptDisplay}</span>
       </div>
       <div class="patient-field">
         <span class="patient-label">就诊日期：</span>

@@ -30,6 +30,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { Calendar } from '@client/src/components/ui/calendar';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import { DateTimePicker } from '@client/src/components/ui/date-time-picker';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -723,28 +724,12 @@ export default function EmrDailyCoursePage() {
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" className="w-48 justify-start font-normal">
-                    <Clock className="w-4 h-4 mr-2 text-slate-500" />
-                    {editorDate || '选择日期'}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={getEditorDateObj()}
-                    onSelect={handlePickDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-              <Input
-                type="text"
+              <DateTimePicker
                 value={editorDate}
-                onChange={(e) => setEditorDate(e.target.value)}
-                placeholder="YYYY/MM/DD HH:mm:ss"
-                className="w-56 text-sm"
+                onChange={setEditorDate}
+                placeholder="选择日期时间"
+                className="w-48"
+                size="sm"
               />
             </div>
           </div>

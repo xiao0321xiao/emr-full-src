@@ -349,7 +349,7 @@ export function OutpatientRecordA4({
                   {d.name}
                   {d.isSuspected && '？'}
                 </span>
-                {d.icd10 && <span className="item-icd">({d.icd10})</span>}
+                {d.icd10 && <span className="item-icd">（{d.icd10}）</span>}
               </li>
             ))}
           </ol>

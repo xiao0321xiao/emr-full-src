@@ -481,8 +481,11 @@ const ClinicListPage = () => {
       if (localOnPage.length >= PAGE_SIZE) {
         setRecords(localOnPage);
       } else {
+        const localIds = new Set(localOnPage.map((r) => r.id));
         const needFromServer = PAGE_SIZE - localOnPage.length;
-        const serverOnPage = serverItems.slice(0, needFromServer);
+        const serverOnPage = serverItems
+          .filter((r) => !localIds.has(r.id))
+          .slice(0, needFromServer);
         setRecords([...localOnPage, ...serverOnPage]);
       }
       setTotal(totalCount);
@@ -632,7 +635,7 @@ const ClinicListPage = () => {
     <span>登记号：${record.recordNo || ''}</span>
   </div>
   <div class="info-row second">
-    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments) || ''}门诊</span>
+    <span>就诊科室：${(() => { const d = getDepartmentDisplay(record.department, record.departments) || ''; return d.endsWith('门诊') ? d : d + '门诊'; })()}</span>
     <span>就诊日期：${visitDate}</span>
   </div>
 

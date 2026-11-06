@@ -248,15 +248,15 @@ export default function PatientSelect({
           )}
           style={{ width: width || '100%' }}
         >
-          <span className="flex items-center gap-2 truncate">
-            <User className="w-4 h-4 shrink-0" />
+          <span className="flex items-start gap-2 flex-1 min-w-0">
+            <User className="w-4 h-4 shrink-0 mt-0.5" />
             {selectedPatient ? (
-              <span className="truncate">
+              <span className="line-clamp-2 leading-snug">
                 {selectedPatient.name} · {selectedPatient.gender} ·{' '}
                 {selectedPatient.age}岁
               </span>
             ) : (
-              placeholder
+              <span className="truncate">{placeholder}</span>
             )}
           </span>
           {selectedPatient ? (
@@ -329,11 +329,11 @@ export default function PatientSelect({
               {/* 表头 */}
               <div className="px-4 py-2 sticky top-0 bg-white z-10 border-b border-slate-200">
                 <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-slate-600">
-                  <div className="col-span-2 truncate">病历号</div>
-                  <div className="col-span-2 truncate">姓名</div>
-                  <div className="col-span-1 truncate">性别</div>
-                  <div className="col-span-1 truncate">年龄</div>
-                  <div className="col-span-3 truncate">科室</div>
+                  <div className="col-span-2">病历号</div>
+                  <div className="col-span-2">姓名</div>
+                  <div className="col-span-1">性别</div>
+                  <div className="col-span-1">年龄</div>
+                  <div className="col-span-3">科室</div>
                   <div className="col-span-3 truncate">就诊日期</div>
                 </div>
               </div>
@@ -350,18 +350,18 @@ export default function PatientSelect({
                     )}
                     onClick={() => handleSelect(patient)}
                   >
-                    <div className="grid grid-cols-12 gap-2 text-sm text-slate-700 items-center">
-                      <div className="col-span-2 truncate font-mono text-xs text-slate-500">
+                    <div className="grid grid-cols-12 gap-2 text-sm text-slate-700 items-start py-0.5">
+                      <div className="col-span-2 break-all font-mono text-xs text-slate-500">
                         {getPatientNo(patient)}
                       </div>
-                      <div className="col-span-2 truncate font-medium text-slate-800">
+                      <div className="col-span-2 font-medium text-slate-800 break-words">
                         {patient.name}
                       </div>
                       <div className="col-span-1 truncate">{patient.gender || '—'}</div>
                       <div className="col-span-1 truncate">
                         {patient.age ? `${patient.age}岁` : '—'}
                       </div>
-                      <div className="col-span-3 truncate text-slate-600">
+                      <div className="col-span-3 text-slate-600 break-words">
                         {patient.department || '—'}
                       </div>
                       <div className="col-span-3 truncate text-slate-500 text-xs">

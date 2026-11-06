@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -11,12 +11,8 @@ import {
   AlertTriangle,
   Image as ImageIcon,
   FileText,
-  Edit3,
-  Eye,
 } from 'lucide-react';
-import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
@@ -40,7 +36,6 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import { printDocument } from './utils/print-utils';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -51,6 +46,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import html2canvas from 'html2canvas';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_critical_data';
@@ -61,6 +57,7 @@ interface CriticalData {
   patientGender: string;
   patientAge: string;
   department: string;
+  ward: string;
   bedNo: string;
   patientNo: string;
   level: 'critical' | 'serious';
@@ -90,14 +87,16 @@ const splitDate = (dateStr: string) => {
 
 export default function ConsentCriticalPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: CriticalData = {
     selectedPatientId: '',
     patientName: '',
     patientGender: '男',
     patientAge: '',
-    department: '',
-    bedNo: '',
+  department: '',
+  ward: '',
+  bedNo: '',
     patientNo: '',
     level: 'critical',
     diagnosis: '',
@@ -126,50 +125,6 @@ export default function ConsentCriticalPage() {
     }
     return initialState;
   });
-  const [editOpen, setEditOpen] = useState(true);
-  const [viewOpen, setViewOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-    } catch {
-      // ignore
-    }
-  }, [form]);
-
-  const updateField = <K extends keyof CriticalData>(key: K, value: CriticalData[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handlePatientChange = (patient: Patient | null) => {
-    if (!patient) {
-      setForm((prev) => ({
-        ...prev,
-        selectedPatientId: '',
-        patientName: '',
-        patientGender: '男',
-        patientAge: '',
-        department: '',
-        bedNo: '',
-        patientNo: '',
-        diagnosis: '',
-      }));
-      setDiagnosisItems([]);
-      return;
-    }
-    setForm({
-      ...form,
-      selectedPatientId: patient.id,
-      patientName: patient.name,
-      patientGender: patient.gender,
-      patientAge: String(patient.age),
-      department: patient.department,
-      bedNo: patient.bedNo,
-      patientNo: patient.patientNo,
-      diagnosis: patient.diagnosis,
-    });
-    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
-  };
 
   // 诊断 ICD 搜索下拉
   interface DiagnosisOption {
@@ -200,6 +155,88 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
+  // 初始化默认患者（雷琪媛）
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!form.selectedPatientId) {
+      try {
+        const globalRaw = localStorage.getItem('emr_selected_patient');
+        if (globalRaw) {
+          const p = JSON.parse(globalRaw);
+          if (p && p.id) {
+            handlePatientChange(p);
+            return;
+          }
+        }
+      } catch { /* ignore */ }
+      // 默认：雷琪媛 - 住院患者
+      const defaultPatient: Patient = {
+        id: 'default-lei-qiyuan',
+        patientNo: 'ZY2206104954',
+        inpatientNo: 'ZY2206104954',
+        name: '雷琪媛',
+        gender: '女',
+        age: '17',
+        phone: '13800138002',
+        idCard: '110102200905151234',
+        address: '北京市海淀区中关村大街1号',
+        department: '精神心理科',
+        ward: '精神心理科一病区',
+        bedNo: '006',
+        patientType: '住院',
+        admissionDate: '2026-10-25T09:15:00+08:00',
+        diagnosis: '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍',
+        status: 'active',
+      };
+      handlePatientChange(defaultPatient);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+    } catch {
+      // ignore
+    }
+  }, [form]);
+
+  const updateField = <K extends keyof CriticalData>(key: K, value: CriticalData[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setForm((prev) => ({
+        ...prev,
+        selectedPatientId: '',
+        patientName: '',
+        patientGender: '男',
+        patientAge: '',
+  department: '',
+  ward: '',
+  bedNo: '',
+        patientNo: '',
+        diagnosis: '',
+      }));
+      setDiagnosisItems([]);
+      return;
+    }
+    setForm({
+      ...form,
+      selectedPatientId: patient.id,
+      patientName: patient.name,
+      patientGender: patient.gender,
+      patientAge: String(patient.age),
+      department: patient.department,
+      ward: patient.ward,
+      bedNo: patient.bedNo,
+      patientNo: patient.patientNo,
+      diagnosis: patient.diagnosis,
+    });
+    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
+  };
+
   const buildPrintHtml = (data?: CriticalData): string => {
     const d = data ?? form;
     const title = d.level === 'critical' ? '病危通知书' : '病重通知书';
@@ -214,6 +251,7 @@ export default function ConsentCriticalPage() {
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
+      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -271,8 +309,9 @@ export default function ConsentCriticalPage() {
       patientName: '',
       patientGender: '',
       patientAge: '',
-      department: '',
-      bedNo: '',
+  department: '',
+  ward: '',
+  bedNo: '',
       patientNo: '',
       level: 'critical',
       diagnosis: '',
@@ -298,10 +337,27 @@ export default function ConsentCriticalPage() {
   };
 
   const handleExportImage = () => {
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}`;
-    exportXiangyaImage(buildPrintHtml(), fileName)
-      .then(() => toast.success('导出图片成功'))
+    const el = printContentRef.current;
+    if (!el) {
+      toast.error('导出失败：内容未就绪');
+      return;
+    }
+    html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      windowWidth: el.scrollWidth,
+    })
+      .then((canvas) => {
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}.png`;
+        a.download = fileName;
+        a.click();
+        toast.success('导出图片成功');
+      })
       .catch((err: unknown) => {
         logger.error('导出图片失败', err);
         toast.error('导出图片失败，请稍后重试');
@@ -309,7 +365,7 @@ export default function ConsentCriticalPage() {
   };
 
   const handlePrint = () => {
-    printDocument(buildPrintHtml(), '病危病重通知书');
+    window.print();
   };
 
   const handleSave = () => {
@@ -364,14 +420,11 @@ export default function ConsentCriticalPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => setViewOpen(true)}>
-            <Eye className="w-4 h-4 mr-1" /> 预览
-          </Button>
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Edit3 className="w-4 h-4 mr-1" /> 编辑
-          </Button>
-          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
+          <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" /> 保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" /> 签发
           </Button>
         </div>
       </div>
@@ -388,31 +441,20 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
-      {/* 编辑弹窗 */}
-      <A4DocumentDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        title={levelText}
-        titleBadge={
-          <Badge variant="destructive" className="ml-2">
-            {form.level === 'critical' ? '病危' : '病重'}
-          </Badge>
-        }
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
-              <Eye className="w-4 h-4 mr-1" /> 预览
-            </Button>
-            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 签发
-            </Button>
-          </>
-        }
+      {/* A4 纸张：页内直接渲染 */}
+      <div
+        ref={printContentRef}
+        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
+        data-print-content
+        style={{
+          width: '210mm',
+          maxWidth: '100%',
+          minHeight: '297mm',
+          padding: '15mm 18mm',
+          margin: '0 auto',
+          boxSizing: 'border-box',
+        }}
       >
-        <div data-print-content className="w-full">
          <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center justify-center gap-[6px] w-full relative">
              <Image
@@ -464,15 +506,52 @@ export default function ConsentCriticalPage() {
                </div>
              </div>
            </div>
-           <div className="text-right text-xs text-slate-600 mt-2 w-full">
-             <div>病案号：{form.patientNo}</div>
+           {/* 文书标题 */}
+           <div
+             style={{
+               fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+               fontSize: '20px',
+               fontWeight: 'bold',
+               letterSpacing: '0.15em',
+               color: '#b91c1c',
+               textAlign: 'center',
+               marginTop: '10px',
+               marginBottom: '6px',
+               lineHeight: 1.3,
+             }}
+           >
+             {levelText}
            </div>
          </div>
 
+        {/* 患者信息栏（横线下方，两行横排分散对齐） */}
+        <div
+          className="mb-4"
+          style={{
+            width: '100%',
+            fontSize: '12.5px',
+            fontFamily: 'SimSun, 宋体, serif',
+            color: '#000',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>诊断：{form.diagnosis || '—'}</span>
+          </div>
+        </div>
+
             <div className="text-center mb-6">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 mb-3">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700">
                 <AlertOctagon className="w-5 h-5" />
-               <span className="font-bold">{levelText}</span>
+               <span className="font-bold">{form.level === 'critical' ? '病危' : '病重'}</span>
                  <AlertOctagon className="w-5 h-5" />
                </div>
             </div>
@@ -492,7 +571,7 @@ export default function ConsentCriticalPage() {
               </Select>
             </div>
 
-            <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30">
+            <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30 print:hidden">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>
@@ -717,8 +796,7 @@ export default function ConsentCriticalPage() {
                 本通知书仅为病情告知之用，并非治疗无望的表示。
               </p>
             </div>
-        </div>
-      </A4DocumentDialog>
+      </div>
 
       <style>{`
         @media print {
@@ -777,59 +855,11 @@ export default function ConsentCriticalPage() {
             print-color-adjust: exact !important;
           }
            @page {
-             size: A4 portrait;
+              size: A4 portrait;
              margin: 15mm;
            }
         }
       `}</style>
-
-      {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
-        open={viewOpen}
-        onOpenChange={setViewOpen}
-        title={levelText}
-        titleBadge={
-          <Badge variant="destructive" className="ml-2">
-            {form.level === 'critical' ? '病危' : '病重'}
-          </Badge>
-        }
-        paperPadding="0"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
-              <Edit3 className="w-4 h-4 mr-1" /> 编辑
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-          </>
-        }
-      >
-        <iframe
-          key={JSON.stringify(form)}
-          srcDoc={buildPrintHtml()}
-          title="病危病重通知书预览"
-          style={{
-            width: '100%',
-            minHeight: '297mm',
-            border: 'none',
-            display: 'block',
-          }}
-          onLoad={(e) => {
-            const iframe = e.currentTarget;
-            try {
-              const doc = iframe.contentDocument;
-              if (doc && doc.body) {
-                const height = doc.body.scrollHeight + 40;
-                iframe.style.height = `${height}px`;
-              }
-            } catch { /* ignore */ }
-          }}
-        />
-      </A4DocumentDialog>
     </div>
   );
 }

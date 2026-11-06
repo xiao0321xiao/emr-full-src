@@ -506,18 +506,21 @@ export function getClinicDepartmentDisplay(
   department: string,
   departments?: string[],
 ): string {
+  // 去除重复的"门诊"后缀（如"精神心理科门诊门诊" → "精神心理科门诊"）
+  const dedup = (name: string): string => name.replace(/(门诊){2,}$/, '门诊');
+
   if (departments && departments.length > 0) {
-    const names = departments.map((k) => getClinicDepartmentName(k));
+    const names = departments.map((k) => dedup(getClinicDepartmentName(k)));
     if (names.length === 1) return names[0];
     return names.join('、');
   }
   if (department && department.includes(',')) {
     const keys = department.split(',').filter(Boolean);
-    const names = keys.map((k) => getClinicDepartmentName(k.trim()));
+    const names = keys.map((k) => dedup(getClinicDepartmentName(k.trim())));
     if (names.length === 1) return names[0];
     return names.join('、');
   }
-  return department ? getClinicDepartmentName(department) || department : '';
+  return department ? dedup(getClinicDepartmentName(department) || department) : '';
 }
 
 export function isMultiConsult(department: string, departments?: string[]): boolean {
