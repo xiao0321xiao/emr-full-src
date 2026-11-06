@@ -1,3 +1,5 @@
+import { SignatureBlock } from '@client/src/components/signature-block/SignatureBlock';
+import { formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
 import { useState, useCallback, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
@@ -198,164 +200,112 @@ export function EmrSignatureBlock({
 }: EmrSignatureBlockProps) {
   const [imgError, setImgError] = useState(false);
   const handleImgError = useCallback(() => setImgError(true), []);
-  const dateTimeStr = dateValue ? formatDateTimeMinute(dateValue) : getNowDateTimeMinuteString();
+  const dateTimeStr = dateValue
+    ? formatSignatureDateTime(dateValue)
+    : formatSignatureDateTime(new Date());
   const dash = '—';
+  const LABEL_WIDTH = 72;
+  const VALUE_WIDTH = 220;
 
-  // 标签宽度：容纳最宽的"日　　期："（5 个全角字宽 + 余量），两行标签左对齐
-  const LABEL_WIDTH = '84px';
+  const displayName = signatureImgSrc && !imgError ? '' : signingDoctor || '';
+  const displaySigImg = signatureImgSrc && !imgError ? signatureImgSrc : '';
 
   return (
     <div className="flex justify-end mt-8">
       <div className="relative pr-4 pb-[30mm]">
-        {/* 签名+日期容器：固定宽度，标签左对齐，横线等长 */}
-        <div
-          style={{
-            display: 'inline-block',
-            fontFamily: 'SimSun, 宋体, serif',
-            color: '#000',
-            fontSize: '14px',
-          }}
-        >
-          {/* 签名行：标签（固定宽，左对齐） + 下划线区（打印体名字 + 电子签名图，居中显示） */}
+        {editable && !signingDoctor ? (
           <div
             style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              minHeight: '36px',
-              whiteSpace: 'nowrap',
+              display: 'inline-flex',
+              flexDirection: 'column',
+              gap: '6px',
+              fontFamily: 'SimSun, 宋体, serif',
               color: '#000',
-              gap: '4px',
+              fontSize: '14px',
+              marginTop: '14px',
             }}
           >
-            <span style={{ width: LABEL_WIDTH, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'left' }}>
-              {signLabel}：
-            </span>
-            <div style={{
-              flex: 1,
-              minWidth: '200px',
-              borderBottom: '1px solid #000',
-              minHeight: 36,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              gap: '10px',
-              paddingBottom: 2,
-              overflow: 'visible',
-            }}>
-            {signingDoctor ? (
-              <>
-                <span
-                  style={{
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                    color: '#000',
-                    fontWeight: 400,
-                    fontSize: 14,
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {signingDoctor}
-                </span>
-                {signatureImgSrc && !imgError && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-end',
-                      height: '36px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Image
-                      src={signatureImgSrc}
-                      alt="电子签名"
-                      onError={handleImgError}
-                      style={{
-                        height: '36px',
-                        width: 'auto',
-                        maxWidth: '140px',
-                        objectFit: 'contain',
-                        opacity: 0.9,
-                        backgroundColor: 'transparent',
-                        display: 'block',
-                      }}
-                    />
-                  </div>
-                )}
-                {imgError && signingDoctor && (
-                  <span
-                    style={{
-                      fontFamily: 'cursive',
-                      fontStyle: 'italic',
-                      color: '#666',
-                      fontSize: '18px',
-                      lineHeight: 1,
-                      paddingBottom: '2px',
-                    }}
-                  >
-                    {signingDoctor}
-                  </span>
-                )}
-              </>
-            ) : editable ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '4px',
+              }}
+            >
+              <span
+                style={{
+                  width: `${LABEL_WIDTH}px`,
+                  flexShrink: 0,
+                  textAlign: 'right',
+                  whiteSpace: 'nowrap',
+                  paddingBottom: '2px',
+                }}
+              >
+                {signLabel}：
+              </span>
               <span
                 className="text-slate-400 cursor-pointer hover:text-blue-500"
                 style={{
+                  width: `${VALUE_WIDTH}px`,
                   height: '28px',
                   lineHeight: '28px',
                   textAlign: 'center',
                   transition: 'color 0.2s',
-                  padding: '0 4px',
+                  borderBottom: '1px solid #000',
+                  paddingBottom: '2px',
+                  boxSizing: 'border-box',
                 }}
                 onClick={() => onSelectDoctor && onSelectDoctor('')}
               >
                 点击选择医生
               </span>
-            ) : (
-              <span style={{ color: '#94a3b8', padding: '0 4px' }}>{dash}</span>
-            )}
             </div>
-          </div>
-          {/* 日期行：标签（与签名行同宽，左对齐） + 下划线区（与签名行横线等长，日期值居中） */}
-          <div
-            style={{
-              display: 'flex',
-              marginTop: '6px',
-              whiteSpace: 'nowrap',
-              color: '#000',
-              alignItems: 'flex-end',
-              gap: '4px',
-            }}
-          >
-            <span style={{ width: LABEL_WIDTH, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'left' }}>
-              {dateLabel}：
-            </span>
-            <div style={{
-              flex: 1,
-              minWidth: '200px',
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-            }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '4px',
+              }}
+            >
               <span
                 style={{
-                  width: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
+                  width: `${LABEL_WIDTH}px`,
+                  flexShrink: 0,
+                  textAlign: 'right',
                   whiteSpace: 'nowrap',
-                  color: '#000',
-                  fontWeight: 'normal',
-                  fontSize: 14,
-                  borderBottom: '1px solid #000',
-                  padding: '0 4px',
-                  minHeight: 22,
-                  textAlign: 'center',
+                  paddingBottom: '2px',
                 }}
               >
-                {dateTimeStr}
+                {dateLabel}：
+              </span>
+              <span
+                style={{
+                  width: `${VALUE_WIDTH}px`,
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'center',
+                  borderBottom: '1px solid #000',
+                  paddingBottom: '2px',
+                  minHeight: '28px',
+                  boxSizing: 'border-box',
+                  color: '#94a3b8',
+                }}
+              >
+                {dash}
               </span>
             </div>
           </div>
-        </div>
+        ) : (
+          <SignatureBlock
+            doctorName={displayName}
+            signatureImg={displaySigImg}
+            date={dateTimeStr}
+            signLabel={signLabel}
+            labelWidth={LABEL_WIDTH}
+            valueWidth={VALUE_WIDTH}
+            alignRight={false}
+          />
+        )}
         {showSeal && sealImgSrc && (
           <Image
             src={sealImgSrc}

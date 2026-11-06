@@ -4,6 +4,7 @@ import {
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './section-titles';
+import { buildSignatureBlockHtml, SIGNATURE_BLOCK_CSS, formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -34,8 +35,8 @@ export interface BuildEmrDocOptions {
   bodyHtml: string;
   extraPatientRowRight?: string;
   /** 签名：传了才渲染签名块 */
-  signingDoctor?: string;
-  signatureImgSrc?: string;
+  doctorName?: string;
+  signatureImg?: string;
   signDate?: string;
   signLabel?: string;
   /** 样式微调 */
@@ -140,46 +141,7 @@ function readDocData(doc: EmrDocumentItem): ParsedDocData {
   }
 }
 
-// ============================================================
-// 签名块 HTML（右下对齐，与首程打印完全一致）
-// ============================================================
 
-function buildSignatureBlockHtml(opts: {
-  signingDoctor?: string;
-  signatureImgSrc?: string;
-  signDate?: string;
-  signLabel?: string;
-  labelWidth?: number;
-}): string {
-  const {
-    signingDoctor,
-    signatureImgSrc,
-    signDate = '',
-    signLabel = '医师签名',
-    labelWidth = 72,
-  } = opts;
-
-  const doctorName = signingDoctor || '＿＿＿';
-  const sigImgHtml = signatureImgSrc
-    ? `<span class="print-note-sign-img"><img src="${signatureImgSrc}" alt="医师签名" /></span>`
-    : '';
-
-  return `
-    <div class="print-note-sign-block">
-      <div class="print-note-sign-inner">
-        <div class="print-note-sign-row">
-          <span class="print-note-sign-label" style="width:${labelWidth}px;">${signLabel}：</span>
-          <span class="print-note-sign-name">${doctorName}</span>
-          ${sigImgHtml}
-        </div>
-        <div class="print-note-sign-date-row">
-          <span class="print-note-date-label" style="width:${labelWidth}px;">日　　期：</span>
-          <span class="print-note-date-val">${signDate}</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
 
 // ============================================================
 // 通用单文书完整 HTML 构建函数
@@ -206,8 +168,8 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
     admissionDateLabel = '入院日期',
     bodyHtml,
     extraPatientRowRight,
-    signingDoctor,
-    signatureImgSrc,
+    doctorName,
+    signatureImg,
     signDate,
     signLabel = '医师签名',
   } = opts;
@@ -232,11 +194,11 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
     ? extraPatientRowRight
     : `<span>${admissionDateLabel}：${admissionDate}</span>`;
 
-  const signatureHtml = signingDoctor !== undefined
+  const signatureHtml = doctorName !== undefined
     ? buildSignatureBlockHtml({
-        signingDoctor,
-        signatureImgSrc,
-        signDate,
+        doctorName: doctorName || '',
+        signatureImg: signatureImg || '',
+        date: formatSignatureDateTime(signDate),
         signLabel,
       })
     : '';
@@ -296,9 +258,9 @@ function buildArrayBodyHtml(
           </div>
           <div class="print-pre">${renderEmrSectionsHtml(item.content)}</div>
           ${buildSignatureBlockHtml({
-            signingDoctor: item.doctor,
-            signatureImgSrc: sigUrl || undefined,
-            signDate: sigDate,
+            doctorName: item.doctor || '',
+            signatureImg: sigUrl || '',
+            date: formatSignatureDateTime(sigDate),
           })}
         </div>
       `;
@@ -326,8 +288,8 @@ function buildConsentBodyHtml(content: string): string {
 function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
   bodyHtml: string;
   /** 文档级签名（数组类为空，因为每条自己有签名） */
-  signingDoctor?: string;
-  signatureImgSrc?: string;
+  doctorName?: string;
+  signatureImg?: string;
   signDate?: string;
 } {
   // 数组类型：notes / records
@@ -358,16 +320,16 @@ function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
   if (doc.type === '知情同意书') {
     return {
       bodyHtml: buildConsentBodyHtml(content),
-      signingDoctor: doctor,
-      signatureImgSrc: sigUrl,
+      doctorName: doctor,
+      signatureImg: sigUrl,
       signDate,
     };
   }
 
   return {
     bodyHtml: buildSingleBodyHtml(content),
-    signingDoctor: doctor,
-    signatureImgSrc: sigUrl,
+    doctorName: doctor,
+    signatureImg: sigUrl,
     signDate,
   };
 }
@@ -676,7 +638,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   // 各文书
   const docPagesHtml: string[] = documents.map((doc, idx) => {
     const data = readDocData(doc);
-    const { bodyHtml, signingDoctor, signatureImgSrc, signDate } = buildDocContent(
+    const { bodyHtml, doctorName, signatureImg, signDate } = buildDocContent(
       doc,
       data,
     );
@@ -697,8 +659,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       patientNoLabel,
       admissionDate,
       bodyHtml,
-      signingDoctor,
-      signatureImgSrc,
+      doctorName,
+      signatureImg,
       signDate,
     });
 
@@ -770,75 +732,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     border-bottom: 1px solid #e2e8f0;
   }
 
-  /* 签名块（与首程完全一致：标签 72px 右对齐 + 下划线 + 签名图） */
-  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .print-note-sign-inner {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: stretch;
-    min-width: 220px;
-  }
-  .print-note-sign-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 4px;
-    font-family: "SimSun", "宋体", serif;
-    font-size: 14px;
-    color: #1e293b;
-    min-height: 28px;
-  }
-  .print-note-sign-label {
-    flex-shrink: 0;
-    text-align: right;
-    white-space: nowrap;
-    padding-bottom: 2px;
-  }
-  .print-note-sign-name {
-    white-space: nowrap;
-    flex-shrink: 0;
-    padding-left: 4px;
-    padding-bottom: 2px;
-  }
-  .print-note-sign-img {
-    flex: 1;
-    min-width: 90px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    height: 28px;
-    border-bottom: 1px solid #1e293b;
-    padding-right: 4px;
-  }
-  .print-note-sign-img img {
-    max-width: 90px;
-    max-height: 28px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    background: transparent;
-  }
-  .print-note-sign-date-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 4px;
-    font-family: "SimSun", "宋体", serif;
-    font-size: 14px;
-    color: #1e293b;
-    margin-top: 6px;
-  }
-  .print-note-date-label {
-    flex-shrink: 0;
-    text-align: right;
-    white-space: nowrap;
-    padding-bottom: 2px;
-  }
-  .print-note-date-val {
-    flex: 1;
-    min-width: 90px;
-    border-bottom: 1px solid #1e293b;
-    padding-left: 4px;
-    padding-bottom: 2px;
-  }
+  ${SIGNATURE_BLOCK_CSS}
 
   /* 分页控制 */
   .page-break-before-always { page-break-before: always; break-before: page; }

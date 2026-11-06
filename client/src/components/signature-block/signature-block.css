@@ -1,0 +1,58 @@
+.sig-block {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: "SimSun", "宋体", serif;
+  color: #1e293b;
+  margin-top: 14px;
+}
+
+.sig-block-right {
+  margin-left: auto;
+}
+
+.sig-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  line-height: 1.4;
+}
+
+.sig-label {
+  flex-shrink: 0;
+  text-align: right;
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+
+.sig-value {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 2px;
+  min-height: 28px;
+  box-sizing: border-box;
+}
+
+.sig-text {
+  line-height: 1.2;
+  padding-bottom: 2px;
+}
+
+.sig-date-text {
+  line-height: 1.2;
+  padding-bottom: 2px;
+}
+
+.sig-img {
+  max-width: 90px;
+  max-height: 28px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+  display: block;
+  margin-bottom: 0;
+}
