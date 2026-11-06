@@ -917,7 +917,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 一、一般情况（生命体征） -->
-    <div class="section-title">一、一般情况</div>
+    <div class="section-title">一般情况</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -964,7 +964,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 二、既往史与用药史 -->
-    <div class="section-title">二、既往史与用药史</div>
+    <div class="section-title">既往史与用药史</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -979,7 +979,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 三、麻醉前评估 -->
-    <div class="section-title">三、麻醉前评估</div>
+    <div class="section-title">麻醉前评估</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -989,7 +989,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 四、麻醉计划与注意事项 -->
-    <div class="section-title">四、麻醉计划与注意事项</div>
+    <div class="section-title">麻醉计划与注意事项</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -999,7 +999,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 五、术前准备 -->
-    <div class="section-title">五、术前准备</div>
+    <div class="section-title">术前准备</div>
     <table class="info-table">
       <tbody>
         <tr>

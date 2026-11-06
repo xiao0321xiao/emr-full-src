@@ -68,6 +68,8 @@ import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
@@ -1211,77 +1213,9 @@ export default function AdmissionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
 
-  /* 表头：无院徽，中文居中大字，英文等宽 */
-  .hc-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-  .hc-cn-name {
-    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
-    font-size: 32px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 2px;
-    line-height: 1.25;
-    text-align: center;
-    white-space: nowrap;
-    /* 中文 10 字 × 32px + 9 × 2px 字距 ≈ 338px */
-    width: 338px;
-  }
-  .hc-en-name {
-    font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-    font-size: 15px;
-    font-weight: 500;
-    font-style: italic;
-    color: #000;
-    line-height: 1.3;
-    margin-top: 3px;
-    /* 两端对齐实现与中文等宽 */
-    text-align: justify;
-    text-align-last: justify;
-    width: 338px;
-    height: 21px;
-    white-space: nowrap;
-  }
-
-  /* 标题行 */
-  .hc-title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-bottom: 8px;
-  }
-  .hc-title-spacer {
-    width: 200px;
-    visibility: hidden;
-  }
-  .hc-title {
-    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
-    font-size: 30px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 0.4em;
-    text-align: center;
-    line-height: 1.3;
-    flex: 1;
-  }
-  .hc-reg-no {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 16px;
-    color: #000;
-    white-space: nowrap;
-    text-align: right;
-    padding-bottom: 4px;
-    width: 200px;
-  }
-
-  /* 横线 */
-  .hc-divider {
-    border-bottom: 2px solid #000;
-    margin-bottom: 20px;
-  }
+  ${PRINT_HEADER_CSS}
+  .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; font-size: 16px; }
+  .print-header-divider { border-bottom: 2px solid #000; margin-bottom: 20px; }
 
   /* 信息栏 */
   .hc-body {
@@ -1414,20 +1348,21 @@ export default function AdmissionPage() {
     page-break-inside: avoid;
   }
 </style></head><body>
-  <div class="hc-header">
-    <div class="hc-cn-name">奶龙国第一人民医院</div>
-    <div class="hc-en-name">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
-  </div>
-
-  <div class="hc-title-row">
-    <div class="hc-title-spacer">&nbsp;</div>
-    <div class="hc-title">住　　院　　证</div>
-    <div class="hc-reg-no">登记号：${cert.registrationNo || ''}</div>
-  </div>
-
-  <div class="hc-divider"></div>
-
   <div class="hc-body">
+    ${buildPrintHeaderHtml({
+      emblemUrl: new URL(nailongEmblem, window.location.href).href,
+      hospitalName: '奶龙国第一人民医院',
+      hospitalEn: "THE FIRST PEOPLE'S HOSPITAL OF NAILONG",
+      title: '住　　院　　证',
+      cnFontSize: 32,
+      cnLetterSpacing: '2px',
+      enFontSize: 15,
+      titleFontSize: 30,
+      titleLetterSpacing: '0.4em',
+      hospitalBlockWidth: 338,
+      showDivider: true,
+      rightContentHtml: `<div style="font-family:'SimSun','宋体',serif;font-size:16px;color:#000;white-space:nowrap;text-align:right;">登记号：${cert.registrationNo || ''}</div>`,
+    })}
     <div class="hc-row">
       <span class="hc-label">姓　名：</span>
       <span class="hc-underline" style="width:160px;">${cert.patientName || '&amp;nbsp;'}</span>
@@ -2318,7 +2253,14 @@ export default function AdmissionPage() {
                 {/* 使用可搜索科室下拉组件替代原生 select */}
                 <SearchableDeptSelect
                   value={selectedDeptId}
-                  onChange={(deptId) => setSelectedDeptId(deptId)}
+                  onChange={(deptId) => {
+                    setSelectedDeptId(deptId);
+                    // 切换科室时清空病区、床位和医生（下级联动清空）
+                    setSelectedWard('');
+                    setSelectedBedId('');
+                    setSelectedBed(null);
+                    setSelectedDoctor(null);
+                  }}
                   placeholder="请选择科室"
                   source={departments}
                   allowCreate
@@ -2401,7 +2343,7 @@ export default function AdmissionPage() {
                   <DoctorSelect
                     value={selectedDoctor?.id || ''}
                     onChange={setSelectedDoctor}
-                    deptFilter={selectedDeptId || undefined}
+                    deptFilter={departments.find((d) => d.id === selectedDeptId)?.name || undefined}
                     placeholder={selectedDeptId ? '搜索并选择主治医生' : '请先选择科室'}
                     disabled={!selectedDeptId}
                     allowCreate

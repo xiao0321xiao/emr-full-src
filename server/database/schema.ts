@@ -127,6 +127,10 @@ export const docRecords = pgTable("doc_records", {
   doctorName: varchar("doctor_name", { length: 100 }),
   doctorSigned: boolean("doctor_signed").notNull().default(false),
   status: varchar("status", { length: 50 }).notNull().default('draft'),
+  qcStatus: varchar("qc_status", { length: 20 }).notNull().default('pending'),
+  qcComment: text("qc_comment"),
+  qcReviewer: varchar("qc_reviewer", { length: 100 }),
+  qcReviewedAt: customTimestamptz("qc_reviewed_at", { precision: 3 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -142,6 +146,7 @@ export const docRecords = pgTable("doc_records", {
   index("idx_doc_records_status").on(table.status),
   // Complex index: CREATE INDEX idx_doc_records_created_by ON doc_records USING btree (((_created_by).user_id)),
   index("idx_doc_records_doc_id").on(table.docId),
+  index("idx_doc_records_qc_status").on(table.qcStatus),
 ]);
 
 export const hisConsultations = pgTable("his_consultations", {

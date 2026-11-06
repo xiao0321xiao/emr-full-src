@@ -13,7 +13,6 @@ import {
   Undo2,
   Redo2,
   Type,
-  Palette,
   Highlighter,
   Superscript,
   Subscript,
@@ -23,6 +22,7 @@ import {
   IndentIncrease,
   IndentDecrease,
   RemoveFormatting,
+  Paintbrush,
   FileText,
   ChevronDown,
   Search,
@@ -34,6 +34,14 @@ import {
   ChevronRight,
   Printer,
   Download,
+  Quote,
+  Calendar,
+  Hash,
+  Rows,
+  X,
+  Upload,
+  Link,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -51,38 +59,46 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const FONT_OPTIONS = [
   { label: '宋体', value: '"SimSun", "宋体", serif' },
-  { label: '黑体', value: '"SimHei", "黑体", "Microsoft YaHei", sans-serif' },
-  { label: '微软雅黑', value: '"Microsoft YaHei", "微软雅黑", sans-serif' },
-  { label: '楷体', value: '"KaiTi", "楷体", serif' },
   { label: '仿宋', value: '"FangSong", "仿宋", serif' },
-  { label: 'Palatino', value: "Palatino, 'Palatino Linotype', serif" },
+  { label: '黑体', value: '"SimHei", "黑体", "Microsoft YaHei", sans-serif' },
+  { label: '楷体', value: '"KaiTi", "楷体", serif' },
+  { label: '微软雅黑', value: '"Microsoft YaHei", "微软雅黑", sans-serif' },
   { label: 'Times New Roman', value: "'Times New Roman', Times, serif" },
   { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
 ];
 
 const FONT_SIZE_OPTIONS = [
-  { label: '初号', value: '42px' },
-  { label: '小初', value: '36px' },
-  { label: '一号', value: '26px' },
-  { label: '小一', value: '24px' },
-  { label: '二号', value: '22px' },
-  { label: '小二', value: '18px' },
-  { label: '三号', value: '16px' },
-  { label: '小三', value: '15px' },
-  { label: '四号', value: '14px' },
-  { label: '小四', value: '12px' },
-  { label: '五号', value: '10.5px' },
-  { label: '小五', value: '9px' },
-  { label: '六号', value: '7.5px' },
+  { label: '小五', value: '9pt', pt: '9pt' },
+  { label: '五号', value: '10.5pt', pt: '10.5pt' },
+  { label: '小四', value: '12pt', pt: '12pt' },
+  { label: '四号', value: '14pt', pt: '14pt' },
+  { label: '三号', value: '16pt', pt: '16pt' },
+  { label: '小二', value: '18pt', pt: '18pt' },
+  { label: '二号', value: '22pt', pt: '22pt' },
+  { label: '小一', value: '24pt', pt: '24pt' },
+  { label: '一号', value: '26pt', pt: '26pt' },
+  { label: '小初', value: '36pt', pt: '36pt' },
+  { label: '初号', value: '42pt', pt: '42pt' },
 ];
 
-const LINE_HEIGHT_OPTIONS = ['1.0', '1.2', '1.5', '2.0', '2.5', '3.0'];
+const LINE_HEIGHT_OPTIONS = [
+  { label: '1.0 倍', value: '1.0' },
+  { label: '1.2 倍', value: '1.2' },
+  { label: '1.5 倍', value: '1.5' },
+  { label: '2.0 倍', value: '2.0' },
+  { label: '2.5 倍', value: '2.5' },
+  { label: '3.0 倍', value: '3.0' },
+  { label: '固定值 20pt', value: '20pt' },
+  { label: '固定值 28pt', value: '28pt' },
+];
 
 const COLOR_PALETTE = [
   '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#ffffff',
   '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0',
   '#002060', '#7030a0', '#e36c09', '#f79646', '#9bbb59', '#4f81bd', '#8064a2', '#4bacc6',
 ];
+
+const SPECIAL_SYMBOLS = ['★', '☆', '◆', '◇', '○', '●', '□', '■', '△', '▲', '▽', '▼', '←', '↑', '→', '↓', '※', '§', '℃', '‰', '§', '¶', '€', '£', '¥', '©', '®', '™'];
 
 const FIELD_GROUPS: { group: string; fields: { key: string; label: string }[] }[] = [
   {
@@ -153,42 +169,90 @@ interface RichTextEditorProps {
   placeholder?: string;
   readOnly?: boolean;
   minHeight?: string | number;
-  /** 纸张大小（mm），默认 A4 */
   paperWidth?: number;
   paperHeight?: number;
   pageMargin?: { top: string; right: string; bottom: string; left: string };
   showRuler?: boolean;
   showGrid?: boolean;
+  multiPage?: boolean;
+  pageNumberEnabled?: boolean;
+  onPageNumberChange?: (enabled: boolean) => void;
 }
 
 /* ========= 工具函数 ========= */
 
-function insertHtmlAtCursor(html: string) {
+function insertHtmlAtCursor(html: string, editorEl: HTMLElement | null): boolean {
   const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return false;
-  const range = sel.getRangeAt(0);
+  if (!sel || sel.rangeCount === 0) {
+    if (editorEl) {
+      editorEl.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editorEl);
+      range.collapse(false);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    } else {
+      return false;
+    }
+  }
+  const activeSel = window.getSelection();
+  if (!activeSel || activeSel.rangeCount === 0) return false;
+  const range = activeSel.getRangeAt(0);
   range.deleteContents();
   const fragment = range.createContextualFragment(html);
-  let lastNode: Node | null = null;
-  if (fragment.lastChild) {
-    lastNode = fragment.lastChild;
-  }
+  let lastNode: Node | null = fragment.lastChild;
   range.insertNode(fragment);
   if (lastNode) {
     range.setStartAfter(lastNode);
     range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
+    activeSel.removeAllRanges();
+    activeSel.addRange(range);
   }
   return true;
 }
 
-function execCommand(command: string, value?: string) {
+function execCommand(command: string, value?: string): boolean {
   document.execCommand('styleWithCSS', false, 'true');
-  document.execCommand(command, false, value);
+  return document.execCommand(command, false, value);
 }
 
-/* ========= 下拉菜单 Hook ========= */
+function getCurrentBlock(editorEl: HTMLElement | null): HTMLElement | null {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return null;
+  let el: HTMLElement | null = sel.anchorNode as HTMLElement;
+  while (el && el.nodeType !== 1) el = el.parentElement;
+  while (el && editorEl && !editorEl.contains(el)) el = el.parentElement;
+  while (el && editorEl && el !== editorEl && el.parentElement !== editorEl) {
+    el = el.parentElement;
+  }
+  if (el && editorEl && el !== editorEl) return el;
+  return null;
+}
+
+function convertFontTagsToSpans(root: HTMLElement | null) {
+  if (!root) return;
+  const fonts = root.querySelectorAll('font');
+  fonts.forEach((fontEl) => {
+    const span = document.createElement('span');
+    if (fontEl.getAttribute('face')) {
+      span.style.fontFamily = fontEl.getAttribute('face')!;
+    }
+    if (fontEl.getAttribute('size')) {
+      const sizeMap: Record<string, string> = {
+        '1': '10px', '2': '13px', '3': '16px', '4': '18px',
+        '5': '24px', '6': '32px', '7': '48px',
+      };
+      span.style.fontSize = sizeMap[fontEl.getAttribute('size')!] || '16px';
+    }
+    if (fontEl.getAttribute('color')) {
+      span.style.color = fontEl.getAttribute('color')!;
+    }
+    span.innerHTML = fontEl.innerHTML;
+    fontEl.parentNode?.replaceChild(span, fontEl);
+  });
+}
+
+/* ========= Hook: 下拉菜单外点关闭 ========= */
 
 function useDropdownMenu() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -208,26 +272,34 @@ function useDropdownMenu() {
   return { openMenu, setOpenMenu, ref };
 }
 
-/* ========= 颜色选择器 ========= */
+/* ========= 颜色选择器面板 ========= */
 
-function ColorPicker({
+function ColorPickerPanel({
   onSelect,
   onClose,
+  currentColor,
 }: {
   onSelect: (color: string) => void;
   onClose: () => void;
+  currentColor?: string;
 }) {
+  const [customColor, setCustomColor] = useState(currentColor || '#000000');
+
   return (
     <div
-      className="absolute z-50 bg-white border border-slate-200 rounded-md shadow-lg p-2"
+      className="absolute z-50 bg-white border border-slate-200 rounded shadow-md p-2 w-[220px]"
       style={{ top: '100%', left: 0, marginTop: '2px' }}
     >
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-8 gap-1 mb-2">
         {COLOR_PALETTE.map((color) => (
           <button
             key={color}
             type="button"
-            className="w-5 h-5 rounded-sm border border-slate-300 hover:scale-110 transition-transform"
+            className={`w-6 h-6 rounded-sm border hover:scale-110 transition-transform ${
+              currentColor?.toLowerCase() === color.toLowerCase()
+                ? 'border-blue-500 ring-1 ring-blue-500'
+                : 'border-slate-300'
+            }`}
             style={{ backgroundColor: color }}
             onClick={() => {
               onSelect(color);
@@ -237,8 +309,90 @@ function ColorPicker({
           />
         ))}
       </div>
+      <div className="border-t border-slate-100 pt-2 flex items-center gap-2">
+        <span className="text-xs text-slate-500">自定义</span>
+        <input
+          type="color"
+          value={customColor}
+          onChange={(e) => setCustomColor(e.target.value)}
+          className="w-6 h-6 p-0 border border-slate-300 rounded cursor-pointer"
+        />
+        <button
+          type="button"
+          className="text-xs text-blue-600 hover:text-blue-700"
+          onClick={() => {
+            onSelect(customColor);
+            onClose();
+          }}
+        >
+          应用
+        </button>
+      </div>
     </div>
   );
+}
+
+/* ========= 下拉面板容器 ========= */
+
+function DropdownPanel({
+  isOpen,
+  children,
+  width = '140px',
+}: {
+  isOpen: boolean;
+  children: React.ReactNode;
+  width?: string;
+}) {
+  if (!isOpen) return null;
+  return (
+    <div
+      className="absolute z-50 bg-white border border-slate-200 rounded shadow-md py-1"
+      style={{ top: '100%', left: 0, marginTop: '2px', width, minWidth: width }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* ========= 工具栏按钮 ========= */
+
+function ToolbarButton({
+  children,
+  onClick,
+  title,
+  active = false,
+  disabled = false,
+  className = '',
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  title?: string;
+  active?: boolean;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      disabled={disabled}
+      className={`w-7 h-7 flex items-center justify-center rounded transition-colors ${
+        active
+          ? 'bg-blue-50 text-blue-600 border border-blue-300'
+          : disabled
+          ? 'text-slate-300 cursor-not-allowed'
+          : 'text-slate-700 hover:bg-slate-100'
+      } ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ToolbarDivider() {
+  return <div className="w-px h-5 bg-slate-200 mx-1" />;
 }
 
 /* ========= 主组件 ========= */
@@ -254,54 +408,185 @@ export default function RichTextEditor({
   pageMargin = { top: '2.54cm', right: '3.17cm', bottom: '2.54cm', left: '3.17cm' },
   showRuler: initialShowRuler = true,
   showGrid: initialShowGrid = false,
+  multiPage = false,
+  pageNumberEnabled: pageNumberEnabledProp,
+  onPageNumberChange,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [showRuler, setShowRuler] = useState(initialShowRuler);
   const [showGrid, setShowGrid] = useState(initialShowGrid);
+  const [pageNumberEnabledInternal, setPageNumberEnabledInternal] = useState(true);
+  const isPageNumberControlled = pageNumberEnabledProp !== undefined;
+  const pageNumberEnabled = isPageNumberControlled ? pageNumberEnabledProp! : pageNumberEnabledInternal;
+
   const [wordCount, setWordCount] = useState(0);
   const [charCount, setCharCount] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  // 表格插入对话框
   const [tableDialogOpen, setTableDialogOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
+  const [tableWidthType, setTableWidthType] = useState<'percent' | 'pixel'>('percent');
+  const [tableWidthValue, setTableWidthValue] = useState(100);
 
-  // 查找替换对话框
   const [findDialogOpen, setFindDialogOpen] = useState(false);
   const [findText, setFindText] = useState('');
   const [replaceText, setReplaceText] = useState('');
 
-  // 字段面板
   const [fieldPanelOpen, setFieldPanelOpen] = useState(false);
-
-  // 图片插入对话框
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const [imageTab, setImageTab] = useState<'url' | 'upload'>('url');
 
-  // 页面设置
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   const [paperSize, setPaperSize] = useState<'A4' | 'A5' | 'B5'>('A4');
 
-  // 菜单项下拉
   const { openMenu, setOpenMenu, ref: menuBarRef } = useDropdownMenu();
 
-  // 初始化内容
+  const [currentFont, setCurrentFont] = useState('"SimSun", "宋体", serif');
+  const [currentFontSize, setCurrentFontSize] = useState('12pt');
+  const [currentForeColor, setCurrentForeColor] = useState('#000000');
+  const [currentBackColor, setCurrentBackColor] = useState('#ffff00');
+
+  const [activeStates, setActiveStates] = useState({
+    bold: false,
+    italic: false,
+    underline: false,
+    strikethrough: false,
+    superscript: false,
+    subscript: false,
+    alignLeft: false,
+    alignCenter: false,
+    alignRight: false,
+    alignJustify: false,
+    ul: false,
+    ol: false,
+    blockquote: false,
+  });
+
+  const [isInTable, setIsInTable] = useState(false);
+
+  const [formatBrushActive, setFormatBrushActive] = useState(false);
+  const formatBrushStyles = useRef<{
+    color?: string;
+    bgColor?: string;
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    fontFamily?: string;
+    fontSize?: string;
+    lineHeight?: string;
+  } | null>(null);
+
+  const historyRef = useRef<string[]>([]);
+  const historyIndexRef = useRef(-1);
+  const isProgrammaticChangeRef = useRef(false);
+
+  const togglePageNumber = useCallback(() => {
+    const next = !pageNumberEnabled;
+    if (isPageNumberControlled) {
+      onPageNumberChange?.(next);
+    } else {
+      setPageNumberEnabledInternal(next);
+    }
+  }, [pageNumberEnabled, isPageNumberControlled, onPageNumberChange]);
+
+  const pushHistory = useCallback((html: string) => {
+    if (isProgrammaticChangeRef.current) return;
+    const hist = historyRef.current;
+    if (historyIndexRef.current < hist.length - 1) {
+      hist.splice(historyIndexRef.current + 1);
+    }
+    hist.push(html);
+    if (hist.length > 100) hist.shift();
+    historyIndexRef.current = hist.length - 1;
+  }, []);
+
+  /* ==== 初始化 ==== */
+
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
       editorRef.current.innerHTML = value;
       updateCounts();
     }
+    historyRef.current = [value || ''];
+    historyIndexRef.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 当外部 value 变化时同步（如模板加载）
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
+      isProgrammaticChangeRef.current = true;
       editorRef.current.innerHTML = value;
       updateCounts();
+      historyRef.current = [value || ''];
+      historyIndexRef.current = 0;
+      setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+
+  /* ==== 选区变化时更新激活状态 ==== */
+
+  useEffect(() => {
+    if (readOnly) return;
+    const updateActiveStates = () => {
+      try {
+        setActiveStates({
+          bold: document.queryCommandState('bold'),
+          italic: document.queryCommandState('italic'),
+          underline: document.queryCommandState('underline'),
+          strikethrough: document.queryCommandState('strikeThrough'),
+          superscript: document.queryCommandState('superscript'),
+          subscript: document.queryCommandState('subscript'),
+          alignLeft: document.queryCommandState('justifyLeft'),
+          alignCenter: document.queryCommandState('justifyCenter'),
+          alignRight: document.queryCommandState('justifyRight'),
+          alignJustify: document.queryCommandState('justifyFull'),
+          ul: document.queryCommandState('insertUnorderedList'),
+          ol: document.queryCommandState('insertOrderedList'),
+          blockquote: false,
+        });
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          let node: Node | null = sel.anchorNode;
+          while (node && node.nodeType !== 1) node = node.parentNode;
+          if (node && (node as HTMLElement).closest) {
+            setIsInTable(!!(node as HTMLElement).closest('table'));
+          }
+          const block = getCurrentBlock(editorRef.current);
+          if (block) {
+            const cs = window.getComputedStyle(block);
+            if (cs.fontFamily) setCurrentFont(cs.fontFamily);
+            if (cs.fontSize) {
+              const ptVal = (parseFloat(cs.fontSize) * 0.75).toFixed(1);
+              setCurrentFontSize(`${ptVal}pt`);
+            }
+            if (cs.color) setCurrentForeColor(rgbToHex(cs.color));
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+    document.addEventListener('selectionchange', updateActiveStates);
+    return () => document.removeEventListener('selectionchange', updateActiveStates);
+  }, [readOnly]);
+
+  function rgbToHex(rgb: string): string {
+    const match = rgb.match(/\d+/g);
+    if (!match || match.length < 3) return '#000000';
+    return '#' + match.slice(0, 3).map((n) => {
+      const hex = parseInt(n).toString(16);
+      return hex.length === 1 ? '0' + hex : hex;
+    }).join('');
+  }
+
+  /* ==== 字数统计 ==== */
 
   const updateCounts = useCallback(() => {
     if (!editorRef.current) return;
@@ -312,14 +597,21 @@ export default function RichTextEditor({
     setWordCount(words);
   }, []);
 
-  const handleInput = useCallback(() => {
-    if (editorRef.current) {
-      onChange(editorRef.current.innerHTML);
-      updateCounts();
-    }
-  }, [onChange, updateCounts]);
+  /* ==== onChange 触发 ==== */
 
-  // 聚焦编辑器
+  const emitChange = useCallback(() => {
+    if (!editorRef.current) return;
+    convertFontTagsToSpans(editorRef.current);
+    const html = editorRef.current.innerHTML;
+    pushHistory(html);
+    onChange(html);
+    updateCounts();
+  }, [onChange, updateCounts, pushHistory]);
+
+  const handleInput = useCallback(() => {
+    emitChange();
+  }, [emitChange]);
+
   const focusEditor = useCallback(() => {
     editorRef.current?.focus();
   }, []);
@@ -340,37 +632,30 @@ export default function RichTextEditor({
 
   const handleAlignDistribute = () => {
     focusEditor();
-    // 自定义分散对齐：给选中的块级元素加样式
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    const range = sel.getRangeAt(0);
-    // 找最近的块级父元素
-    let el: HTMLElement | null = range.startContainer as HTMLElement;
-    while (el && el.nodeType !== 1) el = el.parentElement;
-    while (el && editorRef.current && !editorRef.current.contains(el)) el = el.parentElement;
-    while (el && editorRef.current && el !== editorRef.current && el.parentElement !== editorRef.current) {
-      el = el.parentElement;
-    }
-    if (el && editorRef.current && el !== editorRef.current) {
-      if (el.style.textAlignLast === 'justify') {
-        el.style.textAlign = '';
-        el.style.textAlignLast = '';
-        el.style.setProperty('text-justify', '');
-      } else {
-        el.style.textAlign = 'justify';
-        el.style.textAlignLast = 'justify';
-        el.style.setProperty('text-justify', 'inter-character');
-      }
+    const block = getCurrentBlock(editorRef.current);
+    if (!block) return;
+    if (block.style.textAlignLast === 'justify') {
+      block.style.textAlign = '';
+      block.style.textAlignLast = '';
+      block.style.removeProperty('text-justify');
+    } else {
+      block.style.textAlign = 'justify';
+      block.style.textAlignLast = 'justify';
+      block.style.setProperty('text-justify', 'inter-character');
     }
     handleInput();
   };
 
-  const handleFontName = (font: string) => { focusEditor(); execCommand('fontName', font); handleInput(); };
+  const handleFontName = (font: string) => {
+    focusEditor();
+    execCommand('fontName', font);
+    convertFontTagsToSpans(editorRef.current);
+    handleInput();
+  };
+
   const handleFontSize = (size: string) => {
     focusEditor();
-    // 用 span 包裹选中文字设置字号
-    execCommand('fontSize', '7'); // 先用7号占坑
-    // 找到刚插入的 font 标签替换为 span 设置自定义 size
+    execCommand('fontSize', '7');
     const fontEls = editorRef.current?.querySelectorAll('font[size="7"]');
     fontEls?.forEach((el) => {
       const span = document.createElement('span');
@@ -378,82 +663,277 @@ export default function RichTextEditor({
       span.innerHTML = el.innerHTML;
       el.parentNode?.replaceChild(span, el);
     });
+    setCurrentFontSize(size);
     handleInput();
   };
 
-  const handleForeColor = (color: string) => { focusEditor(); execCommand('foreColor', color); handleInput(); };
-  const handleBackColor = (color: string) => { focusEditor(); execCommand('hiliteColor', color); handleInput(); };
+  const handleFontSizeIncrease = () => {
+    focusEditor();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const node = sel.anchorNode.nodeType === Node.TEXT_NODE
+      ? sel.anchorNode.parentElement
+      : (sel.anchorNode as HTMLElement);
+    if (!node) return;
+    const cs = window.getComputedStyle(node);
+    const currentSize = parseFloat(cs.fontSize);
+    const nextSize = Math.min(currentSize + 2, 72);
+    execCommand('fontSize', '7');
+    const fontEls = editorRef.current?.querySelectorAll('font[size="7"]');
+    fontEls?.forEach((el) => {
+      const span = document.createElement('span');
+      span.style.fontSize = `${nextSize}px`;
+      span.innerHTML = el.innerHTML;
+      el.parentNode?.replaceChild(span, el);
+    });
+    handleInput();
+  };
+
+  const handleFontSizeDecrease = () => {
+    focusEditor();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const node = sel.anchorNode.nodeType === Node.TEXT_NODE
+      ? sel.anchorNode.parentElement
+      : (sel.anchorNode as HTMLElement);
+    if (!node) return;
+    const cs = window.getComputedStyle(node);
+    const currentSize = parseFloat(cs.fontSize);
+    const nextSize = Math.max(currentSize - 2, 8);
+    execCommand('fontSize', '7');
+    const fontEls = editorRef.current?.querySelectorAll('font[size="7"]');
+    fontEls?.forEach((el) => {
+      const span = document.createElement('span');
+      span.style.fontSize = `${nextSize}px`;
+      span.innerHTML = el.innerHTML;
+      el.parentNode?.replaceChild(span, el);
+    });
+    handleInput();
+  };
+
+  const handleForeColor = (color: string) => {
+    focusEditor();
+    execCommand('foreColor', color);
+    setCurrentForeColor(color);
+    handleInput();
+  };
+
+  const handleBackColor = (color: string) => {
+    focusEditor();
+    execCommand('hiliteColor', color);
+    setCurrentBackColor(color);
+    handleInput();
+  };
 
   const handleLineHeight = (lh: string) => {
     focusEditor();
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    let el: HTMLElement | null = sel.anchorNode as HTMLElement;
-    while (el && el.nodeType !== 1) el = el.parentElement;
-    while (el && editorRef.current && !editorRef.current.contains(el)) el = el.parentElement;
-    while (el && editorRef.current && el !== editorRef.current && el.parentElement !== editorRef.current) {
-      el = el.parentElement;
-    }
-    if (el && editorRef.current && el !== editorRef.current) {
-      el.style.lineHeight = lh;
-    }
+    const block = getCurrentBlock(editorRef.current);
+    if (!block) return;
+    block.style.lineHeight = lh;
     handleInput();
   };
 
-  const handleParagraphSpacing = (type: 'before' | 'after', amount: string) => {
+  const handleParagraphBefore = () => {
     focusEditor();
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    let el: HTMLElement | null = sel.anchorNode as HTMLElement;
-    while (el && el.nodeType !== 1) el = el.parentElement;
-    while (el && editorRef.current && !editorRef.current.contains(el)) el = el.parentElement;
-    while (el && editorRef.current && el !== editorRef.current && el.parentElement !== editorRef.current) {
-      el = el.parentElement;
-    }
-    if (el && editorRef.current && el !== editorRef.current) {
-      if (type === 'before') {
-        el.style.marginTop = amount;
-      } else {
-        el.style.marginBottom = amount;
-      }
-    }
+    const block = getCurrentBlock(editorRef.current);
+    if (!block) return;
+    block.style.marginTop = block.style.marginTop === '12px' ? '0' : '12px';
+    handleInput();
+  };
+
+  const handleParagraphAfter = () => {
+    focusEditor();
+    const block = getCurrentBlock(editorRef.current);
+    if (!block) return;
+    block.style.marginBottom = block.style.marginBottom === '12px' ? '0' : '12px';
+    handleInput();
+  };
+
+  const handleFirstLineIndent = () => {
+    focusEditor();
+    const block = getCurrentBlock(editorRef.current);
+    if (!block) return;
+    block.style.textIndent = block.style.textIndent === '2em' ? '0' : '2em';
     handleInput();
   };
 
   const handleIndentIncrease = () => { focusEditor(); execCommand('indent'); handleInput(); };
   const handleIndentDecrease = () => { focusEditor(); execCommand('outdent'); handleInput(); };
 
-  const handleFirstLineIndent = () => {
-    focusEditor();
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-    let el: HTMLElement | null = sel.anchorNode as HTMLElement;
-    while (el && el.nodeType !== 1) el = el.parentElement;
-    while (el && editorRef.current && !editorRef.current.contains(el)) el = el.parentElement;
-    while (el && editorRef.current && el !== editorRef.current && el.parentElement !== editorRef.current) {
-      el = el.parentElement;
-    }
-    if (el && editorRef.current && el !== editorRef.current) {
-      el.style.textIndent = el.style.textIndent === '2em' ? '0' : '2em';
-    }
-    handleInput();
-  };
-
   const handleBulletedList = () => { focusEditor(); execCommand('insertUnorderedList'); handleInput(); };
   const handleNumberedList = () => { focusEditor(); execCommand('insertOrderedList'); handleInput(); };
 
-  const handleUndo = () => { focusEditor(); execCommand('undo'); handleInput(); };
-  const handleRedo = () => { focusEditor(); execCommand('redo'); handleInput(); };
+  const handleBlockquote = () => {
+    focusEditor();
+    execCommand('formatBlock', 'BLOCKQUOTE');
+    handleInput();
+  };
+
+  /* ==== 撤销重做 ==== */
+
+  const handleUndo = () => {
+    if (!editorRef.current) return;
+    if (historyIndexRef.current > 0) {
+      historyIndexRef.current -= 1;
+      isProgrammaticChangeRef.current = true;
+      editorRef.current.innerHTML = historyRef.current[historyIndexRef.current] || '';
+      onChange(editorRef.current.innerHTML);
+      updateCounts();
+      setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
+    } else {
+      execCommand('undo');
+      handleInput();
+    }
+  };
+
+  const handleRedo = () => {
+    if (!editorRef.current) return;
+    if (historyIndexRef.current < historyRef.current.length - 1) {
+      historyIndexRef.current += 1;
+      isProgrammaticChangeRef.current = true;
+      editorRef.current.innerHTML = historyRef.current[historyIndexRef.current] || '';
+      onChange(editorRef.current.innerHTML);
+      updateCounts();
+      setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
+    } else {
+      execCommand('redo');
+      handleInput();
+    }
+  };
 
   const handleRemoveFormat = () => { focusEditor(); execCommand('removeFormat'); handleInput(); };
-
   const handleSelectAll = () => { focusEditor(); execCommand('selectAll'); };
+
+  /* ==== 格式刷 ==== */
+
+  const handleFormatBrush = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer.nodeType === Node.TEXT_NODE
+      ? range.startContainer.parentElement
+      : (range.startContainer as HTMLElement);
+    if (!node) return;
+    const computed = window.getComputedStyle(node);
+    formatBrushStyles.current = {
+      color: computed.color,
+      bgColor: computed.backgroundColor,
+      bold: computed.fontWeight === '700' || computed.fontWeight === 'bold',
+      italic: computed.fontStyle === 'italic',
+      underline: computed.textDecorationLine?.includes('underline'),
+      fontFamily: computed.fontFamily,
+      fontSize: computed.fontSize,
+      lineHeight: computed.lineHeight,
+    };
+    setFormatBrushActive(true);
+  };
+
+  const applyFormatBrush = () => {
+    if (!formatBrushActive || !formatBrushStyles.current) return;
+    const s = formatBrushStyles.current;
+    focusEditor();
+    if (s.color) execCommand('foreColor', s.color);
+    if (s.bgColor && s.bgColor !== 'rgba(0, 0, 0, 0)' && s.bgColor !== 'transparent') {
+      execCommand('hiliteColor', s.bgColor);
+    }
+    if (s.bold) execCommand('bold');
+    if (s.italic) execCommand('italic');
+    if (s.underline) execCommand('underline');
+    if (s.fontFamily) execCommand('fontName', s.fontFamily);
+    convertFontTagsToSpans(editorRef.current);
+    handleInput();
+    setFormatBrushActive(false);
+    formatBrushStyles.current = null;
+  };
+
+  useEffect(() => {
+    if (!formatBrushActive) return;
+    const handler = () => {
+      if (formatBrushActive) applyFormatBrush();
+    };
+    const editor = editorRef.current;
+    editor?.addEventListener('mouseup', handler);
+    return () => editor?.removeEventListener('mouseup', handler);
+  }, [formatBrushActive]);
+
+  /* ==== 插入 ==== */
+
+  const insertDate = () => {
+    focusEditor();
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    insertHtmlAtCursor(`<span>${dateStr}</span>`, editorRef.current);
+    handleInput();
+  };
+
+  const insertHorizontalRule = () => {
+    focusEditor();
+    execCommand('insertHorizontalRule');
+    handleInput();
+  };
+
+  const insertPageBreak = () => {
+    focusEditor();
+    insertHtmlAtCursor(
+      '<div style="page-break-after:always;border-top:2px dashed #cbd5e1;margin:12px 0;position:relative;text-align:center;">' +
+      '<span style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#fff;color:#94a3b8;font-size:12px;padding:0 8px;">分页符</span>' +
+      '</div>',
+      editorRef.current
+    );
+    handleInput();
+  };
+
+  const insertImageFromUrl = () => {
+    if (!imageUrl) return;
+    focusEditor();
+    insertHtmlAtCursor(
+      `<img src="${imageUrl}" alt="图片" style="max-width:100%;height:auto;margin:8px 0;" />`,
+      editorRef.current
+    );
+    setImageDialogOpen(false);
+    setImageUrl('');
+    handleInput();
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string;
+      focusEditor();
+      insertHtmlAtCursor(
+        `<img src="${dataUrl}" alt="图片" style="max-width:100%;height:auto;margin:8px 0;" />`,
+        editorRef.current
+      );
+      handleInput();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+    setImageDialogOpen(false);
+  };
+
+  const insertSymbol = (symbol: string) => {
+    focusEditor();
+    insertHtmlAtCursor(symbol, editorRef.current);
+    setOpenMenu(null);
+    handleInput();
+  };
+
+  const insertField = (fieldKey: string, fieldLabel: string) => {
+    focusEditor();
+    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="background:#fef3c7;color:#d97706;padding:1px 4px;border-radius:2px;font-size:0.9em;">{${fieldLabel}}</span>`;
+    insertHtmlAtCursor(html, editorRef.current);
+    setFieldPanelOpen(false);
+    handleInput();
+  };
 
   /* ==== 表格操作 ==== */
 
   const insertTable = () => {
     focusEditor();
-    let html = '<table style="border-collapse:collapse;width:100%;margin:8px 0;" border="1" cellpadding="6" cellspacing="0">';
+    const widthStyle = tableWidthType === 'percent' ? `${tableWidthValue}%` : `${tableWidthValue}px`;
+    let html = `<table style="border-collapse:collapse;width:${widthStyle};margin:8px 0;" border="1" cellpadding="6" cellspacing="0">`;
     for (let r = 0; r < tableRows; r++) {
       html += '<tr>';
       for (let c = 0; c < tableCols; c++) {
@@ -462,7 +942,7 @@ export default function RichTextEditor({
       html += '</tr>';
     }
     html += '</table><p><br></p>';
-    insertHtmlAtCursor(html);
+    insertHtmlAtCursor(html, editorRef.current);
     setTableDialogOpen(false);
     handleInput();
   };
@@ -472,8 +952,7 @@ export default function RichTextEditor({
     if (!sel || sel.rangeCount === 0) return;
     let el: HTMLElement | null = sel.anchorNode as HTMLElement;
     while (el && el.nodeType !== 1) el = el.parentElement;
-    let td = el?.closest('td, th') as HTMLTableCellElement | null;
-    let tr = td?.closest('tr') as HTMLTableRowElement | null;
+    const tr = el?.closest('tr') as HTMLTableRowElement | null;
     if (!tr) return;
     const cols = tr.cells.length;
     const newRow = document.createElement('tr');
@@ -524,8 +1003,7 @@ export default function RichTextEditor({
     while (el && el.nodeType !== 1) el = el.parentElement;
     const tr = el?.closest('tr') as HTMLTableRowElement | null;
     const table = el?.closest('table') as HTMLTableElement | null;
-    if (!tr || !table) return;
-    if (table.rows.length <= 1) return;
+    if (!tr || !table || table.rows.length <= 1) return;
     tr.remove();
     handleInput();
   };
@@ -550,7 +1028,6 @@ export default function RichTextEditor({
   const mergeCells = () => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return;
-    // 简化：只合并同一行相邻两格
     let el: HTMLElement | null = sel.anchorNode as HTMLElement;
     while (el && el.nodeType !== 1) el = el.parentElement;
     const td = el?.closest('td, th') as HTMLTableCellElement | null;
@@ -597,60 +1074,31 @@ export default function RichTextEditor({
     }
   };
 
-  // 检测当前是否在表格内
-  const [isInTable, setIsInTable] = useState(false);
-  useEffect(() => {
-    const check = () => {
-      const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0) { setIsInTable(false); return; }
-      let el: Node | null = sel.anchorNode;
-      while (el && el.nodeType !== 1) el = el.parentNode;
-      if (el && (el as HTMLElement).closest) {
-        setIsInTable(!!(el as HTMLElement).closest('table'));
-      } else {
-        setIsInTable(false);
-      }
-    };
-    document.addEventListener('selectionchange', check);
-    return () => document.removeEventListener('selectionchange', check);
+  /* ==== 多页拆分 ==== */
+
+  const splitIntoPages = useCallback((html: string): string[] => {
+    if (!html) return [''];
+    const pageBreakRe = /<div[^>]*page-break-after\s*:\s*always[^>]*>[\s\S]*?<\/div>/gi;
+    const parts: string[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pageBreakRe.exec(html)) !== null) {
+      parts.push(html.slice(lastIndex, match.index));
+      lastIndex = match.index + match[0].length;
+    }
+    parts.push(html.slice(lastIndex));
+    return parts.filter((p) => p.trim().length > 0 || parts.length === 1);
   }, []);
 
-  /* ==== 插入操作 ==== */
+  const pages = readOnly && multiPage ? splitIntoPages(value) : null;
 
-  const insertHorizontalRule = () => {
-    focusEditor();
-    execCommand('insertHorizontalRule');
-    handleInput();
-  };
-
-  const insertPageBreak = () => {
-    focusEditor();
-    insertHtmlAtCursor('<div style="page-break-after:always;border-top:2px dashed #cbd5e1;margin:12px 0;position:relative;"><span style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#fff;color:#94a3b8;font-size:12px;padding:0 8px;">分页符</span></div>');
-    handleInput();
-  };
-
-  const insertImage = () => {
-    if (!imageUrl) return;
-    focusEditor();
-    insertHtmlAtCursor(`<img src="${imageUrl}" alt="图片" style="max-width:100%;height:auto;margin:8px 0;" />`);
-    setImageDialogOpen(false);
-    setImageUrl('');
-    handleInput();
-  };
-
-  const insertSymbol = (symbol: string) => {
-    focusEditor();
-    insertHtmlAtCursor(symbol);
-    handleInput();
-  };
-
-  const insertField = (fieldKey: string, fieldLabel: string) => {
-    focusEditor();
-    const html = `<span class="field-placeholder" data-field="${fieldKey}" style="background:#fef3c7;color:#d97706;padding:1px 4px;border-radius:2px;font-size:0.9em;">{${fieldLabel}}</span>`;
-    insertHtmlAtCursor(html);
-    setFieldPanelOpen(false);
-    handleInput();
-  };
+  useEffect(() => {
+    if (pages) {
+      setTotalPages(pages.length);
+    } else {
+      setTotalPages(1);
+    }
+  }, [pages, value]);
 
   /* ==== 查找替换 ==== */
 
@@ -658,7 +1106,6 @@ export default function RichTextEditor({
     if (!findText) return;
     const found = (window as any).find(findText);
     if (!found) {
-      // 从头再找
       const sel = window.getSelection();
       if (sel) {
         sel.removeAllRanges();
@@ -681,14 +1128,13 @@ export default function RichTextEditor({
   const handleReplaceAll = () => {
     if (!findText || !editorRef.current) return;
     const content = editorRef.current.innerHTML;
-    // 简单替换：注意这会破坏格式，只替换纯文本场景
     const regex = new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
     editorRef.current.innerHTML = content.replace(regex, replaceText);
     handleInput();
-    logger.info(`全部替换完成`);
+    logger.info('全部替换完成');
   };
 
-  /* ==== 打印和导出 ==== */
+  /* ==== 打印与导出 ==== */
 
   const handlePrint = () => {
     if (!editorRef.current) return;
@@ -698,13 +1144,19 @@ export default function RichTextEditor({
       return;
     }
     const content = editorRef.current.innerHTML;
+    const marginCss = pageNumberEnabled
+      ? 'margin: 2.54cm 3.17cm;'
+      : 'margin: 2.54cm 3.17cm;';
+    const pageNumberCss = pageNumberEnabled
+      ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }'
+      : '';
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
         <title>文档打印</title>
         <style>
-          @page { size: A4; margin: 2.54cm 3.17cm; }
+          @page { size: A4; ${marginCss} ${pageNumberCss} }
           body {
             font-family: 'SimSun', '宋体', serif;
             font-size: 14px;
@@ -712,14 +1164,16 @@ export default function RichTextEditor({
             color: #000;
             margin: 0;
           }
-          table { border-collapse: collapse; }
-          table td, table th { border: 1px solid #000; padding: 6px; }
+          p { margin: 0; }
+          table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+          table td, table th { border: 1px solid #000; padding: 6px; text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; }
           .field-placeholder {
-            color: #d97706;
-            background: #fef3c7;
-            padding: 1px 4px;
-            border-radius: 2px;
+            background: transparent !important;
+            border: none !important;
+            color: inherit !important;
+            padding: 0 !important;
           }
+          [style*="page-break-after"] { page-break-after: always; }
         </style>
       </head>
       <body>${content}</body>
@@ -733,10 +1187,11 @@ export default function RichTextEditor({
   };
 
   const handleExportImage = async () => {
-    if (!editorRef.current) return;
+    const target = paperRef.current || editorRef.current;
+    if (!target) return;
     try {
       const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(editorRef.current, {
+      const canvas = await html2canvas(target, {
         backgroundColor: '#ffffff',
         scale: 2,
         useCORS: true,
@@ -753,82 +1208,109 @@ export default function RichTextEditor({
     }
   };
 
+  const handlePrintPreview = () => {
+    handlePrint();
+  };
+
   /* ==== 菜单项定义 ==== */
 
   const menuItems = [
     {
       name: '文件',
       items: [
-        { label: '新建', onClick: () => { if (confirm('确定新建文档？当前内容将被清空。')) { onChange(''); editorRef.current!.innerHTML = '<p><br></p>'; } } },
-        { label: '打开', onClick: () => alert('打开功能待实现') },
-        { label: '保存', onClick: () => { handleInput(); window.dispatchEvent(new CustomEvent('editor-save')); } },
-        { label: '另存为', onClick: () => alert('另存为功能待实现') },
-        { label: '打印预览', onClick: handlePrint },
-        { label: '打印', onClick: handlePrint },
-        { label: '导出图片', onClick: handleExportImage },
+        { label: '新建', icon: FileText, onClick: () => {
+          if (window.confirm('确定新建文档？当前内容将被清空。')) {
+            onChange('');
+            if (editorRef.current) editorRef.current.innerHTML = '<p><br></p>';
+          }
+        }},
+        { label: '保存', icon: FileText, onClick: () => { handleInput(); window.dispatchEvent(new CustomEvent('editor-save')); }, shortcut: 'Ctrl+S' },
+        { type: 'divider' },
+        { label: '打印预览', icon: Printer, onClick: handlePrintPreview },
+        { label: '打印', icon: Printer, onClick: handlePrint, shortcut: 'Ctrl+P' },
+        { label: '导出图片', icon: Download, onClick: handleExportImage },
+        { type: 'divider' },
         { label: '关闭', onClick: () => window.dispatchEvent(new CustomEvent('editor-close')) },
-      ],
+      ] as any[],
     },
     {
       name: '编辑',
       items: [
-        { label: '撤销', onClick: handleUndo, shortcut: 'Ctrl+Z' },
-        { label: '重做', onClick: handleRedo, shortcut: 'Ctrl+Y' },
+        { label: '撤销', icon: Undo2, onClick: handleUndo, shortcut: 'Ctrl+Z' },
+        { label: '重做', icon: Redo2, onClick: handleRedo, shortcut: 'Ctrl+Y' },
+        { type: 'divider' },
         { label: '剪切', onClick: () => { focusEditor(); execCommand('cut'); handleInput(); }, shortcut: 'Ctrl+X' },
         { label: '复制', onClick: () => { focusEditor(); execCommand('copy'); }, shortcut: 'Ctrl+C' },
         { label: '粘贴', onClick: () => { focusEditor(); execCommand('paste'); handleInput(); }, shortcut: 'Ctrl+V' },
-        { label: '粘贴为纯文本', onClick: () => { focusEditor(); setTimeout(() => { const sel = window.getSelection(); if (sel && sel.rangeCount > 0) { const range = sel.getRangeAt(0); navigator.clipboard?.readText().then(t => { range.deleteContents(); range.insertNode(document.createTextNode(t)); handleInput(); }); } }, 0); } },
-        { label: '查找替换', onClick: () => setFindDialogOpen(true), shortcut: 'Ctrl+H' },
+        { type: 'divider' },
+        { label: '查找替换', icon: Search, onClick: () => setFindDialogOpen(true), shortcut: 'Ctrl+H' },
         { label: '全选', onClick: handleSelectAll, shortcut: 'Ctrl+A' },
-      ],
+        { type: 'divider' },
+        { label: '清除格式', icon: RemoveFormatting, onClick: handleRemoveFormat },
+      ] as any[],
     },
     {
-      name: '查看',
+      name: '视图',
       items: [
         { label: showRuler ? '隐藏标尺' : '显示标尺', onClick: () => setShowRuler(!showRuler) },
         { label: showGrid ? '隐藏网格线' : '显示网格线', onClick: () => setShowGrid(!showGrid) },
-        { label: '缩放 100%', onClick: () => {} },
-        { label: '页宽', onClick: () => {} },
-        { label: '整页', onClick: () => {} },
-      ],
+        { type: 'divider' },
+        { label: '页面设置', icon: Settings, onClick: () => setPageSetupOpen(true) },
+      ] as any[],
     },
     {
       name: '插入',
       items: [
-        { label: '表格', onClick: () => setTableDialogOpen(true) },
-        { label: '图片', onClick: () => setImageDialogOpen(true) },
-        { label: '分页符', onClick: insertPageBreak },
+        { label: '表格', icon: Table, onClick: () => setTableDialogOpen(true) },
+        { label: '图片', icon: Image, onClick: () => setImageDialogOpen(true) },
+        { type: 'divider' },
+        { label: '分页符', icon: Minus, onClick: insertPageBreak },
         { label: '横线', onClick: insertHorizontalRule },
-        { label: '符号', onClick: () => { const sym = prompt('请输入特殊符号，如：★☆◆◇○●□■△▲▽▼←↑→↓※§℃‰', '★'); if (sym) insertSymbol(sym); } },
-        { label: '字段', onClick: () => setFieldPanelOpen(true) },
-      ],
+        { type: 'divider' },
+        { label: '日期和时间', icon: Calendar, onClick: insertDate },
+        { label: '符号', icon: Sparkles, onClick: () => setOpenMenu(openMenu === 'menu-symbol' ? null : 'menu-symbol') },
+        { type: 'divider' },
+        { label: '字段', icon: Hash, onClick: () => setFieldPanelOpen(true) },
+      ] as any[],
     },
     {
       name: '格式',
       items: [
-        { label: '加粗', onClick: handleBold, shortcut: 'Ctrl+B' },
-        { label: '斜体', onClick: handleItalic, shortcut: 'Ctrl+I' },
-        { label: '下划线', onClick: handleUnderline, shortcut: 'Ctrl+U' },
-        { label: '删除线', onClick: handleStrikethrough },
-        { label: '上标', onClick: handleSuperscript },
-        { label: '下标', onClick: handleSubscript },
-        { label: '清除格式', onClick: handleRemoveFormat },
-      ],
+        { label: '加粗', icon: Bold, onClick: handleBold, shortcut: 'Ctrl+B' },
+        { label: '斜体', icon: Italic, onClick: handleItalic, shortcut: 'Ctrl+I' },
+        { label: '下划线', icon: Underline, onClick: handleUnderline, shortcut: 'Ctrl+U' },
+        { label: '删除线', icon: Strikethrough, onClick: handleStrikethrough },
+        { type: 'divider' },
+        { label: '上标', icon: Superscript, onClick: handleSuperscript },
+        { label: '下标', icon: Subscript, onClick: handleSubscript },
+        { type: 'divider' },
+        { label: '字体颜色', onClick: () => setOpenMenu(openMenu === 'menu-forecolor' ? null : 'menu-forecolor') },
+        { label: '突出显示', onClick: () => setOpenMenu(openMenu === 'menu-backcolor' ? null : 'menu-backcolor') },
+        { type: 'divider' },
+        { label: '清除格式', icon: RemoveFormatting, onClick: handleRemoveFormat },
+      ] as any[],
     },
     {
       name: '段落',
       items: [
-        { label: '左对齐', onClick: handleAlignLeft },
-        { label: '居中', onClick: handleAlignCenter },
-        { label: '右对齐', onClick: handleAlignRight },
-        { label: '两端对齐', onClick: handleAlignJustify },
+        { label: '左对齐', icon: AlignLeft, onClick: handleAlignLeft },
+        { label: '居中', icon: AlignCenter, onClick: handleAlignCenter },
+        { label: '右对齐', icon: AlignRight, onClick: handleAlignRight },
+        { label: '两端对齐', icon: AlignJustify, onClick: handleAlignJustify },
         { label: '分散对齐', onClick: handleAlignDistribute },
+        { type: 'divider' },
+        { label: '行距', onClick: () => setOpenMenu(openMenu === 'menu-lineheight' ? null : 'menu-lineheight') },
+        { label: '段前间距', onClick: handleParagraphBefore },
+        { label: '段后间距', onClick: handleParagraphAfter },
+        { type: 'divider' },
         { label: '首行缩进', onClick: handleFirstLineIndent },
-        { label: '增加缩进', onClick: handleIndentIncrease },
-        { label: '减少缩进', onClick: handleIndentDecrease },
-        { label: '项目符号', onClick: handleBulletedList },
-        { label: '编号列表', onClick: handleNumberedList },
-      ],
+        { label: '增加缩进', icon: IndentIncrease, onClick: handleIndentIncrease },
+        { label: '减少缩进', icon: IndentDecrease, onClick: handleIndentDecrease },
+        { type: 'divider' },
+        { label: '项目符号', icon: List, onClick: handleBulletedList },
+        { label: '编号列表', icon: ListOrdered, onClick: handleNumberedList },
+        { label: '引用块', icon: Quote, onClick: handleBlockquote },
+      ] as any[],
     },
     {
       name: '表格',
@@ -838,317 +1320,463 @@ export default function RichTextEditor({
         { label: '插入行（下方）', onClick: () => insertRow('below') },
         { label: '插入列（左侧）', onClick: () => insertColumn('left') },
         { label: '插入列（右侧）', onClick: () => insertColumn('right') },
+        { type: 'divider' },
         { label: '删除行', onClick: deleteRow },
         { label: '删除列', onClick: deleteColumn },
-        { label: '合并单元格', onClick: mergeCells },
-        { label: '拆分单元格', onClick: splitCell },
-        { label: '删除表格', onClick: deleteTable },
-      ],
-    },
-    {
-      name: '页面设置',
-      items: [
-        { label: '纸张大小', onClick: () => setPageSetupOpen(true) },
-        { label: '页边距', onClick: () => setPageSetupOpen(true) },
-        { label: '页眉页脚距', onClick: () => alert('页眉页脚距设置待实现') },
-        { label: '行号显示', onClick: () => alert('行号显示待实现') },
-      ],
-    },
-    {
-      name: '页眉页脚',
-      items: [
-        { label: '编辑页眉', onClick: () => alert('页眉编辑待实现') },
-        { label: '编辑页脚', onClick: () => alert('页脚编辑待实现') },
-        { label: '首页不同', onClick: () => alert('首页不同待实现') },
-        { label: '奇偶页不同', onClick: () => alert('奇偶页不同待实现') },
-      ],
+        { type: 'divider' },
+        { label: '合并单元格', icon: Merge, onClick: mergeCells },
+        { label: '拆分单元格', icon: SplitSquareHorizontal, onClick: splitCell },
+        { type: 'divider' },
+        { label: '删除表格', icon: Trash2, onClick: deleteTable },
+      ] as any[],
     },
     {
       name: '工具',
       items: [
-        { label: '字数统计', onClick: () => alert(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
-        { label: '查找替换', onClick: () => setFindDialogOpen(true) },
-      ],
+        { label: '字数统计', icon: Hash, onClick: () => window.alert(`字数：${wordCount} 字\n字符数：${charCount} 个`) },
+        { label: '查找替换', icon: Search, onClick: () => setFindDialogOpen(true) },
+        { type: 'divider' },
+        { label: '格式刷', icon: Paintbrush, onClick: handleFormatBrush },
+      ] as any[],
     },
     {
-      name: '元素',
+      name: '帮助',
       items: [
-        { label: '插入字段', onClick: () => setFieldPanelOpen(true) },
-        { label: '插入签名', onClick: () => window.dispatchEvent(new CustomEvent('editor-insert-signature')) },
-      ],
-    },
-    {
-      name: '选项',
-      items: [
-        { label: '编辑器设置', onClick: () => alert('编辑器设置待实现') },
-      ],
+        { label: '关于', onClick: () => window.alert('专业富文本编辑器\n基于 contentEditable 实现') },
+        { label: '快捷键', onClick: () => window.alert('Ctrl+B 加粗\nCtrl+I 斜体\nCtrl+U 下划线\nCtrl+Z 撤销\nCtrl+Y 重做\nCtrl+S 保存\nCtrl+F 查找\nCtrl+H 替换\nCtrl+A 全选') },
+      ] as any[],
     },
   ];
 
   /* ==== 渲染 ==== */
 
   return (
-    <div className="rich-editor-wrapper flex flex-col" ref={menuBarRef}>
-      {/* 菜单栏 */}
+    <div className="rich-editor-wrapper flex flex-col h-full" ref={menuBarRef}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleImageUpload}
+      />
+      <style>{`
+        .rich-editor-wrapper { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+        .rich-editor-wrapper [contenteditable] th,
+        .rich-editor-wrapper [contenteditable] td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+        .rich-editor-wrapper [contenteditable] blockquote { margin: 8px 0; padding: 8px 12px 8px 16px; border-left: 3px solid #cbd5e1; background: #f8fafc; color: #475569; font-style: normal; }
+        .rich-editor-wrapper [contenteditable]:empty:before {
+          content: attr(data-placeholder);
+          color: #94a3b8;
+          pointer-events: none;
+        }
+        .rich-editor-wrapper [contenteditable] p { margin: 0; }
+        .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
+        .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+      `}</style>
+
+      {/* 第一行：菜单栏 */}
       {!readOnly && (
-        <div className="flex items-center border-b border-slate-200 bg-slate-50 px-2 py-1 text-sm">
+        <div className="flex items-center border-b border-slate-200 bg-white px-1 text-sm text-slate-700 flex-shrink-0">
           {menuItems.map((menu) => (
             <div key={menu.name} className="relative">
               <button
                 type="button"
-                className={`px-3 py-1 rounded text-slate-700 hover:bg-slate-200 transition-colors ${
-                  openMenu === menu.name ? 'bg-slate-200' : ''
+                className={`px-3 py-1.5 transition-colors ${
+                  openMenu === `menu-${menu.name}` ? 'bg-blue-50 text-blue-600' : 'hover:bg-slate-100'
                 } ${menu.enabled === false ? 'opacity-40 cursor-not-allowed' : ''}`}
                 onClick={() => {
                   if (menu.enabled === false) return;
-                  setOpenMenu(openMenu === menu.name ? null : menu.name);
+                  setOpenMenu(openMenu === `menu-${menu.name}` ? null : `menu-${menu.name}`);
                 }}
                 disabled={menu.enabled === false}
               >
                 {menu.name}
               </button>
-              {openMenu === menu.name && (
+              {openMenu === `menu-${menu.name}` && (
                 <div
-                  className="absolute z-50 bg-white border border-slate-200 rounded-md shadow-lg py-1 min-w-[160px]"
-                  style={{ top: '100%', left: 0, marginTop: '2px' }}
+                  className="absolute z-50 bg-white border border-slate-200 rounded shadow-lg py-1 min-w-[170px]"
+                  style={{ top: '100%', left: 0, marginTop: '1px' }}
                 >
-                  {menu.items.map((item, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 flex items-center justify-between gap-4"
-                      onClick={() => {
-                        item.onClick();
-                        setOpenMenu(null);
-                      }}
-                    >
-                      <span>{item.label}</span>
-                      {item.shortcut && (
-                        <span className="text-xs text-slate-400">{item.shortcut}</span>
-                      )}
-                    </button>
-                  ))}
+                  {menu.items.map((item: any, idx: number) => {
+                    if (item.type === 'divider') {
+                      return <div key={idx} className="border-t border-slate-100 my-1" />;
+                    }
+                    const IconC = item.icon;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2"
+                        onClick={() => {
+                          item.onClick();
+                          setOpenMenu(null);
+                        }}
+                      >
+                        {IconC && <IconC size={14} className="text-slate-400" />}
+                        {!IconC && <span className="w-3.5" />}
+                        <span className="flex-1">{item.label}</span>
+                        {item.shortcut && (
+                          <span className="text-xs text-slate-400">{item.shortcut}</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
           ))}
-          <div className="ml-auto text-xs text-slate-400">
-            字数：{charCount}
+          <div className="ml-auto mr-2 text-xs text-slate-400">
+            {charCount} 字
           </div>
         </div>
       )}
 
-      {/* 格式工具栏 */}
+      {/* 第二行：格式工具栏 */}
       {!readOnly && (
-        <div className="flex items-center flex-wrap gap-1 px-2 py-1 border-b border-slate-200 bg-white">
-          {/* 字体 */}
-          <select
-            className="h-7 text-xs px-1 border border-slate-300 rounded bg-white"
-            onChange={(e) => handleFontName(e.target.value)}
-            defaultValue=""
-            title="字体"
+        <div className="flex items-center gap-0.5 px-2 py-1 border-b border-slate-200 bg-white flex-shrink-0 overflow-x-auto">
+          {/* 第1组：剪贴板 */}
+          <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)">
+            <Undo2 size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)">
+            <Redo2 size={16} />
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={handleFormatBrush}
+            title="格式刷"
+            active={formatBrushActive}
           >
-            <option value="" disabled>字体</option>
-            {FONT_OPTIONS.map((f) => (
-              <option key={f.label} value={f.value}>{f.label}</option>
-            ))}
-          </select>
-
-          {/* 字号 */}
-          <select
-            className="h-7 text-xs px-1 border border-slate-300 rounded bg-white"
-            onChange={(e) => handleFontSize(e.target.value)}
-            defaultValue=""
-            title="字号"
-          >
-            <option value="" disabled>字号</option>
-            {FONT_SIZE_OPTIONS.map((f) => (
-              <option key={f.label} value={f.value}>{f.label}</option>
-            ))}
-          </select>
+            <Paintbrush size={16} />
+          </ToolbarButton>
 
           <ToolbarDivider />
 
-          {/* 加粗/斜体/下划线/删除线 */}
-          <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)"><Bold size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)"><Italic size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)"><Underline size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleStrikethrough} title="删除线"><Strikethrough size={14} /></ToolbarButton>
-
-          {/* 字体颜色 */}
+          {/* 第2组：字体 */}
           <div className="relative">
-            <ToolbarButton onClick={() => setOpenMenu(openMenu === 'foreColor' ? null : 'foreColor')} title="字体颜色">
-              <div className="flex flex-col items-center gap-0.5">
-                <Type size={14} />
-                <div className="w-4 h-1 bg-red-500" />
+            <select
+              className="h-7 text-xs px-2 pr-6 border border-slate-300 rounded bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
+              onChange={(e) => handleFontName(e.target.value)}
+              value={currentFont}
+              title="字体"
+              style={{ minWidth: '100px' }}
+            >
+              {FONT_OPTIONS.map((f) => (
+                <option key={f.label} value={f.value}>{f.label}</option>
+              ))}
+            </select>
+            <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          </div>
+
+          <div className="relative">
+            <select
+              className="h-7 text-xs px-2 pr-6 border border-slate-300 rounded bg-white appearance-none cursor-pointer hover:border-slate-400 focus:outline-none focus:border-blue-400"
+              onChange={(e) => handleFontSize(e.target.value)}
+              value={currentFontSize}
+              title="字号"
+              style={{ minWidth: '90px' }}
+            >
+              {FONT_SIZE_OPTIONS.map((f) => (
+                <option key={f.value} value={f.value}>{f.label} {f.pt}</option>
+              ))}
+            </select>
+            <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          </div>
+
+          <ToolbarButton onClick={handleFontSizeIncrease} title="字号增大">
+            <Plus size={14} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleFontSizeDecrease} title="字号减小">
+            <Minus size={14} />
+          </ToolbarButton>
+
+          <ToolbarDivider />
+
+          {/* 第3组：字形 */}
+          <ToolbarButton onClick={handleBold} title="加粗 (Ctrl+B)" active={activeStates.bold}>
+            <Bold size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleItalic} title="斜体 (Ctrl+I)" active={activeStates.italic}>
+            <Italic size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleUnderline} title="下划线 (Ctrl+U)" active={activeStates.underline}>
+            <Underline size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleStrikethrough} title="删除线" active={activeStates.strikethrough}>
+            <Strikethrough size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleSuperscript} title="上标" active={activeStates.superscript}>
+            <Superscript size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleSubscript} title="下标" active={activeStates.subscript}>
+            <Subscript size={16} />
+          </ToolbarButton>
+
+          <ToolbarDivider />
+
+          {/* 第4组：颜色 */}
+          <div className="relative">
+            <ToolbarButton
+              onClick={() => setOpenMenu(openMenu === 'foreColor' ? null : 'foreColor')}
+              title="字体颜色"
+            >
+              <div className="flex flex-col items-center justify-center gap-px">
+                <Type size={16} className="text-slate-700" />
+                <div
+                  className="w-4 h-1 rounded-sm"
+                  style={{ backgroundColor: currentForeColor }}
+                />
               </div>
             </ToolbarButton>
             {openMenu === 'foreColor' && (
-              <ColorPicker
-                onSelect={(c) => handleForeColor(c)}
+              <ColorPickerPanel
+                onSelect={handleForeColor}
                 onClose={() => setOpenMenu(null)}
+                currentColor={currentForeColor}
               />
             )}
           </div>
 
-          {/* 背景色 */}
           <div className="relative">
-            <ToolbarButton onClick={() => setOpenMenu(openMenu === 'backColor' ? null : 'backColor')} title="背景色">
-              <div className="flex flex-col items-center gap-0.5">
-                <Highlighter size={14} />
-                <div className="w-4 h-1 bg-yellow-300" />
+            <ToolbarButton
+              onClick={() => setOpenMenu(openMenu === 'backColor' ? null : 'backColor')}
+              title="突出显示"
+            >
+              <div className="flex flex-col items-center justify-center gap-px">
+                <Highlighter size={16} className="text-slate-700" />
+                <div
+                  className="w-4 h-1 rounded-sm"
+                  style={{ backgroundColor: currentBackColor }}
+                />
               </div>
             </ToolbarButton>
             {openMenu === 'backColor' && (
-              <ColorPicker
-                onSelect={(c) => handleBackColor(c)}
+              <ColorPickerPanel
+                onSelect={handleBackColor}
                 onClose={() => setOpenMenu(null)}
+                currentColor={currentBackColor}
               />
             )}
           </div>
 
-          {/* 上下标 */}
-          <ToolbarButton onClick={handleSuperscript} title="上标"><Superscript size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleSubscript} title="下标"><Subscript size={14} /></ToolbarButton>
-
           <ToolbarDivider />
 
-          {/* 对齐 */}
-          <ToolbarButton onClick={handleAlignLeft} title="左对齐"><AlignLeft size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleAlignCenter} title="居中"><AlignCenter size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleAlignRight} title="右对齐"><AlignRight size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleAlignJustify} title="两端对齐"><AlignJustify size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleAlignDistribute} title="分散对齐" className="text-[10px] font-bold px-1">
-            分散
+          {/* 第5组：段落对齐 */}
+          <ToolbarButton onClick={handleAlignLeft} title="左对齐" active={activeStates.alignLeft}>
+            <AlignLeft size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleAlignCenter} title="居中" active={activeStates.alignCenter}>
+            <AlignCenter size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleAlignRight} title="右对齐" active={activeStates.alignRight}>
+            <AlignRight size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleAlignJustify} title="两端对齐" active={activeStates.alignJustify}>
+            <AlignJustify size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleAlignDistribute} title="分散对齐">
+            <span className="text-[10px] font-bold tracking-tighter">分散</span>
           </ToolbarButton>
 
           <ToolbarDivider />
 
-          {/* 行距 */}
+          {/* 第6组：行距缩进 */}
           <div className="relative">
-            <ToolbarButton onClick={() => setOpenMenu(openMenu === 'lineHeight' ? null : 'lineHeight')} title="行距">
-              <div className="flex items-center gap-1 text-xs">
-                行距
+            <ToolbarButton
+              onClick={() => setOpenMenu(openMenu === 'lineHeight' ? null : 'lineHeight')}
+              title="行距"
+            >
+              <div className="flex items-center gap-0.5 text-xs">
+                <Rows size={14} />
                 <ChevronDown size={12} />
               </div>
             </ToolbarButton>
-            {openMenu === 'lineHeight' && (
-              <div
-                className="absolute z-50 bg-white border border-slate-200 rounded-md shadow-lg py-1 min-w-[100px]"
-                style={{ top: '100%', left: 0, marginTop: '2px' }}
-              >
-                {LINE_HEIGHT_OPTIONS.map((lh) => (
+            <DropdownPanel isOpen={openMenu === 'lineHeight'} width="120px">
+              {LINE_HEIGHT_OPTIONS.map((lh) => (
+                <button
+                  key={lh.value}
+                  type="button"
+                  className="w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                  onClick={() => { handleLineHeight(lh.value); setOpenMenu(null); }}
+                >
+                  {lh.label}
+                </button>
+              ))}
+            </DropdownPanel>
+          </div>
+
+          <ToolbarButton onClick={handleParagraphBefore} title="段前间距">
+            <span className="text-[10px] font-medium">段前</span>
+          </ToolbarButton>
+          <ToolbarButton onClick={handleParagraphAfter} title="段后间距">
+            <span className="text-[10px] font-medium">段后</span>
+          </ToolbarButton>
+          <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进">
+            <span className="text-[10px] font-medium">首行</span>
+          </ToolbarButton>
+          <ToolbarButton onClick={handleIndentDecrease} title="减少缩进">
+            <IndentDecrease size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleIndentIncrease} title="增加缩进">
+            <IndentIncrease size={16} />
+          </ToolbarButton>
+
+          <ToolbarDivider />
+
+          {/* 第7组：列表引用 */}
+          <ToolbarButton onClick={handleBulletedList} title="项目符号" active={activeStates.ul}>
+            <List size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleNumberedList} title="编号列表" active={activeStates.ol}>
+            <ListOrdered size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleBlockquote} title="引用块">
+            <Quote size={16} />
+          </ToolbarButton>
+
+          <ToolbarDivider />
+
+          {/* 第8组：插入 */}
+          <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格">
+            <Table size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={() => setImageDialogOpen(true)} title="插入图片">
+            <Image size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={insertPageBreak} title="插入分页符">
+            <Minus size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={insertHorizontalRule} title="插入横线">
+            <span className="text-xs font-bold">—</span>
+          </ToolbarButton>
+          <ToolbarButton onClick={() => setFieldPanelOpen(true)} title="插入字段">
+            <FileText size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={insertDate} title="插入日期">
+            <Calendar size={16} />
+          </ToolbarButton>
+          <div className="relative">
+            <ToolbarButton
+              onClick={() => setOpenMenu(openMenu === 'symbol' ? null : 'symbol')}
+              title="特殊符号"
+            >
+              <span className="text-sm">§</span>
+            </ToolbarButton>
+            <DropdownPanel isOpen={openMenu === 'symbol'} width="180px">
+              <div className="grid grid-cols-9 gap-0.5 p-1">
+                {SPECIAL_SYMBOLS.map((sym) => (
                   <button
-                    key={lh}
+                    key={sym}
                     type="button"
-                    className="w-full px-3 py-1 text-left text-sm text-slate-700 hover:bg-slate-100"
-                    onClick={() => { handleLineHeight(lh); setOpenMenu(null); }}
+                    className="h-6 w-6 flex items-center justify-center text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 rounded"
+                    onClick={() => insertSymbol(sym)}
                   >
-                    {lh} 倍
+                    {sym}
                   </button>
                 ))}
               </div>
-            )}
+            </DropdownPanel>
           </div>
 
-          {/* 段前段后距 */}
-          <ToolbarButton onClick={() => handleParagraphSpacing('before', '12px')} title="段前间距">
-            <span className="text-xs">段前</span>
-          </ToolbarButton>
-          <ToolbarButton onClick={() => handleParagraphSpacing('after', '12px')} title="段后间距">
-            <span className="text-xs">段后</span>
-          </ToolbarButton>
-
-          {/* 首行缩进 */}
-          <ToolbarButton onClick={handleFirstLineIndent} title="首行缩进">
-            <span className="text-xs">首行</span>
-          </ToolbarButton>
-
-          {/* 减少/增加缩进 */}
-          <ToolbarButton onClick={handleIndentDecrease} title="减少缩进"><IndentDecrease size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleIndentIncrease} title="增加缩进"><IndentIncrease size={14} /></ToolbarButton>
-
           <ToolbarDivider />
 
-          {/* 列表 */}
-          <ToolbarButton onClick={handleBulletedList} title="项目符号"><List size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleNumberedList} title="编号列表"><ListOrdered size={14} /></ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 表格 */}
-          <ToolbarButton onClick={() => setTableDialogOpen(true)} title="插入表格"><Table size={14} /></ToolbarButton>
-
-          {/* 图片 */}
-          <ToolbarButton onClick={() => setImageDialogOpen(true)} title="插入图片"><Image size={14} /></ToolbarButton>
-
-          {/* 横线 */}
-          <ToolbarButton onClick={insertHorizontalRule} title="插入横线"><Minus size={14} /></ToolbarButton>
-
-          {/* 分页符 */}
-          <ToolbarButton onClick={insertPageBreak} title="插入分页符">
-            <span className="text-[10px]">分页</span>
+          {/* 第9组：工具 */}
+          <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找替换">
+            <Search size={16} />
           </ToolbarButton>
-
-          {/* 字段 */}
-          <ToolbarButton onClick={() => setFieldPanelOpen(true)} title="插入字段">
-            <div className="flex items-center gap-0.5 text-xs">
-              <FileText size={12} />
-              字段
-            </div>
+          <ToolbarButton onClick={handleRemoveFormat} title="清除格式">
+            <RemoveFormatting size={16} />
           </ToolbarButton>
 
           <ToolbarDivider />
 
-          {/* 撤销重做 */}
-          <ToolbarButton onClick={handleUndo} title="撤销 (Ctrl+Z)"><Undo2 size={14} /></ToolbarButton>
-          <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)"><Redo2 size={14} /></ToolbarButton>
-
-          {/* 清除格式 */}
-          <ToolbarButton onClick={handleRemoveFormat} title="清除格式"><RemoveFormatting size={14} /></ToolbarButton>
-
-          <ToolbarDivider />
-
-          {/* 打印 */}
-          <ToolbarButton onClick={handlePrint} title="打印"><Printer size={14} /></ToolbarButton>
-
-          {/* 导出图片 */}
-          <ToolbarButton onClick={handleExportImage} title="导出图片"><Download size={14} /></ToolbarButton>
-
-          {/* 查找 */}
-          <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找替换"><Search size={14} /></ToolbarButton>
+          {/* 第10组：输出 */}
+          <ToolbarButton onClick={handlePrintPreview} title="打印预览">
+            <FileText size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handlePrint} title="打印">
+            <Printer size={16} />
+          </ToolbarButton>
+          <ToolbarButton onClick={handleExportImage} title="导出图片">
+            <Download size={16} />
+          </ToolbarButton>
         </div>
       )}
 
-      {/* 表格工具栏（选中表格时显示） */}
+      {/* 表格工具栏 */}
       {!readOnly && isInTable && (
-        <div className="flex items-center gap-1 px-2 py-1 border-b border-slate-200 bg-blue-50 text-xs">
-          <span className="text-slate-600 mr-2">表格：</span>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={() => insertRow('above')}>
-            <Plus size={12} className="mr-1" />上方插入行
+        <div className="flex items-center gap-1 px-2 py-1 border-b border-slate-200 bg-blue-50/60 flex-shrink-0 text-xs">
+          <span className="text-slate-500 mr-1 font-medium">表格工具</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={() => insertRow('above')}
+          >
+            <Plus size={12} className="mr-1" />上插行
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={() => insertRow('below')}>
-            <Plus size={12} className="mr-1" />下方插入行
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={() => insertRow('below')}
+          >
+            <Plus size={12} className="mr-1" />下插行
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={() => insertColumn('left')}>
-            <Plus size={12} className="mr-1" />左侧插入列
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={() => insertColumn('left')}
+          >
+            <Plus size={12} className="mr-1" />左插列
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={() => insertColumn('right')}>
-            <Plus size={12} className="mr-1" />右侧插入列
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={() => insertColumn('right')}
+          >
+            <Plus size={12} className="mr-1" />右插列
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={deleteRow}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-red-50"
+            onClick={deleteRow}
+          >
             <Trash2 size={12} className="mr-1" />删除行
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={deleteColumn}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-red-50"
+            onClick={deleteColumn}
+          >
             <Trash2 size={12} className="mr-1" />删除列
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={mergeCells}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={mergeCells}
+          >
             <Merge size={12} className="mr-1" />合并
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2" onClick={splitCell}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-blue-50"
+            onClick={splitCell}
+          >
             <SplitSquareHorizontal size={12} className="mr-1" />拆分
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-xs px-2 text-red-600 hover:text-red-700" onClick={deleteTable}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 text-xs px-2 bg-white hover:bg-red-50 text-red-500"
+            onClick={deleteTable}
+          >
             <Trash2 size={12} className="mr-1" />删除表格
           </Button>
         </div>
@@ -1157,7 +1785,7 @@ export default function RichTextEditor({
       {/* 标尺 */}
       {showRuler && (
         <div
-          className="bg-slate-50 border-b border-slate-200 border-l border-slate-200 flex items-end"
+          className="bg-slate-50 border-b border-slate-200 flex-shrink-0 flex items-end"
           style={{
             height: '20px',
             width: `${paperWidth}mm`,
@@ -1168,7 +1796,6 @@ export default function RichTextEditor({
             position: 'relative',
           }}
         >
-          {/* 刻度 */}
           <div
             className="relative w-full h-full"
             style={{
@@ -1182,9 +1809,11 @@ export default function RichTextEditor({
         </div>
       )}
 
-      {/* 编辑区（A4 纸张） */}
+      {/* 编辑区（A4 纸张容器） */}
       <div
-        className={`flex-1 overflow-auto bg-slate-100 p-4 ${showGrid ? 'bg-slate-100' : ''}`}
+        className={`flex-1 overflow-x-hidden overflow-y-auto ${
+          showGrid ? 'bg-slate-50' : 'bg-slate-100'
+        }`}
         style={{
           minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
           backgroundImage: showGrid
@@ -1193,33 +1822,74 @@ export default function RichTextEditor({
           backgroundSize: showGrid ? '20px 20px' : 'auto',
         }}
       >
-        <div
-          ref={editorRef}
-          contentEditable={!readOnly}
-          suppressContentEditableWarning
-          onInput={handleInput}
-          onBlur={handleInput}
-          data-placeholder={placeholder}
-          className="mx-auto bg-white shadow-lg outline-none"
-          style={{
-            width: `${paperWidth}mm`,
-            minHeight: `${paperHeight}mm`,
-            padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
-            fontSize: '14px',
-            lineHeight: '1.8',
-            fontFamily: '"SimSun", "宋体", serif',
-            color: '#000',
-            boxSizing: 'border-box',
-            caretColor: '#000',
-          }}
-        />
+        {readOnly && multiPage && pages ? (
+          <div className="flex flex-col items-center mx-auto py-4" style={{ gap: '20px' }}>
+            {pages.map((pageHtml, idx) => (
+              <div
+                key={idx}
+                className="bg-white relative"
+                style={{
+                  width: `${paperWidth}mm`,
+                  minHeight: `${paperHeight}mm`,
+                  padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                  fontSize: '14px',
+                  lineHeight: '1.8',
+                  fontFamily: '"SimSun", "宋体", serif',
+                  color: '#000',
+                  boxSizing: 'border-box',
+                  flexShrink: 0,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                }}
+                dangerouslySetInnerHTML={{ __html: pageHtml }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="py-4 flex justify-center" ref={paperRef}>
+            <div
+              ref={editorRef}
+              contentEditable={!readOnly}
+              suppressContentEditableWarning
+              onInput={handleInput}
+              onBlur={handleInput}
+              data-placeholder={placeholder}
+              className="bg-white outline-none"
+              style={{
+                width: `${paperWidth}mm`,
+                minHeight: `${paperHeight}mm`,
+                padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                fontSize: '14px',
+                lineHeight: '1.8',
+                fontFamily: '"SimSun", "宋体", serif',
+                color: '#000',
+                boxSizing: 'border-box',
+                caretColor: '#000',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {/* 底部状态栏 */}
-      <div className="flex items-center justify-between px-3 py-1 border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
-        <span>页数：1 / 1</span>
-        <span>字符数：{charCount}  字数：{wordCount}</span>
-        <span>纸张：{paperSize}</span>
+      <div className="flex items-center justify-between px-4 py-1 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex-shrink-0">
+        <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
+        <span>字数：{wordCount}  字符数：{charCount}</span>
+        <div className="flex items-center gap-2">
+          <span>{paperSize}</span>
+          <button
+            type="button"
+            onClick={togglePageNumber}
+            className={`px-2 py-0.5 rounded text-xs transition-colors ${
+              pageNumberEnabled
+                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100'
+                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+            }`}
+            title={pageNumberEnabled ? '点击关闭页码' : '点击开启页码'}
+          >
+            页码{pageNumberEnabled ? '开' : '关'}
+          </button>
+        </div>
       </div>
 
       {/* 字段侧边面板 */}
@@ -1235,7 +1905,7 @@ export default function RichTextEditor({
               className="text-slate-400 hover:text-slate-600"
               onClick={() => setFieldPanelOpen(false)}
             >
-              ✕
+              <X size={16} />
             </button>
           </div>
           <div className="overflow-y-auto" style={{ maxHeight: 'calc(70vh - 40px)' }}>
@@ -1269,9 +1939,9 @@ export default function RichTextEditor({
           <DialogHeader>
             <DialogTitle>插入表格</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-2">
             <div className="flex items-center gap-4">
-              <Label className="w-20">行数</Label>
+              <Label className="w-16">行数</Label>
               <Input
                 type="number"
                 min={1}
@@ -1281,7 +1951,7 @@ export default function RichTextEditor({
               />
             </div>
             <div className="flex items-center gap-4">
-              <Label className="w-20">列数</Label>
+              <Label className="w-16">列数</Label>
               <Input
                 type="number"
                 min={1}
@@ -1289,6 +1959,26 @@ export default function RichTextEditor({
                 value={tableCols}
                 onChange={(e) => setTableCols(Math.max(1, Number(e.target.value)))}
               />
+            </div>
+            <div className="flex items-center gap-4">
+              <Label className="w-16">宽度</Label>
+              <div className="flex gap-2 flex-1">
+                <select
+                  className="h-9 px-2 border border-slate-300 rounded-md text-sm"
+                  value={tableWidthType}
+                  onChange={(e) => setTableWidthType(e.target.value as 'percent' | 'pixel')}
+                >
+                  <option value="percent">百分比</option>
+                  <option value="pixel">像素</option>
+                </select>
+                <Input
+                  type="number"
+                  min={1}
+                  value={tableWidthValue}
+                  onChange={(e) => setTableWidthValue(Math.max(1, Number(e.target.value)))}
+                  className="flex-1"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -1304,20 +1994,69 @@ export default function RichTextEditor({
           <DialogHeader>
             <DialogTitle>插入图片</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Label>图片 URL</Label>
-            <Input
-              placeholder="请输入图片地址"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-            />
-            <p className="text-xs text-slate-500">
-              支持直接粘贴图片 URL 地址，或使用上传功能。
-            </p>
+          <div className="py-2">
+            <div className="flex gap-1 mb-4 border-b border-slate-200">
+              <button
+                type="button"
+                className={`px-4 py-1.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                  imageTab === 'url'
+                    ? 'text-blue-600 border-blue-600'
+                    : 'text-slate-500 border-transparent hover:text-slate-700'
+                }`}
+                onClick={() => setImageTab('url')}
+              >
+                <Link size={14} className="inline mr-1" />
+                URL 链接
+              </button>
+              <button
+                type="button"
+                className={`px-4 py-1.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                  imageTab === 'upload'
+                    ? 'text-blue-600 border-blue-600'
+                    : 'text-slate-500 border-transparent hover:text-slate-700'
+                }`}
+                onClick={() => setImageTab('upload')}
+              >
+                <Upload size={14} className="inline mr-1" />
+                本地上传
+              </button>
+            </div>
+            {imageTab === 'url' ? (
+              <div className="space-y-3">
+                <Label>图片地址</Label>
+                <Input
+                  placeholder="请输入图片 URL"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                />
+                <p className="text-xs text-slate-500">
+                  支持 http(s):// 开头的图片地址。
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <Label>选择图片</Label>
+                <div
+                  className="border-2 border-dashed border-slate-300 rounded-md p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={32} className="mx-auto text-slate-400 mb-2" />
+                  <p className="text-sm text-slate-600">点击选择图片</p>
+                  <p className="text-xs text-slate-400 mt-1">支持 JPG / PNG / GIF 格式</p>
+                </div>
+                <p className="text-xs text-slate-500">
+                  图片将以 base64 格式内嵌到文档中。
+                </p>
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setImageDialogOpen(false)}>取消</Button>
-            <Button onClick={insertImage} disabled={!imageUrl}>插入</Button>
+            <Button variant="outline" onClick={() => { setImageDialogOpen(false); setImageUrl(''); }}>取消</Button>
+            {imageTab === 'url' ? (
+              <Button onClick={insertImageFromUrl} disabled={!imageUrl}>插入</Button>
+            ) : (
+              <Button onClick={() => fileInputRef.current?.click()}>选择图片</Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1328,9 +2067,9 @@ export default function RichTextEditor({
           <DialogHeader>
             <DialogTitle>查找和替换</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-3 py-2">
             <div className="flex items-center gap-3">
-              <Label className="w-16 flex-shrink-0">查找内容</Label>
+              <Label className="w-20 flex-shrink-0">查找内容</Label>
               <Input
                 value={findText}
                 onChange={(e) => setFindText(e.target.value)}
@@ -1338,7 +2077,7 @@ export default function RichTextEditor({
               />
             </div>
             <div className="flex items-center gap-3">
-              <Label className="w-16 flex-shrink-0">替换为</Label>
+              <Label className="w-20 flex-shrink-0">替换为</Label>
               <Input
                 value={replaceText}
                 onChange={(e) => setReplaceText(e.target.value)}
@@ -1360,7 +2099,7 @@ export default function RichTextEditor({
           <DialogHeader>
             <DialogTitle>页面设置</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-2">
             <div className="flex items-center gap-3">
               <Label className="w-20">纸张大小</Label>
               <select
@@ -1404,32 +2143,4 @@ export default function RichTextEditor({
       </Dialog>
     </div>
   );
-}
-
-function ToolbarButton({
-  children,
-  onClick,
-  title,
-  className = '',
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  title?: string;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      title={title}
-      className={`h-7 px-2 flex items-center justify-center rounded hover:bg-slate-200 active:bg-slate-300 text-slate-700 transition-colors ${className}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ToolbarDivider() {
-  return <div className="w-px h-5 bg-slate-300 mx-1" />;
 }

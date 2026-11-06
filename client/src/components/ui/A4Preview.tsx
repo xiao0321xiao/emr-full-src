@@ -60,6 +60,7 @@ export function A4Preview({
           'border border-slate-400',
           'shadow-lg',
           'overflow-hidden',
+          'med-document',
           paperClassName,
         )}
         style={{
@@ -69,7 +70,7 @@ export function A4Preview({
           flexShrink: 0,
           boxSizing: 'border-box',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-          padding: '20mm 18mm 18mm 18mm',
+          padding: '20mm 25mm',
           aspectRatio: '210 / 297',
         }}
       >

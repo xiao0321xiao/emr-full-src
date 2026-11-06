@@ -17,30 +17,77 @@ const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
     img.decoding = 'sync';
     promises.push(
       new Promise<void>((resolve) => {
-        const loader = new Image();
-        loader.crossOrigin = 'anonymous';
-        loader.onload = () => {
-          try {
-            const canvas = document.createElement('canvas');
-            canvas.width = loader.naturalWidth;
-            canvas.height = loader.naturalHeight;
-            const ctx = canvas.getContext('2d');
-            if (ctx && canvas.width > 0 && canvas.height > 0) {
-              ctx.drawImage(loader, 0, 0);
-              const dataUrl = canvas.toDataURL('image/png');
-              img.src = dataUrl;
-              if (img.srcset) img.srcset = '';
+        const convertViaCanvas = () => {
+          const loader = new Image();
+          loader.crossOrigin = 'anonymous';
+          loader.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = loader.naturalWidth;
+              canvas.height = loader.naturalHeight;
+              const ctx = canvas.getContext('2d');
+              if (ctx && canvas.width > 0 && canvas.height > 0) {
+                ctx.drawImage(loader, 0, 0);
+                const dataUrl = canvas.toDataURL('image/png');
+                img.src = dataUrl;
+                if (img.srcset) img.srcset = '';
+              }
+            } catch (e: unknown) {
+              logger.warn('图片 canvas 转 base64 失败，尝试 fetch 方式', e);
+              convertViaFetch();
+              return;
             }
-          } catch (_e) {
-            img.src = originalSrc;
-          }
-          resolve();
+            resolve();
+          };
+          loader.onerror = () => {
+            logger.warn('图片 CORS 加载失败，尝试 fetch 方式', originalSrc);
+            convertViaFetch();
+          };
+          loader.src = originalSrc;
         };
-        loader.onerror = () => {
-          img.src = originalSrc;
-          resolve();
+
+        const convertViaFetch = () => {
+          fetch(originalSrc, { credentials: 'include' })
+            .then((res) => {
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              return res.blob();
+            })
+            .then((blob) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const dataUrl = reader.result as string;
+                if (dataUrl && dataUrl.startsWith('data:')) {
+                  img.src = dataUrl;
+                  if (img.srcset) img.srcset = '';
+                } else {
+                  replaceWithPlaceholder();
+                }
+                resolve();
+              };
+              reader.onerror = () => {
+                replaceWithPlaceholder();
+                resolve();
+              };
+              reader.readAsDataURL(blob);
+            })
+            .catch((e: unknown) => {
+              logger.warn('图片 fetch 也失败', originalSrc, e);
+              replaceWithPlaceholder();
+              resolve();
+            });
         };
-        loader.src = originalSrc;
+
+        const replaceWithPlaceholder = () => {
+          // 替换为 1x1 透明 GIF，避免跨域图片污染整个 canvas 导致导出完全失败
+          const w = img.width || 100;
+          const h = img.height || 100;
+          img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+          img.width = w;
+          img.height = h;
+          if (img.srcset) img.srcset = '';
+        };
+
+        convertViaCanvas();
       })
     );
   });
@@ -923,7 +970,28 @@ const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
  * @param pageHeightPx 页总高度（px）
  * @returns 分页后的 HTMLElement[]，每页一个独立 DOM
  */
-const paginateByLines = (
+export const addPageFooters = (pages: HTMLElement[]): void => {
+  const total = pages.length;
+  if (total <= 1) return;
+  pages.forEach((page, idx) => {
+    const footer = document.createElement('div');
+    footer.style.cssText = [
+      'position: absolute',
+      'left: 0',
+      'right: 0',
+      'bottom: 10mm',
+      'text-align: center',
+      'font-size: 10pt',
+      'color: #666',
+      'font-family: SimSun, serif',
+      'pointer-events: none',
+    ].join(';');
+    footer.textContent = `第 ${idx + 1} 页 / 共 ${total} 页`;
+    page.appendChild(footer);
+  });
+};
+
+export const paginateByLines = (
   sourceNode: HTMLElement,
   paddingTopPx: number,
   paddingBottomPx: number,
@@ -1015,7 +1083,9 @@ const paginateByLines = (
       measureWrap.parentNode.removeChild(measureWrap);
     }
 
-    return [page];
+    const singlePage = [page];
+    addPageFooters(singlePage);
+    return singlePage;
   }
 
   // Step 1: 从源节点提取所有分页单元（基于克隆，不修改源节点）
@@ -1049,8 +1119,9 @@ const paginateByLines = (
     pages.push(page);
   }
 
-  // Step 5: 移除空白尾页
-  return removeNearEmptyLastPage(pages);
+  const resultPages = removeNearEmptyLastPage(pages);
+  addPageFooters(resultPages);
+  return resultPages;
 };
 
 export async function exportA4PagedImages(

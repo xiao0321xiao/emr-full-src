@@ -17,19 +17,17 @@ import {
 import { Image } from '@client/src/components/ui/image';
 
 interface SectionProps {
-  number: string;
   title: string;
   children: React.ReactNode;
 }
 
-const SectionBlock = ({ number, title, children }: SectionProps) => {
+const SectionBlock = ({ title, children }: SectionProps) => {
   return (
     <section className="mb-7">
       <h3
         className="text-base md:text-lg font-bold text-[#1a365d] mb-3 pb-2 border-b border-[#e2e8f0]"
         style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
       >
-        <span className="text-[#2b6cb0] mr-2">{number}</span>
         {title}
       </h3>
       <div>{children}</div>
@@ -454,32 +452,32 @@ const MedicationDetailPage = () => {
             <div className="prose-text">
               {/* 一、成份 */}
               {getIngredient() && (
-                <SectionBlock number="一、" title="成份">
+                <SectionBlock title="成份">
                   <Paragraph>{getIngredient()}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 二、性状 */}
               {getDescription() && (
-                <SectionBlock number="二、" title="性状">
+                <SectionBlock title="性状">
                   <Paragraph>{getDescription()}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 三、适应症 */}
-              <SectionBlock number="三、" title="适应症">
+              <SectionBlock title="适应症">
                 <InfoList items={medication.indications} />
               </SectionBlock>
 
               {/* 四、规格 */}
               {getSpecList().length > 0 && (
-                <SectionBlock number="四、" title="规格">
+                <SectionBlock title="规格">
                   <Paragraph>{getSpecList().join('；')}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 五、用法用量 */}
-              <SectionBlock number="五、" title="用法用量">
+              <SectionBlock title="用法用量">
                 {medication.dosageAdult ? (
                   <>
                     <SubsectionTitle>成人</SubsectionTitle>
@@ -503,7 +501,7 @@ const MedicationDetailPage = () => {
               </SectionBlock>
 
               {/* 六、不良反应 */}
-              <SectionBlock number="六、" title="不良反应">
+              <SectionBlock title="不良反应">
                 <AdverseReactionsDisplay
                   detailed={medication.adverseReactionsDetailed}
                   fallback={medication.commonSideEffects}
@@ -511,12 +509,12 @@ const MedicationDetailPage = () => {
               </SectionBlock>
 
               {/* 七、禁忌 */}
-              <SectionBlock number="七、" title="禁忌">
+              <SectionBlock title="禁忌">
                 <InfoList items={medication.contraindications} />
               </SectionBlock>
 
               {/* 八、注意事项 */}
-              <SectionBlock number="八、" title="注意事项">
+              <SectionBlock title="注意事项">
                 <InfoList items={medication.cautions} />
               </SectionBlock>
 
@@ -525,7 +523,7 @@ const MedicationDetailPage = () => {
                 medication.specialPopulations?.pregnancy ||
                 medication.lactation ||
                 medication.specialPopulations?.lactation) && (
-                <SectionBlock number="九、" title="孕妇及哺乳期妇女用药">
+                <SectionBlock title="孕妇及哺乳期妇女用药">
                   <Paragraph>
                     <strong style={{ color: '#2b6cb0' }}>孕妇：</strong>
                     {medication.pregnancy ||
@@ -542,7 +540,7 @@ const MedicationDetailPage = () => {
               {/* 十、儿童用药 */}
               {(medication.pediatricUse ||
                 medication.specialPopulations?.children) && (
-                <SectionBlock number="十、" title="儿童用药">
+                <SectionBlock title="儿童用药">
                   <Paragraph>
                     {medication.pediatricUse ||
                       medication.specialPopulations?.children}
@@ -553,7 +551,7 @@ const MedicationDetailPage = () => {
               {/* 十一、老年用药 */}
               {(medication.geriatricUse ||
                 medication.specialPopulations?.elderly) && (
-                <SectionBlock number="十一、" title="老年用药">
+                <SectionBlock title="老年用药">
                   <Paragraph>
                     {medication.geriatricUse ||
                       medication.specialPopulations?.elderly}
@@ -562,48 +560,48 @@ const MedicationDetailPage = () => {
               )}
 
               {/* 十二、药物相互作用 */}
-              <SectionBlock number="十二、" title="药物相互作用">
+              <SectionBlock title="药物相互作用">
                 <InfoList items={medication.drugInteractions} />
               </SectionBlock>
 
               {/* 十三、药物过量 */}
               {getOverdose() && (
-                <SectionBlock number="十三、" title="药物过量">
+                <SectionBlock title="药物过量">
                   <Paragraph>{getOverdose()}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 十四、药理毒理 */}
               {getPharmacology() && (
-                <SectionBlock number="十四、" title="药理毒理">
+                <SectionBlock title="药理毒理">
                   <Paragraph>{getPharmacology()}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 十五、药代动力学 */}
               {getPk() && (
-                <SectionBlock number="十五、" title="药代动力学">
+                <SectionBlock title="药代动力学">
                   {renderPharmacokinetics()}
                 </SectionBlock>
               )}
 
               {/* 十六、贮藏 */}
               {getStorage() && (
-                <SectionBlock number="十六、" title="贮藏">
+                <SectionBlock title="贮藏">
                   <Paragraph>{getStorage()}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 十七、包装 */}
               {medication.packaging && (
-                <SectionBlock number="十七、" title="包装">
+                <SectionBlock title="包装">
                   <Paragraph>{medication.packaging}</Paragraph>
                 </SectionBlock>
               )}
 
               {/* 十八、有效期 */}
               {getShelfLife() && (
-                <SectionBlock number="十八、" title="有效期">
+                <SectionBlock title="有效期">
                   <Paragraph>{getShelfLife()}</Paragraph>
                 </SectionBlock>
               )}
@@ -611,7 +609,7 @@ const MedicationDetailPage = () => {
               {/* 十九、批准文号/生产企业 */}
               {(medication.approvalNumbers?.length ||
                 getManufacturers().length > 0) && (
-                <SectionBlock number="十九、" title="批准文号/生产企业">
+                <SectionBlock title="批准文号/生产企业">
                   {medication.approvalNumbers &&
                     medication.approvalNumbers.length > 0 && (
                       <Paragraph>
@@ -635,11 +633,11 @@ const MedicationDetailPage = () => {
           ) : (
             /* 简化模式 — 未重写的药物保持原有8个小节 */
             <div className="prose-text">
-              <SectionBlock number="一、" title="适应症">
+              <SectionBlock title="适应症">
                 <InfoList items={medication.indications} />
               </SectionBlock>
 
-              <SectionBlock number="二、" title="常用剂量">
+              <SectionBlock title="常用剂量">
                 <Paragraph>{medication.dosageRange}</Paragraph>
                 <p
                   className="text-xs text-[#a0aec0] mt-2"
@@ -652,23 +650,23 @@ const MedicationDetailPage = () => {
                 </p>
               </SectionBlock>
 
-              <SectionBlock number="三、" title="常见副作用">
+              <SectionBlock title="常见副作用">
                 <InfoList items={medication.commonSideEffects} />
               </SectionBlock>
 
-              <SectionBlock number="四、" title="禁忌">
+              <SectionBlock title="禁忌">
                 <InfoList items={medication.contraindications} />
               </SectionBlock>
 
-              <SectionBlock number="五、" title="注意事项">
+              <SectionBlock title="注意事项">
                 <InfoList items={medication.cautions} />
               </SectionBlock>
 
-              <SectionBlock number="六、" title="药物相互作用">
+              <SectionBlock title="药物相互作用">
                 <InfoList items={medication.drugInteractions} />
               </SectionBlock>
 
-              <SectionBlock number="七、" title="特殊人群用药">
+              <SectionBlock title="特殊人群用药">
                 <div className="space-y-3">
                   <div
                     className="text-[15px] md:text-[16px] text-[#1a202c] leading-[1.75]"
@@ -745,7 +743,7 @@ const MedicationDetailPage = () => {
                 </div>
               </SectionBlock>
 
-              <SectionBlock number="八、" title="作用机制">
+              <SectionBlock title="作用机制">
                 <Paragraph>{medication.mechanism}</Paragraph>
               </SectionBlock>
             </div>

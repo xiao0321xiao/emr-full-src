@@ -37,9 +37,9 @@ export interface PrintHeaderProps {
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
-const DEFAULT_CN_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
+const DEFAULT_CN_FONT = 'SimSun, "宋体", "Songti SC", serif';
 const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
-const DEFAULT_TITLE_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
+const DEFAULT_TITLE_FONT = 'SimSun, "宋体", "Songti SC", serif';
 
 export function PrintDocumentHeader({
   showEmblem = true,
@@ -190,6 +190,18 @@ export function PrintDocumentHeader({
       </div>
 
       {/* 标题在横线上方 */}
+      {subtitleContent}
+
+      {showDivider && (
+        <div
+          style={{
+            borderBottom: `${dividerWidth} solid #000`,
+            marginBottom: 12,
+          }}
+        />
+      )}
+
+      {/* 标题在横线下方 */}
       {title && (
         <div
           style={{
@@ -207,17 +219,6 @@ export function PrintDocumentHeader({
         >
           {title}
         </div>
-      )}
-
-      {subtitleContent}
-
-      {showDivider && (
-        <div
-          style={{
-            borderBottom: `${dividerWidth} solid #000`,
-            marginBottom: 12,
-          }}
-        />
       )}
 
       {/* 患者信息栏 */}

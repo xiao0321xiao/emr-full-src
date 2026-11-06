@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck } from 'lucide-react';
+import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +17,6 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
-import { Input } from '@client/src/components/ui/input';
 import {
   Table,
   TableHeader,
@@ -32,7 +32,13 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-
+import {
+  listQcRecords,
+  approveQcRecord,
+  rejectQcRecord,
+} from '@client/src/api/emr-docs';
+import type { DocRecord, QcDocStatus } from '@shared/api.interface';
+import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
 interface QualityRecord {
   id: string;
   recordNo?: string;
@@ -49,7 +55,7 @@ interface QualityRecord {
   qcOpinion?: string;
   qcDoctor?: string;
   qcTime?: string;
-  source?: 'clinic' | 'manual';
+  source?: 'clinic' | 'manual' | 'emr';
   gender?: string;
   age?: string | number;
   diagnosis?: string;
@@ -143,6 +149,44 @@ function setClinicQcStatus(id: string, status: 'pending' | 'approved' | 'rejecte
   }
 }
 
+/** 将后端 DocRecord 映射为前端 QualityRecord 展示结构 */
+function mapDocRecordToQuality(doc: DocRecord): QualityRecord {
+  const statusMap: Record<QcDocStatus, QualityRecord['status']> = {
+    pending: '待质控',
+    reviewing: '质控中',
+    approved: '已完成',
+    rejected: '已退回',
+  };
+  const formData = doc.formData || {};
+  const department = typeof formData.department === 'string'
+    ? formData.department
+    : Array.isArray(formData.department)
+      ? formData.department[0] || ''
+      : '';
+  const content = typeof formData.content === 'string'
+    ? formData.content
+    : Array.isArray(formData.content)
+      ? formData.content.join('\n')
+      : typeof formData.chiefComplaint === 'string'
+        ? formData.chiefComplaint
+        : '';
+
+  return {
+    id: doc.id,
+    patientName: doc.patientName || '未知患者',
+    department: department || '—',
+    score: 0,
+    doctor: doc.doctorName || '',
+    time: doc.updatedAt ? doc.updatedAt.slice(0, 10) : '',
+    status: statusMap[doc.qcStatus] ?? '待质控',
+    content,
+    qcOpinion: doc.qcComment,
+    qcDoctor: doc.qcReviewer,
+    qcTime: doc.qcReviewedAt ? doc.qcReviewedAt.slice(0, 10) : undefined,
+    source: 'emr',
+  };
+}
+
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
@@ -160,9 +204,26 @@ function scoreColor(score: number): string {
   return 'text-amber-600 font-semibold';
 }
 
+const STATUS_FILTER_TABS: { value: 'all' | QcDocStatus; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'pending', label: '待质控' },
+  { value: 'reviewing', label: '质控中' },
+  { value: 'approved', label: '已通过' },
+  { value: 'rejected', label: '已退回' },
+];
+
 export default function QualityListPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<QualityRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [dataSource, setDataSource] = useState<'backend' | 'local'>('backend');
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(10);
+  const [statusFilter, setStatusFilter] = useState<'all' | QcDocStatus>('all');
+  const [keyword, setKeyword] = useState('');
+  const [keywordInput, setKeywordInput] = useState('');
+
   const [qcDialogOpen, setQcDialogOpen] = useState(false);
   const [currentQcId, setCurrentQcId] = useState<string | null>(null);
   const [qcLevel, setQcLevel] = useState<'甲级' | '乙级' | '丙级'>('甲级');
@@ -183,12 +244,82 @@ export default function QualityListPage() {
   const [editSuggestions, setEditSuggestions] = useState('');
   const [viewMode, setViewMode] = useState(false);
 
-  // 初始化加载质控记录
-  useEffect(() => {
-    setRecords(loadQualityRecords());
-  }, []);
+  /** 从后端拉取质控列表，失败降级到 localStorage */
+  const fetchRecords = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: { page: number; pageSize: number; status?: QcDocStatus; keyword?: string } = {
+        page,
+        pageSize,
+      };
+      if (statusFilter !== 'all') params.status = statusFilter;
+      if (keyword.trim()) params.keyword = keyword.trim();
 
-  const handleApprove = (id: string) => {
+      const res = await listQcRecords(params);
+      const mapped: QualityRecord[] = (res.items || []).map(mapDocRecordToQuality);
+      setRecords(mapped);
+      setTotal(res.total || 0);
+      setDataSource('backend');
+    } catch (error) {
+      logger.warn('后端质控列表请求失败，降级到本地存储', error);
+      // 降级：从 localStorage 读取本地质控记录 + 门诊病历待质控
+      let localRecords = loadQualityRecords();
+      // 本地过滤
+      if (statusFilter !== 'all') {
+        const label = QC_DOC_STATUS_LABELS[statusFilter];
+        localRecords = localRecords.filter((r) => r.status === label);
+      }
+      if (keyword.trim()) {
+        const kw = keyword.trim().toLowerCase();
+        localRecords = localRecords.filter(
+          (r) =>
+            r.patientName.toLowerCase().includes(kw) ||
+            r.doctor.toLowerCase().includes(kw) ||
+            r.department.toLowerCase().includes(kw)
+        );
+      }
+      setRecords(localRecords);
+      setTotal(localRecords.length);
+      setDataSource('local');
+      toast.info('当前使用本地数据（后端连接失败）');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, pageSize, statusFilter, keyword]);
+
+  // 初始化加载 + 分页/筛选变化时重新加载
+  useEffect(() => {
+    void fetchRecords();
+  }, [fetchRecords]);
+
+  const handleSearch = () => {
+    setKeyword(keywordInput);
+    setPage(1);
+  };
+
+  const handleStatusChange = (value: 'all' | QcDocStatus) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
+
+  const handleApprove = async (id: string) => {
+    const rec = records.find((r) => r.id === id);
+    if (!rec) return;
+
+    if (rec.source === 'emr') {
+      try {
+        await approveQcRecord(id, { comment: qcOpinion || undefined });
+        toast.success('质控审核已通过');
+        void fetchRecords();
+      } catch (error) {
+        const errMsg = error instanceof Error ? error.message : '操作失败，请稍后重试';
+        toast.error(errMsg);
+        logger.error('质控通过失败', error);
+      }
+      return;
+    }
+
+    // 本地 / clinic 来源：走原 localStorage 逻辑
     setRecords((prev) => {
       const updated = prev.map((r) => (r.id === id ? { ...r, status: '已完成' as const } : r));
       saveQualityRecords(updated);
@@ -208,13 +339,32 @@ export default function QualityListPage() {
     setQcDialogOpen(true);
   };
 
-  const handleQcSubmit = () => {
+  const handleQcSubmit = async () => {
     if (!currentQcId) return;
     const now = new Date().toISOString().slice(0, 10);
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
       : (qcScore < 75 ? qcScore : 70);
 
+    const rec = records.find((r) => r.id === currentQcId);
+
+    if (rec?.source === 'emr') {
+      // EMR 来源：调用后端 approve 接口
+      try {
+        await approveQcRecord(currentQcId, { comment: qcOpinion || undefined });
+        toast.success(`质控完成，评定为${qcLevel}`);
+        setQcDialogOpen(false);
+        setCurrentQcId(null);
+        void fetchRecords();
+      } catch (error) {
+        const errMsg = error instanceof Error ? error.message : '质控失败，请稍后重试';
+        toast.error(errMsg);
+        logger.error('EMR 质控提交失败', error);
+      }
+      return;
+    }
+
+    // 本地 / clinic 来源：原逻辑
     setRecords((prev) => {
       const updated = prev.map((r) =>
         r.id === currentQcId
@@ -252,11 +402,32 @@ export default function QualityListPage() {
     toast.success('已提交质控审核');
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!currentRejectId || !rejectReason.trim()) {
       toast.error('请填写退回原因');
       return;
     }
+
+    const rec = records.find((r) => r.id === currentRejectId);
+
+    if (rec?.source === 'emr') {
+      // EMR 来源：调用后端 reject 接口
+      try {
+        await rejectQcRecord(currentRejectId, { comment: rejectReason });
+        toast.success(`已退回，原因：${rejectReason}`);
+        setRejectOpen(false);
+        setRejectReason('');
+        setCurrentRejectId(null);
+        void fetchRecords();
+      } catch (error) {
+        const errMsg = error instanceof Error ? error.message : '退回失败，请稍后重试';
+        toast.error(errMsg);
+        logger.error('EMR 质控退回失败', error);
+      }
+      return;
+    }
+
+    // 本地 / clinic 来源：原逻辑
     setRecords((prev) => {
       const updated = prev.map((r) =>
         r.id === currentRejectId ? { ...r, status: '已退回' as const, issues: rejectReason } : r
@@ -519,15 +690,65 @@ export default function QualityListPage() {
     setCurrentDeleteId(null);
   };
 
+  const totalPages = dataSource === 'backend' ? Math.ceil(total / pageSize) : 1;
+
   return (
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
          <h2 className="text-xl font-bold text-slate-800">病历质控评分</h2>
+         <div className="flex items-center gap-2">
+           {dataSource === 'local' && (
+             <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50">
+               本地数据
+             </Badge>
+           )}
+         </div>
        </div>
+
+      {/* 筛选栏 */}
+      <Card className="print:hidden">
+        <CardContent className="pt-4 pb-3">
+          <div className="flex flex-col md:flex-row md:items-center gap-3">
+            <div className="flex items-center gap-1 flex-wrap">
+              {STATUS_FILTER_TABS.map((tab) => (
+                <Button
+                  key={tab.value}
+                  size="sm"
+                  variant={statusFilter === tab.value ? 'default' : 'outline'}
+                  className="h-7 text-xs"
+                  onClick={() => handleStatusChange(tab.value)}
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 md:ml-auto">
+              <div className="relative flex-1 md:w-56">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  value={keywordInput}
+                  onChange={(e) => setKeywordInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
+                  placeholder="搜索患者/医师/科室"
+                  className="pl-8 h-8 text-sm"
+                />
+              </div>
+              <Button size="sm" variant="outline" className="h-8" onClick={handleSearch}>
+                搜索
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="print:hidden">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">质控评分列表</CardTitle>
+          <CardTitle className="text-base">
+            质控评分列表
+            <span className="ml-2 text-sm font-normal text-slate-500">
+              共 {total} 条
+            </span>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -545,19 +766,32 @@ export default function QualityListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {records.map((row: QualityRecord) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-mono text-sm">{row.id}</TableCell>
-                  <TableCell>{row.patientName}</TableCell>
-                  <TableCell>{row.department}</TableCell>
-                  <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
-                  <TableCell>{row.doctor}</TableCell>
-                  <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant[row.status]}>{row.status}</Badge>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-slate-400 py-8">
+                    加载中...
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1 flex-wrap">
+                </TableRow>
+              ) : records.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-slate-400 py-8">
+                    暂无质控记录
+                  </TableCell>
+                </TableRow>
+              ) : (
+                records.map((row: QualityRecord) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-mono text-sm">{row.id}</TableCell>
+                    <TableCell>{row.patientName}</TableCell>
+                    <TableCell>{row.department}</TableCell>
+                    <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
+                    <TableCell>{row.doctor}</TableCell>
+                    <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
+                    <TableCell>
+                      <Badge variant={statusVariant[row.status]}>{row.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1 flex-wrap">
                       <Button
                         size="sm"
                         variant="ghost"
@@ -647,10 +881,45 @@ export default function QualityListPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                ))
+              )}
             </TableBody>
           </Table>
           </div>
+
+          {/* 分页 */}
+          {dataSource === 'backend' && total > 0 && (
+            <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+              <div className="text-sm text-slate-500">
+                第 {page} 页 / 共 {totalPages} 页，{total} 条
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 w-8 p-0"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  aria-label="上一页"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <span className="text-sm text-slate-600 px-2">
+                  {page} / {totalPages}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 w-8 p-0"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                  aria-label="下一页"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -670,6 +939,21 @@ export default function QualityListPage() {
                 <div><span className="text-slate-400">质控时间：</span>{currentViewRecord.time}</div>
                 <div><span className="text-slate-400">状态：</span><Badge variant={statusVariant[currentViewRecord.status]}>{currentViewRecord.status}</Badge></div>
               </div>
+
+              {/* 质控意见（EMR 来源展示） */}
+              {currentViewRecord.source === 'emr' && currentViewRecord.qcOpinion && (
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-700 mb-1">质控意见</h4>
+                  <p className="text-sm text-slate-600 bg-white border border-slate-200 rounded p-3 whitespace-pre-wrap">{currentViewRecord.qcOpinion}</p>
+                </div>
+              )}
+              {currentViewRecord.source === 'emr' && currentViewRecord.qcDoctor && (
+                <div className="flex gap-6 text-sm text-slate-500">
+                  <div>质控审核人：{currentViewRecord.qcDoctor}</div>
+                  {currentViewRecord.qcTime && <div>审核时间：{currentViewRecord.qcTime}</div>}
+                </div>
+              )}
+
               <div className="text-center py-2">
                 <div className="text-slate-400 text-sm">质控评分</div>
                 <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.score}<span className="text-lg"> 分</span></div>
@@ -767,7 +1051,7 @@ export default function QualityListPage() {
                     className={`flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors ${
                       qcLevel === level
                         ? level === '甲级'
-                          ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
                           : level === '乙级'
                             ? 'bg-amber-50 border-amber-400 text-amber-700'
                             : 'bg-red-50 border-red-400 text-red-700'

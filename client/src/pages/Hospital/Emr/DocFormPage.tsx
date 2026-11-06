@@ -10,18 +10,22 @@ import {
   Send,
   FileText,
   History,
-  Quote,
-  Calendar as CalendarIcon,
   RotateCcw,
+  ExternalLink,
   Search,
   Eye,
   Pencil,
   Stamp,
+  ShieldCheck,
+  AlertTriangle,
+  Quote,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -77,6 +81,7 @@ import {
   getDocHistory,
   type DocRecord,
 } from '@client/src/utils/doc-storage';
+import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -491,47 +496,35 @@ function HospitalHeader({
       {/* 第三行：横线分隔 */}
       <div style={{ borderBottom: '1.5px solid #000', marginBottom: '8px' }} />
 
-      {/* 第四行：患者信息行（上下不超横线范围，左右留距） */}
+      {/* 第四行：患者信息行（4列等分，上下不超横线范围） */}
       {patientInfo && showPatientInfo && (
         <div
           style={{
             width: '100%',
-            maxWidth: '100%',
-            overflow: 'hidden',
             padding: '0 2px',
             boxSizing: 'border-box',
           }}
         >
           <div
-            className="flex items-center"
             style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gap: '4px 12px',
               fontSize: '12px',
               fontFamily: 'SimSun, "宋体", serif',
               color: '#000',
-              rowGap: '3px',
-              columnGap: '0',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-start',
               width: '100%',
               lineHeight: '1.6',
             }}
           >
-            {/* 8字段可换行：姓名/性别/年龄/科别/病区/床号/住院号/入院日期，全角空格隔开 */}
             <PatientInfoItem label="姓名" value={patientInfo.patientName} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="性别" value={patientInfo.gender} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="科别" value={patientInfo.department} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="病区" value={patientInfo.ward} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="床号" value={patientInfo.bedNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} minWidth="12em" />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
           </div>
         </div>
       )}
@@ -539,9 +532,9 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, minWidth = '6em', labelWidth = '5em' }: { label: string; value?: string; minWidth?: string; labelWidth?: string }) {
+function PatientInfoItem({ label, value, labelWidth = '4em' }: { label: string; value?: string; labelWidth?: string }) {
   return (
-    <div className="flex items-center" style={{ flexShrink: 0 }}>
+    <div className="flex items-end" style={{ width: '100%', minWidth: 0 }}>
       <span style={{
         display: 'inline-block',
         width: labelWidth,
@@ -556,17 +549,16 @@ function PatientInfoItem({ label, value, minWidth = '6em', labelWidth = '5em' }:
       }}>{label}：</span>
       <span
         style={{
-          minWidth,
+          flex: 1,
+          minWidth: 0,
           borderBottom: '1px solid #94a3b8',
-          padding: '0 2px',
+          padding: '0 4px',
           lineHeight: '1.6',
           textAlign: 'center',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
           fontSize: '12px',
-          maxWidth: 'none',
-          paddingBottom: '1px',
-          verticalAlign: 'baseline',
+          minHeight: '22px',
+          wordBreak: 'break-all',
+          overflowWrap: 'break-word',
         }}
       >
         {value || ''}
@@ -620,9 +612,12 @@ export default function DocFormPage() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [stamped, setStamped] = useState(false);
   const [viewStamped, setViewStamped] = useState(false);
+  const [printLoading, setPrintLoading] = useState(false);
+  const [exportImageLoading, setExportImageLoading] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef<boolean>(true);
   const exportAbortRef = useRef<{ cancelled: boolean } | null>(null);
+  const printCooldownRef = useRef<boolean>(false);
 
   // 组件挂载/卸载标记，防止异步操作中对已卸载组件 setState
   useEffect(() => {
@@ -645,6 +640,8 @@ export default function DocFormPage() {
   const hasRichTemplate = !!(template && resolveRichTemplate(template.id));
 
   const [record, setRecord] = useState<DocRecord | null>(null);
+  const [richHtml, setRichHtml] = useState<string>('');
+  const [useRichMode, setUseRichMode] = useState<boolean>(false);
 
   useEffect(() => {
     if (showViewDialog && record) {
@@ -654,12 +651,111 @@ export default function DocFormPage() {
       } catch { /* ignore */ }
     }
   }, [showViewDialog, record]);
+
+  useEffect(() => {
+    if (!showViewDialog || !record || useRichMode) return;
+    if (!a4ContentRef.current) return;
+    const container = a4ContentRef.current;
+    container.innerHTML = '';
+
+    const html = buildViewDocumentHtml(
+      template,
+      record.formData,
+      record.doctorName || '',
+      record.doctorSigned || false,
+      hospitalName,
+      hospitalEnName,
+      isStampEnabled && viewStamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
+    );
+
+    const measureWrap = document.createElement('div');
+    measureWrap.style.cssText = [
+      'position: fixed',
+      'left: -9999px',
+      'top: 0',
+      'width: 794px',
+      'visibility: hidden',
+      'pointer-events: none',
+    ].join(';');
+    measureWrap.innerHTML = html;
+    document.body.appendChild(measureWrap);
+
+    const contentEl = measureWrap.querySelector('div[style*="position:relative"]') as HTMLElement | null
+      || measureWrap.querySelector('div') as HTMLElement | null;
+    if (!contentEl) {
+      document.body.removeChild(measureWrap);
+      return;
+    }
+
+    import('@client/src/utils/export-a4-image')
+      .then(({ paginateByLines, addPageFooters }) => {
+        const pages = paginateByLines(
+          contentEl,
+          56,
+          40,
+          60,
+          1123,
+        );
+        if (pageNumberEnabled) {
+          addPageFooters(pages);
+        }
+        pages.forEach((page) => {
+          page.style.cssText += ';box-shadow:0 4px 20px rgba(0,0,0,0.12);flex-shrink:0;';
+          container.appendChild(page);
+        });
+      })
+      .catch((err) => {
+        logger.error('A4分页渲染失败', err);
+        container.innerHTML = html;
+      })
+      .finally(() => {
+        if (measureWrap.parentNode) {
+          document.body.removeChild(measureWrap);
+        }
+      });
+  }, [showViewDialog, record, useRichMode, viewStamped, template, hospitalName, hospitalEnName, isStampEnabled, hospitalStampImg]);
+
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
-  const [richHtml, setRichHtml] = useState<string>('');
-  const [useRichMode, setUseRichMode] = useState<boolean>(false);
+  const [firstCourseRecord, setFirstCourseRecord] = useState<DocRecord | null>(null);
+  const [firstCourseLoading, setFirstCourseLoading] = useState<boolean>(false);
+  const [pageNumberEnabled, setPageNumberEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!template || template.id !== 17 || !record?.patientId) {
+      setFirstCourseRecord(null);
+      return;
+    }
+    let cancelled = false;
+    setFirstCourseLoading(true);
+    getDocHistory(16, record.patientId)
+      .then((list: DocRecord[]) => {
+        if (cancelled) return;
+        const inpatientNo = record.formData?.inpatientNo || record.formData?.patientNo;
+        let matched: DocRecord | null = null;
+        if (inpatientNo && String(inpatientNo).trim()) {
+          matched = list.find((r: DocRecord) => {
+            const ri = r.formData?.inpatientNo || r.formData?.patientNo;
+            return ri && String(ri).trim() === String(inpatientNo).trim();
+          }) || null;
+        }
+        if (!matched && list.length > 0) {
+          matched = list[0];
+        }
+        setFirstCourseRecord(matched);
+      })
+      .catch(() => {
+        if (!cancelled) setFirstCourseRecord(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFirstCourseLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [template, record?.patientId, record?.formData?.inpatientNo, record?.formData?.patientNo]);
 
   useEffect(() => {
     if (!template) return;
@@ -738,7 +834,8 @@ export default function DocFormPage() {
   useEffect(() => {
     if (!record || !template) return;
     const tpl = resolveRichTemplate(template.id);
-    const isRich = !!tpl;
+    const LEKE_RICH_TEMPLATE_IDS = ['300', '301', '416'];
+    const isRich = !!tpl && !LEKE_RICH_TEMPLATE_IDS.includes(String(template.id));
     setUseRichMode(isRich);
     if (isRich && tpl) {
       const savedRich = typeof record.formData.richContent === 'string' ? record.formData.richContent : '';
@@ -865,6 +962,10 @@ export default function DocFormPage() {
     const targetLevel = STATUS_LEVELS[status];
     const finalStatus = targetLevel > currentLevel ? status : record.status;
     const toSave = { ...record, status: finalStatus };
+    // 提交审核/质控时，同步设置 qcStatus 为 pending
+    if (finalStatus === 'pending_review' || finalStatus === 'qc_pending') {
+      toSave.qcStatus = 'pending';
+    }
     if (useRichMode && richHtml) {
       toSave.formData = { ...toSave.formData, richContent: richHtml };
     }
@@ -1013,17 +1114,76 @@ export default function DocFormPage() {
     setShowHistory(false);
   };
 
+  const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+
+  const renderRichHtmlForDisplay = (html: string, formData: Record<string, string | string[]>): string => {
+    let result = html;
+    result = result.replace(/__EMBLEM_URL__/g, emblemUrl);
+    result = result.replace(/<div[^>]*style="[^"]*line-height:1\.8[^>]*>\s*<span[^>]*font-weight:bold[^>]*>[^<]*：<\/span>\s*<span[^>]*data-field="([^"]+)"[^>]*>[^<]*<\/span>\s*<\/div>\s*<p[^>]*>\s*<span[^>]*data-field="\1"[^>]*>[^<]*<\/span>\s*<\/p>/g, (_, _key) => {
+      return '';
+    });
+    const seenFields = new Set<string>();
+    result = result.replace(/<span[^>]*data-field="([^"]+)"[^>]*>([^<]*)<\/span>/g, (match, key, _label) => {
+      const value = formData[key];
+      let displayValue = '';
+      if (Array.isArray(value)) {
+        displayValue = value.join('');
+      } else if (value !== undefined && value !== null && String(value).trim() !== '') {
+        displayValue = String(value);
+      }
+      if (displayValue) {
+        if (seenFields.has(key)) return '';
+        seenFields.add(key);
+        return displayValue;
+      }
+      if (seenFields.has(key)) return '';
+      seenFields.add(key);
+      return '<span style="display:inline-block;min-width:6em;border-bottom:1px solid #000;padding:0 4px;text-align:center;font-size:inherit;">　</span>';
+    });
+    result = result.replace(/background:#fef3c7;?/g, 'background:transparent;');
+    result = result.replace(/color:#d97706;?/g, 'color:inherit;');
+    result = result.replace(/border.*?border-radius:2px;?/g, '');
+    result = result.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) => {
+      const value = formData[key];
+      let displayValue = '';
+      if (Array.isArray(value)) {
+        displayValue = value.join('');
+      } else if (value !== undefined && value !== null && String(value).trim() !== '') {
+        displayValue = String(value);
+      }
+      if (displayValue) return displayValue;
+      return '<span style="display:inline-block;min-width:6em;border-bottom:1px solid #000;padding:0 4px;text-align:center;font-size:inherit;">　</span>';
+    });
+    return result;
+  };
+
+  const PRINT_RICH_CSS = `
+    .field-placeholder { background: transparent !important; border: none !important; color: inherit !important; padding: 0 !important; display: inline !important; }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+    .doc-header { text-align: center; }
+    .patient-info-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
+    .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
+    .patient-info-label { flex-shrink: 0; width: 80px; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; font-weight: 500; }
+    .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
+  `;
+
   const handlePrint = () => {
     const hasPatient = !!(contextPatient || record?.patientId || record?.formData?.patientName);
     if (!hasPatient) {
       toast.info('请先选择患者');
       return;
     }
+    if (printCooldownRef.current) return;
     if (!printRef.current || !record) return;
+    printCooldownRef.current = true;
+    setPrintLoading(true);
     const title = template.name;
     const win = window.open('', '_blank');
     if (!win) {
       toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      setPrintLoading(false);
+      printCooldownRef.current = false;
       return;
     }
     win.document.open();
@@ -1033,7 +1193,8 @@ export default function DocFormPage() {
       const stampHtml = isStampEnabled && stamped
         ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
         : '';
-      docHtml = `<div style="position:relative;">${richHtml}${stampHtml}</div>`;
+      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
+      docHtml = `<div style="position:relative;">${rendered}${stampHtml}</div>`;
     } else {
       docHtml = buildViewDocumentHtml(
         template,
@@ -1044,6 +1205,7 @@ export default function DocFormPage() {
         hospitalEnName,
         isStampEnabled && stamped,
         isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+        firstCourseRecord,
       );
     }
 
@@ -1052,27 +1214,34 @@ export default function DocFormPage() {
       <html><head><meta charset="utf-8">
       <title>${title}</title>
       <style>
-        @page { size: A4 portrait; margin: 0; }
+        @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; ${pageNumberEnabled ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }' : ''} }
         html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; }
         * { box-sizing: border-box; }
+        ${PRINT_RICH_CSS}
       </style></head><body>
       ${docHtml}
       <script>
         (function() {
+          var printed = false;
           function doPrint() {
+            if (printed) return;
+            printed = true;
             try { window.focus(); window.print(); } catch(e) {}
           }
-          if (document.readyState === 'complete') {
-            setTimeout(doPrint, 150);
-          } else {
-            window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-          }
+          window.addEventListener('load', function() { setTimeout(doPrint, 200); });
         })();
       <\/script>
       </body></html>
     `);
     win.document.close();
+    // 2 秒内重复点击忽略，防止打印窗口被触发多次
+    setTimeout(() => {
+      printCooldownRef.current = false;
+      if (isMountedRef.current) {
+        setPrintLoading(false);
+      }
+    }, 2000);
   };
 
   const handleExportImage = () => {
@@ -1081,23 +1250,30 @@ export default function DocFormPage() {
       toast.info('请先选择患者');
       return;
     }
+    if (exportImageLoading) return;
+    setExportImageLoading(true);
     const exportContainer = document.createElement('div');
     exportContainer.style.cssText = `
       position: fixed;
       left: -99999px;
       top: 0;
-      width: 680px;
+      width: 210mm;
       font-family: "SimSun", "宋体", serif;
       font-size: 14px;
       line-height: 1.8;
       color: #000;
       background: #fff;
+      overflow: visible;
     `;
     if (useRichMode && richHtml) {
       const stampHtml = isStampEnabled && stamped
         ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
         : '';
-      exportContainer.innerHTML = `<div style="position:relative;">${richHtml}${stampHtml}</div>`;
+      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
+      exportContainer.innerHTML = `<div style="position:relative;">${rendered}${stampHtml}</div>`;
+      const styleEl = document.createElement('style');
+      styleEl.textContent = PRINT_RICH_CSS;
+      exportContainer.appendChild(styleEl);
     } else {
       exportContainer.innerHTML = buildViewDocumentHtml(
         template,
@@ -1108,8 +1284,10 @@ export default function DocFormPage() {
         hospitalEnName,
         isStampEnabled && stamped,
         isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+        firstCourseRecord,
       );
     }
+
     document.body.appendChild(exportContainer);
 
     // 导出取消令牌：组件卸载时中止后续操作
@@ -1122,6 +1300,7 @@ export default function DocFormPage() {
           if (exportContainer.parentNode) {
             document.body.removeChild(exportContainer);
           }
+          if (isMountedRef.current) setExportImageLoading(false);
           return;
         }
         const patientName = record.patientName || String(record.formData?.patientName || '');
@@ -1129,7 +1308,8 @@ export default function DocFormPage() {
         const fileName = `${patientName || '患者'}_${template.name}_${dateStr}`;
         exportA4PagedImages(exportContainer, { fileName })
           .catch((err: unknown) => {
-            logger.error('导出图片失败', err);
+            const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+            logger.error('导出图片失败', msg, err);
             toast.error('导出图片失败，请稍后重试');
           })
           .finally(() => {
@@ -1139,6 +1319,9 @@ export default function DocFormPage() {
             if (exportAbortRef.current === abortToken) {
               exportAbortRef.current = null;
             }
+            if (isMountedRef.current) {
+              setExportImageLoading(false);
+            }
           });
       })
       .catch(() => {
@@ -1147,6 +1330,9 @@ export default function DocFormPage() {
         }
         if (exportAbortRef.current === abortToken) {
           exportAbortRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setExportImageLoading(false);
         }
       });
   };
@@ -1163,12 +1349,13 @@ export default function DocFormPage() {
       position: fixed;
       left: -99999px;
       top: 0;
-      width: 680px;
+      width: 210mm;
       font-family: "SimSun", "宋体", serif;
       font-size: 14px;
       line-height: 1.8;
       color: #000;
       background: #fff;
+      overflow: visible;
     `;
     exportContainer.innerHTML = buildViewDocumentHtml(
       template,
@@ -1179,6 +1366,7 @@ export default function DocFormPage() {
       hospitalEnName,
       isStampEnabled && stamped,
       isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
     );
     document.body.appendChild(exportContainer);
 
@@ -1280,6 +1468,20 @@ export default function DocFormPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {record.qcStatus && record.qcStatus !== 'pending' && (
+            <Badge
+              variant="outline"
+              className={
+                record.qcStatus === 'approved' ? 'border-green-400 bg-green-50 text-green-700 gap-1 px-2 py-1 text-xs' :
+                record.qcStatus === 'rejected' ? 'border-red-400 bg-red-50 text-red-700 gap-1 px-2 py-1 text-xs' :
+                record.qcStatus === 'reviewing' ? 'border-amber-400 bg-amber-50 text-amber-700 gap-1 px-2 py-1 text-xs' :
+                'gap-1 px-2 py-1 text-xs'
+              }
+            >
+              <ShieldCheck size={12} />
+              {QC_DOC_STATUS_LABELS[record.qcStatus] || '质控中'}
+            </Badge>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -1298,13 +1500,22 @@ export default function DocFormPage() {
               {stamped ? '取消盖章' : '盖章'}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1">
-            <Printer size={14} />
-            打印
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPageNumberEnabled(!pageNumberEnabled)}
+            className={`gap-1 ${pageNumberEnabled ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
+          >
+            <FileText size={14} />
+            页码{pageNumberEnabled ? '开' : '关'}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1">
+          <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1" disabled={printLoading}>
+            <Printer size={14} />
+            {printLoading ? '处理中...' : '打印'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1" disabled={exportImageLoading}>
             <ImageIcon size={14} />
-            导出图片
+            {exportImageLoading ? '处理中...' : '导出图片'}
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportTemplate} className="gap-1">
             <FileText size={14} />
@@ -1383,6 +1594,46 @@ export default function DocFormPage() {
         </Card>
       )}
 
+      {/* ② 独立患者选择栏（操作栏下方、A4编辑区上方） */}
+      <div className="bg-white border border-slate-200 rounded-lg px-4 py-2 flex items-center gap-4 flex-wrap print:hidden">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-slate-500 flex-shrink-0">选择患者：</span>
+          <PatientSelect
+            value={record.patientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
+        {record.patientId && (
+          <div className="text-sm text-slate-600 flex items-center gap-3 flex-wrap">
+            <span className="font-medium text-slate-800">{record.patientName || String(record.formData.patientName || '')}</span>
+            <span className="text-slate-400">·</span>
+            <span>{String(record.formData.gender || '-')}</span>
+            <span className="text-slate-400">·</span>
+            <span>{record.formData.age ? `${Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age}岁` : '-'}</span>
+            {record.formData.bedNo && (<><span className="text-slate-400">·</span><span>床号：{String(record.formData.bedNo)}</span></>)}
+            {(record.formData.inpatientNo || record.formData.patientNo) && (<><span className="text-slate-400">·</span><span>住院号：{String(record.formData.inpatientNo || record.formData.patientNo)}</span></>)}
+          </div>
+        )}
+      </div>
+
+      {record.qcStatus === 'rejected' && record.qcComment && (
+        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 print:hidden">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={18} className="text-red-500 flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-red-700 mb-1">质控退回意见</div>
+              <div className="text-sm text-red-600 whitespace-pre-wrap">{record.qcComment}</div>
+              {record.qcReviewer && (
+                <div className="text-xs text-red-400 mt-1">
+                  — {record.qcReviewer} · {record.qcReviewedAt ? new Date(record.qcReviewedAt).toLocaleString('zh-CN') : ''}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* A4 编辑区容器：限高 + 内部滚动，整体A4纸风格 */}
       <div
         className="bg-slate-100 rounded-lg overflow-hidden print:bg-transparent print:rounded-none print:overflow-visible"
@@ -1395,7 +1646,7 @@ export default function DocFormPage() {
       >
         {/* 编辑区内部可滚动 */}
         <div
-          className="overflow-auto flex-1 p-4 print:overflow-visible print:p-0"
+          className="overflow-x-hidden overflow-y-auto flex-1 p-4 print:overflow-visible print:p-0"
           style={{ scrollbarWidth: 'thin' }}
         >
         <div
@@ -1460,27 +1711,62 @@ export default function DocFormPage() {
                 </div>
               )}
 
-            <div className="print:hidden mb-5 pb-4 border-b border-slate-200 flex items-center gap-4 flex-wrap mt-4">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">关联患者：</span>
-                <PatientSelect
-                  value={record.patientId}
-                  onChange={handlePatientChange}
-                  placeholder="选择患者"
-                />
-              </div>
-            </div>
-
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {useRichMode ? (
                 <RichTextEditor
-                  value={richHtml}
-                  onChange={setRichHtml}
+                  value={richHtml.replace(/__EMBLEM_URL__/g, emblemUrl)}
+                  onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}
                   minHeight="800px"
+                  pageNumberEnabled={pageNumberEnabled}
+                  onPageNumberChange={setPageNumberEnabled}
                 />
               ) : template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
-                : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
+                : (
+                  <>
+                    {template.id === 17 && (
+                      <div className="mb-4 p-3 border border-blue-200 rounded-lg bg-blue-50/50" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                            <FileText size={14} className="text-blue-500" />
+                            首次病程记录（引用）
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-xs gap-1"
+                            onClick={() => {
+                              if (firstCourseRecord) {
+                                navigate(`/hospital/emr/center/16/${firstCourseRecord.id}`);
+                              } else {
+                                navigate('/hospital/emr/center/16/new');
+                              }
+                            }}
+                          >
+                            <ExternalLink size={12} />
+                            {firstCourseRecord ? '打开原文' : '去书写'}
+                          </Button>
+                        </div>
+                        {firstCourseLoading ? (
+                          <div className="text-xs text-slate-400 py-2">加载中...</div>
+                        ) : firstCourseRecord ? (
+                          <div className="text-xs text-slate-600 space-y-1">
+                            <div>记录时间：{firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+                            <div className="text-slate-500 text-xs">
+                              {firstCourseRecord.formData?.caseFeature
+                                ? String(firstCourseRecord.formData.caseFeature).slice(0, 100) + (String(firstCourseRecord.formData.caseFeature).length > 100 ? '...' : '')
+                                : '点击「打开原文」查看完整首次病程记录内容'}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-amber-600 flex items-center gap-1 py-1">
+                            <AlertTriangle size={12} />
+                            首次病程记录未完成，请先书写首次病程记录
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
                     template.id === 9 ? (
                       <div style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
@@ -1515,7 +1801,10 @@ export default function DocFormPage() {
                           </span>
                         </div>
                       </div>
-                    ) : undefined
+                    ) : undefined,
+                    isConsentTemplate(template)
+                  )}
+                    </>
                   )}
             </div>
 
@@ -1550,13 +1839,13 @@ export default function DocFormPage() {
             状态：<span className={getStatusBadgeClass(record.status)}>{getStatusLabel(record.status)}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs">
+            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs" disabled={printLoading}>
               <Printer size={12} />
-              打印
+              {printLoading ? '处理中...' : '打印'}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1 h-7 text-xs">
+            <Button variant="outline" size="sm" onClick={handleExportImage} className="gap-1 h-7 text-xs" disabled={exportImageLoading}>
               <ImageIcon size={12} />
-              导出图片
+              {exportImageLoading ? '处理中...' : '导出图片'}
             </Button>
             <Button size="sm" onClick={() => handleSave('draft')} className="gap-1 h-7 text-xs">
               <Save size={12} />
@@ -1585,18 +1874,19 @@ export default function DocFormPage() {
       {/* A4 查看弹窗 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
         <DialogContent
-          className="p-0 overflow-hidden bg-slate-100"
+          className="p-0 flex flex-col bg-slate-100"
           style={{
-            maxHeight: 'calc(100vh - 80px)',
-            maxWidth: 'none',
-            width: 'auto',
+            maxHeight: '92vh',
+            maxWidth: '900px',
+            width: '90vw',
+            height: 'auto',
             border: 'none',
           }}
           showCloseButton={false}
         >
           <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
-          {/* 工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
+          {/* 顶部工具栏 */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 flex-shrink-0">
             <span className="text-sm font-medium text-slate-700">{template.name}</span>
             <div className="flex items-center gap-2">
               {isStampEnabled && (
@@ -1627,68 +1917,80 @@ export default function DocFormPage() {
                 <Pencil size={12} />
                 重新编辑
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePrint}
-                className="gap-1 h-7 text-xs"
-              >
-                <Printer size={12} />
-                打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                aria-label="关闭预览"
-              >
-                关闭
-              </Button>
             </div>
           </div>
-            <div
-              className="flex justify-center overflow-auto"
-              style={{
-                height: 'calc(100vh - 130px)',
-                padding: '24px',
-                background: '#f0f2f5',
-              }}
-            >
-              <div
-                ref={a4ContentRef}
-                style={{
-                  width: '794px',
-                  minHeight: '1123px',
-                  flexShrink: 0,
-                  background: '#fff',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
-                  boxSizing: 'border-box',
-                  padding: '25mm',
-                }}
-              dangerouslySetInnerHTML={{
-                __html: record
-                  ? (useRichMode && richHtml)
-                    ? (() => {
-                        const stampHtml = isStampEnabled && viewStamped
-                          ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
-                          : '';
-                        return `<div style="position:relative;">${richHtml}${stampHtml}</div>`;
-                      })()
-                    : buildViewDocumentHtml(
-                        template,
-                        record.formData,
-                        record.doctorName || '',
-                        record.doctorSigned || false,
-                        hospitalName,
-                        hospitalEnName,
-                        isStampEnabled && viewStamped,
-                        isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-                      )
-                  : '',
-              }}
-            />
+          {/* 内容区：可滚动 */}
+          <div
+            className="flex-1 flex justify-center overflow-x-hidden overflow-y-auto"
+            style={{
+              minHeight: 0,
+              padding: '24px',
+              background: '#f0f2f5',
+            }}
+          >
+              {record && useRichMode && richHtml ? (
+                <div style={{ width: '210mm', flexShrink: 0 }}>
+                  <RichTextEditor
+                    value={(() => {
+                      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
+                      const stampHtml = isStampEnabled && viewStamped
+                        ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;z-index:10;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
+                        : '';
+                      return rendered + stampHtml;
+                    })()}
+                    onChange={() => {}}
+                    readOnly
+                    multiPage
+                    showRuler={false}
+                    showGrid={false}
+                    pageNumberEnabled={pageNumberEnabled}
+                    onPageNumberChange={setPageNumberEnabled}
+                  />
+                </div>
+              ) : (
+                <div
+                  ref={a4ContentRef}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '28px',
+                    width: '100%',
+                  }}
+                />
+              )}
           </div>
+          {/* 底部操作栏：固定底部，不随内容滚动 */}
+          <DialogFooter className="flex items-center justify-end gap-2 px-4 py-3 bg-white border-t border-slate-200 flex-shrink-0 m-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePrint}
+              className="gap-1 h-8 text-xs"
+              disabled={printLoading}
+            >
+              <Printer size={14} />
+              {printLoading ? '处理中...' : '打印'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportImage}
+              className="gap-1 h-8 text-xs"
+              disabled={exportImageLoading}
+            >
+              <ImageIcon size={14} />
+              {exportImageLoading ? '处理中...' : '导出图片'}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-8 text-xs"
+              style={{ backgroundColor: '#2b6cb0' }}
+            >
+              关闭
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -1798,14 +2100,26 @@ function InlineDepartmentSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors relative group"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
-          {value ? (
-            <span className="text-slate-800">{value}</span>
-          ) : (
-            <span className="text-slate-400">{placeholder}</span>
-          )}
+          <span className="inline-block pr-5 w-full truncate">
+            {value ? (
+              <span className="text-slate-800">{value}</span>
+            ) : (
+              <span className="text-slate-400">{placeholder}</span>
+            )}
+          </span>
+          <span
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-sm"
+            style={{
+              width: '10px',
+              height: '10px',
+              backgroundColor: '#fef3c7',
+              border: '1px solid #f59e0b',
+            }}
+            title="点击选择"
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[280px] p-2" align="start" side="bottom" sideOffset={2}>
@@ -1901,14 +2215,26 @@ function InlineDoctorSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors relative group"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
-          {value ? (
-            <span className="text-slate-800">{value}</span>
-          ) : (
-            <span className="text-slate-400">{placeholder}</span>
-          )}
+          <span className="inline-block pr-5 w-full truncate">
+            {value ? (
+              <span className="text-slate-800">{value}</span>
+            ) : (
+              <span className="text-slate-400">{placeholder}</span>
+            )}
+          </span>
+          <span
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-sm"
+            style={{
+              width: '10px',
+              height: '10px',
+              backgroundColor: '#fef3c7',
+              border: '1px solid #f59e0b',
+            }}
+            title="点击选择"
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-2" align="start" side="bottom" sideOffset={2}>
@@ -1962,7 +2288,8 @@ function renderFormSections(
   updateFieldArray: (key: string, values: string[]) => void,
   templateId?: number,
   templateName?: string,
-  patientInfoBar?: React.ReactNode
+  patientInfoBar?: React.ReactNode,
+  isConsent = false,
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2450,7 +2777,7 @@ function renderFormSections(
         {!isFirstSectionWithSameName && (
           <div
             className={`font-bold doc-section-title ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px' }}
+            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px', textAlign: isConsent ? 'center' : 'left', letterSpacing: isConsent ? '2px' : '1px' }}
           >
             {secNumberPrefix}{section.name}
           </div>
@@ -2762,20 +3089,27 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
   } = opts;
   const dash = '—';
-  const item = (label: string, value: string, minW: string): string =>
-    `<span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">${label}：<span style="display:inline-block;min-width:${minW};border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${value || dash}</span></span>`;
-  const gap = '<span style="margin:0 2px;flex:0 0 auto;">　</span>';
+  const fields: { label: string; value: string }[] = [
+    { label: '姓名', value: patientName },
+    { label: '性别', value: patientGender },
+    { label: '年龄', value: patientAge },
+    { label: '科别', value: patientDepartment },
+    { label: '病区', value: patientWard },
+    { label: '床号', value: patientBedNo },
+    { label: '住院号', value: patientInpatientNo },
+    { label: '入院日期', value: patientAdmissionDate },
+  ];
+  const cols = 4;
+  const cells = fields.map((f) => `
+    <div style="display:flex;align-items:flex-end;min-width:0;">
+      <span style="flex-shrink:0;white-space:nowrap;font-size:12px;">${f.label}：</span>
+      <span style="flex:1;border-bottom:1px solid #94a3b8;padding:0 4px;line-height:1.6;text-align:center;min-height:22px;word-break:break-all;overflow-wrap:break-word;">${f.value || dash}</span>
+    </div>
+  `).join('');
   return `
-    <div style="margin-top:8px;width:100%;max-width:100%;overflow:hidden;padding:0 2px;box-sizing:border-box;">
-      <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:3px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
-        ${item('姓名', patientName, '3em')}${gap}
-        ${item('性别', patientGender, '3em')}${gap}
-        ${item('年龄', patientAge, '3em')}${gap}
-        ${item('科别', patientDepartment, '5em')}${gap}
-        ${item('病区', patientWard, '5em')}${gap}
-        ${item('床号', patientBedNo, '3em')}${gap}
-        ${item('住院号', patientInpatientNo, '8em')}${gap}
-        ${item('入院日期', patientAdmissionDate, '12em')}
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
+      <div style="display:grid;grid-template-columns:repeat(${cols}, 1fr);gap:4px 12px;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
+        ${cells}
       </div>
     </div>
   `;
@@ -2791,6 +3125,7 @@ function buildViewDocumentHtml(
   hospitalEnName: string,
   stamped = false,
   stampUrl = '',
+  firstCourseRecord: DocRecord | null = null,
 ): string {
   const dateField = template.fields.find(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
@@ -2849,9 +3184,21 @@ function buildViewDocumentHtml(
         patientAdmissionDate,
       })
     : '';
-  const sections = buildPrintSections(template, formData, patientRowHtml);
+  const sections = buildPrintSections(template, formData, '');
   const viewStyles = `
     ${PRINT_HEADER_CSS}
+    @page {
+      size: A4 portrait;
+      margin: 0 0 15mm 0;
+      @bottom-center {
+        content: "第 " counter(page) " 页";
+        font-size: 10pt;
+        color: #666;
+        font-family: SimSun, serif;
+      }
+    }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
     .section-title {
       font-weight: 700;
       font-size: 16px;
@@ -2862,7 +3209,11 @@ function buildViewDocumentHtml(
       break-after: avoid;
       color: #000;
       letter-spacing: 1px;
+      text-align: left;
     }
+    .consent-doc .section-title { text-align: center; font-size: 15px; letter-spacing: 2px; }
+    .consent-doc .sign-grid th,
+    .consent-doc .sign-grid td { text-align: center; vertical-align: middle; }
     .print-section-narcotic .section-title { color: #000; }
     .print-section-psychotropic .section-title { color: #000; }
     .section-body {
@@ -3175,8 +3526,10 @@ function buildViewDocumentHtml(
     hospitalBlockWidth: 420,
     titleMarginTop: 10,
     titleMarginBottom: 6,
-    showDivider: false,
+    showDivider: true,
+    dividerWidth: '2px',
     titleFontFamily: `SimHei, 'Microsoft YaHei', sans-serif`,
+    bottomInfoHtml: patientRowHtml,
   });
   // 麻醉/精神药品处方标题上色
   if (titleColor !== '#000') {
@@ -3191,16 +3544,90 @@ function buildViewDocumentHtml(
       ${viewStyles}
       * { background: #fff !important; color: #000 !important; }
     </style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
+    <div class="a4-doc-content${isConsent ? ' consent-doc' : ''}" style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}
+      ${firstCourseRecord ? `<div style="margin: 8px 0 16px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; page-break-inside: avoid; break-inside: avoid;">
+        <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #334155;">首次病程记录</div>
+        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+        <div style="font-size: 13px; color: #1e293b; line-height: 1.6; white-space: pre-wrap;">${(firstCourseRecord.formData?.caseFeature || '').toString().slice(0, 500)}${(firstCourseRecord.formData?.caseFeature || '').toString().length > 500 ? '...' : ''}</div>
+      </div>` : (template.id === 17 ? `<div style="margin: 8px 0 16px; padding: 12px 14px; border: 1px dashed #f59e0b; border-radius: 4px; background: #fffbeb; page-break-inside: avoid;">
+        <div style="font-size: 13px; color: #b45309; font-weight: 500;">首次病程记录未完成</div>
+      </div>` : '')}
       ${sections}
       ${signatureAreaHtml}
     </div>
   `;
 }
+
+const SECTION_ENGLISH_MAP: Record<string, string> = {
+  '基本信息': 'Basic Information',
+  '主诉': 'Chief Complaint',
+  '现病史': 'History of Present Illness',
+  '既往史': 'Past Medical History',
+  '个人史': 'Personal History',
+  '家族史': 'Family History',
+  '月经史': 'Menstrual History',
+  '婚育史': 'Obstetrical History',
+  '体格检查': 'Physical Examination',
+  '专科检查': 'Specialist Examination',
+  '辅助检查': 'Auxiliary Examination',
+  '实验室检查': 'Laboratory Examination',
+  '影像学检查': 'Imaging Examination',
+  '初步诊断': 'Preliminary Diagnosis',
+  '诊断': 'Diagnosis',
+  '入院诊断': 'Admission Diagnosis',
+  '出院诊断': 'Discharge Diagnosis',
+  '诊疗计划': 'Treatment Plan',
+  '治疗计划': 'Treatment Plan',
+  '处理意见': 'Treatment Advice',
+  '手术记录': 'Operation Record',
+  '手术名称': 'Operation Name',
+  '麻醉记录': 'Anesthesia Record',
+  '麻醉方式': 'Anesthesia Method',
+  '术前小结': 'Preoperative Summary',
+  '术前诊断': 'Preoperative Diagnosis',
+  '术后诊断': 'Postoperative Diagnosis',
+  '会诊单': 'Consultation Note',
+  '会诊意见': 'Consultation Opinion',
+  '转诊单': 'Referral Note',
+  '转诊原因': 'Reason for Referral',
+  '知情同意书': 'Informed Consent Form',
+  '门诊病历': 'Outpatient Medical Record',
+  '住院证': 'Admission Certificate',
+  '日常病程记录': 'Daily Progress Note',
+  '首次病程记录': 'First Progress Note',
+  '入院记录': 'Admission Note',
+  '出院记录': 'Discharge Summary',
+  '死亡记录': 'Death Record',
+  '病例讨论': 'Case Discussion',
+  '讨论意见': 'Discussion Opinion',
+  '医师查房': 'Physician Ward Round',
+  '上级医师查房记录': 'Senior Physician Ward Round Note',
+  '交接记录': 'Handover Note',
+  '交班记录': 'Shift Handover Note',
+  '接班记录': 'Shift Takeover Note',
+  '转科记录': 'Transfer Note',
+  '转入记录': 'Transfer In Note',
+  '转出记录': 'Transfer Out Note',
+  'LEEP刀门诊手术记录': 'LEEP Outpatient Operation Record',
+  '签名': 'Signature',
+  '三方签名': 'Tripartite Signature',
+  '第一次核查': 'First Verification',
+  '第二次核查': 'Second Verification',
+  '第三次核查': 'Third Verification',
+  '三次安全核查': 'Three Safety Verifications',
+};
+
+const getSectionEnglish = (name: string): string => {
+  if (SECTION_ENGLISH_MAP[name]) return SECTION_ENGLISH_MAP[name];
+  const directMatch = Object.keys(SECTION_ENGLISH_MAP).find(
+    (k) => name.includes(k) || k.includes(name)
+  );
+  return directMatch ? SECTION_ENGLISH_MAP[directMatch] : '';
+};
 
 function buildPrintSections(
   template: DocTemplate,
@@ -3309,12 +3736,15 @@ function buildPrintSections(
       }
 
       const isFirstSameName = si === 0 && section.name === template.name;
-      const firstSectionPatientHtml = si === 0 && section.name === '基本信息' ? patientInfoHtml : '';
       const secIdx = getVisibleSecIndex(si);
       const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
+      const titleText = `${secPrefix}${section.name}`;
+      const enTitle = getSectionEnglish(section.name);
+      const enTitleHtml = enTitle
+        ? `<div class="section-title-en" style="font-size:11px;font-style:italic;color:#4a5568;letter-spacing:0.5px;margin-top:2px;margin-bottom:6px;text-align:justify;text-align-last:justify;text-justify:inter-word;width:100%;white-space:nowrap;line-height:1.2;font-family:'Palatino','Book Antiqua',Georgia,serif;"><span style="display:inline-block;width:100%;">${enTitle.toUpperCase()}</span></div>`
+        : '';
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${secPrefix}${section.name}</div>`}
-        ${firstSectionPatientHtml}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}

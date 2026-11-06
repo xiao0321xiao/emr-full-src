@@ -304,15 +304,18 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动：清空病区和床位，逐级选择
+  // 科室选择联动：清空病区、床位和申请医生，逐级选择
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
       ward: '',
+      requestingDoctor: '',
+      requestingDoctorTitle: '',
     }));
     setSelectedBedId('');
+    setRequestingDoctorId('');
   };
 
   // 床位选择
@@ -1068,8 +1071,9 @@ export default function BloodRequestPage() {
                   <DoctorSelect
                     value={requestingDoctorId}
                     onChange={handleRequestingDoctorChange}
-                    placeholder="请选择申请医生"
+                    placeholder={form.department ? '请选择申请医生' : '请先选择科室'}
                     deptFilter={form.department || undefined}
+                    disabled={!form.department}
                   />
                   {form.requestingDoctorTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.requestingDoctorTitle}</div>

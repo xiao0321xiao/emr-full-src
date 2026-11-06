@@ -271,12 +271,12 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
   }
   const s = note.firstCourseStructure;
   const sections: Array<{ title: string; body: string }> = [
-    { title: '一、病例特点', body: s.caseFeatures },
-    { title: '二、初步诊断', body: s.preliminaryDiagnosis },
-    { title: '三、诊断依据', body: s.diagnosticBasis },
-    { title: '四、鉴别诊断', body: s.differentialDiagnosis },
-    { title: '五、病例分型', body: s.caseType },
-    { title: '六、诊疗计划', body: s.treatmentPlan },
+    { title: '病例特点', body: s.caseFeatures },
+    { title: '初步诊断', body: s.preliminaryDiagnosis },
+    { title: '诊断依据', body: s.diagnosticBasis },
+    { title: '鉴别诊断', body: s.differentialDiagnosis },
+    { title: '病例分型', body: s.caseType },
+    { title: '诊疗计划', body: s.treatmentPlan },
   ];
   return sections
     .map(

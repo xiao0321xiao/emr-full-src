@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and } from 'drizzle-orm';
+import { eq, desc, and, ilike, or, count, sql } from 'drizzle-orm';
 import { docRecords } from '@server/database/schema';
 import type {
   DocRecord,
@@ -8,6 +8,7 @@ import type {
   UpdateDocRecordRequest,
   ListDocRecordsParams,
   DocRecordStatus,
+  QcDocStatus,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -80,6 +81,10 @@ export class EmrDocsService {
     if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
     if (dto.doctorSigned !== undefined) patch.doctorSigned = dto.doctorSigned;
     if (dto.status !== undefined) patch.status = dto.status;
+    if (dto.qcStatus !== undefined) patch.qcStatus = dto.qcStatus;
+    if (dto.qcComment !== undefined) patch.qcComment = dto.qcComment;
+    if (dto.qcReviewer !== undefined) patch.qcReviewer = dto.qcReviewer;
+    if (dto.qcReviewedAt !== undefined) patch.qcReviewedAt = new Date(dto.qcReviewedAt);
 
     if (Object.keys(patch).length === 0) {
       throw new BadRequestException('未提供可更新字段');
@@ -110,9 +115,94 @@ export class EmrDocsService {
     }
   }
 
+  async listQc(params: {
+    page: number;
+    pageSize: number;
+    status?: QcDocStatus;
+    keyword?: string;
+    doctorName?: string;
+  }): Promise<{ items: DocRecord[]; total: number }> {
+    const safePage = Math.max(1, params.page || 1);
+    const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const conditions = [];
+    if (params.status) {
+      conditions.push(eq(docRecords.qcStatus, params.status));
+    }
+    if (params.keyword) {
+      const pattern = `%${params.keyword}%`;
+      conditions.push(
+        or(
+          ilike(docRecords.patientName, pattern),
+          ilike(docRecords.docName, pattern),
+        ),
+      );
+    }
+    if (params.doctorName) {
+      conditions.push(ilike(docRecords.doctorName, `%${params.doctorName}%`));
+    }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ total }] = await this.db
+      .select({ total: count() })
+      .from(docRecords)
+      .where(whereClause);
+
+    const rows = await this.db
+      .select()
+      .from(docRecords)
+      .where(whereClause)
+      .orderBy(desc(docRecords.updatedAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    return {
+      items: rows.map((row) => this.toDocRecord(row)),
+      total: Number(total),
+    };
+  }
+
+  async approveQc(id: string, comment?: string, reviewer?: string): Promise<void> {
+    const updated = await this.db
+      .update(docRecords)
+      .set({
+        qcStatus: 'approved',
+        qcComment: comment ?? null,
+        qcReviewer: reviewer ?? null,
+        qcReviewedAt: new Date(),
+        status: 'qc_done' as const,
+      })
+      .where(eq(docRecords.id, id))
+      .returning({ id: docRecords.id });
+    if (updated.length === 0) {
+      throw new NotFoundException('文书记录不存在');
+    }
+  }
+
+  async rejectQc(id: string, comment: string, reviewer?: string): Promise<void> {
+    if (!comment || comment.trim().length === 0) {
+      throw new BadRequestException('驳回必须填写意见');
+    }
+    const updated = await this.db
+      .update(docRecords)
+      .set({
+        qcStatus: 'rejected',
+        qcComment: comment,
+        qcReviewer: reviewer ?? null,
+        qcReviewedAt: new Date(),
+      })
+      .where(eq(docRecords.id, id))
+      .returning({ id: docRecords.id });
+    if (updated.length === 0) {
+      throw new NotFoundException('文书记录不存在');
+    }
+  }
+
   private toDocRecord(row: typeof docRecords.$inferSelect): DocRecord {
     const formData = (row.formData ?? {}) as Record<string, string | string[]>;
     const status = (row.status as DocRecordStatus) ?? 'draft';
+    const qcStatus = (row.qcStatus as QcDocStatus) ?? 'pending';
     return {
       id: row.id,
       docId: row.docId,
@@ -123,6 +213,10 @@ export class EmrDocsService {
       doctorName: row.doctorName ?? undefined,
       doctorSigned: row.doctorSigned,
       status,
+      qcStatus,
+      qcComment: row.qcComment ?? undefined,
+      qcReviewer: row.qcReviewer ?? undefined,
+      qcReviewedAt: row.qcReviewedAt ? row.qcReviewedAt.toISOString() : undefined,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       createdBy: row.createdBy ?? undefined,

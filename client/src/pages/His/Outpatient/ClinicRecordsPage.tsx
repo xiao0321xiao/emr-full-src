@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
    Search,
    ChevronLeft,
@@ -93,7 +93,16 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { buildPrintHtml } from '@client/src/utils/clinic-print';
+import { buildLekePrintHtml } from '@client/src/utils/clinic-print-html';
+import {
+  OutpatientRecordA4,
+  type OutpatientRecordA4Props,
+  type PrintDiagnosisItem,
+  type PrintPrescriptionItem,
+  type PrintAuxExamItem,
+  type PrintDoctor,
+  type NeuroExamItem,
+} from '@client/src/components/a4-outpatient/OutpatientRecordA4';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -303,6 +312,7 @@ const getDiagnosisDisplay = (record: ClinicRecord): string => {
 
 export default function ClinicRecordsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [records, setRecords] = useState<ClinicRecord[]>([]);
@@ -593,6 +603,12 @@ export default function ClinicRecordsPage() {
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [fetchRecords, isAuthenticated, authLoading]);
+
+  // 路由 key 变化时刷新列表：从 LEKE 编辑页返回列表时数据自动刷新
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    fetchRecords();
+  }, [location.key]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // 加载列表病历的测评结果
   useEffect(() => {
@@ -897,8 +913,7 @@ export default function ClinicRecordsPage() {
 
   const handleEdit = () => {
     if (!detailRecord) return;
-    // 跳转到 EMR 富文本编辑页（门诊病历模板ID=2）
-    navigate(`/hospital/emr/outpatient-docs/2/${detailRecord.id}`);
+    navigate(`/clinic/consult/${detailRecord.id}`);
   };
 
   // 保留原弹窗内编辑模式（向后兼容，供调试或降级使用）
@@ -1507,11 +1522,7 @@ export default function ClinicRecordsPage() {
   // 打印门诊病历
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
     try {
-      const html = buildPrintHtml(
-        record,
-        assessmentResultsMap[record.id] || [],
-        signatureVisible,
-      );
+      const html = buildLekePrintHtml(record);
       const printWin = window.open('', '_blank', 'width=900,height=1200');
       if (!printWin) {
         toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -1529,11 +1540,7 @@ export default function ClinicRecordsPage() {
   // 导出病历图片
   const handleExportImage = async (record: ClinicRecord): Promise<void> => {
     try {
-      const html = buildPrintHtml(
-        record,
-        assessmentResultsMap[record.id] || [],
-        signatureVisible,
-      );
+      const html = buildLekePrintHtml(record);
       const iframe = document.createElement('iframe');
       iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
       document.body.appendChild(iframe);
@@ -1614,6 +1621,161 @@ export default function ClinicRecordsPage() {
     } finally {
       setCertViewLoading(false);
     }
+  };
+
+  // 将 ClinicRecord 转换为 OutpatientRecordA4 所需的 content 结构
+  const buildA4ContentFromRecord = (record: ClinicRecord): OutpatientRecordA4Props['content'] => {
+    const exam = record.physicalExam;
+    // 神经精神检查子项
+    const neuroExam: NeuroExamItem[] = [];
+    if (exam.consciousness?.length) {
+      neuroExam.push({
+        label: '意识',
+        content: exam.consciousness.join('、') + (exam.consciousnessNotes ? `（${exam.consciousnessNotes}）` : ''),
+      });
+    }
+    if (exam.orientation?.length) {
+      neuroExam.push({
+        label: '定向力',
+        content: exam.orientation.join('、') + (exam.orientationNotes ? `（${exam.orientationNotes}）` : ''),
+      });
+    }
+    if (exam.perception?.length) {
+      neuroExam.push({
+        label: '感知觉',
+        content: exam.perception.join('、') + (exam.perceptionNotes ? `（${exam.perceptionNotes}）` : ''),
+      });
+    }
+    if (exam.thinking?.length) {
+      neuroExam.push({
+        label: '思维',
+        content: exam.thinking.join('、') + (exam.thinkingNotes ? `（${exam.thinkingNotes}）` : ''),
+      });
+    }
+    if (exam.emotion?.length) {
+      neuroExam.push({
+        label: '情感',
+        content: exam.emotion.join('、') + (exam.emotionNotes ? `（${exam.emotionNotes}）` : ''),
+      });
+    }
+    if (exam.cognition?.length) {
+      neuroExam.push({
+        label: '认知',
+        content: exam.cognition.join('、') + (exam.cognitionNotes ? `（${exam.cognitionNotes}）` : ''),
+      });
+    }
+    if (exam.behavior?.length) {
+      neuroExam.push({
+        label: '行为',
+        content: exam.behavior.join('、') + (exam.behaviorNotes ? `（${exam.behaviorNotes}）` : ''),
+      });
+    }
+
+    // 专科检查
+    const specialtyExam: { name: string; result: string }[] = [];
+    const customExams = exam.customSpecialtyExams || [];
+    for (const item of customExams) {
+      if (item.name) {
+        specialtyExam.push({ name: item.name, result: item.result || '' });
+      }
+    }
+
+    // 辅助检查（结构化 + 文本合并）
+    const auxExamItems: PrintAuxExamItem[] = [];
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
+      for (const scaleKey of record.auxiliaryExamScales) {
+        auxExamItems.push({
+          name: scaleKey,
+          result: '待测评',
+          isPending: true,
+        });
+      }
+    }
+    const auxExamText = normalizeAuxExamText(record.auxiliaryExam || '');
+
+    // 诊断
+    const diagnoses: PrintDiagnosisItem[] = (record.diagnoses || [])
+      .filter((d: ClinicDiagnosisItem) => d.diseaseKey || d.displayName)
+      .map((d: ClinicDiagnosisItem) => ({
+        name: getDiagnosisWithIcdDisplay(d),
+        icd10: d.icd10 || undefined,
+        isSuspected: d.isSuspected || false,
+      }));
+
+    // 治疗计划（结构化）
+    const structuredTreatment: {
+      treatmentPlan: string[];
+      surgery: string[];
+      psychologicalAssessment: string[];
+    } = {
+      treatmentPlan: [],
+      surgery: [],
+      psychologicalAssessment: [],
+    };
+    const treatmentItems = record.treatmentPlan || [];
+    for (const item of treatmentItems) {
+      if (!item.name) continue;
+      if (item.type === 'surgery') {
+        const line = item.details
+          ? `${item.name}（${item.details}）`
+          : item.name;
+        structuredTreatment.surgery.push(line);
+      } else if (item.type?.startsWith('scale') || item.key?.startsWith('scale:')) {
+        structuredTreatment.psychologicalAssessment.push(item.name);
+      } else {
+        const line = item.details
+          ? `${item.name}（${item.details}）`
+          : item.name;
+        structuredTreatment.treatmentPlan.push(line);
+      }
+    }
+    if (record.nonDrugTreatment) {
+      structuredTreatment.treatmentPlan.push(`非药物治疗：${record.nonDrugTreatment}`);
+    }
+    if (record.healthEducation) {
+      structuredTreatment.treatmentPlan.push(`健康教育：${record.healthEducation}`);
+    }
+
+    // 处方
+    const prescriptions: PrintPrescriptionItem[] = (record.prescriptions || [])
+      .filter((p: ClinicPrescriptionItem) => p.drugKey || p.drugName)
+      .map((p: ClinicPrescriptionItem) => ({
+        drugName: getDrugDisplayName(p.drugName || p.drugKey),
+        spec: p.specLabel || '',
+        dosageForm: p.form || '',
+        quantity: p.dosage ? `${p.dosage}${p.frequency?.match(/日|天/) ? '' : ''}` : '',
+        usage: p.usage || '',
+        frequency: p.frequency || '',
+        days: p.durationDays || undefined,
+      }));
+
+    return {
+      chiefComplaint: record.chiefComplaint || undefined,
+      presentIllness: record.presentIllness || undefined,
+      pastHistory: record.pastHistory || undefined,
+      personalHistory: record.personalHistory || undefined,
+      familyHistory: record.familyHistory || undefined,
+      physicalExam: exam.general || undefined,
+      neuroExam: neuroExam.length > 0 ? neuroExam : undefined,
+      specialtyExam: specialtyExam.length > 0 ? specialtyExam : undefined,
+      auxiliaryExam: auxExamItems.length > 0 ? auxExamItems : undefined,
+      auxiliaryExamText: auxExamText || undefined,
+      diagnoses: diagnoses.length > 0 ? diagnoses : undefined,
+      prescriptions: prescriptions.length > 0 ? prescriptions : undefined,
+      structuredTreatment,
+    };
+  };
+
+  // 构建签名医生列表
+  const buildSignDoctors = (doctorNameStr: string): PrintDoctor[] => {
+    const names = (doctorNameStr || '')
+      .split(/[,，、]/)
+      .filter((n: string) => n && n !== '未设置');
+    if (names.length === 0) return [{ name: '' }];
+    return names.map((name: string): PrintDoctor => ({
+      name,
+      signatureUrl: getDoctorSignature(name) || undefined,
+    }));
   };
 
   const renderField = (label: string, value: string) => (
@@ -2129,8 +2291,7 @@ export default function ClinicRecordsPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => {
-                                // 跳转到 EMR 富文本编辑页（门诊病历模板ID=2）
-                                navigate(`/hospital/emr/outpatient-docs/2/${record.id}`);
+                                navigate(`/clinic/consult/${record.id}`);
                               }}
                               className="h-7 px-2 text-amber-600 hover:text-amber-700"
                             >
@@ -2206,11 +2367,11 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[900px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[880px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
                <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
-                 {editing ? '编辑病历' : '病历详情'}
+                 {editing ? '编辑病历' : 'LEKE 门诊病历 - 查看'}
                </DialogTitle>
                {!editing && detailRecord && (
                  <Button variant="outline" size="sm" onClick={handleEdit}>
@@ -2238,20 +2399,11 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
-                width: '210mm',
-                maxWidth: '100%',
-                minHeight: '297mm',
-                padding: '15mm 18mm',
+              <div className={editing ? 'space-y-5 pb-4' : ''} style={!editing ? {
+                width: '100%',
+                padding: '0',
                 margin: '0 auto',
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                boxSizing: 'border-box',
-                fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
-                color: '#000',
-                fontSize: 12.5,
-                lineHeight: 1.6,
+                background: 'transparent',
               } : undefined}>
                 {editing ? (
                   <>
@@ -3597,471 +3749,35 @@ export default function ClinicRecordsPage() {
                      )}
                     </div>
                   </>
-                ) : (
-                  // LEKE 心理门诊病历专属模板
-                  <div style={{ position: 'relative', color: '#000', minHeight: '100%' }}>
-                    {/* 表头：院徽 + 中英文院名 + 标题 */}
-                    <div style={{ textAlign: 'center', marginBottom: '18px', paddingBottom: '12px', borderBottom: '2px solid #000' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', marginBottom: '6px' }}>
-                        <Image
-                          src={nailongEmblem}
-                          alt="医院院徽"
-                          style={{
-                            width: '67px',
-                            height: '67px',
-                            borderRadius: '50%',
-                            objectFit: 'cover',
-                            backgroundColor: 'transparent',
-                          }}
-                        />
-                        <div style={{ width: '280px', textAlign: 'justify', textAlignLast: 'justify' }}>
-                          <div style={{
-                            fontSize: '24px',
-                            fontWeight: 'bold',
-                            fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                            letterSpacing: '2px',
-                            color: '#000',
-                            lineHeight: 1.2,
-                          }}>
-                            奶龙国第一人民医院
-                          </div>
-                          <div style={{
-                            fontSize: '13px',
-                            fontStyle: 'italic',
-                            fontWeight: 600,
-                            fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                            letterSpacing: '0.5px',
-                            color: '#000',
-                            marginTop: '4px',
-                            lineHeight: 1.2,
-                          }}>
-                            NAILONG FIRST PEOPLE'S HOSPITAL
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{
-                        fontSize: '20px',
-                        fontWeight: 'bold',
-                        fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                        color: '#000',
-                        marginTop: '10px',
-                        textAlign: 'center',
-                      }}>
-                        心理门诊病历
-                      </div>
-                    </div>
-
-                    {/* 患者信息栏 */}
-                    <div style={{
-                      fontSize: '14px',
-                      color: '#000',
-                      marginBottom: '18px',
-                      paddingBottom: '10px',
-                      borderBottom: '1px solid #94a3b8',
-                    }}>
-                      {/* 第一行：姓名 / 性别 / 年龄 / 科别 */}
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0', marginBottom: '10px' }}>
-                        {[
-                          { label: '姓名：', value: detailRecord.patientName },
-                          { label: '性别：', value: detailRecord.gender },
-                          { label: '年龄：', value: detailRecord.age },
-                          { label: '科别：', value: getDepartmentDisplayName(detailRecord.department) },
-                        ].map((item) => (
-                          <div key={item.label} style={{ display: 'flex', alignItems: 'baseline', flex: 1, minWidth: 0 }}>
-                            <span style={{
-                              display: 'inline-block',
-                              width: '5em',
-                              textAlign: 'justify',
-                              textAlignLast: 'justify',
-                              textJustify: 'inter-character',
-                              whiteSpace: 'nowrap',
-                              verticalAlign: 'baseline',
-                              color: '#000',
-                              flexShrink: 0,
-                            }}>{item.label}</span>
-                            <span style={{
-                              display: 'inline-block',
-                              flex: 1,
-                              borderBottom: '1px solid #94a3b8',
-                              textAlign: 'center',
-                              verticalAlign: 'baseline',
-                              lineHeight: 1.4,
-                              minHeight: '1.6em',
-                              paddingBottom: '1px',
-                              color: '#000',
-                              wordBreak: 'break-all',
-                            }}>
-                              {item.value || '—'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      {/* 第二行：病区 / 床号 / 就诊号 / 就诊日期 */}
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0' }}>
-                        {[
-                          { label: '病区：', value: '—' },
-                          { label: '床号：', value: '—' },
-                          { label: '就诊号：', value: detailRecord.recordNo },
-                          { label: '就诊日期：', value: formatDate(detailRecord.visitDate) },
-                        ].map((item) => (
-                          <div key={item.label} style={{ display: 'flex', alignItems: 'baseline', flex: 1, minWidth: 0 }}>
-                            <span style={{
-                              display: 'inline-block',
-                              width: '5em',
-                              textAlign: 'justify',
-                              textAlignLast: 'justify',
-                              textJustify: 'inter-character',
-                              whiteSpace: 'nowrap',
-                              verticalAlign: 'baseline',
-                              color: '#000',
-                              flexShrink: 0,
-                            }}>{item.label}</span>
-                            <span style={{
-                              display: 'inline-block',
-                              flex: 1,
-                              borderBottom: '1px solid #94a3b8',
-                              textAlign: 'center',
-                              verticalAlign: 'baseline',
-                              lineHeight: 1.4,
-                              minHeight: '1.6em',
-                              paddingBottom: '1px',
-                              color: '#000',
-                              wordBreak: 'break-all',
-                            }}>
-                              {item.value || '—'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* 正文板块 */}
-                    <div style={{ fontSize: '14px', lineHeight: 1.6, color: '#000' }}>
-                      {/* 主诉 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>主诉：</div>
-                        <div style={{ textIndent: '2em', color: '#000' }}>
-                          {detailRecord.chiefComplaint || '—'}
-                        </div>
-                      </div>
-
-                      {/* 现病史 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>现病史：</div>
-                        <div style={{ textIndent: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
-                          {detailRecord.presentIllness || '—'}
-                        </div>
-                      </div>
-
-                      {/* 既往史 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>既往史：</div>
-                        <div style={{ textIndent: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
-                          {detailRecord.pastHistory || '—'}
-                        </div>
-                      </div>
-
-                      {/* 体格检查 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>体格检查：</div>
-                        <div style={{ textIndent: '2em', color: '#000' }}>
-                          {renderPhysicalExam() || '—'}
-                        </div>
-                      </div>
-
-                      {/* 辅助检查 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>辅助检查：</div>
-                        <div style={{ textIndent: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
-                          {normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '—'}
-                        </div>
-                      </div>
-
-                      {/* 诊断 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>诊断：</div>
-                        <div style={{ paddingLeft: '2em', color: '#000' }}>
-                          {detailRecord.diagnoses?.length ? (
-                            detailRecord.diagnoses.map((d: ClinicDiagnosisItem, i: number) => (
-                              <div key={i} style={{ color: '#000' }}>{getDiagnosisWithIcdDisplay(d)}</div>
-                            ))
-                          ) : (
-                            <span>—</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 诊疗意见 */}
-                      <div style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontWeight: 'bold',
-                          fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                          fontSize: '15px',
-                          color: '#000',
-                          textAlign: 'left',
-                          borderBottom: '1px solid #cbd5e1',
-                          marginBottom: '8px',
-                          paddingBottom: '4px',
-                        }}>诊疗意见：</div>
-                        <div style={{ paddingLeft: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
-                          {(() => {
-                            const items = detailRecord.treatmentPlan;
-                            if (items && items.length > 0) {
-                              return items.map((t: ClinicTreatmentItem, i: number) => (
-                                <div key={i}>{t.name}{t.details ? `：${t.details}` : ''}</div>
-                              ));
-                            }
-                            return detailRecord.nonDrugTreatment || '—';
-                          })()}
-                        </div>
-                      </div>
-
-                      {/* 处方表格 */}
-                      {detailRecord.prescriptions?.length > 0 && (
-                        <div style={{ marginBottom: '12px' }}>
-                          <div style={{
-                            fontWeight: 'bold',
-                            fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
-                            fontSize: '15px',
-                            color: '#000',
-                            textAlign: 'left',
-                            borderBottom: '1px solid #cbd5e1',
-                            marginBottom: '8px',
-                            paddingBottom: '4px',
-                          }}>
-                            Rx 处方
-                          </div>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: '#000' }}>
-                            <thead>
-                              <tr style={{ borderBottom: '1px solid #94a3b8' }}>
-                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '40px' }}>序号</th>
-                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000' }}>药品名称</th>
-                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '100px' }}>规格</th>
-                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '160px' }}>用法用量</th>
-                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '80px' }}>数量</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {detailRecord.prescriptions.map((p: ClinicPrescriptionItem, i: number) => (
-                                <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                  <td style={{ padding: '4px 8px', color: '#000' }}>{i + 1}</td>
-                                  <td style={{ padding: '4px 8px', color: '#000' }}>{getDrugDisplayName(p.drugKey, p.drugName)}</td>
-                                  <td style={{ padding: '4px 8px', color: '#000' }}>{p.specLabel || '—'}</td>
-                                  <td style={{ padding: '4px 8px', color: '#000' }}>
-                                    {[p.dosage, p.frequency, p.route].filter(Boolean).join(' ')}
-                                  </td>
-                                  <td style={{ padding: '4px 8px', color: '#000' }}>
-                                    {p.quantity ? `${p.quantity}` : p.durationDays ? `${p.durationDays}天` : '—'}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 签名区 */}
-                    <div style={{ marginTop: '36px', color: '#000', position: 'relative' }}>
-                      {/* 公章：签名区右上方，不压住签名与日期 */}
-                      {recordStamped && (
-                        <Image
-                          src={hospitalStampImg}
-                          alt="医院公章"
-                          style={{
-                            position: 'absolute',
-                            right: '10px',
-                            top: '-70px',
-                            width: '100px',
-                            height: '100px',
-                            zIndex: 10,
-                            opacity: 0.75,
-                            pointerEvents: 'none',
-                            objectFit: 'contain',
-                            transform: 'rotate(-12deg)',
-                            backgroundColor: 'transparent',
-                          }}
-                        />
-                      )}
-                      <div style={{ display: 'inline-block', float: 'right' }}>
-                        {/* 医师签名行 */}
-                        <div style={{ display: 'flex', alignItems: 'flex-end', position: 'relative' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            width: '5em',
-                            textAlign: 'justify',
-                            textAlignLast: 'justify',
-                            textJustify: 'inter-character',
-                            whiteSpace: 'nowrap',
-                            verticalAlign: 'baseline',
-                            color: '#000',
-                            fontSize: '14px',
-                            fontWeight: 500,
-                            flexShrink: 0,
-                          }}>医师签名：</span>
-                          <div style={{
-                            position: 'relative',
-                            width: '160px',
-                            height: '40px',
-                            borderBottom: '1px solid #000',
-                          }}>
-                            {/* 打印体姓名（横线下左下角） */}
-                            <span style={{
-                              position: 'absolute',
-                              bottom: '-1.4em',
-                              left: 0,
-                              fontSize: '13px',
-                              color: '#000',
-                              fontWeight: 'normal',
-                            }}>
-                              {(() => {
-                                const names = detailRecord.doctorName
-                                  ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
-                                  : [];
-                                const validNames = names.filter((n: string) => n && n !== '未设置');
-                                // 取第一个有效医生：优先有签名图的，否则第一个有效姓名
-                                const firstSigned = validNames.find((n: string) => hasDoctorSignature(n));
-                                return firstSigned || validNames[0] || '';
-                              })()}
-                            </span>
-                            {/* 电子签名图（横线上方居中） */}
-                            {(() => {
-                              const names = detailRecord.doctorName
-                                ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
-                                : [];
-                              const validNames = names.filter((n: string) => n && n !== '未设置');
-                              const firstSigned = validNames.find((n: string) => hasDoctorSignature(n));
-                              if (!firstSigned) return null;
-                              return (
-                                <div style={{
-                                  position: 'absolute',
-                                  bottom: '1px',
-                                  left: 0,
-                                  right: 0,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  pointerEvents: 'none',
-                                }}>
-                                  <Image
-                                    src={getDoctorSignature(firstSigned)}
-                                    alt={firstSigned}
-                                    onError={(e) => {
-                                      const target = e.currentTarget;
-                                      target.style.display = 'none';
-                                      const fb = target.nextElementSibling as HTMLElement | null;
-                                      if (fb) fb.style.display = 'inline-block';
-                                    }}
-                                    style={{
-                                      maxHeight: '32px',
-                                      width: 'auto',
-                                      objectFit: 'contain',
-                                      backgroundColor: 'transparent',
-                                      display: 'block',
-                                    }}
-                                  />
-                                  <span style={{
-                                    display: 'none',
-                                    fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                                    fontSize: '26px',
-                                    color: '#000',
-                                    lineHeight: 1,
-                                    whiteSpace: 'nowrap',
-                                  }}>
-                                    {firstSigned}
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        </div>
-                        {/* 日期行：与签名行标签左对齐，横线等长 */}
-                        <div style={{ display: 'flex', alignItems: 'baseline', marginTop: '14px', clear: 'both' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            width: '5em',
-                            textAlign: 'justify',
-                            textAlignLast: 'justify',
-                            textJustify: 'inter-character',
-                            whiteSpace: 'nowrap',
-                            verticalAlign: 'baseline',
-                            color: '#000',
-                            fontSize: '14px',
-                            fontWeight: 500,
-                            flexShrink: 0,
-                          }}>日　　期：</span>
-                          <div style={{
-                            position: 'relative',
-                            width: '160px',
-                            borderBottom: '1px solid #000',
-                            textAlign: 'center',
-                            lineHeight: 1.4,
-                            paddingBottom: '1px',
-                            fontSize: '14px',
-                            color: '#000',
-                          }}>
-                            {formatDate(detailRecord.visitDate)}
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ clear: 'both' }} />
-                    </div>
+                 ) : (
+                  <div style={{ width: '100%', background: 'transparent', padding: '8px 0' }}>
+                    <OutpatientRecordA4
+                      hospital={{
+                        name: '奶龙国第一人民医院',
+                        enName: "NAILONG FIRST PEOPLE'S HOSPITAL",
+                        emblem: nailongEmblem,
+                        stamp: recordStamped ? hospitalStampImg : undefined,
+                      }}
+                      patient={{
+                        name: detailRecord.patientName,
+                        gender: detailRecord.gender,
+                        age: detailRecord.age ? `${detailRecord.age}岁` : '',
+                        department: getDepartmentDisplayName(detailRecord.department),
+                        recordNo: detailRecord.recordNo,
+                        visitDate: formatDate(detailRecord.visitDate),
+                        phone: detailRecord.phone,
+                      }}
+                      content={buildA4ContentFromRecord(detailRecord)}
+                      signature={{
+                        doctors: buildSignDoctors(detailRecord.doctorName),
+                        stamped: recordStamped,
+                        date: formatDate(detailRecord.visitDate),
+                      }}
+                      mode="screen"
+                    />
                   </div>
                 )}
+
               </div>
               )}
 

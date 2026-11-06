@@ -2482,6 +2482,29 @@ export class HisController {
     );
   }
 
+  // 统一质控列表：同时读门诊病历 + EMR住院病历
+  @NeedLogin()
+  @Get('qc/records')
+  async listUnifiedQcRecords(
+    @Req() req: Request,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('status') status?: string,
+    @Query('keyword') keyword?: string,
+    @Query('recordType') recordType?: 'clinic' | 'emr',
+  ) {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const validRecordType = recordType === 'clinic' || recordType === 'emr' ? recordType : undefined;
+    return this.hisService.listUnifiedQcRecords(
+      parseInt(page, 10) || 1,
+      parseInt(pageSize, 10) || 20,
+      status,
+      keyword,
+      validRecordType,
+    );
+  }
+
   // 质控通过
   @NeedLogin()
   @Post('qc/clinic-records/:id/approve')

@@ -34,6 +34,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_selfpay_data';
@@ -240,10 +241,9 @@ export default function ConsentSelfPayPage() {
       <style>
         @page { size: A4; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
-        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
-        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
+        ${PRINT_HEADER_CSS}
+        .print-header { margin-bottom: 10px; }
+        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; text-align: center; }
         .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
         .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
         /* 患者基本信息栏：print-label-row + print-label + print-value */
@@ -340,17 +340,19 @@ export default function ConsentSelfPayPage() {
         .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
-       <div class="print-header">
-         <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;min-width:340px;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
-              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
-         <div class="print-title">自费项目知情同意书</div>
-         <div class="print-divider"></div>
-       </div>
+       ${buildPrintHeaderHtml({
+         emblemUrl: new URL(nailongEmblem, window.location.href).href,
+         hospitalName,
+         hospitalEn: hospitalEnName,
+         title: '自费项目知情同意书',
+         titleFontSize: 22,
+         titleLetterSpacing: '0.15em',
+         titleMarginTop: 10,
+         titleMarginBottom: 5,
+         showDivider: true,
+         dividerWidth: '2px',
+       })}
+       <div class="print-divider"></div>
       <div class="patient-info">
         <div class="patient-info-title">患者基本信息</div>
         <div class="patient-info-grid">
@@ -543,24 +545,58 @@ export default function ConsentSelfPayPage() {
         }
       >
         <div className="w-full" data-print-content>
-         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
-           <div className="flex items-center gap-3">
+         <div className="print-header relative mb-4 pb-3 border-b-2 border-slate-700">
+           <div className="flex items-center justify-center gap-[6px] w-full relative">
              <Image
                src={nailongEmblem}
-               alt="医院院徽"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '52px', width: '52px' }}
+               alt="院徽"
+               className="rounded-full object-cover flex-shrink-0 block"
+               style={{ width: '67px', height: '67px', minWidth: '67px', minHeight: '67px' }}
              />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                  {hospitalName}
-                </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                  {hospitalEnName}
-                </div>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-500 mt-2 w-full">
+             <div
+               className="flex flex-col items-stretch justify-center flex-shrink-0"
+               style={{ width: `${Math.max(280, hospitalName.length * 24 + 24)}px`, minWidth: `${Math.max(280, hospitalName.length * 24 + 24)}px` }}
+             >
+               <div
+                 className="font-bold text-black"
+                 style={{
+                   fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+                   fontSize: '24px',
+                   letterSpacing: '2px',
+                   lineHeight: 1.25,
+                   textAlign: 'justify',
+                   textAlignLast: 'justify',
+                   width: '100%',
+                   whiteSpace: 'nowrap',
+                   height: '30px',
+                 }}
+               >
+                 {hospitalName}
+               </div>
+               <div
+                 className="text-black"
+                 style={{
+                   fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+                   fontSize: '13px',
+                   fontWeight: 600,
+                   fontStyle: 'italic',
+                   letterSpacing: '1.5px',
+                   wordSpacing: '0.18em',
+                   lineHeight: 1.25,
+                   marginTop: '1px',
+                   textAlign: 'justify',
+                   textAlignLast: 'justify',
+                   textJustify: 'inter-word',
+                   width: '100%',
+                   whiteSpace: 'nowrap',
+                   height: '18px',
+                 }}
+               >
+                 {hospitalEnName}
+               </div>
+             </div>
+           </div>
+           <div className="text-right text-xs text-slate-600 mt-2 w-full">
              <div>病案号：{form.patientNo}</div>
            </div>
          </div>
@@ -909,17 +945,10 @@ export default function ConsentSelfPayPage() {
           }
            .print-header {
              text-align: center !important;
-             display: flex !important;
-             flex-direction: column !important;
-             align-items: center !important;
-             justify-content: normal !important;
+             margin-bottom: 16px !important;
+             padding-bottom: 12px !important;
+             border-bottom: 2px solid #334155 !important;
            }
-          .print-header-logo {
-            height: 52px !important;
-            width: 52px !important;
-            border-radius: 50% !important;
-            object-fit: cover !important;
-          }
           * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;

@@ -605,11 +605,27 @@ export function DrugSelect(props: DrugSelectProps) {
   }, []);
 
   // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
+  // 增加边界碰撞检测：下方空间不足时向上展开
   const updateDropdownPos = useCallback(() => {
     if (!inputRef.current) return;
     const rect = inputRef.current.getBoundingClientRect();
+    const gap = 4;
+    // 预估下拉最大高度（max-h-80=320px + 头部约 44px + 边框 = 约 368px）
+    const estimatedDropdownHeight = 368;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+
+    let top: number;
+    if (spaceBelow < estimatedDropdownHeight && spaceAbove > spaceBelow) {
+      // 下方空间不足且上方空间更大 → 向上展开
+      top = rect.top + window.scrollY - gap - estimatedDropdownHeight;
+    } else {
+      // 向下展开（默认）
+      top = rect.bottom + window.scrollY + gap;
+    }
+
     setDropdownPos({
-      top: rect.bottom + window.scrollY + 4,
+      top,
       left: rect.left + window.scrollX,
       width: rect.width,
     });

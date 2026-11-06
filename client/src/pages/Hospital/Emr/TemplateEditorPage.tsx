@@ -291,7 +291,9 @@ const getInitialContent = (): string => `
 
 // ---------- Default Template Content ----------
 function getDefaultTemplateContent(templateId: string): string {
-  return richTemplateContents[templateId] || '';
+  const content = richTemplateContents[templateId];
+  if (!content || content === '__SPECIAL_KEEP_OLD__') return '';
+  return content;
 }
 
 // ---------- Ruler Components ----------
