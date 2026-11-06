@@ -36,7 +36,13 @@
 - DocFormPage 文书保存默认用 localStorage，后端接口另建
 - 打印/导出图片/查看 三态使用同一套 A4 文档版式（buildViewDocumentHtml）
 - 通用文书签名字段（type='doctor' 或 label 含"签名"）在打印模式下从 section body 移出，集中到底部 sign-grid 签名区渲染为电子签名图，无签名字段的模板保留固定医师签名兜底
-- 住院病历打印走两套路径：EmrPrintPreview 用共享 exportToPdf(containerEl, selector) 逐页截图；病程类单文书用 exportEmrPdf(htmlString) iframe 渲染后切片；两者都走 html2canvas(scale=2) + jsPDF(A4 portrait)
-- 全局打印样式有 body * { visibility: hidden }，住院病历打印需加 body.emr-print-mode 类恢复，同意书走 consent-print-mode，不可混用
+- 住院病历打印已统一为字符串 HTML 模板方案（buildPrintHeaderHtml + print-templates.ts），一键打印和单文书打印同源同构
+  - 统一入口：`client/src/pages/Hospital/Emr/utils/print-templates.ts` 中的 `buildEmrDocPrintHtml` / `buildMultiDocPrintHtml`
+  - 页眉唯一实现：`buildPrintHeaderHtml` + `PRINT_HEADER_CSS`（`client/src/utils/print-header.ts`）
+  - EmrDocumentHeader 内部也 dangerouslySetInnerHTML 渲染 buildPrintHeaderHtml 输出，不再用 PrintDocumentHeader 组件
+  - EmrPrintPreview 用 iframe + srcDoc 渲染完整 HTML，预览/打印/PDF 三者同一份 HTML
+  - 打印走 iframe.contentWindow.print()，不受主页 body visibility:hidden 影响（从根源解决打印空白）
+  - 导出 PDF 用 exportEmrPdf(htmlString) iframe 渲染后 html2canvas 分页截图 + jsPDF(A4 portrait)
+- 全局打印样式有 body * { visibility: hidden }，同意书等非 iframe 打印路径需加 consent-print-mode 类恢复；iframe 打印不受影响
 - 空白页补白开关统一用 useBlankPagePadding('emr-blank-page-padding') hook，PrintPage 和 Preview 共享同一个 localStorage key
 - 所有住院文书编辑入口统一用 A4DocumentDialog 组件（灰底画布 + 居中 A4 纸 + 弹窗内滚动），禁止页内全宽编辑布局
