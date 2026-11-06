@@ -13,6 +13,7 @@ import {
   Calendar,
   Stethoscope,
   Pill,
+  Printer,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
@@ -328,6 +329,7 @@ export default function EmrDashboardPage() {
                 { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600', action: () => navigate('/hospital/emr/inpatient') },
                 { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600', action: () => navigate('/hospital/emr/orders') },
                 { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600', action: () => setActiveTab('quality') },
+                { label: '住院病历打印', icon: <Printer className="w-5 h-5" />, color: 'bg-rose-100 text-rose-600', action: () => navigate('/hospital/emr/print') },
               ].map((action) => (
                 <button
                   key={action.label}

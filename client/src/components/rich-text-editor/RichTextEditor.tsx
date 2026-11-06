@@ -612,6 +612,28 @@ export default function RichTextEditor({
     }
     historyRef.current = [value || ''];
     historyIndexRef.current = 0;
+
+    // 监听外部自定义事件，允许父组件通过 dispatchEvent 触发打印/导出
+    const handleEditorPrint = (): void => {
+      if (onPrint) {
+        onPrint();
+      } else {
+        handlePrint();
+      }
+    };
+    const handleEditorExportImage = (): void => {
+      if (onExportImage) {
+        onExportImage();
+      } else {
+        void handleExportImage();
+      }
+    };
+    window.addEventListener('editor-print', handleEditorPrint);
+    window.addEventListener('editor-export-image', handleEditorExportImage);
+    return () => {
+      window.removeEventListener('editor-print', handleEditorPrint);
+      window.removeEventListener('editor-export-image', handleEditorExportImage);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1420,9 +1442,9 @@ export default function RichTextEditor({
   const handleExportImage = async () => {
     // 收集所有纸张页面元素
     const pageElements: HTMLElement[] = [];
-    const wrapper = paperRef.current?.closest('.print-main') || paperRef.current?.parentElement?.parentElement;
-    if (wrapper) {
-      const pages = wrapper.querySelectorAll('.paper-page');
+    const printMain = paperRef.current?.closest('.print-main') || paperRef.current?.parentElement?.parentElement;
+    if (printMain) {
+      const pages = printMain.querySelectorAll('.paper-page');
       pages.forEach((el) => pageElements.push(el as HTMLElement));
     }
     if (pageElements.length === 0 && paperRef.current) {
@@ -1438,6 +1460,55 @@ export default function RichTextEditor({
       return;
     }
 
+    // 找到包含 transform: scale 的容器，截图前临时去掉 scale
+    const scaleParents: HTMLElement[] = [];
+    let cur: HTMLElement | null = pageElements[0].parentElement;
+    while (cur && cur !== document.body) {
+      const cs = getComputedStyle(cur);
+      const tf = cs.transform;
+      if (tf && tf !== 'none' && tf.startsWith('matrix(')) {
+        scaleParents.push(cur);
+      }
+      cur = cur.parentElement;
+    }
+    const origStyles = scaleParents.map((el) => el.getAttribute('style') || '');
+    const restoreScale = (): void => {
+      scaleParents.forEach((el, i) => {
+        if (origStyles[i]) {
+          el.setAttribute('style', origStyles[i]);
+        } else {
+          el.removeAttribute('style');
+        }
+      });
+    };
+    scaleParents.forEach((el) => {
+      el.style.setProperty('transform', 'none', 'important');
+    });
+
+    try {
+      // 等待字体加载完成，确保文字不空白
+      if (typeof document !== 'undefined' && document.fonts) {
+        try {
+          await document.fonts.ready;
+        } catch (fontErr: unknown) {
+          logger.warn('等待字体加载失败', fontErr);
+        }
+      }
+      // 等待两帧重绘 + 短暂延时，确保 scale 移除后重新布局稳定
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+      // 二次确认页面元素尺寸正常
+      const firstPage = pageElements[0];
+      if (firstPage.offsetWidth < 100 || firstPage.offsetHeight < 100) {
+        logger.warn('导出图片前页面尺寸异常，再等 300ms', firstPage.offsetWidth, firstPage.offsetHeight);
+        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+      }
+    } catch {
+      // 忽略等待过程中的异常，继续导出
+    }
+
     let html2canvas: ((target: HTMLElement, options?: any) => Promise<HTMLCanvasElement>) | null = null;
     try {
       const mod = await import('html2canvas');
@@ -1445,6 +1516,7 @@ export default function RichTextEditor({
     } catch (importError) {
       logger.error('加载 html2canvas 失败', importError);
       toast.error('导出图片失败：缺少 html2canvas 库');
+      restoreScale();
       return;
     }
 
@@ -1538,6 +1610,8 @@ export default function RichTextEditor({
 
     // 恢复原图 src
     restoreFns.forEach((fn) => fn());
+    // 恢复 transform scale
+    restoreScale();
 
     if (successCount > 0) {
       toast.success(`导出成功，共 ${successCount} 张图片${failCount > 0 ? `，${failCount} 张失败` : ''}`);
@@ -1857,13 +1931,26 @@ export default function RichTextEditor({
 
         /* 打印样式 */
         @media print {
-          @page { size: A4; margin: 25mm; }
+          @page { size: A4 portrait; margin: 0; }
 
-          body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            width: 210mm !important;
+          }
 
           /* 隐藏所有顶层子元素，只保留打印主区域 */
           .rich-editor-wrapper > * { display: none !important; }
-          .rich-editor-wrapper > .print-main { display: block !important; overflow: visible !important; height: auto !important; }
+          .rich-editor-wrapper > .print-main {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+            width: 100% !important;
+            max-width: none !important;
+          }
 
           /* 打印主区域内：隐藏字段面板 */
           .print-main > .w-80 { display: none !important; }
@@ -1883,6 +1970,7 @@ export default function RichTextEditor({
             padding: 0 !important;
             transform: none !important;
             max-width: none !important;
+            margin: 0 !important;
           }
 
           .paper-container > div { transform: none !important; }
@@ -1890,13 +1978,17 @@ export default function RichTextEditor({
           /* 每页纸张 */
           .paper-page {
             box-shadow: none !important;
-            width: 100% !important;
-            min-height: auto !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            height: 297mm !important;
             page-break-after: always;
             break-after: page;
             margin: 0 !important;
+            padding: 0 !important;
             background: #ffffff !important;
             color: #000000 !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
           }
 
           .paper-page:last-child {
@@ -1922,7 +2014,21 @@ export default function RichTextEditor({
             vertical-align: middle;
             word-break: break-all;
             overflow-wrap: break-word;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
           }
+
+          /* 页脚页码（打印时使用） */
+          .paper-page [style*="bottom: 16px"] {
+            position: absolute !important;
+            bottom: 16px !important;
+            left: 0 !important;
+            right: 0 !important;
+            text-align: center !important;
+          }
+
+          /* 确保所有图片正常打印 */
+          .paper-page img { max-width: 100%; height: auto; }
         }
       `}</style>
 
@@ -2470,7 +2576,7 @@ export default function RichTextEditor({
             className="mx-auto paper-container"
             style={{
               width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
-              padding: '24px 40px 48px 40px',
+              padding: '40px 40px 40px 40px',
               boxSizing: 'border-box',
             }}
           >
@@ -2494,8 +2600,25 @@ export default function RichTextEditor({
                       boxSizing: 'border-box',
                       boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
                     }}
-                    dangerouslySetInnerHTML={{ __html: pageHtml }}
-                  />
+                  >
+                    <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
+                    {pageNumberEnabled && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: '16px',
+                          textAlign: 'center',
+                          fontSize: '12px',
+                          color: '#666',
+                          lineHeight: 1,
+                        }}
+                      >
+                        — {idx + 1} —
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             ) : (

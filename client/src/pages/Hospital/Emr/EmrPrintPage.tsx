@@ -1,0 +1,812 @@
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Printer,
+  FileText,
+  ChevronDown,
+  ChevronRight,
+  User,
+  Calendar,
+  BedDouble,
+  FileQuestion,
+  Download,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Switch } from '@client/src/components/ui/switch';
+import { Input } from '@client/src/components/ui/input';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { useEmrPatient } from './EmrPatientContext';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import EmrPrintPreview from './EmrPrintPreview';
+import type { Patient } from '@client/src/data/patients';
+
+// ===== 文书类型定义 =====
+
+export interface EmrDocumentItem {
+  id: string;
+  name: string;
+  type: string;
+  group: EmrDocumentGroup;
+  storageKey: string;
+  hasContent: boolean;
+  pageCount: number;
+  updatedAt: string;
+  doctor: string;
+  order: number;
+}
+
+export type EmrDocumentGroup =
+  | 'admission'
+  | 'course'
+  | 'consultation'
+  | 'surgery'
+  | 'consent'
+  | 'discharge'
+  | 'other';
+
+export const DOC_GROUP_LABELS: Record<EmrDocumentGroup, string> = {
+  admission: '入院记录',
+  course: '病程记录',
+  consultation: '会诊记录',
+  surgery: '手术相关',
+  consent: '知情同意书',
+  discharge: '出院记录',
+  other: '其他文书',
+};
+
+// 组排序
+const GROUP_ORDER: EmrDocumentGroup[] = [
+  'admission',
+  'course',
+  'consultation',
+  'surgery',
+  'consent',
+  'discharge',
+  'other',
+];
+
+const BACK_BLANK_KEY = 'emr_print_back_blank';
+
+// 文书定义（按存储 key 模式匹配）
+interface DocDefinition {
+  name: string;
+  type: string;
+  group: EmrDocumentGroup;
+  keyPattern: string; // 含 patientId 的完整 key
+  order: number;
+  isArray?: boolean; // 是否是数组（多条记录）
+  defaultPages?: number;
+}
+
+function getDocDefinitions(patientId: string): DocDefinition[] {
+  return [
+    // 入院记录
+    {
+      name: '入院记录',
+      type: '入院记录',
+      group: 'admission',
+      keyPattern: `emr_admission_note_${patientId}`,
+      order: 10,
+      defaultPages: 2,
+    },
+    {
+      name: '住院病历（大病历）',
+      type: '住院病历',
+      group: 'admission',
+      keyPattern: `emr_inpatient_record_${patientId}`,
+      order: 11,
+      defaultPages: 3,
+    },
+    // 病程记录
+    {
+      name: '首次病程记录',
+      type: '首次病程',
+      group: 'course',
+      keyPattern: `emr_first_course_${patientId}`,
+      order: 20,
+      defaultPages: 1,
+    },
+    {
+      name: '日常病程记录',
+      type: '日常病程',
+      group: 'course',
+      keyPattern: `emr_inpatient_records_${patientId}`,
+      order: 21,
+      isArray: true,
+      defaultPages: 1,
+    },
+    {
+      name: '上级医师查房记录',
+      type: '查房记录',
+      group: 'course',
+      keyPattern: `emr_rounds_${patientId}`,
+      order: 22,
+      isArray: true,
+      defaultPages: 1,
+    },
+    {
+      name: '疑难病例讨论',
+      type: '病例讨论',
+      group: 'course',
+      keyPattern: `emr_discussion_${patientId}`,
+      order: 23,
+      defaultPages: 2,
+    },
+    {
+      name: '交接班记录',
+      type: '交接班',
+      group: 'course',
+      keyPattern: `emr_shift_${patientId}`,
+      order: 24,
+      defaultPages: 1,
+    },
+    {
+      name: '转科记录',
+      type: '转科记录',
+      group: 'course',
+      keyPattern: `emr_transfer_${patientId}`,
+      order: 25,
+      defaultPages: 1,
+    },
+    {
+      name: '术前小结',
+      type: '术前小结',
+      group: 'course',
+      keyPattern: `emr_preop_summary_${patientId}`,
+      order: 26,
+      defaultPages: 1,
+    },
+    {
+      name: '术后首次病程',
+      type: '术后病程',
+      group: 'course',
+      keyPattern: `emr_postop_course_${patientId}`,
+      order: 27,
+      defaultPages: 1,
+    },
+    // 会诊
+    {
+      name: '会诊记录',
+      type: '会诊记录',
+      group: 'consultation',
+      keyPattern: `emr_consultation_${patientId}`,
+      order: 30,
+      isArray: true,
+      defaultPages: 1,
+    },
+    // 手术相关
+    {
+      name: '手术记录',
+      type: '手术记录',
+      group: 'surgery',
+      keyPattern: `emr_surgery_${patientId}`,
+      order: 40,
+      defaultPages: 2,
+    },
+    {
+      name: '麻醉记录',
+      type: '麻醉记录',
+      group: 'surgery',
+      keyPattern: `emr_anesthesia_${patientId}`,
+      order: 41,
+      defaultPages: 2,
+    },
+    // 知情同意书
+    {
+      name: '手术同意书',
+      type: '知情同意书',
+      group: 'consent',
+      keyPattern: `emr_consent_surgery_${patientId}`,
+      order: 50,
+      defaultPages: 2,
+    },
+    {
+      name: '麻醉同意书',
+      type: '知情同意书',
+      group: 'consent',
+      keyPattern: `emr_consent_anesthesia_${patientId}`,
+      order: 51,
+      defaultPages: 2,
+    },
+    {
+      name: '特殊检查/治疗同意书',
+      type: '知情同意书',
+      group: 'consent',
+      keyPattern: `emr_consent_special_${patientId}`,
+      order: 52,
+      defaultPages: 2,
+    },
+    {
+      name: '自费项目同意书',
+      type: '知情同意书',
+      group: 'consent',
+      keyPattern: `emr_consent_selfpay_${patientId}`,
+      order: 53,
+      defaultPages: 2,
+    },
+    {
+      name: '病危/病重通知书',
+      type: '知情同意书',
+      group: 'consent',
+      keyPattern: `emr_consent_critical_${patientId}`,
+      order: 54,
+      defaultPages: 2,
+    },
+    // 出院
+    {
+      name: '出院小结',
+      type: '出院记录',
+      group: 'discharge',
+      keyPattern: `emr_discharge_${patientId}`,
+      order: 60,
+      defaultPages: 2,
+    },
+  ];
+}
+
+// 从 localStorage 扫描，获取患者已编辑文书列表
+function scanPatientDocuments(patient: Patient | null): EmrDocumentItem[] {
+  if (!patient) return [];
+
+  const defs = getDocDefinitions(patient.id);
+  const results: EmrDocumentItem[] = [];
+
+  for (const def of defs) {
+    try {
+      const raw = localStorage.getItem(def.keyPattern);
+      if (!raw) continue;
+
+      let parsed: any;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+
+      if (parsed === null || parsed === undefined) continue;
+
+      // 判断是否有实质内容
+      let hasContent = false;
+      let pageCount = def.defaultPages || 1;
+      let updatedAt = '';
+      let doctor = '';
+      let itemCount = 1;
+
+      if (def.isArray) {
+        // 数组类型：notes / records 等
+        const arr = parsed.notes || parsed.records || parsed.items || parsed;
+        if (Array.isArray(arr) && arr.length > 0) {
+          hasContent = true;
+          itemCount = arr.length;
+          pageCount = Math.max(1, arr.length * (def.defaultPages || 1));
+          // 取最新一条的时间和医生
+          const latest = arr[0];
+          updatedAt = latest.date || latest.signatureTime || latest.createdAt || '';
+          doctor = latest.doctor || latest.doctorName || '';
+        }
+      } else {
+        // 单条类型
+        const content = parsed.content;
+        if (content && typeof content === 'string' && content.trim().length > 0) {
+          hasContent = true;
+          // 根据内容长度估算页数（约 800 字/页）
+          const estimatedPages = Math.max(1, Math.ceil(content.length / 800));
+          pageCount = Math.max(def.defaultPages || 1, estimatedPages);
+          updatedAt = parsed.updatedAt || parsed.savedAt || '';
+          doctor = parsed.signingDoctor || parsed.doctor || parsed.doctorName || '';
+        } else if (parsed.notes && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+          // 有些可能存的是 { notes: [...] } 结构
+          hasContent = true;
+          itemCount = parsed.notes.length;
+          pageCount = Math.max(1, parsed.notes.length * (def.defaultPages || 1));
+          updatedAt = parsed.notes[0]?.date || '';
+          doctor = parsed.notes[0]?.doctor || '';
+        }
+      }
+
+      if (hasContent) {
+        results.push({
+          id: def.keyPattern,
+          name: itemCount > 1 && def.isArray ? `${def.name}（共 ${itemCount} 条）` : def.name,
+          type: def.type,
+          group: def.group,
+          storageKey: def.keyPattern,
+          hasContent: true,
+          pageCount,
+          updatedAt: updatedAt || formatNow(),
+          doctor: doctor || '医师',
+          order: def.order,
+        });
+      }
+    } catch {
+      // skip
+    }
+  }
+
+  return results.sort((a, b) => a.order - b.order);
+}
+
+function formatNow(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ===== 页面组件 =====
+
+export default function EmrPrintPage() {
+  const navigate = useNavigate();
+  const [patient, setPatient] = useEmrPatient();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<EmrDocumentGroup>>(
+    new Set(GROUP_ORDER),
+  );
+  const [backBlank, setBackBlank] = useState<boolean>(() => {
+    try {
+      const val = localStorage.getItem(BACK_BLANK_KEY);
+      return val === null ? true : val === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [showPreview, setShowPreview] = useState(false);
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
+    start: '',
+    end: '',
+  });
+
+  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const patientNo = patient?.patientNo || patient?.inpatientNo || '';
+  const patientNoLabel = getPatientNoLabel(patientNo);
+
+  // 扫描已编辑文书
+  const documents = useMemo(() => {
+    const docs = scanPatientDocuments(patient);
+    // 按时间范围过滤
+    if (dateRange.start || dateRange.end) {
+      return docs.filter((doc) => {
+        if (!doc.updatedAt) return true;
+        const docDate = doc.updatedAt.slice(0, 10);
+        if (dateRange.start && docDate < dateRange.start) return false;
+        if (dateRange.end && docDate > dateRange.end) return false;
+        return true;
+      });
+    }
+    return docs;
+  }, [patient, dateRange]);
+
+  // 按组分组
+  const groupedDocs = useMemo(() => {
+    const map: Record<string, EmrDocumentItem[]> = {};
+    for (const doc of documents) {
+      if (!map[doc.group]) map[doc.group] = [];
+      map[doc.group].push(doc);
+    }
+    return map;
+  }, [documents]);
+
+  // 全选状态
+  const allSelected = documents.length > 0 && documents.every((d) => selectedIds.has(d.id));
+  const someSelected = documents.some((d) => selectedIds.has(d.id)) && !allSelected;
+
+  // 切换患者时，默认全选所有文书
+  useEffect(() => {
+    if (documents.length > 0) {
+      setSelectedIds(new Set(documents.map((d) => d.id)));
+    } else {
+      setSelectedIds(new Set());
+    }
+  }, [patient, documents.length]);
+
+  const handleBackBlankChange = (checked: boolean) => {
+    setBackBlank(checked);
+    try {
+      localStorage.setItem(BACK_BLANK_KEY, String(checked));
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleDoc = (docId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(docId)) {
+        next.delete(docId);
+      } else {
+        next.add(docId);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(documents.map((d) => d.id)));
+    }
+  };
+
+  const toggleGroup = (group: EmrDocumentGroup) => {
+    const groupDocs = groupedDocs[group] || [];
+    const allInGroup = groupDocs.every((d) => selectedIds.has(d.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allInGroup) {
+        for (const d of groupDocs) next.delete(d.id);
+      } else {
+        for (const d of groupDocs) next.add(d.id);
+      }
+      return next;
+    });
+  };
+
+  const toggleGroupExpand = (group: EmrDocumentGroup) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(group)) {
+        next.delete(group);
+      } else {
+        next.add(group);
+      }
+      return next;
+    });
+  };
+
+  const selectedDocs = useMemo(() => {
+    return documents
+      .filter((d) => selectedIds.has(d.id))
+      .sort((a, b) => a.order - b.order);
+  }, [documents, selectedIds]);
+
+  // 空白页数
+  const blankPageCount = useMemo(() => {
+    if (!backBlank) return 0;
+    let blanks = 0;
+    // 病案首页 1 页（奇数）
+    blanks += 1;
+    // 每份文书
+    for (const doc of selectedDocs) {
+      if (doc.pageCount % 2 === 1) blanks += 1;
+    }
+    return blanks;
+  }, [selectedDocs, backBlank]);
+
+  const totalPages = useMemo(() => {
+    let total = selectedDocs.reduce((sum, d) => sum + d.pageCount, 0);
+    // 病案首页
+    total += 1;
+    // 补白页
+    if (backBlank) {
+      total += blankPageCount;
+    }
+    return total;
+  }, [selectedDocs, backBlank, blankPageCount]);
+
+  const handleExportPdf = () => {
+    if (selectedDocs.length === 0 || !patient) return;
+    // 打印前设置 document.title，浏览器"另存为PDF"文件名即为此
+    const originalTitle = document.title;
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dateStr = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
+    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
+    const newTitle = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
+    document.title = newTitle;
+    try {
+      window.print();
+    } finally {
+      setTimeout(() => {
+        document.title = originalTitle;
+      }, 1000);
+    }
+  };
+
+  const handlePreviewPrint = () => {
+    if (selectedDocs.length === 0) return;
+    setShowPreview(true);
+  };
+
+  // 如果没有患者，先引导选择
+  if (!patient) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Printer className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">住院病历打印</h1>
+            <p className="text-sm text-slate-500">合并打印本次住院的全部病历文书</p>
+          </div>
+        </div>
+        <Card>
+          <CardContent className="py-12 text-center">
+            <User className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+            <p className="text-slate-500 mb-4">请先选择患者</p>
+            <div className="max-w-xs mx-auto">
+              <PatientSelect
+                patientType="inpatient"
+                placeholder="搜索并选择住院患者"
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* 页面标题 + 患者信息 */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Printer className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">住院病历打印</h1>
+            <p className="text-sm text-slate-500">合并打印本次住院的全部病历文书</p>
+          </div>
+        </div>
+        {/* 当前患者信息 */}
+        <Card className="bg-blue-50 border-blue-100">
+          <CardContent className="py-2 px-4 flex items-center gap-4 flex-wrap text-sm">
+            <div className="flex items-center gap-1.5">
+              <User className="w-4 h-4 text-blue-600" />
+              <span className="font-medium text-slate-800">{patient.name}</span>
+              <span className="text-slate-500">
+                {patient.gender} / {patient.age}岁
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <BedDouble className="w-4 h-4 text-blue-600" />
+              <span className="text-slate-600">
+                {patient.department} / {ward} / {patient.bedNo || '-'}床
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-blue-600" />
+              <span className="text-slate-600">
+                {patientNoLabel}：{patientNo || '-'}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 筛选区 */}
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-blue-600" />
+            筛选条件
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm text-slate-500">患者</label>
+              <PatientSelect
+                patientType="inpatient"
+                placeholder="选择住院患者"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm text-slate-500">住院起始日期</label>
+              <Input
+                type="date"
+                value={dateRange.start}
+                onChange={(e) =>
+                  setDateRange((prev) => ({ ...prev, start: e.target.value }))
+                }
+                className="w-44"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm text-slate-500">住院结束日期</label>
+              <Input
+                type="date"
+                value={dateRange.end}
+                onChange={(e) =>
+                  setDateRange((prev) => ({ ...prev, end: e.target.value }))
+                }
+                className="w-44"
+              />
+            </div>
+            <div className="ml-auto flex items-center gap-2 text-sm text-slate-500">
+              共 {documents.length} 份已编辑文书
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 文书勾选列表 */}
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600" />
+            本次住院已编辑文书
+          </CardTitle>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={toggleSelectAll}
+                aria-label="全选"
+              />
+              <span className="text-sm text-slate-600">全选</span>
+            </label>
+            <span className="text-sm text-slate-400">
+              已选 {selectedDocs.length} 份 / 共 {documents.length} 份
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {documents.length === 0 ? (
+            <div className="py-16 text-center text-sm text-slate-400">
+              <FileQuestion className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+              <p className="text-base mb-1">暂无已编辑的住院文书</p>
+              <p className="text-xs text-slate-400">
+                请先在各文书页面编辑并保存病历内容
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {GROUP_ORDER.map((groupKey) => {
+                const groupDocs = groupedDocs[groupKey];
+                if (!groupDocs || groupDocs.length === 0) return null;
+                const isExpanded = expandedGroups.has(groupKey);
+                const allInGroup = groupDocs.every((d) => selectedIds.has(d.id));
+                const someInGroup =
+                  groupDocs.some((d) => selectedIds.has(d.id)) && !allInGroup;
+
+                return (
+                  <div key={groupKey}>
+                    {/* 分组头 */}
+                    <div
+                      className="flex items-center gap-2 px-4 py-2.5 bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors"
+                      onClick={() => toggleGroupExpand(groupKey)}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={isExpanded ? '收起' : '展开'}
+                      >
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-slate-500" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-slate-500" />
+                        )}
+                      </Button>
+                      <Checkbox
+                        checked={allInGroup}
+                        onCheckedChange={() => toggleGroup(groupKey)}
+                        aria-label={`勾选${DOC_GROUP_LABELS[groupKey]}`}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <span className="font-medium text-slate-700 text-sm">
+                        {DOC_GROUP_LABELS[groupKey]}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        ({groupDocs.length} 份)
+                      </span>
+                    </div>
+
+                    {/* 分组内容 */}
+                    {isExpanded && (
+                      <div className="divide-y divide-slate-50">
+                        {groupDocs.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className={`flex items-center gap-3 px-4 py-3 hover:bg-blue-50/50 transition-colors cursor-pointer ${
+                              selectedIds.has(doc.id) ? 'bg-blue-50/30' : ''
+                            }`}
+                            onClick={() => toggleDoc(doc.id)}
+                          >
+                            <Checkbox
+                              checked={selectedIds.has(doc.id)}
+                              onCheckedChange={() => toggleDoc(doc.id)}
+                              aria-label={`勾选${doc.name}`}
+                            />
+                            <div className="w-8 h-8 rounded-md bg-blue-100 flex items-center justify-center flex-shrink-0">
+                              <FileText className="w-4 h-4 text-blue-600" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium text-sm text-slate-800 truncate">
+                                {doc.name}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5">
+                                <span>类型：{doc.type}</span>
+                                <span>修改时间：{doc.updatedAt}</span>
+                                <span>编辑医师：{doc.doctor}</span>
+                              </div>
+                            </div>
+                            <div className="flex-shrink-0 text-right">
+                              <div className="text-sm font-medium text-slate-700">
+                                {doc.pageCount} 页
+                              </div>
+                              <div className="text-xs text-slate-400">预计页数</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 底部操作栏 */}
+      <Card>
+        <CardContent className="py-3 px-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={backBlank}
+                onCheckedChange={handleBackBlankChange}
+                id="back-blank-switch"
+              />
+              <label
+                htmlFor="back-blank-switch"
+                className="text-sm text-slate-700 cursor-pointer"
+              >
+                奇数页自动补空白页（双面打印友好）
+              </label>
+            </div>
+            {backBlank && (
+              <span className="text-xs text-blue-600 font-medium">
+                本次补 {blankPageCount} 张空白页
+              </span>
+            )}
+            <span className="text-xs text-slate-400">
+              开启后每份文书从正面（奇数页）开始
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-sm text-slate-500">
+              共选 <span className="font-medium text-slate-700">{selectedDocs.length}</span> 份，
+              预计 <span className="font-medium text-blue-600">{totalPages}</span> 页
+              {backBlank && blankPageCount > 0 && (
+                <span className="text-slate-400 text-xs ml-2">（含 {blankPageCount} 张空白页）</span>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              onClick={handleExportPdf}
+              disabled={selectedDocs.length === 0}
+              className="gap-2"
+            >
+              <Download className="w-4 h-4" />
+              导出 PDF
+            </Button>
+            <Button
+              onClick={handlePreviewPrint}
+              disabled={selectedDocs.length === 0}
+              className="gap-2"
+            >
+              <Printer className="w-4 h-4" />
+              预览并打印
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 预览弹窗 */}
+      {showPreview && patient && (
+        <EmrPrintPreview
+          patient={patient}
+          documents={selectedDocs}
+          backBlank={backBlank}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
+    </div>
+  );
+}

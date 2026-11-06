@@ -7,6 +7,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   FileCheck,
   Save,
@@ -368,7 +369,6 @@ export default function ConsentSurgeryPage() {
     setPatientGender(patient.gender);
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
-    setWard('');
     setBedNo(patient.bedNo);
     setPatientNo(patient.patientNo);
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
@@ -382,17 +382,24 @@ export default function ConsentSurgeryPage() {
       : null;
     setSelectedDeptId(matchedDept?.id || '');
     // 生成对应病区列表
+    let matchedWardId = '';
+    let matchedBedId = '';
     if (patient.department) {
       const wards: { id: string; name: string }[] = [];
       for (let i = 1; i <= 5; i++) {
         const wardName = generateWardName(patient.department, i);
-        wards.push({ id: `${patient.department}-${i}`, name: wardName });
+        const wardId = `${patient.department}-${i}`;
+        wards.push({ id: wardId, name: wardName });
+        if (patient.ward && patient.ward === wardName) {
+          matchedWardId = wardId;
+        }
       }
       setWardOptions(wards);
     } else {
       setWardOptions([]);
     }
-    setSelectedBedId('');
+    setWard(patient.ward || '');
+    setSelectedBedId(patient.bedNo ? `bed-${patient.bedNo}` : '');
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
@@ -729,7 +736,33 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    // 给 body 加打印模式 class，用于隐藏外层 Layout 的侧边栏/顶部栏
+    document.body.classList.add('consent-print-mode');
+    const cleanup = (): void => {
+      document.body.classList.remove('consent-print-mode');
+    };
+    // 等待字体加载后打印
+    const fontReady = document.fonts?.ready ?? Promise.resolve();
+    fontReady
+      .catch(() => undefined)
+      .finally(() => {
+        requestAnimationFrame(() => {
+          try {
+            window.print();
+          } catch (err: unknown) {
+            logger.error('知情同意书打印失败', err);
+          }
+          const handleAfterPrint = (): void => {
+            window.removeEventListener('afterprint', handleAfterPrint);
+            cleanup();
+          };
+          window.addEventListener('afterprint', handleAfterPrint);
+          setTimeout(() => {
+            window.removeEventListener('afterprint', handleAfterPrint);
+            cleanup();
+          }, 1500);
+        });
+      });
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -763,19 +796,52 @@ export default function ConsentSurgeryPage() {
     <div className="space-y-4 pb-8 consent-surgery-page">
       <style>{`
         @media print {
-          body {
+          @page { size: A4 portrait; margin: 15mm; }
+          html, body {
             overflow: visible !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #fff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
+          /* 打印模式下：隐藏 Hospital Layout 的侧边栏 */
+          body.consent-print-mode .hospital-layout > aside {
+            display: none !important;
+          }
+          /* 隐藏主内容区的顶部栏（保留 Outlet 内容） */
+          body.consent-print-mode .hospital-layout > .flex-1 > header,
+          body.consent-print-mode .hospital-layout > .flex-1 > .h-14,
+          body.consent-print-mode .hospital-layout > .flex-1 > div:first-of-type {
+            display: none !important;
+          }
+          /* 主内容区撑满、去掉滚动和背景 */
+          body.consent-print-mode .hospital-layout {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #fff !important;
+          }
+          body.consent-print-mode .hospital-layout > .flex-1 {
+            display: block !important;
+            overflow: visible !important;
+            height: auto !important;
+          }
+          body.consent-print-mode .hospital-layout > .flex-1 > main,
+          body.consent-print-mode .hospital-layout > .flex-1 > .overflow-auto {
+            overflow: visible !important;
+            height: auto !important;
+            padding: 0 !important;
+          }
+          /* 页面内非打印内容隐藏 */
           .consent-surgery-page > *:not([data-print-content]) {
             display: none !important;
           }
           [data-print-content] {
             display: block !important;
             max-width: none !important;
-            margin: 0 !important;
+            margin: 0 auto !important;
+            box-shadow: none !important;
           }
           [data-print-content] .card,
           [data-print-content] .overflow-hidden {
@@ -951,7 +1017,7 @@ export default function ConsentSurgeryPage() {
               </div>
             </div>
             {/* 患者信息：页眉右上角 */}
-            <div className="absolute right-0 top-0 text-right text-xs text-slate-600">
+            <div className="absolute right-0 top-1 text-right text-xs text-slate-600" style={{ width: '200px', lineHeight: '1.6' }}>
               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
               <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
             </div>

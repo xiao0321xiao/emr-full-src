@@ -1311,6 +1311,9 @@ export default function DocFormPage() {
     result = result.replace(/color:#d97706;?/g, 'color:inherit;');
     result = result.replace(/border.*?border-radius:2px;?/g, '');
     result = result.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) => {
+      // 已通过 data-field 渲染过的字段不再重复显示
+      if (seenFields.has(key)) return '';
+      seenFields.add(key);
       const value = formData[key];
       let displayValue = '';
       if (Array.isArray(value)) {
@@ -1342,9 +1345,81 @@ export default function DocFormPage() {
       return;
     }
     if (printCooldownRef.current) return;
-    if (!printRef.current || !record) return;
     printCooldownRef.current = true;
     setPrintLoading(true);
+
+    // 富文本模式：直接调用 window.print()，RichTextEditor 已有完整的 @media print 样式
+    // 打印时会自动隐藏工具栏、字段库、底部按钮等，保留纸张内容
+    if (useRichMode && richHtml) {
+      // 根据当前是否在查看弹窗中，给 body 加对应 class 控制打印区域
+      const printModeClass = showViewDialog ? 'emr-print-view-mode' : 'emr-print-edit-mode';
+      document.body.classList.add(printModeClass);
+
+      const cleanup = (): void => {
+        document.body.classList.remove(printModeClass);
+        printCooldownRef.current = false;
+        if (isMountedRef.current) setPrintLoading(false);
+      };
+
+      const doRichPrint = (): void => {
+        // 确保字体加载完成
+        const fontPromise = document.fonts?.ready ?? Promise.resolve();
+        fontPromise
+          .catch(() => { /* ignore font errors */ })
+          .finally(() => {
+            // 等待一帧重绘，确保样式应用
+            requestAnimationFrame(() => {
+              try {
+                window.print();
+              } catch (printErr: unknown) {
+                logger.error('打印触发失败', printErr);
+              }
+              // 监听 afterprint 事件清理（兼容不同浏览器）
+              const handleAfterPrint = (): void => {
+                window.removeEventListener('afterprint', handleAfterPrint);
+                cleanup();
+              };
+              window.addEventListener('afterprint', handleAfterPrint);
+              // 兜底：1500ms 后强制清理
+              setTimeout(() => {
+                window.removeEventListener('afterprint', handleAfterPrint);
+                cleanup();
+              }, 1500);
+            });
+          });
+      };
+
+      // 收集当前可见区域内的图片，等待加载完成
+      const scopeSelector = showViewDialog
+        ? '#docform-view-dialog .paper-page img'
+        : '#docform-editor-root .paper-page img';
+      const allImgs: HTMLImageElement[] = Array.from(document.querySelectorAll(scopeSelector));
+      const pending = allImgs.filter((img) => !img.complete || img.naturalWidth === 0);
+
+      if (pending.length === 0) {
+        doRichPrint();
+        return;
+      }
+
+      let loaded = 0;
+      const checkDone = (): void => {
+        loaded += 1;
+        if (loaded >= pending.length) doRichPrint();
+      };
+      const timeoutId = window.setTimeout(() => { doRichPrint(); }, 3000);
+      pending.forEach((img) => {
+        img.addEventListener('load', () => { checkDone(); clearTimeout(timeoutId); }, { once: true });
+        img.addEventListener('error', () => { checkDone(); clearTimeout(timeoutId); }, { once: true });
+      });
+      return;
+    }
+
+    // 非富文本模式（表单模式）：保留原 window.open 逻辑
+    if (!printRef.current || !record) {
+      printCooldownRef.current = false;
+      setPrintLoading(false);
+      return;
+    }
     const title = template.name;
     const win = window.open('', '_blank');
     if (!win) {
@@ -1355,26 +1430,17 @@ export default function DocFormPage() {
     }
     win.document.open();
 
-    let docHtml: string;
-    if (useRichMode && richHtml) {
-      const stampHtml = isStampEnabled && stamped
-        ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
-        : '';
-      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
-      docHtml = `<div style="position:relative;">${rendered}${stampHtml}</div>`;
-    } else {
-      docHtml = buildViewDocumentHtml(
-        template,
-        record.formData,
-        record.doctorName || '',
-        record.doctorSigned || false,
-        hospitalName,
-        hospitalEnName,
-        isStampEnabled && stamped,
-        isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-        firstCourseRecord,
-      );
-    }
+    const docHtml = buildViewDocumentHtml(
+      template,
+      record.formData,
+      record.doctorName || '',
+      record.doctorSigned || false,
+      hospitalName,
+      hospitalEnName,
+      isStampEnabled && stamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
+    );
 
     win.document.write(`
       <!DOCTYPE html>
@@ -1402,7 +1468,6 @@ export default function DocFormPage() {
       </body></html>
     `);
     win.document.close();
-    // 2 秒内重复点击忽略，防止打印窗口被触发多次
     setTimeout(() => {
       printCooldownRef.current = false;
       if (isMountedRef.current) {
@@ -1419,6 +1484,103 @@ export default function DocFormPage() {
     }
     if (exportImageLoading) return;
     setExportImageLoading(true);
+
+    // 富文本模式：直接对当前已渲染的 .paper-page DOM 截图导出
+    // 避免了把 HTML 塞进离屏容器导致的样式缺失，也避免了两个 RichTextEditor 同时响应事件
+    if (useRichMode && richHtml) {
+      const scopeSelector = showViewDialog
+        ? '#docform-view-dialog .paper-page'
+        : '#docform-editor-root .paper-page';
+      const pageEls: HTMLElement[] = Array.from(document.querySelectorAll(scopeSelector));
+
+      if (pageEls.length === 0) {
+        toast.error('未找到可导出的页面内容');
+        setExportImageLoading(false);
+        return;
+      }
+
+      // 找到包含 transform:scale 的父容器，截图前临时去掉 scale
+      const scaleParents: HTMLElement[] = [];
+      let cur: HTMLElement | null = pageEls[0].parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const tf = cs.transform;
+        if (tf && tf !== 'none' && tf.startsWith('matrix(')) {
+          scaleParents.push(cur);
+        }
+        cur = cur.parentElement;
+      }
+      const origStyles = scaleParents.map((el) => el.getAttribute('style') || '');
+      const restoreScale = (): void => {
+        scaleParents.forEach((el, i) => {
+          if (origStyles[i]) {
+            el.setAttribute('style', origStyles[i]);
+          } else {
+            el.removeAttribute('style');
+          }
+        });
+      };
+      scaleParents.forEach((el) => {
+        el.style.setProperty('transform', 'none', 'important');
+      });
+
+      const patientName = record.patientName || String(record.formData?.patientName || '');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${patientName || '患者'}_${template.name}_${dateStr}`;
+
+      import('html2canvas')
+        .then(async ({ default: h2c }) => {
+          // 等待字体加载 + 布局稳定
+          if (document.fonts) {
+            try { await document.fonts.ready; } catch { /* ignore */ }
+          }
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          await new Promise<void>((resolve) => setTimeout(resolve, 200));
+
+          let successCount = 0;
+          let failCount = 0;
+
+          for (let i = 0; i < pageEls.length; i++) {
+            try {
+              const canvas = await h2c(pageEls[i], {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+              });
+              const dataUrl = canvas.toDataURL('image/png');
+              const a = document.createElement('a');
+              a.href = dataUrl;
+              a.download = `${fileName}_第${i + 1}页.png`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              successCount += 1;
+            } catch (pageErr: unknown) {
+              logger.error(`导出第 ${i + 1} 页失败`, pageErr);
+              failCount += 1;
+            }
+          }
+
+          if (successCount > 0) {
+            toast.success(`导出成功，共 ${successCount} 张图片${failCount > 0 ? `，${failCount} 张失败` : ''}`);
+          } else {
+            toast.error('导出图片失败，请稍后重试');
+          }
+        })
+        .catch((err: unknown) => {
+          logger.error('加载 html2canvas 失败', err);
+          toast.error('导出图片失败：缺少依赖');
+        })
+        .finally(() => {
+          restoreScale();
+          if (isMountedRef.current) setExportImageLoading(false);
+        });
+      return;
+    }
+
+    // 非富文本模式（表单模式）：保留原离屏分页导出逻辑
     const exportContainer = document.createElement('div');
     exportContainer.style.cssText = `
       position: fixed;
@@ -1432,28 +1594,17 @@ export default function DocFormPage() {
       background: #fff;
       overflow: visible;
     `;
-    if (useRichMode && richHtml) {
-      const stampHtml = isStampEnabled && stamped
-        ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
-        : '';
-      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
-      exportContainer.innerHTML = `<div style="position:relative;">${rendered}${stampHtml}</div>`;
-      const styleEl = document.createElement('style');
-      styleEl.textContent = PRINT_RICH_CSS;
-      exportContainer.appendChild(styleEl);
-    } else {
-      exportContainer.innerHTML = buildViewDocumentHtml(
-        template,
-        record.formData,
-        record.doctorName || '',
-        record.doctorSigned || false,
-        hospitalName,
-        hospitalEnName,
-        isStampEnabled && stamped,
-        isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-        firstCourseRecord,
-      );
-    }
+    exportContainer.innerHTML = buildViewDocumentHtml(
+      template,
+      record.formData,
+      record.doctorName || '',
+      record.doctorSigned || false,
+      hospitalName,
+      hospitalEnName,
+      isStampEnabled && stamped,
+      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      firstCourseRecord,
+    );
 
     document.body.appendChild(exportContainer);
 
@@ -1618,7 +1769,48 @@ export default function DocFormPage() {
   }
 
   return (
-    <div className="space-y-4 pb-8">
+    <div id="docform-editor-root" className="space-y-4 pb-8">
+      {/* 打印专用样式：查看弹窗打开时通过 body.emr-print-view-mode 控制只打印弹窗内容 */}
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 0; }
+          html, body {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          /* 查看态：隐藏编辑区根节点 */
+          body.emr-print-view-mode #docform-editor-root {
+            display: none !important;
+          }
+          /* 查看态 Dialog 内容：撑满页面，去掉定位和装饰 */
+          body.emr-print-view-mode #docform-view-dialog {
+            position: static !important;
+            left: auto !important;
+            right: auto !important;
+            top: auto !important;
+            bottom: auto !important;
+            transform: none !important;
+            width: 210mm !important;
+            max-width: none !important;
+            max-height: none !important;
+            height: auto !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            background: #fff !important;
+            overflow: visible !important;
+          }
+          body.emr-print-view-mode #docform-view-dialog > * {
+            overflow: visible !important;
+            max-height: none !important;
+          }
+          /* 纸张容器和页面：去掉缩放和阴影 */
+          .paper-container { transform: none !important; }
+          .paper-page { box-shadow: none !important; }
+        }
+      `}</style>
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <Button
@@ -2060,7 +2252,8 @@ export default function DocFormPage() {
       {/* A4 查看弹窗 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
         <DialogContent
-          className="p-0 flex flex-col bg-slate-100"
+          id="docform-view-dialog"
+          className="p-0 flex flex-col bg-slate-100 print:bg-transparent"
           style={{
             maxHeight: '92vh',
             maxWidth: '900px',
@@ -2072,7 +2265,7 @@ export default function DocFormPage() {
         >
           <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
           {/* 顶部工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 flex-shrink-0">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 flex-shrink-0 print:hidden">
             <span className="text-sm font-medium text-slate-700">{template.name}</span>
             <div className="flex items-center gap-2">
               {isStampEnabled && (
@@ -2107,7 +2300,7 @@ export default function DocFormPage() {
           </div>
           {/* 内容区：可滚动 */}
           <div
-            className="flex-1 flex justify-center overflow-x-hidden overflow-y-auto"
+            className="flex-1 flex justify-center overflow-x-hidden overflow-y-auto print:overflow-visible print:bg-white print:p-0"
             style={{
               minHeight: 0,
               padding: '24px',
@@ -2147,7 +2340,7 @@ export default function DocFormPage() {
               )}
           </div>
           {/* 底部操作栏：固定底部，不随内容滚动 */}
-          <DialogFooter className="flex items-center justify-end gap-2 px-4 py-3 bg-white border-t border-slate-200 flex-shrink-0 m-0">
+          <DialogFooter className="flex items-center justify-end gap-2 px-4 py-3 bg-white border-t border-slate-200 flex-shrink-0 m-0 print:hidden">
             <Button
               variant="outline"
               size="sm"
