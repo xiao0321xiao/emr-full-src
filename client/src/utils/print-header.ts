@@ -112,7 +112,6 @@ export const PRINT_HEADER_CSS = `
     font-size: 11px;
     font-weight: 500;
     color: ${XIANGYA_EN_COLOR};
-    font-style: italic;
     letter-spacing: 1.5px;
     word-spacing: 0.18em;
     line-height: 1.25;

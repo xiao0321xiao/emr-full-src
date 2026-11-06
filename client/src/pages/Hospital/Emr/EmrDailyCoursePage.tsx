@@ -23,6 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import {
   Popover,
   PopoverContent,
@@ -38,6 +39,10 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 import {
   EmrDocumentHeader,
   EmrSignatureBlock,
@@ -365,7 +370,7 @@ export default function EmrDailyCoursePage() {
                 <span>${note.type}</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
-              <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              <div class="print-pre">${renderEmrSectionsHtml(note.content)}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -408,7 +413,8 @@ export default function EmrDailyCoursePage() {
   }
   .print-patient-bar span { white-space: nowrap; font-size: 11px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
@@ -606,12 +612,11 @@ export default function EmrDailyCoursePage() {
                       重新编辑
                     </Button>
                   </div>
-                  <pre
-                    className="whitespace-pre-wrap m-0 my-1"
+                  <div
+                    className="m-0 my-1"
                     style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                  >
-                    {note.content}
-                  </pre>
+                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                  />
                   <EmrSignatureBlock
                     signingDoctor={note.doctor}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -661,9 +666,11 @@ export default function EmrDailyCoursePage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                        {note.content}
-                      </p>
+                      <div
+                        className="text-sm text-slate-600 leading-relaxed"
+                        style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                        dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                      />
                       <EmrSignatureBlock
                         signingDoctor={note.doctor}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -679,61 +686,17 @@ export default function EmrDailyCoursePage() {
        </Card>
       )}
 
-      {/* 编辑器对话框（新增 + 编辑共用） */}
-      <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingNote ? '编辑病程记录' : '新增病程记录'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0">记录类型：</span>
-              <div className="flex gap-2">
-                {(['病程记录', '主治医师查房', '主任查房'] as const).map((t) => (
-                  <Button
-                    key={t}
-                    size="sm"
-                    variant={editorType === t ? 'default' : 'outline'}
-                    onClick={() => setEditorType(t)}
-                    className="text-xs"
-                  >
-                    {t}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
-              placeholder="请输入病程记录内容..."
-            />
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
-              <div className="w-48">
-                <SignatureSelect
-                  role="doctor"
-                  value={editorDoctor || undefined}
-                  label=""
-                  editable
-                  variant="button"
-                  onSelect={(doc) => setEditorDoctor(doc.name)}
-                  onRevoke={() => setEditorDoctor('')}
-                />
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
-              <DateTimePicker
-                value={editorDate}
-                onChange={setEditorDate}
-                placeholder="选择日期时间"
-                className="w-48"
-                size="sm"
-              />
-            </div>
-          </div>
-          <DialogFooter>
+      {/* 编辑器对话框（新增 + 编辑共用，A4 纸张样式） */}
+      <A4DocumentDialog
+        open={showEditor}
+        onOpenChange={(open) => !open && setShowEditor(false)}
+        title={editingNote ? '编辑病程记录' : '新增病程记录'}
+        showToolbar={true}
+        onSave={handleSaveEditor}
+        paperPadding="20mm 25mm"
+        showPageNumber={false}
+        footerActions={
+          <>
             <Button variant="outline" onClick={() => setShowEditor(false)}>
               取消
             </Button>
@@ -741,9 +704,90 @@ export default function EmrDailyCoursePage() {
               <Save className="w-4 h-4 mr-1" />
               保存
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
+          {/* 记录类型 */}
+          <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>记录类型：</span>
+            <div className="flex gap-2" style={{ gap: '8px' }}>
+              {(['病程记录', '主治医师查房', '主任查房'] as const).map((t) => (
+                <Button
+                  key={t}
+                  size="sm"
+                  variant={editorType === t ? 'default' : 'outline'}
+                  onClick={() => setEditorType(t)}
+                  className="text-xs h-7"
+                >
+                  {t}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* 标题行 */}
+          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '16px', marginBottom: '16px', marginTop: '8px' }}>
+            {editorType}
+          </div>
+
+          {/* 日期 */}
+          <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>记录日期：</span>
+            <DateTimePicker
+              value={editorDate}
+              onChange={setEditorDate}
+              placeholder="选择日期时间"
+              className="w-56"
+              size="sm"
+            />
+          </div>
+
+          {/* 正文编辑区 */}
+          <div style={{ marginTop: '8px' }}>
+            <Textarea
+              value={editorContent}
+              onChange={(e) => setEditorContent(e.target.value)}
+              placeholder="请输入病程记录内容..."
+              style={{
+                width: '100%',
+                minHeight: '420px',
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#000',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                padding: '8px 10px',
+                resize: 'vertical',
+                background: '#fff',
+                whiteSpace: 'pre-wrap',
+                boxSizing: 'border-box',
+              }}
+            />
+          </div>
+
+          {/* 签名区 */}
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>签名医生：</span>
+                <div style={{ width: '180px' }}>
+                  <SignatureSelect
+                    role="doctor"
+                    value={editorDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setEditorDoctor(doc.name)}
+                    onRevoke={() => setEditorDoctor('')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </A4DocumentDialog>
     </div>
   );
 }

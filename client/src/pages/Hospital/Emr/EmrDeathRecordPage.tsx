@@ -29,6 +29,10 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { formatDateTime } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
@@ -171,7 +175,7 @@ export default function EmrDeathRecordPage() {
           <div class="print-meta-line">
             <span>死亡时间：${deathTime || ''}</span>
           </div>
-          <pre class="print-pre">${recordContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+          <div class="print-pre">${renderEmrSectionsHtml(recordContent)}</div>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -188,7 +192,7 @@ export default function EmrDeathRecordPage() {
       bodyHtml += `
         <div class="print-section-block">
           <h2 class="print-section-title">死亡病例讨论记录</h2>
-          <pre class="print-pre">${discussionContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+          <div class="print-pre">${renderEmrSectionsHtml(discussionContent)}</div>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -219,7 +223,8 @@ export default function EmrDeathRecordPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-section-block { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section-block:last-child { border-bottom: none; }
   .print-section-title { font-size: 18px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 16px 0; letter-spacing: 0.15em; }
@@ -472,9 +477,11 @@ export default function EmrDeathRecordPage() {
                 />
               ) : (
                 recordContent ? (
-                  <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                    {recordContent}
-                  </pre>
+                  <div
+                    className="text-sm text-slate-700 leading-relaxed font-sans"
+                    style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
+                  />
                 ) : (
                   <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
                     暂无死亡记录，请点击"编辑"填写
@@ -518,9 +525,11 @@ export default function EmrDeathRecordPage() {
                 />
               ) : (
                 discussionContent ? (
-                  <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                    {discussionContent}
-                  </pre>
+                  <div
+                    className="text-sm text-slate-700 leading-relaxed font-sans"
+                    style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
+                  />
                 ) : (
                   <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
                     暂无死亡讨论记录，请点击"编辑"填写

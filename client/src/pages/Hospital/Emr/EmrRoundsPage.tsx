@@ -40,6 +40,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
 import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
+import {
   EmrDocumentHeader,
   EmrSignatureBlock,
   EmrA4Container,
@@ -340,7 +344,7 @@ export default function EmrRoundsPage() {
                 <span>${record.level}查房</span>
                 <span>${formatDateTime(record.date)}</span>
               </div>
-              <pre class="print-pre">${record.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              <div class="print-pre">${renderEmrSectionsHtml(record.content)}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -373,7 +377,8 @@ export default function EmrRoundsPage() {
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
@@ -559,12 +564,11 @@ export default function EmrRoundsPage() {
                       重新编辑
                     </Button>
                   </div>
-                  <pre
-                    className="whitespace-pre-wrap m-0 my-1"
+                  <div
+                    className="m-0 my-1"
                     style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                  >
-                    {record.content}
-                  </pre>
+                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(record.content) }}
+                  />
                   <EmrSignatureBlock
                     signingDoctor={record.doctor}
                     signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
@@ -611,9 +615,11 @@ export default function EmrRoundsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                        {record.content}
-                      </p>
+                      <div
+                        className="text-sm text-slate-600 leading-relaxed"
+                        style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                        dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(record.content) }}
+                      />
                       <EmrSignatureBlock
                         signingDoctor={record.doctor}
                         signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}

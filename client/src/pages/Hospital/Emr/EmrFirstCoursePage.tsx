@@ -28,6 +28,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
 import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
+import {
   EmrDocumentHeader,
   EmrSignatureBlock,
   EmrA4Container,
@@ -233,7 +237,7 @@ export default function EmrFirstCoursePage() {
                 <span>第 ${idx + 1} 次</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
-              <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              <div class="print-pre">${renderEmrSectionsHtml(note.content)}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -265,7 +269,8 @@ export default function EmrFirstCoursePage() {
   .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
   .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
@@ -447,12 +452,11 @@ export default function EmrFirstCoursePage() {
                       </span>
                     </div>
                     {/* 记录正文 */}
-                    <pre
-                      className="whitespace-pre-wrap m-0 my-1"
+                    <div
+                      className="m-0 my-1"
                       style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                    >
-                      {note.content}
-                    </pre>
+                      dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                    />
                     <EmrSignatureBlock
                       signingDoctor={note.doctor}
                       signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}

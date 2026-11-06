@@ -6,6 +6,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
+import { EmrDocumentHeader, formatDateTimeMinute } from './components/EmrDocumentHeader';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -596,81 +597,23 @@ function MedicalRecordCover({
 function DocPrintPage({
   doc,
   patient,
-  hospitalName,
-  hospitalEn,
 }: {
   doc: EmrDocumentItem;
   patient: Patient;
-  hospitalName: string;
-  hospitalEn: string;
 }) {
-  const ward = patient.ward || deriveWardFromDept(patient.department || '');
-  const bedNo = patient.bedNo || '';
-  const patientNo = patient.patientNo || patient.inpatientNo || '';
-  const patientNoLabel = getPatientNoLabel(patientNo);
-  const admitDateStr = patient.admissionDate || '';
   const content = readDocContent(doc);
   const doctor = readDocDoctor(doc);
 
   const lines = content ? content.split('\n') : [`【${doc.name}】`, '（此处为文书内容占位）'];
 
+  const signatureImg = doctor ? getSignatureByName(doctor, 'doctor') : '';
+  const signDateStr = doc.updatedAt ? formatDateTimeMinute(doc.updatedAt) : '';
+
   return (
     <div className="print-page" style={{ pageBreakAfter: 'always' }}>
       <div className="print-content" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-        {/* 页眉 */}
-        <div className="text-center mb-3 pb-2 border-b-2 border-slate-800">
-          <div className="flex items-center justify-center gap-2">
-            <img
-              src={nailongEmblem}
-              alt="院徽"
-              style={{ width: 50, height: 50, borderRadius: '50%', objectFit: 'cover' }}
-            />
-            <div className="text-center">
-              <div
-                style={{
-                  fontFamily: '"SimHei", "黑体", sans-serif',
-                  fontSize: 20,
-                  fontWeight: 'bold',
-                  letterSpacing: '2px',
-                }}
-              >
-                {hospitalName}
-              </div>
-              <div
-                style={{
-                  fontFamily: "'Palatino', Georgia, serif",
-                  fontSize: 10,
-                  fontStyle: 'italic',
-                  letterSpacing: '0.5px',
-                  marginTop: 1,
-                }}
-              >
-                {hospitalEn}
-              </div>
-            </div>
-          </div>
-          <div
-            className="text-lg font-bold tracking-widest mt-1.5"
-            style={{ fontFamily: '"SimHei", "黑体", sans-serif' }}
-          >
-            {doc.name}
-          </div>
-        </div>
-
-        {/* 患者信息栏 */}
-        <div
-          className="text-xs flex justify-between mb-3"
-          style={{ lineHeight: 1.6, color: '#1e293b' }}
-        >
-          <span>
-            姓名：{patient.name || ''}　性别：{patient.gender || ''}　年龄：
-            {patient.age || ''}岁　科别：{patient.department || ''}　病区：{ward || ''}　床号：
-            {bedNo || ''}
-          </span>
-          <span>
-            {patientNoLabel}：{patientNo || ''}　入院日期：{admitDateStr || ''}
-          </span>
-        </div>
+        {/* 页眉 + 患者信息 */}
+        <EmrDocumentHeader title={doc.name} patient={patient} />
 
         {/* 文书内容 */}
         <div
@@ -684,40 +627,68 @@ function DocPrintPage({
             minHeight: 200,
           }}
         >
-          {lines.map((line, i) => (
+          {lines.map((line: string, i: number) => (
             <div key={i}>{line || '\u00A0'}</div>
           ))}
         </div>
 
-        {/* 签名 */}
-        <div className="flex justify-end mt-8">
-          <div style={{ minWidth: 240, fontSize: 14 }}>
-            <div className="flex items-end">
-              <span style={{ width: 72, flexShrink: 0 }}>医师签名：</span>
+        {/* 签名：右下对齐，样式与首程/日常病程打印一致 */}
+        <div className="flex justify-end" style={{ marginTop: 14 }}>
+          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 220, fontFamily: 'SimSun, 宋体, serif', fontSize: 14, color: '#1e293b' }}>
+            {/* 签名行 */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, minHeight: 28 }}>
+              <span style={{ width: 72, flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', paddingBottom: 2 }}>
+                医师签名：
+              </span>
+              {doctor && (
+                <span style={{ whiteSpace: 'nowrap', flexShrink: 0, paddingLeft: 4, paddingBottom: 2 }}>
+                  {doctor}
+                </span>
+              )}
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 90,
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'flex-end',
+                  height: 28,
+                  borderBottom: '1px solid #1e293b',
+                  paddingRight: 4,
+                }}
+              >
+                {signatureImg ? (
+                  <img
+                    src={signatureImg}
+                    alt="电子签名"
+                    style={{
+                      maxWidth: 90,
+                      maxHeight: 28,
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      background: 'transparent',
+                      display: 'block',
+                    }}
+                  />
+                ) : null}
+              </div>
+            </div>
+            {/* 日期行 */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
+              <span style={{ width: 72, flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', paddingBottom: 2 }}>
+                日　　期：
+              </span>
               <span
                 style={{
                   flex: 1,
-                  borderBottom: '1px solid #000',
-                  height: 28,
-                  textAlign: 'center',
+                  minWidth: 90,
+                  borderBottom: '1px solid #1e293b',
+                  paddingLeft: 4,
                   paddingBottom: 2,
                 }}
               >
-                {doctor || '＿＿＿'}
-              </span>
-            </div>
-            <div className="flex items-end mt-1">
-              <span style={{ width: 72, flexShrink: 0 }}>日　　期：</span>
-              <span
-                style={{
-                  flex: 1,
-                  borderBottom: '1px solid #000',
-                  height: 24,
-                  textAlign: 'center',
-                  fontSize: 12,
-                }}
-              >
-                {doc.updatedAt || ''}
+                {signDateStr || ''}
               </span>
             </div>
           </div>
@@ -727,7 +698,7 @@ function DocPrintPage({
   );
 }
 
-// 空白补页（纯白，无页眉无页码；预览时显示淡灰色水印，打印时隐藏）
+// 空白补页（完全空白，纯白A4，无任何文字/水印/页码/页眉页脚）
 function BlankPage() {
   return (
     <div
@@ -737,28 +708,8 @@ function BlankPage() {
         width: '100%',
         height: '100%',
         background: '#fff',
-        position: 'relative',
       }}
-    >
-      {/* 预览水印：打印时隐藏 */}
-      <div
-        className="print-hide"
-        style={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          fontSize: 32,
-          color: '#e2e8f0',
-          letterSpacing: '8px',
-          fontWeight: 'bold',
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-      >
-        空白页
-      </div>
-    </div>
+    />
   );
 }
 
@@ -1097,7 +1048,7 @@ export default function EmrPrintPreview({
                       style={{
                         width: '210mm',
                         minHeight: '297mm',
-                        padding: '15mm 18mm',
+                        padding: '12mm 15mm 15mm 18mm',
                         boxSizing: 'border-box',
                       }}
                     >
@@ -1119,45 +1070,23 @@ export default function EmrPrintPreview({
                       <DocPrintPage
                         doc={item.doc}
                         patient={patient}
-                        hospitalName={hName}
-                        hospitalEn={hEn}
                       />
                     </div>
                   </div>
                 );
               }
-              // blank 页：纯白，打印时无任何文字
+              // blank 页：完全空白，纯白A4，无任何文字/水印/页码
               return (
                 <div key={`blank-${idx}`} className="relative">
-                  {/* 预览时显示页码占位说明 */}
-                  <div className="print-hide text-center text-xs text-slate-400 mt-1 mb-1">
-                    第 {item.pageNum} 页 / 共 {totalPages} 页（空白页）
-                  </div>
                   <div
-                    className="a4-page shadow-lg bg-white relative"
+                    className="a4-page bg-white"
                     style={{
                       width: '210mm',
                       minHeight: '297mm',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      background: '#fff',
                       boxSizing: 'border-box',
                     }}
-                  >
-                    {/* 预览水印（打印隐藏） */}
-                    <div
-                      className="print-hide"
-                      style={{
-                        fontSize: 36,
-                        color: '#e2e8f0',
-                        letterSpacing: '10px',
-                        fontWeight: 'bold',
-                        userSelect: 'none',
-                      }}
-                    >
-                      空 白 页
-                    </div>
-                  </div>
+                  />
                 </div>
               );
             })}

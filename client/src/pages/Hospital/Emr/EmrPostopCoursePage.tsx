@@ -22,6 +22,10 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -76,9 +80,6 @@ const BLANK_POSTOP_COURSE_TEMPLATE = `【一般项目】
 5. 并发症预防：
 6. 复查项目：
 `;
-
-const escapeHtml = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export default function EmrPostopCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -226,8 +227,6 @@ export default function EmrPostopCoursePage() {
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
-    const contentHtml = escapeHtml(content);
-
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>术后首次病程记录</title>
 <style>
@@ -241,7 +240,8 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
 .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+.print-pre { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+${EMR_SECTION_TITLE_CSS}
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: relative; padding-right: 10mm; padding-bottom: 30mm; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; position: relative; z-index: 1; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
@@ -267,7 +267,7 @@ img { max-width: 100%; }
   </div>
   <h1 class="print-title">术后首次病程记录</h1>
   <div class="print-body">
-    <pre class="print-pre">${contentHtml}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-row">
@@ -438,9 +438,11 @@ img { max-width: 100%; }
                 className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
               />
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
+              <div
+                className="text-sm text-slate-700 leading-relaxed font-sans"
+                style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+              />
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right relative">
@@ -490,7 +492,10 @@ img { max-width: 100%; }
 
           {/* 正文内容 */}
           <div className="print-body">
-            <pre className="print-pre">{content}</pre>
+            <div
+              className="print-pre"
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            />
           </div>
 
           {/* 签名区 */}
@@ -591,14 +596,16 @@ img { max-width: 100%; }
             color: #1a202c !important;
           }
           .print-pre {
-            white-space: pre-wrap !important;
-            word-wrap: break-word !important;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
             margin: 0 !important;
           }
+          .emr-section-title { margin: 12px 0 6px !important; }
+          .emr-section-title-cn { font-size: 15.4px !important; font-weight: bold !important; color: #1a202c !important; line-height: 1.4 !important; }
+          .emr-section-title-en { font-size: 11.5px !important; font-weight: 500 !important; color: #475569 !important; letter-spacing: 0.12em !important; line-height: 1.4 !important; margin-top: 1px !important; text-transform: uppercase !important; }
+          .emr-paragraph { margin: 0 !important; font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; white-space: normal !important; }
           .print-signature-block {
             margin-top: 40px !important;
             padding-top: 16px !important;

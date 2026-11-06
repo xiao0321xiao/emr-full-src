@@ -16,6 +16,14 @@ export function formatDateTime(dateStr: string | undefined | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+export function formatDateTimeMinute(dateStr: string | undefined | null): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function formatDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -36,6 +44,33 @@ export function getNowDateTimeString(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+export function getNowDateTimeMinuteString(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const TITLE_EN_MAP: Record<string, string> = {
+  '入院记录': 'ADMISSION RECORD',
+  '首次病程记录': 'FIRST COURSE RECORD',
+  '日常病程记录': 'DAILY PROGRESS NOTE',
+  '上级医师查房记录': 'SENIOR PHYSICIAN WARD ROUND RECORD',
+  '术前小结': 'PREOPERATIVE SUMMARY',
+  '术后首次病程记录': 'FIRST POSTOPERATIVE NOTE',
+  '疑难病例讨论': 'DIFFICULT CASE DISCUSSION',
+  '交接班记录': 'HANDOVER RECORD',
+  '转科记录': 'TRANSFER RECORD',
+  '手术记录': 'OPERATION RECORD',
+  '麻醉记录': 'ANESTHESIA RECORD',
+  '出院小结': 'DISCHARGE SUMMARY',
+  '死亡记录': 'DEATH RECORD',
+  '会诊单': 'CONSULTATION SHEET',
+  '转诊单': 'REFERRAL FORM',
+  '住院须知/入院告知': 'ADMISSION NOTICE',
+  '知情同意书': 'INFORMED CONSENT',
+  '再入院记录': 'READMISSION RECORD',
+};
+
 interface EmrDocumentHeaderProps {
   title: string;
   patient: Patient | null;
@@ -43,6 +78,7 @@ interface EmrDocumentHeaderProps {
   extraRightInfo?: string;
   admissionDateLabel?: string;
   admissionDateValue?: string;
+  titleEn?: string;
 }
 
 export function EmrDocumentHeader({
@@ -52,10 +88,21 @@ export function EmrDocumentHeader({
   extraRightInfo = '',
   admissionDateLabel = '入院日期',
   admissionDateValue,
+  titleEn: titleEnProp = '',
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
   const hEn = hospitalEnName || DEFAULT_HOSPITAL_EN;
+
+  // 标题英文名：传入优先 → 映射表查找 → 动态模式匹配 → 空字符串
+  const resolvedTitleEn: string = (() => {
+    if (titleEnProp) return titleEnProp;
+    if (TITLE_EN_MAP[title]) return TITLE_EN_MAP[title];
+    // 匹配「第N次入院记录」模式（如：第2次入院记录）
+    const readmissionMatch = title.match(/^第\d+次入院记录$/);
+    if (readmissionMatch) return 'READMISSION RECORD';
+    return '';
+  })();
 
   const bedNo = patient?.bedNo || '—';
   const patientNo = patient?.patientNo || '—';
@@ -64,8 +111,8 @@ export function EmrDocumentHeader({
   const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
   const wardDisplay = ward || '—';
   const admitDate = admissionDateValue
-    ? formatDateTime(admissionDateValue)
-    : formatDateTime(patient?.admissionDate);
+    ? formatDateTimeMinute(admissionDateValue)
+    : formatDateTimeMinute(patient?.admissionDate);
 
   const dash = '—';
 
@@ -75,15 +122,9 @@ export function EmrDocumentHeader({
         hospitalName={hName}
         hospitalEn={hEn}
         title={title}
-        cnFontSize={24}
-        enFontSize={13}
-        cnLetterSpacing="2px"
-        enLetterSpacing="0.5px"
-        titleFontSize={24}
-        titleLetterSpacing="0.15em"
-        hospitalBlockWidth={420}
+        titleEn={resolvedTitleEn}
+        emblemSize={46}
         showDivider={true}
-        dividerWidth="1.5px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
       />
       <div
@@ -92,10 +133,10 @@ export function EmrDocumentHeader({
           fontSize: '12.5px',
           fontFamily: 'SimSun, 宋体, serif',
           color: '#000',
-          marginTop: '2px',
+          marginTop: '8px',
           padding: '0 2px',
           boxSizing: 'border-box',
-          marginBottom: 12,
+          marginBottom: '8px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
@@ -106,7 +147,7 @@ export function EmrDocumentHeader({
           <span style={{ whiteSpace: 'nowrap' }}>病区：{wardDisplay}</span>
           <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '8px', flexWrap: 'nowrap' }}>
           <span style={{ whiteSpace: 'nowrap' }}>{patientNoLabel}：{patientNo}</span>
           {extraRightInfo && <span style={{ whiteSpace: 'nowrap' }}>{extraRightInfo}</span>}
           <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>{admissionDateLabel}：{admitDate}</span>
@@ -165,7 +206,7 @@ export function EmrSignatureBlock({
 }: EmrSignatureBlockProps) {
   const [imgError, setImgError] = useState(false);
   const handleImgError = useCallback(() => setImgError(true), []);
-  const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
+  const dateTimeStr = dateValue ? formatDateTimeMinute(dateValue) : getNowDateTimeMinuteString();
   const dash = '—';
 
   // 标签宽度：容纳最宽的"日　　期："（5 个全角字宽 + 余量），两行标签左对齐

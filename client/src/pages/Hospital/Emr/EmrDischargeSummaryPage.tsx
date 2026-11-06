@@ -20,6 +20,10 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
@@ -124,7 +128,8 @@ export default function EmrDischargeSummaryPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; }
   .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; }
@@ -154,7 +159,7 @@ export default function EmrDischargeSummaryPage() {
   </div>
   <h1 class="print-title">出 院 小 结</h1>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
@@ -348,9 +353,11 @@ export default function EmrDischargeSummaryPage() {
                 className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
               />
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
+              <div
+                className="text-sm text-slate-700 leading-relaxed font-sans"
+                style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+              />
             )}
             <EmrSignatureBlock
               signingDoctor={signingDoctor}

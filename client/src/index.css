@@ -1275,3 +1275,31 @@ img[alt*="sig"] {
 .doc-emr-icd .absolute .Search {
   display: none;
 }
+
+/* 病程文书二级标题（中英文双行） */
+.emr-section-title {
+  margin: 12px 0 6px;
+  text-align: left;
+}
+.emr-section-title-cn {
+  font-size: 15.4px;
+  font-weight: bold;
+  color: #1a202c;
+  line-height: 1.4;
+}
+.emr-section-title-en {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #475569;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  margin-top: 1px;
+  text-transform: uppercase;
+}
+.emr-paragraph {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #1a202c;
+  white-space: normal;
+}

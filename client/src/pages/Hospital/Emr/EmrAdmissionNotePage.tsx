@@ -35,6 +35,10 @@ import {
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
@@ -195,7 +199,8 @@ export default function EmrAdmissionNotePage() {
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
   .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
   .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
@@ -228,7 +233,7 @@ export default function EmrAdmissionNotePage() {
     </div>
   </div>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
@@ -381,9 +386,11 @@ export default function EmrAdmissionNotePage() {
                 className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed doc-emr-textarea doc-body-text"
               />
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
+              <div
+                className="text-sm text-slate-700 leading-relaxed font-sans"
+                style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+              />
             )}
               <EmrSignatureBlock
                 signingDoctor={signingDoctor}

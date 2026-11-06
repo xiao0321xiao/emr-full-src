@@ -19,6 +19,10 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import {
+  renderEmrSectionsHtml,
+  EMR_SECTION_TITLE_CSS,
+} from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -159,7 +163,8 @@ export default function EmrPreopSummaryPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
   .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
@@ -197,7 +202,7 @@ export default function EmrPreopSummaryPage() {
   </div>
   <h1 class="print-title">术 前 小 结</h1>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>
   <div class="print-signature-block">
     <div>
@@ -381,9 +386,11 @@ export default function EmrPreopSummaryPage() {
                 className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
               />
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
+              <div
+                className="text-sm text-slate-700 leading-relaxed font-sans"
+                style={{ fontFamily: 'SimSun, 宋体, serif' }}
+                dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+              />
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right relative pr-4 pb-[30mm]">

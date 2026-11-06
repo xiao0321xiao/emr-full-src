@@ -42,7 +42,7 @@ const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 const DEFAULT_CN_FONT = 'SimSun, "宋体", "Songti SC", serif';
-const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
+const DEFAULT_EN_FONT = "'Times New Roman', Times, 'SimSun', serif";
 const DEFAULT_TITLE_FONT = 'SimSun, "宋体", "Songti SC", serif';
 
 export function PrintDocumentHeader({
@@ -51,28 +51,28 @@ export function PrintDocumentHeader({
   hospitalEnName,
   hospitalEn,
   title,
-  emblemSize = 67,
-  cnFontSize = 24,
-  enFontSize = 13,
-  titleFontSize = 22,
-  cnLetterSpacing = '2px',
-  enLetterSpacing = '1px',
+  emblemSize = 46,
+  cnFontSize = 38,
+  enFontSize = 15,
+  titleFontSize = 28,
+  cnLetterSpacing = '4px',
+  enLetterSpacing = '1.8px',
   showDivider = true,
-  dividerWidth = '2px',
-  titleLetterSpacing = '0.15em',
+  dividerWidth = '1.5px',
+  titleLetterSpacing = '0.2em',
   rightContent,
   subtitleContent,
   cnFontFamily = DEFAULT_CN_FONT,
   enFontFamily = DEFAULT_EN_FONT,
   titleFontFamily = DEFAULT_TITLE_FONT,
   titleEn,
-  titleEnFontSize = 14,
-  titleEnLetterSpacing = '2px',
+  titleEnFontSize = 11,
+  titleEnLetterSpacing = '0.3em',
   className = '',
   titleMarginBottom = 10,
   titleMarginTop = 8,
   hospitalBlockWidth,
-  cnEnGap = 2,
+  cnEnGap = 3,
   info,
 }: PrintHeaderProps) {
   // hospitalEnName 优先，hospitalEn 作为向后兼容别名
@@ -85,7 +85,7 @@ export function PrintDocumentHeader({
   const cnFontStyle: React.CSSProperties = {
     fontFamily: cnFontFamily,
     fontSize: cnFontSize,
-    fontWeight: 'bold',
+    fontWeight: 700,
     color: '#000',
     letterSpacing: cnLetterSpacing,
     lineHeight: 1.25,
@@ -105,9 +105,9 @@ export function PrintDocumentHeader({
   const enFontStyle: React.CSSProperties = {
     fontFamily: enFontFamily,
     fontSize: enFontSize,
-    fontWeight: 500,
+    fontWeight: 400,
+    fontStyle: 'normal',
     color: '#000',
-    fontStyle: 'italic',
     letterSpacing: enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
@@ -134,7 +134,7 @@ export function PrintDocumentHeader({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 6,
+          gap: 12,
           width: '100%',
         }}
       >
@@ -199,38 +199,41 @@ export function PrintDocumentHeader({
       {/* 主标题区（横线上方） */}
       {title && (
         <div style={{ textAlign: 'center', marginTop: titleMarginTop, marginBottom: 4 }}>
-          <div
-            style={{
-              fontSize: titleFontSize,
-              fontWeight: 'bold',
-              letterSpacing: titleLetterSpacing,
-              fontFamily: titleFontFamily,
-              color: '#000',
-              lineHeight: 1.3,
-              whiteSpace: 'nowrap',
-              display: 'inline-block',
-            }}
-          >
-            {title}
-          </div>
-          {titleEn && (
+          <div style={{ display: 'inline-block', textAlign: 'center' }}>
             <div
               style={{
-                fontSize: titleEnFontSize,
-                fontWeight: 500,
-                letterSpacing: titleEnLetterSpacing,
-                fontFamily: enFontFamily,
-                fontStyle: 'italic',
+                fontSize: titleFontSize,
+                fontWeight: 700,
+                letterSpacing: titleLetterSpacing,
+                fontFamily: titleFontFamily,
                 color: '#000',
                 lineHeight: 1.3,
                 whiteSpace: 'nowrap',
-                marginTop: 2,
                 display: 'inline-block',
               }}
             >
-              {titleEn}
+              {title}
             </div>
-          )}
+            {titleEn && (
+              <div
+                style={{
+                  fontSize: titleEnFontSize,
+                  fontWeight: 500,
+                  fontFamily: "'Times New Roman', Times, serif",
+                  color: '#000',
+                  lineHeight: 1.3,
+                  whiteSpace: 'nowrap',
+                  marginTop: 2,
+                  display: 'block',
+                  width: '100%',
+                  textAlign: 'justify',
+                  textAlignLast: 'justify',
+                }}
+              >
+                {titleEn}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
