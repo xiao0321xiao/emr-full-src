@@ -2,7 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { Image } from '@client/src/components/ui/image';
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 export interface BillDetailItem {
   id: string;
@@ -191,7 +191,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
 
   const labelStyle: React.CSSProperties = {
     ...cellStyle,
-    width: '12%',
+    width: '9%',
     textAlign: 'center',
     fontWeight: 'normal',
     background: '#f5f5f5',
@@ -201,6 +201,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
   const valueStyle: React.CSSProperties = {
     ...cellStyle,
     textAlign: 'left',
+    whiteSpace: 'nowrap',
   };
 
   const thStyle: React.CSSProperties = {
@@ -208,6 +209,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
     textAlign: 'center',
     fontWeight: 'bold',
     background: '#f0f0f0',
+    whiteSpace: 'nowrap',
   };
 
   const total = data.total ?? data.items?.reduce((s, it) => s + it.amount, 0) ?? 0;
@@ -236,15 +238,15 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           dividerWidth="3px"
           titleMarginBottom={2}
           subtitleContent={
-            <>
+            <div style={{ padding: '0 4px', marginBottom: 6 }}>
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  fontSize: 11,
+                  fontSize: 12.5,
+                  fontFamily: '"SimSun", "宋体", serif',
                   color: '#000',
-                  padding: '0 4px',
-                  marginBottom: 6,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <span>单号：{data.billNo || data.id}</span>
@@ -257,12 +259,44 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                   )}
                 </span>
               </div>
-            </>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 10.5,
+                  fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                  fontStyle: 'italic',
+                  color: '#000',
+                  marginTop: 2,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>Bill No.: {data.billNo || data.id}</span>
+                <span>
+                  Status:{' '}
+                  {data.status === 'paid' ? (
+                    <span style={{ color: '#38a169', fontWeight: 'bold' }}>PAID</span>
+                  ) : (
+                    <span style={{ color: '#dd6b20', fontWeight: 'bold' }}>PENDING</span>
+                  )}
+                </span>
+              </div>
+            </div>
           }
         />
 
         {/* 患者信息表格 */}
         <table style={tableStyle}>
+          <colgroup>
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '28%' }} />
+          </colgroup>
           <tbody>
             <tr className="no-break-inside">
               <td style={labelStyle}>姓名</td>
@@ -284,7 +318,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             </tr>
             <tr className="no-break-inside">
               <td style={labelStyle}>手术名称</td>
-              <td style={{ ...valueStyle, minHeight: 32 }} colSpan={5}>
+              <td style={{ ...valueStyle, minHeight: 32, whiteSpace: 'normal' }} colSpan={5}>
                 {data.surgeryName || DASH}
               </td>
               <td style={labelStyle}>手术级别</td>
@@ -292,7 +326,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
             </tr>
             <tr className="no-break-inside">
               <td style={labelStyle}>麻醉方式</td>
-              <td style={valueStyle} colSpan={7}>{data.anesthesiaType || DASH}</td>
+              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={7}>{data.anesthesiaType || DASH}</td>
             </tr>
           </tbody>
         </table>
@@ -316,14 +350,22 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
 
         {/* 费用明细表 */}
         <table style={tableStyle}>
+          <colgroup>
+            <col style={{ width: '6%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '34%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '20%' }} />
+          </colgroup>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thStyle, width: '6%' }}>序号</th>
               <th style={{ ...thStyle, width: '12%' }}>费用类别</th>
-              <th style={{ ...thStyle, width: '28%' }}>项目名称</th>
-              <th style={{ ...thStyle, width: '14%' }}>规格/单位</th>
+              <th style={{ ...thStyle, width: '34%' }}>项目名称</th>
+              <th style={{ ...thStyle, width: '18%' }}>规格/单位</th>
               <th style={{ ...thStyle, width: '10%' }}>数量</th>
-              <th style={{ ...thStyle, width: '14%' }}>金额(元)</th>
+              <th style={{ ...thStyle, width: '20%' }}>金额(元)</th>
             </tr>
           </thead>
           <tbody>
@@ -377,72 +419,19 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
           className="no-break-inside"
         >
           {/* 左侧：签名区 */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <span
-                style={{
-                  whiteSpace: 'nowrap',
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  fontWeight: 500,
-                  flexShrink: 0,
-                }}
-              >
-                收费员签名：
-              </span>
-              {cashierSigSrc ? (
-                <>
-                  <Image
-                    src={cashierSigSrc}
-                    alt="收费员签名"
-                    style={{
-                      maxHeight: 32,
-                      height: 32,
-                      width: 'auto',
-                      objectFit: 'contain',
-                      backgroundColor: 'transparent',
-                      display: 'block',
-                      flexShrink: 0,
-                      marginLeft: 20,
-                    }}
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      img.style.display = 'none';
-                      const fb = img.nextElementSibling as HTMLElement | null;
-                      if (fb) fb.style.display = 'inline-block';
-                    }}
-                  />
-                  <span
-                    style={{
-                      display: 'none',
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 22,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      marginLeft: 20,
-                    }}
-                  >
-                    {data.cashier}
-                  </span>
-                </>
-              ) : data.cashier ? (
-                <span
-                  style={{
-                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                    fontSize: 22,
-                    color: '#000',
-                    whiteSpace: 'nowrap',
-                    marginLeft: 20,
-                  }}
-                >
-                  {data.cashier}
-                </span>
-              ) : null}
-            </div>
-            <div style={{ fontSize: 11, color: '#000', fontWeight: 400 }}>
-              收费日期：{formatDate(data.createdAt)}
+          <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'nowrap' }}>
+              <div style={{ flex: '1 1 33%', minWidth: 0 }}>
+                <PrintSignatureColumn
+                  signLabel="收费员"
+                  name={data.cashier || ''}
+                  sigSrc={cashierSigSrc || ''}
+                  dateValue={formatDate(data.createdAt)}
+                  dateLabel="收费日期"
+                  fontFamily={FONT}
+                  fontSize={FONT_SIZE}
+                />
+              </div>
             </div>
           </div>
 

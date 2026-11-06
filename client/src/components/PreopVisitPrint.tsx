@@ -4,7 +4,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { Image } from '@client/src/components/ui/image';
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 interface DiagnosisItem {
   key: string;
@@ -74,6 +74,13 @@ const formatDate = (dateStr?: string): string => {
   return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`;
 };
 
+const formatDateShort = (dateStr?: string): string => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const riskLabel = (risk?: string): string => {
   if (!risk) return DASH;
   const map: Record<string, string> = {
@@ -107,8 +114,10 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   };
 
   const labelStyle: React.CSSProperties = {
-    width: '12%',
+    width: '10%',
     whiteSpace: 'nowrap',
+    fontWeight: 'bold',
+    textAlign: 'center',
     background: '#fff',
   };
 
@@ -164,6 +173,9 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     return DASH;
   };
 
+  const visitDate = formatDate(data.date);
+  const visitDateShort = formatDateShort(data.date);
+
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
@@ -177,6 +189,42 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           titleLetterSpacing="0.15em"
           showDivider={false}
           hospitalBlockWidth={420}
+          subtitleContent={
+            <div
+              style={{
+                width: '100%',
+                textAlign: 'center',
+                marginTop: 4,
+                marginBottom: 4,
+              }}
+              className="no-break-inside"
+            >
+              <div
+                style={{
+                  fontFamily: '"SimSun", "宋体", "Songti SC", serif',
+                  fontSize: 12.5,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.4,
+                }}
+              >
+                访视单号：{data.id || DASH}　　科室：{data.dept || DASH}　　访视日期：{visitDate}
+              </div>
+              <div
+                style={{
+                  fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                  fontSize: 10.5,
+                  fontStyle: 'italic',
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.4,
+                  marginTop: 2,
+                }}
+              >
+                Visit No.: {data.id || DASH}　　Department: {data.dept || DASH}　　Visit Date: {visitDateShort}
+              </div>
+            </div>
+          }
           className="no-break-inside"
         />
 
@@ -221,7 +269,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
-            <span className="print-label" style={{ display: 'inline-block', width: '4em', textAlign: 'justify', textAlignLast: 'justify', whiteSpace: 'nowrap', flexShrink: 0 }}>住院号：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center' }}>{data.patientNo || DASH}</span>
+            <span className="print-label" style={{ display: 'inline-block', width: '5em', textAlign: 'justify', textAlignLast: 'justify', whiteSpace: 'nowrap', flexShrink: 0 }}>住院号：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center' }}>{data.patientNo || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
@@ -233,9 +281,9 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         <table className="print-table no-break-inside">
           <tbody>
             <tr>
-              <th style={{ ...labelStyle, width: '14%' }}>访视单号</th>
-              <td style={{ ...valueStyle, width: '36%' }}>{data.id || DASH}</td>
-              <th style={{ ...labelStyle, width: '14%' }}>访视日期</th>
+              <th style={{ ...labelStyle, width: '15%' }}>访视单号</th>
+              <td style={{ ...valueStyle, width: '35%' }}>{data.id || DASH}</td>
+              <th style={{ ...labelStyle, width: '15%' }}>访视日期</th>
               <td style={valueStyle}>{data.date || DASH}</td>
             </tr>
             <tr>
@@ -313,8 +361,8 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               <td style={valueStyle}>{get(data.bloodType)}</td>
             </tr>
             <tr>
-              <th style={labelStyle}>过敏史</th>
-              <td style={{ whiteSpace: 'normal' }} colSpan={3}>
+              <th style={{ ...labelStyle, verticalAlign: 'top' }}>过敏史</th>
+              <td style={{ whiteSpace: 'normal', verticalAlign: 'top' }} colSpan={3}>
                 {get(data.allergy)}
               </td>
             </tr>
@@ -436,7 +484,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 签名区：右下角 */}
+        {/* 签名区：右下角单栏 */}
         <div
           style={{
             marginTop: 28,
@@ -445,131 +493,18 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           }}
           className="no-break-inside"
         >
-          <div style={{ width: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
-            {/* 签名行 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-              <span style={{
-                flexShrink: 0,
-                width: '6em',
-                minWidth: '6em',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                textJustify: 'inter-character',
-                color: '#000',
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-                paddingBottom: 2,
-                lineHeight: 1.5,
-              }}>
-                访视医师签名：
-              </span>
-              <div style={{
-                flex: 1,
-                minWidth: 0,
-                minHeight: 40,
-                borderBottom: '1px solid #000',
-                paddingBottom: 2,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                gap: 6,
-              }}>
-                {data.anesthetist && (
-                  <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    {data.anesthetist}
-                  </span>
-                )}
-                {visitorSigSrc ? (
-                  <Image
-                    src={visitorSigSrc}
-                    alt="访视医师签名"
-                    style={{
-                      maxHeight: 36,
-                      height: 36,
-                      width: 'auto',
-                      objectFit: 'contain',
-                      backgroundColor: 'transparent',
-                      display: 'block',
-                      flexShrink: 0,
-                      opacity: 0.9,
-                    }}
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      img.style.display = 'none';
-                      const fb = img.nextElementSibling as HTMLElement | null;
-                      if (fb) fb.style.display = 'inline-block';
-                    }}
-                  />
-                ) : null}
-                {visitorSigSrc && (
-                  <span
-                    style={{
-                      display: 'none',
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.anesthetist}
-                  </span>
-                )}
-                {!visitorSigSrc && data.anesthetist && (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.anesthetist}
-                  </span>
-                )}
-              </div>
-            </div>
-            {/* 日期行：标签与签名标签同宽，左端对齐 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: 10, minHeight: 44, gap: 6 }}>
-              <span style={{
-                flexShrink: 0,
-                width: '6em',
-                minWidth: '6em',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                textJustify: 'inter-character',
-                color: '#000',
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-                paddingBottom: 2,
-                lineHeight: 1.5,
-              }}>
-                日　　期：
-              </span>
-              <div style={{
-                flex: 1,
-                minWidth: 0,
-                minHeight: 40,
-                borderBottom: '1px solid #000',
-                paddingBottom: 2,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-              }}>
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
-                }}>
-                  {formatDate(data.date)}
-                </span>
-              </div>
-            </div>
+          <div style={{ width: 280 }}>
+            <PrintSignatureColumn
+              signLabel="访视医师"
+              name={data.anesthetist || ''}
+              sigSrc={visitorSigSrc}
+              dateValue={visitDate}
+              dateLabel="日期"
+              labelWidth="6em"
+              fontFamily={FONT}
+              dateFontFamily={FONT}
+              fontSize={FONT_SIZE}
+            />
           </div>
         </div>
 

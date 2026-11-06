@@ -315,6 +315,19 @@ export class HisService implements OnModuleInit {
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
+    // 异步串行初始化：延迟启动，避免与旧进程遗留连接竞争，
+    // 且全部错误吞掉，绝不允许初始化异常杀掉整个 Node 进程。
+    void (async () => {
+      await new Promise((r) => setTimeout(r, 8000));
+      try {
+        await this.initAll();
+      } catch (err) {
+        this.logger.warn('HIS 全量初始化失败: ' + (err as Error).message);
+      }
+    })();
+  }
+
+  private async initAll(): Promise<void> {
     // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列）
     try {
       await this.ensureUserSchema();
@@ -394,27 +407,57 @@ export class HisService implements OnModuleInit {
       this.logger.warn('HIS 医生签名初始化失败，跳过: ' + (err as Error).message);
     }
 
-    // 预置科室数据（30+临床科室 + 医技/职能科室）
-    void this.seedDepartments();
-    // 预置系统字典
-    this.seedDictItems();
-    // 预置检查检验项目
-    this.seedExamItems();
-    // 预置医保政策
-    this.seedInsurancePolicies();
-    // 预置药品库存
-    void this.seedDrugInventory();
-    // 清理全站测试/假数据（患者、病历、申请单等）——先清理再播种
-    void this.cleanupTestData();
-    // 预置患者初始数据
-    void this.seedPatients();
-    // 预置住院患者初始数据
-    void this.seedInpatients();
-    // 预置门诊病历初始数据（MDT 多学科会诊示例）
-    void this.seedClinicRecords();
-    // 预置诊断证明种子数据
-    void this.seedCertificates();
-    // 预置系统日志一条启动记录
+    // 串行初始化种子数据（避免并发打满数据库连接池）
+    try {
+      await this.seedDepartments();
+    } catch (err) {
+      this.logger.warn('HIS 科室种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      this.seedDictItems();
+    } catch (err) {
+      this.logger.warn('HIS 字典种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      this.seedExamItems();
+    } catch (err) {
+      this.logger.warn('HIS 检查项目种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      this.seedInsurancePolicies();
+    } catch (err) {
+      this.logger.warn('HIS 医保政策种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.seedDrugInventory();
+    } catch (err) {
+      this.logger.warn('HIS 药品库存种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.cleanupTestData();
+    } catch (err) {
+      this.logger.warn('HIS 测试数据清理失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.seedPatients();
+    } catch (err) {
+      this.logger.warn('HIS 患者种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.seedInpatients();
+    } catch (err) {
+      this.logger.warn('HIS 住院患者种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.seedClinicRecords();
+    } catch (err) {
+      this.logger.warn('HIS 门诊病历种子初始化失败，跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.seedCertificates();
+    } catch (err) {
+      this.logger.warn('HIS 诊断证明种子初始化失败，跳过: ' + (err as Error).message);
+    }
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
 
@@ -622,6 +665,10 @@ export class HisService implements OnModuleInit {
     }
   }
 
+  private async seedDictItemsPromise(): Promise<void> {
+    this.seedDictItems();
+  }
+
   private seedInsurancePolicies(): void {
     const policies: Omit<HisInsurancePolicy, 'id'>[] = [
       { policyKey: 'reimbursement_rate_inpatient', policyName: '住院报销比例', policyValue: '0.85', description: '住院费用医保报销比例' },
@@ -634,10 +681,18 @@ export class HisService implements OnModuleInit {
     }
   }
 
+  private async seedInsurancePoliciesPromise(): Promise<void> {
+    this.seedInsurancePolicies();
+  }
+
   private seedExamItems(): void {
     if (this.store.examItems.length > 0) return;
     this.store.examItems = [...EXAM_ITEM_SEEDS];
     this.logger.log(`HIS 检查检验项目已预置：${EXAM_ITEM_SEEDS.length} 项`);
+  }
+
+  private async seedExamItemsPromise(): Promise<void> {
+    this.seedExamItems();
   }
 
   async listExamItems(params: {
@@ -6411,18 +6466,22 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 预置住院患者初始数据
+  // 预置住院患者初始数据（按住院号逐条补插，缺哪条补哪条）
   private async seedInpatients(): Promise<void> {
     try {
-      const SEED_MARKER_KEY = 'seed_inpatients_v1';
+      const SEED_MARKER_KEY = 'seed_inpatients_v2';
 
       const seedInpatientNos = ['ZY0978545449', 'ZY2206104954'];
-      const [{ existingCount }] = await this.db
-        .select({ existingCount: count() })
+
+      const existingRows = await this.db
+        .select({ inpatientNo: hisInpatients.inpatientNo })
         .from(hisInpatients)
         .where(inArray(hisInpatients.inpatientNo, seedInpatientNos));
 
-      if (Number(existingCount) >= seedInpatientNos.length) {
+      const existingNos = new Set(existingRows.map((r: { inpatientNo: string }) => r.inpatientNo));
+      const missingNos = seedInpatientNos.filter((no: string) => !existingNos.has(no));
+
+      if (missingNos.length === 0) {
         const [marker] = await this.db
           .select({ settingValue: appSettings.settingValue })
           .from(appSettings)
@@ -6451,81 +6510,74 @@ export class HisService implements OnModuleInit {
       // 确保该科室有床位
       await this.ensureBedsForDepartment(psyDept.id);
 
-      // 查找一病区 005 号床（一病区 = 001-100）
-      const [targetBed] = await this.db
+      // 查找一病区 005 号床、006 号床（一病区 = 001-100）
+      const beds = await this.db
         .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
         .from(hisBeds)
         .where(and(
           eq(hisBeds.deptId, psyDept.id),
-          eq(hisBeds.bedNo, '005'),
-        ))
-        .limit(1);
+          inArray(hisBeds.bedNo, ['005', '006']),
+        ));
+      const bedMap = new Map(beds.map((b: { bedNo: string; id: string; ward: string }) => [b.bedNo, b]));
+      const targetBed = bedMap.get('005');
+      const bed006 = bedMap.get('006');
 
       const diagnosisLi = '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐；反社会型人格障碍；恋童症；性受虐症；先天性阴茎发育不全；包皮龟头炎；痔疮；肛裂；近视；散光；性早熟';
-
-      // 查找006号床（雷琪媛）
-      const [bed006] = await this.db
-        .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
-        .from(hisBeds)
-        .where(and(
-          eq(hisBeds.deptId, psyDept.id),
-          eq(hisBeds.bedNo, '006'),
-        ))
-        .limit(1);
-
       const diagnosisLei = '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍';
 
       await this.db.transaction(async (tx) => {
-        const [insertedLi] = await tx.insert(hisInpatients).values({
-          inpatientNo: 'ZY0978545449',
-          patientName: '李仁杰',
-          gender: '男',
-          age: '15岁',
-          phone: '13900139003',
-          address: '湖南省郴州市嘉禾县天平苑小区',
-          idCard: '110101196803120012',
-          admittingDeptId: psyDept.id,
-          currentDeptId: psyDept.id,
-          bedId: targetBed?.id,
-          admissionDate: new Date('2026-11-03T08:30:00+08:00'),
-          status: 'admitted',
-          diagnosis: diagnosisLi,
-          nursingGrade: '二级护理',
-          dietType: '普通饮食',
-          depositPaid: '5000',
-        }).returning({ id: hisInpatients.id });
+        if (missingNos.includes('ZY0978545449')) {
+          const [insertedLi] = await tx.insert(hisInpatients).values({
+            inpatientNo: 'ZY0978545449',
+            patientName: '李仁杰',
+            gender: '男',
+            age: '15岁',
+            phone: '13900139003',
+            address: '湖南省郴州市嘉禾县天平苑小区',
+            idCard: '110101196803120012',
+            admittingDeptId: psyDept.id,
+            currentDeptId: psyDept.id,
+            bedId: targetBed?.id,
+            admissionDate: new Date('2026-11-03T08:30:00+08:00'),
+            status: 'admitted',
+            diagnosis: diagnosisLi,
+            nursingGrade: '二级护理',
+            dietType: '普通饮食',
+            depositPaid: '5000',
+          }).returning({ id: hisInpatients.id });
 
-        // 占用床位
-        if (targetBed?.id && insertedLi?.id) {
-          await tx.update(hisBeds)
-            .set({ status: 'occupied' })
-            .where(eq(hisBeds.id, targetBed.id));
+          if (targetBed?.id && insertedLi?.id) {
+            await tx.update(hisBeds)
+              .set({ status: 'occupied' })
+              .where(eq(hisBeds.id, targetBed.id));
+          }
         }
 
-        // 雷琪媛 - 妇科转精神心理科住院
-        const [insertedLei] = await tx.insert(hisInpatients).values({
-          inpatientNo: 'ZY2206104954',
-          patientName: '雷琪媛',
-          gender: '女',
-          age: '17岁',
-          phone: '13800138002',
-          address: '北京市海淀区中关村大街1号',
-          idCard: '110102200905151234',
-          admittingDeptId: psyDept.id,
-          currentDeptId: psyDept.id,
-          bedId: bed006?.id,
-          admissionDate: new Date('2026-10-25T09:15:00+08:00'),
-          status: 'admitted',
-          diagnosis: diagnosisLei,
-          nursingGrade: '二级护理',
-          dietType: '普通饮食',
-          depositPaid: '3000',
-        }).returning({ id: hisInpatients.id });
+        if (missingNos.includes('ZY2206104954')) {
+          const [insertedLei] = await tx.insert(hisInpatients).values({
+            inpatientNo: 'ZY2206104954',
+            patientName: '雷琪媛',
+            gender: '女',
+            age: '17岁',
+            phone: '13800138002',
+            address: '北京市海淀区中关村大街1号',
+            idCard: '110102200905151234',
+            admittingDeptId: psyDept.id,
+            currentDeptId: psyDept.id,
+            bedId: bed006?.id,
+            admissionDate: new Date('2026-10-25T09:15:00+08:00'),
+            status: 'admitted',
+            diagnosis: diagnosisLei,
+            nursingGrade: '二级护理',
+            dietType: '普通饮食',
+            depositPaid: '3000',
+          }).returning({ id: hisInpatients.id });
 
-        if (bed006?.id && insertedLei?.id) {
-          await tx.update(hisBeds)
-            .set({ status: 'occupied' })
-            .where(eq(hisBeds.id, bed006.id));
+          if (bed006?.id && insertedLei?.id) {
+            await tx.update(hisBeds)
+              .set({ status: 'occupied' })
+              .where(eq(hisBeds.id, bed006.id));
+          }
         }
       });
 
@@ -6533,7 +6585,7 @@ export class HisService implements OnModuleInit {
         settingKey: SEED_MARKER_KEY,
         settingValue: 'done',
       }).catch(() => undefined);
-      this.logger.log('HIS 住院患者种子数据已初始化：李仁杰 (ZY0978545449)、雷琪媛 (ZY2206104954)');
+      this.logger.log('HIS 住院患者种子数据已初始化/补插：' + missingNos.join('、'));
     } catch (err) {
       this.logger.warn('HIS 住院患者初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }

@@ -1,8 +1,8 @@
+import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { Image } from '@client/src/components/ui/image';
-
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 interface DiagnosisItem {
   key: string;
@@ -40,6 +40,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   embedded = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
+  const FONT_SIZE = 14;
 
   const pageStyle: React.CSSProperties = {
     width: '210mm',
@@ -49,16 +50,26 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
     background: '#fff',
     color: '#000',
     fontFamily: FONT,
-    fontSize: 14,
+    fontSize: FONT_SIZE,
     lineHeight: 1.8,
   };
 
-  const statusText = (() => {
+  const statusText = ((): string => {
     switch (data.status) {
       case 'completed': return '已完成';
       case 'ongoing': return '进行中';
       case 'scheduled': return '已排程';
       case 'draft': return '草稿';
+      default: return data.status || '—';
+    }
+  })();
+
+  const statusTextEn = ((): string => {
+    switch (data.status) {
+      case 'completed': return 'Completed';
+      case 'ongoing': return 'In Progress';
+      case 'scheduled': return 'Scheduled';
+      case 'draft': return 'Draft';
       default: return data.status || '—';
     }
   })();
@@ -77,6 +88,9 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
 
   const surgeonSigSrc = data.surgeonSign ? getSignatureByName(data.surgeonSign, 'doctor') : '';
   const anesthetistSigSrc = data.anesthetistSign ? getSignatureByName(data.anesthetistSign, 'anesthesia') : '';
+  const nurseSigSrc = data.scrubNurseSign ? getSignatureByName(data.scrubNurseSign, 'nurse') : '';
+
+  const deptDisplay = (data.depts && data.depts.length > 0) ? data.depts.join('、') : '—';
 
   return (
     <div style={pageStyle}>
@@ -90,6 +104,42 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         titleLetterSpacing="0.15em"
         showDivider={true}
         hospitalBlockWidth={340}
+        subtitleContent={
+          <div
+            style={{
+              width: '100%',
+              textAlign: 'center',
+              marginBottom: 4,
+            }}
+            className="no-break-inside"
+          >
+            <div
+              style={{
+                fontFamily: '"SimSun", "宋体", "Songti SC", serif',
+                fontSize: 12.5,
+                color: '#000',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.4,
+                letterSpacing: '0.3px',
+              }}
+            >
+              科室：{deptDisplay}　　主刀：{data.surgeon || '—'}　　麻醉：{data.anesthesiaType || '—'}　　日期：{data.date || '—'}
+            </div>
+            <div
+              style={{
+                fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                fontSize: 10.5,
+                fontStyle: 'italic',
+                color: '#000',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.4,
+                marginTop: 2,
+              }}
+            >
+              Department: {deptDisplay}　　Surgeon: {data.surgeon || '—'}　　Anesthesia: {data.anesthesiaType || '—'}　　Date: {data.date || '—'}
+            </div>
+          </div>
+        }
         className="no-break-inside"
       />
 
@@ -114,7 +164,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           <span className="print-label">患者：</span><span className="print-value" style={{ minWidth: 50, textAlign: 'center', fontSize: 12 }}>{data.patient || '—'}</span>
         </span>
         <span className="print-label-row" style={{ flexShrink: 0 }}>
-          <span className="print-label">科室：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</span>
+          <span className="print-label">科室：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{deptDisplay}</span>
         </span>
         <span className="print-label-row" style={{ flexShrink: 0 }}>
           <span className="print-label">麻醉：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center', fontSize: 12 }}>{data.anesthesiaType || '—'}</span>
@@ -202,244 +252,52 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
       <div style={{
         marginTop: 30,
         display: 'flex',
-        gap: 24,
+        gap: 20,
+        alignItems: 'stretch',
       }} className="no-break-inside">
         {/* 第1格：术者签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-            <span style={{
-              flexShrink: 0,
-              width: '6em',
-              minWidth: '6em',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              textJustify: 'inter-character',
-              fontSize: 14,
-              color: '#000',
-              fontFamily: FONT,
-              whiteSpace: 'nowrap',
-              paddingBottom: 2,
-              lineHeight: 1.5,
-            }}>
-              术者签名：
-            </span>
-            <div style={{
-              flex: 1,
-              minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              paddingBottom: 2,
-              gap: 6,
-            }}>
-              {data.surgeon && (
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: 14,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}>
-                  {data.surgeon}
-                </span>
-              )}
-              {surgeonSigSrc ? (
-                <>
-                  <Image
-                    src={surgeonSigSrc}
-                    alt="术者签名"
-                    style={{
-                      height: 36,
-                      width: 'auto',
-                      maxWidth: 140,
-                      objectFit: 'contain',
-                      flexShrink: 0,
-                      opacity: 0.9,
-                      display: 'block',
-                      background: 'transparent',
-                    }}
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      img.style.display = 'none';
-                      const fb = img.nextElementSibling as HTMLElement | null;
-                      if (fb) fb.style.display = 'inline-block';
-                    }}
-                  />
-                  <span
-                    style={{
-                      display: 'none',
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.surgeon}
-                  </span>
-                </>
-              ) : (
-                data.surgeon && (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.surgeon}
-                  </span>
-                )
-              )}
-            </div>
-          </div>
+        <div style={{ flex: '1 1 33%', minWidth: 0 }}>
+          <PrintSignatureColumn
+            signLabel="术者"
+            name={data.surgeon || ''}
+            sigSrc={surgeonSigSrc}
+            dateValue={data.date || ''}
+            dateLabel="日期"
+            labelWidth="5em"
+            fontFamily={FONT}
+            dateFontFamily={FONT}
+            fontSize={FONT_SIZE}
+          />
         </div>
 
         {/* 第2格：麻醉医师签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-            <span style={{
-              flexShrink: 0,
-              width: '6em',
-              minWidth: '6em',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              textJustify: 'inter-character',
-              fontSize: 14,
-              color: '#000',
-              fontFamily: FONT,
-              whiteSpace: 'nowrap',
-              paddingBottom: 2,
-              lineHeight: 1.5,
-            }}>
-              麻醉医师签名：
-            </span>
-            <div style={{
-              flex: 1,
-              minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              paddingBottom: 2,
-              gap: 6,
-            }}>
-              {data.anesthetist && (
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: 14,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}>
-                  {data.anesthetist}
-                </span>
-              )}
-              {anesthetistSigSrc ? (
-                <>
-                  <Image
-                    src={anesthetistSigSrc}
-                    alt="麻醉医师签名"
-                    style={{
-                      height: 36,
-                      width: 'auto',
-                      maxWidth: 140,
-                      objectFit: 'contain',
-                      flexShrink: 0,
-                      opacity: 0.9,
-                      display: 'block',
-                      background: 'transparent',
-                    }}
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      img.style.display = 'none';
-                      const fb = img.nextElementSibling as HTMLElement | null;
-                      if (fb) fb.style.display = 'inline-block';
-                    }}
-                  />
-                  <span
-                    style={{
-                      display: 'none',
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.anesthetist}
-                  </span>
-                </>
-              ) : (
-                data.anesthetist && (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 26,
-                      color: '#000',
-                      lineHeight: 1.1,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {data.anesthetist}
-                  </span>
-                )
-              )}
-            </div>
-          </div>
+        <div style={{ flex: '1 1 33%', minWidth: 0 }}>
+          <PrintSignatureColumn
+            signLabel="麻醉医师"
+            name={data.anesthetist || ''}
+            sigSrc={anesthetistSigSrc}
+            dateValue={data.date || ''}
+            dateLabel="日期"
+            labelWidth="6em"
+            fontFamily={FONT}
+            dateFontFamily={FONT}
+            fontSize={FONT_SIZE}
+          />
         </div>
 
-        {/* 第3格：记录日期 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-            <span style={{
-              flexShrink: 0,
-              width: '6em',
-              minWidth: '6em',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              textJustify: 'inter-character',
-              fontSize: 14,
-              color: '#000',
-              fontFamily: FONT,
-              whiteSpace: 'nowrap',
-              paddingBottom: 2,
-              lineHeight: 1.5,
-            }}>
-              日　　期：
-            </span>
-            <div style={{
-              flex: 1,
-              minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 40,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              paddingBottom: 2,
-            }}>
-              <span style={{
-                fontFamily: FONT,
-                fontSize: 14,
-                color: '#000',
-                lineHeight: 1.3,
-                whiteSpace: 'nowrap',
-              }}>
-                {data.date || ''}
-              </span>
-            </div>
-          </div>
+        {/* 第3格：器械护士签名 */}
+        <div style={{ flex: '1 1 33%', minWidth: 0 }}>
+          <PrintSignatureColumn
+            signLabel="器械护士"
+            name={data.scrubNurseSign || ''}
+            sigSrc={nurseSigSrc}
+            dateValue={data.date || ''}
+            dateLabel="日期"
+            labelWidth="6em"
+            fontFamily={FONT}
+            dateFontFamily={FONT}
+            fontSize={FONT_SIZE}
+          />
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { Image } from '@client/src/components/ui/image';
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 
 interface PacuPrintProps {
   data: {
@@ -76,12 +76,15 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
   };
 
   const labelStyle: React.CSSProperties = {
-    width: '14%',
+    width: '10%',
     whiteSpace: 'nowrap',
+    fontWeight: 'bold',
+    textAlign: 'center',
   };
 
   const valueStyle: React.CSSProperties = {
     textAlign: 'left',
+    whiteSpace: 'nowrap',
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -100,11 +103,13 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     textAlign: 'center',
     fontWeight: 'bold',
     fontSize: 13,
+    whiteSpace: 'nowrap',
   };
 
   const tdCenterStyle: React.CSSProperties = {
     textAlign: 'center',
     fontSize: 13,
+    whiteSpace: 'nowrap',
   };
 
   const get = (v: string | number | undefined): string => {
@@ -175,107 +180,6 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
 
-const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ label, name, sigSrc }) => {
-  return (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-      <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-        <span style={{
-          flexShrink: 0,
-          width: '6em',
-          minWidth: '6em',
-          textAlign: 'justify',
-          textAlignLast: 'justify',
-          textJustify: 'inter-character',
-          fontSize: FONT_SIZE,
-          color: '#000',
-          fontFamily: FONT,
-          whiteSpace: 'nowrap',
-          paddingBottom: 2,
-          lineHeight: 1.5,
-        }}>
-          {label}：
-        </span>
-        <div style={{
-          flex: 1,
-          minWidth: 0,
-          borderBottom: '1px solid #000',
-          minHeight: 40,
-          display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'center',
-          paddingBottom: 2,
-          gap: 6,
-        }}>
-          {name && (
-            <span style={{
-              fontFamily: FONT,
-              fontSize: FONT_SIZE,
-              color: '#000',
-              lineHeight: 1.3,
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-            }}>
-              {name}
-            </span>
-          )}
-          {sigSrc ? (
-            <>
-              <Image
-                src={sigSrc}
-                alt={`${label}签名`}
-                style={{
-                  maxHeight: 36,
-                  height: 36,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  backgroundColor: 'transparent',
-                  display: 'block',
-                  flexShrink: 0,
-                  opacity: 0.9,
-                }}
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  img.style.display = 'none';
-                  const fb = img.nextElementSibling as HTMLElement | null;
-                  if (fb) fb.style.display = 'inline-block';
-                }}
-              />
-              <span
-                style={{
-                  display: 'none',
-                  fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                  fontSize: 26,
-                  color: '#000',
-                  lineHeight: 1.1,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {name}
-              </span>
-            </>
-          ) : (
-            name && (
-              <span
-                style={{
-                  fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                  fontSize: 26,
-                  color: '#000',
-                  lineHeight: 1.1,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {name}
-              </span>
-            )
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
@@ -293,18 +197,37 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
           subtitleContent={
             <div
               style={{
+                width: '100%',
                 textAlign: 'center',
-                fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
-                fontSize: 13,
-                fontWeight: 600,
-                fontStyle: 'italic',
-                color: '#000',
-                letterSpacing: '0.5px',
-                marginBottom: 6,
+                marginBottom: 4,
               }}
               className="no-break-inside"
             >
-              POST ANESTHESIA CARE UNIT
+              <div
+                style={{
+                  fontFamily: '"SimSun", "宋体", "Songti SC", serif',
+                  fontSize: 12.5,
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.4,
+                  letterSpacing: '0.5px',
+                }}
+              >
+                科室：{data.dept || DASH}　　床号：{get(data.bedNo)}　　手术日期：{signatureDate}　　麻醉方式：{get(data.anesthesiaType)}
+              </div>
+              <div
+                style={{
+                  fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                  fontSize: 10.5,
+                  fontStyle: 'italic',
+                  color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.4,
+                  marginTop: 2,
+                }}
+              >
+                Department: {data.dept || DASH}　　Bed No.: {get(data.bedNo)}　　Surgery Date: {signatureDate}　　Anesthesia: {get(data.anesthesiaType)}
+              </div>
             </div>
           }
           className="no-break-inside"
@@ -314,14 +237,14 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
         <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <th style={labelStyle}>姓名</th>
-              <td style={valueStyle}>{data.patient || DASH}</td>
-              <th style={labelStyle}>性别</th>
-              <td style={valueStyle}>{data.gender || DASH}</td>
-              <th style={labelStyle}>年龄</th>
-              <td style={valueStyle}>{data.age || DASH}岁</td>
-              <th style={labelStyle}>科室</th>
-              <td style={valueStyle}>{get(data.dept)}</td>
+              <th style={{ ...labelStyle, width: '9%' }}>姓名</th>
+              <td style={{ ...valueStyle, width: '11%' }}>{data.patient || DASH}</td>
+              <th style={{ ...labelStyle, width: '7%' }}>性别</th>
+              <td style={{ ...valueStyle, width: '8%' }}>{data.gender || DASH}</td>
+              <th style={{ ...labelStyle, width: '8%' }}>年龄</th>
+              <td style={{ ...valueStyle, width: '8%' }}>{data.age || DASH}岁</td>
+              <th style={{ ...labelStyle, width: '9%' }}>科室</th>
+              <td style={{ ...valueStyle, width: '40%' }}>{get(data.dept)}</td>
             </tr>
             <tr className="no-break-inside">
               <th style={labelStyle}>床号</th>
@@ -345,12 +268,12 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
         <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <th style={labelStyle}>入PACU时间</th>
-              <td style={valueStyle}>{get(data.inTime)}</td>
-              <th style={labelStyle}>出PACU时间</th>
-              <td style={valueStyle}>{get(data.outTime)}</td>
-              <th style={labelStyle}>复苏时长</th>
-              <td style={valueStyle}>{get(data.stay)}</td>
+              <th style={{ ...labelStyle, width: '17%' }}>入PACU时间</th>
+              <td style={{ ...valueStyle, width: '20%' }}>{get(data.inTime)}</td>
+              <th style={{ ...labelStyle, width: '17%' }}>出PACU时间</th>
+              <td style={{ ...valueStyle, width: '20%' }}>{get(data.outTime)}</td>
+              <th style={{ ...labelStyle, width: '13%' }}>复苏时长</th>
+              <td style={{ ...valueStyle, width: '13%' }}>{get(data.stay)}</td>
             </tr>
             <tr className="no-break-inside">
               <th style={labelStyle}>麻醉医师</th>
@@ -367,12 +290,12 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '14%' }}>时间</th>
-              <th style={thCenterStyle}>BP(mmHg)</th>
-              <th style={thCenterStyle}>HR(次/分)</th>
-              <th style={thCenterStyle}>RR(次/分)</th>
-              <th style={thCenterStyle}>SpO₂(%)</th>
-              <th style={thCenterStyle}>体温(℃)</th>
-              <th style={thCenterStyle}>意识状态</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>BP(mmHg)</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>HR(次/分)</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>RR(次/分)</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>SpO₂(%)</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>体温(℃)</th>
+              <th style={{ ...thCenterStyle, width: '16%' }}>意识状态</th>
             </tr>
           </thead>
           <tbody>
@@ -550,12 +473,12 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
         <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thCenterStyle, width: '8%' }}>序号</th>
-              <th style={{ ...thCenterStyle, width: '28%' }}>药物名称</th>
-              <th style={{ ...thCenterStyle, width: '14%' }}>剂量</th>
-              <th style={{ ...thCenterStyle, width: '12%' }}>途径</th>
-              <th style={{ ...thCenterStyle, width: '16%' }}>时间</th>
-              <th style={thCenterStyle}>备注</th>
+              <th style={{ ...thCenterStyle, width: '6%' }}>序号</th>
+              <th style={{ ...thCenterStyle, width: '30%' }}>药物名称</th>
+              <th style={{ ...thCenterStyle, width: '12%' }}>剂量</th>
+              <th style={{ ...thCenterStyle, width: '10%' }}>途径</th>
+              <th style={{ ...thCenterStyle, width: '18%' }}>时间</th>
+              <th style={{ ...thCenterStyle, width: '24%' }}>备注</th>
             </tr>
           </thead>
           <tbody>
@@ -563,21 +486,21 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
               medications.map((med, idx) => (
                 <tr key={idx} className="no-break-inside">
                   <td style={tdCenterStyle}>{idx + 1}</td>
-                  <td style={{ fontSize: 13 }}>{get(med.name)}</td>
-                  <td style={{ fontSize: 13 }}>{get(med.dose)}</td>
+                  <td style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{get(med.name)}</td>
+                  <td style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{get(med.dose)}</td>
                   <td style={tdCenterStyle}>{get(med.route)}</td>
                   <td style={tdCenterStyle}>{get(med.time)}</td>
-                  <td style={{ fontSize: 13 }}>{get(med.remark)}</td>
+                  <td style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{get(med.remark)}</td>
                 </tr>
               ))
             ) : (
               <tr className="no-break-inside">
                 <td style={tdCenterStyle}>1</td>
-                <td>{DASH}</td>
-                <td>{DASH}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{DASH}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
-                <td>{DASH}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{DASH}</td>
               </tr>
             )}
           </tbody>
@@ -588,8 +511,8 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
         <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <th style={labelStyle}>出室去向</th>
-              <td style={valueStyle} colSpan={3}>
+              <th style={{ ...labelStyle, width: '15%' }}>出室去向</th>
+              <td style={{ ...valueStyle, width: '35%', whiteSpace: 'normal' }} colSpan={3}>
                 {get(data.dischargeDestination)}
               </td>
             </tr>
@@ -608,64 +531,41 @@ const SignLine: React.FC<{ label: string; name: string; sigSrc: string }> = ({ l
           </tbody>
         </table>
 
-        {/* 签名区 */}
+        {/* 签名区 - 两栏等宽 */}
         <div
           style={{
             marginTop: 28,
             display: 'flex',
-            gap: 24,
+            gap: 20,
+            alignItems: 'stretch',
           }}
           className="no-break-inside"
         >
-          <SignLine
-            label="麻醉医师签名"
-            name={data.anesthetist}
-            sigSrc={anesthetistSigSrc}
-          />
-          <SignLine
-            label="复苏护士签名"
-            name={data.nurseName}
-            sigSrc={nurseSigSrc}
-          />
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} className="no-break-inside">
-            <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 44, gap: 6 }}>
-              <span style={{
-                flexShrink: 0,
-                width: '6em',
-                minWidth: '6em',
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                textJustify: 'inter-character',
-                fontSize: FONT_SIZE,
-                color: '#000',
-                fontFamily: FONT,
-                whiteSpace: 'nowrap',
-                paddingBottom: 2,
-                lineHeight: 1.5,
-              }}>
-                日　　期：
-              </span>
-              <div style={{
-                flex: 1,
-                minWidth: 0,
-                borderBottom: '1px solid #000',
-                minHeight: 40,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                paddingBottom: 2,
-              }}>
-                <span style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  lineHeight: 1.3,
-                  whiteSpace: 'nowrap',
-                }}>
-                  {signatureDate || ''}
-                </span>
-              </div>
-            </div>
+          <div style={{ flex: '1 1 50%', minWidth: 0 }}>
+            <PrintSignatureColumn
+              signLabel="麻醉医师"
+              name={data.anesthetist || ''}
+              sigSrc={anesthetistSigSrc}
+              dateValue={signatureDate}
+              dateLabel="日期"
+              labelWidth="6em"
+              fontFamily={FONT}
+              dateFontFamily={FONT}
+              fontSize={FONT_SIZE}
+            />
+          </div>
+          <div style={{ flex: '1 1 50%', minWidth: 0 }}>
+            <PrintSignatureColumn
+              signLabel="复苏护士"
+              name={data.nurseName || ''}
+              sigSrc={nurseSigSrc}
+              dateValue={signatureDate}
+              dateLabel="日期"
+              labelWidth="6em"
+              fontFamily={FONT}
+              dateFontFamily={FONT}
+              fontSize={FONT_SIZE}
+            />
           </div>
         </div>
 

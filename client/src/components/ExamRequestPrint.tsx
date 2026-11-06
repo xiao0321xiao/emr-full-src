@@ -166,89 +166,137 @@ export const ExamRequestPrint = forwardRef<
         dividerWidth="2px"
         titleMarginBottom={16}
         subtitleContent={
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '16px',
-              fontSize: '13px',
-            }}
-          >
-            <div>
-              申请单号：
-              <span style={{ fontFamily: 'monospace' }}>
-                {request.requestNo || request.id.slice(0, 12)}
-              </span>
+          <div style={{ marginBottom: '16px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 12.5,
+                fontFamily: '"SimSun", "宋体", serif',
+                color: '#000',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <div>
+                申请单号：
+                <span style={{ fontFamily: 'monospace' }}>
+                  {request.requestNo || request.id.slice(0, 12)}
+                </span>
+              </div>
+              {statusLabel && (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '2px 10px',
+                    fontSize: '12px',
+                    border: '1px solid #666',
+                    borderRadius: '4px',
+                    color: '#333',
+                    backgroundColor: '#f7fafc',
+                    fontWeight: 'normal',
+                  }}
+                >
+                  {statusLabel}
+                </span>
+              )}
             </div>
-            {statusLabel && (
-              <span
-                style={{
-                  display: 'inline-block',
-                  padding: '2px 10px',
-                  fontSize: '12px',
-                  border: '1px solid #666',
-                  borderRadius: '4px',
-                  color: '#333',
-                  backgroundColor: '#f7fafc',
-                  fontWeight: 'normal',
-                }}
-              >
-                {statusLabel}
-              </span>
-            )}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 10.5,
+                fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                fontStyle: 'italic',
+                color: '#000',
+                marginTop: 2,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <div>
+                Request No.:{' '}
+                <span style={{ fontFamily: 'monospace', fontStyle: 'normal' }}>
+                  {request.requestNo || request.id.slice(0, 12)}
+                </span>
+              </div>
+              {statusLabel && (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '2px 10px',
+                    fontSize: '10.5px',
+                    border: '1px solid #666',
+                    borderRadius: '4px',
+                    color: '#333',
+                    backgroundColor: '#f7fafc',
+                    fontWeight: 'normal',
+                  }}
+                >
+                  {request.status === 'pending' ? 'PENDING' : request.status === 'paid' ? 'PAID' : request.status === 'resulted' ? 'RESULTED' : request.status === 'cancelled' ? 'CANCELLED' : statusLabel.toUpperCase()}
+                </span>
+              )}
+            </div>
           </div>
         }
       />
 
       {/* 患者信息表格 */}
       <table className="print-table" style={{ marginBottom: '16px' }}>
+        <colgroup>
+          <col style={{ width: '9%' }} />
+          <col style={{ width: '24%' }} />
+          <col style={{ width: '9%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '9%' }} />
+          <col style={{ width: '35%' }} />
+        </colgroup>
         <tbody>
           <tr>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               姓名
             </th>
-            <td style={{ width: '21%' }}>
+            <td style={{ width: '24%', whiteSpace: 'nowrap' }}>
               {request.patientName || '—'}
             </td>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               性别
             </th>
-            <td style={{ width: '15%' }}>
+            <td style={{ width: '14%', whiteSpace: 'nowrap' }}>
               {request.gender || '—'}
             </td>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               年龄
             </th>
-            <td style={{ width: '28%' }}>
+            <td style={{ width: '35%', whiteSpace: 'nowrap' }}>
               {request.age || '—'}
             </td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               科室
             </th>
-            <td>{request.department || '—'}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <td style={{ whiteSpace: 'nowrap' }}>{request.department || '—'}</td>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               病区
             </th>
-            <td>{request.ward || '—'}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <td style={{ whiteSpace: 'nowrap' }}>{request.ward || '—'}</td>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               床号
             </th>
-            <td>{request.bedNo || '—'}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{request.bedNo || '—'}</td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               {patientNoLabel}
             </th>
-            <td style={{ fontFamily: 'monospace' }} colSpan={2}>
+            <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }} colSpan={2}>
               {request.patientNo || '—'}
             </td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               申请时间
             </th>
-            <td colSpan={2}>
+            <td colSpan={2} style={{ whiteSpace: 'nowrap' }}>
               {request.createdAt
                 ? formatDate(request.createdAt)
                 : '—'}
@@ -295,28 +343,34 @@ export const ExamRequestPrint = forwardRef<
           检查项目：
         </div>
         <table className="print-table">
+          <colgroup>
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '44%' }} />
+            <col style={{ width: '28%' }} />
+            <col style={{ width: '20%' }} />
+          </colgroup>
           <thead>
             <tr style={{ backgroundColor: '#f7fafc' }}>
-              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 序号
               </th>
-              <th style={{ textAlign: 'left', width: '42%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'left', width: '44%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 项目名称
               </th>
-              <th style={{ textAlign: 'left', width: '30%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'left', width: '28%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 检查类别
               </th>
-              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 数量
               </th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style={{ textAlign: 'center' }}>1</td>
-              <td>{request.examItem || '—'}</td>
-              <td>{request.examCategory || '—'}</td>
-              <td style={{ textAlign: 'center' }}>1次</td>
+              <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>1</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{request.examItem || '—'}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{request.examCategory || '—'}</td>
+              <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>1次</td>
             </tr>
           </tbody>
         </table>

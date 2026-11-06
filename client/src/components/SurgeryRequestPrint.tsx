@@ -3,6 +3,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { Image } from '@client/src/components/ui/image';
 
@@ -176,20 +177,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     ? getSignatureByName(data.doctor, 'doctor')
     : '';
 
-  const isInpatient = isInpatientByNo(data.patientNo || '');
-  const noLabel = isInpatient ? '住院号' : '门诊号';
-  const bedDisplay = isInpatient ? (data.bedNo || '') : '×';
-  const inpatientNoDisplay = isInpatient ? (data.patientNo || '') : '';
-  const outpatientNoDisplay = isInpatient ? '' : (data.patientNo || '');
-
-  const formatRequestNo = (id: string): string => {
-    if (!id || id === '预览') return '';
-    const raw = id.replace(/^SR/, '');
-    const date = data.date || new Date().toISOString().slice(0, 10);
-    const year = date.slice(0, 4);
-    return `SQ-${year}-${raw.slice(-6).padStart(6, '0')}`;
+  const formatRequestNo = (id?: string): string => {
+    if (!id) return '';
+    if (id.length > 12) return id.slice(0, 12) + '...';
+    return id;
   };
 
+  const isInpatient = isInpatientByNo(data.patientNo);
+  const bedDisplay = data.bedNo || '-';
+  const inpatientNoDisplay = isInpatient ? data.patientNo : '-';
+  const outpatientNoDisplay = isInpatient ? '-' : data.patientNo;
   const SignatureColumn: React.FC<{
     signLabel: string;
     name?: string;
@@ -416,14 +413,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         {/* 信息表格 */}
         <table className="print-table" style={{ tableLayout: 'fixed', width: '100%' }}>
           <colgroup>
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '15%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '16%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '18%' }} />
           </colgroup>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
@@ -434,8 +431,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.gender || ''}</td>
               <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{data.age || ''}岁</td>
-              <th style={{ ...labelStyle, width: '10%' }}>科室</th>
-              <td style={{ ...valueStyle, fontSize: '9pt', whiteSpace: 'normal', wordBreak: 'break-all' }}>{data.dept || ''}</td>
+              <th style={labelStyle}>科室</th>
+              <td style={valueStyle}>{data.dept || ''}</td>
             </tr>
             {/* 第2行：床号 / 住院号 / 门诊号 / 病历号 */}
             <tr className="no-break-inside">
@@ -490,14 +487,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>麻醉方式</th>
               <td style={valueStyle}>{data.anesthesiaType || ''}</td>
             </tr>
-            {/* 第7行：手术医师 / 第一助手 / 第二助手 / 麻醉医师 */}
+            {/* 第7行：手术医师 / 手术部位 / 手术编码 / 麻醉医师 */}
             <tr className="no-break-inside">
               <th style={labelStyle}>手术医师</th>
               <td style={valueStyle}>{data.doctor || ''}</td>
-              <th style={labelStyle}>第一助手</th>
-              <td style={valueStyle}>{data.firstAssistant || ''}</td>
-              <th style={labelStyle}>第二助手</th>
-              <td style={valueStyle}>{data.secondAssistant || ''}</td>
+              <th style={labelStyle}>手术部位</th>
+              <td style={valueStyle}>{data.surgerySite || ''}</td>
+              <th style={labelStyle}>手术编码</th>
+              <td style={valueStyle}>{data.surgeryCode || ''}</td>
               <th style={labelStyle}>麻醉医师</th>
               <td style={valueStyle}>{data.anesthesiologist || ''}</td>
             </tr>
@@ -509,8 +506,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.circulatingNurse || ''}</td>
               <th style={labelStyle}>手术间</th>
               <td style={valueStyle}>{data.operatingRoom || ''}</td>
-              <th style={{ ...labelStyle, width: '12%' }}>手术日期</th>
-              <td style={{ ...valueStyle, fontFamily: DATE_FONT, whiteSpace: 'normal', wordBreak: 'break-word', fontSize: '9pt' }}>{data.date || ''}</td>
+              <th style={labelStyle}>手术日期</th>
+              <td style={valueStyle}>{data.date || ''}</td>
             </tr>
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
@@ -617,31 +614,36 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           className="no-break-inside"
         >
           <div style={{ flex: '1 1 33%', minWidth: 0 }}>
-            <SignatureColumn
+            <PrintSignatureColumn
               signLabel="申请医师"
               name={data.doctor}
               sigSrc={doctorSigSrc}
               dateValue={formatDate(data.createdAt) || formatDate(data.date)}
-              titleLabel="职称"
-              titleValue={data.applicantTitle || ''}
+              fontFamily={FONT}
+              dateFontFamily={DATE_FONT}
+              fontSize={FONT_SIZE}
             />
           </div>
           <div style={{ flex: '1 1 33%', minWidth: 0 }}>
-            <SignatureColumn
+            <PrintSignatureColumn
               signLabel="科主任审批"
               name={data.directorSignName}
               sigSrc={directorSigSrc}
               dateValue={formatDate(data.createdAt) || ''}
-              titleLabel="职称"
-              titleValue={data.directorTitle || ''}
+              fontFamily={FONT}
+              dateFontFamily={DATE_FONT}
+              fontSize={FONT_SIZE}
             />
           </div>
           <div style={{ flex: '1 1 33%', minWidth: 0 }}>
-            <SignatureColumn
+            <PrintSignatureColumn
               signLabel="麻醉科审批"
               name={data.anesthesiologistSignName}
               sigSrc={anesSigSrc}
               dateValue={data.anesDate || ''}
+              fontFamily={FONT}
+              dateFontFamily={DATE_FONT}
+              fontSize={FONT_SIZE}
             />
           </div>
         </div>

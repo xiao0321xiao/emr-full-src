@@ -74,6 +74,7 @@ import {
 } from '@client/src/api/his';
 import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
+import { getSurgeryDetails } from '@client/src/data/surgery-loader';
 import type {
   HisSurgeryRequest,
   HisSurgeryStatus,
@@ -157,6 +158,8 @@ export default function SurgeryRequestPage() {
     outpatientNo: '',
     surgeryName: '',
     surgeryLevel: 'level_2' as HisSurgeryLevel,
+    surgeryCode: '',
+    surgerySite: '',
     surgeryType: 'elective' as HisSurgeryType,
     anesthesiaType: '全身麻醉',
     diagnosis: [] as string[],
@@ -164,8 +167,6 @@ export default function SurgeryRequestPage() {
     indication: '',
     surgeonName: '乐可',
     surgeonTitle: '主治医师',
-    assistantName: '',
-    assistantTitle: '',
   });
 
   // 患者选中 ID（用于 PatientSelect 回显）
@@ -271,7 +272,7 @@ export default function SurgeryRequestPage() {
         .filter(Boolean)
         .join('、');
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, ...rest } = form;
+      const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, ...rest } = form;
       const primary = primarySurgery;
       return createSurgeryRequest({
         ...rest,
@@ -475,8 +476,6 @@ export default function SurgeryRequestPage() {
       bedNo: '',
       surgeonName: '',
       surgeonTitle: '',
-      assistantName: '',
-      assistantTitle: '',
       anesthesiologistName: '',
       anesthesiologistTitle: '',
     }));
@@ -501,19 +500,49 @@ export default function SurgeryRequestPage() {
     setForm((prev) => ({ ...prev, bedNo: bed.bedNo }));
   };
 
-  // 手术选择联动：自动回填手术级别（更新第一行）
+  // 联动字段"手动修改"标记：用户手工改过的字段不被联动覆盖
+  const [surgeryFieldDirty, setSurgeryFieldDirty] = useState<{
+    level: boolean;
+    code: boolean;
+    site: boolean;
+    anesthesia: boolean;
+  }>({
+    level: false,
+    code: false,
+    site: false,
+    anesthesia: false,
+  });
+
+  // 手术选择联动：自动回填手术级别、编码、术区、麻醉方式
+  // 仅当用户未手动修改该字段时才自动填充（手工覆盖优先）
   const handleSurgeryChange = (surgery: SurgeryItem) => {
     setSelectedSurgeryId(surgery.id);
-    const newLevel = GRADE_TO_LEVEL[surgery.grade] || 'level_2';
-    setForm((prev) => ({
-      ...prev,
-      surgeryName: surgery.name,
-      surgeryLevel: newLevel,
-    }));
+    const details = getSurgeryDetails(
+      surgery.name,
+      surgery.icd9Code || '',
+      'icd9cm3',
+    );
+    const newLevel = GRADE_TO_LEVEL[details.surgeryGrade] || 'level_2';
+
+    setForm((prev) => {
+      const next = { ...prev };
+      next.surgeryName = surgery.name;
+      if (!surgeryFieldDirty.level) next.surgeryLevel = newLevel;
+      if (!surgeryFieldDirty.code) next.surgeryCode = details.code || surgery.icd9Code || '';
+      if (!surgeryFieldDirty.site) next.surgerySite = details.bodySite || '';
+      if (!surgeryFieldDirty.anesthesia) next.anesthesiaType = details.anesthesiaType || '全身麻醉';
+      return next;
+    });
     // 同时更新第一行手术
     setSurgeryRows((prev) => {
       if (prev.length === 0) {
-        return [{ id: `surg_row_${Date.now()}`, surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel, surgeryType: 'elective' }];
+        return [{
+          id: `surg_row_${Date.now()}`,
+          surgeryId: surgery.id,
+          surgeryName: surgery.name,
+          surgeryLevel: newLevel,
+          surgeryType: 'elective',
+        }];
       }
       const updated = [...prev];
       updated[0] = { ...updated[0], surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel };
@@ -541,15 +570,21 @@ export default function SurgeryRequestPage() {
       outpatientNo: '',
       surgeryName: '',
       surgeryLevel: 'level_2',
+      surgeryCode: '',
+      surgerySite: '',
       surgeryType: 'elective',
       anesthesiaType: '全身麻醉',
       diagnosis: [],
       diagnosisItems: [],
       indication: '',
       surgeonName: defaultSurgeonName,
-      surgeonTitle: '主治医师',
-      assistantName: '',
-      assistantTitle: '',
+      surgeonTitle: '',
+    });
+    setSurgeryFieldDirty({
+      level: false,
+      code: false,
+      site: false,
+      anesthesia: false,
     });
     setSelectedPatientId('');
     setSelectedSurgeryId('');
@@ -645,6 +680,8 @@ export default function SurgeryRequestPage() {
       outpatientNo: record.clinicRecordId || '',
       surgeryName: firstSurgeryName,
       surgeryLevel: record.surgeryLevel || 'level_2',
+      surgeryCode: (record as { surgeryCode?: string }).surgeryCode || '',
+      surgerySite: (record as { surgerySite?: string }).surgerySite || '',
       surgeryType: record.surgeryType || 'elective',
       anesthesiaType: record.anesthesiaType || '全身麻醉',
       diagnosis: diagIds,
@@ -652,8 +689,12 @@ export default function SurgeryRequestPage() {
       indication: record.indication || '',
       surgeonName: record.surgeonName || defaultSurgeonName,
       surgeonTitle: '',
-      assistantName: record.assistantName || '',
-      assistantTitle: '',
+    });
+    setSurgeryFieldDirty({
+      level: false,
+      code: false,
+      site: false,
+      anesthesia: false,
     });
 
     // 手术行：从已保存的手术名初始化
@@ -720,7 +761,6 @@ export default function SurgeryRequestPage() {
         diagnosis: diagnosisStr,
         indication: form.indication,
         surgeonName: form.surgeonName,
-        assistantName: form.assistantName,
       });
     },
     retry: false,
@@ -893,10 +933,10 @@ export default function SurgeryRequestPage() {
         <td>${r.surgeonName || ''}</td>
       </tr>
       <tr>
-        <td class="info-label">助手</td>
-        <td>${r.assistantName || ''}</td>
         <td class="info-label">麻醉医师</td>
         <td>${r.anesthesiologistName || ''}</td>
+        <td class="info-label">手术部位</td>
+        <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
       </tr>
     </table>
 
@@ -911,22 +951,6 @@ export default function SurgeryRequestPage() {
         </div>
         <div class="signature-date-wrap">
           <span class="signature-date-placeholder">手术医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">助手签名：</span>
-          <span class="signature-line">
-            ${r.assistantName ? `<span class="signature-name">${r.assistantName}</span>` : ''}
-            ${buildSignatureImgHtml(r.assistantName || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">助手签名：</span>
           <span class="signature-date-inner">
             <span class="signature-date-label">日　　期：</span>
             <span class="signature-date-value">${requestDate}</span>
@@ -1073,7 +1097,6 @@ ${autoPrint ? `<script>
         diagnosis: '',
         indication: '',
         surgeonName: '',
-        assistantName: '',
         anesthesiologistName: '',
         status: 'draft',
         createdAt: new Date().toISOString(),
@@ -1480,11 +1503,23 @@ ${autoPrint ? `<script>
                           value={row.surgeryId}
                           onChange={(s) => {
                             const item = s as SurgeryItem;
-                            const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
+                            const details = getSurgeryDetails(
+                              item.name,
+                              item.icd9Code || '',
+                              'icd9cm3',
+                            );
+                            const newLevel = GRADE_TO_LEVEL[details.surgeryGrade] || 'level_2';
                             updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
                             if (idx === 0) {
                               setSelectedSurgeryId(item.id);
-                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                              setForm((prev) => {
+                                const next = { ...prev, surgeryName: item.name };
+                                if (!surgeryFieldDirty.level) next.surgeryLevel = newLevel;
+                                if (!surgeryFieldDirty.code) next.surgeryCode = details.code || item.icd9Code || '';
+                                if (!surgeryFieldDirty.site) next.surgerySite = details.bodySite || '';
+                                if (!surgeryFieldDirty.anesthesia) next.anesthesiaType = details.anesthesiaType || '全身麻醉';
+                                return next;
+                              });
                             }
                           }}
                           placeholder="搜索手术名称/编码"
@@ -1500,6 +1535,7 @@ ${autoPrint ? `<script>
                             updateSurgeryRow(row.id, { surgeryLevel: lv });
                             if (idx === 0) {
                               setForm((prev) => ({ ...prev, surgeryLevel: lv }));
+                              setSurgeryFieldDirty((prev) => ({ ...prev, level: true }));
                             }
                           }}
                         >
@@ -1544,11 +1580,40 @@ ${autoPrint ? `<script>
                 ))}
               </div>
 
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术编码</Label>
+                  <Input
+                    value={form.surgeryCode}
+                    onChange={(e) => {
+                      setForm((prev) => ({ ...prev, surgeryCode: e.target.value }));
+                      setSurgeryFieldDirty((prev) => ({ ...prev, code: true }));
+                    }}
+                    className="h-9"
+                    placeholder="暂无编码信息"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术部位/术区</Label>
+                  <Input
+                    value={form.surgerySite}
+                    onChange={(e) => {
+                      setForm((prev) => ({ ...prev, surgerySite: e.target.value }));
+                      setSurgeryFieldDirty((prev) => ({ ...prev, site: true }));
+                    }}
+                    className="h-9"
+                    placeholder="暂无术区信息"
+                  />
+                </div>
+              </div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
                 <Select
                   value={form.anesthesiaType}
-                  onValueChange={(v) => setForm({ ...form, anesthesiaType: v })}
+                  onValueChange={(v) => {
+                    setForm({ ...form, anesthesiaType: v });
+                    setSurgeryFieldDirty((prev) => ({ ...prev, anesthesia: true }));
+                  }}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue />
@@ -1562,33 +1627,18 @@ ${autoPrint ? `<script>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">术者</Label>
-                  <DoctorSelect
-                    value={form.surgeonName}
-                    onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
-                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
-                  />
-                  {form.surgeonTitle && (
-                    <div className="text-xs text-slate-400 mt-1">职称：{form.surgeonTitle}</div>
-                  )}
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">助手</Label>
-                  <DoctorSelect
-                    value={form.assistantName}
-                    onChange={(d) => setForm({ ...form, assistantName: d.name, assistantTitle: d.title })}
-                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
-                  />
-                  {form.assistantTitle && (
-                    <div className="text-xs text-slate-400 mt-1">职称：{form.assistantTitle}</div>
-                  )}
-                </div>
+              <div className="mb-3">
+                <Label className="text-sm text-slate-600 mb-1 block">手术医师</Label>
+                <DoctorSelect
+                  value={form.surgeonName}
+                  onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
+                  placeholder={form.department ? '请选择手术医师' : '请先选择科室'}
+                  deptFilter={form.department || undefined}
+                  disabled={!form.department}
+                />
+                {form.surgeonTitle && (
+                  <div className="text-xs text-slate-400 mt-1">职称：{form.surgeonTitle}</div>
+                )}
               </div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
@@ -1754,11 +1804,23 @@ ${autoPrint ? `<script>
                           value={row.surgeryId}
                           onChange={(s) => {
                             const item = s as SurgeryItem;
-                            const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
+                            const details = getSurgeryDetails(
+                              item.name,
+                              item.icd9Code || '',
+                              'icd9cm3',
+                            );
+                            const newLevel = GRADE_TO_LEVEL[details.surgeryGrade] || 'level_2';
                             updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
                             if (idx === 0) {
                               setSelectedSurgeryId(item.id);
-                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                              setForm((prev) => {
+                                const next = { ...prev, surgeryName: item.name };
+                                if (!surgeryFieldDirty.level) next.surgeryLevel = newLevel;
+                                if (!surgeryFieldDirty.code) next.surgeryCode = details.code || item.icd9Code || '';
+                                if (!surgeryFieldDirty.site) next.surgerySite = details.bodySite || '';
+                                if (!surgeryFieldDirty.anesthesia) next.anesthesiaType = details.anesthesiaType || '全身麻醉';
+                                return next;
+                              });
                             }
                           }}
                           placeholder="搜索手术名称/编码"
@@ -1774,6 +1836,7 @@ ${autoPrint ? `<script>
                             updateSurgeryRow(row.id, { surgeryLevel: lv });
                             if (idx === 0) {
                               setForm((prev) => ({ ...prev, surgeryLevel: lv }));
+                              setSurgeryFieldDirty((prev) => ({ ...prev, level: true }));
                             }
                           }}
                         >
@@ -1835,32 +1898,18 @@ ${autoPrint ? `<script>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">术者</Label>
+              <div className="mb-3">
+                  <Label className="text-sm text-slate-600 mb-1 block">手术医师</Label>
                   <DoctorSelect
                     value={form.surgeonName || ''}
                     onChange={(d) =>
                       setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
                     }
-                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
+                    placeholder={form.department ? '请选择手术医师' : '请先选择科室'}
                     deptFilter={form.department || undefined}
                     disabled={!form.department}
                   />
                 </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">助手</Label>
-                  <DoctorSelect
-                    value={form.assistantName || ''}
-                    onChange={(d) =>
-                      setForm({ ...form, assistantName: d.name, assistantTitle: d.title })
-                    }
-                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
-                  />
-                </div>
-              </div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
                 <DiagnosisSelect
@@ -1939,8 +1988,9 @@ ${autoPrint ? `<script>
               level: SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label || '',
               date: selectedRecord.scheduledDate || '',
               doctor: selectedRecord.surgeonName || '',
-              firstAssistant: selectedRecord.assistantName || '',
               anesthesiologist: selectedRecord.anesthesiologistName || '',
+              surgeryCode: (selectedRecord as { surgeryCode?: string }).surgeryCode || '',
+              surgerySite: (selectedRecord as { surgerySite?: string }).surgerySite || '',
               operatingRoom: selectedRecord.operatingRoom || '',
               urgency: SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label || '择期',
               anesthesiaType: selectedRecord.anesthesiaType || '',
