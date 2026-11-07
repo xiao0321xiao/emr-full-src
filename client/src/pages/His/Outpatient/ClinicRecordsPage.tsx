@@ -4262,6 +4262,8 @@ ${printScript}
         paperPadding="20mm 20mm"
         showToolbar={true}
         printTitle={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
+        showPageNumber={a4ViewType !== 'record'}
+        iframeA4Mode={a4ViewType === 'record' && !!detailRecord}
         onExportImage={
           a4ViewType === 'record' && detailRecord
             ? () => void handleExportImage(detailRecord)
@@ -4279,6 +4281,27 @@ ${printScript}
           <iframe
             title="门诊病历预览"
             srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
+            onLoad={(e) => {
+              const iframe = e.currentTarget;
+              try {
+                const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                if (doc && doc.body) {
+                  // iframe 内部 JS 已处理自适应高度，这里作为兜底
+                  requestAnimationFrame(() => {
+                    try {
+                      const body = iframe.contentDocument?.body;
+                      if (body) {
+                        iframe.style.height = (body.scrollHeight + 20) + 'px';
+                      }
+                    } catch {
+                      // 跨域时忽略
+                    }
+                  });
+                }
+              } catch {
+                // 跨域访问失败时保持默认高度
+              }
+            }}
             style={{
               width: '100%',
               minHeight: '1200px',

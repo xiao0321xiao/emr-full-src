@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -37,7 +37,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput'; // 保留导入（ICD 搜索功能待后续接入编辑器）
 import {
   Select,
   SelectTrigger,
@@ -69,7 +69,9 @@ import {
   printClinicRecord,
   exportClinicRecordImage,
 } from '@client/src/utils/clinic-print';
-import type { ClinicRecord } from '@shared/api.interface';
+import type { ClinicRecord } from '@client/src/data/clinic';
+import { createEmptyRecord } from '@client/src/data/clinic';
+import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
 import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
@@ -80,19 +82,6 @@ import {
 } from '@client/src/data/departments-extra';
 
 type EmrPatient = Patient;
-
-interface EmrFormData {
-  chiefComplaint: string;
-  presentIllness: string;
-  pastHistory: string;
-  personalHistory: string;
-  familyHistory: string;
-  physicalExam: string;
-  auxiliaryExam: string;
-  preliminaryDiagnosis: string;
-  diagnosis: string;
-  treatmentPlan: string;
-}
 
 export default function EmrOutpatientNewPage() {
   const { campusId } = useHospitalName();
@@ -124,27 +113,8 @@ export default function EmrOutpatientNewPage() {
         phone: record.phone || '',
         patientNo: record.recordNo || '',
       } as EmrPatient);
-      // 回填表单
-      setFormData({
-        chiefComplaint: record.chiefComplaint || '',
-        presentIllness: record.presentIllness || '',
-        pastHistory: record.pastHistory || '',
-        personalHistory: record.personalHistory || '',
-        familyHistory: record.familyHistory || '',
-        physicalExam: typeof record.physicalExam === 'string'
-          ? record.physicalExam
-          : record.physicalExam?.general || '',
-        auxiliaryExam: record.auxiliaryExam || '',
-        preliminaryDiagnosis: Array.isArray(record.preliminaryDiagnoses)
-          ? record.preliminaryDiagnoses.map((d: { diseaseKey?: string; customName?: string }) => d.customName || d.diseaseKey || '').filter(Boolean).join('、')
-          : '',
-        diagnosis: Array.isArray(record.diagnoses)
-          ? record.diagnoses.map((d: { diseaseKey?: string; customName?: string }) => d.customName || d.diseaseKey || '').filter(Boolean).join('、')
-          : '',
-        treatmentPlan: Array.isArray(record.treatmentPlan)
-          ? record.treatmentPlan.map((t: { name?: string }) => t.name || '').filter(Boolean).join('\n')
-          : '',
-      });
+      // 回填病历数据
+      setRecord(record);
       // 回填科室
       if (record.department) {
         const matched = CLINIC_DEPARTMENTS.find(
@@ -173,18 +143,36 @@ export default function EmrOutpatientNewPage() {
     contactPhone: '',
     maritalStatus: '未婚',
   });
-  const [formData, setFormData] = useState<EmrFormData>({
+  const [record, setRecord] = useState<ClinicRecord>(() => createEmptyRecord({
+    patientName: '',
+    gender: '',
+    age: '',
+    phone: '',
+    idCard: '',
+    address: '',
+    department: '',
+    departments: [],
     chiefComplaint: '',
-    presentIllness: '',
-    pastHistory: '',
-    personalHistory: '',
-    familyHistory: '',
-    physicalExam: '',
-    auxiliaryExam: '',
-    preliminaryDiagnosis: '',
-    diagnosis: '',
-    treatmentPlan: '',
-  });
+  }));
+
+  // 根据 selectedPatient / dept 同步 record 中的患者信息
+  useEffect(() => {
+    if (!selectedPatient) return;
+    const p = selectedPatient as unknown as Record<string, unknown>;
+    setRecord((prev) => ({
+      ...prev,
+      patientName: selectedPatient.name,
+      gender: selectedPatient.gender || '',
+      age: String(selectedPatient.age || ''),
+      phone: selectedPatient.phone || '',
+      idCard: selectedPatient.idCard || '',
+      address: selectedPatient.address || '',
+      occupation: (p.occupation as string) || '',
+      department: dept ? getClinicDepartmentName(dept) : prev.department,
+      departments: dept ? [getClinicDepartmentName(dept)] : prev.departments,
+      patientId: selectedPatient.id,
+    }));
+  }, [selectedPatient, dept]);
 
   // 开具辅助检查弹窗
   const [auxExamDialogOpen, setAuxExamDialogOpen] = useState(false);
@@ -194,85 +182,12 @@ export default function EmrOutpatientNewPage() {
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
   const [showSeal, setShowSeal] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const previewRef = useRef<HTMLIFrameElement>(null);
 
-  // ========== 组装 ClinicRecord（预览/打印/导出同源） ==========
-  const buildPreviewRecord = (): ClinicRecord => {
-    const today = new Date().toISOString().slice(0, 10);
-    const patient = selectedPatient as (EmrPatient & Record<string, unknown>) | null;
-    return {
-      id: editingId || 'preview',
-      recordNo: 'MZ' + today.replace(/-/g, ''),
-      patientName: patient?.name || '',
-      gender: patient?.gender || '',
-      age: String(patient?.age ?? ''),
-      phone: patient?.phone || '',
-      idCard: patient?.idCard || '',
-      address: (patient?.address as string) || '',
-      departments: dept ? [getClinicDepartmentName(dept)] : [],
-      department: dept ? getClinicDepartmentName(dept) : '',
-      visitMethod: '门诊',
-      cooperation: '合作',
-      ethnicity: (patient?.ethnicity as string) || '汉族',
-      nativePlace: (patient?.nativePlace as string) || '',
-      occupation: (patient?.occupation as string) || '',
-      education: (patient?.education as string) || '',
-      visitDate: today,
-      chiefComplaint: formData.chiefComplaint,
-      presentIllness: formData.presentIllness,
-      pastHistory: formData.pastHistory,
-      personalHistory: formData.personalHistory,
-      familyHistory: formData.familyHistory,
-      physicalExam: {
-        general: formData.physicalExam || '',
-        consciousness: [],
-        orientation: [],
-        perception: [],
-        thinking: [],
-        emotion: [],
-        cognition: [],
-        behavior: [],
-        notes: '',
-        customSpecialtyExams: [],
-      },
-      auxiliaryExam: formData.auxiliaryExam,
-      preliminaryDiagnoses: formData.preliminaryDiagnosis
-        ? [{
-            diseaseKey: '',
-            displayName: formData.preliminaryDiagnosis,
-          }]
-        : [],
-      diagnoses: formData.diagnosis
-        ? formData.diagnosis.split('\n').filter(Boolean).map((name: string) => ({
-            diseaseKey: '',
-            displayName: name.trim(),
-          }))
-        : [],
-      treatmentPlan: formData.treatmentPlan
-        ? formData.treatmentPlan.split('\n').filter(Boolean).map((name: string, i: number) => ({
-            key: `plan_${i}`,
-            name: name.trim(),
-            type: 'other' as const,
-          }))
-        : [],
-      prescriptions: [],
-      nonDrugTreatment: '',
-      healthEducation: '',
-      doctorName: '乐可',
-      signatureHidden: [],
-      userId: '',
-      createdAt: '',
-      updatedAt: '',
-      qcStatus: 'approved',
-    };
-  };
-
-  // ========== 预览 HTML：formData / selectedPatient / dept 变化时重新生成 ==========
+  // ========== 当前病历记录（预览/打印/导出同源） ==========
   const previewHtml = useMemo(() => {
     if (!selectedPatient) return '';
-    const record = buildPreviewRecord();
     return buildPrintHtml(record);
-  }, [selectedPatient, dept, formData]);
+  }, [selectedPatient, record]);
 
   // ========== 打印病历 ==========
   const handlePrint = () => {
@@ -280,7 +195,6 @@ export default function EmrOutpatientNewPage() {
       toast.info('请先选择患者');
       return;
     }
-    const record = buildPreviewRecord();
     printClinicRecord(record);
   };
 
@@ -292,7 +206,6 @@ export default function EmrOutpatientNewPage() {
     }
     setExporting(true);
     try {
-      const record = buildPreviewRecord();
       await exportClinicRecordImage(record);
       toast.success('图片已导出');
     } catch (e: unknown) {
@@ -359,28 +272,17 @@ export default function EmrOutpatientNewPage() {
         return cleaned.trim();
       };
 
-      const patch: Partial<EmrFormData> = {};
-      const fieldMap: Record<string, keyof EmrFormData> = {
+      const patch: Partial<ClinicRecord> = {};
+      const fieldMap: Record<string, keyof ClinicRecord> = {
         chiefComplaint: 'chiefComplaint',
         presentIllness: 'presentIllness',
         pastHistory: 'pastHistory',
         personalHistory: 'personalHistory',
         familyHistory: 'familyHistory',
-        physicalExam: 'physicalExam',
         auxiliaryExam: 'auxiliaryExam',
-        diagnosis: 'diagnosis',
-        treatmentPlan: 'treatmentPlan',
         // 中文标签 → 字段的语义映射
         体格检查: 'physicalExam',
         辅助检查: 'auxiliaryExam',
-        初步印象: 'preliminaryDiagnosis',
-        初步诊断: 'preliminaryDiagnosis',
-        preliminaryDiagnosis: 'preliminaryDiagnosis',
-        // 处置/治疗方案 → treatmentPlan
-        处置: 'treatmentPlan',
-        '处置/治疗方案': 'treatmentPlan',
-        治疗方案: 'treatmentPlan',
-        治疗计划: 'treatmentPlan',
       };
 
       let appliedCount = 0;
@@ -390,7 +292,7 @@ export default function EmrOutpatientNewPage() {
         if (!targetKey) continue;
         const cleanVal = stripQuoteContent(value);
         if (!cleanVal) continue;
-        const current = formData[targetKey] || '';
+        const current = String(record[targetKey] ?? '');
         // 按行去重：只追加当前内容中不存在的行
         if (current) {
           const existingLines = current
@@ -417,7 +319,7 @@ export default function EmrOutpatientNewPage() {
       }
 
       if (Object.keys(patch).length > 0) {
-        setFormData((prev) => ({ ...prev, ...patch }));
+        setRecord((prev) => ({ ...prev, ...patch }));
       }
 
       if (quote.templateName) {
@@ -543,8 +445,8 @@ export default function EmrOutpatientNewPage() {
     };
   }, [searchKeyword]);
 
-  const handleInputChange = (field: keyof EmrFormData, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleInputChange = (_field: string, _value: string) => {
+    // 已迁移至 ClinicRecordEditor，保留空函数避免其他调用处报错
   };
 
   const handleSelectPatient = (patient: EmrPatient) => {
@@ -562,14 +464,21 @@ export default function EmrOutpatientNewPage() {
       }
     }
 
-    // 回填诊断：如果患者有 diagnosis，回填到 formData 的 diagnosis 和 preliminaryDiagnosis
+    // 回填诊断：如果患者有 diagnosis，回填到 record.diagnoses
     const diagnosis = (p.diagnosis as string) || '';
     if (diagnosis) {
-      setFormData((prev) => ({
-        ...prev,
-        diagnosis: prev.diagnosis || diagnosis,
-        preliminaryDiagnosis: prev.preliminaryDiagnosis || diagnosis,
-      }));
+      setRecord((prev) => {
+        if (prev.diagnoses && prev.diagnoses.length > 0) return prev;
+        const diagLines = diagnosis.split(/[、,，\n]/).map((s: string) => s.trim()).filter(Boolean);
+        return {
+          ...prev,
+          diagnoses: diagLines.map((name: string) => ({
+            diseaseKey: '',
+            displayName: name,
+            customName: name,
+          })),
+        };
+      });
     }
   };
 
@@ -650,23 +559,19 @@ export default function EmrOutpatientNewPage() {
       toast.error('请先选择患者');
       return;
     }
-    const ageNum = selectedPatient.age ? Number(selectedPatient.age) : 0;
-    const saved = saveEmrAsClinicRecord({
-      emrData: formData,
-      patientInfo: {
-        id: selectedPatient.id,
-        name: selectedPatient.name,
-        gender: selectedPatient.gender,
-        age: Number.isFinite(ageNum) ? ageNum : 0,
-        idCard: selectedPatient.idCard,
-        phone: selectedPatient.phone,
-      },
-      department: getClinicDepartmentName(dept),
+    const today = new Date().toISOString().slice(0, 10);
+    const savedRecord: ClinicRecord = {
+      ...record,
+      id: editingId || record.id || `emr_${Date.now()}`,
+      recordNo: record.recordNo || `MZ${today.replace(/-/g, '')}`,
+      visitDate: record.visitDate || today,
+      doctorName: record.doctorName || '乐可',
+      qcStatus: 'pending',
       status: '草稿',
-      existingId: editingId || undefined,
-    });
+      updatedAt: Date.now(),
+    };
+    saveEmrAsClinicRecord(savedRecord);
     toast.success('门诊病历草稿已保存');
-    // 保存后跳转到列表页立即可见
     setTimeout(() => navigate('/hospital/emr/outpatient/list'), 500);
   };
 
@@ -675,27 +580,23 @@ export default function EmrOutpatientNewPage() {
       toast.error('请先选择患者');
       return;
     }
-    if (!formData.chiefComplaint || !formData.diagnosis) {
+    if (!record.chiefComplaint || !record.diagnoses?.length) {
       toast.error('请填写主诉和诊断');
       return;
     }
-    const ageNum = selectedPatient.age ? Number(selectedPatient.age) : 0;
-    const saved = saveEmrAsClinicRecord({
-      emrData: formData,
-      patientInfo: {
-        id: selectedPatient.id,
-        name: selectedPatient.name,
-        gender: selectedPatient.gender,
-        age: Number.isFinite(ageNum) ? ageNum : 0,
-        idCard: selectedPatient.idCard,
-        phone: selectedPatient.phone,
-      },
-      department: getClinicDepartmentName(dept),
+    const today = new Date().toISOString().slice(0, 10);
+    const savedRecord: ClinicRecord = {
+      ...record,
+      id: editingId || record.id || `emr_${Date.now()}`,
+      recordNo: record.recordNo || `MZ${today.replace(/-/g, '')}`,
+      visitDate: record.visitDate || today,
+      doctorName: record.doctorName || '乐可',
+      qcStatus: 'pending',
       status: '待质控',
-      existingId: editingId || undefined,
-    });
+      updatedAt: Date.now(),
+    };
+    saveEmrAsClinicRecord(savedRecord);
     toast.success('门诊病历已提交审核，状态：待质控');
-    // 提交后跳转到列表页立即可见
     setTimeout(() => navigate('/hospital/emr/outpatient/list'), 500);
   };
 
@@ -717,18 +618,7 @@ export default function EmrOutpatientNewPage() {
     []
   );
 
-  const SECTIONS: { key: keyof EmrFormData; label: string; accent: string; rows: number }[] = [
-    { key: 'chiefComplaint', label: '主诉', accent: 'border-blue-500', rows: 2 },
-    { key: 'presentIllness', label: '现病史', accent: 'border-blue-500', rows: 5 },
-    { key: 'pastHistory', label: '既往史', accent: 'border-blue-500', rows: 3 },
-    { key: 'personalHistory', label: '个人史', accent: 'border-blue-500', rows: 2 },
-    { key: 'familyHistory', label: '家族史', accent: 'border-blue-500', rows: 2 },
-    { key: 'physicalExam', label: '体格检查', accent: 'border-blue-500', rows: 6 },
-    { key: 'auxiliaryExam', label: '辅助检查', accent: 'border-blue-500', rows: 3 },
-    { key: 'preliminaryDiagnosis', label: '初步印象', accent: 'border-amber-500', rows: 2 },
-    { key: 'diagnosis', label: '诊断', accent: 'border-red-500', rows: 3 },
-    { key: 'treatmentPlan', label: '处置计划', accent: 'border-emerald-500', rows: 4 },
-  ];
+
 
   return (
     <>
@@ -783,411 +673,150 @@ export default function EmrOutpatientNewPage() {
         </div>
       </div>
 
-      {/* 两栏布局：左侧编辑区 + 右侧 A4 实时预览 */}
+      {/* 单栏布局：顶部患者信息 + 下方 A4 纸面编辑器 */}
       <div className="py-6 px-4">
-        <div className="flex gap-6 items-start justify-center max-w-[1800px] mx-auto">
-          {/* 左侧：病历编辑器 */}
-          <div className="flex-shrink-0 w-[794px] max-w-full">
-            <div
-              className="bg-white shadow-lg"
-              style={{
-                width: '794px',
-                maxWidth: '100%',
-                minHeight: '1123px',
-                padding: '75px',
-              }}
-            >
-          {/* 页面标题区 */}
-          <div className="mb-6 pb-3 border-b border-slate-200">
-            <div className="text-lg font-bold text-slate-800 flex items-center gap-2">
+        <div className="max-w-[900px] mx-auto space-y-4">
+          {/* 患者选择 + 科室选择 + 已选患者信息卡 */}
+          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-4 space-y-4">
+            <div className="text-base font-semibold text-slate-800 flex items-center gap-2">
               <FilePlus className="w-5 h-5 text-blue-600" />
               {editingId ? '编辑门诊病历' : '新建门诊病历'}
             </div>
-            <p className="text-sm text-slate-500 mt-1">请选择患者并书写病历内容</p>
-          </div>
 
-          {/* 患者选择 */}
-          <div className="mb-5">
-            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-              <User className="w-4 h-4 text-blue-600" />
-              选择患者
-            </h3>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  placeholder="搜索患者姓名、病历号或手机号"
-                  className="pl-9"
-                  value={searchKeyword}
-                  onChange={(e) => {
-                    setSearchKeyword(e.target.value);
-                    setShowPatientList(true);
-                  }}
-                  onFocus={() => setShowPatientList(true)}
-                />
-                {searchKeyword.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchKeyword('');
-                      setSelectedPatient(null);
-                      setPatientResults([]);
-                      setShowPatientList(false);
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* 患者选择 */}
+              <div>
+                <label className="text-sm text-slate-600 mb-1.5 block">选择患者 <span className="text-red-500">*</span></label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input
+                    placeholder="搜索患者姓名、病历号或手机号"
+                    className="pl-9"
+                    value={searchKeyword}
+                    onChange={(e) => {
+                      setSearchKeyword(e.target.value);
+                      setShowPatientList(true);
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    aria-label="清空搜索"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-                {showPatientList && (
-                  <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
-                    {searchingPatient && (
-                      <div className="px-3 py-2 text-xs text-slate-400">搜索中...</div>
-                    )}
-                    {!searchingPatient && patientResults.length === 0 && searchKeyword.trim() && (
-                      <div className="px-3 py-4 text-center text-xs text-slate-400">未找到匹配患者</div>
-                    )}
-                    {!searchingPatient && patientResults.length > 0 && (() => {
-                      const inpatientGroup = patientResults.filter(
-                        (p) => p.patientType === 'inpatient' || p.patientType === '住院',
-                      );
-                      const outpatientGroup = patientResults.filter(
-                        (p) => p.patientType !== 'inpatient' && p.patientType !== '住院',
-                      );
-
-                      const renderPatientItem = (p: EmrPatient) => {
-                        const pExtra = p as unknown as Record<string, unknown>;
-                        const noDisplay =
-                          (pExtra.outpatientNo as string) ||
-                          (pExtra.inpatientNo as string) ||
-                          p.patientNo ||
-                          p.id;
-                        return (
+                    onFocus={() => setShowPatientList(true)}
+                  />
+                  {searchKeyword.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchKeyword('');
+                        setSelectedPatient(null);
+                        setPatientResults([]);
+                        setShowPatientList(false);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      aria-label="清空搜索"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                  {showPatientList && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
+                      {searchingPatient && (
+                        <div className="px-3 py-2 text-xs text-slate-400">搜索中...</div>
+                      )}
+                      {!searchingPatient && patientResults.length === 0 && searchKeyword.trim() && (
+                        <div className="px-3 py-4 text-center text-xs text-slate-400">未找到匹配患者</div>
+                      )}
+                      {!searchingPatient && patientResults.length > 0 &&
+                        patientResults.map((p: EmrPatient) => (
                           <div
                             key={p.id}
                             className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-0"
                             onClick={() => handleSelectPatient(p)}
                           >
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                <User className="w-4 h-4 text-blue-600" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="text-sm font-medium text-slate-800">
-                                  {p.name}
-                                  <Badge variant="secondary" className="ml-1.5 text-[10px] align-middle">
-                                    {p.gender || '未知'}
-                                  </Badge>
-                                </div>
-                                <div className="text-xs text-slate-500 truncate">
-                                  {noDisplay} · {p.age ? `${p.age}岁` : ''}
-                                  {p.phone ? ` · ${p.phone}` : ''}
-                                  {(pExtra.department as string) ? ` · ${pExtra.department as string}` : ''}
-                                </div>
-                              </div>
+                            <div className="text-sm font-medium text-slate-800">
+                              {p.name}
+                              <span className="text-xs text-slate-500 ml-2">
+                                {p.gender || '未知'} · {p.age ? `${p.age}岁` : ''}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-500 truncate">
+                              {p.phone || p.patientNo || p.id}
                             </div>
                           </div>
-                        );
-                      };
-
-                      return (
-                        <>
-                          {inpatientGroup.length > 0 && (
-                            <div>
-                              <div className="text-xs text-slate-500 px-3 py-1.5 bg-slate-50 border-b border-slate-100 font-medium">
-                                住院患者
-                              </div>
-                              {inpatientGroup.map(renderPatientItem)}
-                            </div>
-                          )}
-                          {outpatientGroup.length > 0 && (
-                            <div>
-                              <div className="text-xs text-slate-500 px-3 py-1.5 bg-slate-50 border-b border-slate-100 font-medium">
-                                门诊患者
-                              </div>
-                              {outpatientGroup.map(renderPatientItem)}
-                            </div>
-                          )}
-                        </>
-                      );
-                    })()}
-                    {/* 新增患者入口 */}
-                    {!searchingPatient && searchKeyword.trim() && (
-                      <div className="border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={handleCreateNewPatient}
-                          className="w-full px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-2 text-left"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          添加新患者：<span className="font-medium">{searchKeyword.trim()}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 就诊科室 */}
-            <div>
-              <label className="text-sm text-slate-600 mb-1.5 block">就诊科室</label>
-              <ComboboxSelect
-                value={dept}
-                onChange={setDept}
-                options={departmentOptions}
-                placeholder="选择就诊科室"
-                searchPlaceholder="搜索科室名称"
-                allowClear={false}
-                size="default"
-                ariaLabel="就诊科室"
-              />
-            </div>
-          </div>
-
-          {selectedPatient && (
-            <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                  <User className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-slate-800">
-                    {selectedPatient.name}
-                    <Badge variant="secondary" className="ml-2 text-xs">
-                      {selectedPatient.gender || '未知'}
-                    </Badge>
-                    <span className="text-sm text-slate-500 ml-2">
-                      {selectedPatient.age ? `${selectedPatient.age}岁` : ''}
-                    </span>
-                  </div>
-                  <div className="text-sm text-slate-500 mt-0.5">
-                    {(() => {
-                      const p = selectedPatient as unknown as Record<string, unknown>;
-                      const isInpatient =
-                        p.patientType === 'inpatient' || p.patientType === '住院';
-                      const noValue = isInpatient
-                        ? (p.inpatientNo as string) || selectedPatient.patientNo
-                        : (p.outpatientNo as string) || selectedPatient.patientNo;
-                      const noLabel = isInpatient ? '住院号' : '门诊号';
-                      return (
-                        <>
-                          {noValue && `${noLabel}：${noValue} · `}
-                          {selectedPatient.phone ? `电话：${selectedPatient.phone}` : '电话：未填写'}
-                        </>
-                      );
-                    })()}
-                  </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
-                    {selectedPatient.idCard ? `身份证：${selectedPatient.idCard}` : '身份证：未填写'}
-                    {selectedPatient.address ? ` · 住址：${selectedPatient.address}` : ''}
-                  </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
-                    {(selectedPatient as { email?: string }).email
-                      ? `邮箱：${(selectedPatient as { email?: string }).email}`
-                      : '邮箱：未填写'}
-                  </div>
-                  {(() => {
-                    const p = selectedPatient as unknown as Record<string, unknown>;
-                    const dept = (p.department as string) || '';
-                    const diagnosis = (p.diagnosis as string) || '';
-                    if (!dept && !diagnosis) return null;
-                    return (
-                      <div className="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                        {dept && <span>科室：{dept}</span>}
-                        {diagnosis && <span>诊断：{diagnosis}</span>}
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  <Badge variant="default" className="bg-emerald-500">已选择</Badge>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={openPatientEdit}
-                    className="h-7 px-2 text-xs"
-                  >
-                    <Pencil className="w-3 h-3 mr-1" />
-                    编辑
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 病历书写区 */}
-        <div className="mt-6">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            病历内容
-          </h3>
-            {SECTIONS.map((section) => (
-              <div key={section.key}>
-                <h3 className={`text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 ${section.accent} pl-2 pb-1 border-b border-slate-200`}>
-                  {section.label}
-                </h3>
-                {section.key === 'diagnosis' || section.key === 'preliminaryDiagnosis' ? (
-                   <IcdSearchInput
-                     value={formData[section.key]}
-                     onChange={(val) => handleInputChange(section.key, val)}
-                     rows={section.rows}
-                     icdVersion="all"
-                     placeholder={section.key === 'preliminaryDiagnosis' ? '搜索诊断名称或ICD编码，支持疑似标记' : '搜索诊断名称或ICD编码'}
-                   />
-                ) : section.key === 'auxiliaryExam' ? (
-                  <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                      <div className="text-xs text-slate-500">勾选后自动回填【待查】项目，可手动编辑结果</div>
-                      <Button size="sm" variant="outline" onClick={openAuxExamDialog}>
-                        <Stethoscope className="w-3.5 h-3.5 mr-1" />
-                        开具检查
-                      </Button>
-                    </div>
-                    <Textarea
-                      value={formData[section.key]}
-                      onChange={(e) => handleInputChange(section.key, e.target.value)}
-                      className={`min-h-[${section.rows * 24}px] text-sm whitespace-pre-wrap`}
-                      style={{ minHeight: `${section.rows * 24}px` }}
-                      placeholder={`请输入${section.label}...`}
-                      />
-
-                    {/* 心理测评板块 */}
-                    <div className="mt-4 p-3 border border-dashed border-purple-300 rounded-lg bg-purple-50/40">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <QrCode className="w-4 h-4 text-purple-600" />
-                          <span className="text-sm font-medium text-slate-700">心理测评</span>
-                        </div>
-                        <Link
-                          to="/clinic/assessment-task"
-                          target="_blank"
-                          className="text-xs text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
-                        >
-                          测评管理
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
-                      </div>
-                      <div className="flex items-center gap-4 flex-wrap">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setShowPsychQr(!showPsychQr)}
-                          disabled={!selectedPatient}
-                          className="border-purple-300 text-purple-600 hover:bg-purple-50"
-                        >
-                          <QrCode className="w-3.5 h-3.5 mr-1" />
-                          {showPsychQr ? '收起二维码' : '生成心理测评二维码'}
-                        </Button>
-                        {!selectedPatient && (
-                          <span className="text-xs text-slate-400">请先选择患者</span>
-                        )}
-                      </div>
-                      {showPsychQr && selectedPatient && psychAssessmentUrl && (
-                        <div className="mt-3 flex items-start gap-4">
-                          <div className="text-center bg-white p-2 rounded-lg border border-purple-200">
-                            <QRCodeSVG
-                              value={psychAssessmentUrl}
-                              size={120}
-                              level="Q"
-                              includeMargin={false}
-                            />
-                            <p className="text-[11px] text-slate-500 mt-1">扫码完成测评</p>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs text-slate-600 mb-1">测评链接：</p>
-                            <p className="text-xs text-slate-400 break-all">
-                              {psychAssessmentUrl}
-                            </p>
-                            <p className="text-xs text-slate-500 mt-2">
-                              患者扫码后可完成全部心理测评，结果将自动同步到测评管理页面。
-                            </p>
-                          </div>
+                        ))}
+                      {!searchingPatient && searchKeyword.trim() && (
+                        <div className="border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={handleCreateNewPatient}
+                            className="w-full px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-2 text-left"
+                          >
+                            <UserPlus className="w-4 h-4" />
+                            添加新患者：<span className="font-medium">{searchKeyword.trim()}</span>
+                          </button>
                         </div>
                       )}
                     </div>
-                  </div>
-                ) : (
-                  <Textarea
-                    value={formData[section.key]}
-                    onChange={(e) => handleInputChange(section.key, e.target.value)}
-                    className={`min-h-[${section.rows * 24}px] text-sm whitespace-pre-wrap`}
-                    style={{ minHeight: `${section.rows * 24}px` }}
-                    placeholder={`请输入${section.label}...`}
-                  />
-                )}
-              </div>
-            ))}
-
-            {/* 医师签名 & 盖章 */}
-            <div className="pt-4 border-t border-slate-200">
-              {/* 盖章按钮 */}
-              <div className="flex items-center justify-end gap-3 mb-4">
-                <Button
-                  variant={showSeal ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setShowSeal(!showSeal)}
-                  className={showSeal ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
-                  aria-label={showSeal ? '取消盖章' : '加盖院章'}
-                >
-                  <Stamp className="w-4 h-4 mr-1" />
-                  {showSeal ? '已盖章' : '加盖医院公章'}
-                </Button>
-              </div>
-
-              <div
-                className="flex items-end justify-between gap-6 flex-wrap"
-                style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
-              >
-                <div />
-                <div
-                  className="relative inline-block"
-                  style={{
-                    padding: '2mm 20mm 4mm 4mm',
-                    minWidth: '70mm',
-                    minHeight: '60mm',
-                    overflow: 'visible',
-                  }}
-                >
-                  {showSeal && (
-                    <Image
-                      src={hospitalSeal}
-                      alt="医院公章"
-                      style={{
-                        position: 'absolute',
-                        right: '-5mm',
-                        top: '-15mm',
-                        width: '50mm',
-                        height: '50mm',
-                        opacity: 0.85,
-                        pointerEvents: 'none',
-                        objectFit: 'contain',
-                        zIndex: 0,
-                      }}
-                    />
                   )}
-                  <div className="relative z-10" style={{ textAlign: 'left' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}>
-                      <span style={{ fontSize: '14px', whiteSpace: 'nowrap', width: '80px', textAlign: 'right', flexShrink: 0, color: '#000' }}>医师签名：</span>
-                      <div style={{ flex: 1, minWidth: '120px', borderBottom: '1px solid #2d3748', height: '36px', display: 'flex', alignItems: 'center' }}>
-                        <DoctorSignature doctorName="乐可" showImage size="md" className="whitespace-nowrap" />
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', marginTop: '4px' }}>
-                      <span style={{ fontSize: '13px', whiteSpace: 'nowrap', width: '80px', textAlign: 'right', flexShrink: 0, color: '#4a5568' }}>日　　期：</span>
-                      <div style={{ flex: 1, minWidth: '120px', borderBottom: '1px solid #2d3748', height: '24px', display: 'flex', alignItems: 'center', paddingLeft: '6px', fontSize: '12px', color: '#4a5568' }}>
-                        {new Date().toLocaleDateString('zh-CN')}
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
+
+              {/* 就诊科室 */}
+              <div>
+                <label className="text-sm text-slate-600 mb-1.5 block">就诊科室</label>
+                <ComboboxSelect
+                  value={dept}
+                  onChange={setDept}
+                  options={departmentOptions}
+                  placeholder="选择就诊科室"
+                  searchPlaceholder="搜索科室名称"
+                  allowClear={false}
+                  size="default"
+                  ariaLabel="就诊科室"
+                />
+              </div>
             </div>
+
+            {/* 已选患者信息卡 */}
+            {selectedPatient && (
+              <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                  <User className="w-5 h-5 text-blue-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-slate-800 text-sm">
+                    {selectedPatient.name}
+                    <Badge variant="secondary" className="ml-2 text-[10px] align-middle">
+                      {selectedPatient.gender || '未知'}
+                    </Badge>
+                    <span className="text-xs text-slate-500 ml-2">
+                      {selectedPatient.age ? `${selectedPatient.age}岁` : ''}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">
+                    {selectedPatient.phone ? `电话：${selectedPatient.phone}` : '电话：未填写'}
+                  </div>
+                </div>
+                <Badge variant="default" className="bg-emerald-500 flex-shrink-0">已选择</Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={openPatientEdit}
+                  className="h-7 px-2 text-xs flex-shrink-0"
+                >
+                  <Pencil className="w-3 h-3 mr-1" />
+                  编辑
+                </Button>
+              </div>
+            )}
           </div>
 
+          {/* A4 纸面病历编辑器 */}
+          <ClinicRecordEditor
+            value={record}
+            onChange={setRecord}
+            showPatientHeader={false}
+            className="rounded-lg overflow-hidden shadow-sm"
+          />
+
           {/* 底部操作区 */}
-          <div className="mt-8 pt-4 border-t border-slate-200 flex justify-end gap-3">
+          <div className="flex justify-end gap-3 pb-6">
             <Button variant="outline" onClick={handleSave}>
               <Save className="w-4 h-4 mr-1" />
               保存草稿
@@ -1196,52 +825,6 @@ export default function EmrOutpatientNewPage() {
               <CheckCircle className="w-4 h-4 mr-1" />
               提交审核
             </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* 右侧：A4 实时预览（与打印/导出同源） */}
-          <div
-            className="flex-shrink-0 sticky top-20 hidden xl:block overflow-y-auto"
-            style={{ width: '595px', maxHeight: 'calc(100vh - 96px)' }}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-600">A4 预览</span>
-              <span className="text-xs text-slate-400">打印 / 导出同源</span>
-            </div>
-            <div
-              ref={previewRef}
-              className="a4-preview-container"
-              style={{
-                transform: 'scale(0.75)',
-                transformOrigin: 'top right',
-                width: '210mm',
-                overflow: 'visible',
-              }}
-            >
-              {selectedPatient ? (
-                <iframe
-                  ref={previewRef as React.RefObject<HTMLIFrameElement>}
-                  title="门诊病历预览"
-                  srcDoc={buildPrintHtml(buildPreviewRecord())}
-                  style={{
-                    width: '210mm',
-                    height: '297mm',
-                    border: 'none',
-                    display: 'block',
-                    background: '#fff',
-                  }}
-                />
-              ) : (
-                <div className="a4-canvas">
-                  <div className="a4-paper padding-tight flex items-center justify-center">
-                    <div className="text-center text-slate-400">
-                      <div className="text-lg mb-2">请先选择患者</div>
-                      <div className="text-sm">选择患者后将在此处显示 A4 预览</div>
-                    </div>
-                  </div>
-                </div>
-              )}
           </div>
         </div>
       </div>
@@ -1591,6 +1174,7 @@ export default function EmrOutpatientNewPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
     </>
   );
 }

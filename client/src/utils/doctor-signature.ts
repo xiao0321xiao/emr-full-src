@@ -78,8 +78,9 @@ export function buildSignatureImgHtml(
 ): string {
   const { className = '', alt = '', heightPx = 28 } = options;
   const altText = alt || `${name}签名`;
+  const fallbackSpan = `<span style="font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;color:#000;font-size:${heightPx}px;line-height:1;display:inline-block;vertical-align:middle;">${name}</span>`;
   if (!sigUrl) {
-    return `<span style="font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;">${name}</span>`;
+    return fallbackSpan;
   }
-  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" />`;
+  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<span style=\\"font-family:STKaiti,KaiTi,\\\\u6977\\\\u4f53,serif;font-size:${heightPx}px;color:#1a202c;line-height:1;vertical-align:middle;\\">${name}</span>');" />`;
 }

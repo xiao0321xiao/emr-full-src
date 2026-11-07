@@ -178,6 +178,7 @@ import type {
   PatientListResponse,
   CreatePatientRequest,
   UpdatePatientRequest,
+  PatientDocCountResponse,
    HisAdmissionRequest,
    HisAdmissionRequestListResponse,
    CreateHisAdmissionRequestRequest,
@@ -5405,6 +5406,25 @@ export class HisService implements OnModuleInit {
       .limit(safePageSize)
       .offset(offset);
 
+    // 批量统计文书数量（按患者姓名匹配）
+    const patientNames = rows.map((r) => r.name).filter(Boolean);
+    let docCountMap = new Map<string, number>();
+    if (patientNames.length > 0) {
+      const docCounts = await this.db
+        .select({
+          patientName: docRecords.patientName,
+          count: count(),
+        })
+        .from(docRecords)
+        .where(inArray(docRecords.patientName, patientNames))
+        .groupBy(docRecords.patientName);
+      for (const dc of docCounts) {
+        if (dc.patientName) {
+          docCountMap.set(dc.patientName, Number(dc.count));
+        }
+      }
+    }
+
     const items: PatientItem[] = rows.map((row) => ({
       id: row.id,
       patientNo: row.patientNo || '',
@@ -5413,6 +5433,7 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
+      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5420,6 +5441,7 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+      documentCount: docCountMap.get(row.name || '') || 0,
     }));
 
     return {
@@ -5448,6 +5470,7 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
+      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5455,6 +5478,30 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+    };
+  }
+
+  // 获取患者文书数量
+  async getPatientDocCount(id: string): Promise<PatientDocCountResponse> {
+    const [patient] = await this.db
+      .select({ name: hisPatients.name })
+      .from(hisPatients)
+      .where(eq(hisPatients.id, id))
+      .limit(1);
+    if (!patient) {
+      throw new NotFoundException('患者不存在');
+    }
+
+    const [{ count: totalCount }] = await this.db
+      .select({ count: count() })
+      .from(docRecords)
+      .where(eq(docRecords.patientName, patient.name || ''));
+
+    // 简化：全部计入 clinicCount，hospitalCount 暂为 0
+    return {
+      clinicCount: Number(totalCount) || 0,
+      hospitalCount: 0,
+      totalCount: Number(totalCount) || 0,
     };
   }
 
@@ -5480,6 +5527,7 @@ export class HisService implements OnModuleInit {
         age: dto.age,
         birthDate: dto.birthDate || null,
         phone: dto.phone,
+        email: dto.email || null,
         idCard: dto.idCard,
         address: dto.address,
         department: dto.department,
@@ -5497,6 +5545,7 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
+      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5521,6 +5570,8 @@ export class HisService implements OnModuleInit {
     if (patch.diagnosis !== undefined) updateData.diagnosis = patch.diagnosis;
     if (patch.patientType !== undefined) updateData.patientType = patch.patientType;
     if (patch.status !== undefined) updateData.status = patch.status;
+    if (patch.email !== undefined) updateData.email = patch.email || null;
+    if (patch.patientNo !== undefined) updateData.patientNo = patch.patientNo;
 
     if (Object.keys(updateData).length === 0) {
       throw new BadRequestException('未提供可更新字段');
@@ -5544,6 +5595,7 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
+      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,

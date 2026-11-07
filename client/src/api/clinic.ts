@@ -1,5 +1,4 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { Patient } from '@client/src/data/patients';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -7,6 +6,8 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  PatientSearchItem,
+  PatientSearchResponse,
 } from '@shared/api.interface';
 
 export async function createClinicRecord(
@@ -141,11 +142,14 @@ export async function searchPatients(params: {
   keyword: string;
   page?: number;
   pageSize?: number;
-}): Promise<Patient[]> {
-  try {
-    const res = await axiosForBackend.get('/api/clinic/patients/search', { params });
-    return (res.data?.items || []) as Patient[];
-  } catch {
-    return [];
-  }
+  patientType?: string;
+}): Promise<PatientSearchItem[]> {
+  const query = new URLSearchParams({
+    keyword: params.keyword,
+    page: String(params.page ?? 1),
+    pageSize: String(params.pageSize ?? 20),
+  });
+  if (params.patientType) query.set('patientType', params.patientType);
+  const res = await axiosForBackend.get<PatientSearchResponse>(`/api/his/patients/search?${query.toString()}`);
+  return res.data.items;
 }

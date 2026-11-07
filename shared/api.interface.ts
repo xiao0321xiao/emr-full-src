@@ -988,6 +988,25 @@ export interface HisInpatientListResponse {
   pageSize: number;
 }
 
+export interface ProgressNoteDetail {
+  id: string;
+  noteType: string;
+  title: string;
+  content: string;
+  doctorName?: string;
+  noteTime: string;
+  createdAt: string;
+  updatedAt: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  inpatientNo: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  admissionDate?: string;
+}
+
 export interface UpdateHisInpatientDiagnosisRequest {
   diagnosis: string;
 }
@@ -1900,6 +1919,8 @@ export interface PatientItem {
   status?: string;
   admissionDate?: string;
   createdAt?: string;
+  /** 关联文书数量 */
+  documentCount?: number;
 }
 
 export interface PatientListResponse {
@@ -1947,6 +1968,39 @@ export interface UpdatePatientRequest {
   patientType?: string;
   status?: string;
   admissionDate?: string;
+}
+
+/** 患者文书统计 */
+export interface PatientDocCountResponse {
+  clinicCount: number;
+  hospitalCount: number;
+  totalCount: number;
+}
+
+// ========== 邮件配置 ==========
+
+export interface EmailConfigResponse {
+  host: string;
+  port: number;
+  user: string;
+  fromName: string;
+  secure: boolean;
+  /** 授权码是否已设置（不返回明文） */
+  passwordSet: boolean;
+}
+
+export interface UpdateEmailConfigRequest {
+  host?: string;
+  port?: number;
+  user?: string;
+  /** 为空表示不修改密码 */
+  password?: string;
+  fromName?: string;
+  secure?: boolean;
+}
+
+export interface TestEmailRequest {
+  toEmail: string;
 }
 
 // ========== 邮件发送 ==========

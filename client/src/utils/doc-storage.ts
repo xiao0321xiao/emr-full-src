@@ -13,6 +13,7 @@ import {
   getPatient,
   getPatientHistory as apiGetPatientHistory,
   generateMrNo as apiGenerateMrNo,
+  getProgressNoteDetail as apiGetProgressNoteDetail,
 } from '@client/src/api/patient';
 import { docTemplates } from '@client/src/data/doc-templates';
 import { getAllRecords as getAllClinicRecords } from '@client/src/data/clinic';
@@ -24,6 +25,7 @@ import type {
   ClinicAssessmentResult,
   PatientMaster,
   PatientHistoryItem as PatientHistoryItemShared,
+  ProgressNoteDetail,
 } from '@shared/api.interface';
 
 export type HistoryDocType = 'inpatient' | 'outpatient' | 'leke' | 'past';
@@ -1131,6 +1133,25 @@ export function getDocTypeCodeByDocName(docName: string, docId: string): string 
   }
 
   return 'QT01';
+}
+
+/**
+ * 获取病程记录详情（id 以 progress- 开头时去掉前缀再请求后端）
+ */
+export async function getProgressNoteDetail(
+  progressId: string,
+): Promise<ProgressNoteDetail | null> {
+  if (!progressId) return null;
+  const rawId = progressId.startsWith('progress-')
+    ? progressId.slice('progress-'.length)
+    : progressId;
+  try {
+    const res = await apiGetProgressNoteDetail(rawId);
+    return res;
+  } catch (err) {
+    logger.warn(`获取病程记录详情失败 id=${progressId}`, err);
+    return null;
+  }
 }
 
 /**

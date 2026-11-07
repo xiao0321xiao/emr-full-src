@@ -64,6 +64,7 @@ interface EmrDocumentHeaderProps {
   admissionDateLabel?: string;
   admissionDateValue?: string;
   titleEn?: string;
+  centered?: boolean;
 }
 
 export function EmrDocumentHeader({
@@ -74,6 +75,7 @@ export function EmrDocumentHeader({
   admissionDateLabel = '入院日期',
   admissionDateValue,
   titleEn: titleEnProp = '',
+  centered = false,
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
@@ -118,10 +120,11 @@ export function EmrDocumentHeader({
     cnLetterSpacing: '2px',
     enLetterSpacing: '0.5px',
     titleLetterSpacing: '0.15em',
-    hospitalBlockWidth: 380,
+    hospitalBlockWidth: centered ? 0 : 380,
     rightContentHtml: showPageNo ? '<div style="font-size:12px;color:#64748b;">第 1 页</div>' : '',
     autoLetterSpacing: true,
-  }), [emblemUrl, hName, hEn, title, resolvedTitleEn, showPageNo]);
+    centered,
+  }), [emblemUrl, hName, hEn, title, resolvedTitleEn, showPageNo, centered]);
 
   return (
     <div className="relative mb-4">
@@ -139,12 +142,12 @@ export function EmrDocumentHeader({
           <span style={{ whiteSpace: 'nowrap' }}>姓名：{patient?.name || dash}</span>
           <span style={{ whiteSpace: 'nowrap' }}>性别：{patient?.gender || dash}</span>
           <span style={{ whiteSpace: 'nowrap' }}>年龄：{patient?.age ? `${patient.age}岁` : dash}</span>
-          <span style={{ whiteSpace: 'nowrap' }}>科别：{dept}</span>
-          <span style={{ whiteSpace: 'nowrap' }}>病区：{wardDisplay}</span>
+          <span style={{ whiteSpace: 'nowrap', minWidth: '110px' }}>科别：{dept}</span>
+          <span style={{ whiteSpace: 'nowrap', minWidth: '90px' }}>病区：{wardDisplay}</span>
           <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '8px', flexWrap: 'nowrap' }}>
-          <span style={{ whiteSpace: 'nowrap' }}>{patientNoLabel}：{patientNo}</span>
+          <span style={{ whiteSpace: 'nowrap', minWidth: '140px' }}>{patientNoLabel}：{patientNo}</span>
           {extraRightInfo && <span style={{ whiteSpace: 'nowrap' }}>{extraRightInfo}</span>}
           <span style={{ whiteSpace: 'nowrap', flex: 1, textAlign: 'right' }}>{admissionDateLabel}：{admitDate}</span>
         </div>

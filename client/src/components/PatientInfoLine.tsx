@@ -32,15 +32,15 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
   const resolvedWard = resolveWard(ward, department);
   const inpatientNoLabel = patientNo ? getPatientNoLabel(patientNo) : '住院号';
 
-  const fields: { label: string; value: string | undefined; minWidth?: string }[] = [
+  const fields: { label: string; value: string | undefined; minWidth?: string; noWrap?: boolean }[] = [
     { label: '姓名', value: name, minWidth: '3em' },
     { label: '性别', value: gender, minWidth: '3em' },
     { label: '年龄', value: age, minWidth: '3em' },
     ...(email ? [{ label: '电子邮箱', value: email, minWidth: '10em' }] : []),
-    { label: '科别', value: department, minWidth: '5em' },
-    { label: '病区', value: resolvedWard || undefined, minWidth: '5em' },
+    { label: '科别', value: department, minWidth: '110px' },
+    { label: '病区', value: resolvedWard || undefined, minWidth: '90px' },
     { label: '床号', value: bedNo, minWidth: '3em' },
-    { label: inpatientNoLabel, value: patientNo, minWidth: '8em' },
+    { label: inpatientNoLabel, value: patientNo, minWidth: '140px', noWrap: true },
     { label: '入院日期', value: admissionDate, minWidth: '12em' },
   ];
 
@@ -64,7 +64,10 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
               maxWidth: '100%',
               padding: '0 2px',
               display: 'inline-block',
-              wordBreak: 'break-all',
+              whiteSpace: field.noWrap ? 'nowrap' : 'normal',
+              wordBreak: field.noWrap ? 'normal' : 'break-word',
+              overflow: field.noWrap ? 'visible' : 'visible',
+              textOverflow: 'clip',
               lineHeight: '1.4',
               color: '#000',
               fontWeight: 500,

@@ -7,17 +7,15 @@ import type {
     HisInpatient,
    HisInpatientListResponse,
    CreateHisInpatientRequest,
-    DischargeRequest,
+     DischargeRequest,
    TransferRequest,
    HisOrder,
    CreateHisOrderRequest,
-   HisProgressNote,
-   CreateHisProgressNoteRequest,
    HisVitalSign,
    CreateHisVitalSignRequest,
    HisNursingRecord,
    CreateHisNursingRecordRequest,
-    HisDrugInventory,
+   HisDrugInventory,
     HisPharmacyDispense,
     CreatePharmacyDispenseRequest,
    HisExamRequest,
@@ -27,7 +25,7 @@ import type {
    CreateFeeRecordRequest,
    HisDeposit,
    CreateDepositRequest,
-    HisDischargeSummary,
+   HisDischargeSummary,
     HisInpatientRecordHome,
     HisStatisticsOverview,
     MedicalRecordsStatisticsResponse,
@@ -43,10 +41,10 @@ import type {
    HisCreateInventoryOrderRequest,
    HisUpdateInventoryOrderRequest,
     HisAdjustStockRequest,
-    HisResetBusinessDataResponse,
-    HisAnnouncementListResponse,
-    HisCreateAnnouncementRequest,
-    HisUpdateAnnouncementRequest,
+   HisResetBusinessDataResponse,
+   HisAnnouncementListResponse,
+   HisCreateAnnouncementRequest,
+   HisUpdateAnnouncementRequest,
      Announcement,
     HisAuditLogListResponse,
     HisDictItem,
@@ -57,7 +55,7 @@ import type {
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
     PatientSearchItem,
-      PatientSearchResponse,
+       PatientSearchResponse,
      ExamItemListResponse,
      PatientItem,
      PatientListResponse,
@@ -67,7 +65,7 @@ import type {
      HisPrescriptionListResponse,
      HisPrescriptionListParams,
      CreateHisPrescriptionRequest,
-     UpdateHisPrescriptionRequest,
+      UpdateHisPrescriptionRequest,
      SendPrescriptionToPaymentRequest,
      ConfirmPrescriptionPaymentRequest,
      DispensePrescriptionRequest,
@@ -77,7 +75,7 @@ import type {
      CreateHisSurgeryRequestRequest,
      UpdateHisSurgeryRequestRequest,
      ApproveSurgeryRequestRequest,
-     ScheduleSurgeryRequest,
+      ScheduleSurgeryRequest,
      CompleteSurgeryRequest,
      HisBloodRequest,
      HisBloodRequestListResponse,
@@ -87,7 +85,7 @@ import type {
      AuditBloodRequestRequest,
      IssueBloodRequestRequest,
      TransfuseBloodRequestRequest,
-     HisConsultation,
+      HisConsultation,
      HisConsultationListResponse,
      HisConsultationListParams,
      CreateHisConsultationRequest,
@@ -95,6 +93,7 @@ import type {
      ReplyConsultationRequest,
      ListDocumentRecordsResponse,
      ListDocumentRecordsRequest,
+     PatientDocCountResponse,
    } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
@@ -807,6 +806,14 @@ export async function updatePatient(id: string, data: UpdatePatientRequest): Pro
 export async function deletePatient(id: string): Promise<{ success: boolean }> {
   const token = getHisToken();
   const res = await axiosForBackend.delete(`/api/his/patients/${id}`, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function getPatientDocCount(id: string): Promise<PatientDocCountResponse> {
+  const token = getHisToken();
+  const res = await axiosForBackend.get(`/api/his/patients/${id}/document-count`, {
     headers: { 'x-his-token': token },
   });
   return res.data;

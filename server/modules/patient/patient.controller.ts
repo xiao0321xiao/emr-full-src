@@ -16,11 +16,19 @@ import type {
   PatientReassignRequest,
   PatientReassignLog,
   MrNoGenerateResponse,
+  ProgressNoteDetail,
 } from '@shared/api.interface';
 
 @Controller('api/patients')
 export class PatientController {
   constructor(private readonly patientService: PatientService) {}
+
+  @Get('progress-note/:id')
+  async getProgressNote(
+    @Param('id') id: string,
+  ): Promise<ProgressNoteDetail> {
+    return this.patientService.getProgressNoteDetail(id);
+  }
 
   @Post('match')
   async match(@Body() dto: PatientMatchRequest): Promise<PatientMatchResponse> {

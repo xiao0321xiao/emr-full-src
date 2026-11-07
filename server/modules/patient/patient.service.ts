@@ -7,8 +7,16 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, ilike, or, and, sql } from 'drizzle-orm';
-import { patientMaster, patientReassignLogs, docRecords } from '@server/database/schema';
+import { eq, desc, ilike, or, and, sql, inArray } from 'drizzle-orm';
+import {
+  patientMaster,
+  patientReassignLogs,
+  docRecords,
+  hisInpatients,
+  hisProgressNotes,
+  hisDepartments,
+  hisBeds,
+} from '@server/database/schema';
 import type {
   PatientMaster,
   PatientMatchRequest,
@@ -18,6 +26,7 @@ import type {
   PatientHistoryResponse,
   PatientReassignRequest,
   PatientReassignLog,
+  ProgressNoteDetail,
 } from '@shared/api.interface';
 
 function extractPostgresErrorCode(error: unknown): string | undefined {
@@ -28,6 +37,35 @@ function extractPostgresErrorCode(error: unknown): string | undefined {
     current = cause;
   }
   return undefined;
+}
+
+const PROGRESS_NOTE_TYPE_NAME_MAP: Record<string, string> = {
+  daily_progress: '日常病程记录',
+  first_progress: '首次病程记录',
+  ward_round: '上级医师查房记录',
+  pre_op_summary: '术前小结',
+  difficult_case_discussion: '疑难病例讨论记录',
+  shift_handover: '交接班记录',
+  transfer: '转科记录',
+  discharge: '出院记录',
+  death: '死亡记录',
+  pre_op_discussion: '术前讨论记录',
+  post_op_first: '术后首次病程记录',
+  consultation: '会诊记录',
+  rescue: '抢救记录',
+  death_discussion: '死亡病例讨论记录',
+};
+
+function getProgressNoteDocName(noteType: string, title: string | null): string {
+  if (title && title.trim().length > 0) {
+    return title.trim();
+  }
+  return PROGRESS_NOTE_TYPE_NAME_MAP[noteType] ?? '病程记录';
+}
+
+function getProgressNoteDocCategory(_noteType: string): string {
+  // 所有病程记录都归到"住院文书"大类
+  return '住院文书';
 }
 
 const DOC_TYPE_CODE_MAP: Record<string, string> = {
@@ -311,7 +349,8 @@ export class PatientService {
   async getPatientHistory(patientKey: string): Promise<PatientHistoryResponse> {
     const patient = await this.getPatient(patientKey);
 
-    const rows = await this.db
+    // 1. 查询 doc_records 文书记录
+    const docRows = await this.db
       .select()
       .from(docRecords)
       .where(
@@ -324,7 +363,7 @@ export class PatientService {
       )
       .orderBy(desc(docRecords.updatedAt));
 
-    const items: PatientHistoryItem[] = rows.map((row) => ({
+    const docItems: PatientHistoryItem[] = docRows.map((row) => ({
       id: row.id,
       docId: row.docId,
       docName: row.docName,
@@ -338,7 +377,134 @@ export class PatientService {
       updatedAt: row.updatedAt.toISOString(),
     }));
 
-    return { patient, items };
+    // 2. 查询 HIS 病程记录（通过 inpatientNos → his_inpatients → his_progress_notes）
+    const progressItems: PatientHistoryItem[] = [];
+    if (patient.inpatientNos.length > 0) {
+      // 先查 his_inpatients 拿到 id 列表
+      const inpatientRows = await this.db
+        .select({ id: hisInpatients.id, inpatientNo: hisInpatients.inpatientNo })
+        .from(hisInpatients)
+        .where(inArray(hisInpatients.inpatientNo, patient.inpatientNos));
+
+      const inpatientIds: string[] = inpatientRows.map((row) => row.id);
+      if (inpatientIds.length > 0) {
+        // 再查 his_progress_notes
+        const noteRows = await this.db
+          .select()
+          .from(hisProgressNotes)
+          .where(inArray(hisProgressNotes.inpatientId, inpatientIds))
+          .orderBy(desc(hisProgressNotes.updatedAt));
+
+        for (const note of noteRows) {
+          progressItems.push({
+            id: `progress-${note.id}`,
+            docId: note.noteType,
+            docName: getProgressNoteDocName(note.noteType, note.title),
+            docCategory: getProgressNoteDocCategory(note.noteType),
+            mrNo: undefined,
+            patientName: patient.name,
+            doctorName: note.doctorName ?? undefined,
+            status: 'saved',
+            pageCount: 1,
+            createdAt: note.noteTime.toISOString(),
+            updatedAt: note.updatedAt.toISOString(),
+          });
+        }
+      }
+    }
+
+    // 3. 合并并按 updatedAt 倒序统一排序
+    const allItems: PatientHistoryItem[] = [...docItems, ...progressItems];
+    allItems.sort((a: PatientHistoryItem, b: PatientHistoryItem) =>
+      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+
+    return { patient, items: allItems };
+  }
+
+  async getProgressNoteDetail(progressId: string): Promise<ProgressNoteDetail> {
+    // 去掉 progress- 前缀得到 uuid
+    const rawUuid: string = progressId.startsWith('progress-')
+      ? progressId.slice('progress-'.length)
+      : progressId;
+
+    // UUID 格式校验（8-4-4-4-12 位十六进制）
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(rawUuid)) {
+      throw new NotFoundException('病程记录不存在');
+    }
+    const uuid: string = rawUuid;
+
+    // 1. 查询病程记录
+    const [noteRow] = await this.db
+      .select()
+      .from(hisProgressNotes)
+      .where(eq(hisProgressNotes.id, uuid))
+      .limit(1);
+    if (!noteRow) {
+      throw new NotFoundException('病程记录不存在');
+    }
+
+    // 2. 查询住院信息
+    const [inpatientRow] = await this.db
+      .select()
+      .from(hisInpatients)
+      .where(eq(hisInpatients.id, noteRow.inpatientId))
+      .limit(1);
+    if (!inpatientRow) {
+      throw new NotFoundException('关联住院记录不存在');
+    }
+
+    // 3. 查询科室名称
+    let deptName: string | undefined;
+    if (inpatientRow.currentDeptId) {
+      const [deptRow] = await this.db
+        .select({ name: hisDepartments.name })
+        .from(hisDepartments)
+        .where(eq(hisDepartments.id, inpatientRow.currentDeptId))
+        .limit(1);
+      deptName = deptRow?.name ?? undefined;
+    }
+
+    // 4. 查询床位信息（bedNo + ward）
+    let bedNoVal: string | undefined;
+    let wardVal: string | undefined;
+    if (inpatientRow.bedId) {
+      const [bedRow] = await this.db
+        .select({ bedNo: hisBeds.bedNo, ward: hisBeds.ward })
+        .from(hisBeds)
+        .where(eq(hisBeds.id, inpatientRow.bedId))
+        .limit(1);
+      if (bedRow) {
+        bedNoVal = bedRow.bedNo ?? undefined;
+        wardVal = bedRow.ward ?? undefined;
+      }
+    }
+
+    const titleVal: string = noteRow.title
+      ? noteRow.title
+      : getProgressNoteDocName(noteRow.noteType, null);
+
+    return {
+      id: `progress-${noteRow.id}`,
+      noteType: noteRow.noteType,
+      title: titleVal,
+      content: noteRow.content,
+      doctorName: noteRow.doctorName ?? undefined,
+      noteTime: noteRow.noteTime.toISOString(),
+      createdAt: noteRow.createdAt.toISOString(),
+      updatedAt: noteRow.updatedAt.toISOString(),
+      patientName: inpatientRow.patientName,
+      gender: inpatientRow.gender ?? undefined,
+      age: inpatientRow.age ?? undefined,
+      inpatientNo: inpatientRow.inpatientNo,
+      department: deptName,
+      ward: wardVal,
+      bedNo: bedNoVal,
+      admissionDate: inpatientRow.admissionDate
+        ? inpatientRow.admissionDate.toISOString()
+        : undefined,
+    };
   }
 
   async generateMrNo(docTypeCode: string): Promise<string> {

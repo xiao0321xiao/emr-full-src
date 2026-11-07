@@ -135,7 +135,7 @@ import {
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
-import { buildAdmissionCertEmail } from '@client/src/utils/email-templates';
+import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml, type ExamRequestPdfItem } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
 import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
 import { sendEmail } from '@client/src/api/email';
@@ -1687,6 +1687,96 @@ export default function ClinicWorkstationPage() {
       logger.error('住院证通知邮件自动发送失败', err);
     }
   }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
+
+  const autoSendExamRequestEmail = useCallback(async (record: {
+    id: string;
+    requestNo: string;
+    patientName: string;
+    items: Array<{ item: { name: string; category: string; price?: number; specimen?: string }; price?: number }>;
+    totalPrice: number;
+    doctorName: string;
+    createdAt: string;
+    clinicalIndication?: string;
+  }) => {
+    if (!selectedPatient) return;
+    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
+    if (!patientEmail) {
+      logger.info('患者未设置邮箱，跳过自动发送检查申请单通知');
+      return;
+    }
+    try {
+      const pdfItems: ExamRequestPdfItem[] = record.items.map((it) => ({
+        name: it.item.name,
+        category: it.item.category,
+        price: it.price ?? it.item.price,
+        specimen: it.item.specimen || '',
+      }));
+
+      const issueTime = new Date(record.createdAt).toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+      });
+      const issueDate = new Date(record.createdAt).toLocaleDateString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+      });
+
+      const emailItems = pdfItems.map((it) => ({
+        examName: it.name,
+        examDept: it.category,
+        notes: it.specimen ? `标本类型：${it.specimen}` : undefined,
+      }));
+
+      const { subject, html } = buildExamRequestEmail({
+        patientName: record.patientName,
+        examItems: emailItems,
+        doctorName: record.doctorName,
+        issueTime,
+        requestNo: record.requestNo,
+      });
+
+      const pdfHtml = buildExamRequestPdfHtml({
+        requestNo: record.requestNo,
+        patientName: record.patientName,
+        gender: selectedPatient.gender,
+        age: selectedPatient.age ? String(selectedPatient.age) : '',
+        department: selectedPatient.department,
+        doctorName: record.doctorName,
+        items: pdfItems,
+        totalPrice: record.totalPrice,
+        issueDate,
+        clinicalIndication: record.clinicalIndication,
+      });
+
+      let attachments: Array<{ filename: string; contentBase64: string }> = [];
+      try {
+        const pdfFilename = `检查申请单_${record.patientName}_${record.requestNo}.pdf`;
+        const pdfResult = await generatePdfBase64FromHtml({ html: pdfHtml, filename: pdfFilename });
+        attachments = [{ filename: pdfResult.filename, contentBase64: pdfResult.base64 }];
+      } catch {
+        // PDF生成失败也发送正文
+      }
+
+      const payload: SendEmailRequest = {
+        to: patientEmail,
+        subject,
+        html,
+        attachments,
+        patientKey: selectedPatient.id,
+        patientName: record.patientName,
+        documentType: '检查申请单',
+        recordNo: record.requestNo,
+        sendMode: 'auto',
+        trigger: 'auto',
+      };
+
+      await sendEmail(payload);
+      logger.info('检查申请单通知邮件自动发送成功', patientEmail);
+    } catch (err) {
+      logger.error('检查申请单通知邮件自动发送失败', err);
+    }
+  }, [selectedPatient]);
 
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
@@ -4080,10 +4170,17 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
+        patientEmail={(selectedPatient as unknown as Record<string, unknown>)?.email as string}
+        patientKey={selectedPatient?.id}
+        recordId={selectedPatient?.clinicRecordId}
+        recordNo={selectedPatient?.visitNo}
         doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
         mode={editingExamRecordId ? 'edit' : 'create'}
+        onSuccess={(record) => {
+          void autoSendExamRequestEmail(record);
+        }}
       />
 
       {/* 住院证弹窗 */}

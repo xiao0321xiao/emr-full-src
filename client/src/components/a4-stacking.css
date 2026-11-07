@@ -80,6 +80,55 @@
   padding: 0 !important;
 }
 
+/* ===== A4 堆叠编辑模式 =====
+   用于编辑器：内容连续可编辑，背景呈现多张A4纸堆叠视觉
+   使用方式：.a4-canvas > .a4-stack > .a4-stack-paper (×N) + .a4-stack-content
+   .a4-stack-paper 提供纸张视觉（白底+投影），.a4-stack-content 承载实际编辑内容
+*/
+.a4-stack {
+  position: relative;
+  width: 794px;
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+
+.a4-stack-paper {
+  position: absolute;
+  left: 0;
+  width: 794px;
+  height: 1123px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+/* 纸间距 24px */
+.a4-stack-paper:nth-child(1) { top: 0; }
+.a4-stack-paper:nth-child(2) { top: calc(1123px + 24px); }
+.a4-stack-paper:nth-child(3) { top: calc((1123px + 24px) * 2); }
+.a4-stack-paper:nth-child(4) { top: calc((1123px + 24px) * 3); }
+.a4-stack-paper:nth-child(5) { top: calc((1123px + 24px) * 4); }
+.a4-stack-paper:nth-child(6) { top: calc((1123px + 24px) * 5); }
+.a4-stack-paper:nth-child(7) { top: calc((1123px + 24px) * 6); }
+.a4-stack-paper:nth-child(8) { top: calc((1123px + 24px) * 7); }
+.a4-stack-paper:nth-child(9) { top: calc((1123px + 24px) * 8); }
+.a4-stack-paper:nth-child(10) { top: calc((1123px + 24px) * 9); }
+
+.a4-stack-content {
+  position: relative;
+  z-index: 1;
+  width: 794px;
+  padding: 20mm;
+  box-sizing: border-box;
+  min-height: 1123px;
+  font-family: 'SimSun', '宋体', serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #000;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
 /* 打印时去掉阴影和背景 */
 @media print {
   @page {
@@ -206,6 +255,31 @@
 .a4-editor-dialog .a4-canvas {
   flex: 1;
   min-height: 0;
+}
+
+/* ===== iframe 自带 A4 分页样式模式（门诊病历等） ===== */
+/* 当外层 a4-paper 包裹的是自带 A4 分页的 iframe 内容时，
+   去掉外层纸的 padding/背景/阴影/最小高度，让 iframe 内的多页直接展示在灰底画布上 */
+.a4-paper.iframe-a4-mode {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+}
+
+.a4-paper.iframe-a4-mode > div:first-child {
+  width: 100%;
+}
+
+@media print {
+  .a4-paper.iframe-a4-mode {
+    box-shadow: none !important;
+    margin: 0 !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
 }
 
 /* ===== Dialog 内 A4 预览通用约束 ===== */

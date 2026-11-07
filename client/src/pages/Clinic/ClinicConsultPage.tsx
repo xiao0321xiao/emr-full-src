@@ -3,15 +3,12 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
+import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
 import {
   Popover,
   PopoverContent,
@@ -601,7 +598,7 @@ const ClinicConsultPage = () => {
   const [isHistoryCertView, setIsHistoryCertView] = useState(false);
   const certPrintRef = useRef<HTMLDivElement>(null);
 
-   // 住院证导出图片：使用统一 print-pipeline
+   // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
   const handleExportCertImage = async (): Promise<void> => {
     const node = certPrintRef.current;
     if (!node) return;
@@ -610,14 +607,15 @@ const ClinicConsultPage = () => {
     try {
       const regNo = lastHospitalCert?.registrationNo || '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
-      await exportImageFromDom(node, baseName);
+      await exportA4PagedImages(node, { fileName: baseName });
+      toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('住院证导出图片失败', e);
       toast.error('导出图片失败，请稍后重试');
     } finally {
       setCertExporting(false);
     }
-  };
+  };;
 
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;
@@ -630,17 +628,96 @@ const ClinicConsultPage = () => {
     }
   };
 
-  // 打印住院证：使用统一 print-pipeline
-  const handlePrintCert = (): void => {
-    if (!certPrintRef.current) {
-      toast.error('住院证内容未加载，无法打印');
-      return;
-    }
-    const regNo = lastHospitalCert?.registrationNo || '';
-    const title = regNo ? `住院证-${regNo}` : '住院证';
-    printFromDom(certPrintRef.current, title);
-  };
+  // 新窗口打印住院证
+  const handlePrintCert = async (): Promise<void> => {
+    if (!lastHospitalCert) return;
+    try {
+      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      // 将签名 URL 转为绝对路径（about:blank 新窗口中相对路径无法加载）
+      const printData: HospitalCertificate = { ...lastHospitalCert };
+      if (printData.doctorSignature && !printData.doctorSignature.startsWith('data:') && !printData.doctorSignature.startsWith('http')) {
+        printData.doctorSignature = new URL(printData.doctorSignature, window.location.href).href;
+      }
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {lastHospitalCert.registrationNo}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+            `}</style>
+          </head>
+          <body>
+            <HospitalCertificatePrintMod.default data={printData} stamped={certStamped} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
 
+        let hasPrinted = false;
+        const tryPrint = (): void => {
+          if (printWin.closed || hasPrinted) return;
+          try {
+            if (!printWin.document.body) return;
+          } catch (_e) {
+            return;
+          }
+          try {
+            printWin.focus();
+            printWin.print();
+            hasPrinted = true;
+          } catch (e) {
+            logger.warn('住院证打印窗口打印失败', e);
+          }
+        };
+
+        // 等所有图片加载完成再打印，避免签名图未加载就打印
+        const waitForImagesAndPrint = (): void => {
+          try {
+            const imgs = printWin.document.querySelectorAll('img');
+            let pending = imgs.length;
+            if (pending === 0) {
+              tryPrint();
+              return;
+            }
+            const done = (): void => {
+              pending -= 1;
+              if (pending <= 0) tryPrint();
+            };
+            imgs.forEach((img: HTMLImageElement) => {
+              if (img.complete) {
+                done();
+              } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', done);
+              }
+            });
+          } catch (_e) {
+            tryPrint();
+          }
+        };
+
+        printWin.onload = () => {
+          // 先等 100ms 让 CSS 排版稳定，再等图片
+          setTimeout(waitForImagesAndPrint, 100);
+        };
+        // 兜底：2 秒后强制打印
+        setTimeout(tryPrint, 2000);
+      } else {
+        toast.error('请允许弹出窗口以打印住院证');
+      }
+    } catch (err: unknown) {
+      logger.error('打印住院证失败', err);
+      toast.error('打印住院证失败');
+    }
+  };
   // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
   const [appointmentDeptId, setAppointmentDeptId] = useState('');
   const [applyDeptId, setApplyDeptId] = useState('');
@@ -2993,6 +3070,16 @@ const ClinicConsultPage = () => {
 
 
        <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
+         {record ? (
+           <ClinicRecordEditor
+             value={record}
+             onChange={(r) => setRecord(r)}
+             showPatientHeader
+           />
+         ) : (
+           <div className="text-center py-20 text-slate-400">加载中...</div>
+         )}
+         {false && (
          <div
            className="bg-white border border-[#bee3f8] rounded-[2px] overflow-hidden"
            style={{
@@ -5220,9 +5307,10 @@ const ClinicConsultPage = () => {
                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
             </div>
-          </div>
-        </div>
-      </main>
+           </div>
+         </div>
+         )}
+       </main>
 
       {/* 厂家规格选择弹窗 */}
       <Dialog

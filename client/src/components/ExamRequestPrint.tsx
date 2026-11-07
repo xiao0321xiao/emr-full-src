@@ -75,6 +75,7 @@ const formatDate = (dateStr?: string): string => {
 export interface ExamRequestPrintHandle {
   handlePrint: () => void;
   handleExportImage: () => Promise<void>;
+  getPrintElement: () => HTMLDivElement | null;
 }
 
 export const ExamRequestPrint = forwardRef<
@@ -101,6 +102,8 @@ export const ExamRequestPrint = forwardRef<
       const fileName = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}`;
       await exportImageFromDom(printRef.current, fileName);
     },
+
+    getPrintElement: () => printRef.current,
   }));
 
   return (

@@ -157,7 +157,6 @@ export interface PrescriptionItem {
 
 export interface DiagnosisItem {
   diseaseKey: string;
-  displayName?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
@@ -166,6 +165,7 @@ export interface DiagnosisItem {
   customName?: string;
   customIcd10?: string;
   isSuspected?: boolean;
+  displayName?: string;
 }
 
 export interface PreliminaryImpressionItem {
@@ -1105,7 +1105,6 @@ export interface ClinicRecord {
   department: string;
   departments: string[];
   patientName: string;
-  patientId?: string;
   gender: string;
   age: string;
   phone: string;
@@ -1133,10 +1132,15 @@ export interface ClinicRecord {
   healthEducation: string;
   doctorName: string;
   signatureHidden: string[];
-  status?: string;
-  qcStatus?: string;
-  qcComment?: string;
   createdAt: number;
+  patientId?: string;
+  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcComment?: string;
+  userId?: string;
+  createdAt?: number;
+  updatedAt?: number;
+  status?: string;
+  emrData?: Record<string, unknown>;
 }
 
 export interface RegistrationForm {
@@ -1497,6 +1501,57 @@ const STORAGE_KEY = 'clinic_records';
 const UPLOADED_STORAGE_KEY = 'clinic_uploaded_records';
 const PENDING_KEY = 'clinic_pending_registration';
 
+// 所有可能存在过的本地存储 key，按优先级排序（主 key 在前）
+const ALL_STORAGE_KEYS = [
+  STORAGE_KEY,
+  UPLOADED_STORAGE_KEY,
+  'clinic_records_v1',
+  'clinic_records_v2',
+  'outpatient_records',
+  'medical_records',
+] as const;
+
+/**
+ * 从 localStorage 原始解析结果中提取记录数组。
+ * 兼容：
+ *   - 数组 → 直接返回
+ *   - { records: [...] } → 取 records
+ *   - { data: [...] } → 取 data
+ *   - 其他 → 返回空数组
+ */
+function extractRecordsArray(rawData: unknown): unknown[] {
+  if (Array.isArray(rawData)) return rawData;
+  if (rawData && typeof rawData === 'object') {
+    const obj = rawData as Record<string, unknown>;
+    if (Array.isArray(obj.records)) return obj.records;
+    if (Array.isArray(obj.data)) return obj.data;
+  }
+  return [];
+}
+
+/**
+ * 从 id 中推断时间戳（id 格式：时间戳_随机）。
+ * 无法推断时返回 0。
+ */
+function extractTimestampFromId(id: string | undefined): number {
+  if (!id) return 0;
+  const underscoreIdx = id.indexOf('_');
+  const prefix = underscoreIdx === -1 ? id : id.slice(0, underscoreIdx);
+  const ts = Number(prefix);
+  return Number.isFinite(ts) && ts > 0 ? ts : 0;
+}
+
+/**
+ * 获取记录的排序时间戳（毫秒）。
+ * 优先用 createdAt，其次从 id 推断。
+ */
+function getRecordTimestamp(record: { id?: string; createdAt?: number }): number {
+  if (typeof record.createdAt === 'number' && record.createdAt > 0) {
+    return record.createdAt;
+  }
+  return extractTimestampFromId(record.id);
+}
+
 export function generateRecordNo(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -1527,31 +1582,85 @@ export function saveRecord(record: ClinicRecord): void {
 
 export function getAllRecords(): ClinicRecord[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw) as ClinicRecord[];
-    if (!Array.isArray(data)) return [];
-    return data.map((r) => {
-      const departments = r.departments && r.departments.length > 0
-        ? r.departments
-        : r.department
-          ? r.department.includes(',')
-            ? r.department.split(',').filter(Boolean)
-            : [r.department]
+    // 1. 从所有可能的 key 中读取并合并
+    const collected: unknown[] = [];
+    for (const key of ALL_STORAGE_KEYS) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as unknown;
+        const records = extractRecordsArray(parsed);
+        for (const rec of records) {
+          if (rec && typeof rec === 'object') {
+            collected.push(rec);
+          }
+        }
+      } catch {
+        // 单个 key 解析失败静默跳过
+        continue;
+      }
+    }
+
+    if (collected.length === 0) return [];
+
+    // 2. 按 id 去重，保留时间最新的
+    const byId = new Map<string, { id: string; createdAt?: number }>();
+    for (const item of collected) {
+      const rec = item as Record<string, unknown> & { id?: string; createdAt?: number };
+      // 没有 id 的生成一个新 id，时间戳从记录推断或用当前时间
+      let id: string = rec.id as string | undefined ?? '';
+      if (!id || typeof id !== 'string') {
+        id = generateId();
+      }
+      const existing = byId.get(id);
+      if (!existing) {
+        byId.set(id, { ...(item as { id: string; createdAt?: number }), id });
+      } else {
+        // 已有同 id，保留时间更新的
+        const existingTs = getRecordTimestamp(existing);
+        const currentTs = getRecordTimestamp(rec as { id?: string; createdAt?: number });
+        if (currentTs > existingTs) {
+          byId.set(id, { ...(item as { id: string; createdAt?: number }), id });
+        }
+      }
+    }
+
+    // 3. 转为数组并按时间倒序
+    const uniqueRecords = Array.from(byId.values()).sort((a, b) => {
+      const tsA = getRecordTimestamp(a);
+      const tsB = getRecordTimestamp(b);
+      return tsB - tsA;
+    });
+
+    // 4. 字段迁移与类型补全
+    return uniqueRecords.map((r: unknown) => {
+      const rec = r as Record<string, unknown> & Partial<ClinicRecord>;
+      const departments = Array.isArray(rec.departments) && rec.departments.length > 0
+        ? (rec.departments as string[])
+        : typeof rec.department === 'string' && rec.department
+          ? rec.department.includes(',')
+            ? rec.department.split(',').filter(Boolean)
+            : [rec.department]
           : [];
-      const diagnoses = migrateDiagnoses(r.diagnoses);
-      const treatmentPlan = migrateTreatmentPlan(r.treatmentPlan);
-      const migrated = migrateSpecialtyExamsToAuxiliary(r);
+      const diagnoses = migrateDiagnoses(rec.diagnoses as DiagnosisItem[] | undefined);
+      const treatmentPlan = migrateTreatmentPlan(rec.treatmentPlan as TreatmentPlanItem[] | undefined);
+      const migrated = migrateSpecialtyExamsToAuxiliary(rec as unknown as ClinicRecord);
+      // 确保 id / createdAt 存在
+      const id = typeof rec.id === 'string' && rec.id ? rec.id : generateId();
+      const createdAt = getRecordTimestamp({ id, createdAt: rec.createdAt }) || Date.now();
       return {
-        ...r,
+        ...rec,
+        id,
+        createdAt,
         departments,
         diagnoses,
         treatmentPlan,
         physicalExam: migrated.physicalExam,
         auxiliaryExam: migrated.auxiliaryExam,
-      };
+      } as ClinicRecord;
     });
   } catch (e) {
+    logger.error('读取本地病历失败', String(e));
     return [];
   }
 }
@@ -1786,126 +1895,12 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     signatureHidden: [],
     createdAt: Date.now(),
   };
+
 }
 
-// ==================== EMR / HIS 同步辅助函数 ====================
-// 以下函数供 EMR 门诊病历、HIS 门诊工作站调用，
-// 不影响模拟门诊自身版式与行为。
+// ===== 跨模块兼容 shim（EMR/HIS/质控调用，字段透传，无模板逻辑） =====
 
-export function updateRecordId(oldId: string, newId: string): void {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const records = JSON.parse(raw) as ClinicRecord[];
-    if (!Array.isArray(records)) return;
-    const idx = records.findIndex((r) => r.id === oldId);
-    if (idx < 0) return;
-    records[idx] = { ...records[idx], id: newId };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  } catch (e) {
-    logger.error('更新记录ID失败', String(e));
-  }
-}
-
-export function saveEmrAsClinicRecord(params: {
-  emrData: {
-    chiefComplaint: string;
-    presentIllness: string;
-    pastHistory: string;
-    personalHistory: string;
-    familyHistory: string;
-    physicalExam: string;
-    auxiliaryExam: string;
-    preliminaryDiagnosis: string;
-    diagnosis: string;
-    treatmentPlan: string;
-  };
-  patientInfo: { id: string; name: string; gender: string; age: number; idCard?: string; phone?: string };
-  department: string;
-  status: '草稿' | '待质控';
-  existingId?: string;
-}): ClinicRecord {
-  const { emrData, patientInfo, department, status, existingId } = params;
-  const today = new Date().toISOString().slice(0, 10);
-
-  const diagnosisNames = emrData.diagnosis
-    ? emrData.diagnosis.split(/[、,，\n]+/).map((s) => s.trim()).filter(Boolean)
-    : [];
-  const diagnoses: DiagnosisItem[] = diagnosisNames.map((name: string): DiagnosisItem => ({
-    diseaseKey: name,
-    customName: name,
-  }));
-
-  const treatmentPlanLines = emrData.treatmentPlan
-    ? emrData.treatmentPlan.split('\n').map((s) => s.trim()).filter(Boolean)
-    : [];
-  const treatmentPlan = treatmentPlanLines.map((line: string, idx: number) => ({
-    key: `emr-plan-${idx}`,
-    name: line,
-    type: 'general' as const,
-  }));
-
-  const record: ClinicRecord = {
-    id: existingId || generateId(),
-    recordNo: existingId
-      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
-      : generateRecordNo(),
-    visitDate: today,
-    department,
-    departments: [department],
-    patientName: patientInfo.name,
-    patientId: patientInfo.id,
-    gender: patientInfo.gender,
-    age: String(patientInfo.age),
-    phone: patientInfo.phone || '',
-    visitMethod: '',
-    cooperation: '',
-    occupation: '',
-    education: '',
-    ethnicity: '',
-    nativePlace: '',
-    address: '',
-    chiefComplaint: emrData.chiefComplaint,
-    presentIllness: emrData.presentIllness,
-    pastHistory: emrData.pastHistory,
-    personalHistory: emrData.personalHistory,
-    familyHistory: emrData.familyHistory,
-    physicalExam: {
-      general: emrData.physicalExam,
-      consciousness: [],
-      consciousnessNotes: '',
-      orientation: [],
-      orientationNotes: '',
-      perception: [],
-      perceptionNotes: '',
-      thinking: [],
-      thinkingNotes: '',
-      emotion: [],
-      emotionNotes: '',
-      cognition: [],
-      cognitionNotes: '',
-      behavior: [],
-      behaviorNotes: '',
-      notes: '',
-      customSpecialtyExams: [],
-    },
-    auxiliaryExam: emrData.auxiliaryExam,
-    auxiliaryExamScales: [],
-    diagnoses,
-    preliminaryDiagnoses: [],
-    preliminaryImpressions: [],
-    prescriptions: [],
-    treatmentPlan,
-    nonDrugTreatment: '',
-    healthEducation: '',
-    doctorName: '乐可',
-    signatureHidden: [],
-    createdAt: Date.now(),
-  } as ClinicRecord & { _emrSource?: boolean; _emrStatus?: string };
-
-  (record as unknown as Record<string, unknown>)._emrSource = true;
-  (record as unknown as Record<string, unknown>)._emrStatus = status;
-
+export function saveEmrAsClinicRecord(record: ClinicRecord): ClinicRecord {
   saveRecord(record);
   return record;
 }
@@ -1914,221 +1909,26 @@ export function deleteEmrOutpatientRecord(id: string): void {
   deleteRecord(id);
 }
 
-export function saveRegistrationAsClinicDraft(params: {
-  patientName: string;
-  gender: string;
-  age: number | string;
-  phone?: string;
-  department: string;
-  chiefComplaint?: string;
-  diagnosis?: string;
-  doctorName?: string;
-  existingId?: string;
-}): ClinicRecord {
-  const { patientName, gender, age, phone, department, chiefComplaint, diagnosis, doctorName, existingId } = params;
-  const today = new Date().toISOString().slice(0, 10);
-
-  const diagnoses: DiagnosisItem[] = diagnosis
-    ? diagnosis.split(/[、,，\n]+/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name: string): DiagnosisItem => ({
-          diseaseKey: name,
-          customName: name,
-        }))
-    : [];
-
-  const record: ClinicRecord = {
-    id: existingId || generateId(),
-    recordNo: existingId
-      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
-      : generateRecordNo(),
-    visitDate: today,
-    department,
-    departments: [department],
-    patientName,
-    gender: gender || '',
-    age: String(age),
-    phone: phone || '',
-    visitMethod: '',
-    cooperation: '',
-    occupation: '',
-    education: '',
-    ethnicity: '',
-    nativePlace: '',
-    address: '',
-    chiefComplaint: chiefComplaint || '',
-    presentIllness: '',
-    pastHistory: '',
-    personalHistory: '',
-    familyHistory: '',
-    physicalExam: {
-      consciousness: [],
-      orientation: [],
-      perception: [],
-      thinking: [],
-      emotion: [],
-      cognition: [],
-      behavior: [],
-      general: '',
-      notes: '',
-      consciousnessNotes: '',
-      orientationNotes: '',
-      perceptionNotes: '',
-      thinkingNotes: '',
-      emotionNotes: '',
-      cognitionNotes: '',
-      behaviorNotes: '',
-      customSpecialtyExams: [],
-    },
-    auxiliaryExam: '',
-    auxiliaryExamScales: [],
-    diagnoses,
-    preliminaryDiagnoses: [],
-    preliminaryImpressions: [],
-    prescriptions: [],
-    treatmentPlan: [],
-    nonDrugTreatment: '',
-    healthEducation: '',
-    doctorName: doctorName || '',
-    signatureHidden: [],
-    createdAt: Date.now(),
-  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string };
-
-  (record as unknown as Record<string, unknown>)._hisSource = true;
-  (record as unknown as Record<string, unknown>)._hisStatus = '候诊';
-
+export function saveRegistrationAsClinicDraft(form: RegistrationForm): ClinicRecord {
+  const record: ClinicRecord = createEmptyRecord(form);
   saveRecord(record);
   return record;
 }
 
-export function saveHisOutpatientAsClinicRecord(
-  hisRecord: {
-    id: string;
-    patientId: string;
-    patientName: string;
-    gender: string;
-    age: number;
-    department: string;
-    visitNo: string;
-    regNo: string;
-    visitTime: string;
-    chiefComplaint: string;
-    presentIllness: string;
-    pastHistory: {
-      diseaseHistory: string;
-      surgeryHistory: string;
-      transfusionHistory: string;
-      allergyHistory: string;
-    };
-    personalHistory: string;
-    familyHistory: string;
-    physicalExam: {
-      general: string;
-      head: string;
-      neck: string;
-      chest: string;
-      abdomen: string;
-      extremities: string;
-      nervous: string;
-    };
-    diagnosis: string;
-    treatmentOpinion: string;
-    doctorName: string;
-  },
-  existingClinicId?: string,
-): ClinicRecord {
-  const visitDate = hisRecord.visitTime
-    ? hisRecord.visitTime.slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+export function saveHisOutpatientAsClinicRecord(record: Record<string, unknown>, _serverId?: string): ClinicRecord {
+  saveRecord(record as unknown as ClinicRecord);
+  return record as unknown as ClinicRecord;
+}
 
-  const diagnosisLines = hisRecord.diagnosis
-    ? hisRecord.diagnosis.split('\n').map((s) => s.trim()).filter(Boolean)
-    : [];
-  const diagnoses: DiagnosisItem[] = diagnosisLines.map((line: string, idx: number): DiagnosisItem => {
-    const clean = line.replace(/^\d+\.\s*/, '').trim();
-    return { diseaseKey: `his-diag-${idx}`, customName: clean };
-  });
-
-  const pastHistoryText = [
-    hisRecord.pastHistory.diseaseHistory && `既往史：${hisRecord.pastHistory.diseaseHistory}`,
-    hisRecord.pastHistory.surgeryHistory && `手术史：${hisRecord.pastHistory.surgeryHistory}`,
-    hisRecord.pastHistory.transfusionHistory && `输血史：${hisRecord.pastHistory.transfusionHistory}`,
-    hisRecord.pastHistory.allergyHistory && `过敏史：${hisRecord.pastHistory.allergyHistory}`,
-  ].filter(Boolean).join('；');
-
-  const peNotes = [
-    hisRecord.physicalExam.head && `头颈部：${hisRecord.physicalExam.head}`,
-    hisRecord.physicalExam.neck && `颈部：${hisRecord.physicalExam.neck}`,
-    hisRecord.physicalExam.chest && `胸肺：${hisRecord.physicalExam.chest}`,
-    hisRecord.physicalExam.abdomen && `腹部：${hisRecord.physicalExam.abdomen}`,
-    hisRecord.physicalExam.extremities && `四肢脊柱：${hisRecord.physicalExam.extremities}`,
-    hisRecord.physicalExam.nervous && `神经系统：${hisRecord.physicalExam.nervous}`,
-  ].filter(Boolean).join('\n');
-
-  const id = existingClinicId || `his_${hisRecord.id}`;
-  const existing = existingClinicId ? getRecordById(existingClinicId) : undefined;
-
-  const record: ClinicRecord = {
-    id,
-    recordNo: existing?.recordNo || hisRecord.regNo || generateRecordNo(),
-    visitDate,
-    department: hisRecord.department,
-    departments: [hisRecord.department],
-    patientId: existing?.patientId || hisRecord.patientId || '',
-    patientName: hisRecord.patientName,
-    gender: hisRecord.gender || '',
-    age: String(hisRecord.age),
-    phone: '',
-    visitMethod: '',
-    cooperation: '',
-    occupation: '',
-    education: '',
-    ethnicity: '',
-    nativePlace: '',
-    address: '',
-    chiefComplaint: hisRecord.chiefComplaint,
-    presentIllness: hisRecord.presentIllness,
-    pastHistory: pastHistoryText,
-    personalHistory: hisRecord.personalHistory,
-    familyHistory: hisRecord.familyHistory,
-    physicalExam: {
-      consciousness: [],
-      orientation: [],
-      perception: [],
-      thinking: [],
-      emotion: [],
-      cognition: [],
-      behavior: [],
-      general: hisRecord.physicalExam.general || '',
-      notes: peNotes,
-      consciousnessNotes: '',
-      orientationNotes: '',
-      perceptionNotes: '',
-      thinkingNotes: '',
-      emotionNotes: '',
-      cognitionNotes: '',
-      behaviorNotes: '',
-      customSpecialtyExams: [],
-    },
-    auxiliaryExam: '',
-    auxiliaryExamScales: [],
-    diagnoses,
-    preliminaryDiagnoses: [],
-    preliminaryImpressions: [],
-    prescriptions: [],
-    treatmentPlan: [],
-    nonDrugTreatment: hisRecord.treatmentOpinion,
-    healthEducation: '',
-    doctorName: hisRecord.doctorName || '',
-    signatureHidden: [],
-    createdAt: existing?.createdAt || Date.now(),
-  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string; _hisRecordId?: string };
-
-  (record as unknown as Record<string, unknown>)._hisSource = true;
-  (record as unknown as Record<string, unknown>)._hisStatus = '已完成';
-  (record as unknown as Record<string, unknown>)._hisRecordId = hisRecord.id;
-
-  saveRecord(record);
-  return record;
+export function updateRecordId(oldId: string, newId: string): void {
+  const records = getAllRecords();
+  const idx = records.findIndex((r: ClinicRecord) => r.id === oldId);
+  if (idx >= 0) {
+    records[idx] = { ...records[idx], id: newId };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    } catch (e) {
+      logger.error('更新病历ID失败', String(e));
+    }
+  }
 }

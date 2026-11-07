@@ -149,7 +149,6 @@ const ClinicListPage = () => {
     }
 
     const localMerged: MergedRecord[] = localRecords
-      .filter((r) => !UUID_REGEX.test(r.id))
       .map((r) => ({
         id: r.id,
         recordNo: r.recordNo,
@@ -225,6 +224,7 @@ const ClinicListPage = () => {
       const serverIds = new Set(result.items.map((r) => r.id));
       cleanupOrphanServerRecords(serverIds);
 
+      // 本地记录去重：只排除服务端已有的（按id），不再按 UUID 格式过滤
       const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
       // 合并手动上传记录（去重）
       const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));

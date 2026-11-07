@@ -89,6 +89,8 @@ export interface A4DocumentDialogProps {
   recordNo?: string;
   generateDocHtml?: () => Promise<string> | string;
   onEmailSent?: () => void;
+  // 内容是自带 A4 分页样式的 iframe 时，去掉外层纸的 padding/背景/阴影
+  iframeA4Mode?: boolean;
 }
 
 export interface A4DocumentDialogRef {
@@ -131,6 +133,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       recordNo,
       generateDocHtml,
       onEmailSent,
+      iframeA4Mode = false,
     } = props;
 
     const [searchKeyword, setSearchKeyword] = useState('');
@@ -507,6 +510,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                 showPageNumber={showPageNumber}
                 paperWidthMm={paperWidthMm}
                 paperHeightMm={paperHeightMm}
+                iframeA4Mode={iframeA4Mode}
                 ref={paperRef}
               >
                 {children}
@@ -758,6 +762,7 @@ interface A4SinglePaperProps {
   showPageNumber?: boolean;
   paperWidthMm?: number;
   paperHeightMm?: number;
+  iframeA4Mode?: boolean;
 }
 
 const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
@@ -768,6 +773,7 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
       showPageNumber = true,
       paperWidthMm = 210,
       paperHeightMm = 297,
+      iframeA4Mode = false,
     },
     ref,
   ) {
@@ -799,8 +805,12 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
       >
         <div
           ref={ref}
-          className="a4-paper"
-          style={{
+          className={iframeA4Mode ? 'a4-paper iframe-a4-mode' : 'a4-paper'}
+          style={iframeA4Mode ? {
+            width: `${PAPER_WIDTH}px`,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top center',
+          } : {
             width: `${PAPER_WIDTH}px`,
             minHeight: `${PAPER_HEIGHT}px`,
             padding: paperPadding,
@@ -811,7 +821,7 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
           <div style={{ width: '100%', position: 'relative' }}>
             {children}
           </div>
-          {showPageNumber && (
+          {showPageNumber && !iframeA4Mode && (
             <div
               style={{
                 position: 'absolute',
