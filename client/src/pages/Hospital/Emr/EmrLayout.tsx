@@ -151,12 +151,6 @@ const menuItems: MenuItem[] = [
     ],
   },
   {
-    key: 'templates',
-    label: '模板管理',
-    icon: <Bookmark size={18} />,
-    path: '/hospital/emr/templates',
-  },
-  {
     key: 'doc-center',
     label: '全部文书',
     icon: <BookOpen size={18} />,

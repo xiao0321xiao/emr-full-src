@@ -1008,7 +1008,7 @@ export function buildPrintHtml(
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">奶龙国第一人民医院</div>
+        <div class="hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
       </div>
     </div>
     <div class="record-title">门（急）诊病历</div>
