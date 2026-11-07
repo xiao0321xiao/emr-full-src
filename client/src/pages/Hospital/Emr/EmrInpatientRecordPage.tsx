@@ -459,7 +459,7 @@ export default function EmrInpatientRecordPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none ${isEditing ? 'border border-slate-200' : 'border-2'}`} style={!isEditing ? { borderColor: '#2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' } : {}}>
+          <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none border border-slate-200`} style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)' }}>
             {/* 文书页眉（院徽+中英文院名+标题+横线，与打印态一致） */}
             <div style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}>

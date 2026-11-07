@@ -2141,8 +2141,8 @@ export default function OrdersPage() {
                   width: '794px',
                   minHeight: '1123px',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  border: 'none',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
                   background: '#fff',
                 }}
               />

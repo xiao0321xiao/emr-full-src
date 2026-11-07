@@ -277,10 +277,15 @@ export async function exportEmrPdf(
   const { logger } = await import('@lark-apaas/client-toolkit/logger');
 
   // A4 纵向 @ 96dpi：宽 210mm ≈ 794px，高 297mm ≈ 1123px
-  const PAGE_WIDTH_PX = 794;
-  const PAGE_HEIGHT_PX = 1123;
-  const PAGE_WIDTH_MM = 210;
-  const PAGE_HEIGHT_MM = 297;
+  // A4 横向 @ 96dpi：宽 297mm ≈ 1123px，高 210mm ≈ 794px
+  const PORTRAIT_WIDTH_PX = 794;
+  const PORTRAIT_HEIGHT_PX = 1123;
+  const LANDSCAPE_WIDTH_PX = 1123;
+  const LANDSCAPE_HEIGHT_PX = 794;
+  const PORTRAIT_WIDTH_MM = 210;
+  const PORTRAIT_HEIGHT_MM = 297;
+  const LANDSCAPE_WIDTH_MM = 297;
+  const LANDSCAPE_HEIGHT_MM = 210;
   const SCALE = 1.5; // 高 DPI 但控制内存
   const JPEG_QUALITY = 0.92;
   const TOTAL_TIMEOUT_MS = 120_000; // 总超时 120 秒
@@ -289,13 +294,13 @@ export async function exportEmrPdf(
 
   let loadingId: string | number = toast.loading('正在准备导出 PDF...');
 
-  // 离屏容器
+  // 离屏容器：宽度足以容纳横版页
   const container = document.createElement('div');
   container.style.cssText = `
     position: fixed;
     left: -99999px;
     top: 0;
-    width: ${PAGE_WIDTH_PX}px; /* A4 宽 @ 96dpi */
+    width: ${LANDSCAPE_WIDTH_PX}px; /* 横版 A4 宽 @ 96dpi，足够容纳纵向页 */
     background: #fff;
     z-index: -1;
     pointer-events: none;
@@ -304,7 +309,7 @@ export async function exportEmrPdf(
 
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'width: 100%; border: none; display: block;';
-  iframe.height = String(PAGE_HEIGHT_PX);
+  iframe.height = String(PORTRAIT_HEIGHT_PX);
   container.appendChild(iframe);
   document.body.appendChild(container);
 
@@ -335,10 +340,10 @@ export async function exportEmrPdf(
           throw new Error('无法创建 iframe 文档');
         }
 
-        // 给 body 加可见性保证，防止继承宿主样式
+        // 给 body 加可见性保证，防止继承宿主样式；加 pdf-export 类抑制屏幕预览的纸张效果
         const htmlWithBodyGuarantee = fullHtml.replace(
           /<body([^>]*)>/i,
-          '<body$1 style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+          '<body$1 class="pdf-export" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
         );
 
         doc.open();
@@ -418,99 +423,211 @@ export async function exportEmrPdf(
 
         if (cancelled) return;
 
-        // ---------- 计算总页数 ----------
-        const totalPages = Math.max(1, Math.ceil(bodyHeight / PAGE_HEIGHT_PX));
-        toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
+        // ---------- 收集所有页面元素 ----------
+        // 支持混合方向：纵向 .doc-page，横版 .doc-page.doc-page-landscape
+        const pageEls = Array.from(body.querySelectorAll<HTMLElement>('.doc-page'));
 
-        const pdf = new jsPDF({
-          unit: 'mm',
-          format: 'a4',
-          orientation: 'portrait',
-        });
-
-        // ---------- 逐页串行渲染 ----------
-        for (let i = 0; i < totalPages; i += 1) {
-          if (cancelled) return;
-
-          const pageOffsetPx = i * PAGE_HEIGHT_PX;
-          const remainingHeight = bodyHeight - pageOffsetPx;
-          const pageHeightPx = Math.min(PAGE_HEIGHT_PX, remainingHeight);
-
-          // 单页超时 30 秒
-          const pageTimeoutPromise = new Promise<never>((_, reject) => {
-            setTimeout(() => {
-              const err = new Error(`第 ${i + 1} 页渲染超时`);
-              err.name = 'PageTimeoutError';
-              reject(err);
-            }, PAGE_TIMEOUT_MS);
-          });
-
-          let pageCanvas: HTMLCanvasElement | null = null;
-
-          try {
-            pageCanvas = await Promise.race([
-              html2canvas(body, {
-                scale: SCALE,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                // 只截当前页区域：y/height 限定输出范围
-                y: pageOffsetPx,
-                height: pageHeightPx,
-                windowWidth: PAGE_WIDTH_PX,
-                windowHeight: pageHeightPx,
-              }),
-              pageTimeoutPromise,
-            ]) as HTMLCanvasElement;
-          } catch (pageErr: unknown) {
-            // 单页超时：直接抛出，外层 catch 处理
-            throw pageErr;
+        if (pageEls.length > 0) {
+          // ===== 有 .doc-page 包装：逐元素截图，支持混合方向 =====
+          // .doc-page-landscape 内部可能有多个 .landscape-page（医嘱单多页），需逐页截图
+          interface PdfPage {
+            el: HTMLElement;
+            isLandscape: boolean;
+          }
+          const pdfPages: PdfPage[] = [];
+          for (const pageEl of pageEls) {
+            if (pageEl.classList.contains('doc-page-landscape')) {
+              const innerPages = pageEl.querySelectorAll<HTMLElement>('.landscape-page');
+              if (innerPages.length > 0) {
+                innerPages.forEach((p) => pdfPages.push({ el: p, isLandscape: true }));
+              } else {
+                pdfPages.push({ el: pageEl, isLandscape: true });
+              }
+            } else {
+              pdfPages.push({ el: pageEl, isLandscape: false });
+            }
           }
 
-          if (cancelled) {
-            if (pageCanvas) {
+          const totalPages = pdfPages.length;
+          toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
+
+          const pdf = new jsPDF({
+            unit: 'mm',
+            format: 'a4',
+            orientation: 'portrait',
+          });
+
+          // ---------- 逐页串行渲染 ----------
+          for (let i = 0; i < totalPages; i += 1) {
+            if (cancelled) return;
+
+            const { el: pageEl, isLandscape } = pdfPages[i];
+            const pageWpx = isLandscape ? LANDSCAPE_WIDTH_PX : PORTRAIT_WIDTH_PX;
+            const pageHpx = isLandscape ? LANDSCAPE_HEIGHT_PX : PORTRAIT_HEIGHT_PX;
+            const pageWmm = isLandscape ? LANDSCAPE_WIDTH_MM : PORTRAIT_WIDTH_MM;
+            const pageHmm = isLandscape ? LANDSCAPE_HEIGHT_MM : PORTRAIT_HEIGHT_MM;
+            const orientation = isLandscape ? 'landscape' : 'portrait';
+
+            // 单页超时 30 秒
+            const pageTimeoutPromise = new Promise<never>((_, reject) => {
+              setTimeout(() => {
+                const err = new Error(`第 ${i + 1} 页渲染超时`);
+                err.name = 'PageTimeoutError';
+                reject(err);
+              }, PAGE_TIMEOUT_MS);
+            });
+
+            let pageCanvas: HTMLCanvasElement | null = null;
+
+            try {
+              pageCanvas = await Promise.race([
+                html2canvas(pageEl, {
+                  scale: SCALE,
+                  useCORS: true,
+                  backgroundColor: '#ffffff',
+                  logging: false,
+                  windowWidth: pageWpx,
+                  windowHeight: pageHpx,
+                }),
+                pageTimeoutPromise,
+              ]) as HTMLCanvasElement;
+            } catch (pageErr: unknown) {
+              throw pageErr;
+            }
+
+            if (cancelled) {
+              if (pageCanvas) {
+                pageCanvas.width = 0;
+                pageCanvas.height = 0;
+                pageCanvas = null;
+              }
+              return;
+            }
+
+            // 首页空白检测
+            if (i === 0 && isCanvasSampleBlank(pageCanvas)) {
               pageCanvas.width = 0;
               pageCanvas.height = 0;
               pageCanvas = null;
+              throw new Error('第 1 页内容为空白，导出已终止');
             }
-            return;
-          }
 
-          // 首页空白检测
-          if (i === 0 && isCanvasSampleBlank(pageCanvas)) {
+            const imgData = pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+
+            if (i > 0) {
+              pdf.addPage([pageWmm, pageHmm], orientation as 'portrait' | 'landscape');
+            } else {
+              // 首页如果是横版，需要重建 pdf（jsPDF 构造后不能改首页方向）
+              if (isLandscape) {
+                pdf.deletePage(1);
+                pdf.addPage([pageWmm, pageHmm], 'landscape');
+              }
+            }
+            pdf.addImage(imgData, 'JPEG', 0, 0, pageWmm, pageHmm);
+
+            // 释放 canvas 内存
             pageCanvas.width = 0;
             pageCanvas.height = 0;
             pageCanvas = null;
-            throw new Error('第 1 页内容为空白，导出已终止');
+
+            // 更新进度
+            toast.loading(`正在生成 PDF（第 ${i + 1}/${totalPages} 页）...`, { id: loadingId });
+
+            // 每页之间 2 帧 rAF 让位，避免浏览器卡死
+            if (i < totalPages - 1) {
+              await new Promise<void>((resolve) => {
+                rafBind(() => rafBind(() => resolve()));
+              });
+            }
+
+            if (cancelled) return;
           }
+        } else {
+          // ===== 无 .doc-page 包装：滚动窗口方式（兼容独立文书页面） =====
+          const totalPages = Math.max(1, Math.ceil(bodyHeight / PORTRAIT_HEIGHT_PX));
+          toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
 
-          // 当前页高度（mm）：按 scale 换算回物理 mm
-          const renderedHeightPx = pageCanvas.height / SCALE;
-          const pageHeightMm = (renderedHeightPx / PAGE_WIDTH_PX) * PAGE_WIDTH_MM;
+          const pdf = new jsPDF({
+            unit: 'mm',
+            format: 'a4',
+            orientation: 'portrait',
+          });
 
-          const imgData = pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+          for (let i = 0; i < totalPages; i += 1) {
+            if (cancelled) return;
 
-          if (i > 0) {
-            pdf.addPage();
-          }
-          pdf.addImage(imgData, 'JPEG', 0, 0, PAGE_WIDTH_MM, pageHeightMm);
+            const pageOffsetPx = i * PORTRAIT_HEIGHT_PX;
+            const remainingHeight = bodyHeight - pageOffsetPx;
+            const pageHeightPx = Math.min(PORTRAIT_HEIGHT_PX, remainingHeight);
 
-          // 释放 canvas 内存（宽度高度清零 + 引用置空，帮助 GC）
-          pageCanvas.width = 0;
-          pageCanvas.height = 0;
-          pageCanvas = null;
-
-          // 更新进度
-          toast.loading(`正在生成 PDF（第 ${i + 1}/${totalPages} 页）...`, { id: loadingId });
-
-          // 每页之间 2 帧 rAF 让位，避免浏览器卡死
-          if (i < totalPages - 1) {
-            await new Promise<void>((resolve) => {
-              rafBind(() => rafBind(() => resolve()));
+            const pageTimeoutPromise = new Promise<never>((_, reject) => {
+              setTimeout(() => {
+                const err = new Error(`第 ${i + 1} 页渲染超时`);
+                err.name = 'PageTimeoutError';
+                reject(err);
+              }, PAGE_TIMEOUT_MS);
             });
-          }
 
-          if (cancelled) return;
+            let pageCanvas: HTMLCanvasElement | null = null;
+
+            try {
+              pageCanvas = await Promise.race([
+                html2canvas(body, {
+                  scale: SCALE,
+                  useCORS: true,
+                  backgroundColor: '#ffffff',
+                  logging: false,
+                  y: pageOffsetPx,
+                  height: pageHeightPx,
+                  windowWidth: PORTRAIT_WIDTH_PX,
+                  windowHeight: pageHeightPx,
+                }),
+                pageTimeoutPromise,
+              ]) as HTMLCanvasElement;
+            } catch (pageErr: unknown) {
+              throw pageErr;
+            }
+
+            if (cancelled) {
+              if (pageCanvas) {
+                pageCanvas.width = 0;
+                pageCanvas.height = 0;
+                pageCanvas = null;
+              }
+              return;
+            }
+
+            if (i === 0 && isCanvasSampleBlank(pageCanvas)) {
+              pageCanvas.width = 0;
+              pageCanvas.height = 0;
+              pageCanvas = null;
+              throw new Error('第 1 页内容为空白，导出已终止');
+            }
+
+            const renderedHeightPx = pageCanvas.height / SCALE;
+            const pageHeightMm = (renderedHeightPx / PORTRAIT_WIDTH_PX) * PORTRAIT_WIDTH_MM;
+
+            const imgData = pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+
+            if (i > 0) {
+              pdf.addPage();
+            }
+            pdf.addImage(imgData, 'JPEG', 0, 0, PORTRAIT_WIDTH_MM, pageHeightMm);
+
+            pageCanvas.width = 0;
+            pageCanvas.height = 0;
+            pageCanvas = null;
+
+            toast.loading(`正在生成 PDF（第 ${i + 1}/${totalPages} 页）...`, { id: loadingId });
+
+            if (i < totalPages - 1) {
+              await new Promise<void>((resolve) => {
+                rafBind(() => rafBind(() => resolve()));
+              });
+            }
+
+            if (cancelled) return;
+          }
         }
 
         if (cancelled) return;
