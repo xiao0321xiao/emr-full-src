@@ -681,6 +681,7 @@ export default function RichTextEditor({
 
   const [showRuler, setShowRuler] = useState(initialShowRuler);
   const [showGrid, setShowGrid] = useState(initialShowGrid);
+  const [showEditorMarks, setShowEditorMarks] = useState(false);
   const [pageNumberEnabledInternal, setPageNumberEnabledInternal] = useState(true);
   const isPageNumberControlled = pageNumberEnabledProp !== undefined;
   const pageNumberEnabled = isPageNumberControlled ? pageNumberEnabledProp! : pageNumberEnabledInternal;
@@ -1703,6 +1704,37 @@ export default function RichTextEditor({
       }
       setFieldPopoverPos({ top, left, positionAbove } as { top: number; left: number; positionAbove?: boolean });
       setFieldDialogOpen(true);
+      return;
+    }
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) return;
+    const text = node.textContent || '';
+    const offset = range.startOffset;
+    const charBefore = offset > 0 ? text.charAt(offset - 1) : '';
+    const charAt = offset < text.length ? text.charAt(offset) : '';
+    let checkChar = '';
+    let checkOffset = -1;
+    if (charBefore === '☐' || charBefore === '☑') {
+      checkChar = charBefore;
+      checkOffset = offset - 1;
+    } else if (charAt === '☐' || charAt === '☑') {
+      checkChar = charAt;
+      checkOffset = offset;
+    }
+    if (checkChar && checkOffset >= 0) {
+      e.preventDefault();
+      const newChar = checkChar === '☐' ? '☑' : '☐';
+      const newText = text.substring(0, checkOffset) + newChar + text.substring(checkOffset + 1);
+      node.textContent = newText;
+      const newRange = document.createRange();
+      newRange.setStart(node, checkOffset + 1);
+      newRange.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(newRange);
+      handleInput();
     }
   };
 
@@ -2789,6 +2821,28 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; padding: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+        .rich-editor-wrapper [contenteditable] {
+          word-break: break-word;
+          overflow-wrap: anywhere;
+          box-sizing: border-box;
+        }
+        .rich-editor-wrapper .show-marks > p::after,
+        .rich-editor-wrapper .show-marks > div::after,
+        .rich-editor-wrapper .show-marks > h1::after,
+        .rich-editor-wrapper .show-marks > h2::after,
+        .rich-editor-wrapper .show-marks > h3::after,
+        .rich-editor-wrapper .show-marks > h4::after,
+        .rich-editor-wrapper .show-marks > ul > li::after,
+        .rich-editor-wrapper .show-marks > ol > li::after {
+          content: '¶';
+          color: #94a3b8;
+          font-size: 0.75em;
+          margin-left: 2px;
+          font-weight: normal;
+          user-select: none;
+          pointer-events: none;
+          opacity: 0.7;
+        }
         /* 二级标题（去掉左侧竖线） */
         .rich-editor-wrapper .section-title,
         .rich-editor-wrapper h2 {
@@ -3431,6 +3485,18 @@ export default function RichTextEditor({
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
+            {/* 组 10.5：显示编辑标记 */}
+            <ToolbarButton
+              onClick={() => setShowEditorMarks(!showEditorMarks)}
+              title={showEditorMarks ? '隐藏编辑标记' : '显示编辑标记'}
+              active={showEditorMarks}
+              className="h-7 w-7 rounded-sm"
+            >
+              <span className="text-sm font-serif" style={{ lineHeight: 1 }}>¶</span>
+            </ToolbarButton>
+
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
+
             {/* 组 11：搜索框 */}
             <div className="relative flex items-center flex-shrink-0" style={{ width: '200px' }}>
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -3765,7 +3831,7 @@ export default function RichTextEditor({
                     onKeyDown={handleEditorKeyDown}
                     onMouseDown={handleTableColResizeMouseDown}
                     data-placeholder={placeholder}
-                    className="outline-none flex-1"
+                    className={`outline-none flex-1 ${showEditorMarks ? 'show-marks' : ''}`}
                     style={{ minHeight: '200px' }}
                   />
 
