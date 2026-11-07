@@ -12,7 +12,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const financeModules = [
   {
@@ -46,7 +46,7 @@ const incomeCategories = [
 ];
 
 export default function FinanceHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   const totalIncome = incomeCategories.reduce((sum, c) => sum + c.amount, 0);
 

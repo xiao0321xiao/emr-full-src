@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -12,13 +12,9 @@ import {
   Upload,
   Edit3,
   Download,
-  Printer,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Skeleton } from '@client/src/components/ui/skeleton';
-import { Button } from '@client/src/components/ui/button';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
@@ -33,226 +29,24 @@ import {
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
   getDiagnosisWithIcdDisplay,
-  syncHisOutpatientToClinicRecords,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
-import { renderToStaticMarkup } from 'react-dom/server';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import { formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 
 const PAGE_SIZE = 10;
-/** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
-const SERVER_FETCH_PAGE_SIZE = 50;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const UPLOADED_KEY = 'clinic_uploaded_records';
-const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
-
 type MergedRecord = ClinicRecord & { _isLocal?: boolean };
-
-/**
- * 按文书唯一 ID（recordNo）去重，同一份文书保留最新的一条；
- * 同时过滤掉质控作废 / 驳回的记录，并按更新时间倒序排列。
- */
-function dedupAndSortRecords<T extends MergedRecord>(records: T[]): T[] {
-  // 1. 先过滤掉作废 / 质控驳回状态的记录
-  const valid = records.filter((r) => r.qcStatus !== 'rejected');
-
-  // 2. 按文书号（recordNo）分组，同组保留 updatedAt 最新的一条
-  //    没有 recordNo 的记录（如未填登记号）按 id 兜底，避免互相合并
-  const latestByDoc = new Map<string, T>();
-  for (const rec of valid) {
-    const key = rec.recordNo || `__no_record_no__${rec.id}`;
-    const existing = latestByDoc.get(key);
-    if (!existing) {
-      latestByDoc.set(key, rec);
-      continue;
-    }
-    const recTime = new Date(rec.updatedAt || rec.createdAt).getTime();
-    const existingTime = new Date(existing.updatedAt || existing.createdAt).getTime();
-    if (recTime >= existingTime) {
-      latestByDoc.set(key, rec);
-    }
-  }
-
-  // 3. 按更新时间倒序排列
-  const result = Array.from(latestByDoc.values());
-  result.sort((a, b) => {
-    const aTime = new Date(a.updatedAt || a.createdAt).getTime();
-    const bTime = new Date(b.updatedAt || b.createdAt).getTime();
-    return bTime - aTime;
-  });
-  return result;
-}
-
-/**
- * 同步读取本地 localStorage 中的病历（上传记录 + LEKE 本地病历），
- * 用于组件首屏同步初始化，避免 useEffect 异步导致的白屏/转圈。
- */
-function readLocalRecordsSync(): { items: MergedRecord[]; total: number } {
-  let uploadedRecords: MergedRecord[] = [];
-  try {
-    const raw = localStorage.getItem(UPLOADED_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Array<{
-        id: string;
-        recordName: string;
-        visitDate: string;
-        department: string;
-        diagnosis: string;
-        content: string;
-        createdAt: number;
-      }>;
-      uploadedRecords = parsed.map((r): MergedRecord & { _isUploaded: boolean } => ({
-        id: r.id,
-        recordNo: r.recordName,
-        patientName: '我',
-        gender: '',
-        age: '',
-        phone: '',
-        department: r.department,
-        departments: [r.department],
-        visitDate: r.visitDate,
-        chiefComplaint: r.content.slice(0, 50),
-        presentIllness: r.content,
-        pastHistory: '',
-        personalHistory: '',
-        familyHistory: '',
-        physicalExam: {
-          consciousness: [],
-          orientation: [],
-          perception: [],
-          thinking: [],
-          emotion: [],
-          cognition: [],
-          behavior: [],
-          general: '',
-          notes: '',
-        },
-        auxiliaryExam: '',
-        diagnoses: r.diagnosis
-          ? [{ diseaseKey: r.diagnosis, displayName: r.diagnosis } as unknown as import('@shared/api.interface').ClinicRecord['diagnoses'][number]]
-          : [],
-        nonDrugTreatment: '',
-        healthEducation: '',
-        prescriptions: [],
-        treatmentPlan: [],
-        doctorName: '',
-        signatureHidden: [],
-        userId: '',
-        createdAt: new Date(r.createdAt).toISOString(),
-        updatedAt: new Date(r.createdAt).toISOString(),
-        _isLocal: true,
-        _isUploaded: true,
-      }));
-    }
-  } catch {
-    uploadedRecords = [];
-  }
-
-  const localRecords: LocalClinicRecord[] = getLocalRecords();
-  const localMerged: MergedRecord[] = localRecords.map((r) => ({
-    id: r.id,
-    recordNo: r.recordNo,
-    patientName: r.patientName,
-    gender: r.gender,
-    age: r.age,
-    phone: r.phone,
-    department: r.department,
-    departments: r.departments || [],
-    visitDate: r.visitDate,
-    chiefComplaint: r.chiefComplaint,
-    presentIllness: r.presentIllness,
-    pastHistory: r.pastHistory,
-    personalHistory: r.personalHistory,
-    familyHistory: r.familyHistory,
-    physicalExam: {
-      consciousness: r.physicalExam?.consciousness ?? [],
-      orientation: r.physicalExam?.orientation ?? [],
-      perception: r.physicalExam?.perception ?? [],
-      thinking: r.physicalExam?.thinking ?? [],
-      emotion: r.physicalExam?.emotion ?? [],
-      cognition: r.physicalExam?.cognition ?? [],
-      behavior: r.physicalExam?.behavior ?? [],
-      general: r.physicalExam?.general ?? '',
-      notes: r.physicalExam?.notes ?? '',
-    },
-    auxiliaryExam: r.auxiliaryExam ?? '',
-    diagnoses: (r.diagnoses ?? []).map((d) => ({
-      diseaseKey: d.diseaseKey || '',
-      displayName: d.customName || d.diseaseKey || '',
-      severity: d.severity,
-      subtype: d.subtype,
-      course: d.course,
-      isSuspected: d.isSuspected,
-    })),
-    nonDrugTreatment: r.nonDrugTreatment,
-    healthEducation: r.healthEducation,
-    prescriptions: (r.prescriptions ?? []).map((p) => ({
-      drugKey: p.drugKey || '',
-      drugName: p.customName || p.drugKey || '',
-      form: p.form || '',
-      specLabel: p.specLabel || '',
-      manufacturer: p.manufacturer || '',
-      dosage: p.dosageAmount || p.dosage || '',
-      frequency: p.frequency || '',
-      timeOfDay: p.timing || '',
-      route: p.route || '',
-      usage: p.usage || '',
-      durationDays: p.durationDays ? Number(p.durationDays) : undefined,
-      quantity: p.quantity ? Number(p.quantity) : undefined,
-      dosageMode: p.dosageMode,
-      morningDosage: p.morningDosage,
-      noonDosage: p.noonDosage,
-      eveningDosage: p.eveningDosage,
-      bedtimeDosage: p.bedtimeDosage,
-      frequencyPreset: p.frequencyPreset,
-    })),
-    treatmentPlan: r.treatmentPlan || [],
-    doctorName: '',
-    signatureHidden: r.signatureHidden || [],
-    userId: '',
-    createdAt: new Date(r.createdAt).toISOString(),
-    updatedAt: new Date(r.createdAt).toISOString(),
-    _isLocal: true,
-  }));
-
-  const allLocal = [...uploadedRecords, ...localMerged];
-  const deduped = dedupAndSortRecords(allLocal);
-
-  const startIdx = 0;
-  const endIdx = PAGE_SIZE;
-  return {
-    items: deduped.slice(startIdx, endIdx),
-    total: deduped.length,
-  };
-}
 
 const ClinicListPage = () => {
   const navigate = useNavigate();
-
-  // 首屏同步读取本地数据，实现「打开即有内容」，避免白屏转圈
-  const initialLocalState = useMemo(() => {
-    try {
-      return readLocalRecordsSync();
-    } catch (e) {
-      logger.warn('读取本地病历缓存失败', e);
-      return { items: [] as MergedRecord[], total: 0 };
-    }
-  }, []);
-
-  const [records, setRecords] = useState<MergedRecord[]>(initialLocalState.items);
-  const [total, setTotal] = useState<number>(initialLocalState.total);
+  const [records, setRecords] = useState<MergedRecord[]>([]);
+  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  // 有本地数据时直接展示，无需 loading；服务端数据后台拉取
-  const [loading, setLoading] = useState<boolean>(initialLocalState.items.length === 0);
-  const [serverLoading, setServerLoading] = useState<boolean>(initialLocalState.items.length > 0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -280,335 +74,20 @@ const ClinicListPage = () => {
     content: '',
   });
 
-  // A4 查看弹窗状态
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingRecord, setViewingRecord] = useState<MergedRecord | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const previewRef = useRef<HTMLDivElement>(null);
-
-  // ========== 构建 LekeOutpatientRecordA4 的 props（查看/打印/导出同源） ==========
-  const buildViewProps = useCallback((record: MergedRecord) => {
-    // 性别转换：male/female → 男/女，其他原值透传
-    let gender = record.gender || '';
-    if (gender === 'male') gender = '男';
-    else if (gender === 'female') gender = '女';
-
-    // 诊断文本：按 diagnoses 数组拼成多行（同 buildDiagnosisHtml 逻辑）
-    const diagnoses = record.diagnoses || [];
-    let diagnosisText = '';
-    if (diagnoses.length > 0) {
-      const lines = diagnoses.map((d, i) => {
-        const name =
-          d.displayName ||
-          getDiagnosisDisplayName(d.diseaseKey, d.displayName) ||
-          d.diseaseKey ||
-          '';
-        return `${i + 1}. ${name}`;
-      });
-      diagnosisText = lines.length === 1
-        ? lines[0].replace(/^\d+\.\s*/, '')
-        : lines.join('\n');
-    } else if (record.diagnoses) {
-      diagnosisText = Array.isArray(record.diagnoses)
-        ? record.diagnoses.map((d: { name?: string; diagnosisName?: string }) => d.name || d.diagnosisName || '').filter(Boolean).join('、')
-        : String(record.diagnoses);
-    }
-
-    // 治疗方案文本
-    const treatmentPlanText = formatTreatmentPlanDisplay(
-      (record.treatmentPlan || []) as unknown as Parameters<typeof formatTreatmentPlanDisplay>[0]
-    );
-
-    // 就诊日期
-    const visitDateRaw = record.visitDate || record.createdAt;
-    let visitDate = '';
-    if (visitDateRaw) {
-      try {
-        visitDate = new Date(visitDateRaw).toLocaleDateString('zh-CN');
-      } catch {
-        visitDate = '';
-      }
-    }
-
-    // 科室显示名
-    const deptName = record.department
-      ? (() => {
-          try {
-            return getDepartmentDisplay(record.department) || record.department;
-          } catch {
-            return record.department;
-          }
-        })()
-      : '';
-
-    return {
-      patientName: record.patientName || '',
-      gender,
-      age: record.age || '',
-      patientNo: record.recordNo || record.id || '',
-      department: deptName,
-      visitDate,
-      phone: record.phone || '',
-      chiefComplaint: record.chiefComplaint || '',
-      presentIllness: record.presentIllness || '',
-      pastHistory: record.pastHistory || '',
-      personalHistory: record.personalHistory || '',
-      familyHistory: record.familyHistory || '',
-      physicalExam:
-        typeof record.physicalExam === 'string'
-          ? record.physicalExam
-          : record.physicalExam?.general || '',
-      auxiliaryExam: record.auxiliaryExam || '',
-      preliminaryDiagnosis: diagnosisText,
-      diagnosis: diagnosisText,
-      treatmentPlan: treatmentPlanText,
-      doctorName: record.doctorName || '乐可',
-      showSeal: true,
-      allPages: true,
-    };
-  }, []);
-
-  // ========== 收集 A4 门诊病历打印所需 CSS ==========
-  const collectA4PrintStyles = useCallback((): string => {
-    const rules: string[] = [];
-    try {
-      for (const sheet of document.styleSheets) {
-        let cssRules: CSSRuleList | null = null;
-        try {
-          cssRules = sheet.cssRules;
-        } catch {
-          continue;
-        }
-        if (!cssRules) continue;
-        for (let i = 0; i < cssRules.length; i++) {
-          const rule = cssRules[i];
-          const text = rule.cssText;
-          if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img|\.a4-canvas|\.padding-tight|\.a4op-page/.test(text)) {
-            rules.push(text);
-          }
-        }
-      }
-    } catch {
-      // 收集失败不影响
-    }
-    // 兜底关键样式
-    if (rules.length < 5) {
-      rules.push(`
-.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
-.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
-.a4op-emblem { width: 42px; height: 42px; max-width: 42px; max-height: 42px; object-fit: contain; border-radius: 50%; flex-shrink: 0; display: block; }
-.a4op-hospital-block { display: flex; flex-direction: column; justify-content: center; align-items: center; flex-shrink: 0; }
-.a4op-hospital-cn { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 27px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.a4op-hospital-en { font-family: "Times New Roman", Times, "SimSun", serif; font-size: 11px; font-weight: normal; color: #4a5568; line-height: 1.2; margin-top: 2px; }
-.a4op-title-block { text-align: center; margin-top: 6px; margin-bottom: 2px; }
-.a4op-title { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 22px; font-weight: bold; color: #000; letter-spacing: 0.5em; line-height: 1.3; text-indent: 0.5em; }
-.a4op-title-divider { border-bottom: 1px solid #000; margin-top: 8px; margin-bottom: 10px; }
-.a4op-patient-info { margin-bottom: 14px; }
-.a4op-info-row { display: flex; align-items: baseline; gap: 4px 16px; padding-bottom: 2px; margin-bottom: 4px; border-bottom: 1px solid #000; }
-.a4op-info-field { display: flex; align-items: baseline; flex: 1; min-width: 0; }
-.a4op-info-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; vertical-align: baseline; flex-shrink: 0; font-size: 14px; color: #000; line-height: 1.8; }
-.a4op-info-value { flex: 1; min-width: 0; text-align: center; padding-bottom: 1px; font-size: 14px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a4op-body { font-size: 14px; line-height: 1.8; color: #000; text-align: left; }
-.a4op-section { margin-bottom: 4px; text-align: left; }
-.a4op-section-label { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-weight: bold; font-size: 15px; color: #000; display: inline; margin-right: 4px; }
-.a4op-section-content { display: inline; font-size: 14px; color: #000; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
-.a4op-seal { position: absolute; right: -10px; top: -30px; width: 100px; height: 100px; opacity: 0.85; pointer-events: none; object-fit: contain; z-index: 0; }
-.a4-paper::after { content: ""; display: table; clear: both; }
-`);
-    }
-    return rules.join('\n');
-  }, []);
-
-  const handleViewRecord = useCallback((record: MergedRecord) => {
-    setViewingRecord(record);
-    setViewDialogOpen(true);
-  }, []);
-
-  // ========== 打印：用 LekeOutpatientRecordA4 渲染 + iframe 打印 ==========
-  const handlePrintViewing = useCallback(() => {
-    if (!viewingRecord) return;
-    try {
-      const props = buildViewProps(viewingRecord);
-      const reactElement = <LekeOutpatientRecordA4 {...props} />;
-      const bodyHtml = renderToStaticMarkup(reactElement);
-      const cssStyles = collectA4PrintStyles();
-
-      const fullHtml = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8" />
-<title>模拟门诊病历</title>
-<style>
-@page { size: A4 portrait; margin: 0; }
-* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-html, body { margin: 0; padding: 0; background: #fff; }
-body { visibility: visible !important; display: block !important; }
-${cssStyles}
-@media print {
-  .a4-canvas { background: transparent; padding: 0; }
-  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 20mm; page-break-after: always; }
-  .a4-paper:last-child { page-break-after: auto; }
-}
-</style>
-<script>
-// 英文院名等宽自适应
-(function() {
-  function matchEnWidth() {
-    var cn = document.querySelector('.a4op-hospital-cn');
-    var en = document.querySelector('.a4op-hospital-en');
-    if (!cn || !en) return;
-    var cnWidth = cn.getBoundingClientRect().width;
-    if (cnWidth === 0) return;
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    var enWidth = en.getBoundingClientRect().width;
-    var text = en.textContent || '';
-    var gaps = text.length - 1;
-    if (gaps <= 0 || enWidth <= 0) return;
-    var enFontSize = 11;
-    var maxLsPx = 0.12 * enFontSize;
-    var diff = cnWidth - enWidth;
-    var ls = diff / gaps;
-    if (ls > 0 && ls <= maxLsPx) {
-      en.style.letterSpacing = ls + 'px';
-      en.style.transform = 'none';
-    } else if (ls > maxLsPx) {
-      var approxLsW = enWidth + maxLsPx * gaps;
-      var scale = cnWidth / approxLsW;
-      en.style.letterSpacing = maxLsPx + 'px';
-      en.style.transform = 'scaleX(' + scale + ')';
-      en.style.transformOrigin = 'left center';
-    } else if (diff < 0) {
-      var scale2 = cnWidth / enWidth;
-      en.style.letterSpacing = '0';
-      en.style.transform = 'scaleX(' + scale2 + ')';
-      en.style.transformOrigin = 'left center';
-    }
-  }
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
-  }
-  if (document.readyState === 'complete') {
-    matchEnWidth();
-  } else {
-    window.addEventListener('load', matchEnWidth);
-  }
-})();
-</script>
-</head>
-<body>
-${bodyHtml}
-</body>
-</html>`;
-
-      // 用 iframe 方式打印（不弹新窗口）
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText =
-        'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
-      iframe.title = '模拟门诊病历';
-      document.body.appendChild(iframe);
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        toast.error('打印初始化失败');
-        return;
-      }
-      doc.open();
-      doc.write(fullHtml);
-      doc.close();
-      const cleanup = () => {
-        try {
-          if (iframe.parentNode) document.body.removeChild(iframe);
-        } catch {
-          // ignore
-        }
-      };
-      const doPrint = () => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          setTimeout(cleanup, 1000);
-        } catch {
-          cleanup();
-        }
-      };
-      iframe.onload = () => {
-        setTimeout(doPrint, 300);
-      };
-      setTimeout(() => {
-        if (iframe.contentDocument?.body) {
-          doPrint();
-        } else {
-          cleanup();
-        }
-      }, 1500);
-    } catch (err: unknown) {
-      logger.error('打印病历失败', err);
-      toast.error('打印失败');
-    }
-  }, [viewingRecord, buildViewProps, collectA4PrintStyles]);
-
-  // ========== 导出图片：从页内预览 DOM 获取内容 + exportA4PagedImages 分页 ==========
-  const handleExportViewingImage = useCallback(async () => {
-    if (!viewingRecord) return;
-    const previewEl = previewRef.current;
-    if (!previewEl) {
-      toast.error('预览区域未就绪，请稍后重试');
-      return;
-    }
-    const paperPage = previewEl.querySelector('.a4-paper') as HTMLElement | null;
-    if (!paperPage) {
-      toast.error('预览内容未就绪，请稍后重试');
-      return;
-    }
-
-    setExporting(true);
-    try {
-      const fileName = `模拟门诊病历_${viewingRecord.patientName || ''}`;
-
-      // 提取 a4-paper 的内部内容，交给 exportA4PagedImages 分页导出
-      const exportContainer = document.createElement('div');
-      const childNodes = Array.from(paperPage.childNodes);
-      for (const node of childNodes) {
-        exportContainer.appendChild(node.cloneNode(true));
-      }
-      exportContainer.style.cssText = [
-        'position: fixed',
-        'left: -99999px',
-        'top: 0',
-        'visibility: hidden',
-        'pointer-events: none',
-        'background: #fff',
-        'z-index: -1',
-      ].join(';');
-      document.body.appendChild(exportContainer);
-
-      try {
-        if (document.fonts?.ready) {
-          try { await document.fonts.ready; } catch { /* ignore */ }
-        }
-        await new Promise<void>((r) => setTimeout(r, 300));
-
-        await exportA4PagedImages(exportContainer, { fileName });
-        toast.success('图片已导出');
-      } finally {
-        if (exportContainer.parentNode) {
-          exportContainer.parentNode.removeChild(exportContainer);
-        }
-      }
-    } catch (err: unknown) {
-      logger.error('导出图片失败', err);
-      toast.error('导出失败，请稍后重试');
-    } finally {
-      setExporting(false);
-    }
-  }, [viewingRecord]);
-
+  const UPLOADED_KEY = 'clinic_uploaded_records';
   const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
 
-  const loadLocalOnly = (currentPage: number): { items: MergedRecord[]; total: number } => {
+  const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
+
+  const loadRecords = async () => {
+    setLoading(true);
+    setError(null);
+    setIsUnauthorized(false);
+
+    // 先读本地病历
     const localRecords: LocalClinicRecord[] = getLocalRecords();
 
+    // 读取手动上传的病历
     let uploadedRecords: MergedRecord[] = [];
     try {
       const raw = localStorage.getItem(UPLOADED_KEY);
@@ -670,6 +149,7 @@ ${bodyHtml}
     }
 
     const localMerged: MergedRecord[] = localRecords
+      .filter((r) => !UUID_REGEX.test(r.id))
       .map((r) => ({
         id: r.id,
         recordNo: r.recordNo,
@@ -736,153 +216,54 @@ ${bodyHtml}
         _isLocal: true,
       }));
 
-    const allLocal = [...uploadedRecords, ...localMerged];
-    const dedupedLocal = dedupAndSortRecords(allLocal);
-
-    const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const endIdx = startIdx + PAGE_SIZE;
-    return {
-      items: dedupedLocal.slice(startIdx, endIdx),
-      total: dedupedLocal.length,
-    };
-  };
-
-  const loadRecords = async () => {
-    setError(null);
-    setIsUnauthorized(false);
-
-    // HIS 增量同步（同步操作，会写入 localStorage）
-    let hisSynced = 0;
     try {
-      hisSynced = syncHisOutpatientToClinicRecords();
-      if (hisSynced > 0) {
-        logger.info(`已从 HIS 增量同步 ${hisSynced} 条病历到 LEKE 列表`);
-      }
-    } catch (e) {
-      logger.warn('HIS 病历同步失败', e);
-    }
+      const result = await listMyClinicRecords({
+        page,
+        pageSize: PAGE_SIZE,
+      });
+      // 清理本地缓存中已在服务端不存在的僵尸 UUID 记录
+      const serverIds = new Set(result.items.map((r) => r.id));
+      cleanupOrphanServerRecords(serverIds);
 
-    // 如果 HIS 同步了新数据，或者当前页靠本地数据就能填满，重新读本地数据并渲染
-    const localResult = loadLocalOnly(page);
-    const localCount = localResult.total;
-    const localOnPage = localResult.items;
+      const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
+      // 合并手动上传记录（去重）
+      const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
+      const allLocal = [...uploadedOnly, ...localOnly];
+      allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-    if (hisSynced > 0 || localOnPage.length > 0) {
-      setRecords(localOnPage);
-      setTotal(localCount);
-      setLoading(false);
-    }
-
-    // 本地数据已够当前页 → 仍后台拉取服务端数据以更新 total，但不阻塞 UI
-    // 本地数据不够当前页 → 需要服务端数据补全
-    const needServerData = localCount < page * PAGE_SIZE;
-    if (!needServerData && page === 1) {
-      // 首页本地数据已够，后台静默拉取服务端数据用于 total 计数和后续翻页
-      setServerLoading(true);
-      try {
-        const result = await Promise.race([
-          listMyClinicRecords({ page: 1, pageSize: PAGE_SIZE }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('请求超时')), 10000),
-          ),
-        ]);
-        const serverTotal = result.total ?? 0;
-        setTotal(localCount + serverTotal);
-        if (result.items && result.items.length > 0) {
-          const serverIds = new Set(result.items.map((r) => r.id));
-          cleanupOrphanServerRecords(serverIds);
-        }
-      } catch (err: unknown) {
-        const axiosErr = err as {
-          response?: { status?: number; data?: { error?: { message?: string } } };
-          message?: string;
-        };
-        if (axiosErr.response?.status === 401) {
-          setIsUnauthorized(true);
-        } else {
-          // 后台静默拉取失败不打断用户，只记录日志
-          logger.warn('后台拉取云端病历失败', err);
-        }
-      } finally {
-        setServerLoading(false);
-      }
-      return;
-    }
-
-    setServerLoading(true);
-
-    try {
-      const serverPage = Math.max(1, page - Math.ceil(localCount / PAGE_SIZE) + 1);
-      const result = await Promise.race([
-        listMyClinicRecords({
-          page: serverPage,
-          pageSize: PAGE_SIZE,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('请求超时')), 10000),
-        ),
-      ]);
-
-      const serverItems: ClinicRecord[] = result.items || [];
-      const serverTotal = result.total ?? serverItems.length;
-
-      if (serverItems.length > 0 && serverPage === 1) {
-        const serverIds = new Set(serverItems.map((r) => r.id));
-        cleanupOrphanServerRecords(serverIds);
-      }
-
-      const totalCount = localCount + serverTotal;
-
-      // 合并本地 + 服务端当前页数据，再按文书号去重并按时间排序
-      const localIds = new Set(localOnPage.map((r) => r.id));
-      const serverCandidates = serverItems.filter((r) => !localIds.has(r.id));
-      const mergedPageCandidates = dedupAndSortRecords([...localOnPage, ...serverCandidates]);
-      setRecords(mergedPageCandidates.slice(0, PAGE_SIZE));
-      setTotal(totalCount);
-      setLoading(false);
+      const merged: MergedRecord[] = [...allLocal, ...result.items];
+      setRecords(merged);
+      setTotal(result.total + allLocal.length);
     } catch (err: unknown) {
+      logger.error('加载我的病历失败', err);
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
-        message?: string;
       };
       if (axiosErr.response?.status === 401) {
-        logger.warn('加载云端病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
-        setRecords(localOnPage);
-        setTotal(localCount);
+        // 未登录也展示本地+上传记录
+        const allLocal = [...uploadedRecords, ...localMerged];
+        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(allLocal);
+        setTotal(allLocal.length);
       } else {
-        const msg = axiosErr.response?.data?.error?.message || axiosErr.message || '云端加载失败';
-        logger.error('加载云端病历失败', err);
-        setError(msg);
-        setRecords(localOnPage);
-        setTotal(localCount);
+        // 其他错误：仍展示本地+上传记录
+        const allLocal = [...uploadedRecords, ...localMerged];
+        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(allLocal);
+        setTotal(allLocal.length);
+          setError(
+            axiosErr.response?.data?.error?.message ||
+              '当前为离线数据（云端加载失败）',
+          );
       }
-      setLoading(false);
     } finally {
-      setServerLoading(false);
+      setLoading(false);
     }
   };
 
-  // 防止 Strict Mode 下 mount 重复触发网络请求
-  const fetchAbortRef = useRef<number>(0);
-
   useEffect(() => {
-    const seq = (fetchAbortRef.current += 1);
-    let cancelled = false;
-
-    // 翻页时：如果当前页已经有本地数据填充，不让 loading 再出现，直接后台拉
-    if (records.length > 0 && page > 1) {
-      setServerLoading(true);
-    }
-
-    loadRecords().finally(() => {
-      if (cancelled) return;
-      if (seq !== fetchAbortRef.current) return;
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    loadRecords();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
@@ -985,7 +366,7 @@ ${bodyHtml}
     <span>登记号：${record.recordNo || ''}</span>
   </div>
   <div class="info-row second">
-    <span>就诊科室：${(() => { const d = getDepartmentDisplay(record.department, record.departments) || ''; return d.endsWith('门诊') ? d : d + '门诊'; })()}</span>
+    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments) || ''}门诊</span>
     <span>就诊日期：${visitDate}</span>
   </div>
 
@@ -1671,14 +1052,8 @@ ${bodyHtml}
               <h1 className="text-xl md:text-2xl font-bold tracking-wide">
                 我的病历
               </h1>
-              <p className="text-xs text-white/70 mt-0.5 flex items-center gap-2">
+              <p className="text-xs text-white/70 mt-0.5">
                 {loading ? '加载中...' : `共 ${total} 份门诊病历`}
-                {serverLoading && !loading && (
-                  <span className="inline-flex items-center gap-1 text-white/60">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    同步中
-                  </span>
-                )}
               </p>
             </div>
           </div>
@@ -1718,59 +1093,25 @@ ${bodyHtml}
         ) : null}
 
         {loading ? (
-          <div className="space-y-3" data-testid="skeleton-list">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm overflow-hidden"
-              >
-                <div className="flex">
-                  <div className="flex items-center justify-center px-3 border-r border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
-                    <Skeleton className="w-4 h-4 rounded" />
-                  </div>
-                  <div className="flex-1 p-4 space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div className="space-y-2 flex-1">
-                        <Skeleton className="h-5 w-32" />
-                        <Skeleton className="h-3 w-40" />
-                      </div>
-                      <Skeleton className="h-5 w-12" />
-                    </div>
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-1/2" />
-                    <div className="flex gap-4 pt-2 border-t border-[#e2e8f0] mt-1">
-                      <Skeleton className="h-3 w-16" />
-                      <Skeleton className="h-3 w-16" />
-                      <Skeleton className="h-3 w-16" />
-                      <Skeleton className="h-3 w-12 ml-auto" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 text-center">
+             <Loader2
+               className="w-8 h-8 animate-spin mx-auto mb-3"
+               style={{ color: '#3182ce' }}
+             />
+             <p
+               className="text-[#718096]"
+               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+             >
+              加载中...
+            </p>
           </div>
-        ) : (
+          ) : (
             <>
           {/* 上传提示 */}
           <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
           </div>
-
-          {error && (
-            <div className="mb-3 p-3 bg-[#fff5f5] border border-[#feb2b2] rounded-[2px] text-xs text-[#c53030] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span className="truncate">云端加载失败：{error}（当前显示本地数据）</span>
-              </div>
-              <button
-                onClick={() => loadRecords()}
-                className="shrink-0 px-2.5 py-1 bg-[#c53030] text-white text-xs rounded-[2px] hover:bg-[#9b2c2c] transition-colors"
-              >
-                重试
-              </button>
-            </div>
-          )}
 
           {/* 批量操作栏 */}
                  <div
@@ -1877,7 +1218,7 @@ ${bodyHtml}
                      <div className="flex-1 min-w-0">
                        <div
                          className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
-                         onClick={() => handleViewRecord(record)}
+                         onClick={() => navigate(`/clinic/record/${record.id}`)}
                        >
                     <div className="flex items-start justify-between mb-2">
                       <div>
@@ -1929,10 +1270,9 @@ ${bodyHtml}
                     </div>
                     <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
                     <button
-                       onClick={(e) => {
-                         e.stopPropagation();
-                         handleViewRecord(record);
-                       }}
+                      onClick={() =>
+                        navigate(`/clinic/record/${record.id}`)
+                      }
                        className="text-xs text-[#3182ce] hover:underline"
                     >
                       查看详情 →
@@ -2229,40 +1569,8 @@ ${bodyHtml}
            </div>
          </div>
        )}
-
-      {/* A4 查看弹窗 */}
-      <A4DocumentDialog
-        open={viewDialogOpen}
-        onOpenChange={(open) => setViewDialogOpen(open)}
-        title="模拟门诊病历"
-        paperPadding="0"
-        showPageNumber={false}
-        footerActions={
-          <>
-            <Button variant="outline" onClick={handlePrintViewing}>
-              <Printer className="w-4 h-4 mr-1" />
-              打印
-            </Button>
-            <Button variant="outline" onClick={handleExportViewingImage} disabled={exporting}>
-              {exporting ? (
-                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-              ) : (
-                <ImageIcon className="w-4 h-4 mr-1" />
-              )}
-              导出图片
-            </Button>
-          </>
-        }
-      >
-        {viewingRecord ? (
-          <div ref={previewRef} style={{ width: '100%' }}>
-            <LekeOutpatientRecordA4 {...buildViewProps(viewingRecord)} />
-          </div>
-        ) : null}
-      </A4DocumentDialog>
-
      </div>
-    );
+   );
  };
 
 export default ClinicListPage;

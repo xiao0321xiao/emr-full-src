@@ -1,7 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import {
+  HOSPITAL_CN_NAME,
+  HOSPITAL_EN_NAME,
+  HEADER_CN_FONT_SIZE,
+  HEADER_EN_FONT_SIZE,
+  HEADER_TITLE_FONT_SIZE,
+  HEADER_TITLE_EN_FONT_SIZE,
+  EMBLEM_SIZE_RATIO,
+  HEADER_EN_MAX_LETTER_SPACING_EM,
+  HEADER_CN_LETTER_SPACING,
+} from '@client/src/utils/hospital-constants';
 import { fitEnTitleWidth } from '@client/src/utils/title-fit';
 
 export interface DocHeaderProps {
@@ -23,14 +33,14 @@ export interface DocHeaderProps {
   hospitalEn?: string;
 }
 
-const CN_FONT_SIZE = 36;
-const EN_FONT_SIZE = 12;
-const TITLE_FONT_SIZE = 26;
-const TITLE_EN_FONT_SIZE = 11;
-const EMBLEM_SIZE = Math.round(CN_FONT_SIZE * 1.28);
-const CN_LETTER_SPACING = '0.35em';
+const CN_FONT_SIZE = HEADER_CN_FONT_SIZE;
+const EN_FONT_SIZE = HEADER_EN_FONT_SIZE;
+const TITLE_FONT_SIZE = HEADER_TITLE_FONT_SIZE;
+const TITLE_EN_FONT_SIZE = HEADER_TITLE_EN_FONT_SIZE;
+const EMBLEM_SIZE = Math.round(HEADER_CN_FONT_SIZE * EMBLEM_SIZE_RATIO);
+const CN_LETTER_SPACING = HEADER_CN_LETTER_SPACING;
 const TITLE_LETTER_SPACING = '0.3em';
-const EMBLEM_MARGIN_TOP = Math.round((CN_FONT_SIZE * 1.2 - EMBLEM_SIZE) / 2);
+const EMBLEM_MARGIN_TOP = 16;
 
 export const DocHeader: React.FC<DocHeaderProps> = ({
   title,
@@ -50,7 +60,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
   useEffect(() => {
     if (cnRef.current && enRef.current) {
       fitEnTitleWidth(cnRef.current, enRef.current, {
-        maxLsEm: 0.12,
+        maxLsEm: HEADER_EN_MAX_LETTER_SPACING_EM,
         align: 'left',
       });
     }
@@ -59,7 +69,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
   useEffect(() => {
     if (titleCnRef.current && titleEnRef.current) {
       fitEnTitleWidth(titleCnRef.current, titleEnRef.current, {
-        maxLsEm: 0.12,
+        maxLsEm: HEADER_EN_MAX_LETTER_SPACING_EM,
         align: 'center',
       });
     }

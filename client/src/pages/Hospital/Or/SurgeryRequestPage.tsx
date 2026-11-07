@@ -40,11 +40,8 @@ import PatientSearchBar from '@client/src/components/PatientSearchBar';
 import type { PatientInfo } from '@client/src/services/patient-service';
 import {
   SignatureStampBlock,
-  buildSignatureStampBlockHtml,
-  SIGNATURE_STAMP_BLOCK_CSS,
 } from '@client/src/components/signature-stamp-block';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { formatDateTime } from '@client/src/utils/date-time';
 
@@ -1092,189 +1089,451 @@ export default function SurgeryRequestPage() {
     return `<img src="${sigUrl}" class="signature-img" alt="${name}签名" onerror="this.style.display='none'" />`;
   };
 
-  // ===== A4 文档版式 =====
+  // ===== A4 文档版式（查看 / 打印 / 导出图片 / 导出 PDF 同源） =====
   const buildPrintHtml = (r: HisSurgeryRequest, stamped: boolean, autoPrint = true): string => {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
     const requestDate = formatDateTime(r.createdAt);
+    const scheduledDateStr = r.scheduledDate ? formatDateTime(r.scheduledDate) : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
-    const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
 
-    // 签名图 URL
+    const CN_FONT_SIZE = 36;
+    const EN_FONT_SIZE = 12;
+    const EMBLEM_SIZE = Math.round(CN_FONT_SIZE * 1.28);
+    const HOSPITAL_CN = '奶龙国第一人民医院';
+    const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
+    const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
     const anesSigUrl = getSignatureByName(r.anesthesiologistName || '', 'anesthesia');
     const deptApproverSigUrl = getSignatureByName(r.deptApprover || '', 'doctor');
 
-    // 手术医师签名 + 盖章
-    const surgeonStampBlock = buildSignatureStampBlockHtml({
-      doctorName: r.surgeonName || '',
-      signatureImg: surgeonSigUrl,
-      date: requestDate,
-      stamped,
-      stampImg: sealUrl,
-      signLabel: '手术医师签名：',
-      dateLabel: '日　　期：',
-      lineWidth: 200,
-      labelWidth: 120,
-      fontSize: 14,
-      alignRight: false,
-    });
+    const SIGN_LABEL_WIDTH = 96;
+    const SIGN_LINE_WIDTH = 200;
 
-    // 麻醉医师签名
-    const anesSigBlock = buildSignatureStampBlockHtml({
-      doctorName: r.anesthesiologistName || '',
-      signatureImg: anesSigUrl,
-      date: requestDate,
-      stamped: false,
-      stampImg: sealUrl,
-      signLabel: '麻醉医师签名：',
-      dateLabel: '日　　期：',
-      lineWidth: 200,
-      labelWidth: 120,
-      fontSize: 14,
-      alignRight: false,
-    });
-
-    // 科主任签名
-    const deptDirectorSigBlock = buildSignatureStampBlockHtml({
-      doctorName: r.deptApprover || '',
-      signatureImg: deptApproverSigUrl,
-      date: requestDate,
-      stamped: false,
-      stampImg: sealUrl,
-      signLabel: '科主任签名：',
-      dateLabel: '日　　期：',
-      lineWidth: 200,
-      labelWidth: 120,
-      fontSize: 14,
-      alignRight: false,
-    });
-
-    // 申请医师签名
-    const applicantSigBlock = buildSignatureStampBlockHtml({
-      doctorName: r.surgeonName || '',
-      signatureImg: surgeonSigUrl,
-      date: requestDate,
-      stamped: false,
-      stampImg: sealUrl,
-      signLabel: '申请医师签名：',
-      dateLabel: '日　　期：',
-      lineWidth: 200,
-      labelWidth: 120,
-      fontSize: 14,
-      alignRight: false,
-    });
+    const signBlock = (signLabel: string, doctorName: string, sigUrl: string, date: string, withStamp: boolean): string => {
+      const nameDisplay = doctorName || '';
+      const sigImgHtml = sigUrl
+        ? `<img src="${sigUrl}" class="sr-sign-img" alt="${doctorName || ''}签名" onerror="this.style.display='none'" />`
+        : `<span class="sr-sign-name">${nameDisplay}</span>`;
+      return `
+        <div class="sr-sign-block">
+          <div class="sr-sign-row">
+            <span class="sr-sign-label">${signLabel}</span>
+            <span class="sr-sign-value">
+              ${withStamp ? `<img src="${sealUrl}" class="sr-stamp" alt="医院业务专用章" />` : ''}
+              ${sigImgHtml}
+            </span>
+          </div>
+          <div class="sr-sign-row">
+            <span class="sr-sign-label">日　　期：</span>
+            <span class="sr-sign-value sr-date-value">${date}</span>
+          </div>
+        </div>
+      `;
+    };
 
     return `
 <!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>手术申请单 - ${r.patientName}</title>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>手术申请单 - ${r.patientName || ''}</title>
 <style>
-  @page { size: A4; margin: 0; }
-  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
-  .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
-  .info-table td.info-label { font-weight: bold; background: transparent; }
-  .info-table td.cell-wrap { white-space: normal; word-break: break-all; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; }
-  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: avoid; width: 100%; }
-  ${SIGNATURE_STAMP_BLOCK_CSS}
-  .ssb-root { margin-top: 0; }
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body { font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; color: #000; line-height: 1.6; }
+
+  .sr-page {
+    position: relative;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 20mm;
+    box-sizing: border-box;
+    background: #fff;
+    page-break-after: always;
+  }
+  .sr-page:last-child { page-break-after: auto; }
+
+  /* ========== 页眉 ========== */
+  .sr-header { text-align: center; margin-bottom: 6px; }
+  .sr-header-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .sr-emblem {
+    width: ${EMBLEM_SIZE}px;
+    height: ${EMBLEM_SIZE}px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .sr-hospital-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .sr-hospital-cn {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: ${CN_FONT_SIZE}px;
+    font-weight: bold;
+    line-height: 1.2;
+    color: #000;
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+  .sr-hospital-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: ${EN_FONT_SIZE}px;
+    line-height: 1.2;
+    color: #333;
+    white-space: nowrap;
+    letter-spacing: 0;
+    transform-origin: center center;
+    display: inline-block;
+  }
+
+  /* ========== 主标题 ========== */
+  .sr-main-title {
+    text-align: center;
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 0.3em;
+    margin: 10px 0 4px;
+    color: #000;
+  }
+  .sr-sub-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    margin-bottom: 6px;
+    white-space: nowrap;
+  }
+  .sr-divider {
+    border-bottom: 1px solid #000;
+    margin-bottom: 12px;
+  }
+
+  /* ========== 信息表格 ========== */
+  .sr-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-bottom: 12px;
+  }
+  .sr-table td {
+    border: 1px solid #000;
+    padding: 6px 8px;
+    font-size: 14px;
+    text-align: center;
+    vertical-align: middle;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .sr-table td.sr-label {
+    font-weight: bold;
+    background: transparent;
+    width: 12%;
+    white-space: nowrap;
+  }
+  .sr-table td.sr-label-wide { width: 14%; font-weight: bold; white-space: nowrap; }
+  .sr-table td.sr-val { width: 13%; }
+  .sr-table td.sr-multiline {
+    text-align: left;
+  }
+
+  /* ========== 二级标题区块 ========== */
+  .sr-section {
+    margin-bottom: 12px;
+  }
+  .sr-section-title-row {
+    margin-bottom: 4px;
+  }
+  .sr-section-title {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    color: #000;
+    display: inline-block;
+  }
+  .sr-section-title-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 11px;
+    color: #555;
+    margin-left: 8px;
+    font-weight: normal;
+  }
+  .sr-section-divider {
+    border-bottom: 1px solid #000;
+    margin-bottom: 6px;
+  }
+  .sr-section-box {
+    border: 1px solid #000;
+    padding: 10px 12px;
+    min-height: 44px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.8;
+    background: #fff;
+    font-size: 14px;
+  }
+  .sr-section-box.tall { min-height: 72px; }
+
+  /* ========== 签名区 ========== */
+  .sr-signature-area {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 40px;
+    page-break-inside: avoid;
+  }
+  .sr-sign-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 14px;
+  }
+  .sr-sign-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    line-height: 1.4;
+  }
+  .sr-sign-label {
+    flex-shrink: 0;
+    width: ${SIGN_LABEL_WIDTH}px;
+    min-width: ${SIGN_LABEL_WIDTH}px;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-ideograph;
+    white-space: nowrap;
+    padding-bottom: 2px;
+    box-sizing: border-box;
+  }
+  .sr-sign-value {
+    flex-shrink: 0;
+    width: ${SIGN_LINE_WIDTH}px;
+    min-width: ${SIGN_LINE_WIDTH}px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 2px;
+    min-height: 28px;
+    box-sizing: border-box;
+    position: relative;
+  }
+  /* 查看/打印/导出态：不显示横线 */
+  .sr-sign-name {
+    font-family: "KaiTi", "楷体", "STKaiti", cursive;
+    font-size: 20px;
+    line-height: 1.1;
+    color: #000;
+    white-space: nowrap;
+  }
+  .sr-sign-img {
+    max-width: 90px;
+    max-height: 28px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: transparent;
+    display: block;
+  }
+  .sr-date-value {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .sr-stamp {
+    position: absolute;
+    right: -10px;
+    bottom: -10px;
+    width: 110px;
+    height: 110px;
+    z-index: 0;
+    opacity: 0.85;
+    transform: rotate(-8deg);
+    pointer-events: none;
+    object-fit: contain;
+  }
+
+  /* ========== 页脚 ========== */
+  .sr-page-footer {
+    position: absolute;
+    bottom: 8mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 10px;
+    color: #888;
+  }
 </style></head><body>
-  <div class="print-page">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      title: '手 术 申 请 单',
-      titleEn: '',
-      titleLetterSpacing: '0.25em',
-      showDivider: true,
-      dividerWidth: '1px',
-      titleRightHtml: `申请单号：${r.requestNo || ''}　类型：${typeText}`,
-      hospitalBlockWidth: 360,
-      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
-    })}
-
-    <table class="info-table">
-      <tr>
-        <td class="info-label">患者姓名</td>
-        <td>${r.patientName || ''}</td>
-        <td class="info-label">性别</td>
-        <td>${genderText}</td>
-        <td class="info-label">年龄</td>
-        <td>${r.patientAge || ''} 岁</td>
-        <td class="info-label">床号</td>
-        <td>${r.bedNo || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">申请科室</td>
-        <td>${r.department || ''}</td>
-        <td class="info-label">病房</td>
-        <td>${r.ward || ''}</td>
-        <td class="info-label">住院号</td>
-        <td colspan="3">${r.inpatientId || ''}</td>
-      </tr>
-    </table>
-
-    <div class="section-title">术前诊断</div>
-    <div class="content-box">${r.diagnosis || ''}</div>
-
-    <div class="section-title">手术名称</div>
-    <div class="content-box">${r.surgeryName || ''}（${levelText} · ${typeText}）</div>
-
-    <div class="section-title">手术指征 / 理由</div>
-    <div class="content-box" style="min-height: 80px;">${r.indication || ''}</div>
-
-    <table class="info-table" style="margin-top: 14px;">
-      <tr>
-        <td class="info-label">拟施麻醉方式</td>
-        <td class="cell-wrap">${r.anesthesiaType || ''}</td>
-        <td class="info-label">手术医师</td>
-        <td class="cell-wrap">${r.surgeonName || ''}</td>
-        <td class="info-label">手术部位</td>
-        <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">麻醉医师</td>
-        <td class="cell-wrap">${r.anesthesiologistName || ''}</td>
-        <td class="info-label">拟手术日期</td>
-        <td>${formatDateTime(r.scheduledDate) || ''}</td>
-        <td class="info-label">手术室</td>
-        <td>${r.operatingRoom || ''}</td>
-      </tr>
-    </table>
-
-    <div class="signature-block">
-      <div style="flex:1;min-width:0;">
-        ${surgeonStampBlock}
-      </div>
-      <div style="flex:1;min-width:0;">
-        ${anesSigBlock}
+  <div class="sr-page">
+    <!-- 页眉：院徽 + 院名中英文 -->
+    <div class="sr-header">
+      <div class="sr-header-row">
+        <img src="${emblemUrl}" class="sr-emblem" alt="院徽" />
+        <div class="sr-hospital-block">
+          <div class="sr-hospital-cn" id="srHospCn">${HOSPITAL_CN}</div>
+          <div class="sr-hospital-en" id="srHospEn">${HOSPITAL_EN}</div>
+        </div>
       </div>
     </div>
 
-    <div class="signature-block" style="margin-top: 24px;">
-      <div style="flex:1;min-width:0;">
-        ${deptDirectorSigBlock}
-      </div>
-      <div style="flex:1;min-width:0;">
-        ${applicantSigBlock}
-      </div>
+    <!-- 主标题 -->
+    <div class="sr-main-title">手 术 申 请 单</div>
+
+    <!-- 单号 / 类型行 -->
+    <div class="sr-sub-info-row">
+      <span>申请单号：${r.requestNo || ''}</span>
+      <span>类型：${typeText}</span>
     </div>
+
+    <!-- 标题下横线 -->
+    <div class="sr-divider"></div>
+
+    <!-- 患者信息表 -->
+    <table class="sr-table">
+      <tr>
+        <td class="sr-label">患者姓名</td>
+        <td class="sr-val">${r.patientName || ''}</td>
+        <td class="sr-label">性别</td>
+        <td class="sr-val">${genderText}</td>
+        <td class="sr-label">年龄</td>
+        <td class="sr-val">${r.patientAge || ''}岁</td>
+        <td class="sr-label">床号</td>
+        <td class="sr-val">${r.bedNo || ''}</td>
+      </tr>
+      <tr>
+        <td class="sr-label">申请科室</td>
+        <td class="sr-val sr-multiline">${r.department || ''}</td>
+        <td class="sr-label">病房</td>
+        <td class="sr-val sr-multiline">${r.ward || ''}</td>
+        <td class="sr-label-wide">住院号</td>
+        <td colspan="3" class="sr-multiline">${r.inpatientId || ''}</td>
+      </tr>
+    </table>
+
+    <!-- 术前诊断 -->
+    <div class="sr-section">
+      <div class="sr-section-title-row">
+        <span class="sr-section-title">术前诊断</span>
+        <span class="sr-section-title-en">Preoperative Diagnosis</span>
+      </div>
+      <div class="sr-section-divider"></div>
+      <div class="sr-section-box">${r.diagnosis || ''}</div>
+    </div>
+
+    <!-- 手术名称 -->
+    <div class="sr-section">
+      <div class="sr-section-title-row">
+        <span class="sr-section-title">手术名称</span>
+        <span class="sr-section-title-en">Operation Name</span>
+      </div>
+      <div class="sr-section-divider"></div>
+      <div class="sr-section-box">${r.surgeryName || ''}${levelText ? `（${levelText}${typeText ? ' · ' + typeText : ''}）` : ''}</div>
+    </div>
+
+    <!-- 手术指征 / 理由 -->
+    <div class="sr-section">
+      <div class="sr-section-title-row">
+        <span class="sr-section-title">手术指征 / 理由</span>
+        <span class="sr-section-title-en">Indication / Reason</span>
+      </div>
+      <div class="sr-section-divider"></div>
+      <div class="sr-section-box tall">${r.indication || ''}</div>
+    </div>
+
+    <!-- 麻醉 / 手术信息表 -->
+    <table class="sr-table" style="margin-top: 4px;">
+      <tr>
+        <td class="sr-label-wide">拟施麻醉方式</td>
+        <td class="sr-val sr-multiline">${r.anesthesiaType || ''}</td>
+        <td class="sr-label-wide">手术医师</td>
+        <td class="sr-val sr-multiline">${r.surgeonName || ''}</td>
+        <td class="sr-label-wide">手术部位</td>
+        <td class="sr-val sr-multiline">${(r as { surgerySite?: string }).surgerySite || ''}</td>
+      </tr>
+      <tr>
+        <td class="sr-label-wide">麻醉医师</td>
+        <td class="sr-val sr-multiline">${r.anesthesiologistName || ''}</td>
+        <td class="sr-label-wide">拟手术日期</td>
+        <td class="sr-val">${scheduledDateStr}</td>
+        <td class="sr-label-wide">手术室</td>
+        <td class="sr-val">${r.operatingRoom || ''}</td>
+      </tr>
+    </table>
+
+    <!-- 签名区（2x2） -->
+    <div class="sr-signature-area">
+      ${signBlock('手术医师签名：', r.surgeonName || '', surgeonSigUrl, requestDate, stamped)}
+      ${signBlock('麻醉医师签名：', r.anesthesiologistName || '', anesSigUrl, requestDate, false)}
+      ${signBlock('科主任签名：', r.deptApprover || '', deptApproverSigUrl, requestDate, false)}
+      ${signBlock('申请医师签名：', r.surgeonName || '', surgeonSigUrl, requestDate, false)}
+    </div>
+
+    <!-- 页脚 -->
+    <div class="sr-page-footer">第 1 页 / 共 1 页</div>
   </div>
+
   <script>
-(function() {
-  ${autoPrint ? `
-  function doPrint() { try { window.focus(); window.print(); } catch(e) {} }
-  if (document.readyState === 'complete') { setTimeout(doPrint, 200); }
-  else { window.addEventListener('load', function() { setTimeout(doPrint, 200); }); }
-  ` : ''}
-})();
-<\/script>
+  (function() {
+    // 英文院名与中文等宽：letter-spacing（上限0.2em）+ scaleX 补足
+    function matchEnWidth() {
+      var cn = document.getElementById('srHospCn');
+      var en = document.getElementById('srHospEn');
+      if (!cn || !en) return;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'none';
+      var cnWidth = cn.getBoundingClientRect().width;
+      var enWidth = en.getBoundingClientRect().width;
+      if (cnWidth === 0 || enWidth === 0) return;
+      var text = en.textContent || '';
+      var gaps = text.length - 1;
+      var enSize = ${EN_FONT_SIZE};
+      var maxLs = 0.2 * enSize;
+      en.style.transformOrigin = 'center center';
+      if (gaps > 0 && enWidth < cnWidth) {
+        var diff = cnWidth - enWidth;
+        var ls = diff / gaps;
+        if (ls <= maxLs) {
+          en.style.letterSpacing = ls + 'px';
+        } else {
+          en.style.letterSpacing = maxLs + 'px';
+        }
+        var afterLsW = en.getBoundingClientRect().width;
+        if (Math.abs(afterLsW - cnWidth) > 0.5) {
+          var scale = cnWidth / afterLsW;
+          en.style.transform = 'scaleX(' + scale + ')';
+        } else {
+          en.style.transform = 'none';
+        }
+      } else if (enWidth > cnWidth) {
+        var scale2 = cnWidth / enWidth;
+        en.style.letterSpacing = '0';
+        en.style.transform = 'scaleX(' + scale2 + ')';
+      }
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
+    }
+    if (document.readyState === 'complete') { matchEnWidth(); }
+    else { window.addEventListener('load', matchEnWidth); }
+
+    ${autoPrint ? `
+    function doPrint() { try { window.focus(); window.print(); } catch(e) {} }
+    if (document.readyState === 'complete') { setTimeout(doPrint, 300); }
+    else { window.addEventListener('load', function() { setTimeout(doPrint, 300); }); }
+    ` : ''}
+  })();
+  <\/script>
 </body></html>
 `;
   };
@@ -1303,7 +1562,7 @@ export default function SurgeryRequestPage() {
       const html = buildPrintHtml(selectedRecord, detailStamped);
       const container = document.createElement('div');
       container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      const printNode = container.querySelector('.sr-page') as HTMLElement | null;
       if (!printNode) {
         toast.error('导出图片失败：内容构建失败');
         return;
@@ -1357,7 +1616,7 @@ export default function SurgeryRequestPage() {
       const html = buildPrintHtml(blankRecord, false);
       const container = document.createElement('div');
       container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      const printNode = container.querySelector('.sr-page') as HTMLElement | null;
       if (!printNode) {
         toast.error('导出模板失败：内容构建失败');
         return;
@@ -2028,7 +2287,7 @@ export default function SurgeryRequestPage() {
               const iframe = e.currentTarget;
               const doc = iframe.contentDocument;
               if (!doc) return;
-              const page = doc.querySelector('.print-page') as HTMLElement | null;
+              const page = doc.querySelector('.sr-page') as HTMLElement | null;
               if (page) {
                 iframe.style.height = page.offsetHeight + 20 + 'px';
               }

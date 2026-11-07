@@ -1,4 +1,5 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type { Patient } from '@client/src/data/patients';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -6,10 +7,7 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
-  SyncPatientRequest,
-  SyncPatientResponse,
 } from '@shared/api.interface';
-import type { Patient } from '@client/src/data/patients';
 
 export async function createClinicRecord(
   data: CreateClinicRecordRequest,
@@ -139,60 +137,15 @@ export async function getHospitalCertificate(
   return res.data;
 }
 
-// ========== 患者搜索 ==========
-
-interface ClinicPatientSearchItem {
-  id: string;
-  patientNo?: string;
-  outpatientNo?: string;
-  inpatientNo?: string;
-  name: string;
-  gender?: string;
-  age?: string | number;
-  phone?: string;
-  department?: string;
-  bedNo?: string;
-  patientType?: string;
-  diagnosis?: string;
-}
-
-interface ClinicPatientSearchResponse {
-  items: ClinicPatientSearchItem[];
-  total: number;
-}
-
 export async function searchPatients(params: {
   keyword: string;
   page?: number;
   pageSize?: number;
 }): Promise<Patient[]> {
-  const res = await axiosForBackend.get<ClinicPatientSearchResponse>(
-    '/api/clinic/patients/search',
-    { params },
-  );
-  return (res.data.items || []).map(
-    (item: ClinicPatientSearchItem): Patient => ({
-      id: item.id,
-      patientNo: item.patientNo || item.id,
-      outpatientNo: item.outpatientNo,
-      inpatientNo: item.inpatientNo,
-      name: item.name,
-      gender: item.gender || '男',
-      age: item.age ?? 0,
-      phone: item.phone || '',
-      idCard: '',
-      address: '',
-      department: item.department || '',
-      bedNo: item.bedNo || '',
-      patientType: item.patientType || '门诊',
-      diagnosis: item.diagnosis || '',
-    }),
-  );
-}
-
-// ========== 患者同步（门诊 → EMR）==========
-
-export async function syncPatient(data: SyncPatientRequest): Promise<SyncPatientResponse> {
-  const res = await axiosForBackend.post('/api/clinic/patients/sync', data);
-  return res.data;
+  try {
+    const res = await axiosForBackend.get('/api/clinic/patients/search', { params });
+    return (res.data?.items || []) as Patient[];
+  } catch {
+    return [];
+  }
 }

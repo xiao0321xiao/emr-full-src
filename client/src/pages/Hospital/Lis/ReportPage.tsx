@@ -251,7 +251,7 @@ export default function ReportPage() {
               <td style="text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
               <td style="text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
               <td style="text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || '—'}</td>
+              <td style="text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || ''}</td>
             </tr>
           `;
         }).join('');
@@ -271,8 +271,9 @@ export default function ReportPage() {
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #2b6cb0; }
   .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
   .print-info-grid .label { color: #64748b; }
-  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
-  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; table-layout: fixed; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; word-break: break-word; }
+  .print-table td { padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; color: #1e293b; word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
   .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
   .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
@@ -290,7 +291,7 @@ export default function ReportPage() {
     dividerWidth: '2px',
     rightContentHtml: `
       <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${selectedReport.age}岁</div>
-      <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || '—'} &nbsp; 住院号：${selectedReport.patientId}</div>
+      <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || ''} &nbsp; 住院号：${selectedReport.patientId}</div>
     `,
   })}
   <div class="print-body">
@@ -302,8 +303,8 @@ export default function ReportPage() {
         <div><span class="label">采集时间：</span>${selectedReport.collectTime}</div>
         <div><span class="label">报告时间：</span>${selectedReport.reportTime}</div>
         <div><span class="label">检验项目：</span>${selectedReport.item}</div>
-        <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || '—'}</div>
-        <div><span class="label">送检医生：</span>${selectedReport.doctor || '—'}</div>
+        <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || ''}</div>
+        <div><span class="label">送检医生：</span>${selectedReport.doctor || ''}</div>
         <div><span class="label">报告状态：</span>${selectedReport.status === 'approved' ? '已审核' : selectedReport.status === 'pending' ? '待审核' : selectedReport.status === 'rejected' ? '已退回' : '草稿'}</div>
       </div>
     </div>
@@ -332,12 +333,12 @@ export default function ReportPage() {
       <div class="print-sign-item">
         <div>检验技师</div>
         <img src="${inspectorSig}" alt="签名" class="print-sign-img" />
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.inspector || '—'}</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.inspector || ''}</div>
       </div>
       <div class="print-sign-item">
         <div>审核医师</div>
         <img src="${reviewerSig}" alt="签名" class="print-sign-img" />
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reviewer || '—'}</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reviewer || ''}</div>
       </div>
       <div class="print-sign-item">
         <div>报告时间</div>

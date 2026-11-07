@@ -13,6 +13,7 @@ import { UsersModule } from './modules/users/users.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
+import { EmailModule } from './modules/email/email.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
      ClinicModule,
     HisModule,
     EmrDocsModule,
+    EmailModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

@@ -256,47 +256,47 @@ export const ExamRequestPrint = forwardRef<
             <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               姓名
             </th>
-            <td style={{ width: '24%', whiteSpace: 'nowrap' }}>
-              {request.patientName || '—'}
+            <td style={{ width: '24%', wordBreak: 'break-word' }}>
+              {request.patientName || ''}
             </td>
             <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               性别
             </th>
-            <td style={{ width: '14%', whiteSpace: 'nowrap' }}>
-              {request.gender || '—'}
+            <td style={{ width: '14%', wordBreak: 'break-word' }}>
+              {request.gender || ''}
             </td>
             <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               年龄
             </th>
-            <td style={{ width: '35%', whiteSpace: 'nowrap' }}>
-              {request.age || '—'}
+            <td style={{ width: '35%', wordBreak: 'break-word' }}>
+              {request.age || ''}
             </td>
           </tr>
           <tr>
             <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               科室
             </th>
-            <td style={{ whiteSpace: 'nowrap' }}>{request.department || '—'}</td>
+            <td style={{ wordBreak: 'break-word' }}>{request.department || ''}</td>
             <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               病区
             </th>
-            <td style={{ whiteSpace: 'nowrap' }}>{request.ward || '—'}</td>
+            <td style={{ wordBreak: 'break-word' }}>{request.ward || ''}</td>
             <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               床号
             </th>
-            <td style={{ whiteSpace: 'nowrap' }}>{request.bedNo || '—'}</td>
+            <td style={{ wordBreak: 'break-word' }}>{request.bedNo || ''}</td>
           </tr>
           <tr>
             <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               {patientNoLabel}
             </th>
-            <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }} colSpan={2}>
-              {request.patientNo || '—'}
+            <td style={{ fontFamily: 'monospace' }} colSpan={2}>
+              {request.patientNo || ''}
             </td>
             <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
               申请时间
             </th>
-            <td colSpan={2} style={{ whiteSpace: 'nowrap' }}>
+            <td colSpan={2}>
               {request.createdAt
                 ? formatDate(request.createdAt)
                 : '—'}
@@ -367,10 +367,10 @@ export const ExamRequestPrint = forwardRef<
           </thead>
           <tbody>
             <tr>
-              <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>1</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{request.examItem || '—'}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{request.examCategory || '—'}</td>
-              <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>1次</td>
+              <td style={{ textAlign: 'center' }}>1</td>
+              <td style={{ wordBreak: 'break-word' }}>{request.examItem || ''}</td>
+              <td style={{ wordBreak: 'break-word' }}>{request.examCategory || ''}</td>
+              <td style={{ textAlign: 'center' }}>1次</td>
             </tr>
           </tbody>
         </table>

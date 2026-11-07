@@ -49,12 +49,21 @@ export interface BuildPrintHeaderOptions {
   autoLetterSpacing?: boolean;
   /** 主标题行右侧内容（单号、类型等），绝对定位在标题行右端 */
   titleRightHtml?: string;
+  /** 英文院名字母间距上限，单位 em，默认 0.2 */
+  enMaxLsEm?: number;
 }
 
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-
-const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
-const DEFAULT_HOSPITAL_EN = HOSPITAL_EN_NAME;
+import {
+  HOSPITAL_CN_NAME,
+  HOSPITAL_EN_NAME,
+  HEADER_CN_FONT_SIZE,
+  HEADER_EN_FONT_SIZE,
+  HEADER_TITLE_FONT_SIZE,
+  HEADER_TITLE_EN_FONT_SIZE,
+  EMBLEM_SIZE_RATIO,
+  HEADER_EN_MAX_LETTER_SPACING_EM,
+  HEADER_CN_LETTER_SPACING,
+} from '@client/src/utils/hospital-constants';
 const DEFAULT_CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = "'Times New Roman', Times, 'SimSun', serif";
 const DEFAULT_TITLE_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
@@ -76,9 +85,9 @@ export const PRINT_HEADER_CSS = `
   .print-header-row {
     position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 16px;
     width: 100%;
   }
   .print-emblem {
@@ -223,14 +232,14 @@ export const PRINT_HEADER_CSS = `
 export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const {
     emblemUrl,
-    hospitalName = DEFAULT_HOSPITAL_NAME,
-    hospitalEn = DEFAULT_HOSPITAL_EN,
+    hospitalName = HOSPITAL_CN_NAME,
+    hospitalEn = HOSPITAL_EN_NAME,
     title,
     emblemSize,
-    cnFontSize = 36,
-    enFontSize = 12,
-    titleFontSize = 26,
-    cnLetterSpacing = '0.35em',
+    cnFontSize = HEADER_CN_FONT_SIZE,
+    enFontSize = HEADER_EN_FONT_SIZE,
+    titleFontSize = HEADER_TITLE_FONT_SIZE,
+    cnLetterSpacing = HEADER_CN_LETTER_SPACING,
     enLetterSpacing = '0',
     showDivider = false,
     dividerWidth = '1px',
@@ -242,12 +251,13 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     enFontFamily = DEFAULT_EN_FONT,
     titleFontFamily = DEFAULT_TITLE_FONT,
     titleEnFontFamily = '"Times New Roman", Times, serif',
-    hospitalBlockWidth = XIANGYA_HEADER_BLOCK_WIDTH,
+    hospitalBlockWidth = 0,
     titleMarginBottom = 8,
     titleMarginTop = 6,
     cnEnGap = 2,
     bottomInfoHtml = '',
-    titleEnFontSize = 11,
+    titleEnFontSize = HEADER_TITLE_EN_FONT_SIZE,
+    enMaxLsEm = HEADER_EN_MAX_LETTER_SPACING_EM,
     titleEnLetterSpacing = '0',
     autoLetterSpacing = true,
     titleRightHtml = '',
@@ -255,23 +265,20 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
 
   const blockWidth = hospitalBlockWidth;
 
-  const STD_CN = 36;
-  const STD_EN = 12;
-  const STD_TITLE = 26;
-  const STD_TITLE_EN = 11;
-  const STD_CN_LS = '0.35em';
+  const STD_CN_LS = HEADER_CN_LETTER_SPACING;
   const STD_TITLE_LS = '0.3em';
-  const finalCnSize = STD_CN;
-  const finalEnSize = STD_EN;
-  const finalTitleSize = STD_TITLE;
-  const finalTitleEnSize = STD_TITLE_EN;
-  const finalEmblemSize = emblemSize > 0 ? emblemSize : Math.round(finalCnSize * 1.28);
-  const finalCnLetterSpacing = STD_CN_LS;
-  const finalTitleLetterSpacing = STD_TITLE_LS;
+  const finalCnSize = cnFontSize;
+  const finalEnSize = enFontSize;
+  const finalTitleSize = titleFontSize;
+  const finalTitleEnSize = titleEnFontSize;
+  const finalEmblemSize = emblemSize > 0 ? emblemSize : Math.round(finalCnSize * EMBLEM_SIZE_RATIO);
+  const finalCnLetterSpacing = cnLetterSpacing;
+  const finalTitleLetterSpacing = titleLetterSpacing || STD_TITLE_LS;
 
   const cnHeight = Math.round(finalCnSize * 1.2);
   const enHeight = Math.round(finalEnSize * 1.25);
-  const emblemMarginTop = Math.round((cnHeight - finalEmblemSize) / 2);
+  // 院徽与中英两行整体垂直居中，不设顶部偏移
+  const emblemMarginTop = 0;
 
   const titleEnHtml = titleEn
     ? `<div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:${titleEnLetterSpacing};font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;">${titleEn}</div>`
@@ -289,46 +296,36 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   function matchWidth(cnSelector, enSelector, align) {
     var cn = document.querySelector(cnSelector);
     var en = document.querySelector(enSelector);
+    matchWidthEl(cn, en, align);
+  }
+  function matchWidthEl(cn, en, align) {
     if (!cn || !en) return;
     var targetW = cn.getBoundingClientRect().width;
-    // 先复位
     en.style.letterSpacing = '0';
     en.style.transform = 'none';
     var enW = en.getBoundingClientRect().width;
     var text = en.textContent || '';
     var gaps = text.length - 1;
     var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    var maxLsEm = 0.12;
+    var maxLsEm = ${enMaxLsEm};
     var maxLsPx = maxLsEm * fontSize;
-
+    var origin = align === 'center' ? 'center top' : 'left center';
+    en.style.transformOrigin = origin;
     if (gaps > 0 && enW > 0 && targetW > 0) {
       var diff = targetW - enW;
-      var ls = diff / gaps;
-      if (ls > 0 && ls <= maxLsPx) {
-        // letter-spacing 能搞定
-        en.style.letterSpacing = ls + 'px';
-      } else if (ls > maxLsPx) {
-        // letter-spacing 到上限还不够，先加满再 scaleX
-        en.style.letterSpacing = maxLsPx + 'px';
-        var lsW = en.getBoundingClientRect().width;
-        if (lsW < targetW) {
-          var scale = targetW / lsW;
-          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
-          if (align === 'center') {
-            en.style.transformOrigin = 'center top';
-          } else {
-            en.style.transformOrigin = 'left center';
-          }
+      if (diff > 0) {
+        var ls = diff / gaps;
+        if (ls <= maxLsPx) {
+          en.style.letterSpacing = ls + 'px';
+        } else {
+          en.style.letterSpacing = maxLsPx + 'px';
+        }
+        var afterLs = en.getBoundingClientRect().width;
+        if (Math.abs(afterLs - targetW) > 0.5) {
+          en.style.transform = 'scaleX(' + (targetW / afterLs) + ')';
         }
       } else if (diff < 0) {
-        // 英文比中文宽，用 scaleX 压缩
-        var scale2 = targetW / enW;
-        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
-        if (align === 'center') {
-          en.style.transformOrigin = 'center top';
-        } else {
-          en.style.transformOrigin = 'left center';
-        }
+        en.style.transform = 'scaleX(' + (targetW / enW) + ')';
       }
     }
   }
@@ -337,29 +334,26 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
       matchWidth('.hospital-cn', '.hospital-en', 'left');
       matchWidth('.print-title', '.print-title-en', 'center');
       // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
-      // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
       var sectionTitles = document.querySelectorAll('.section-title, .doc-section-title');
       for (var i = 0; i < sectionTitles.length; i++) {
         var cnEl = sectionTitles[i];
-        var next = cnEl.nextElementSibling;
-        if (!next || !next.classList || !next.classList.contains('section-title-en')) continue;
-        var cnCls = 'st-tmp-' + i;
-        var enCls = 'ste-tmp-' + i;
-        cnEl.classList.add(cnCls);
-        next.classList.add(enCls);
-        matchWidth('.' + cnCls, '.' + enCls, 'left');
+        // 找下一个兄弟 .section-title-en / .doc-section-title-en
+        var enEl = cnEl.nextElementSibling;
+        while (enEl && !enEl.classList.contains('section-title-en') && !enEl.classList.contains('doc-section-title-en')) {
+          enEl = enEl.nextElementSibling;
+        }
+        if (enEl) {
+          matchWidthEl(cnEl, enEl, 'left');
+        }
       }
-    } catch (e) { /* 测量失败不影响打印 */ }
+    } catch (e) { /* 静默失败 */ }
   }
-  if (document.readyState === 'complete') {
-    setTimeout(adjustAll, 10);
-  } else {
-    window.addEventListener('load', function () { setTimeout(adjustAll, 10); });
+  // 立即执行一次 + 字体加载完成后重新对齐 + 窗口变化重新对齐
+  adjustAll();
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(function() { adjustAll(); });
   }
-  // 字体加载后再校正一次（确保宽度测量基于实际渲染字体）
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { setTimeout(adjustAll, 10); });
-  }
+  window.addEventListener('load', function() { adjustAll(); });
 })();
 <\/script>`
     : '';
@@ -368,9 +362,9 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
 <div class="print-header">
   <div class="print-header-row">
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;" />
-    <div class="hospital-block" style="width:${blockWidth}px;min-width:${blockWidth}px;">
-      <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;min-width:${blockWidth}px;">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
+    <div class="hospital-block"${blockWidth > 0 ? ` style="width:${blockWidth}px;min-width:${blockWidth}px;"` : ''}>
+      <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>
+      <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;margin-top:${cnEnGap}px;height:${enHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalEn}</div>
     </div>
     ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>

@@ -1600,7 +1600,7 @@ export default function ProgressPage() {
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
         title="编辑病程记录"
-        paperPadding="20mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <Button onClick={() => void handleEditSave()} disabled={editSaving}>
             {editSaving ? '保存中...' : '保存修改'}

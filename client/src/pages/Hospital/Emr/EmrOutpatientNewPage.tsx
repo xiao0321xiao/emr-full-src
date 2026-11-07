@@ -10,6 +10,7 @@ import {
   updatePatient,
 } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
+import type { RefObject } from 'react';
 import {
   saveEmrAsClinicRecord,
   getRecordById,
@@ -62,12 +63,13 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
-import { printFullHtml } from './utils/print-utils';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
-import '@client/src/components/a4-stacking.css';
-import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  buildPrintHtml,
+  printClinicRecord,
+  exportClinicRecordImage,
+} from '@client/src/utils/clinic-print';
+import type { ClinicRecord } from '@shared/api.interface';
 import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
@@ -90,71 +92,6 @@ interface EmrFormData {
   preliminaryDiagnosis: string;
   diagnosis: string;
   treatmentPlan: string;
-}
-
-/**
- * 收集 A4 门诊病历打印所需的 CSS 样式（从页面 document.styleSheets 中抽取 a4op 相关规则）
- * 用于 iframe 打印时注入样式，保证与页内预览同源同版式
- */
-function collectA4PrintStyles(): string {
-  const rules: string[] = [];
-  try {
-    for (const sheet of document.styleSheets) {
-      let cssRules: CSSRuleList | null = null;
-      try {
-        cssRules = sheet.cssRules;
-      } catch {
-        // 跨域样式表读不到，跳过
-        continue;
-      }
-      if (!cssRules) continue;
-      for (let i = 0; i < cssRules.length; i++) {
-        const rule = cssRules[i];
-        const text = rule.cssText;
-        // 抽取 a4op / paper-page 相关的规则
-        if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img/.test(text)) {
-          rules.push(text);
-        }
-      }
-    }
-  } catch {
-    // 收集失败不影响
-  }
-  // 兜底：关键样式内联（保证即使收集不到也能正常打印）
-  if (rules.length < 5) {
-    rules.push(`
-.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
-.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
-.a4op-header { margin-bottom: 10px; }
-.a4op-header-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.a4op-emblem { width: 41px; height: 41px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.a4op-hospital-block { display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; min-width: 320px; }
-.a4op-hospital-cn { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 27px; font-weight: bold; color: #1a365d; line-height: 1.2; height: 32px; white-space: nowrap; }
-.a4op-hospital-en { font-family: "Times New Roman", Times, "SimSun", serif; font-size: 11px; font-weight: normal; font-style: normal; color: #4a5568; line-height: 1.2; margin-top: 2px; height: 14px; white-space: nowrap; transform-origin: left center; }
-.a4op-title-block { text-align: center; margin-top: 6px; margin-bottom: 2px; }
-.a4op-title { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 22px; font-weight: bold; color: #000; letter-spacing: 0.5em; line-height: 1.3; text-indent: 0.5em; }
-.a4op-title-en { font-family: "Times New Roman", Times, serif; font-size: 10px; font-weight: normal; font-style: normal; color: #000; text-align: center; margin-top: 2px; line-height: 1.3; letter-spacing: 0.15em; }
-.a4op-title-divider { border-bottom: 1px solid #000; margin-top: 8px; margin-bottom: 10px; }
-.a4op-patient-info { margin-bottom: 14px; }
-.a4op-info-row { display: flex; align-items: baseline; gap: 4px 16px; padding-bottom: 2px; margin-bottom: 4px; border-bottom: 1px solid #000; }
-.a4op-info-field { display: flex; align-items: baseline; flex: 1; min-width: 0; }
-.a4op-info-field-wide { flex: 2; }
-.a4op-info-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; vertical-align: baseline; flex-shrink: 0; font-size: 14px; color: #000; line-height: 1.8; }
-.a4op-info-value { flex: 1; min-width: 0; text-align: center; padding-bottom: 1px; font-size: 14px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a4op-body { font-size: 14px; line-height: 1.8; color: #000; text-align: left; }
-.a4op-section { margin-bottom: 4px; text-align: left; }
-.a4op-section-label { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-weight: bold; font-size: 15px; color: #000; display: inline; margin-right: 4px; }
-.a4op-section-content { display: inline; font-size: 14px; color: #000; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
-.a4op-signature-block { position: relative; margin-top: 30px; padding: 4mm 0; float: right; width: 260px; }
-.a4op-seal { position: absolute; right: -10px; top: -30px; width: 100px; height: 100px; opacity: 0.85; pointer-events: none; object-fit: contain; z-index: 0; }
-.a4op-sig-row { position: relative; z-index: 1; display: flex; align-items: flex-end; margin-bottom: 6px; }
-.a4op-sig-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; line-height: 28px; height: 28px; }
-.a4op-sig-line { flex: 1; border-bottom: 1px solid #2d3748; height: 28px; display: flex; align-items: center; padding-left: 6px; }
-.a4op-sig-date { font-size: 13px; color: #4a5568; padding-left: 6px; }
-.a4-paper::after { content: ""; display: table; clear: both; }
-`);
-  }
-  return rules.join('\n');
 }
 
 export default function EmrOutpatientNewPage() {
@@ -256,185 +193,107 @@ export default function EmrOutpatientNewPage() {
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
   const [showSeal, setShowSeal] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLIFrameElement>(null);
 
-  // ========== 构建 OutpatientRecordA4 的 props（打印/导出/预览同源） ==========
-  const getRecordProps = () => ({
-    patientName: selectedPatient?.name || '',
-    gender: selectedPatient?.gender || '',
-    age: selectedPatient?.age || '',
-    patientNo: selectedPatient?.patientNo || selectedPatient?.id || '',
-    department: dept ? getClinicDepartmentName(dept) : '',
-    visitDate: new Date().toLocaleDateString('zh-CN'),
-    idCard: selectedPatient?.idCard || '',
-    phone: selectedPatient?.phone || '',
-    address: selectedPatient?.address || '',
-    visitMethod: '门诊',
-    cooperation: '合作',
-    occupation: (selectedPatient as unknown as Record<string, string>)?.occupation || '',
-    ethnicity: (selectedPatient as unknown as Record<string, string>)?.ethnicity || '汉族',
-    nativePlace: (selectedPatient as unknown as Record<string, string>)?.nativePlace || '',
-    chiefComplaint: formData.chiefComplaint,
-    presentIllness: formData.presentIllness,
-    pastHistory: formData.pastHistory,
-    personalHistory: formData.personalHistory,
-    familyHistory: formData.familyHistory,
-    physicalExam: formData.physicalExam,
-    auxiliaryExam: formData.auxiliaryExam,
-    preliminaryDiagnosis: formData.preliminaryDiagnosis,
-    diagnosis: formData.diagnosis,
-    treatmentPlan: formData.treatmentPlan,
-    doctorName: '乐可',
-    showSeal,
-    campusId,
-    allPages: true,
-  });
+  // ========== 组装 ClinicRecord（预览/打印/导出同源） ==========
+  const buildPreviewRecord = (): ClinicRecord => {
+    const today = new Date().toISOString().slice(0, 10);
+    const patient = selectedPatient as (EmrPatient & Record<string, unknown>) | null;
+    return {
+      id: editingId || 'preview',
+      recordNo: 'MZ' + today.replace(/-/g, ''),
+      patientName: patient?.name || '',
+      gender: patient?.gender || '',
+      age: String(patient?.age ?? ''),
+      phone: patient?.phone || '',
+      idCard: patient?.idCard || '',
+      address: (patient?.address as string) || '',
+      departments: dept ? [getClinicDepartmentName(dept)] : [],
+      department: dept ? getClinicDepartmentName(dept) : '',
+      visitMethod: '门诊',
+      cooperation: '合作',
+      ethnicity: (patient?.ethnicity as string) || '汉族',
+      nativePlace: (patient?.nativePlace as string) || '',
+      occupation: (patient?.occupation as string) || '',
+      education: (patient?.education as string) || '',
+      visitDate: today,
+      chiefComplaint: formData.chiefComplaint,
+      presentIllness: formData.presentIllness,
+      pastHistory: formData.pastHistory,
+      personalHistory: formData.personalHistory,
+      familyHistory: formData.familyHistory,
+      physicalExam: {
+        general: formData.physicalExam || '',
+        consciousness: [],
+        orientation: [],
+        perception: [],
+        thinking: [],
+        emotion: [],
+        cognition: [],
+        behavior: [],
+        notes: '',
+        customSpecialtyExams: [],
+      },
+      auxiliaryExam: formData.auxiliaryExam,
+      preliminaryDiagnoses: formData.preliminaryDiagnosis
+        ? [{
+            diseaseKey: '',
+            displayName: formData.preliminaryDiagnosis,
+          }]
+        : [],
+      diagnoses: formData.diagnosis
+        ? formData.diagnosis.split('\n').filter(Boolean).map((name: string) => ({
+            diseaseKey: '',
+            displayName: name.trim(),
+          }))
+        : [],
+      treatmentPlan: formData.treatmentPlan
+        ? formData.treatmentPlan.split('\n').filter(Boolean).map((name: string, i: number) => ({
+            key: `plan_${i}`,
+            name: name.trim(),
+            type: 'other' as const,
+          }))
+        : [],
+      prescriptions: [],
+      nonDrugTreatment: '',
+      healthEducation: '',
+      doctorName: '乐可',
+      signatureHidden: [],
+      userId: '',
+      createdAt: '',
+      updatedAt: '',
+      qcStatus: 'approved',
+    };
+  };
 
-  // ========== 打印病历：iframe + 同源组件渲染 ==========
+  // ========== 预览 HTML：formData / selectedPatient / dept 变化时重新生成 ==========
+  const previewHtml = useMemo(() => {
+    if (!selectedPatient) return '';
+    const record = buildPreviewRecord();
+    return buildPrintHtml(record);
+  }, [selectedPatient, dept, formData]);
+
+  // ========== 打印病历 ==========
   const handlePrint = () => {
     if (!selectedPatient) {
       toast.info('请先选择患者');
       return;
     }
-    // 用 OutpatientRecordA4 组件渲染为 HTML 字符串，注入 iframe 打印（同源同版式）
-    const props = getRecordProps();
-    const reactElement = <LekeOutpatientRecordA4 {...props} />;
-    const bodyHtml = renderToStaticMarkup(reactElement);
-
-    // 收集 A4 组件所需的 CSS
-    const cssStyles = collectA4PrintStyles();
-
-    const fullHtml = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8" />
-<title>门诊病历</title>
-<style>
-@page { size: A4 portrait; margin: 0; }
-* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-html, body { margin: 0; padding: 0; background: #fff; }
-body { visibility: visible !important; display: block !important; }
-${cssStyles}
-@media print {
-  .a4-canvas { background: transparent; padding: 0; }
-  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 20mm; page-break-after: always; }
-  .a4-paper:last-child { page-break-after: auto; }
-}
-</style>
-<script>
-// 英文院名等宽自适应（与 OutpatientRecordA4 组件 useEffect 逻辑一致）
-(function() {
-  function matchEnWidth() {
-    var cn = document.querySelector('.a4op-hospital-cn');
-    var en = document.querySelector('.a4op-hospital-en');
-    if (!cn || !en) return;
-    var cnWidth = cn.getBoundingClientRect().width;
-    if (cnWidth === 0) return;
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    var enWidth = en.getBoundingClientRect().width;
-    var text = en.textContent || '';
-    var gaps = text.length - 1;
-    if (gaps <= 0 || enWidth <= 0) return;
-    var enFontSize = 11;
-    var maxLsPx = 0.12 * enFontSize;
-    var diff = cnWidth - enWidth;
-    var ls = diff / gaps;
-    if (ls > 0 && ls <= maxLsPx) {
-      en.style.letterSpacing = ls + 'px';
-      en.style.transform = 'none';
-    } else if (ls > maxLsPx) {
-      var approxLsW = enWidth + maxLsPx * gaps;
-      var scale = cnWidth / approxLsW;
-      en.style.letterSpacing = maxLsPx + 'px';
-      en.style.transform = 'scaleX(' + scale + ')';
-      en.style.transformOrigin = 'left center';
-    } else if (diff < 0) {
-      var scale2 = cnWidth / enWidth;
-      en.style.letterSpacing = '0';
-      en.style.transform = 'scaleX(' + scale2 + ')';
-      en.style.transformOrigin = 'left center';
-    }
-  }
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
-  }
-  if (document.readyState === 'complete') {
-    matchEnWidth();
-  } else {
-    window.addEventListener('load', matchEnWidth);
-  }
-})();
-</script>
-</head>
-<body>
-${bodyHtml}
-</body>
-</html>`;
-
-    printFullHtml(fullHtml, '门诊病历');
+    const record = buildPreviewRecord();
+    printClinicRecord(record);
   };
 
-  // ========== 导出图片：用 OutpatientRecordA4 同源内容 + exportA4PagedImages 分页 ==========
-  // 内容来源与页内预览/打印完全一致（同一份组件 props），保证同源同版式
+  // ========== 导出图片 ==========
   const handleExportImage = async () => {
     if (!selectedPatient) {
       toast.info('请先选择患者');
       return;
     }
-    // 从预览 DOM 中获取实际渲染后的内容节点
-    const previewEl = previewRef.current;
-    if (!previewEl) {
-      toast.error('预览区域未就绪，请稍后重试');
-      return;
-    }
-    const paperPage = previewEl.querySelector('.a4-paper') as HTMLElement | null;
-    if (!paperPage) {
-      toast.error('预览内容未就绪，请稍后重试');
-      return;
-    }
-
     setExporting(true);
     try {
-      const dateStr = new Date().toISOString().slice(0, 10);
-      const fileName = `${selectedPatient.name}_门诊病历_${dateStr}`;
-
-      // 提取 a4-paper 的内部内容（不含 a4-paper 自身的 wrapper 样式）
-      // exportA4PagedImages 会自己处理 A4 尺寸、页边距、按行分页
-      const exportContainer = document.createElement('div');
-      // 深克隆 a4-paper 的所有子节点到 exportContainer
-      const childNodes = Array.from(paperPage.childNodes);
-      for (const node of childNodes) {
-        exportContainer.appendChild(node.cloneNode(true));
-      }
-
-      // 挂到 body 上让字体和样式生效
-      exportContainer.style.cssText = [
-        'position: fixed',
-        'left: -99999px',
-        'top: 0',
-        'visibility: hidden',
-        'pointer-events: none',
-        'background: #fff',
-        'z-index: -1',
-      ].join(';');
-      document.body.appendChild(exportContainer);
-
-      try {
-        // 等字体就绪
-        if (document.fonts?.ready) {
-          try { await document.fonts.ready; } catch { /* ignore */ }
-        }
-        await new Promise<void>((r) => setTimeout(r, 300));
-
-        // 用 exportA4PagedImages 处理分页 + 逐页导出（pixelRatio ≈ 2，清晰度高）
-        await exportA4PagedImages(exportContainer, { fileName });
-        toast.success('图片已导出');
-      } finally {
-        if (exportContainer.parentNode) {
-          exportContainer.parentNode.removeChild(exportContainer);
-        }
-      }
+      const record = buildPreviewRecord();
+      await exportClinicRecordImage(record);
+      toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       toast.error('导出失败，请稍后重试');
@@ -1266,7 +1125,18 @@ ${bodyHtml}
               }}
             >
               {selectedPatient ? (
-                <LekeOutpatientRecordA4 {...getRecordProps()} />
+                <iframe
+                  ref={previewRef as React.RefObject<HTMLIFrameElement>}
+                  title="门诊病历预览"
+                  srcDoc={buildPrintHtml(buildPreviewRecord())}
+                  style={{
+                    width: '210mm',
+                    height: '297mm',
+                    border: 'none',
+                    display: 'block',
+                    background: '#fff',
+                  }}
+                />
               ) : (
                 <div className="a4-canvas">
                   <div className="a4-paper padding-tight flex items-center justify-center">

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const dataModules = [
   {
@@ -46,7 +46,7 @@ const dataModules = [
 ];
 
 export default function BasicDataHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   return (
     <div className="space-y-4">

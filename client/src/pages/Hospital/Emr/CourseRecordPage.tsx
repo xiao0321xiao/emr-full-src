@@ -363,7 +363,7 @@ const COURSE_RECORD_STYLES = `
     position: relative;
     width: 210mm;
     min-height: 297mm;
-    padding: 15mm 20mm 18mm 20mm;
+    padding: 20mm;
     box-sizing: border-box;
     background: #fff;
     page-break-after: always;

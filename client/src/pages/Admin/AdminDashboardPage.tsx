@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -42,6 +43,7 @@ const formatDateTime = (dateStr: string): string => {
 
 const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const throttledNavigate = useThrottledNavigate(300);
   const { isAdmin, adminUsername, logout } = useAdminAuth();
 
   const [loading, setLoading] = useState(false);
@@ -202,35 +204,35 @@ const AdminDashboardPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => navigate('/admin/records')}
+              onClick={() => throttledNavigate('/admin/records')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
             </button>
             <button
-              onClick={() => navigate('/admin/announcements')}
+              onClick={() => throttledNavigate('/admin/announcements')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline">公告管理</span>
             </button>
             <button
-              onClick={() => navigate('/admin/tasks')}
+              onClick={() => throttledNavigate('/admin/tasks')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
-              onClick={() => navigate('/admin/patients')}
+              onClick={() => throttledNavigate('/admin/patients')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Users className="w-4 h-4" />
               <span className="hidden md:inline">患者管理</span>
             </button>
             <button
-              onClick={() => navigate('/admin/settings')}
+              onClick={() => throttledNavigate('/admin/settings')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />

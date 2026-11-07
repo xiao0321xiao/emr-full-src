@@ -8,6 +8,7 @@ export default function DocTabBar() {
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeTabRef = useRef<HTMLButtonElement>(null);
+  const lastClickRef = useRef<{ id: string; time: number } | null>(null);
 
   // 激活标签变化时滚动到可视区
   useEffect(() => {
@@ -53,6 +54,10 @@ export default function DocTabBar() {
                     : 'bg-slate-50 border-transparent text-slate-600 hover:bg-slate-100'
                 }`}
                 onClick={() => {
+                  const now = Date.now();
+                  const last = lastClickRef.current;
+                  if (last && last.id === tab.id && now - last.time < 300) return;
+                  lastClickRef.current = { id: tab.id, time: now };
                   activateTab(tab.id);
                   navigate(`${tab.basePath}/${tab.templateId}/${tab.recordId}`);
                 }}

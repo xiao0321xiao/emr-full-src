@@ -10,7 +10,8 @@
 .a4-canvas {
   background-color: #e5e7eb;
   padding: 24px 16px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,15 +50,32 @@
   color: #000;
 }
 
-/* 自定义 padding 变体 */
-/* 门诊病历/住院证通用：四边 20mm */
+/* 自定义 padding 变体（统一为 20mm，保留类名兼容调用方） */
 .a4-paper.padding-tight {
   padding: 20mm;
 }
 
-/* 同意书：上下 15mm，左右 18mm */
 .a4-paper.padding-consent {
   padding: 20mm;
+}
+
+.a4-paper.padding-cert {
+  padding: 20mm;
+}
+
+.a4-paper.padding-leke {
+  padding: 20mm;
+}
+
+/* 横版 A4：宽高互换 */
+.a4-paper.a4-landscape {
+  width: 1123px;
+  min-height: 794px;
+}
+
+/* 双重边距清零：若内容自身已带 padding，则外层纸张不再叠加 */
+.a4-paper:has(.a4-doc-content) {
+  padding: 0 !important;
 }
 
 /* 打印时去掉阴影和背景 */
@@ -81,12 +99,20 @@
     border: none !important;
   }
 
-  .a4-paper.padding-tight {
+  .a4-paper.padding-tight,
+  .a4-paper.padding-consent,
+  .a4-paper.padding-cert,
+  .a4-paper.padding-leke {
     padding: 20mm !important;
   }
 
-  .a4-paper.padding-consent {
-    padding: 20mm !important;
+  .a4-paper.a4-landscape {
+    width: 100% !important;
+    min-height: auto !important;
+  }
+
+  .a4-paper:has(.a4-doc-content) {
+    padding: 0 !important;
   }
 
   .a4-paper:last-child {
@@ -104,7 +130,7 @@
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
-    padding: 15mm 18mm !important;
+    padding: 20mm !important;
     box-shadow: none !important;
     border: none !important;
     background: #fff !important;

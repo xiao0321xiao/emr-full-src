@@ -3,9 +3,9 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 17;
-const PAGE_PADDING_BOTTOM_MM = 15;
-const PAGE_PADDING_SIDE_MM = 18;
+const PAGE_PADDING_TOP_MM = 20;
+const PAGE_PADDING_BOTTOM_MM = 20;
+const PAGE_PADDING_SIDE_MM = 20;
 
 const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
