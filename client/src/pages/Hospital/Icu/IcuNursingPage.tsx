@@ -518,7 +518,7 @@ export default function IcuNursingPage() {
   ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; border: 1px solid #2563eb; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; border: 1px solid #2563eb; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }

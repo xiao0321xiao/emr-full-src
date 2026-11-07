@@ -1531,7 +1531,7 @@ export default function AdmissionPage() {
       const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} embedded />);
       const container = document.createElement('div');
       container.setAttribute('data-no-export-padding', '');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
       container.innerHTML = html;
       document.body.appendChild(container);
       try {

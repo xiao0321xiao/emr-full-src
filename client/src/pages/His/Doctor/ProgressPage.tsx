@@ -1670,7 +1670,7 @@ export default function ProgressPage() {
           </>
         }
       >
-        <div style={{ padding: '15mm 18mm' }}>
+        <div style={{ padding: '20mm' }}>
           <ProgressRecordA4
             hospital={{
               name: hospitalName || HOSPITAL_NAME,

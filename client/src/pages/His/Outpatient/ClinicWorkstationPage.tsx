@@ -4100,7 +4100,7 @@ export default function ClinicWorkstationPage() {
                 width: '210mm',
                 maxWidth: '100%',
                 minHeight: '297mm',
-                padding: '15mm 18mm',
+                padding: '20mm',
                 margin: '0 auto',
                 background: '#fff',
                 border: '1px solid #cbd5e1',

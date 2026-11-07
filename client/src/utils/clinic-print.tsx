@@ -842,7 +842,7 @@ export function buildPrintHtml(
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
-       padding: 8mm 15mm 15mm 15mm;
+       padding: 20mm;
      }
      @media print {
        body { padding: 0; }
@@ -1314,7 +1314,7 @@ export async function exportClinicRecordImage(
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');
