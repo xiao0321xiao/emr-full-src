@@ -23,13 +23,14 @@ export interface DocHeaderProps {
   hospitalEn?: string;
 }
 
-const CN_FONT_SIZE = 34;
-const EN_FONT_SIZE = 10;
-const TITLE_FONT_SIZE = 24;
-const TITLE_EN_FONT_SIZE = 10;
-const EMBLEM_SIZE = Math.round(CN_FONT_SIZE * 1.2);
-const CN_LETTER_SPACING = '0.3em';
+const CN_FONT_SIZE = 36;
+const EN_FONT_SIZE = 12;
+const TITLE_FONT_SIZE = 26;
+const TITLE_EN_FONT_SIZE = 11;
+const EMBLEM_SIZE = Math.round(CN_FONT_SIZE * 1.28);
+const CN_LETTER_SPACING = '0.35em';
 const TITLE_LETTER_SPACING = '0.3em';
+const EMBLEM_MARGIN_TOP = Math.round((CN_FONT_SIZE * 1.2 - EMBLEM_SIZE) / 2);
 
 export const DocHeader: React.FC<DocHeaderProps> = ({
   title,
@@ -49,7 +50,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
   useEffect(() => {
     if (cnRef.current && enRef.current) {
       fitEnTitleWidth(cnRef.current, enRef.current, {
-        maxLsEm: 0.25,
+        maxLsEm: 0.12,
         align: 'left',
       });
     }
@@ -58,7 +59,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
   useEffect(() => {
     if (titleCnRef.current && titleEnRef.current) {
       fitEnTitleWidth(titleCnRef.current, titleEnRef.current, {
-        maxLsEm: 0.25,
+        maxLsEm: 0.12,
         align: 'center',
       });
     }
@@ -72,7 +73,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
         style={{
           position: 'relative',
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'center',
           gap: 12,
         }}
@@ -88,6 +89,7 @@ export const DocHeader: React.FC<DocHeaderProps> = ({
             borderRadius: '50%',
             objectFit: 'cover',
             flexShrink: 0,
+            marginTop: EMBLEM_MARGIN_TOP,
           }}
         />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>

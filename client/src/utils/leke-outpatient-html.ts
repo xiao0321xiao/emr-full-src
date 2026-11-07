@@ -539,29 +539,56 @@ export function buildLekeOutpatientHtml(
 })();
 <\/script>`;
 
-  // 英文院名等宽脚本：测量中文宽度，用 scaleX 让英文对齐中文两端
+  // 英文院名等宽脚本：测量中文宽度，英文先用 letter-spacing 补足（上限 0.12em），
+  // 不够再用 scaleX 横向拉伸/压缩。两端严格对齐，误差 ±2px 内。
   const enMatchScript = `<script>
 (function() {
   function matchEnWidth() {
     var cn = document.querySelector('.a4op-hospital-cn');
     var en = document.querySelector('.a4op-hospital-en');
     if (!cn || !en) return;
+    var targetW = cn.getBoundingClientRect().width;
+    en.style.letterSpacing = '0';
     en.style.transform = 'none';
-    var cnW = cn.getBoundingClientRect().width;
     var enW = en.getBoundingClientRect().width;
-    if (enW > 0 && cnW > 0) {
-      var ratio = cnW / enW;
-      // 限制在 0.6 ~ 1.6 之间，避免极端拉伸
-      ratio = Math.max(0.6, Math.min(1.6, ratio));
-      en.style.transform = 'scaleX(' + ratio + ')';
+    var text = en.textContent || '';
+    var gaps = text.length - 1;
+    var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 12;
+    var maxLsEm = 0.12;
+    var maxLsPx = maxLsEm * fontSize;
+    if (gaps > 0 && enW > 0 && targetW > 0) {
+      var diff = targetW - enW;
+      var ls = diff / gaps;
+      if (ls > 0 && ls <= maxLsPx) {
+        en.style.letterSpacing = ls + 'px';
+      } else if (ls > maxLsPx) {
+        en.style.letterSpacing = maxLsPx + 'px';
+        var lsW = en.getBoundingClientRect().width;
+        if (lsW < targetW) {
+          var scale = targetW / lsW;
+          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
+          en.style.transformOrigin = 'center top';
+        }
+      } else if (diff < 0) {
+        var scale2 = targetW / enW;
+        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
+        en.style.transformOrigin = 'center top';
+      }
     }
   }
-  if (document.readyState === 'complete') {
-    setTimeout(matchEnWidth, 0);
-  } else {
-    window.addEventListener('load', function() { setTimeout(matchEnWidth, 0); });
+  function adjustAll() {
+    try { matchEnWidth(); } catch (e) { /* 测量失败不影响打印 */ }
   }
-  window.addEventListener('resize', matchEnWidth);
+  if (document.readyState === 'complete') {
+    setTimeout(adjustAll, 10);
+  } else {
+    window.addEventListener('load', function () { setTimeout(adjustAll, 10); });
+  }
+  // 字体加载后再校正一次
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { setTimeout(adjustAll, 10); });
+  }
+  window.addEventListener('resize', adjustAll);
 })();
 <\/script>`;
 
@@ -610,18 +637,19 @@ export function buildLekeOutpatientHtml(
   }
   .a4op-header-inner {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     gap: 10px;
   }
   .a4op-emblem {
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
     display: block;
     background: transparent;
+    margin-top: -2px;
   }
   .a4op-hospital-block {
     display: flex;
@@ -632,10 +660,10 @@ export function buildLekeOutpatientHtml(
   }
   .a4op-hospital-cn {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 34px;
+    font-size: 36px;
     font-weight: bold;
     color: #000;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.35em;
     line-height: 1.2;
     white-space: nowrap;
     display: block;
@@ -643,7 +671,7 @@ export function buildLekeOutpatientHtml(
   }
   .a4op-hospital-en {
     font-family: "Times New Roman", Times, serif;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: normal;
     color: #000;
     letter-spacing: 0;
@@ -658,10 +686,10 @@ export function buildLekeOutpatientHtml(
   /* ===== 标题 ===== */
   .a4op-title {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 22px;
+    font-size: 26px;
     font-weight: bold;
     color: #000;
-    letter-spacing: 0.35em;
+    letter-spacing: 0.3em;
     text-align: center;
     line-height: 1.4;
     margin-top: 10px;
