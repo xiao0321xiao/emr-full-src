@@ -91,7 +91,7 @@ function buildInitialInpatients(): InpatientRecord[] {
       const list = JSON.parse(raw);
       if (Array.isArray(list) && list.length > 0) {
         return list
-          .filter((p: Patient) => !isMockPatient(p))
+          .filter((p: Patient) => !isMockPatient(p as unknown as Record<string, unknown>))
           .map((p: Patient) => patientToInpatientRecord(p));
       }
     }
@@ -697,7 +697,7 @@ export default function InpatientEmrPage() {
           body { overflow: visible !important; }
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 10mm; size: A4 portrait; }
+          @page { margin: 0; size: A4 portrait; }
           section { break-inside: avoid; page-break-inside: auto; }
         }
       `}</style>

@@ -71,7 +71,7 @@ const CATEGORY_OPTIONS = ['药物治疗', '检查化验', '术前准备', '对�
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export default function EmrTemporaryOrdersPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -332,7 +332,7 @@ export default function EmrTemporaryOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>临时医嘱单</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-title { font-size: 22px; letter-spacing: 0.1em; }

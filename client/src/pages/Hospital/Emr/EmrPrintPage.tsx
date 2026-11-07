@@ -21,10 +21,16 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
-import { useBlankPagePadding } from './utils/print-utils';
+import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
+import { buildMultiDocPrintHtml } from './utils/print-templates';
+import { buildAllDocItems } from './utils/build-doc-items';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
-import { getInpatient, listOrders } from '@client/src/api/his';
-import type { HisInpatient, HisOrder } from '@shared/api.interface';
+import { getInpatient, listOrders, listVitalSigns, listNursingRecords } from '@client/src/api/his';
+import type { HisInpatient, HisOrder, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
 
 // ===== 文书类型定义 =====
 
@@ -47,6 +53,7 @@ export type EmrDocumentGroup =
   | 'consultation'
   | 'surgery'
   | 'orders'
+  | 'vital_nursing'
   | 'consent'
   | 'discharge'
   | 'other';
@@ -57,6 +64,7 @@ export const DOC_GROUP_LABELS: Record<EmrDocumentGroup, string> = {
   consultation: '会诊记录',
   surgery: '手术相关',
   orders: '医嘱类',
+  vital_nursing: '体温/护理',
   consent: '知情同意书',
   discharge: '出院记录',
   other: '其他文书',
@@ -69,6 +77,7 @@ const GROUP_ORDER: EmrDocumentGroup[] = [
   'consultation',
   'surgery',
   'orders',
+  'vital_nursing',
   'consent',
   'discharge',
   'other',
@@ -407,6 +416,35 @@ export default function EmrPrintPage() {
     enabled: !!inpatientId,
     retry: false,
   });
+
+  // 生命体征
+  const {
+    data: vitalSigns = [],
+    isLoading: vitalSignsLoading,
+  } = useQuery<HisVitalSign[]>({
+    queryKey: ['vital-signs', inpatientId],
+    queryFn: async () => {
+      if (!inpatientId) return [];
+      return await listVitalSigns(inpatientId);
+    },
+    enabled: !!inpatientId,
+    retry: false,
+  });
+
+  // 护理记录
+  const {
+    data: nursingRecords = [],
+    isLoading: nursingRecordsLoading,
+  } = useQuery<HisNursingRecord[]>({
+    queryKey: ['nursing-records', inpatientId],
+    queryFn: async () => {
+      if (!inpatientId) return [];
+      return await listNursingRecords(inpatientId);
+    },
+    enabled: !!inpatientId,
+    retry: false,
+  });
+
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
     start: '',
     end: '',
@@ -481,6 +519,33 @@ export default function EmrPrintPage() {
         });
       }
     }
+
+    // 体温单
+    docs.push({
+      id: 'temperature_chart',
+      name: vitalSigns.length > 0 ? `体温单（共 ${vitalSigns.length} 条）` : '体温单',
+      type: 'temperature_chart',
+      group: 'vital_nursing',
+      storageKey: 'temperature_chart',
+      hasContent: true,
+      pageCount: Math.max(1, Math.ceil(Math.max(vitalSigns.length, 1) / 20)),
+      updatedAt: vitalSigns.length > 0 ? vitalSigns[0].recordDate || '' : '',
+      doctor: '',
+      order: 47,
+    });
+    // 护理记录
+    docs.push({
+      id: 'nursing_record',
+      name: nursingRecords.length > 0 ? `护理记录单（共 ${nursingRecords.length} 条）` : '护理记录单',
+      type: 'nursing_record',
+      group: 'vital_nursing',
+      storageKey: 'nursing_record',
+      hasContent: true,
+      pageCount: Math.max(1, Math.ceil(Math.max(nursingRecords.length, 1) / 20)),
+      updatedAt: nursingRecords.length > 0 ? nursingRecords[0].recordTime || '' : '',
+      doctor: '',
+      order: 48,
+    });
 
     // 按时间范围过滤
     if (dateRange.start || dateRange.end) {
@@ -598,22 +663,51 @@ export default function EmrPrintPage() {
     return total;
   }, [selectedDocs, backBlank, blankPageCount]);
 
-  const handleExportPdf = () => {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const hName = hospitalName || HOSPITAL_CN_NAME;
+  const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+
+  const handleExportPdf = async () => {
     if (selectedDocs.length === 0 || !patient) return;
-    // 打印前设置 document.title，浏览器"另存为PDF"文件名即为此
-    const originalTitle = document.title;
     const today = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const dateStr = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
     const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const newTitle = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
-    document.title = newTitle;
+    const fileName = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
+
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const items = buildAllDocItems({
+      documents: selectedDocs,
+      patient,
+      inpatient: inpatient || null,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      longTermOrders,
+      temporaryOrders,
+      vitalSigns,
+      nursingRecords,
+    });
+
+    const html = buildMultiDocPrintHtml({
+      patient,
+      inpatient: inpatient || null,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      items,
+      backBlank,
+      includeCover: true,
+      title: '住院病历',
+    });
+
     try {
-      window.print();
-    } finally {
-      setTimeout(() => {
-        document.title = originalTitle;
-      }, 1000);
+      await exportEmrPdf(html, fileName);
+    } catch (err) {
+      logger.error('导出PDF失败', err);
     }
   };
 

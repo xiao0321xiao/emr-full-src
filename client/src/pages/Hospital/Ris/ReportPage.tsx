@@ -159,7 +159,7 @@ interface ReportTask {
 const INITIAL_TASKS: ReportTask[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 const MOCK_REPORT_TEMPLATES = [
   { id: 1, name: '胸部CT正常模板', category: 'CT' },
@@ -592,7 +592,7 @@ export default function RisReportPage() {
 <html><head><meta charset="utf-8">
 <title>放射诊断报告</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }

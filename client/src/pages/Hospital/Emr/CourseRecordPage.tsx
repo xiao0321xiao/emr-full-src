@@ -654,7 +654,7 @@ function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string
 // ============== 页面组件 ==============
 
 const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
-const HOSPITAL_EN_DEFAULT = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN_DEFAULT = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();

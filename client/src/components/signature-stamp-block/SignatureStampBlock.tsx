@@ -2,6 +2,7 @@ import './signature-stamp-block.css';
 import { Image } from '@client/src/components/ui/image';
 import type { CSSProperties } from 'react';
 import React from 'react';
+import { formatDateTime } from '@client/src/utils/date-time';
 
 export interface SignatureStampBlockProps {
   doctorName?: string;
@@ -155,7 +156,7 @@ export const SignatureStampBlock: React.FC<SignatureStampBlockProps> = ({
           {dateLabel}
         </span>
         <span className="ssb-value" style={valueStyle}>
-          <span className="ssb-date-text">{date || '\u00A0'}</span>
+          <span className="ssb-date-text">{formatDateTime(date) || '\u00A0'}</span>
         </span>
       </div>
     </div>
@@ -201,7 +202,7 @@ export function buildSignatureStampBlockHtml(
   <div class="ssb-row">
     <span class="ssb-label" style="width:${labelWidth}px;font-size:${fontSize}px;">${dateLabel}</span>
     <span class="ssb-value" style="width:${lineWidth}px;font-size:${fontSize}px;">
-      <span class="ssb-date-text">${date || '\u00A0'}</span>
+      <span class="ssb-date-text">${formatDateTime(date) || '\u00A0'}</span>
     </span>
   </div>
 </div>

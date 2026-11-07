@@ -167,7 +167,7 @@ const BODY_LINE_HEIGHT = 1.6;
 
 /** LEKE 专属模板院名（兜底值，优先使用 useHospitalName 返回的院名） */
 const LEKE_HOSPITAL_NAME = '奶龙国第一人民医院';
-const LEKE_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const LEKE_HOSPITAL_EN_NAME = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;
@@ -1975,18 +1975,6 @@ const ClinicRecordPage = () => {
   ${prescriptionHtml}
 
   ${signaturesHtml}
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
    </body>
   </html>
      `;
@@ -2007,6 +1995,11 @@ const ClinicRecordPage = () => {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
+    printWin.onload = () => {
+      setTimeout(() => {
+        try { printWin.focus(); printWin.print(); } catch { /* ignore */ }
+      }, 200);
+    };
   };
 
    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {

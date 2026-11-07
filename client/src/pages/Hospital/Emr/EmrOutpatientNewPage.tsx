@@ -124,7 +124,7 @@ function collectA4PrintStyles(): string {
   if (rules.length < 5) {
     rules.push(`
 .a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
-.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 17mm 18mm 15mm 18mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
+.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
 .a4op-header { margin-bottom: 10px; }
 .a4op-header-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .a4op-emblem { width: 41px; height: 41px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
@@ -317,7 +317,7 @@ body { visibility: visible !important; display: block !important; }
 ${cssStyles}
 @media print {
   .a4-canvas { background: transparent; padding: 0; }
-  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 17mm 18mm 15mm 18mm; page-break-after: always; }
+  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 20mm; page-break-after: always; }
   .a4-paper:last-child { page-break-after: auto; }
 }
 </style>

@@ -10,7 +10,7 @@
 /* ---------- 页面尺寸与计数器 ---------- */
 @page {
   size: A4 portrait;
-  margin: 20mm 18mm 18mm 18mm;
+  margin: 0;
 
   @top-left {
     content: element(pageHeaderLeft);

@@ -793,21 +793,9 @@ const AdminClinicDetailPage: React.FC = () => {
   ${prescriptionHtml}
 
   ${signaturesHtml}
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </body>
 </html>
-    `;
+     `;
 
     return htmlContent;
   };
@@ -825,6 +813,11 @@ const AdminClinicDetailPage: React.FC = () => {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
+    printWin.onload = () => {
+      setTimeout(() => {
+        try { printWin.focus(); printWin.print(); } catch { /* ignore */ }
+      }, 200);
+    };
   };
 
   const handleExportImage = async (): Promise<void> => {

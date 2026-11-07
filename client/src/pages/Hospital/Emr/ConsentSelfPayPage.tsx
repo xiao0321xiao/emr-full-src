@@ -19,9 +19,10 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSelect from '@client/src/components/PatientSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
-import { type Patient } from '@client/src/data/patients';
+
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
 import '@client/src/components/a4-stacking.css';
@@ -115,17 +116,29 @@ export default function ConsentSelfPayPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient | null) => {
+  const patientInfo: PatientInfo | null = form.patientName ? {
+    id: form.selectedPatientId,
+    name: form.patientName,
+    gender: form.patientGender || '',
+    age: form.patientAge ? `${form.patientAge} 岁` : '',
+    type: form.patientNo ? 'inpatient' : 'outpatient',
+    inpatientNo: form.patientNo,
+    department: form.department,
+    ward: form.ward,
+    bedNo: form.bedNo,
+  } : null;
+
+  const handlePatientSelect = (p: PatientInfo) => {
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: patient?.id ?? '',
-      patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '',
-      patientAge: patient ? String(patient.age) : '',
-      department: patient?.department ?? '',
-      ward: patient?.ward ?? '',
-      bedNo: patient?.bedNo ?? '',
-      patientNo: patient?.patientNo ?? '',
+      selectedPatientId: p.id,
+      patientName: p.name,
+      patientGender: p.gender,
+      patientAge: p.age.replace(' 岁', ''),
+      department: p.department || '',
+      ward: p.ward || '',
+      bedNo: p.bedNo || '',
+      patientNo: p.inpatientNo || p.outpatientNo || '',
     }));
   };
 
@@ -247,10 +260,10 @@ export default function ConsentSelfPayPage() {
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSelect
-            value={form.selectedPatientId}
-            onChange={handlePatientChange}
-            placeholder="选择患者"
+          <PatientSearchBar
+            patient={patientInfo}
+            onSelect={handlePatientSelect}
+            placeholder="搜索患者姓名 / 住院号 / 门诊号"
           />
         </div>
       </div>

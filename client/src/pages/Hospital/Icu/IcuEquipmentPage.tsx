@@ -75,7 +75,7 @@ interface Equipment {
 const EQUIPMENT_CATEGORIES = ['呼吸机', '监护仪', '输液泵', '注射泵', 'CRRT机', '除颤仪', '血气分析仪', '其他'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const STATUS_LABELS: Record<string, string> = {
   in_use: '使用中',
   standby: '备用',
@@ -408,7 +408,7 @@ export default function IcuEquipmentPage() {
 <title>ICU 设备清单</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 landscape; margin: 12mm; }
+  @page { size: A4 landscape; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
 
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }

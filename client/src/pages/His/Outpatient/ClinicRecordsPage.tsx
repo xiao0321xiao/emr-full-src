@@ -17,7 +17,6 @@ import {
    Printer,
    Image as ImageIcon,
    Stamp,
-   ArrowLeft,
    Edit3,
   } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -96,6 +95,8 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
 import '@client/src/components/a4-stacking.css';
 import {
@@ -107,6 +108,7 @@ import {
   type PrintDoctor,
   type NeuroExamItem,
 } from '@client/src/components/a4-outpatient/OutpatientRecordA4';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -325,13 +327,14 @@ export default function ClinicRecordsPage() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [searchInput, setSearchInput] = useState('');
+  const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
   const [department, setDepartment] = useState('');
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  type ViewMode = 'list' | 'page';
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
+  const [a4ViewOpen, setA4ViewOpen] = useState(false);
+  const [a4ViewType, setA4ViewType] = useState<'record' | 'cert'>('record');
    const [detailLoading, setDetailLoading] = useState(false);
   const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
@@ -650,6 +653,12 @@ export default function ClinicRecordsPage() {
     setPage(1);
   };
 
+  const handlePatientSelect = (patient: PatientInfo) => {
+    setPagePatient(patient);
+    setSearchInput(patient.name);
+    setKeyword(patient.name);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') handleSearch();
   };
@@ -800,9 +809,6 @@ export default function ClinicRecordsPage() {
   };
 
   const handleView = async (record: ClinicRecord) => {
-    setDetailOpen(true);
-    setEditing(false);
-    setViewMode('page'); // 查看改为页内 A4 布局
     setDetailRecord(record);
     setDetailLoading(true);
     setDetailAssessmentResults([]);
@@ -841,32 +847,11 @@ export default function ClinicRecordsPage() {
       } finally {
         setDetailAssessmentLoading(false);
       }
-      // 加载住院证列表
-      setHospitalCertLoading(true);
-      try {
-        const certResp = await listHospitalCertificates({
-          clinicRecordId: full.id,
-          page: 1,
-          pageSize: 50,
-        });
-        setHospitalCerts(certResp.items || []);
-      } catch {
-        setHospitalCerts([]);
-      } finally {
-        setHospitalCertLoading(false);
-      }
-      // 加载盖章状态
-      loadStampStatus(full.id);
+      setA4ViewType('record');
+      setA4ViewOpen(true);
     } catch (err: unknown) {
-      logger.error('加载病历详情失败', err);
-      const status =
-        (err as { response?: { status?: number } })?.response?.status ?? 0;
-      if (status === 401) {
-        toast.error('登录已过期，请重新登录');
-        navigate('/his/login', { replace: true });
-        return;
-      }
-      toast.error('加载病历详情失败');
+      logger.error('获取病历详情失败', err);
+      toast.error('获取病历详情失败');
     } finally {
       setDetailLoading(false);
     }
@@ -1427,7 +1412,6 @@ export default function ClinicRecordsPage() {
     setDetailRecord(null);
     setEditing(false);
     setHospitalCerts([]);
-    setViewMode('list');
   };
 
   const handleBackToList = () => {
@@ -1437,7 +1421,11 @@ export default function ClinicRecordsPage() {
     setViewingCert(null);
     setRecordStamped(false);
     setCertViewStamped(false);
-    setViewMode('list');
+    setA4ViewOpen(false);
+  };
+
+  const handleA4ViewClose = () => {
+    setA4ViewOpen(false);
   };
 
   // 删除住院证
@@ -1518,6 +1506,59 @@ export default function ClinicRecordsPage() {
     line-height: 2;
     color: #000;
     background: #fff;
+  }
+  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
+  .input-underline,
+  .border-dashed,
+  [class*="divider"]:not(table *):not(table),
+  .brace-field-trigger > span:first-child,
+  .brace-field-trigger > span:last-child,
+  .field-placeholder::before,
+  .field-placeholder::after,
+  input::placeholder,
+  textarea::placeholder,
+  [class*="calendar-icon"],
+  [class*="chevron"]:not(button),
+  .select-arrow,
+  input[type="radio"],
+  .radio-circle,
+  .radio-group-item [role="radio"],
+  [class*="badge"]:not([class*="sign"]),
+  .section-edit-bar,
+  .field-toolbar,
+  .plus-icon,
+  .add-icon,
+  .lucide-plus {
+    display: none !important;
+  }
+  input, textarea, select {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+  }
+  /* 保留：签名横线 */
+  .signature-line,
+  .sign-line,
+  .consent-sign-line {
+    border-bottom: 1px solid #000 !important;
+  }
+  /* 保留：表格框线 */
+  table, th, td {
+    border-color: #000 !important;
+  }
+  /* 徽章去背景去色但保留文字 */
+  [class*="badge"] {
+    background: transparent !important;
+    border: none !important;
+    color: #000 !important;
+  }
+  .bg-red-500, .bg-red-100, .bg-amber-100, .bg-teal-100, .bg-purple-100 {
+    background: transparent !important;
+  }
+  .text-red-600, .text-red-700, .text-amber-600, .text-teal-600, .text-purple-600 {
+    color: #000 !important;
   }
 </style>
 </head>
@@ -1698,7 +1739,8 @@ ${printScript}
     try {
       const cert = await getHospitalCertificate(certId);
       setViewingCert(cert);
-      setViewMode('page');
+      setA4ViewType('cert');
+      setA4ViewOpen(true);
     } catch (err) {
       logger.error('获取住院证详情失败', err);
       toast.error('获取住院证详情失败');
@@ -2158,139 +2200,6 @@ ${printScript}
 
   return (
     <>
-    {viewMode === 'page' && (detailRecord || viewingCert) ? (
-      /* ===== 页内 A4 查看视图 ===== */
-      <div className="min-h-[calc(100vh-64px)] flex flex-col">
-        {/* 顶部工具条 */}
-        <div className="flex-shrink-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <Button variant="outline" size="sm" onClick={handleBackToList}>
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              返回列表
-            </Button>
-            <div className="min-w-0 ml-2">
-              <h1 className="text-base font-medium text-slate-800 truncate">
-                {viewingCert ? '住院证' : '门（急）诊病历'}
-              </h1>
-              <p className="text-xs text-slate-500 truncate">
-                {viewingCert
-                  ? `${viewingCert.patientName} · ${viewingCert.registrationNo}`
-                  : detailRecord
-                    ? `${detailRecord.patientName} · ${detailRecord.recordNo}`
-                    : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {viewingCert ? (
-              <>
-                <Button
-                  variant={certViewStamped ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setCertViewStamped(!certViewStamped)}
-                  className="gap-1"
-                  style={certViewStamped ? { backgroundColor: '#dc2626' } : undefined}
-                >
-                  <Stamp size={14} />
-                  {certViewStamped ? '已盖章' : '加盖公章'}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (viewingCert) handlePrintHospitalCert(viewingCert.id);
-                  }}
-                >
-                  <Printer className="w-4 h-4 mr-1" />
-                  打印
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (viewingCert) handleExportHospitalCert(viewingCert.id);
-                  }}
-                >
-                  <ImageIcon className="w-4 h-4 mr-1" />
-                  导出图片
-                </Button>
-              </>
-            ) : (
-              <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleStamp}
-            >
-              <Stamp className="w-4 h-4 mr-1" />
-              {recordStamped ? '取消盖章' : '加盖公章'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (detailRecord) handlePrintClinicRecord(detailRecord);
-              }}
-            >
-              <Printer className="w-4 h-4 mr-1" />
-              打印
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (detailRecord) handleExportImage(detailRecord);
-              }}
-            >
-              <ImageIcon className="w-4 h-4 mr-1" />
-              导出图片
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleEdit}
-            >
-              <Edit3 className="w-4 h-4 mr-1" />
-              编辑
-            </Button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* 灰底画布 + 居中 A4 纸 */}
-        {detailLoading || certViewLoading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-          </div>
-        ) : viewingCert ? (
-          <div className="a4-canvas flex-1">
-            <div className="a4-paper-stack">
-              <div className="a4-paper padding-tight">
-                <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
-              </div>
-            </div>
-          </div>
-        ) : detailRecord ? (
-          <div className="a4-canvas flex-1">
-            <iframe
-              className="a4-paper"
-              title="门（急）诊病历预览"
-              srcDoc={buildLekeOutpatientHtml(detailRecord, {
-                showSeal: recordStamped,
-              })}
-              style={{
-                padding: 0,
-                height: '1123px',
-                border: 'none',
-                display: 'block',
-                maxWidth: '100%',
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
-    ) : (
-      /* ===== 列表视图 ===== */
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
          <div>
@@ -2309,6 +2218,15 @@ ${printScript}
            批量删除（{selectedIds.size}条）
          </Button>
        </div>
+
+       {/* 患者搜索栏 */}
+       <Card className="overflow-hidden">
+         <PatientSearchBar
+           patient={pagePatient}
+           onSelect={handlePatientSelect}
+           placeholder="选择患者后自动筛选其门诊病历记录"
+         />
+       </Card>
 
        {/* 筛选栏 */}
        <Card>
@@ -2581,9 +2499,8 @@ ${printScript}
         </CardContent>
       </Card>
     </div>
-    )}
 
-      {/* 详情/编辑弹窗（仅编辑模式使用，查看模式已改为页内 A4） */}
+      {/* 详情/编辑弹窗（仅编辑模式使用，查看模式已改为 A4 弹窗） */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[880px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
@@ -2670,7 +2587,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                          NAILONGGUO FIRST PEOPLE'S HOSPITAL
                         </div>
                       </div>
                     </div>
@@ -3975,7 +3892,7 @@ ${printScript}
                     <OutpatientRecordA4
                       hospital={{
                         name: '奶龙国第一人民医院',
-                        enName: "THE FIRST PEOPLE'S HOSPITAL OF NAILONG",
+                        enName: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
                         emblem: nailongEmblem,
                         stamp: recordStamped ? hospitalStampImg : undefined,
                       }}
@@ -4593,6 +4510,68 @@ ${printScript}
            </DialogFooter>
          </DialogContent>
        </Dialog>
+
+      {/* A4 查看弹窗：门诊病历 / 住院证 */}
+      <A4DocumentDialog
+        open={a4ViewOpen}
+        onOpenChange={(open) => {
+          if (!open) handleA4ViewClose();
+        }}
+        title={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
+        paperPadding="20mm 20mm"
+        footerActions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (a4ViewType === 'cert' && viewingCert) {
+                  handlePrintHospitalCert(viewingCert.id);
+                } else if (detailRecord) {
+                  handlePrintClinicRecord(detailRecord);
+                }
+              }}
+            >
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (a4ViewType === 'cert' && viewingCert) {
+                  handleExportHospitalCert(viewingCert.id);
+                } else if (detailRecord) {
+                  void handleExportImage(detailRecord);
+                }
+              }}
+            >
+              <ImageIcon className="w-4 h-4 mr-1" />
+              导出图片
+            </Button>
+          </>
+        }
+      >
+        {detailLoading || certViewLoading ? (
+          <div className="flex items-center justify-center py-20 text-slate-400">
+            <Loader2 className="w-6 h-6 animate-spin mr-2" />
+            加载中...
+          </div>
+        ) : a4ViewType === 'cert' && viewingCert ? (
+          <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
+        ) : detailRecord ? (
+          <iframe
+            title="门诊病历预览"
+            srcDoc={buildLekeOutpatientHtml(detailRecord, {
+              showSeal: recordStamped,
+            })}
+            style={{
+              width: '100%',
+              minHeight: '1123px',
+              border: 'none',
+              display: 'block',
+            }}
+          />
+        ) : null}
+      </A4DocumentDialog>
 
     </>
   );

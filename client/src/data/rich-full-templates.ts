@@ -8,11 +8,16 @@ const FIELD_STYLE =
   'line-height:inherit;font-family:inherit;display:inline;';
 
 function field(key: string, label: string): string {
-  return `<span class="field-placeholder" data-field="${key}" data-label="${label}" style="${FIELD_STYLE}">{{${label}}}</span>`;
+  return `<span class="field-placeholder" data-field="${key}" data-label="${label}" style="${FIELD_STYLE}">{${label}}</span>`;
 }
 
 // 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中）
 function buildHeader(title: string, titleColor = '#000'): string {
+  const cnTitle = title;
+  const enTitle = SECTION_EN_MAP[title] || SECTION_EN_MAP[title.replace(/\s+/g, '')] || '';
+  const enTitleLine = enTitle
+    ? `<div style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:11px;color:#000;letter-spacing:0.08em;white-space:nowrap;margin-top:2px;height:14px;line-height:1.3;text-align:center;">${enTitle}</div>`
+    : '';
   return `
 <div class="doc-header" style="text-align:center;margin-bottom:16px;page-break-inside:avoid;">
   <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
@@ -22,13 +27,14 @@ function buildHeader(title: string, titleColor = '#000'): string {
         奶龙国第一人民医院
       </div>
       <div style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:13px;color:#000;letter-spacing:1.5px;word-spacing:0.18em;text-align:justify;text-align-last:justify;text-justify:inter-word;white-space:nowrap;width:420px;min-width:420px;height:18px;line-height:1.25;">
-        THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+        NAILONGGUO FIRST PEOPLE'S HOSPITAL
       </div>
     </div>
   </div>
-  <div style="font-family:SimHei,'Microsoft YaHei',sans-serif;font-size:20px;font-weight:bold;letter-spacing:0.15em;color:${titleColor};margin-top:8px;margin-bottom:6px;">
-    ${title}
+  <div style="font-family:SimHei,'Microsoft YaHei',sans-serif;font-size:20px;font-weight:bold;letter-spacing:0.15em;color:${titleColor};margin-top:8px;margin-bottom:2px;">
+    ${cnTitle}
   </div>
+  ${enTitleLine}
   <div style="border-bottom:1.5px solid #000;margin:4px 0 10px 0;"></div>
 </div>`;
 }
@@ -36,112 +42,85 @@ function buildHeader(title: string, titleColor = '#000'): string {
 // 患者信息栏（flex 自动换行布局，每行自适应列数，字段不挤压）
 function buildPatientInfoBar(fields: Array<[string, string, string]>): string {
   // fields: [label, fieldKey, minWidth]
-  const cells = fields.map(([label, key, minW]) => `
-    <div style="display:flex;align-items:flex-end;gap:2px;min-width:${minW};flex:1 1 calc(25% - 8px);padding:2px 0;">
-      <span style="font-size:12px;white-space:nowrap;flex-shrink:0;text-align:left;">${label}：</span>
-      <span style="flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;">
+  const LABEL_WIDTH = '88px';
+  const cells = fields.map(([label, key]) => `
+    <div style="display:grid;grid-template-columns:${LABEL_WIDTH} 1fr;align-items:end;column-gap:2px;padding:2px 0;min-height:26px;">
+      <span style="font-size:12px;white-space:nowrap;text-align:left;align-self:end;padding-bottom:3px;">${label}：</span>
+      <span style="border-bottom:1px solid #94a3b8;text-align:left;padding:0 4px 2px 4px;line-height:1.6;min-height:22px;font-size:12px;white-space:nowrap;overflow-x:auto;">
         ${field(key, label)}
       </span>
     </div>
   `).join('');
   return `
 <div style="margin-bottom:12px;font-family:SimSun,'宋体',serif;">
-  <div style="display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box;">
+  <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box;">
     ${cells}
   </div>
 </div>`;
 }
 
 // 英文标题映射（用于中英等长标题）
+// 仅一级文书标题有英文，小节标题不加英文（sectionTitle 函数找不到即纯中文）
 const SECTION_EN_MAP: Record<string, string> = {
-  '病　史': 'HISTORY',
-  '体格检查': 'PHYSICAL EXAMINATION',
-  '辅助检查': 'AUXILIARY EXAMINATION',
-  '诊断与处理': 'DIAGNOSIS AND TREATMENT',
-  '复诊情况': 'FOLLOW-UP VISIT',
-  '辅助检查回报': 'LAB RESULTS',
-  '诊断处理': 'DIAGNOSIS AND MANAGEMENT',
-  '转诊信息': 'REFERRAL INFORMATION',
-  '病情摘要': 'MEDICAL SUMMARY',
-  '转诊原因与目的': 'REASON AND PURPOSE',
-  '主　　诉': 'CHIEF COMPLAINT',
-  '主 诉': 'CHIEF COMPLAINT',
-  '现 病 史': 'HISTORY OF PRESENT ILLNESS',
-  '现病史': 'HISTORY OF PRESENT ILLNESS',
-  '既 往 史': 'PAST MEDICAL HISTORY',
-  '既往史': 'PAST MEDICAL HISTORY',
-  '既往住院史': 'PAST HOSPITALIZATION',
-  '个 人 史': 'PERSONAL HISTORY',
-  '个人史': 'PERSONAL HISTORY',
-  '婚育史': 'MARITAL AND OBSTETRIC HISTORY',
-  '月经史': 'MENSTRUAL HISTORY',
-  '家 族 史': 'FAMILY HISTORY',
-  '家族史': 'FAMILY HISTORY',
-  '专科检查': 'SPECIALIST EXAMINATION',
-  '初步诊断': 'PRELIMINARY DIAGNOSIS',
-  '诊断依据': 'DIAGNOSTIC BASIS',
-  '鉴别诊断': 'DIFFERENTIAL DIAGNOSIS',
-  '诊疗计划': 'TREATMENT PLAN',
-  '病例特点': 'CASE FEATURES',
-  '拟诊讨论': 'DIAGNOSTIC DISCUSSION',
-  '诊疗经过': 'HOSPITAL COURSE',
-  '治疗经过': 'TREATMENT COURSE',
-  '出院情况': 'DISCHARGE CONDITION',
-  '出院诊断': 'DISCHARGE DIAGNOSIS',
-  '出院医嘱': 'DISCHARGE ORDERS',
-  '入院诊断': 'ADMISSION DIAGNOSIS',
-  '入院情况': 'ADMISSION CONDITION',
-  '死亡原因': 'CAUSE OF DEATH',
-  '死亡诊断': 'DEATH DIAGNOSIS',
-  '术前诊断': 'PREOPERATIVE DIAGNOSIS',
-  '术后诊断': 'POSTOPERATIVE DIAGNOSIS',
-  '拟行手术名称': 'PLANNED SURGERY',
-  '手术指征': 'SURGICAL INDICATION',
-  '手术风险评估': 'SURGICAL RISK ASSESSMENT',
-  '手术风险及可能并发症': 'SURGICAL RISKS AND COMPLICATIONS',
-  '手术风险': 'SURGICAL RISKS',
-  '风险防范措施': 'RISK PREVENTION MEASURES',
-  '麻醉风险及可能并发症': 'ANESTHESIA RISKS AND COMPLICATIONS',
-  '输血风险': 'TRANSFUSION RISKS',
-  '检查风险及可能并发症': 'EXAMINATION RISKS AND COMPLICATIONS',
-  '治疗风险及可能并发症': 'TREATMENT RISKS AND COMPLICATIONS',
-  '特殊检查名称': 'SPECIAL EXAMINATION',
-  '检查目的': 'PURPOSE OF EXAMINATION',
-  '拟输血液成分及量': 'BLOOD COMPONENT PLAN',
-  '替代方案': 'ALTERNATIVE OPTIONS',
-  '患者及家属意见': 'PATIENT AND FAMILY OPINION',
-  '可能风险及并发症': 'POSSIBLE RISKS AND COMPLICATIONS',
-  '术前准备': 'PREOPERATIVE PREPARATION',
-  '手术经过': 'OPERATIVE PROCEDURE',
-  '术中发现': 'INTRAOPERATIVE FINDINGS',
-  '术后处理': 'POSTOPERATIVE MANAGEMENT',
-  '麻醉方式': 'ANESTHESIA METHOD',
-  '麻醉过程': 'ANESTHESIA PROCESS',
-  '诊断': 'DIAGNOSIS',
-  '讨论意见': 'DISCUSSION OPINIONS',
-  '病情告知': 'INFORMATION DISCLOSURE',
-  '病历摘要': 'MEDICAL RECORD SUMMARY',
-  '入院记录': 'ADMISSION NOTE',
-  '病程记录': 'COURSE NOTES',
-  '交班小结': 'SHIFT SUMMARY',
-  '转入诊疗计划': 'TRANSFER TREATMENT PLAN',
-  '阶段小结': 'STAGE SUMMARY',
-  '备注': 'REMARKS',
-  '诊断名称': 'DIAGNOSIS NAME',
-  '诊 断': 'DIAGNOSIS',
-  '处理意见': 'TREATMENT OPINION',
-  '建议': 'RECOMMENDATIONS',
-  '评估': 'ASSESSMENT',
-  '随访': 'FOLLOW-UP',
-  '康复': 'REHABILITATION',
-  '营养': 'NUTRITION',
-  '疼痛': 'PAIN',
-  '医嘱': 'ORDERS',
-  '处方': 'PRESCRIPTION',
-  '申请': 'APPLICATION',
-  '报告': 'REPORT',
-  '签名': 'SIGNATURE',
-  '结案信息': 'CASE CLOSURE INFO',
+  // 住院文书
+  '入　院　记　录': 'ADMISSION RECORD',
+  '入 院 记 录': 'ADMISSION RECORD',
+  '再 次 入 院 记 录': 'READMISSION RECORD',
+  '首 次 病 程 记 录': 'FIRST COURSE NOTE',
+  '日 常 病 程 记 录': 'DAILY COURSE NOTE',
+  '上级医师查房记录': "SENIOR PHYSICIAN'S ROUND NOTE",
+  '术　前　小　结': 'PREOPERATIVE SUMMARY',
+  '术 前 讨 论 记 录': 'PREOPERATIVE DISCUSSION NOTE',
+  '术后首次病程记录': 'FIRST POSTOPERATIVE COURSE NOTE',
+  '疑 难 病 例 讨 论 记 录': 'DIFFICULT CASE DISCUSSION NOTE',
+  '疑难病例讨论记录': 'DIFFICULT CASE DISCUSSION NOTE',
+  '手 术 记 录': 'OPERATION RECORD',
+  '麻 醉 术 前 访 视 记 录': 'PREANESTHESIA VISIT NOTE',
+  '麻 醉 术 后 访 视 记 录': 'POSTANESTHESIA VISIT NOTE',
+  '麻 醉 恢 复 室（PACU）记 录': 'POSTANESTHESIA CARE UNIT RECORD',
+  '会 诊 记 录': 'CONSULTATION NOTE',
+  '交 接 班 记 录': 'SHIFT HANDOVER NOTE',
+  '转 科 记 录': 'TRANSFER NOTE',
+  '出　院　记　录': 'DISCHARGE RECORD',
+  '出 院 记 录': 'DISCHARGE RECORD',
+  '阶 段 小 结': 'STAGE SUMMARY',
+  '病 历 质 控 意 见 单': 'MEDICAL RECORD QC FEEDBACK',
+
+  // 专科记录
+  '产 科 专 科 记 录': 'OBSTETRIC SPECIALIST NOTE',
+  '儿 科 专 科 记 录': 'PEDIATRIC SPECIALIST NOTE',
+  '眼 科 专 科 记 录': 'OPHTHALMOLOGY SPECIALIST NOTE',
+
+  // 同意书
+  '手 术 知 情 同 意 书': 'INFORMED CONSENT FOR OPERATION',
+  '麻 醉 知 情 同 意 书': 'INFORMED CONSENT FOR ANESTHESIA',
+  '特 殊 检 查 知 情 同 意 书': 'INFORMED CONSENT FOR SPECIAL EXAMINATION',
+  '特殊检查知情同意书': 'INFORMED CONSENT FOR SPECIAL EXAMINATION',
+  '特 殊 治 疗 知 情 同 意 书': 'INFORMED CONSENT FOR SPECIAL TREATMENT',
+  '特殊治疗知情同意书': 'INFORMED CONSENT FOR SPECIAL TREATMENT',
+  '自 费 项 目 知 情 同 意 书': 'INFORMED CONSENT FOR SELF-PAY ITEMS',
+  '自费项目知情同意书': 'INFORMED CONSENT FOR SELF-PAY ITEMS',
+  '输 血 知 情 同 意 书': 'INFORMED CONSENT FOR BLOOD TRANSFUSION',
+  '输 血 治 疗 知 情 同 意 书': 'INFORMED CONSENT FOR TRANSFUSION THERAPY',
+  '危重病人知情同意书': 'INFORMED CONSENT FOR CRITICAL PATIENTS',
+
+  // 门诊
+  '门诊初诊记录': 'OUTPATIENT FIRST VISIT NOTE',
+  '门诊复诊记录': 'OUTPATIENT FOLLOW-UP VISIT NOTE',
+  '心 理 门 诊 病 历': 'PSYCHOLOGICAL OUTPATIENT RECORD',
+  'LEKE 心理门诊病历': 'PSYCHOLOGICAL OUTPATIENT RECORD',
+
+  // 申请单/证明/其他
+  '住 院 证': 'ADMISSION CERTIFICATE',
+  '住　院　证': 'ADMISSION CERTIFICATE',
+  '手 术 申 请 单': 'OPERATION REQUEST FORM',
+  '手 术 风 险 评 估 表': 'OPERATION RISK ASSESSMENT FORM',
+  '手 术 安 全 核 查 表': 'OPERATION SAFETY CHECKLIST',
+  '转　诊　单': 'REFERRAL FORM',
+  '诊 断 证 明 书': 'DIAGNOSIS CERTIFICATE',
+  '病 假 证 明 书': 'MEDICAL CERTIFICATE FOR LEAVE',
+  '精 神 残 疾 鉴 定 证 明 书': 'MENTAL DISABILITY ASSESSMENT CERTIFICATE',
+  '护 理 记 录': 'NURSING RECORD',
 };
 
 // 清理标题序号（"一、" "二、" "1." "2、" 等）

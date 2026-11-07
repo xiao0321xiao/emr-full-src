@@ -41,8 +41,8 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -172,6 +172,7 @@ export default function ConsentSurgeryPage() {
   const [ward, setWard] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
+
   const printContentRef = useRef<HTMLDivElement>(null);
 
   // 科室/床位选择 ID（用于下拉回显）
@@ -211,6 +212,20 @@ export default function ConsentSurgeryPage() {
 
   const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+
+  // PatientSearchBar 回显用
+  const patientInfo: PatientInfo | null = patientName ? {
+    id: selectedPatientId || '',
+    name: patientName,
+    gender: patientGender || '',
+    age: patientAge ? `${patientAge} 岁` : '',
+    type: patientNo ? 'inpatient' : 'outpatient',
+    inpatientNo: patientNo,
+    department,
+    ward,
+    bedNo,
+    diagnosis: preDiagnosisItems.map((d: DiagnosisOption) => d.name).join('、'),
+  } : null;
 
   const allDiagnosisOptions = useMemo(() => {
     const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
@@ -346,76 +361,44 @@ export default function ConsentSurgeryPage() {
     setSurgeries((prev) => prev.filter((_, i: number) => i !== index));
   };
 
-  const handlePatientChange = (patient: Patient | null) => {
-    if (!patient) {
-      setSelectedPatientId('');
-      setPatientName('');
-      setPatientGender('');
-      setPatientAge('');
-      setDepartment('');
-      setWard('');
-      setBedNo('');
-      setPatientNo('');
-      setPreDiagnosisItems([]);
-      setCustomDiagnoses([]);
-      return;
-    }
-    setSelectedPatientId(patient.id);
-    setPatientName(patient.name);
-    setPatientGender(patient.gender);
-    setPatientAge(String(patient.age));
-    setDepartment(patient.department);
-    setBedNo(patient.bedNo);
-    setPatientNo(patient.patientNo);
-    // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
-    const matchedDept = patient.department
+  const handlePatientSelect = (p: PatientInfo) => {
+    setSelectedPatientId(p.id);
+    if (!patientName) setPatientName(p.name);
+    if (!patientGender) setPatientGender(p.gender);
+    if (!patientAge && p.age) setPatientAge(p.age.replace(' 岁', ''));
+    const deptName = p.department || p.clinicDept || '';
+    const matchedDept = deptName
       ? EXTRA_DEPARTMENTS.find(
           (d) =>
-            d.name === patient.department ||
-            d.name.includes(patient.department!) ||
-            patient.department!.includes(d.name),
+            d.name === deptName ||
+            d.name.includes(deptName) ||
+            deptName.includes(d.name),
         )
       : null;
-    setSelectedDeptId(matchedDept?.id || '');
-    // 生成对应病区列表
-    let matchedWardId = '';
-    let matchedBedId = '';
-    if (patient.department) {
+    if (!department && deptName) {
+      setDepartment(deptName);
+      setSelectedDeptId(matchedDept?.id || '');
+      // 生成对应病区列表
       const wards: { id: string; name: string }[] = [];
       for (let i = 1; i <= 5; i++) {
-        const wardName = generateWardName(patient.department, i);
-        const wardId = `${patient.department}-${i}`;
-        wards.push({ id: wardId, name: wardName });
-        if (patient.ward && patient.ward === wardName) {
-          matchedWardId = wardId;
-        }
+        const wardName = generateWardName(deptName, i);
+        wards.push({ id: `${deptName}-${i}`, name: wardName });
       }
       setWardOptions(wards);
-    } else {
-      setWardOptions([]);
     }
-    setWard(patient.ward || '');
-    setSelectedBedId(patient.bedNo ? `bed-${patient.bedNo}` : '');
-    const parsed = parseDiagnosisString(patient.diagnosis);
-    setPreDiagnosisItems(parsed);
-    setCustomDiagnoses(parsed);
-    setSurgeries(['']);
-    setSurgeryGrade('');
-    setSurgeryIcd9('');
-    setAnesthesia('局部麻醉');
-    setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
-    setOtherRisks('');
-    setAlternative('');
-     setConsentOpinion('agree');
-     setPatientSignature('');
-     setPatientSigUrl('');
-     setFamilySignature('');
-     setFamilySigUrl('');
-     setFamilyRelation('');
-     setFamilySignDate('');
-    setConsentDate('');
-    setSurgeonName('乐可');
-    setDoctorSigned(false);
+    if (!ward && p.ward) setWard(p.ward);
+    if (!bedNo && p.bedNo) {
+      setBedNo(p.bedNo);
+      setSelectedBedId(`bed-${p.bedNo}`);
+    }
+    if (!patientNo && (p.inpatientNo || p.outpatientNo)) {
+      setPatientNo(p.inpatientNo || p.outpatientNo || '');
+    }
+    if (preDiagnosisItems.length === 0 && p.diagnosis) {
+      const parsed = parseDiagnosisString(p.diagnosis);
+      setPreDiagnosisItems(parsed);
+      setCustomDiagnoses(parsed);
+    }
   };
 
   useEffect(() => {
@@ -817,10 +800,10 @@ export default function ConsentSurgeryPage() {
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <span className="text-sm font-medium text-slate-600 flex-shrink-0">当前患者：</span>
         <div className="w-full sm:w-72 flex-1 max-w-md">
-          <PatientSelect
-            value={selectedPatientId}
-            onChange={handlePatientChange}
-            placeholder="选择患者"
+          <PatientSearchBar
+            patient={patientInfo}
+            onSelect={handlePatientSelect}
+            placeholder="搜索患者姓名 / 住院号 / 门诊号"
           />
         </div>
       </div>

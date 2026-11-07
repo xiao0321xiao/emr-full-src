@@ -34,8 +34,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { PatientSelect, DepartmentSelect } from '@client/src/components/selectors';
-import type { Patient } from '@client/src/data/patients';
+import { DepartmentSelect } from '@client/src/components/selectors';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Badge } from '@client/src/components/ui/badge';
@@ -150,12 +151,14 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
   const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
-  const requestDate = record.createdAt
-    ? new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-    : '';
-  const replyDate = record.repliedAt
-    ? new Date(record.repliedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-    : '';
+  const formatDate = (iso: string | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const requestDate = formatDate(record.createdAt);
+  const replyDate = formatDate(record.repliedAt);
   const requestDoctorSig = record.requestingDoctor
     ? getSignatureByName(record.requestingDoctor, 'doctor')
     : '';
@@ -176,21 +179,18 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
         titleFontSize={20}
         titleLetterSpacing="0.15em"
         hospitalBlockWidth={340}
-        subtitleContent={
-          <div style={{ fontSize: 11, letterSpacing: '3px', color: '#555', fontFamily: 'Georgia, serif', marginTop: 2, textAlign: 'center' }}>
-            CONSULTATION FORM
-          </div>
-        }
-        rightContent={
-          <div style={{ fontSize: 12, color: '#333', lineHeight: 1.8, whiteSpace: 'nowrap' }}>
-            <div>会诊单号：{record.requestNo || ''}</div>
-            <div>类型：{typeText}</div>
-          </div>
-        }
+        subtitleContent={null}
+        rightContent={null}
       />
 
+      {/* 会诊单号 + 类型：横排 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 8px', fontSize: 14, fontFamily: '"SimSun", "宋体", serif', color: '#000' }}>
+        <span style={{ whiteSpace: 'nowrap' }}>会诊单号：{record.requestNo || ''}</span>
+        <span style={{ whiteSpace: 'nowrap' }}>类型：{typeText}</span>
+      </div>
+
       {/* 信息表格 */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto', margin: '0 auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', margin: '0 auto' }}>
         <tbody>
           <tr>
             <td style={consLabelStyle}>申请科室</td>
@@ -212,9 +212,9 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
           </tr>
           <tr>
             <td style={consLabelStyle}>会诊时间</td>
-            <td style={{ ...consValueStyle, whiteSpace: 'normal' }} colSpan={5}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
+            <td style={{ ...consValueStyle, whiteSpace: 'normal' }} colSpan={4}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
             <td style={consLabelStyle}>会诊地点</td>
-            <td style={consValueStyle}>{record.consultationPlace || ''}</td>
+            <td style={consValueStyle} colSpan={2}>{record.consultationPlace || ''}</td>
           </tr>
         </tbody>
       </table>
@@ -223,7 +223,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 56 }}>{record.diagnosis || ''}</div>
 
-      <BilingualTitle cn="会诊目的" en="PURPOSE OF CONSULTATION" level={2} />
+      <BilingualTitle cn="会诊目的" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 60 }}>{record.consultationReason || ''}</div>
 
@@ -231,7 +231,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 80 }}>{record.conditionSummary || ''}</div>
 
-      <BilingualTitle cn="会诊意见" en="CONSULTATION OPINION" level={2} />
+      <BilingualTitle cn="会诊意见" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 120 }}>{record.replyContent || ''}</div>
 
@@ -245,38 +245,27 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
               <span style={{
                 flexShrink: 0,
+                width: 120,
                 whiteSpace: 'nowrap',
                 fontSize: 13,
                 fontWeight: 'normal',
                 color: '#000',
                 fontFamily: '"SimSun", "宋体", serif',
+                textAlign: 'left',
               }}>
                 {item.label}：
               </span>
               <div style={{
                 flex: 1,
                 borderBottom: '1px solid #000',
-                minHeight: 28,
+                minHeight: 32,
                 position: 'relative',
                 paddingBottom: 2,
                 display: 'flex',
                 alignItems: 'flex-end',
+                justifyContent: 'center',
                 gap: 6,
               }}>
-                {item.name && (
-                  <span style={{
-                    fontFamily: '"SimSun", "宋体", serif',
-                    fontSize: 13,
-                    fontWeight: 'normal',
-                    color: '#000',
-                    padding: '0 0 0 4px',
-                    lineHeight: 1.3,
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                  }}>
-                    {item.name}
-                  </span>
-                )}
                 {item.sig ? (
                   <Image
                     src={item.sig}
@@ -293,29 +282,43 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
                     }}
                   />
                 ) : null}
+                {item.name && (
+                  <span style={{
+                    fontFamily: '"KaiTi", "楷体", serif',
+                    fontSize: 18,
+                    fontWeight: 'normal',
+                    color: '#000',
+                    lineHeight: 1.2,
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    paddingBottom: 1,
+                  }}>
+                    {item.name}
+                  </span>
+                )}
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', visibility: 'hidden' }}>
-                {item.label}：
+            <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: 8 }}>
+              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 13, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', textAlign: 'left', width: 120 }}>
+                日　　期：
               </span>
               <div style={{
                 flex: 1,
+                borderBottom: '1px solid #000',
+                minHeight: 26,
                 display: 'flex',
                 alignItems: 'flex-end',
-                gap: 4,
+                justifyContent: 'center',
+                paddingBottom: 2,
               }}>
-                <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
-                  日　　期：
-                </span>
                 <span style={{
-                  flex: 1,
-                  borderBottom: '1px solid #000',
-                  minHeight: 22,
-                  padding: '0 4px',
                   fontFamily: '"SimSun", "宋体", serif',
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.2,
+                  paddingBottom: 1,
+                  fontVariantNumeric: 'tabular-nums',
                 }}>
                   {item.date || ''}
                 </span>
@@ -334,10 +337,11 @@ export default function ConsultationPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
   const [search, setSearch] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
+  const [selectedPatient, setSelectedPatient] = useState<PatientInfo | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
 
@@ -361,8 +365,6 @@ export default function ConsultationPage() {
   // 申请科室 & 被邀科室对应的科室 ID（用于 DepartmentSelect value）
   const [fromDeptId, setFromDeptId] = useState('');
   const [toDeptId, setToDeptId] = useState('');
-  // 患者选中 ID（用于 PatientSelect 回显）
-  const [selectedPatientId, setSelectedPatientId] = useState('');
   // 申请医生 ID（用于 DoctorSelect value）
   const [requestingDoctorId, setRequestingDoctorId] = useState('');
   // 回复医师 ID（用于 DoctorSelect value）
@@ -413,7 +415,7 @@ export default function ConsultationPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['consultations'] });
       toast.success('会诊申请创建成功');
-      setCreateOpen(false);
+      setFormOpen(false);
       resetForm();
     },
     onError: (err) => {
@@ -506,11 +508,19 @@ export default function ConsultationPage() {
     setFromDeptId('');
     setToDeptId('');
     setRequestingDoctorId('');
-    setSelectedPatientId('');
+    setSelectedPatient(null);
   };
 
-  // ===== 编辑相关 =====
+  // ===== 打开新建/编辑弹窗 =====
+  const openCreate = () => {
+    setIsEditMode(false);
+    setSelectedRecord(null);
+    resetForm();
+    setFormOpen(true);
+  };
+
   const openEdit = (record: HisConsultation) => {
+    setIsEditMode(true);
     setSelectedRecord(record);
     setForm({
       patientName: record.patientName,
@@ -528,7 +538,15 @@ export default function ConsultationPage() {
       consultationTime: record.consultationTime || '',
       consultationPlace: record.consultationPlace || '',
     });
-    setSelectedPatientId('');
+    setSelectedPatient({
+      id: record.id,
+      name: record.patientName,
+      gender: record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '',
+      age: record.patientAge ? `${record.patientAge} 岁` : '',
+      type: record.inpatientId ? 'inpatient' : 'outpatient',
+      department: record.fromDepartment || '',
+      diagnosis: record.diagnosis || '',
+    });
     setRequestingDoctorId('');
     const matchedFrom = record.fromDepartment
       ? EXTRA_DEPARTMENTS.find(
@@ -548,7 +566,7 @@ export default function ConsultationPage() {
         )
       : null;
     setToDeptId(matchedTo?.id || '');
-    setEditOpen(true);
+    setFormOpen(true);
   };
 
   const editMutation = useMutation({
@@ -569,7 +587,7 @@ export default function ConsultationPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['consultations'] });
       toast.success('会诊申请更新成功');
-      setEditOpen(false);
+      setFormOpen(false);
       resetForm();
     },
     onError: (err) => {
@@ -578,25 +596,28 @@ export default function ConsultationPage() {
     },
   });
 
-  // 患者选择联动：自动回填性别/年龄/科室
-  const handlePatientChange = (patient: Patient) => {
-    setSelectedPatientId(patient.id);
+  // 患者选择联动：自动回填性别/年龄/科室/病区/床号/诊断等
+  const handlePatientSelect = (patient: PatientInfo) => {
+    setSelectedPatient(patient);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
-    const matchedDept = patient.department
+    const deptName = patient.department || patient.clinicDept || '';
+    const matchedDept = deptName
       ? EXTRA_DEPARTMENTS.find(
           (d) =>
-            d.name === patient.department ||
-            d.name.includes(patient.department!) ||
-            patient.department!.includes(d.name),
+            d.name === deptName ||
+            d.name.includes(deptName) ||
+            deptName.includes(d.name),
         )
       : null;
+    const ageStr = patient.age ? patient.age.replace(/\s*岁\s*/, '') : '';
     setForm((prev) => ({
       ...prev,
       patientName: patient.name,
       patientGender: genderCode as 'male' | 'female' | 'other',
-      patientAge: String(patient.age || ''),
-      fromDepartment: patient.department || prev.fromDepartment,
+      patientAge: ageStr,
+      fromDepartment: deptName || prev.fromDepartment,
+      diagnosis: patient.diagnosis || prev.diagnosis,
     }));
     if (matchedDept) {
       setFromDeptId(matchedDept.id);
@@ -605,7 +626,7 @@ export default function ConsultationPage() {
 
   // 自动摘要：从患者入院记录/病程记录提取前 300 字
   const handleAutoSummary = useCallback(() => {
-    if (!selectedPatientId) {
+    if (!selectedPatient) {
       toast.warning('请先选择患者');
       return;
     }
@@ -619,7 +640,7 @@ export default function ConsultationPage() {
     const truncated = summary.length > 300 ? summary.slice(0, 300) + '...' : summary;
     setForm((prev) => ({ ...prev, conditionSummary: truncated }));
     toast.success('已生成病情摘要，可继续编辑');
-  }, [selectedPatientId, form.diagnosis, form.consultationReason]);
+  }, [selectedPatient, form.diagnosis, form.consultationReason]);
 
   // 申请科室选择回调
   const handleFromDeptChange = (dept: { id: string; name: string }) => {
@@ -751,15 +772,17 @@ export default function ConsultationPage() {
 <title>会诊单 - ${r.patientName}</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4; margin: 20mm 18mm; }
+  @page { size: A4; margin: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: auto; }
-  .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 34px; font-family: "SimSun", "宋体", serif; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
+  .info-table th, .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 36px; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
   .info-table td.cell-wrap { white-space: normal; }
+  .consult-meta-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; font-size: 14px; font-family: "SimSun", "宋体", serif; color: #000; }
+  .consult-meta-row .meta-left, .consult-meta-row .meta-right { white-space: nowrap; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; width: 100%; }
 </style></head><body>
@@ -767,13 +790,17 @@ export default function ConsultationPage() {
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '会 诊 单',
-      titleEn: 'CONSULTATION FORM',
+      titleEn: '',
       titleLetterSpacing: '0.15em',
       showDivider: true,
       dividerWidth: '2px',
-      titleRightHtml: `会诊单号：${r.requestNo || ''}　类型：${typeText}`,
       hospitalBlockWidth: 380,
     })}
+
+    <div class="consult-meta-row">
+      <span class="meta-left">会诊单号：${r.requestNo || ''}</span>
+      <span class="meta-right">类型：${typeText}</span>
+    </div>
 
     <table class="info-table">
       <tr>
@@ -796,9 +823,9 @@ export default function ConsultationPage() {
       </tr>
       <tr>
         <td class="info-label">会诊时间</td>
-        <td class="cell-wrap" colspan="5">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
+        <td class="cell-wrap" colspan="4">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
         <td class="info-label">会诊地点</td>
-        <td>${r.consultationPlace || ''}</td>
+        <td colspan="2">${r.consultationPlace || ''}</td>
       </tr>
     </table>
 
@@ -924,6 +951,12 @@ export default function ConsultationPage() {
 
   return (
     <div className="space-y-4">
+      <PatientSearchBar
+        patient={selectedPatient}
+        onSelect={handlePatientSelect}
+        showArrow
+        className="rounded-lg shadow-sm"
+      />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#2b6cb0] flex items-center justify-center">
@@ -936,7 +969,7 @@ export default function ConsultationPage() {
         </div>
         <Button
           className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-          onClick={() => setCreateOpen(true)}
+          onClick={openCreate}
         >
           <Plus className="w-4 h-4 mr-1" /> 新建申请
         </Button>
@@ -1054,7 +1087,7 @@ export default function ConsultationPage() {
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" /> 查看
                       </Button>
-                      {(item.status === 'draft' || item.status === 'pending_reply') && activeTab === 'mine' && (
+                      {(activeTab === 'mine') && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -1115,36 +1148,55 @@ export default function ConsultationPage() {
         </div>
       </Card>
 
-      {/* 新建申请 */}
+      {/* 新建 / 编辑会诊申请（共用弹窗） */}
       <A4DocumentDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title="新建会诊申请"
+        open={formOpen}
+        onOpenChange={(o) => { if (!o) { setFormOpen(false); resetForm(); } }}
+        title={isEditMode ? '编辑会诊申请' : '新建会诊申请'}
         paperPadding="15mm 18mm"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+            <Button variant="outline" onClick={() => { setFormOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || !form.toDepartment || !form.consultationReason}
+              onClick={() => {
+                if (isEditMode) {
+                  editMutation.mutate();
+                } else {
+                  createMutation.mutate();
+                }
+              }}
+              disabled={
+                (isEditMode ? editMutation.isPending : createMutation.isPending) ||
+                !form.patientName ||
+                !form.toDepartment ||
+                (!isEditMode && !form.consultationReason)
+              }
             >
-              {createMutation.isPending ? '创建中...' : '创建申请'}
+              {isEditMode
+                ? (editMutation.isPending ? '保存中...' : '保存修改')
+                : (createMutation.isPending ? '创建中...' : '创建申请')}
             </Button>
           </>
         }
       >
         <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
-              <PatientSelect
-                value={selectedPatientId}
-                onChange={handlePatientChange}
-                placeholder="搜索患者姓名/住院号/门诊号"
-                patientType="all"
-              />
+              <Label className="text-sm text-slate-600 mb-1 block">患者信息 *</Label>
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <PatientSearchBar
+                  patient={selectedPatient}
+                  onSelect={handlePatientSelect}
+                  placeholder="点击搜索患者姓名 / 住院号 / 门诊号"
+                />
+              </div>
+              {!isEditMode && (
+                <p className="text-xs text-slate-400 mt-1.5">
+                  选择患者后将自动回填性别、年龄、科室、诊断等信息
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1248,7 +1300,7 @@ export default function ConsultationPage() {
                 />
               </div>
               <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">会诊理由 *</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">会诊理由 {!isEditMode && '*'}</Label>
                 <Textarea
                   value={form.consultationReason}
                   onChange={(e) => setForm({ ...form, consultationReason: e.target.value })}
@@ -1309,139 +1361,6 @@ export default function ConsultationPage() {
           </div>
       </A4DocumentDialog>
 
-      {/* 编辑申请对话框 */}
-      <A4DocumentDialog
-        open={editOpen}
-        onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
-        title="编辑会诊申请"
-        paperPadding="15mm 18mm"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
-              取消
-            </Button>
-            <Button
-              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || !form.toDepartment}
-            >
-              {editMutation.isPending ? '保存中...' : '保存修改'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4" style={{ fontSize: 14 }}>
-            <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者姓名</Label>
-              <Input
-                value={form.patientName}
-                onChange={(e) => setForm({ ...form, patientName: e.target.value })}
-                className="h-9"
-                readOnly
-              />
-            </div>
-            <div className="border-t border-slate-200 pt-4">
-              <div className="text-sm font-medium text-slate-700 mb-3">会诊信息</div>
-              <div className="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">会诊类型</Label>
-                  <Select
-                    value={form.consultationType}
-                    onValueChange={(v) =>
-                      setForm({ ...form, consultationType: v as HisConsultationType })
-                    }
-                  >
-                    <SelectTrigger className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CONSULTATION_TYPES.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>
-                          {t.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">被邀科室</Label>
-                  <DepartmentSelect
-                    value={toDeptId}
-                    onChange={handleToDeptChange}
-                    placeholder="请选择被邀科室"
-                  />
-                </div>
-              </div>
-              <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">诊断</Label>
-                <Input
-                  value={form.diagnosis}
-                  onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
-                  className="h-9"
-                  placeholder="请输入诊断"
-                />
-              </div>
-              <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">会诊理由</Label>
-                <Textarea
-                  value={form.consultationReason}
-                  onChange={(e) => setForm({ ...form, consultationReason: e.target.value })}
-                  rows={4}
-                  placeholder="请描述会诊理由和目的"
-                />
-              </div>
-              <div className="mb-3">
-                <div className="flex items-center justify-between mb-1">
-                  <Label className="text-sm text-slate-600">病情摘要</Label>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs"
-                    onClick={handleAutoSummary}
-                  >
-                    <Sparkles className="w-3.5 h-3.5 mr-1" /> 自动摘要
-                  </Button>
-                </div>
-                <Textarea
-                  value={form.conditionSummary}
-                  onChange={(e) => setForm({ ...form, conditionSummary: e.target.value })}
-                  rows={4}
-                  placeholder="请输入患者病情摘要，或点击右侧「自动摘要」从患者信息生成"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3 mb-3">
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">会诊日期</Label>
-                  <Input
-                    type="date"
-                    value={form.consultationDate}
-                    onChange={(e) => setForm({ ...form, consultationDate: e.target.value })}
-                    className="h-9"
-                  />
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">会诊时间</Label>
-                  <Input
-                    type="time"
-                    value={form.consultationTime}
-                    onChange={(e) => setForm({ ...form, consultationTime: e.target.value })}
-                    className="h-9"
-                  />
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">会诊地点</Label>
-                  <Input
-                    value={form.consultationPlace}
-                    onChange={(e) => setForm({ ...form, consultationPlace: e.target.value })}
-                    className="h-9"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-      </A4DocumentDialog>
-
       {/* 详情 - A4 样式 */}
       <A4DocumentDialog
         open={detailOpen}
@@ -1460,7 +1379,7 @@ export default function ConsultationPage() {
         paperPadding="15mm 18mm"
         footerActions={
           <>
-            {selectedRecord && (selectedRecord.status === 'draft' || selectedRecord.status === 'pending_reply') && (
+            {selectedRecord && activeTab === 'mine' && (
               <Button
                 variant="outline"
                 onClick={() => {

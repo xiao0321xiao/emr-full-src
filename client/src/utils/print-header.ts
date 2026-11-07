@@ -82,11 +82,11 @@ export const PRINT_HEADER_CSS = `
     width: 100%;
   }
   .print-emblem {
-    border-radius: 50%;
-    object-fit: cover;
+    object-fit: contain;
     flex-shrink: 0;
     display: block;
     background: transparent;
+    max-width: 100%;
   }
   .hospital-block {
     display: flex;
@@ -226,7 +226,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     hospitalName = DEFAULT_HOSPITAL_NAME,
     hospitalEn = DEFAULT_HOSPITAL_EN,
     title,
-    emblemSize = 46,
+    emblemSize,
     cnFontSize = 36,
     enFontSize = 12,
     titleFontSize = 26,
@@ -265,7 +265,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const finalEnSize = STD_EN;
   const finalTitleSize = STD_TITLE;
   const finalTitleEnSize = STD_TITLE_EN;
-  const finalEmblemSize = Math.round(finalCnSize * 1.28);
+  const finalEmblemSize = emblemSize > 0 ? emblemSize : Math.round(finalCnSize * 1.28);
   const finalCnLetterSpacing = STD_CN_LS;
   const finalTitleLetterSpacing = STD_TITLE_LS;
 
@@ -394,7 +394,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
  */
 export function getPrintBaseStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {

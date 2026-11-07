@@ -250,7 +250,7 @@ export default function IcuOrdersPage() {
 
   const buildPrintHtml = (): string => {
     const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -314,7 +314,7 @@ export default function IcuOrdersPage() {
   ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }

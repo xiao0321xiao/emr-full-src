@@ -592,6 +592,7 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
+  idCard?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;

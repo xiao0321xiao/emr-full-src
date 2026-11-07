@@ -5,7 +5,7 @@
 
 export const HOSPITAL_CN_NAME = '奶龙国第一人民医院';
 
-export const HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+export const HOSPITAL_EN_NAME = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 /**
  * 院徽直径 = 中文院名行高 × 院徽尺寸比

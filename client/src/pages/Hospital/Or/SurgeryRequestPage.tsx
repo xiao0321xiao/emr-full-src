@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -19,6 +20,9 @@ import {
   Image as ImageIcon,
   FileText,
   Edit3,
+  Trash2,
+  Stamp,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -26,16 +30,23 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { PatientSelect, DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
-import type { Patient } from '@client/src/data/patients';
+import { DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import type { DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
+import {
+  SignatureStampBlock,
+  buildSignatureStampBlockHtml,
+  SIGNATURE_STAMP_BLOCK_CSS,
+} from '@client/src/components/signature-stamp-block';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { formatDateTime } from '@client/src/utils/date-time';
 
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -60,7 +71,23 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@client/src/components/ui/alert-dialog';
 import { Label } from '@client/src/components/ui/label';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@client/src/components/ui/popover';
+import { Calendar } from '@client/src/components/ui/calendar';
 import {
   listSurgeryRequests,
   createSurgeryRequest,
@@ -71,6 +98,7 @@ import {
   startSurgery,
   completeSurgery,
   cancelSurgeryRequest,
+  deleteSurgeryRequest,
 } from '@client/src/api/his';
 import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
@@ -134,17 +162,176 @@ const ANESTHESIA_TYPES = [
   '复合麻醉',
 ];
 
+// localStorage key 前缀：保存盖章状态
+const STAMP_STORAGE_PREFIX = 'surgery_request_stamped_';
+
+const getStampedFromStorage = (id: string): boolean => {
+  try {
+    return localStorage.getItem(STAMP_STORAGE_PREFIX + id) === '1';
+  } catch (_e) {
+    return false;
+  }
+};
+
+const setStampedToStorage = (id: string, stamped: boolean): void => {
+  try {
+    if (stamped) {
+      localStorage.setItem(STAMP_STORAGE_PREFIX + id, '1');
+    } else {
+      localStorage.removeItem(STAMP_STORAGE_PREFIX + id);
+    }
+  } catch (_e) {
+    // ignore
+  }
+};
+
+// ===== 日期 / 日期时间选择器小组件 =====
+
+interface PopoverDatePickerProps {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}
+
+const PopoverDatePicker = ({
+  value,
+  onChange,
+  placeholder = '选择日期',
+}: PopoverDatePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const selected = value ? new Date(value + 'T00:00:00') : undefined;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <div className="flex items-center border border-slate-300 rounded-md h-9 px-2 bg-white cursor-pointer hover:border-slate-400">
+          <span className="flex-1 text-sm text-slate-900 font-normal">
+            {value || <span className="text-slate-400">{placeholder}</span>}
+          </span>
+          <CalendarIcon className="w-4 h-4 text-slate-400" />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={selected}
+          onSelect={(date) => {
+            if (date) {
+              const y = date.getFullYear();
+              const m = String(date.getMonth() + 1).padStart(2, '0');
+              const d = String(date.getDate()).padStart(2, '0');
+              onChange(`${y}-${m}-${d}`);
+            }
+            setOpen(false);
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+interface PopoverDateTimePickerProps {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}
+
+const PopoverDateTimePicker = ({
+  value,
+  onChange,
+  placeholder = '选择日期时间',
+}: PopoverDateTimePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const [tempDate, setTempDate] = useState<Date | undefined>(
+    value ? new Date(value) : undefined,
+  );
+  const [tempTime, setTempTime] = useState<string>(
+    value && value.length >= 16 ? value.slice(11, 16) : '00:00',
+  );
+
+  const handleOpenChange = (o: boolean) => {
+    if (o && value) {
+      setTempDate(new Date(value));
+      setTempTime(value.length >= 16 ? value.slice(11, 16) : '00:00');
+    }
+    setOpen(o);
+  };
+
+  const handleConfirm = () => {
+    if (tempDate) {
+      const y = tempDate.getFullYear();
+      const m = String(tempDate.getMonth() + 1).padStart(2, '0');
+      const d = String(tempDate.getDate()).padStart(2, '0');
+      const timeStr = tempTime || '00:00';
+      onChange(`${y}-${m}-${d}T${timeStr}`);
+    }
+    setOpen(false);
+  };
+
+  const displayValue = value
+    ? value.replace('T', ' ').slice(0, 16)
+    : '';
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <div className="flex items-center border border-slate-300 rounded-md h-9 px-2 bg-white cursor-pointer hover:border-slate-400">
+          <span className="flex-1 text-sm text-slate-900 font-normal">
+            {displayValue || <span className="text-slate-400">{placeholder}</span>}
+          </span>
+          <CalendarIcon className="w-4 h-4 text-slate-400" />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={tempDate}
+          onSelect={(d) => setTempDate(d || undefined)}
+          initialFocus
+        />
+        <div className="p-3 border-t border-slate-200 flex items-center gap-2">
+          <input
+            type="time"
+            value={tempTime}
+            onChange={(e) => setTempTime(e.target.value)}
+            className="flex-1 h-8 px-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:border-blue-400"
+          />
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="px-3 h-8 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          >
+            确定
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 export default function SurgeryRequestPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SurgeryTab>('mine');
   const [search, setSearch] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+
+  // 页面顶部患者选择栏
+  const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
+
+  // 表单弹窗（新建 / 重新编辑共用同一个）
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisSurgeryRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
 
+  // 删除确认
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<HisSurgeryRequest | null>(null);
+
+  // 详情页盖章状态
+  const [detailStamped, setDetailStamped] = useState(false);
 
   // 表单状态
   const [form, setForm] = useState({
@@ -166,11 +353,11 @@ export default function SurgeryRequestPage() {
     diagnosisItems: [] as DiagnosisItem[],
     indication: '',
     surgeonName: '乐可',
-    surgeonTitle: '主治医师',
+    surgeonTitle: '',
   });
 
-  // 患者选中 ID（用于 PatientSelect 回显）
-  const [selectedPatientId, setSelectedPatientId] = useState('');
+  // 表单内选中的患者信息（PatientSearchBar 回显用）
+  const [formPatient, setFormPatient] = useState<PatientInfo | null>(null);
   // 手术选中 ID（用于 SurgerySelect 回显）
   const [selectedSurgeryId, setSelectedSurgeryId] = useState('');
   // 诊断选中 ID 数组（用于 DiagnosisSelect 多选回显）
@@ -289,7 +476,7 @@ export default function SurgeryRequestPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
       toast.success('手术申请创建成功');
-      setCreateOpen(false);
+      setFormOpen(false);
       resetForm();
     },
     onError: (err) => {
@@ -403,11 +590,27 @@ export default function SurgeryRequestPage() {
       toast.success('已取消申请');
       setActionDialog({ type: '', open: false });
       setDetailOpen(false);
-      setEditOpen(false);
     },
     onError: (err) => {
       logger.error('取消失败', err);
       const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '取消失败，请重试';
+      toast.error(msg);
+    },
+  });
+
+  // 删除
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteSurgeryRequest(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
+      toast.success('删除成功');
+      setDeleteConfirmOpen(false);
+      setRecordToDelete(null);
+    },
+    onError: (err) => {
+      logger.error('删除手术申请失败', err);
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '删除失败';
       toast.error(msg);
     },
   });
@@ -419,9 +622,9 @@ export default function SurgeryRequestPage() {
     '四级': 'level_4',
   };
 
-  // 患者选择联动：自动回填性别/年龄/科室/床号/住院号/门诊号/诊断（不自动选病区）
-  const handlePatientChange = (patient: Patient) => {
-    setSelectedPatientId(patient.id);
+  // 患者选择联动（PatientSearchBar 选中后自动回填）
+  const handleFormPatientSelect = (patient: PatientInfo) => {
+    setFormPatient(patient);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
     const matchedDept = patient.department
@@ -449,9 +652,9 @@ export default function SurgeryRequestPage() {
       ...prev,
       patientName: patient.name,
       patientGender: genderCode as 'male' | 'female' | 'other',
-      patientAge: String(patient.age || ''),
+      patientAge: patient.age ? patient.age.replace(' 岁', '').replace('岁', '') : '',
       department: patient.department || '',
-      ward: '',
+      ward: patient.ward || '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
       outpatientNo: patient.outpatientNo || '',
@@ -589,7 +792,7 @@ export default function SurgeryRequestPage() {
       site: false,
       anesthesia: false,
     });
-    setSelectedPatientId('');
+    setFormPatient(null);
     setSelectedSurgeryId('');
     setSelectedDiagnosisIds([]);
     setSelectedDiagnosisItems([]);
@@ -598,26 +801,33 @@ export default function SurgeryRequestPage() {
     setSurgeryRows([
       { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
+    setEditingRecordId(null);
   };
 
-  // ===== 编辑相关 =====
+  // ===== 打开新建弹窗（自动带入页面顶部已选患者） =====
+  const openCreateForm = () => {
+    resetForm();
+    if (pagePatient) {
+      handleFormPatientSelect(pagePatient);
+    }
+    setEditingRecordId(null);
+    setFormOpen(true);
+  };
+
+  // ===== 重新编辑：载入记录到表单，打开同一个弹窗 =====
   const openEdit = (record: HisSurgeryRequest) => {
     setSelectedRecord(record);
 
     // 尝试匹配科室 ID（支持编码、名称多种匹配方式）
     let matchedDept: { id: string; name: string } | null = null;
     if (record.department) {
-      // 1. 先按 ID 精确匹配（值可能就是 dept-xxx 编码）
       matchedDept = EXTRA_DEPARTMENTS.find((d) => d.id === record.department) || null;
-      // 2. 按名称精确匹配
       if (!matchedDept) {
         matchedDept = EXTRA_DEPARTMENTS.find((d) => d.name === record.department) || null;
       }
-      // 3. 按 code 匹配
       if (!matchedDept) {
         matchedDept = EXTRA_DEPARTMENTS.find((d) => d.code === record.department) || null;
       }
-      // 4. 模糊名称匹配
       if (!matchedDept) {
         matchedDept =
           EXTRA_DEPARTMENTS.find(
@@ -671,6 +881,21 @@ export default function SurgeryRequestPage() {
       : [];
     const firstSurgeryName = surgeryNamesFromRecord[0] || record.surgeryName || '';
 
+    // 构造 PatientInfo 供 PatientSearchBar 回显
+    const patientInfo: PatientInfo = {
+      id: record.inpatientId || record.clinicRecordId || `record_${record.id}`,
+      name: record.patientName,
+      gender: record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '-',
+      age: record.patientAge ? `${record.patientAge} 岁` : '-',
+      type: record.inpatientId ? 'inpatient' : 'outpatient',
+      inpatientNo: record.inpatientId || '',
+      outpatientNo: record.clinicRecordId || '',
+      department: record.department || '',
+      ward: record.ward || '',
+      bedNo: record.bedNo || '',
+      diagnosis: record.diagnosis || '',
+    };
+
     // 预填充表单数据
     setForm({
       patientName: record.patientName,
@@ -693,6 +918,7 @@ export default function SurgeryRequestPage() {
       surgeonName: record.surgeonName || defaultSurgeonName,
       surgeonTitle: '',
     });
+    setFormPatient(patientInfo);
     setSurgeryFieldDirty({
       level: false,
       code: false,
@@ -728,17 +954,18 @@ export default function SurgeryRequestPage() {
       setSelectedSurgeryId(matchedSurgeryId);
     }
 
-    setSelectedPatientId('');
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId(matchedBedId);
     setSelectedDeptId(matchedDept?.id || '');
-    setEditOpen(true);
+    setEditingRecordId(record.id);
+    setFormOpen(true);
   };
 
+  // 编辑保存
   const editMutation = useMutation({
     mutationFn: () => {
-      if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      if (!editingRecordId) return Promise.reject(new Error('无记录'));
       // 诊断多选数组 join 为逗号分隔字符串，兼容后端 diagnosis string 字段
       const diagnosisStr = form.diagnosisItems
         .map((d) => d.name)
@@ -750,7 +977,7 @@ export default function SurgeryRequestPage() {
         .map((r) => r.surgeryName)
         .join('、');
       const primary = surgeryRows.find((r) => r.surgeryName) || surgeryRows[0];
-      return updateSurgeryRequest(selectedRecord.id, {
+      return updateSurgeryRequest(editingRecordId, {
         patientName: form.patientName,
         patientGender: form.patientGender,
         patientAge: form.patientAge,
@@ -770,7 +997,7 @@ export default function SurgeryRequestPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
       toast.success('手术申请更新成功');
-      setEditOpen(false);
+      setFormOpen(false);
       resetForm();
     },
     onError: (err) => {
@@ -782,16 +1009,24 @@ export default function SurgeryRequestPage() {
 
   const openDetail = (record: HisSurgeryRequest) => {
     setSelectedRecord(record);
+    setDetailStamped(getStampedFromStorage(record.id));
     setDetailOpen(true);
   };
 
   const handleAction = (type: string, record: HisSurgeryRequest) => {
     setSelectedRecord(record);
     setActionForm({});
-    if (type === 'submit' || type === 'start' || type === 'cancel') {
-      setActionDialog({ type, open: true });
-    } else {
-      setActionDialog({ type, open: true });
+    setActionDialog({ type, open: true });
+  };
+
+  const handleDeleteClick = (record: HisSurgeryRequest) => {
+    setRecordToDelete(record);
+    setDeleteConfirmOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (recordToDelete) {
+      deleteMutation.mutate(recordToDelete.id);
     }
   };
 
@@ -836,6 +1071,20 @@ export default function SurgeryRequestPage() {
     completeMutation.isPending ||
     cancelMutation.isPending;
 
+  // 盖章切换
+  const toggleStamp = () => {
+    if (!selectedRecord) return;
+    const next = !detailStamped;
+    setDetailStamped(next);
+    setStampedToStorage(selectedRecord.id, next);
+    // 强制刷新 iframe（重建 srcDoc）
+    if (selectedRecord) {
+      const rec = selectedRecord;
+      setSelectedRecord(null);
+      setTimeout(() => setSelectedRecord(rec), 0);
+    }
+  };
+
   // 签名图 HTML 辅助
   const buildSignatureImgHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
     if (!name) return '';
@@ -844,79 +1093,110 @@ export default function SurgeryRequestPage() {
   };
 
   // ===== A4 文档版式 =====
-  const buildPrintHtml = (r: HisSurgeryRequest, autoPrint = true): string => {
+  const buildPrintHtml = (r: HisSurgeryRequest, stamped: boolean, autoPrint = true): string => {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
-    const formatDate = (iso: string | undefined) => {
-      if (!iso) return '';
-      const d = new Date(iso);
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
-    const requestDate = formatDate(r.createdAt);
+    const requestDate = formatDateTime(r.createdAt);
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const sealUrl = new URL(hospitalSeal, window.location.href).href;
+    const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
 
-    const sigLabelWidth = 120;
+    // 签名图 URL
+    const anesSigUrl = getSignatureByName(r.anesthesiologistName || '', 'anesthesia');
+    const deptApproverSigUrl = getSignatureByName(r.deptApprover || '', 'doctor');
 
-    const buildSigCol = (label: string, name: string, sigUrl: string, date: string) => `
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
-        <div style="display:flex;align-items:flex-end;width:100%;">
-          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
-            ${label}：
-          </span>
-          <div style="flex:1;border-bottom:1px solid #000;min-height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;overflow:visible;">
-            ${sigUrl
-              ? `<div style="display:flex;align-items:flex-end;gap:6px;justify-content:center;">
-                  <img src="${sigUrl}" alt="${name}签名" style="max-height:32px;max-width:140px;width:auto;height:auto;object-fit:contain;opacity:0.9;background:transparent;flex-shrink:0;" />
-                  ${name ? `<span style="font-family:'KaiTi','楷体',serif;font-size:16px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:1px;">${name}</span>` : ''}
-                 </div>`
-              : name
-                ? `<span style="font-family:'KaiTi','楷体',serif;font-size:20px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;">${name}</span>`
-                : ''}
-          </div>
-        </div>
-        <div style="display:flex;align-items:flex-end;margin-top:8px;width:100%;">
-          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
-            日　　期：
-          </span>
-          <div style="flex:1;border-bottom:1px solid #000;min-height:28px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
-            <span style="font-family:'SimSun','宋体',serif;font-size:14px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;font-variant-numeric:tabular-nums;">
-              ${date}
-            </span>
-          </div>
-        </div>
-      </div>
-    `;
+    // 手术医师签名 + 盖章
+    const surgeonStampBlock = buildSignatureStampBlockHtml({
+      doctorName: r.surgeonName || '',
+      signatureImg: surgeonSigUrl,
+      date: requestDate,
+      stamped,
+      stampImg: sealUrl,
+      signLabel: '手术医师签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 麻醉医师签名
+    const anesSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.anesthesiologistName || '',
+      signatureImg: anesSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '麻醉医师签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 科主任签名
+    const deptDirectorSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.deptApprover || '',
+      signatureImg: deptApproverSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '科主任签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 申请医师签名
+    const applicantSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.surgeonName || '',
+      signatureImg: surgeonSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '申请医师签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
 
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>手术申请单 - ${r.patientName}</title>
 <style>
-  @page { size: A4; margin: 15mm 18mm; }
+  @page { size: A4; margin: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: auto; }
+  .print-page { position: relative; width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
   .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
   .info-table td.cell-wrap { white-space: normal; word-break: break-all; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: avoid; width: 100%; }
+  ${SIGNATURE_STAMP_BLOCK_CSS}
+  .ssb-root { margin-top: 0; }
 </style></head><body>
   <div class="print-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '手 术 申 请 单',
-      titleEn: 'SURGERY REQUEST FORM',
+      titleEn: '',
       titleLetterSpacing: '0.25em',
       showDivider: true,
       dividerWidth: '1px',
       titleRightHtml: `申请单号：${r.requestNo || ''}　类型：${typeText}`,
       hospitalBlockWidth: 360,
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
     })}
 
     <table class="info-table">
@@ -952,30 +1232,38 @@ export default function SurgeryRequestPage() {
     <table class="info-table" style="margin-top: 14px;">
       <tr>
         <td class="info-label">拟施麻醉方式</td>
-        <td style="min-width: 25%;">${r.anesthesiaType || ''}</td>
+        <td class="cell-wrap">${r.anesthesiaType || ''}</td>
         <td class="info-label">手术医师</td>
-        <td>${r.surgeonName || ''}</td>
+        <td class="cell-wrap">${r.surgeonName || ''}</td>
         <td class="info-label">手术部位</td>
         <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
       </tr>
       <tr>
         <td class="info-label">麻醉医师</td>
-        <td>${r.anesthesiologistName || ''}</td>
+        <td class="cell-wrap">${r.anesthesiologistName || ''}</td>
         <td class="info-label">拟手术日期</td>
-        <td>${r.scheduledDate || ''}</td>
+        <td>${formatDateTime(r.scheduledDate) || ''}</td>
         <td class="info-label">手术室</td>
         <td>${r.operatingRoom || ''}</td>
       </tr>
     </table>
 
     <div class="signature-block">
-      ${buildSigCol('手术医师签名', r.surgeonName || '', getSignatureByName(r.surgeonName || '', 'doctor'), requestDate)}
-      ${buildSigCol('麻醉医师签名', r.anesthesiologistName || '', getSignatureByName(r.anesthesiologistName || '', 'anesthesia'), requestDate)}
+      <div style="flex:1;min-width:0;">
+        ${surgeonStampBlock}
+      </div>
+      <div style="flex:1;min-width:0;">
+        ${anesSigBlock}
+      </div>
     </div>
 
     <div class="signature-block" style="margin-top: 24px;">
-      ${buildSigCol('科主任签名', r.deptApprover || '', getSignatureByName(r.deptApprover || '', 'doctor'), requestDate)}
-      ${buildSigCol('申请医师签名', r.surgeonName || '', getSignatureByName(r.surgeonName || '', 'doctor'), requestDate)}
+      <div style="flex:1;min-width:0;">
+        ${deptDirectorSigBlock}
+      </div>
+      <div style="flex:1;min-width:0;">
+        ${applicantSigBlock}
+      </div>
     </div>
   </div>
   <script>
@@ -999,7 +1287,7 @@ export default function SurgeryRequestPage() {
       });
       return;
     }
-    const htmlContent = buildPrintHtml(r);
+    const htmlContent = buildPrintHtml(r, detailStamped);
     printWin.document.open();
     printWin.document.write(htmlContent);
     printWin.document.close();
@@ -1012,7 +1300,7 @@ export default function SurgeryRequestPage() {
     }
     toast.info('正在生成图片...');
     try {
-      const html = buildPrintHtml(selectedRecord);
+      const html = buildPrintHtml(selectedRecord, detailStamped);
       const container = document.createElement('div');
       container.innerHTML = html;
       const printNode = container.querySelector('.print-page') as HTMLElement | null;
@@ -1066,7 +1354,7 @@ export default function SurgeryRequestPage() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      const html = buildPrintHtml(blankRecord);
+      const html = buildPrintHtml(blankRecord, false);
       const container = document.createElement('div');
       container.innerHTML = html;
       const printNode = container.querySelector('.print-page') as HTMLElement | null;
@@ -1117,11 +1405,21 @@ export default function SurgeryRequestPage() {
         </div>
         <Button
           className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-          onClick={() => setCreateOpen(true)}
+          onClick={openCreateForm}
         >
           <Plus className="w-4 h-4 mr-1" /> 新建申请
         </Button>
       </div>
+
+      {/* 页面顶部患者搜索栏 */}
+      <Card className="overflow-hidden rounded-lg shadow-sm">
+        <PatientSearchBar
+          patient={pagePatient}
+          onSelect={setPagePatient}
+          placeholder="选择患者后，新建手术申请时将自动回填患者信息"
+          showArrow={false}
+        />
+      </Card>
 
       {/* Tab + 搜索 */}
       <Card className="overflow-hidden rounded-lg shadow-sm">
@@ -1223,7 +1521,7 @@ export default function SurgeryRequestPage() {
                     {item.surgeonName || '-'}
                   </TableCell>
                   <TableCell className="text-xs text-slate-500">
-                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {formatDateTime(item.createdAt)}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -1245,6 +1543,15 @@ export default function SurgeryRequestPage() {
                           <Edit3 className="w-3.5 h-3.5 mr-1" /> 重新编辑
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => handleDeleteClick(item)}
+                        aria-label={`删除 ${item.patientName} 的手术申请`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-1" /> 删除
+                      </Button>
                       {item.status === 'draft' && (
                         <Button
                           size="sm"
@@ -1311,6 +1618,7 @@ export default function SurgeryRequestPage() {
                           variant="ghost"
                           className="h-7 text-xs text-red-500"
                           onClick={() => handleAction('cancel', item)}
+                          aria-label="取消申请"
                         >
                           <X className="w-3.5 h-3.5" />
                         </Button>
@@ -1324,35 +1632,46 @@ export default function SurgeryRequestPage() {
         </div>
       </Card>
 
-      {/* 新建申请对话框 */}
+      {/* 新建 / 编辑共用表单对话框 */}
       <A4DocumentDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title="新建手术申请"
+        open={formOpen}
+        onOpenChange={(o) => { if (!o) { setFormOpen(false); resetForm(); } }}
+        title={editingRecordId ? '编辑手术申请' : '新建手术申请'}
         paperPadding="15mm 18mm"
         footerActions={
           <>
-            <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
+            <Button variant="outline" onClick={() => { setFormOpen(false); resetForm(); }}>
               取消
             </Button>
             <Button
               className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
+              onClick={() => {
+                if (editingRecordId) {
+                  editMutation.mutate();
+                } else {
+                  createMutation.mutate();
+                }
+              }}
+              disabled={
+                (editingRecordId ? editMutation.isPending : createMutation.isPending) ||
+                !form.patientName ||
+                surgeryRows.every((r) => !r.surgeryName)
+              }
             >
-              {createMutation.isPending ? '创建中...' : '创建申请'}
+              {editingRecordId
+                ? (editMutation.isPending ? '保存中...' : '保存修改')
+                : (createMutation.isPending ? '创建中...' : '创建申请')}
             </Button>
           </>
         }
       >
         <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
-              <PatientSelect
-                value={selectedPatientId}
-                onChange={handlePatientChange}
-                placeholder="搜索患者姓名/住院号/门诊号"
-                patientType="all"
+              <Label className="text-sm text-slate-600 mb-1 block">患者 *</Label>
+              <PatientSearchBar
+                patient={formPatient}
+                onSelect={handleFormPatientSelect}
+                placeholder="点击搜索选择患者"
               />
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -1623,274 +1942,21 @@ export default function SurgeryRequestPage() {
                   placeholder="请描述手术指征"
                 />
               </div>
-            </div>
-          </div>
-      </A4DocumentDialog>
 
-      {/* 编辑申请对话框 */}
-      <A4DocumentDialog
-        open={editOpen}
-        onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
-        title="编辑手术申请"
-        paperPadding="15mm 18mm"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
-              取消
-            </Button>
-            <Button
-              className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-              onClick={() => editMutation.mutate()}
-              disabled={editMutation.isPending || !form.patientName || surgeryRows.every((r) => !r.surgeryName)}
-            >
-              {editMutation.isPending ? '保存中...' : '保存修改'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4" style={{ fontSize: 14 }}>
-            <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
-              <Input
-                value={form.patientName}
-                onChange={(e) => setForm({ ...form, patientName: e.target.value })}
-                className="h-9"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
-                <Select
-                  value={form.patientGender}
-                  onValueChange={(v) => setForm({ ...form, patientGender: v })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="male">男</SelectItem>
-                    <SelectItem value="female">女</SelectItem>
-                    <SelectItem value="other">其他</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
-                <Input
-                  value={form.patientAge}
-                  onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
-                  placeholder="岁"
-                  className="h-9"
-                />
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">住院号</Label>
-                <Input
-                  value={form.inpatientNo}
-                  onChange={(e) => setForm({ ...form, inpatientNo: e.target.value })}
-                  className="h-9"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">科室</Label>
-                <DepartmentSelect
-                  value={selectedDeptId}
-                  onChange={handleDepartmentChange}
-                  placeholder="请选择科室"
-                />
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">病房</Label>
-                <Select
-                  value={form.ward}
-                  onValueChange={handleWardChange}
-                  disabled={!form.department}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择科室'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {wardOptions.map((w) => (
-                      <SelectItem key={w} value={w}>
-                        {w}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">床号</Label>
-                <BedSelect
-                  value={selectedBedId}
-                  onChange={handleBedChange}
-                  department={form.department || undefined}
-                  ward={form.ward || undefined}
-                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
-                  disabled={!form.ward}
-                />
-              </div>
-            </div>
-            <div className="border-t border-slate-200 pt-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="text-sm font-medium text-slate-700">手术信息</div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={addSurgeryRow}
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" /> 添加手术
-                </Button>
-              </div>
-
-              {/* 手术行列表：一行一手术 */}
-              <div className="space-y-3 mb-3">
-                {surgeryRows.map((row, idx) => (
-                  <div key={row.id} className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-medium text-slate-500">手术 {idx + 1}</span>
-                      {surgeryRows.length > 1 && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 px-2"
-                          onClick={() => removeSurgeryRow(row.id)}
-                        >
-                          <X className="w-3 h-3 mr-1" /> 移除
-                        </Button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="col-span-2">
-                        <SurgerySelect
-                          value={row.surgeryId}
-                          onChange={(s) => {
-                            const item = s as SurgeryItem;
-                            const details = getSurgeryDetails(
-                              item.name,
-                              item.icd9Code || '',
-                              'icd9cm3',
-                            );
-                            const newLevel = GRADE_TO_LEVEL[details.surgeryGrade] || 'level_2';
-                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
-                            if (idx === 0) {
-                              setSelectedSurgeryId(item.id);
-                              setForm((prev) => {
-                                const next = { ...prev, surgeryName: item.name };
-                                if (!surgeryFieldDirty.level) next.surgeryLevel = newLevel;
-                                if (!surgeryFieldDirty.code) next.surgeryCode = details.code || item.icd9Code || '';
-                                if (!surgeryFieldDirty.site) next.surgerySite = details.bodySite || '';
-                                if (!surgeryFieldDirty.anesthesia) next.anesthesiaType = details.anesthesiaType || '全身麻醉';
-                                return next;
-                              });
-                            }
-                          }}
-                          placeholder="搜索手术名称/编码"
-                          enableModal={false}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs text-slate-500 mb-1 block">级别</Label>
-                        <Select
-                          value={row.surgeryLevel}
-                          onValueChange={(v) => {
-                            const lv = v as HisSurgeryLevel;
-                            updateSurgeryRow(row.id, { surgeryLevel: lv });
-                            if (idx === 0) {
-                              setForm((prev) => ({ ...prev, surgeryLevel: lv }));
-                              setSurgeryFieldDirty((prev) => ({ ...prev, level: true }));
-                            }
-                          }}
-                        >
-                          <SelectTrigger className="h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {SURGERY_LEVELS.map((l) => (
-                              <SelectItem key={l.value} value={l.value}>
-                                {l.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label className="text-xs text-slate-500 mb-1 block">类型</Label>
-                        <Select
-                          value={row.surgeryType}
-                          onValueChange={(v) => {
-                            const tp = v as HisSurgeryType;
-                            updateSurgeryRow(row.id, { surgeryType: tp });
-                            if (idx === 0) {
-                              setForm((prev) => ({ ...prev, surgeryType: tp }));
-                            }
-                          }}
-                        >
-                          <SelectTrigger className="h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {SURGERY_TYPES.map((t) => (
-                              <SelectItem key={t.value} value={t.value}>
-                                {t.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
-                <Select
-                  value={form.anesthesiaType}
-                  onValueChange={(v) => setForm({ ...form, anesthesiaType: v })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ANESTHESIA_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="mb-3">
-                  <Label className="text-sm text-slate-600 mb-1 block">手术医师</Label>
-                  <DoctorSelect
-                    value={form.surgeonName || ''}
-                    onChange={(d) =>
-                      setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
-                    }
-                    placeholder={form.department ? '请选择手术医师' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
-                  />
-                </div>
-              <div className="mb-3">
-                <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
-                <DiagnosisSelect
-                  multiple
-                  value={selectedDiagnosisIds}
-                  selected={selectedDiagnosisItems}
-                  onChange={handleDiagnosisChange}
-                  placeholder="搜索诊断名称或ICD编码，可多选或回车新增自定义诊断"
-                />
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">手术指征</Label>
-                <Textarea
-                  value={form.indication}
-                  onChange={(e) => setForm({ ...form, indication: e.target.value })}
-                  rows={3}
-                  placeholder="请描述手术指征"
+              {/* 医师签名预览 */}
+              <div className="border-t border-slate-200 pt-4 mt-4">
+                <div className="text-sm font-medium text-slate-700 mb-3">医师签名预览</div>
+                <SignatureStampBlock
+                  doctorName={form.surgeonName || ''}
+                  signatureImg={form.surgeonName ? getSignatureByName(form.surgeonName, 'doctor') : ''}
+                  date={formatDateTime(new Date())}
+                  stamped={false}
+                  signLabel="医师签名："
+                  dateLabel="日　　期："
+                  lineWidth={220}
+                  labelWidth={88}
+                  fontSize={14}
+                  alignRight={true}
                 />
               </div>
             </div>
@@ -1915,6 +1981,15 @@ export default function SurgeryRequestPage() {
         paperPadding="0"
         footerActions={
           <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleStamp}
+              className={detailStamped ? 'text-[#2b6cb0] border-[#2b6cb0]' : ''}
+            >
+              <Stamp className="w-4 h-4 mr-1" />
+              {detailStamped ? '取消盖章' : '盖章'}
+            </Button>
             {selectedRecord && selectedRecord.status !== 'completed' && selectedRecord.status !== 'cancelled' && (
               <Button
                 variant="outline"
@@ -1941,7 +2016,7 @@ export default function SurgeryRequestPage() {
         {selectedRecord && (
           <iframe
             title="手术申请单预览"
-            srcDoc={buildPrintHtml(selectedRecord, false)}
+            srcDoc={buildPrintHtml(selectedRecord, detailStamped, false)}
             style={{
               width: '100%',
               height: '100%',
@@ -2010,13 +2085,12 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                    <Input
-                      type="date"
+                    <PopoverDatePicker
                       value={actionForm.scheduledDate || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, scheduledDate: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, scheduledDate: v })
                       }
-                      className="h-9"
+                      placeholder="请选择手术日期"
                     />
                   </div>
                   <div>
@@ -2064,24 +2138,22 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际开始时间</Label>
-                    <Input
-                      type="datetime-local"
+                    <PopoverDateTimePicker
                       value={actionForm.actualStartTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualStartTime: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, actualStartTime: v })
                       }
-                      className="h-9"
+                      placeholder="请选择开始时间"
                     />
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际结束时间</Label>
-                    <Input
-                      type="datetime-local"
+                    <PopoverDateTimePicker
                       value={actionForm.actualEndTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualEndTime: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, actualEndTime: v })
                       }
-                      className="h-9"
+                      placeholder="请选择结束时间"
                     />
                   </div>
                 </div>
@@ -2126,6 +2198,29 @@ export default function SurgeryRequestPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 删除确认对话框 */}
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除该手术申请（{recordToDelete?.patientName || ''} - {recordToDelete?.surgeryName || ''}）吗？
+              删除后不可恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-500 hover:bg-red-600 text-white"
+              onClick={confirmDelete}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? '删除中...' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

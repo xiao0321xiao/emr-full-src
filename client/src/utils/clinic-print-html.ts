@@ -174,11 +174,11 @@ export function buildLekePrintHtml(
 <html><head><meta charset="utf-8">
 <title>${docTitle}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  @page { size: A4 portrait; margin: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-logo { width: 42px; height: 42px; max-width: 42px; max-height: 42px; object-fit: contain; flex-shrink: 0; }
   .print-hospital-block { display: flex; flex-direction: column; justify-content: center; }
   .print-hospital-name { font-size: 36px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 0.35em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; white-space: nowrap; }
   .print-hospital-en { font-size: 12px; color: #4a5568; letter-spacing: 0; margin-top: 2px; font-family: "Times New Roman", Times, 'SimSun', serif; white-space: nowrap; transform-origin: left center; }
@@ -198,6 +198,59 @@ export function buildLekePrintHtml(
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
   table { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; }
+  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
+  .input-underline,
+  .border-dashed,
+  [class*="divider"]:not(table *):not(table),
+  .brace-field-trigger > span:first-child,
+  .brace-field-trigger > span:last-child,
+  .field-placeholder::before,
+  .field-placeholder::after,
+  input::placeholder,
+  textarea::placeholder,
+  [class*="calendar-icon"],
+  [class*="chevron"]:not(button),
+  .select-arrow,
+  input[type="radio"],
+  .radio-circle,
+  .radio-group-item [role="radio"],
+  [class*="badge"]:not([class*="sign"]),
+  .section-edit-bar,
+  .field-toolbar,
+  .plus-icon,
+  .add-icon,
+  .lucide-plus {
+    display: none !important;
+  }
+  input, textarea, select {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+  }
+  /* 保留：签名横线 */
+  .signature-line,
+  .sign-line,
+  .consent-sign-line {
+    border-bottom: 1px solid #000 !important;
+  }
+  /* 保留：表格框线 */
+  table, th, td {
+    border-color: #000 !important;
+  }
+  /* 徽章去背景去色但保留文字 */
+  [class*="badge"] {
+    background: transparent !important;
+    border: none !important;
+    color: #000 !important;
+  }
+  .bg-red-500, .bg-red-100, .bg-amber-100, .bg-teal-100, .bg-purple-100 {
+    background: transparent !important;
+  }
+  .text-red-600, .text-red-700, .text-amber-600, .text-teal-600, .text-purple-600 {
+    color: #000 !important;
+  }
 </style></head><body>
   <div class="print-header">
     <div class="print-logo-wrap">

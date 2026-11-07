@@ -1199,7 +1199,7 @@ export default function AdmissionPage() {
 <html><head><meta charset="utf-8">
 <title>住院证 - ${cert.registrationNo || ''}</title>
 <style>
-  @page { size: A4 portrait; margin: 18mm 20mm; }
+  @page { size: A4 portrait; margin: 0; }
   body {
     font-family: "SimSun", "宋体", serif;
     font-size: 22px;
@@ -1352,7 +1352,7 @@ export default function AdmissionPage() {
     ${buildPrintHeaderHtml({
       emblemUrl: new URL(nailongEmblem, window.location.href).href,
       hospitalName: '奶龙国第一人民医院',
-      hospitalEn: "THE FIRST PEOPLE'S HOSPITAL OF NAILONG",
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
       title: '住　　院　　证',
       cnFontSize: 32,
       cnLetterSpacing: '2px',
@@ -1531,7 +1531,7 @@ export default function AdmissionPage() {
       const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} embedded />);
       const container = document.createElement('div');
       container.setAttribute('data-no-export-padding', '');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
       container.innerHTML = html;
       document.body.appendChild(container);
       try {

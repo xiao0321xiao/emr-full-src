@@ -7,7 +7,7 @@
  * 3. RichTextEditor 编辑器内字段
  *
  * 统一规则：
- * - 编辑态：{{字段名}} + 极浅底纹 + 灰色文字
+ * - 编辑态：{字段名} + 极浅底纹 + 灰色文字
  * - 展示/打印态（有值）：正常值，无边框无背景
  * - 展示/打印态（无值）：下划线 + 透明文字
  */
@@ -31,6 +31,6 @@ export const FIELD_DISPLAY_STYLE =
 export function buildBraceFieldHtml(key: string, label: string): string {
   return (
     `<span class="field-placeholder" data-field="${key}" data-label="${label}" ` +
-    `style="${FIELD_BRACE_EDIT_STYLE}">{{${label}}}</span>`
+    `style="${FIELD_BRACE_EDIT_STYLE}">{${label}}</span>`
   );
 }

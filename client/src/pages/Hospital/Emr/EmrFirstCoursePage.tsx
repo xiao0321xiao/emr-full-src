@@ -47,7 +47,7 @@ interface CourseNote {
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export default function EmrFirstCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -257,7 +257,7 @@ export default function EmrFirstCoursePage() {
 <html><head><meta charset="utf-8">
 <title>首次病程记录</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; margin-bottom: 0 !important; }

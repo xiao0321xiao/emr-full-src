@@ -75,7 +75,7 @@ const PATHOGENS = [
 const SEED_CASES: InfectionCase[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const STATUS_LABELS: Record<string, string> = {
   active: '处理中',
   resolved: '已控制',
@@ -219,7 +219,7 @@ export default function IcuInfectionPage() {
 <title>ICU 感染控制记录</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
 
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }

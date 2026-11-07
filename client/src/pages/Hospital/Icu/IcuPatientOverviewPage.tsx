@@ -59,7 +59,7 @@ interface IcuPatient {
 const SEED_PATIENTS: IcuPatient[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const STATUS_LABELS: Record<string, string> = {
   critical: '危重',
   serious: '病重',
@@ -154,7 +154,7 @@ export default function IcuPatientOverviewPage() {
 <title>ICU 患者监护记录</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
 
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }

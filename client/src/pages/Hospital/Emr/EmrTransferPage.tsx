@@ -19,7 +19,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import PatientSelect from '@client/src/components/PatientSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
@@ -53,7 +54,7 @@ interface TransferRecord {
 const INITIAL_RECORDS: TransferRecord[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export default function EmrTransferPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -62,6 +63,43 @@ export default function EmrTransferPage() {
   const [signingToDoctor, setSigningToDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
+
+  const patientInfoToPatient = (info: PatientInfo): Patient => ({
+    id: info.id,
+    patientNo: info.inpatientNo || info.outpatientNo || info.id,
+    inpatientNo: info.inpatientNo,
+    outpatientNo: info.outpatientNo,
+    name: info.name,
+    gender: info.gender || '男',
+    age: info.age ? info.age.replace(' 岁', '').replace('岁', '') : '',
+    phone: info.phone || '',
+    idCard: info.idCardNo || '',
+    address: '',
+    department: info.department || info.clinicDept || '',
+    ward: info.ward,
+    bedNo: info.bedNo,
+    patientType: info.type === 'inpatient' ? '住院' : '门诊',
+    admissionDate: info.admissionDate,
+    diagnosis: info.diagnosis || '',
+    status: info.status,
+  });
+
+  const patientInfo: PatientInfo | null = patient
+    ? {
+        id: patient.id,
+        name: patient.name,
+        gender: patient.gender || '-',
+        age: patient.age ? `${patient.age} 岁` : '-',
+        type: patient.patientType === '住院' || patient.patientType === 'inpatient' ? 'inpatient' : 'outpatient',
+        inpatientNo: patient.inpatientNo,
+        outpatientNo: patient.outpatientNo,
+        department: patient.department,
+        ward: patient.ward,
+        bedNo: patient.bedNo,
+        admissionDate: patient.admissionDate,
+        diagnosis: patient.diagnosis,
+      }
+    : null;
 
   const STORAGE_KEY = 'emr_transfer';
 
@@ -209,7 +247,7 @@ export default function EmrTransferPage() {
 <html><head><meta charset="utf-8">
 <title>转科记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -342,9 +380,9 @@ export default function EmrTransferPage() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div className="w-64">
-            <PatientSelect
-              value={patient?.id}
-              onChange={setPatient}
+            <PatientSearchBar
+              patient={patientInfo}
+              onSelect={(p) => setPatient(patientInfoToPatient(p))}
               placeholder="选择患者"
             />
           </div>

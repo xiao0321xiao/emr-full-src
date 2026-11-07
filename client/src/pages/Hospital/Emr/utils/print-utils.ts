@@ -57,7 +57,7 @@ function writeAndPrint(
   // 给 body 加显式可见性保证，防止继承宿主页面样式导致打印空白
   const htmlWithBodyGuarantee = fullHtml.replace(
     /<body([^>]*)>/i,
-    '<body$1 style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+    (_, attrs: string) => `<body${attrs} style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">`
   );
 
   printWindow.document.open();
@@ -147,7 +147,7 @@ export function getPrintHeaderCss(): string {
  */
 export function getPrintA4Css(): string {
   return `
-  @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: "SimSun", "宋体", serif;
@@ -343,7 +343,7 @@ export async function exportEmrPdf(
         // 给 body 加可见性保证，防止继承宿主样式；加 pdf-export 类抑制屏幕预览的纸张效果
         const htmlWithBodyGuarantee = fullHtml.replace(
           /<body([^>]*)>/i,
-          '<body$1 class="pdf-export" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+          (_, attrs: string) => `<body${attrs} class="pdf-export print-clean-mode" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">`
         );
 
         doc.open();
@@ -356,6 +356,32 @@ export async function exportEmrPdf(
         if (!body) {
           throw new Error('iframe body 未就绪');
         }
+
+        // 注入打印清理样式（隐藏装饰横线、花括号、单选圆圈等）
+        const cleanStyle = iframeDoc.createElement('style');
+        cleanStyle.textContent = `
+          .input-underline, .border-dashed, [class*="divider"]:not(table *):not(table),
+          .brace-field-trigger > span:first-child, .brace-field-trigger > span:last-child,
+          .field-placeholder::before, input::placeholder, textarea::placeholder,
+          [class*="calendar-icon"], [class*="chevron"]:not(button), .select-arrow,
+          input[type="radio"]::before, input[type="radio"],
+          .radio-circle, [class*="badge"]:not([class*="sign"]),
+          .section-edit-bar, .field-toolbar {
+            display: none !important;
+          }
+          input, textarea, select {
+            border: none !important;
+            background: transparent !important;
+            outline: none !important;
+          }
+          .signature-line {
+            border-bottom: 1px solid #000 !important;
+          }
+          table, th, td {
+            border-color: #000 !important;
+          }
+        `;
+        iframeDoc.head.appendChild(cleanStyle);
 
         if (cancelled) return;
 
@@ -427,6 +453,8 @@ export async function exportEmrPdf(
         // 支持混合方向：纵向 .doc-page，横版 .doc-page.doc-page-landscape
         const pageEls = Array.from(body.querySelectorAll<HTMLElement>('.doc-page'));
 
+        let pdf: InstanceType<typeof jsPDF> | null = null;
+
         if (pageEls.length > 0) {
           // ===== 有 .doc-page 包装：逐元素截图，支持混合方向 =====
           // .doc-page-landscape 内部可能有多个 .landscape-page（医嘱单多页），需逐页截图
@@ -451,7 +479,7 @@ export async function exportEmrPdf(
           const totalPages = pdfPages.length;
           toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
 
-          const pdf = new jsPDF({
+          pdf = new jsPDF({
             unit: 'mm',
             format: 'a4',
             orientation: 'portrait',
@@ -492,7 +520,8 @@ export async function exportEmrPdf(
                 pageTimeoutPromise,
               ]) as HTMLCanvasElement;
             } catch (pageErr: unknown) {
-              throw pageErr;
+              const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+              throw new Error(`第 ${i + 1} 页失败：${msg}`);
             }
 
             if (cancelled) {
@@ -547,7 +576,7 @@ export async function exportEmrPdf(
           const totalPages = Math.max(1, Math.ceil(bodyHeight / PORTRAIT_HEIGHT_PX));
           toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
 
-          const pdf = new jsPDF({
+          pdf = new jsPDF({
             unit: 'mm',
             format: 'a4',
             orientation: 'portrait',
@@ -585,7 +614,8 @@ export async function exportEmrPdf(
                 pageTimeoutPromise,
               ]) as HTMLCanvasElement;
             } catch (pageErr: unknown) {
-              throw pageErr;
+              const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+              throw new Error(`第 ${i + 1} 页失败：${msg}`);
             }
 
             if (cancelled) {
@@ -631,9 +661,10 @@ export async function exportEmrPdf(
         }
 
         if (cancelled) return;
-
-        pdf.save(`${fileName}.pdf`);
-        toast.success('PDF 已导出');
+        if (pdf) {
+          pdf.save(`${fileName}.pdf`);
+          toast.success('PDF 已导出');
+        }
       })(),
       totalTimeoutPromise,
     ]);

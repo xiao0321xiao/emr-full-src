@@ -256,7 +256,7 @@ const SmartReportPage: React.FC = () => {
 <html><head><meta charset="utf-8">
 <title>智能测评报告</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm 18mm; }
+  @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;

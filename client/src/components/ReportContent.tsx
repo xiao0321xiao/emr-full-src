@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import type { CallbackDataParams } from 'echarts/types/dist/shared';
@@ -7,6 +7,7 @@ import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
 import DoctorSignature from './DoctorSignature';
@@ -202,6 +203,45 @@ const ReportContent: React.FC<ReportContentProps> = ({
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
 
   const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
+
+  const cnNameRef = useRef<HTMLDivElement>(null);
+  const enNameRef = useRef<HTMLDivElement>(null);
+
+  // 英文院名与中文院名等宽适配
+  useEffect(() => {
+    const cn = cnNameRef.current;
+    const en = enNameRef.current;
+    if (!cn || !en) return;
+    const targetW = cn.getBoundingClientRect().width;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    const enW = en.getBoundingClientRect().width;
+    const text = en.textContent || '';
+    const gaps = text.length - 1;
+    const fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
+    const maxLsEm = 0.12;
+    const maxLsPx = maxLsEm * fontSize;
+
+    if (gaps > 0 && enW > 0 && targetW > 0) {
+      const diff = targetW - enW;
+      const ls = diff / gaps;
+      if (ls > 0 && ls <= maxLsPx) {
+        en.style.letterSpacing = ls + 'px';
+      } else if (ls > maxLsPx) {
+        en.style.letterSpacing = maxLsPx + 'px';
+        const lsW = en.getBoundingClientRect().width;
+        if (lsW < targetW) {
+          const scale = targetW / lsW;
+          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
+          en.style.transformOrigin = 'center top';
+        }
+      } else if (diff < 0) {
+        const scale2 = targetW / enW;
+        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
+        en.style.transformOrigin = 'center top';
+      }
+    }
+  }, []);
 
   const levelColor = getLevelColor(safeResultLevel);
 
@@ -1388,7 +1428,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     lineHeight: '1.6',
     color: '#333',
     background: '#fff',
-    padding: '20mm 18mm',
+    padding: '20mm',
     width: '210mm',
     minHeight: 'auto',
     margin: '0 auto',
@@ -1421,7 +1461,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         @media print {
           @page {
             size: A4 portrait;
-            margin: 20mm 15mm 18mm 15mm;
+            margin: 20mm;
             @top-center {
               content: "心理测评助手 · 测评报告";
               font-size: 10pt;
@@ -1437,7 +1477,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           }
           @page :first {
             @top-center { content: ""; }
-            margin-top: 12mm;
+            margin-top: 20mm;
           }
           html, body {
             margin: 0 !important;
@@ -1602,6 +1642,40 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
       {/* 报告头部 - 打印时不拆页 */}
       <div className="report-header">
+        {/* 0. 医院院名（中英双语，英文等宽适配中文） */}
+        <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+          <div
+            ref={cnNameRef}
+            style={{
+              display: 'inline-block',
+              fontSize: '22px',
+              fontWeight: 'bold',
+              fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
+              letterSpacing: '0.35em',
+              paddingLeft: '0.35em',
+              lineHeight: 1.25,
+              color: '#1a202c',
+            }}
+          >
+            {HOSPITAL_CN_NAME}
+          </div>
+          <div
+            ref={enNameRef}
+            style={{
+              display: 'inline-block',
+              fontSize: '11px',
+              fontFamily: "'Times New Roman', Times, serif",
+              color: '#000',
+              marginTop: '2px',
+              lineHeight: 1.25,
+              transformOrigin: 'center top',
+              textTransform: 'uppercase',
+            }}
+          >
+            {HOSPITAL_EN_NAME}
+          </div>
+        </div>
+
         {/* 1. 右上角编号 */}
         <div style={reportIdStyle}>编号：{reportNo}</div>
 
@@ -2822,7 +2896,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+              <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
                 <Image
                   src={getDoctorSignature('乐可')}
                   alt="签名"
@@ -2832,9 +2906,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     const fb = target.nextElementSibling as HTMLElement | null;
                     if (fb) fb.style.display = 'inline';
                   }}
-                  style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }}
+                  style={{ maxWidth: '120px', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none', display: 'block' }}
                 />
-                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '24px', lineHeight: 1 }}>乐可</span>
+                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '20px', lineHeight: 1 }}>乐可</span>
               </div>
             )}
           </div>
@@ -2857,7 +2931,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+              <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
                 <Image
                   src={getDoctorSignature('乐可')}
                   alt="签名"
@@ -2867,7 +2941,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     const fb = target.nextElementSibling as HTMLElement | null;
                     if (fb) fb.style.display = 'inline';
                   }}
-                  style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }}
+                  style={{ maxWidth: '120px', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none', display: 'block' }}
                 />
                 <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '24px', lineHeight: 1 }}>乐可</span>
               </div>

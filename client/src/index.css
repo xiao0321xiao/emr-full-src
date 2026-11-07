@@ -184,7 +184,7 @@ textarea {
 
   @page {
     size: A4 portrait;
-    margin: 20mm 15mm 18mm 15mm;
+    margin: 0;
     @top-center {
       content: "心理测评助手 · 测评报告";
       font-size: 10pt;
@@ -602,7 +602,7 @@ textarea {
 
   @page {
     size: A4 portrait;
-    margin: 8mm 15mm 12mm 15mm;
+    margin: 0;
     counter-increment: page;
     @bottom-center {
       content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
@@ -1313,7 +1313,7 @@ img[alt*="sig"] {
 
   @page {
     size: A4 portrait;
-    margin: 15mm;
+    margin: 0;
   }
 
   html,
@@ -1827,6 +1827,47 @@ img[alt*="sig"] {
     page-break-after: auto;
     break-after: auto;
   }
+
+  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
+  body.emr-print-mode .input-underline,
+  body.emr-print-mode .border-dashed,
+  body.emr-print-mode [class*="divider"]:not(table *):not(table),
+  body.emr-print-mode .brace-field-trigger > span:first-child,
+  body.emr-print-mode .brace-field-trigger > span:last-child,
+  body.emr-print-mode .field-placeholder::before,
+  body.emr-print-mode .field-placeholder::after,
+  body.emr-print-mode input::placeholder,
+  body.emr-print-mode textarea::placeholder,
+  body.emr-print-mode [class*="calendar-icon"],
+  body.emr-print-mode [class*="chevron"]:not(button),
+  body.emr-print-mode .select-arrow,
+  body.emr-print-mode input[type="radio"],
+  body.emr-print-mode .radio-circle,
+  body.emr-print-mode [class*="badge"]:not([class*="sign"]),
+  body.emr-print-mode .section-edit-bar,
+  body.emr-print-mode .field-toolbar,
+  body.emr-print-mode [data-hide-on-print] {
+    display: none !important;
+  }
+  body.emr-print-mode input,
+  body.emr-print-mode textarea,
+  body.emr-print-mode select {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+  }
+  /* 保留：签名横线、表格框线 */
+  body.emr-print-mode .signature-line,
+  body.emr-print-mode .sign-line {
+    border-bottom: 1px solid #000 !important;
+  }
+  body.emr-print-mode table,
+  body.emr-print-mode th,
+  body.emr-print-mode td {
+    border-color: #000 !important;
+  }
 }
 
 /* ========== EMR 文书真表格样式 ========== */
@@ -1931,4 +1972,182 @@ img[alt*="sig"] {
 
 .print-rich-value p {
   margin: 0 0 6px 0;
+}
+
+/* ============================================================
+ * print-clean-mode：打印 / 导出时隐藏装饰元素
+ * 适用：打印（body.print-clean-mode）+ 导出图片（容器加 .print-clean-mode）
+ * 保留：正式内容、表格边框、签名横线
+ * 隐藏：输入框底边线、虚线分隔、浅灰分割线、placeholder、
+ *       花括号装饰、日历/下拉图标、单选多选圆圈、徽章底色
+ * ============================================================ */
+
+/* ---------- 打印态：全局隐藏装饰元素 ---------- */
+@media print {
+  .input-underline,
+  .border-dashed,
+  [class*="divider"]:not(table *):not(table),
+  [class*="placeholder"]:not(input):not(textarea):not(select),
+  .brace-field-trigger > span:first-child,
+  .brace-field-trigger > span:last-child,
+  .field-placeholder::before,
+  .field-placeholder::after,
+  .calendar-icon,
+  [data-slot="calendar-icon"],
+  .chevron-down,
+  [class*="radio-circle"],
+  [class*="checkbox-box"],
+  [role="img"]:not(img),
+  [data-lucide]:not(.lucide-plus) {
+    display: none !important;
+  }
+
+  /* placeholder 文字隐藏 */
+  input::placeholder,
+  textarea::placeholder,
+  select::placeholder,
+  input::-webkit-input-placeholder,
+  textarea::-webkit-input-placeholder {
+    color: transparent !important;
+    opacity: 0 !important;
+  }
+
+  /* 徽章：去掉背景和边框，只留文字 */
+  [class*="badge"],
+  [class*="Badge"],
+  [data-badge],
+  [data-ai-badge] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+
+  /* 表单输入框：去掉边框、背景、阴影，只留文字 */
+  .emr-field-input,
+  .emr-input,
+  input,
+  textarea,
+  select {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #000 !important;
+  }
+
+  /* 保留表格所有边框 */
+  table,
+  th,
+  td,
+  thead,
+  tbody,
+  tr {
+    border: inherit !important;
+  }
+  table {
+    border-collapse: collapse !important;
+  }
+
+  /* 保留签名横线 */
+  .signature-line,
+  .sign-line {
+    display: inline-block !important;
+    border-bottom: 1px solid #333 !important;
+  }
+
+  /* 花括号字段按钮：去背景去边框，只显示值文字 */
+  .brace-field-trigger {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    cursor: text !important;
+    color: #000 !important;
+  }
+}
+
+/* ---------- 导出图片 / 通用：容器加 .print-clean-mode ---------- */
+.print-clean-mode .input-underline,
+.print-clean-mode .border-dashed,
+.print-clean-mode [class*="divider"]:not(table *):not(table),
+.print-clean-mode [class*="placeholder"]:not(input):not(textarea):not(select),
+.print-clean-mode .brace-field-trigger > span:first-child,
+.print-clean-mode .brace-field-trigger > span:last-child,
+.print-clean-mode .field-placeholder::before,
+.print-clean-mode .field-placeholder::after,
+.print-clean-mode .calendar-icon,
+.print-clean-mode [data-slot="calendar-icon"],
+.print-clean-mode .chevron-down,
+.print-clean-mode [class*="radio-circle"],
+.print-clean-mode [class*="checkbox-box"],
+.print-clean-mode [role="img"]:not(img),
+.print-clean-mode [data-lucide]:not(.lucide-plus) {
+  display: none !important;
+}
+
+/* placeholder 文字隐藏 */
+.print-clean-mode input::placeholder,
+.print-clean-mode textarea::placeholder,
+.print-clean-mode select::placeholder,
+.print-clean-mode input::-webkit-input-placeholder,
+.print-clean-mode textarea::-webkit-input-placeholder {
+  color: transparent !important;
+  opacity: 0 !important;
+}
+
+/* 徽章：去掉背景和边框，只留文字 */
+.print-clean-mode [class*="badge"],
+.print-clean-mode [class*="Badge"],
+.print-clean-mode [data-badge],
+.print-clean-mode [data-ai-badge] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: #000 !important;
+}
+
+/* 表单输入框：去掉边框、背景、阴影，只留文字 */
+.print-clean-mode .emr-field-input,
+.print-clean-mode .emr-input,
+.print-clean-mode input,
+.print-clean-mode textarea,
+.print-clean-mode select {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: #000 !important;
+}
+
+/* 保留表格所有边框 */
+.print-clean-mode table,
+.print-clean-mode th,
+.print-clean-mode td,
+.print-clean-mode thead,
+.print-clean-mode tbody,
+.print-clean-mode tr {
+  border: inherit !important;
+}
+.print-clean-mode table {
+  border-collapse: collapse !important;
+}
+
+/* 保留签名横线 */
+.print-clean-mode .signature-line,
+.print-clean-mode .sign-line {
+  display: inline-block !important;
+  border-bottom: 1px solid #333 !important;
+}
+
+/* 花括号字段按钮：去背景去边框，只显示值文字 */
+.print-clean-mode .brace-field-trigger {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  cursor: text !important;
+  color: #000 !important;
 }

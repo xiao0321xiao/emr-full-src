@@ -266,7 +266,7 @@ export default function EmrSurgeryNotePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>手术记录</title>
 <style>
-@page { size: A4 portrait; margin: 15mm; }
+@page { size: A4 portrait; margin: 0; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
@@ -479,7 +479,7 @@ ${EMR_SECTION_TITLE_CSS}
               <Image src={nailongEmblem} alt="医院院徽" className="print-emblem" />
               <div className="print-hospital-block">
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
               </div>
             </div>
             <div className="emr-patient-bar text-right">

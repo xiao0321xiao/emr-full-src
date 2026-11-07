@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -12,10 +12,13 @@ import {
   Upload,
   Edit3,
   Download,
+  Printer,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { Button } from '@client/src/components/ui/button';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
@@ -36,6 +39,11 @@ import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
+import { renderToStaticMarkup } from 'react-dom/server';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
+import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
+import { formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 
 const PAGE_SIZE = 10;
 /** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
@@ -271,6 +279,330 @@ const ClinicListPage = () => {
     diagnosis: '',
     content: '',
   });
+
+  // A4 查看弹窗状态
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<MergedRecord | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  // ========== 构建 LekeOutpatientRecordA4 的 props（查看/打印/导出同源） ==========
+  const buildViewProps = useCallback((record: MergedRecord) => {
+    // 性别转换：male/female → 男/女，其他原值透传
+    let gender = record.gender || '';
+    if (gender === 'male') gender = '男';
+    else if (gender === 'female') gender = '女';
+
+    // 诊断文本：按 diagnoses 数组拼成多行（同 buildDiagnosisHtml 逻辑）
+    const diagnoses = record.diagnoses || [];
+    let diagnosisText = '';
+    if (diagnoses.length > 0) {
+      const lines = diagnoses.map((d, i) => {
+        const name =
+          d.displayName ||
+          getDiagnosisDisplayName(d.diseaseKey, d.displayName) ||
+          d.diseaseKey ||
+          '';
+        return `${i + 1}. ${name}`;
+      });
+      diagnosisText = lines.length === 1
+        ? lines[0].replace(/^\d+\.\s*/, '')
+        : lines.join('\n');
+    } else if (record.diagnoses) {
+      diagnosisText = Array.isArray(record.diagnoses)
+        ? record.diagnoses.map((d: { name?: string; diagnosisName?: string }) => d.name || d.diagnosisName || '').filter(Boolean).join('、')
+        : String(record.diagnoses);
+    }
+
+    // 治疗方案文本
+    const treatmentPlanText = formatTreatmentPlanDisplay(
+      (record.treatmentPlan || []) as unknown as Parameters<typeof formatTreatmentPlanDisplay>[0]
+    );
+
+    // 就诊日期
+    const visitDateRaw = record.visitDate || record.createdAt;
+    let visitDate = '';
+    if (visitDateRaw) {
+      try {
+        visitDate = new Date(visitDateRaw).toLocaleDateString('zh-CN');
+      } catch {
+        visitDate = '';
+      }
+    }
+
+    // 科室显示名
+    const deptName = record.department
+      ? (() => {
+          try {
+            return getDepartmentDisplay(record.department) || record.department;
+          } catch {
+            return record.department;
+          }
+        })()
+      : '';
+
+    return {
+      patientName: record.patientName || '',
+      gender,
+      age: record.age || '',
+      patientNo: record.recordNo || record.id || '',
+      department: deptName,
+      visitDate,
+      phone: record.phone || '',
+      chiefComplaint: record.chiefComplaint || '',
+      presentIllness: record.presentIllness || '',
+      pastHistory: record.pastHistory || '',
+      personalHistory: record.personalHistory || '',
+      familyHistory: record.familyHistory || '',
+      physicalExam:
+        typeof record.physicalExam === 'string'
+          ? record.physicalExam
+          : record.physicalExam?.general || '',
+      auxiliaryExam: record.auxiliaryExam || '',
+      preliminaryDiagnosis: diagnosisText,
+      diagnosis: diagnosisText,
+      treatmentPlan: treatmentPlanText,
+      doctorName: record.doctorName || '乐可',
+      showSeal: true,
+      allPages: true,
+    };
+  }, []);
+
+  // ========== 收集 A4 门诊病历打印所需 CSS ==========
+  const collectA4PrintStyles = useCallback((): string => {
+    const rules: string[] = [];
+    try {
+      for (const sheet of document.styleSheets) {
+        let cssRules: CSSRuleList | null = null;
+        try {
+          cssRules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        if (!cssRules) continue;
+        for (let i = 0; i < cssRules.length; i++) {
+          const rule = cssRules[i];
+          const text = rule.cssText;
+          if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img|\.a4-canvas|\.padding-tight|\.a4op-page/.test(text)) {
+            rules.push(text);
+          }
+        }
+      }
+    } catch {
+      // 收集失败不影响
+    }
+    // 兜底关键样式
+    if (rules.length < 5) {
+      rules.push(`
+.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
+.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
+.a4op-emblem { width: 42px; height: 42px; max-width: 42px; max-height: 42px; object-fit: contain; border-radius: 50%; flex-shrink: 0; display: block; }
+.a4op-hospital-block { display: flex; flex-direction: column; justify-content: center; align-items: center; flex-shrink: 0; }
+.a4op-hospital-cn { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 27px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+.a4op-hospital-en { font-family: "Times New Roman", Times, "SimSun", serif; font-size: 11px; font-weight: normal; color: #4a5568; line-height: 1.2; margin-top: 2px; }
+.a4op-title-block { text-align: center; margin-top: 6px; margin-bottom: 2px; }
+.a4op-title { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 22px; font-weight: bold; color: #000; letter-spacing: 0.5em; line-height: 1.3; text-indent: 0.5em; }
+.a4op-title-divider { border-bottom: 1px solid #000; margin-top: 8px; margin-bottom: 10px; }
+.a4op-patient-info { margin-bottom: 14px; }
+.a4op-info-row { display: flex; align-items: baseline; gap: 4px 16px; padding-bottom: 2px; margin-bottom: 4px; border-bottom: 1px solid #000; }
+.a4op-info-field { display: flex; align-items: baseline; flex: 1; min-width: 0; }
+.a4op-info-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; vertical-align: baseline; flex-shrink: 0; font-size: 14px; color: #000; line-height: 1.8; }
+.a4op-info-value { flex: 1; min-width: 0; text-align: center; padding-bottom: 1px; font-size: 14px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a4op-body { font-size: 14px; line-height: 1.8; color: #000; text-align: left; }
+.a4op-section { margin-bottom: 4px; text-align: left; }
+.a4op-section-label { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-weight: bold; font-size: 15px; color: #000; display: inline; margin-right: 4px; }
+.a4op-section-content { display: inline; font-size: 14px; color: #000; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
+.a4op-seal { position: absolute; right: -10px; top: -30px; width: 100px; height: 100px; opacity: 0.85; pointer-events: none; object-fit: contain; z-index: 0; }
+.a4-paper::after { content: ""; display: table; clear: both; }
+`);
+    }
+    return rules.join('\n');
+  }, []);
+
+  const handleViewRecord = useCallback((record: MergedRecord) => {
+    setViewingRecord(record);
+    setViewDialogOpen(true);
+  }, []);
+
+  // ========== 打印：用 LekeOutpatientRecordA4 渲染 + iframe 打印 ==========
+  const handlePrintViewing = useCallback(() => {
+    if (!viewingRecord) return;
+    try {
+      const props = buildViewProps(viewingRecord);
+      const reactElement = <LekeOutpatientRecordA4 {...props} />;
+      const bodyHtml = renderToStaticMarkup(reactElement);
+      const cssStyles = collectA4PrintStyles();
+
+      const fullHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>模拟门诊病历</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { visibility: visible !important; display: block !important; }
+${cssStyles}
+@media print {
+  .a4-canvas { background: transparent; padding: 0; }
+  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 20mm; page-break-after: always; }
+  .a4-paper:last-child { page-break-after: auto; }
+}
+</style>
+<script>
+// 英文院名等宽自适应
+(function() {
+  function matchEnWidth() {
+    var cn = document.querySelector('.a4op-hospital-cn');
+    var en = document.querySelector('.a4op-hospital-en');
+    if (!cn || !en) return;
+    var cnWidth = cn.getBoundingClientRect().width;
+    if (cnWidth === 0) return;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    var enWidth = en.getBoundingClientRect().width;
+    var text = en.textContent || '';
+    var gaps = text.length - 1;
+    if (gaps <= 0 || enWidth <= 0) return;
+    var enFontSize = 11;
+    var maxLsPx = 0.12 * enFontSize;
+    var diff = cnWidth - enWidth;
+    var ls = diff / gaps;
+    if (ls > 0 && ls <= maxLsPx) {
+      en.style.letterSpacing = ls + 'px';
+      en.style.transform = 'none';
+    } else if (ls > maxLsPx) {
+      var approxLsW = enWidth + maxLsPx * gaps;
+      var scale = cnWidth / approxLsW;
+      en.style.letterSpacing = maxLsPx + 'px';
+      en.style.transform = 'scaleX(' + scale + ')';
+      en.style.transformOrigin = 'left center';
+    } else if (diff < 0) {
+      var scale2 = cnWidth / enWidth;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'scaleX(' + scale2 + ')';
+      en.style.transformOrigin = 'left center';
+    }
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
+  }
+  if (document.readyState === 'complete') {
+    matchEnWidth();
+  } else {
+    window.addEventListener('load', matchEnWidth);
+  }
+})();
+</script>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
+
+      // 用 iframe 方式打印（不弹新窗口）
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText =
+        'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
+      iframe.title = '模拟门诊病历';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        toast.error('打印初始化失败');
+        return;
+      }
+      doc.open();
+      doc.write(fullHtml);
+      doc.close();
+      const cleanup = () => {
+        try {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        } catch {
+          // ignore
+        }
+      };
+      const doPrint = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          setTimeout(cleanup, 1000);
+        } catch {
+          cleanup();
+        }
+      };
+      iframe.onload = () => {
+        setTimeout(doPrint, 300);
+      };
+      setTimeout(() => {
+        if (iframe.contentDocument?.body) {
+          doPrint();
+        } else {
+          cleanup();
+        }
+      }, 1500);
+    } catch (err: unknown) {
+      logger.error('打印病历失败', err);
+      toast.error('打印失败');
+    }
+  }, [viewingRecord, buildViewProps, collectA4PrintStyles]);
+
+  // ========== 导出图片：从页内预览 DOM 获取内容 + exportA4PagedImages 分页 ==========
+  const handleExportViewingImage = useCallback(async () => {
+    if (!viewingRecord) return;
+    const previewEl = previewRef.current;
+    if (!previewEl) {
+      toast.error('预览区域未就绪，请稍后重试');
+      return;
+    }
+    const paperPage = previewEl.querySelector('.a4-paper') as HTMLElement | null;
+    if (!paperPage) {
+      toast.error('预览内容未就绪，请稍后重试');
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const fileName = `模拟门诊病历_${viewingRecord.patientName || ''}`;
+
+      // 提取 a4-paper 的内部内容，交给 exportA4PagedImages 分页导出
+      const exportContainer = document.createElement('div');
+      const childNodes = Array.from(paperPage.childNodes);
+      for (const node of childNodes) {
+        exportContainer.appendChild(node.cloneNode(true));
+      }
+      exportContainer.style.cssText = [
+        'position: fixed',
+        'left: -99999px',
+        'top: 0',
+        'visibility: hidden',
+        'pointer-events: none',
+        'background: #fff',
+        'z-index: -1',
+      ].join(';');
+      document.body.appendChild(exportContainer);
+
+      try {
+        if (document.fonts?.ready) {
+          try { await document.fonts.ready; } catch { /* ignore */ }
+        }
+        await new Promise<void>((r) => setTimeout(r, 300));
+
+        await exportA4PagedImages(exportContainer, { fileName });
+        toast.success('图片已导出');
+      } finally {
+        if (exportContainer.parentNode) {
+          exportContainer.parentNode.removeChild(exportContainer);
+        }
+      }
+    } catch (err: unknown) {
+      logger.error('导出图片失败', err);
+      toast.error('导出失败，请稍后重试');
+    } finally {
+      setExporting(false);
+    }
+  }, [viewingRecord]);
 
   const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
 
@@ -1545,7 +1877,7 @@ const ClinicListPage = () => {
                      <div className="flex-1 min-w-0">
                        <div
                          className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
-                         onClick={() => navigate(`/clinic/record/${record.id}`)}
+                         onClick={() => handleViewRecord(record)}
                        >
                     <div className="flex items-start justify-between mb-2">
                       <div>
@@ -1597,9 +1929,10 @@ const ClinicListPage = () => {
                     </div>
                     <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
                     <button
-                      onClick={() =>
-                        navigate(`/clinic/record/${record.id}`)
-                      }
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         handleViewRecord(record);
+                       }}
                        className="text-xs text-[#3182ce] hover:underline"
                     >
                       查看详情 →
@@ -1896,8 +2229,40 @@ const ClinicListPage = () => {
            </div>
          </div>
        )}
+
+      {/* A4 查看弹窗 */}
+      <A4DocumentDialog
+        open={viewDialogOpen}
+        onOpenChange={(open) => setViewDialogOpen(open)}
+        title="模拟门诊病历"
+        paperPadding="0"
+        showPageNumber={false}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handlePrintViewing}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+            <Button variant="outline" onClick={handleExportViewingImage} disabled={exporting}>
+              {exporting ? (
+                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+              ) : (
+                <ImageIcon className="w-4 h-4 mr-1" />
+              )}
+              导出图片
+            </Button>
+          </>
+        }
+      >
+        {viewingRecord ? (
+          <div ref={previewRef} style={{ width: '100%' }}>
+            <LekeOutpatientRecordA4 {...buildViewProps(viewingRecord)} />
+          </div>
+        ) : null}
+      </A4DocumentDialog>
+
      </div>
-   );
+    );
  };
 
 export default ClinicListPage;
