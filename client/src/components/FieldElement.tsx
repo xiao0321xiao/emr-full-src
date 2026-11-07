@@ -101,7 +101,7 @@ function matchDictionary(fieldKey: string): string[] {
 /**
  * 字段元素组件
  *
- * 编辑态：显示 {{字段名}} 样式，浅色底纹 + 虚线边框
+ * 编辑态：显示 {字段名} 样式，浅色底纹 + 虚线边框
  * 只读态：有值显示值，无值显示空白横线
  */
 export function FieldElement({
@@ -213,7 +213,7 @@ export function FieldElement({
           aria-label={`字段：${fieldLabel}`}
         >
           <span className="text-blue-600 font-mono text-[0.9em]">
-            {`{{${fieldLabel}}}`}
+            {`{${fieldLabel}}`}
           </span>
         </span>
       </PopoverTrigger>

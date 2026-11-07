@@ -334,6 +334,24 @@ interface RichTextEditorProps {
   paperWidth?: number;
   paperHeight?: number;
   pageMargin?: { top: string; right: string; bottom: string; left: string };
+  pageSettings?: {
+    paperSize?: 'A4' | 'A5' | 'B5';
+    orientation?: 'portrait' | 'landscape';
+    margins?: { top: number; right: number; bottom: number; left: number };
+    headerDistance?: number;
+    footerDistance?: number;
+    headerHtml?: string;
+    footerHtml?: string;
+  };
+  onPageSettingsChange?: (settings: {
+    paperSize: 'A4' | 'A5' | 'B5';
+    orientation: 'portrait' | 'landscape';
+    margins: { top: number; right: number; bottom: number; left: number };
+    headerDistance: number;
+    footerDistance: number;
+    headerHtml: string;
+    footerHtml: string;
+  }) => void;
   showRuler?: boolean;
   showGrid?: boolean;
   multiPage?: boolean;
@@ -361,6 +379,12 @@ interface RichTextEditorProps {
 }
 
 /* ========= 工具函数 ========= */
+
+const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
+
+function formatDateTime(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
 
 function insertHtmlAtCursor(html: string, editorEl: HTMLElement | null): boolean {
   const sel = window.getSelection();
@@ -648,6 +672,8 @@ export default function RichTextEditor({
   fieldTypes,
   onFieldChange,
   exportFileNamePrefix,
+  pageSettings,
+  onPageSettingsChange,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
@@ -661,8 +687,8 @@ export default function RichTextEditor({
 
   /* ==== 页眉页脚状态 ==== */
   const [headerFooterMode, setHeaderFooterMode] = useState<'none' | 'header' | 'footer'>('none');
-  const [headerHtml, setHeaderHtml] = useState('');
-  const [footerHtml, setFooterHtml] = useState('');
+  const [headerHtml, setHeaderHtml] = useState(pageSettings?.headerHtml || '');
+  const [footerHtml, setFooterHtml] = useState(pageSettings?.footerHtml || '');
   const headerRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
 
@@ -670,6 +696,7 @@ export default function RichTextEditor({
   const [charCount, setCharCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [lastModified, setLastModified] = useState<Date | null>(null);
 
   const [tableDialogOpen, setTableDialogOpen] = useState(false);
   const [tableRows, setTableRows] = useState(3);
@@ -691,7 +718,17 @@ export default function RichTextEditor({
   const [imageTab, setImageTab] = useState<'url' | 'upload'>('url');
 
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
-  const [paperSize, setPaperSize] = useState<'A4' | 'A5' | 'B5'>('A4');
+  const [paperSize, setPaperSize] = useState<'A4' | 'A5' | 'B5'>(pageSettings?.paperSize || 'A4');
+  const [pageMargins, setPageMargins] = useState(pageSettings?.margins || {
+    top: 20,
+    bottom: 20,
+    left: 20,
+    right: 20,
+  });
+  const [headerFooterDistance, setHeaderFooterDistance] = useState({
+    header: pageSettings?.headerDistance ?? 15,
+    footer: pageSettings?.footerDistance ?? 15,
+  });
 
   // 纸张尺寸映射（mm）
   const PAPER_SIZES: Record<string, { w: number; h: number }> = {
@@ -733,10 +770,11 @@ export default function RichTextEditor({
   );
 
   const [formatBrushActive, setFormatBrushActive] = useState(false);
+  const [formatBrushLocked, setFormatBrushLocked] = useState(false);
 
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [paperOrientation, setPaperOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const [paperOrientation, setPaperOrientation] = useState<'portrait' | 'landscape'>(pageSettings?.orientation || 'portrait');
 
   /* ==== 标尺滑块状态 ==== */
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -770,6 +808,7 @@ export default function RichTextEditor({
     fontFamily?: string;
     fontSize?: string;
     lineHeight?: string;
+    textAlign?: string;
   } | null>(null);
 
   const historyRef = useRef<string[]>([]);
@@ -786,6 +825,23 @@ export default function RichTextEditor({
   }, [pageNumberEnabled, isPageNumberControlled, onPageNumberChange]);
 
   /* ==== 页眉页脚操作 ==== */
+
+  const handlePaperDoubleClick = (e: React.MouseEvent) => {
+    if (readOnly) return;
+    const paperEl = paperRef.current?.querySelector('.paper-page') as HTMLElement | null;
+    if (!paperEl) return;
+    const rect = paperEl.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const h = rect.height;
+    const topZone = Math.min(60, h * 0.15);
+    const bottomZone = Math.min(60, h * 0.15);
+    if (y < topZone) {
+      handleEditHeader();
+    } else if (y > h - bottomZone) {
+      handleEditFooter();
+    }
+  };
+
   const handleEditHeader = () => {
     setHeaderFooterMode('header');
     setTimeout(() => {
@@ -815,6 +871,12 @@ export default function RichTextEditor({
   const handleCloseHeaderFooter = () => {
     setHeaderFooterMode('none');
     editorRef.current?.focus();
+    if (headerFooterMode === 'header') {
+      const plain = headerHtml.replace(/<[^>]+>/g, '').trim();
+      if (!plain || !plain.includes('医院')) {
+        toast.warning('提示：页眉中的院名为必填项');
+      }
+    }
   };
 
   const handleInsertPageNumber = () => {
@@ -823,7 +885,7 @@ export default function RichTextEditor({
       return;
     }
     const targetRef = headerFooterMode === 'header' ? headerRef : footerRef;
-    const pageNumberHtml = '<span class="page-number-field">第 1 页 / 共 N 页</span>';
+    const pageNumberHtml = '<span class="page-number-field">第 {页码} 页 / 共 {总页数} 页</span>';
     const targetEl = targetRef.current;
     if (targetEl) {
       targetEl.focus();
@@ -1190,6 +1252,7 @@ export default function RichTextEditor({
     pushHistory(html);
     onChange(html);
     updateCounts();
+    setLastModified(new Date());
   }, [onChange, updateCounts, pushHistory]);
 
   const handleInput = useCallback(() => {
@@ -1379,8 +1442,25 @@ export default function RichTextEditor({
   };
 
   const applyPageSetup = () => {
+    const minMargin = 10;
+    const clamped = {
+      top: Math.max(minMargin, pageMargins.top),
+      bottom: Math.max(minMargin, pageMargins.bottom),
+      left: Math.max(minMargin, pageMargins.left),
+      right: Math.max(minMargin, pageMargins.right),
+    };
+    setPageMargins(clamped);
     setPageSetupOpen(false);
-    toast(`页面设置已应用：${paperSize} ${paperOrientation === 'portrait' ? '纵向' : '横向'}`);
+    onPageSettingsChange?.({
+      paperSize,
+      orientation: paperOrientation,
+      margins: clamped,
+      headerDistance: headerFooterDistance.header,
+      footerDistance: headerFooterDistance.footer,
+      headerHtml,
+      footerHtml,
+    });
+    toast(`页面设置已应用：${paperSize} ${paperOrientation === 'portrait' ? '纵向' : '横向'}，边距 ${clamped.top}/${clamped.right}/${clamped.bottom}/${clamped.left}mm`);
   };
 
   const handleIndentIncrease = () => { focusEditor(); execCommand('indent'); handleInput(); };
@@ -1432,7 +1512,7 @@ export default function RichTextEditor({
 
   /* ==== 格式刷 ==== */
 
-  const handleFormatBrush = () => {
+  const handleFormatBrush = (locked = false) => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     const range = sel.getRangeAt(0);
@@ -1441,6 +1521,8 @@ export default function RichTextEditor({
       : (range.startContainer as HTMLElement);
     if (!node) return;
     const computed = window.getComputedStyle(node);
+    const block = getCurrentBlock(editorRef.current);
+    const blockStyle = block ? window.getComputedStyle(block) : null;
     formatBrushStyles.current = {
       color: computed.color,
       bgColor: computed.backgroundColor,
@@ -1449,9 +1531,17 @@ export default function RichTextEditor({
       underline: computed.textDecorationLine?.includes('underline'),
       fontFamily: computed.fontFamily,
       fontSize: computed.fontSize,
-      lineHeight: computed.lineHeight,
+      lineHeight: blockStyle?.lineHeight || computed.lineHeight,
+      textAlign: blockStyle?.textAlign || 'left',
     };
     setFormatBrushActive(true);
+    setFormatBrushLocked(locked);
+  };
+
+  const exitFormatBrush = () => {
+    setFormatBrushActive(false);
+    setFormatBrushLocked(false);
+    formatBrushStyles.current = null;
   };
 
   const applyFormatBrush = () => {
@@ -1467,9 +1557,21 @@ export default function RichTextEditor({
     if (s.underline) execCommand('underline');
     if (s.fontFamily) execCommand('fontName', s.fontFamily);
     convertFontTagsToSpans(editorRef.current);
+    if (s.textAlign) {
+      if (s.textAlign === 'center') execCommand('justifyCenter');
+      else if (s.textAlign === 'right') execCommand('justifyRight');
+      else if (s.textAlign === 'justify') execCommand('justifyFull');
+      else execCommand('justifyLeft');
+    }
+    if (s.lineHeight) {
+      const block = getCurrentBlock(editorRef.current);
+      if (block) block.style.lineHeight = s.lineHeight;
+    }
     handleInput();
-    setFormatBrushActive(false);
-    formatBrushStyles.current = null;
+    if (!formatBrushLocked) {
+      setFormatBrushActive(false);
+      formatBrushStyles.current = null;
+    }
   };
 
   useEffect(() => {
@@ -1548,7 +1650,7 @@ export default function RichTextEditor({
 
   const insertField = (fieldKey: string, fieldLabel: string) => {
     focusEditor();
-    const html = `<span class="field-placeholder" data-field="${fieldKey}" data-label="${fieldLabel}">{{${fieldLabel}}}</span>`;
+    const html = `<span class="field-placeholder" data-field="${fieldKey}" data-label="${fieldLabel}">{${fieldLabel}}</span>`;
     insertHtmlAtCursor(html, editorRef.current);
     setFieldPanelOpen(false);
     handleInput();
@@ -1601,6 +1703,13 @@ export default function RichTextEditor({
       }
       setFieldPopoverPos({ top, left, positionAbove } as { top: number; left: number; positionAbove?: boolean });
       setFieldDialogOpen(true);
+    }
+  };
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && formatBrushActive) {
+      e.preventDefault();
+      exitFormatBrush();
     }
   };
 
@@ -1669,13 +1778,13 @@ export default function RichTextEditor({
     if (activeFieldElRef.current && activeFieldKey) {
       const label = activeFieldLabel.replace(/[{}]/g, '');
       if (activeFieldValue) {
-        // 有值时：花括号包裹值 {{选中值}}，保留 data-value
-        activeFieldElRef.current.textContent = `{{${activeFieldValue}}}`;
+        // 有值时：花括号包裹值 {选中值}，保留 data-value
+        activeFieldElRef.current.textContent = `{${activeFieldValue}}`;
         activeFieldElRef.current.setAttribute('data-value', activeFieldValue);
         activeFieldElRef.current.setAttribute('data-label', label);
       } else {
-        // 无值时：恢复为 {{字段名}} 占位符样式，去掉 data-value
-        activeFieldElRef.current.textContent = `{{${label}}}`;
+        // 无值时：恢复为 {字段名} 占位符样式，去掉 data-value
+        activeFieldElRef.current.textContent = `{${label}}`;
         activeFieldElRef.current.removeAttribute('data-value');
         activeFieldElRef.current.setAttribute('data-label', label);
       }
@@ -1930,6 +2039,30 @@ export default function RichTextEditor({
       setTotalPages(1);
     }
   }, [pages, value]);
+
+  useEffect(() => {
+    const scrollContainer = paperRef.current?.closest('.overflow-auto') as HTMLElement | null;
+    if (!scrollContainer) return;
+    const handleScroll = () => {
+      const paperEls = scrollContainer.querySelectorAll('.paper-page');
+      if (paperEls.length === 0) { setCurrentPage(1); return; }
+      const scrollTop = scrollContainer.scrollTop;
+      let current = 1;
+      for (let i = 0; i < paperEls.length; i++) {
+        const el = paperEls[i] as HTMLElement;
+        const offsetTop = el.offsetTop - scrollContainer.offsetTop;
+        if (offsetTop - 40 <= scrollTop) {
+          current = i + 1;
+        } else {
+          break;
+        }
+      }
+      setCurrentPage(current);
+    };
+    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => scrollContainer.removeEventListener('scroll', handleScroll);
+  }, [pages]);
 
   /* ==== 工具栏搜索（高亮 + 跳转） ==== */
 
@@ -2731,7 +2864,7 @@ export default function RichTextEditor({
           padding: 0 2px;
           vertical-align: baseline;
         }
-        /* 编辑态：父容器有 .field-edit-mode 时，字段显示花括号样式 {{字段名}} */
+        /* 编辑态：父容器有 .field-edit-mode 时，字段显示花括号样式 {字段名} */
         .rich-editor-wrapper .field-edit-mode .field-placeholder {
           display: inline;
           background-color: #f8fafc;
@@ -3253,14 +3386,16 @@ export default function RichTextEditor({
             <ToolbarButton onClick={handleRedo} title="重做 (Ctrl+Y)" className="h-7 w-7 rounded-sm">
               <Redo2 size={15} />
             </ToolbarButton>
-            <ToolbarButton
-              onClick={handleFormatBrush}
-              title="格式刷"
-              active={formatBrushActive}
-              className="h-7 w-7 rounded-sm"
-            >
-              <Paintbrush size={15} />
-            </ToolbarButton>
+            <span onDoubleClick={(e) => { e.preventDefault(); handleFormatBrush(true); }}>
+              <ToolbarButton
+                onClick={() => handleFormatBrush(false)}
+                title={formatBrushLocked ? '格式刷（锁定中，ESC 退出）' : '格式刷（双击锁定）'}
+                active={formatBrushActive}
+                className="h-7 w-7 rounded-sm"
+              >
+                <Paintbrush size={15} />
+              </ToolbarButton>
+            </span>
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
@@ -3520,7 +3655,7 @@ export default function RichTextEditor({
                     style={{
                       width: `${effectivePaperW}mm`,
                       minHeight: `${effectivePaperH}mm`,
-                      padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                      padding: `${pageMargins.top}mm ${pageMargins.right}mm ${pageMargins.bottom}mm ${pageMargins.left}mm`,
                       fontSize: '14px',
                       lineHeight: '1.8',
                       fontFamily: '"SimSun", "宋体", serif',
@@ -3569,13 +3704,14 @@ export default function RichTextEditor({
                 className="flex justify-center"
                 ref={paperRef}
                 style={{ transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})`, marginBottom: '16px' }}
+                onDoubleClick={handlePaperDoubleClick}
               >
                 <div
                   className={`bg-white outline-none paper-page ${!readOnly ? 'field-edit-mode' : ''}`}
                   style={{
                     width: `${effectivePaperW}mm`,
                     minHeight: `${effectivePaperH}mm`,
-                    padding: `${pageMargin.top} ${pageMargin.right} ${pageMargin.bottom} ${pageMargin.left}`,
+                    padding: `${pageMargins.top}mm ${pageMargins.right}mm ${pageMargins.bottom}mm ${pageMargins.left}mm`,
                     fontSize: '14px',
                     lineHeight: '1.8',
                     fontFamily: '"SimSun", "宋体", serif',
@@ -3626,6 +3762,7 @@ export default function RichTextEditor({
                     onInput={handleInput}
                     onBlur={handleInput}
                     onClick={handleEditorClick}
+                    onKeyDown={handleEditorKeyDown}
                     onMouseDown={handleTableColResizeMouseDown}
                     data-placeholder={placeholder}
                     className="outline-none flex-1"
@@ -3724,19 +3861,19 @@ export default function RichTextEditor({
         className="flex items-center border-t border-slate-200 text-xs text-slate-500 flex-shrink-0"
         style={{ height: '26px', backgroundColor: '#f1f5f9' }}
       >
-        {/* 左侧：页码 */}
-        <div className="flex items-center gap-3 px-3 flex-shrink-0">
-          <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
-        </div>
-        {/* 中间：字数（居中） */}
-        <div className="flex-1 text-center">
-          <span>字数：{charCount} 字</span>
-        </div>
-        {/* 右侧：保存状态 + 缩放 */}
+        {/* 左侧：保存状态 + 缩放 */}
         <div className="flex items-center gap-3 px-3 flex-shrink-0">
           <span className={autoSaveEnabled ? 'text-green-600' : 'text-slate-400'}>
             {autoSaveEnabled ? '已自动保存' : '自动保存已关闭'}
           </span>
+        </div>
+        {/* 中间：空 */}
+        <div className="flex-1" />
+        {/* 右侧：修改时间 + 字数 + 页码 */}
+        <div className="flex items-center gap-4 px-3 flex-shrink-0">
+          {lastModified && <span>最后修改时间：{formatDateTime(lastModified)}</span>}
+          <span>字数：{charCount} 字</span>
+          <span>第 {currentPage} 页 / 共 {totalPages} 页</span>
           <button
             type="button"
             className="hover:text-slate-700 transition-colors"
@@ -4038,28 +4175,63 @@ export default function RichTextEditor({
                 <option value="B5">B5 (176 × 250 mm)</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">上边距</Label>
-                <span className="text-xs text-slate-500">2.54cm</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">下边距</Label>
-                <span className="text-xs text-slate-500">2.54cm</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">左边距</Label>
-                <span className="text-xs text-slate-500">3.17cm</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">右边距</Label>
-                <span className="text-xs text-slate-500">3.17cm</span>
+            <div className="flex items-center gap-3">
+              <Label className="w-20">纸张方向</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={`px-3 h-9 text-sm border rounded-md transition-colors ${paperOrientation === 'portrait' ? 'border-blue-500 bg-blue-50 text-blue-600' : 'border-slate-300 hover:border-slate-400'}`}
+                  onClick={() => setPaperOrientation('portrait')}
+                >纵向</button>
+                <button
+                  type="button"
+                  className={`px-3 h-9 text-sm border rounded-md transition-colors ${paperOrientation === 'landscape' ? 'border-blue-500 bg-blue-50 text-blue-600' : 'border-slate-300 hover:border-slate-400'}`}
+                  onClick={() => setPaperOrientation('landscape')}
+                >横向</button>
               </div>
             </div>
-            <p className="text-xs text-slate-500">
-              <Settings size={12} className="inline mr-1" />
-              更多页边距自定义功能开发中...
-            </p>
+            <div>
+              <div className="text-sm font-medium text-slate-700 mb-2">页边距（mm，最小 10mm）</div>
+              <div className="grid grid-cols-4 gap-2">
+                {(['top', 'right', 'bottom', 'left'] as const).map((key) => (
+                  <div key={key} className="flex flex-col gap-1">
+                    <Label className="text-xs text-slate-500">{{ top: '上边距', right: '右边距', bottom: '下边距', left: '左边距' }[key]}</Label>
+                    <input
+                      type="number"
+                      min={10}
+                      className="h-8 px-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-blue-400"
+                      value={pageMargins[key]}
+                      onChange={(e) => setPageMargins({ ...pageMargins, [key]: Number(e.target.value) || 10 })}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-sm font-medium text-slate-700 mb-2">页眉页脚距离（mm）</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs text-slate-500 w-16">页眉距边界</Label>
+                  <input
+                    type="number"
+                    min={5}
+                    className="flex-1 h-8 px-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-blue-400"
+                    value={headerFooterDistance.header}
+                    onChange={(e) => setHeaderFooterDistance({ ...headerFooterDistance, header: Number(e.target.value) || 5 })}
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs text-slate-500 w-16">页脚距边界</Label>
+                  <input
+                    type="number"
+                    min={5}
+                    className="flex-1 h-8 px-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-blue-400"
+                    value={headerFooterDistance.footer}
+                    onChange={(e) => setHeaderFooterDistance({ ...headerFooterDistance, footer: Number(e.target.value) || 5 })}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPageSetupOpen(false)}>取消</Button>

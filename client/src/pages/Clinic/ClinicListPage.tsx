@@ -308,8 +308,10 @@ const ClinicListPage = () => {
       diagnosisText = lines.length === 1
         ? lines[0].replace(/^\d+\.\s*/, '')
         : lines.join('\n');
-    } else if (record.diagnosis) {
-      diagnosisText = record.diagnosis;
+    } else if (record.diagnoses) {
+      diagnosisText = Array.isArray(record.diagnoses)
+        ? record.diagnoses.map((d: { name?: string; diagnosisName?: string }) => d.name || d.diagnosisName || '').filter(Boolean).join('、')
+        : String(record.diagnoses);
     }
 
     // 治疗方案文本
