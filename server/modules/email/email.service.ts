@@ -23,7 +23,7 @@ const ENV_SMTP_SECURE = 'SMTP_SECURE';
 const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_PORT = '465';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
-const DEFAULT_SMTP_PASS = 'JPmwS37PLyEMf5qs';
+const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
 const DEFAULT_FROM_NAME = '奶龙国第一人民医院';
 
 interface EmailLogListQuery {
