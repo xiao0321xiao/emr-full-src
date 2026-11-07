@@ -3,6 +3,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
+import '@client/src/components/a4-stacking.css';
 
 export interface BillDetailItem {
   id: string;
@@ -163,16 +164,12 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
   const FONT_SIZE = 12;
   const LINE_HEIGHT = 1.6;
 
-  const outerStyle: React.CSSProperties = {
-    width: '210mm',
-    minHeight: '297mm',
-    padding: '15mm 18mm',
-    background: '#fff',
-    color: '#000',
+  // 纸张容器样式由 a4-paper padding-consent 类提供（见 a4-stacking.css）
+  // 此处仅保留内容级字号/行高覆盖（费用清单为 12px/1.6，比通用 a4-paper 紧凑）
+  const paperContentStyle: React.CSSProperties = {
+    fontSize: FONT_SIZE,
+    lineHeight: LINE_HEIGHT,
     margin: '0 auto',
-    boxSizing: 'border-box',
-    position: 'relative',
-    fontFamily: FONT,
   };
 
   const tableStyle: React.CSSProperties = {
@@ -226,7 +223,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
-      <div style={outerStyle}>
+      <div className="a4-paper padding-consent" style={paperContentStyle}>
         <PrintDocumentHeader
           title="手术费用清单"
           hospitalEnName="THE FIRST PEOPLE'S HOSPITAL OF NAILONG"

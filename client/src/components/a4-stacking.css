@@ -9,7 +9,7 @@
 /* ===== 画布容器（灰底 + 可滚动） ===== */
 .a4-canvas {
   background-color: #e5e7eb;
-  padding: 24px 0;
+  padding: 24px 16px;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -38,8 +38,8 @@
   width: 794px; /* ≈ 210mm @ 96dpi */
   min-height: 1123px; /* ≈ 297mm @ 96dpi */
   background: #ffffff;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1), 0 4px 24px rgba(0, 0, 0, 0.06);
-  padding: 40px; /* 四边留白约 40px（≈29.6pt/10.5mm） */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
+  padding: 20mm; /* 医院文书通用标准：四边 20mm */
   box-sizing: border-box;
   position: relative;
   flex-shrink: 0;
@@ -47,27 +47,17 @@
   font-size: 14px;
   line-height: 1.8;
   color: #000;
-  max-width: 100%;
 }
 
-/* 自定义 padding 变体（门诊病历：四边 20mm ≈ 76px） */
+/* 自定义 padding 变体 */
+/* 门诊病历/住院证通用：四边 20mm */
 .a4-paper.padding-tight {
   padding: 20mm;
 }
 
+/* 同意书：上下 15mm，左右 18mm */
 .a4-paper.padding-consent {
   padding: 15mm 18mm;
-}
-
-.a4-paper.padding-leke {
-  padding: 3mm 15mm 12mm 15mm;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-/* 住院证：四边 20mm 页边距 */
-.a4-paper.padding-cert {
-  padding: 20mm;
 }
 
 /* 打印时去掉阴影和背景 */
@@ -84,6 +74,14 @@
     page-break-after: always;
     break-after: page;
     border: none !important;
+  }
+
+  .a4-paper.padding-tight {
+    padding: 20mm !important;
+  }
+
+  .a4-paper.padding-consent {
+    padding: 15mm 18mm !important;
   }
 
   .a4-paper:last-child {
@@ -107,6 +105,18 @@
     background: #fff !important;
     overflow: visible !important;
   }
+}
+
+/* ===== 页脚 ===== */
+.a4-page-footer {
+  position: absolute;
+  bottom: 8mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  color: #666;
+  font-family: "SimSun", "宋体", serif;
 }
 
 /* ===== 多页堆叠间距 ===== */
