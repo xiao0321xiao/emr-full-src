@@ -19,7 +19,7 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import type { ClinicRecord, DiagnosisItem } from '@client/src/data/clinic';
+import type { ClinicRecord, ClinicDiagnosisItem } from '@shared/api.interface';
 
 const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
 const DEFAULT_HOSPITAL_EN = HOSPITAL_EN_NAME;
@@ -146,10 +146,10 @@ function buildAuxExamText(record: ClinicRecord): string {
 function buildDiagnosisHtml(record: ClinicRecord): string {
   const diagnoses = record.diagnoses || [];
   if (diagnoses.length === 0) return '\u3000'; // 全角空格占位
-  const lines = diagnoses.map((d: DiagnosisItem, i: number) => {
+  const lines = diagnoses.map((d: ClinicDiagnosisItem, i: number) => {
     const name =
       d.displayName ||
-      getDiagnosisDisplayName(d.diseaseKey, d.customName) ||
+      getDiagnosisDisplayName(d.diseaseKey) ||
       d.diseaseKey;
     return `${i + 1}. ${escapeHtml(name)}`;
   });
