@@ -105,6 +105,8 @@ export interface DocRecord {
   docName: string;
   patientId?: string;
   patientName?: string;
+  patientKey?: string;
+  mrNo?: string;
   formData: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned: boolean;
@@ -132,6 +134,7 @@ export const QC_DOC_STATUS_LABELS: Record<QcDocStatus, string> = {
 
 export interface ListDocRecordsParams {
   patientId?: string;
+  patientKey?: string;
   docId?: string;
 }
 
@@ -144,6 +147,8 @@ export interface CreateDocRecordRequest {
   docName: string;
   patientId?: string;
   patientName?: string;
+  patientKey?: string;
+  mrNo?: string;
   formData: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned?: boolean;
@@ -159,6 +164,8 @@ export interface UpdateDocRecordRequest {
   docName?: string;
   patientId?: string;
   patientName?: string;
+  patientKey?: string;
+  mrNo?: string;
   formData?: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned?: boolean;
@@ -202,6 +209,91 @@ export interface ClinicAssessmentResult {
   resultSuggestion: string;
   factorScores: Record<string, number>;
   createdAt: string;
+}
+
+export interface PatientMaster {
+  id: string;
+  patientKey: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+  idCard?: string;
+  outpatientNos: string[];
+  inpatientNos: string[];
+  extra?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PatientMatchRequest {
+  name?: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+}
+
+export interface PatientMatchResponse {
+  patient: PatientMaster | null;
+  matched: boolean;
+  matchReason: string;
+}
+
+export interface PatientCreateRequest {
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+  idCard?: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+}
+
+export interface PatientHistoryItem {
+  id: string;
+  docId: string;
+  docName: string;
+  docCategory: string;
+  mrNo?: string;
+  patientName?: string;
+  doctorName?: string;
+  status: string;
+  pageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PatientHistoryResponse {
+  patient: PatientMaster;
+  items: PatientHistoryItem[];
+}
+
+export interface PatientReassignRequest {
+  recordId: string;
+  oldPatientKey: string;
+  newPatientKey: string;
+  remark?: string;
+}
+
+export interface PatientReassignLog {
+  id: string;
+  recordId: string;
+  docId?: string;
+  docName?: string;
+  oldPatientKey: string;
+  newPatientKey: string;
+  operator?: string;
+  remark?: string;
+  createdAt: string;
+}
+
+export interface MrNoGenerateResponse {
+  mrNo: string;
 }
 
 export interface AdminListAssessmentsParams {

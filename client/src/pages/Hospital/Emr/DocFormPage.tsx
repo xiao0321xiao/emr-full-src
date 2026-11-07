@@ -85,11 +85,16 @@ import {
   saveDocRecord,
   getDocHistory,
   getAllPatientHistory,
+  matchOrCreatePatient,
+  getPatientHistoryByKey,
+  getDocTypeCodeByDocName,
+  generateMrNoSafe,
   type DocRecord,
   type PatientHistoryItem,
   type PatientHistoryGroups,
   type HistoryDocType,
 } from '@client/src/utils/doc-storage';
+import type { PatientHistoryItem as PatientHistoryItemShared } from '@shared/api.interface';
 import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
 import { SECTION_EN_MAP, fitEnTitleWidth } from './utils/section-titles';
 import { buildViewDocumentHtml } from './utils/doc-view-html';
@@ -765,6 +770,8 @@ export default function DocFormPage() {
     past: [],
   });
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  // 患者主索引模式下的历史文书（后端聚合，扁平数组）
+  const [patientKeyHistory, setPatientKeyHistory] = useState<PatientHistoryItemShared[]>([]);
   const [historySearch, setHistorySearch] = useState<string>('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<HistoryDocType, boolean>>({
     inpatient: false,
@@ -1336,6 +1343,48 @@ export default function DocFormPage() {
     if (useRichMode && richHtml) {
       toSave.formData = { ...toSave.formData, richContent: richHtml };
     }
+
+    // ===== 患者主索引：匹配/创建患者，写入 patientKey =====
+    if (!toSave.patientKey) {
+      const fd = toSave.formData || {};
+      const patientName = toSave.patientName || String(fd.patientName || '').trim();
+      if (patientName) {
+        try {
+          const patient = await matchOrCreatePatient({
+            name: patientName,
+            gender: String(fd.gender || '').trim() || undefined,
+            age: String(fd.age || '').trim() || undefined,
+            phone: String(fd.phone || fd.mobile || fd.tel || '').trim() || undefined,
+            idCard: String(fd.idCard || fd.idcard || fd.id_card || '').trim() || undefined,
+            outpatientNo: String(fd.outpatientNo || fd.visitNo || fd.clinicNo || '').trim() || undefined,
+            inpatientNo: String(fd.inpatientNo || fd.patientNo || '').trim() || undefined,
+          });
+          toSave.patientKey = patient.patientKey;
+          logger.debug(`患者主索引匹配完成 key=${patient.patientKey}`);
+        } catch (err) {
+          logger.warn('患者主索引匹配失败，继续保存（不阻断）', err);
+        }
+      }
+    }
+
+    // ===== 生成病历号：首次从 draft 升级到非 draft 且有 patientKey 时 =====
+    const isFirstNonDraft = record.status === 'draft' && finalStatus !== 'draft';
+    if (isFirstNonDraft && toSave.patientKey && !toSave.mrNo) {
+      try {
+        const docTypeCode = getDocTypeCodeByDocName(
+          toSave.docName || template?.name || '',
+          toSave.docId || String(template?.id || ''),
+        );
+        const mrNo = await generateMrNoSafe(toSave.patientKey, docTypeCode);
+        if (mrNo) {
+          toSave.mrNo = mrNo;
+          logger.debug(`生成病历号 ${mrNo} code=${docTypeCode}`);
+        }
+      } catch (err) {
+        logger.warn('生成病历号失败，继续保存（不阻断）', err);
+      }
+    }
+
     const msgMap: Record<DocRecord['status'], string> = {
       draft: '已保存为草稿',
       saved: '已保存',
@@ -1589,12 +1638,38 @@ export default function DocFormPage() {
 
   // ===== 加载该患者全部历史文书（右侧面板用）=====
   useEffect(() => {
+    // patientKey 模式优先
+    if (record?.patientKey) {
+      let cancelled = false;
+      setHistoryLoading(true);
+      setPatientKeyHistory([]);
+      getPatientHistoryByKey(record.patientKey, record.id)
+        .then((items) => {
+          if (cancelled) return;
+          setPatientKeyHistory(items);
+          // 同时清掉旧 patientId 分组（避免重复展示）
+          setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
+        })
+        .catch(() => {
+          if (cancelled) {
+            setPatientKeyHistory([]);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryLoading(false);
+        });
+      return () => { cancelled = true; };
+    }
+
+    // 旧 patientId 模式（保持向后兼容）
     if (!record?.patientId) {
       setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
+      setPatientKeyHistory([]);
       return;
     }
     let cancelled = false;
     setHistoryLoading(true);
+    setPatientKeyHistory([]);
     getAllPatientHistory(
       record.patientId,
       record.id,
@@ -1614,7 +1689,7 @@ export default function DocFormPage() {
         if (!cancelled) setHistoryLoading(false);
       });
     return () => { cancelled = true; };
-  }, [record?.patientId, record?.id, record?.formData?.admissionDate, record?.patientName, record?.formData?.gender, record?.formData?.age]);
+  }, [record?.patientKey, record?.patientId, record?.id, record?.formData?.admissionDate, record?.patientName, record?.formData?.gender, record?.formData?.age]);
 
   // ===== 编辑态中英文标题等宽适配 =====
   useEffect(() => {
@@ -1700,15 +1775,55 @@ export default function DocFormPage() {
     for (const t of GROUP_ORDER) {
       all.push(...historyGroups[t]);
     }
-    // 过滤：content 非空且不是纯占位符
+
+    // patientKey 模式：把后端聚合的历史项也加进来
+    if (patientKeyHistory.length > 0) {
+      const seen = new Set(all.map((h) => h.id));
+      for (const item of patientKeyHistory) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        // 根据 docCategory 推断 type
+        let histType: HistoryDocType = 'inpatient';
+        if (/门诊|急诊/.test(item.docCategory)) histType = 'outpatient';
+        if (/模拟|LEKE|leke/i.test(item.docCategory)) histType = 'leke';
+        if (/既往/.test(item.docCategory)) histType = 'past';
+        const dateStr = item.updatedAt || item.createdAt || '';
+        let displayDate = dateStr;
+        try {
+          const d = new Date(dateStr);
+          if (!isNaN(d.getTime())) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            const h = String(d.getHours()).padStart(2, '0');
+            const min = String(d.getMinutes()).padStart(2, '0');
+            displayDate = `${y}-${m}-${day} ${h}:${min}`;
+          }
+        } catch {
+          // keep original
+        }
+        all.push({
+          id: item.id,
+          name: item.docName,
+          type: histType,
+          typeLabel: item.docCategory || '住院文书',
+          date: displayDate,
+          content: item.mrNo ? `病历号：${item.mrNo}` : '',
+          templateId: Number(item.docId) || 0,
+          rawRecord: null as unknown as DocRecord,
+        });
+      }
+    }
+
+    // 过滤：content 非空且不是纯占位符；如果 patientKey 模式没有 content 但有 docName 也保留
     return all.filter((item) => {
       const content = (item.content || '').trim();
-      if (!content) return false;
-      // 过滤掉仅含空白/换行的内容
-      if (content.replace(/\s/g, '').length === 0) return false;
-      return true;
+      if (content && content.replace(/\s/g, '').length > 0) return true;
+      // patientKey 模式下的项可能没有 content，但有 docName 就展示
+      if (patientKeyHistory.length > 0 && item.name) return true;
+      return false;
     });
-  }, [historyGroups]);
+  }, [historyGroups, patientKeyHistory]);
 
   // 类型筛选下拉的可选项（从实际数据中聚合，避免展示没有数据的类型）
   const historyTypeOptions = useMemo(() => {
@@ -2453,7 +2568,10 @@ export default function DocFormPage() {
           </Button>
           <div>
             <h1 className="text-lg font-semibold text-slate-800">{template.name}</h1>
-            <p className="text-xs text-slate-500">{template.cat} · #{template.id}</p>
+            <p className="text-xs text-slate-500">
+              {template.cat} · #{template.id}
+              {record.mrNo && <span className="ml-2 text-blue-600 font-medium">病历号：{record.mrNo}</span>}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -3144,9 +3262,16 @@ export default function DocFormPage() {
         paperWidthMm={210}
         paperHeightMm={297}
         titleBadge={
-          isStampEnabled && viewStamped ? (
-            <Badge variant="outline" className="text-red-600 border-red-400 h-5 text-[10px]">已盖章</Badge>
-          ) : undefined
+          <div className="flex items-center gap-1.5">
+            {record.mrNo && (
+              <Badge variant="outline" className="text-blue-600 border-blue-400 h-5 text-[10px]">
+                病历号：{record.mrNo}
+              </Badge>
+            )}
+            {isStampEnabled && viewStamped && (
+              <Badge variant="outline" className="text-red-600 border-red-400 h-5 text-[10px]">已盖章</Badge>
+            )}
+          </div>
         }
         footerActions={
           <>

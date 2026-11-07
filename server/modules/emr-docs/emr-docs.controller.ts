@@ -28,10 +28,12 @@ export class EmrDocsController {
   @Get()
   async list(
     @Query('patientId') patientId?: string,
+    @Query('patientKey') patientKey?: string,
     @Query('docId') docId?: string,
   ): Promise<ListDocRecordsResponse> {
     const items = await this.emrDocsService.list({
       patientId: patientId || undefined,
+      patientKey: patientKey || undefined,
       docId: docId || undefined,
     });
     return { items };
