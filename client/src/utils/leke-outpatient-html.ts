@@ -314,7 +314,9 @@ export function buildLekeOutpatientHtml(
     emblemUrl,
     hospitalName,
     hospitalEn: hospitalEnName,
-    title: '门（急）诊病历',
+    title: '门诊病历记录',
+    titleEn: '',
+    emblemSize: 42,
     showDivider: true,
     dividerWidth: '1px',
     titleLetterSpacing: '0.3em',
@@ -367,7 +369,7 @@ export function buildLekeOutpatientHtml(
 
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<title>门（急）诊病历</title>
+<title>门诊病历记录</title>
 <style>
   ${PRINT_HEADER_CSS}
 
@@ -380,6 +382,13 @@ export function buildLekeOutpatientHtml(
     font-size: 15px;
     line-height: 2;
     color: #000;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
   }
 
   /* ===== A4 纸张 ===== */

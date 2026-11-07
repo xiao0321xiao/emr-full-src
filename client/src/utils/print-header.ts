@@ -226,7 +226,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     hospitalName = DEFAULT_HOSPITAL_NAME,
     hospitalEn = DEFAULT_HOSPITAL_EN,
     title,
-    emblemSize = 42,
+    emblemSize,
     cnFontSize = 36,
     enFontSize = 12,
     titleFontSize = 26,
@@ -265,7 +265,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const finalEnSize = STD_EN;
   const finalTitleSize = STD_TITLE;
   const finalTitleEnSize = STD_TITLE_EN;
-  const finalEmblemSize = Math.round(finalCnSize * 1.28);
+  const finalEmblemSize = emblemSize > 0 ? emblemSize : Math.round(finalCnSize * 1.28);
   const finalCnLetterSpacing = STD_CN_LS;
   const finalTitleLetterSpacing = STD_TITLE_LS;
 

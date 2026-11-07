@@ -976,37 +976,11 @@ export default function SurgeryRequestPage() {
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
     const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
 
-    const buildSigCol = (label: string, name: string, sigUrl: string, date: string) => `
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
-        <div style="display:flex;align-items:flex-end;width:100%;">
-          <span style="flex-shrink:0;width:120px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
-            ${label}：
-          </span>
-          <div style="flex:1;border-bottom:1px solid #000;min-height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;overflow:visible;">
-            ${sigUrl
-              ? `<div style="display:flex;align-items:flex-end;gap:6px;justify-content:center;">
-                  <img src="${sigUrl}" alt="${name}签名" style="max-height:32px;max-width:140px;width:auto;height:auto;object-fit:contain;opacity:0.9;background:transparent;flex-shrink:0;" />
-                  ${name ? `<span style="font-family:'KaiTi','楷体',serif;font-size:16px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:1px;">${name}</span>` : ''}
-                 </div>`
-              : name
-                ? `<span style="font-family:'KaiTi','楷体',serif;font-size:20px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;">${name}</span>`
-                : ''}
-          </div>
-        </div>
-        <div style="display:flex;align-items:flex-end;margin-top:8px;width:100%;">
-          <span style="flex-shrink:0;width:120px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
-            日　　期：
-          </span>
-          <div style="flex:1;border-bottom:1px solid #000;min-height:28px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
-            <span style="font-family:'SimSun','宋体',serif;font-size:14px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;font-variant-numeric:tabular-nums;">
-              ${date}
-            </span>
-          </div>
-        </div>
-      </div>
-    `;
+    // 签名图 URL
+    const anesSigUrl = getSignatureByName(r.anesthesiologistName || '', 'anesthesia');
+    const deptApproverSigUrl = getSignatureByName(r.deptApprover || '', 'doctor');
 
-    // 手术医师签名 + 盖章（用 SignatureStampBlock 的 HTML 构建器）
+    // 手术医师签名 + 盖章
     const surgeonStampBlock = buildSignatureStampBlockHtml({
       doctorName: r.surgeonName || '',
       signatureImg: surgeonSigUrl,
@@ -1014,6 +988,51 @@ export default function SurgeryRequestPage() {
       stamped,
       stampImg: sealUrl,
       signLabel: '手术医师签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 麻醉医师签名
+    const anesSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.anesthesiologistName || '',
+      signatureImg: anesSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '麻醉医师签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 科主任签名
+    const deptDirectorSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.deptApprover || '',
+      signatureImg: deptApproverSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '科主任签名：',
+      dateLabel: '日　　期：',
+      lineWidth: 200,
+      labelWidth: 120,
+      fontSize: 14,
+      alignRight: false,
+    });
+
+    // 申请医师签名
+    const applicantSigBlock = buildSignatureStampBlockHtml({
+      doctorName: r.surgeonName || '',
+      signatureImg: surgeonSigUrl,
+      date: requestDate,
+      stamped: false,
+      stampImg: sealUrl,
+      signLabel: '申请医师签名：',
       dateLabel: '日　　期：',
       lineWidth: 200,
       labelWidth: 120,
@@ -1030,8 +1049,8 @@ export default function SurgeryRequestPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: auto; }
+  .print-page { position: relative; width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
   .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
   .info-table td.cell-wrap { white-space: normal; word-break: break-all; }
@@ -1045,12 +1064,13 @@ export default function SurgeryRequestPage() {
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '手 术 申 请 单',
-      titleEn: 'SURGERY REQUEST FORM',
+      titleEn: '',
       titleLetterSpacing: '0.25em',
       showDivider: true,
       dividerWidth: '1px',
       titleRightHtml: `申请单号：${r.requestNo || ''}　类型：${typeText}`,
       hospitalBlockWidth: 360,
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
     })}
 
     <table class="info-table">
@@ -1086,15 +1106,15 @@ export default function SurgeryRequestPage() {
     <table class="info-table" style="margin-top: 14px;">
       <tr>
         <td class="info-label">拟施麻醉方式</td>
-        <td style="min-width: 25%;">${r.anesthesiaType || ''}</td>
+        <td class="cell-wrap">${r.anesthesiaType || ''}</td>
         <td class="info-label">手术医师</td>
-        <td>${r.surgeonName || ''}</td>
+        <td class="cell-wrap">${r.surgeonName || ''}</td>
         <td class="info-label">手术部位</td>
         <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
       </tr>
       <tr>
         <td class="info-label">麻醉医师</td>
-        <td>${r.anesthesiologistName || ''}</td>
+        <td class="cell-wrap">${r.anesthesiologistName || ''}</td>
         <td class="info-label">拟手术日期</td>
         <td>${r.scheduledDate || ''}</td>
         <td class="info-label">手术室</td>
@@ -1106,12 +1126,18 @@ export default function SurgeryRequestPage() {
       <div style="flex:1;min-width:0;">
         ${surgeonStampBlock}
       </div>
-      ${buildSigCol('麻醉医师签名', r.anesthesiologistName || '', getSignatureByName(r.anesthesiologistName || '', 'anesthesia'), requestDate)}
+      <div style="flex:1;min-width:0;">
+        ${anesSigBlock}
+      </div>
     </div>
 
     <div class="signature-block" style="margin-top: 24px;">
-      ${buildSigCol('科主任签名', r.deptApprover || '', getSignatureByName(r.deptApprover || '', 'doctor'), requestDate)}
-      ${buildSigCol('申请医师签名', r.surgeonName || '', getSignatureByName(r.surgeonName || '', 'doctor'), requestDate)}
+      <div style="flex:1;min-width:0;">
+        ${deptDirectorSigBlock}
+      </div>
+      <div style="flex:1;min-width:0;">
+        ${applicantSigBlock}
+      </div>
     </div>
   </div>
   <script>
