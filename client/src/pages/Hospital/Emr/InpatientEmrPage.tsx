@@ -37,7 +37,8 @@ import {
 } from '@client/src/components/ui/table';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
-import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
+import { isMockPatient } from '@client/src/utils/patient-sanitize';
 import { useEmrPatientSafe } from './EmrPatientContext';
 
 interface InpatientRecord {
@@ -83,24 +84,19 @@ function patientToInpatientRecord(p: Patient): InpatientRecord {
 }
 
 function buildInitialInpatients(): InpatientRecord[] {
-  // 优先从 localStorage 加载 HIS 在院患者，兜底用 SAMPLE_PATIENTS
+  // 从 localStorage 加载 HIS 在院患者，并过滤掉 mock 数据
   try {
     const raw = localStorage.getItem('his_inpatient_list');
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list) && list.length > 0) {
-        return list.map((p: Patient) => patientToInpatientRecord(p));
+        return list
+          .filter((p: Patient) => !isMockPatient(p))
+          .map((p: Patient) => patientToInpatientRecord(p));
       }
     }
   } catch {
     // ignore
-  }
-  // 兜底：从 SAMPLE_PATIENTS 中筛选住院患者
-  const inpatients = SAMPLE_PATIENTS.filter(
-    (p) => p.patientType === '住院' || p.inpatientNo,
-  );
-  if (inpatients.length > 0) {
-    return inpatients.map(patientToInpatientRecord);
   }
   return [];
 }
@@ -127,32 +123,22 @@ export default function InpatientEmrPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [, setEmrPatient] = useEmrPatientSafe();
 
-  // 初始加载：URL 有 patientId 则选中对应患者，否则默认选中第一个
+  // 初始加载：仅当 URL 有 patientId 时选中对应患者，不自动默认选中第一个
   useEffect(() => {
     if (inpatients.length === 0) return;
     if (selectedId) return; // 已有选中项不覆盖
 
     const urlPatientId = searchParams.get('patientId');
-    let targetId = '';
+    if (!urlPatientId) return;
 
-    if (urlPatientId) {
-      const found = inpatients.find(
-        (p) => p.id === urlPatientId || p.patientId === urlPatientId,
-      );
-      if (found) {
-        targetId = found.id;
-      }
-    }
-
-    if (!targetId) {
-      targetId = inpatients[0].id;
-    }
-
-    if (targetId) {
-      setSelectedId(targetId);
+    const found = inpatients.find(
+      (p) => p.id === urlPatientId || p.patientId === urlPatientId,
+    );
+    if (found) {
+      setSelectedId(found.id);
       // 同步加载入院记录内容
       try {
-        const saved = localStorage.getItem(`emr_admission_note_${targetId}`);
+        const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
         setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
       } catch {
         setAdmissionNote(MOCK_ADMISSION_NOTE);
@@ -250,7 +236,10 @@ export default function InpatientEmrPage() {
   };
 
   const handleSubmitReview = () => {
-    if (!selectedId) return;
+    if (!selectedId || !selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
     setInpatients((prev) =>
       prev.map((p) =>
         p.id === selectedId && (p.status === 'draft' || p.status === 'active')
@@ -262,6 +251,10 @@ export default function InpatientEmrPage() {
   };
 
   const handleSave = () => {
+    if (!selectedId || !selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
     toast.success('病历已保存');
   };
 

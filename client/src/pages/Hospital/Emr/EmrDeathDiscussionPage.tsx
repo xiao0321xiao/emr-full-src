@@ -276,7 +276,6 @@ img { max-width: 100%; }
     titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',
     showDivider: true,
     dividerWidth: '2px',
-    titleLetterSpacing: '0.15em',
   })}
   <div class="emr-patient-bar" style="text-align:right;margin-bottom:12px;">
     <div class="emr-patient-row" style="justify-content:flex-end;">
@@ -620,24 +619,25 @@ img { max-width: 100%; }
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
         <div className="print-page">
-          <div className="print-header">
-            <div className="flex items-center gap-3">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
-              <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
-              </div>
+          <div dangerouslySetInnerHTML={{
+            __html: buildPrintHeaderHtml({
+              emblemUrl: typeof window !== 'undefined' ? new URL(nailongEmblem, window.location.href).href : nailongEmblem,
+              hospitalName: hospitalName || '奶龙国第一人民医院',
+              hospitalEn: hospitalEnName,
+              title: '死亡病例讨论记录',
+              titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',
+              showDivider: true,
+              dividerWidth: '2px',
+            }),
+          }} />
+          <div className="emr-patient-bar">
+            <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+              <span>患者：{patientName}</span>
             </div>
-            <div className="emr-patient-bar text-right">
-              <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-                <span>患者：{patientName}</span>
-              </div>
-              <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-                <span>共 {records.length} 条死亡讨论记录</span>
-              </div>
+            <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
+              <span>共 {records.length} 条死亡讨论记录</span>
             </div>
           </div>
-          <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('死亡病例讨论记录', SECTION_EN_MAP['死亡病例讨论记录'] || '', 1) }} />
           <div className="print-body">
             {records.length === 0 ? (
               <p className="print-empty">暂无死亡病例讨论记录</p>
@@ -708,14 +708,8 @@ img { max-width: 100%; }
             padding: 15mm; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
-          .print-header {
-            display: flex !important; align-items: center !important; justify-content: space-between !important;
-            padding-bottom: 12px !important; margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
-          }
-          .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
-           .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
-           .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
+          ${PRINT_HEADER_CSS}
+          .print-header { margin-bottom: 12px !important; }
           .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
           .emr-bilingual-title { text-align: left !important; }
           .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }

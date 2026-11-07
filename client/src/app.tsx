@@ -702,6 +702,7 @@ const RoutesComponent = () => {
             <Route path="inpatient/death" element={<EmrDeathRecordPage />} />
             <Route path="inpatient/death-discussion" element={<EmrDeathDiscussionPage />} />
             <Route path="inpatient/print" element={<EmrPrintPage />} />
+            <Route path="print" element={<Navigate to="inpatient/print" replace />} />
             <Route path="orders" element={<EmrOrdersPage />} />
             <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />

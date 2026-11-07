@@ -1308,6 +1308,12 @@ export default function DocFormPage() {
 
   const handleSave = async (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
+    // 保存前校验：必须有患者
+    const hasPatient = !!(contextPatient || record.patientId || record.formData?.patientName);
+    if (!hasPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
     // 只升级状态，不降级（draft < saved < pending_review < qc_pending < qc_done）
     const currentLevel = STATUS_LEVELS[record.status];
     const targetLevel = STATUS_LEVELS[status];
@@ -1655,6 +1661,15 @@ export default function DocFormPage() {
     };
   }, [showHistory, historyCollapsed, historyDrawerWidth]);
 
+  // 按类型分组的历史记录（必须放在 allHistoryFlat 之前，避免 TDZ 报错）
+  const GROUP_ORDER: HistoryDocType[] = ['inpatient', 'outpatient', 'leke', 'past'];
+  const GROUP_LABELS: Record<HistoryDocType, string> = {
+    inpatient: '住院文书',
+    outpatient: '门诊病历',
+    leke: '模拟门诊',
+    past: '既往住院',
+  };
+
   // 所有历史记录的平铺列表（含搜索过滤）
   const allHistoryFlat = useMemo(() => {
     const all: PatientHistoryItem[] = [];
@@ -1670,15 +1685,6 @@ export default function DocFormPage() {
     const kw = historySearch.trim().toLowerCase();
     return allHistoryFlat.filter((h) => h.name.toLowerCase().includes(kw));
   }, [allHistoryFlat, historySearch]);
-
-  // 按类型分组的历史记录
-  const GROUP_ORDER: HistoryDocType[] = ['inpatient', 'outpatient', 'leke', 'past'];
-  const GROUP_LABELS: Record<HistoryDocType, string> = {
-    inpatient: '住院文书',
-    outpatient: '门诊病历',
-    leke: '模拟门诊',
-    past: '既往住院',
-  };
   const groupedHistory = useMemo(() => {
     const groups: Record<HistoryDocType, PatientHistoryItem[]> = {
       inpatient: [],
@@ -2209,13 +2215,17 @@ export default function DocFormPage() {
   if (!template) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-        <FileText size={40} className="mb-3 opacity-50" />
-        <p>未找到该文书模板</p>
+        <AlertTriangle size={40} className="mb-3 opacity-60 text-amber-500" />
+        <p className="text-base text-slate-600 font-medium">该文书类型暂未开放</p>
+        <p className="text-sm text-slate-400 mt-1">
+          模板 ID：{docId || '未知'}
+        </p>
         <Button
-          variant="ghost"
-          className="mt-4"
+          variant="outline"
+          className="mt-6"
           onClick={() => navigate(listPath)}
         >
+          <ArrowLeft size={16} className="mr-1" />
           返回文书列表
         </Button>
       </div>

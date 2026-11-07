@@ -1,5 +1,6 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
+import { isMockPatient } from './patient-sanitize';
 
 const PATIENT_STORE_KEY = 'global_patients_v1';
 const DISPENSE_QUEUE_KEY = 'dispense_queue_v1';
@@ -24,7 +25,7 @@ function readPatients(): GlobalPatient[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr;
+    return arr.filter((p) => !isMockPatient(p));
   } catch (e) {
     logger.error('读取全局患者存储失败', e);
     return [];
@@ -70,6 +71,8 @@ function migrateFromClinicRecords(): number {
     let added = 0;
     for (const record of records) {
       if (!record.patientName) continue;
+      // 跳过 mock 患者
+      if (isMockPatient({ name: record.patientName, patientNo: record.recordNo || '' })) continue;
       const diagnosis = record.diagnoses?.[0]?.displayName
         || record.diagnoses?.[0]?.customName
         || record.diagnoses?.[0]?.diseaseKey
@@ -126,6 +129,19 @@ let initialized = false;
 function ensureInitialized(): void {
   if (initialized) return;
   const existing = readPatients();
+  // 如果因为过滤 mock 数据导致数量变少，写回清洗后的数据
+  try {
+    const raw = localStorage.getItem(PATIENT_STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > existing.length) {
+        writePatients(existing);
+        logger.info('全局患者存储已清洗 mock 数据', parsed.length - existing.length, '条');
+      }
+    }
+  } catch {
+    // ignore
+  }
   if (existing.length === 0) {
     writePatients(PRESET_PATIENTS);
     logger.info('全局患者存储已初始化，写入预设患者', PRESET_PATIENTS.length);

@@ -178,11 +178,12 @@ export function buildLekePrintHtml(
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.15em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-hospital-block { display: flex; flex-direction: column; justify-content: center; }
+  .print-hospital-name { font-size: 36px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 0.35em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; white-space: nowrap; }
+  .print-hospital-en { font-size: 12px; color: #4a5568; letter-spacing: 0; margin-top: 2px; font-family: "Times New Roman", Times, 'SimSun', serif; white-space: nowrap; transform-origin: left center; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; flex-shrink: 0; margin-left: 16px; }
+  .print-title { text-align: center; font-size: 26px; font-weight: bold; color: #1e293b; margin: 6px 0 24px 0; letter-spacing: 0.3em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; }
   .print-section { margin-bottom: 16px; }
   .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
   .print-section-body { padding-left: 11px; font-size: 14px; line-height: 1.8; }
@@ -201,7 +202,7 @@ export function buildLekePrintHtml(
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
+      <div class="print-hospital-block">
         <div class="print-hospital-name">${escapeHtml(hName)}</div>
         <div class="print-hospital-en">${escapeHtml(hEn)}</div>
       </div>
@@ -213,6 +214,51 @@ export function buildLekePrintHtml(
     </div>
   </div>
   <h1 class="print-title">${docTitle}</h1>
+  <script>
+  (function() {
+    function matchEnWidth() {
+      var cn = document.querySelector('.print-hospital-name');
+      var en = document.querySelector('.print-hospital-en');
+      if (!cn || !en) return;
+      var targetW = cn.getBoundingClientRect().width;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'none';
+      var enW = en.getBoundingClientRect().width;
+      var text = en.textContent || '';
+      var gaps = text.length - 1;
+      var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 12;
+      var maxLsEm = 0.12;
+      var maxLsPx = maxLsEm * fontSize;
+      if (gaps > 0 && enW > 0 && targetW > 0) {
+        var diff = targetW - enW;
+        var ls = diff / gaps;
+        if (ls > 0 && ls <= maxLsPx) {
+          en.style.letterSpacing = ls + 'px';
+        } else if (ls > maxLsPx) {
+          en.style.letterSpacing = maxLsPx + 'px';
+          var lsW = en.getBoundingClientRect().width;
+          if (lsW < targetW) {
+            var scale = targetW / lsW;
+            en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
+            en.style.transformOrigin = 'left center';
+          }
+        } else if (diff < 0) {
+          var scale2 = targetW / enW;
+          en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
+          en.style.transformOrigin = 'left center';
+        }
+      }
+    }
+    if (document.readyState === 'complete') {
+      setTimeout(matchEnWidth, 10);
+    } else {
+      window.addEventListener('load', function() { setTimeout(matchEnWidth, 10); });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function() { setTimeout(matchEnWidth, 10); });
+    }
+  })();
+  <\/script>
 
   <div class="print-section">
     <div class="print-section-title">患者基本信息</div>
