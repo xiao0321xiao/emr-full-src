@@ -1500,17 +1500,21 @@ export default function SurgeryRequestPage() {
       var gaps = text.length - 1;
       var enSize = ${EN_FONT_SIZE};
       var maxLs = 0.2 * enSize;
+      en.style.transformOrigin = 'center center';
       if (gaps > 0 && enWidth < cnWidth) {
         var diff = cnWidth - enWidth;
         var ls = diff / gaps;
         if (ls <= maxLs) {
           en.style.letterSpacing = ls + 'px';
-          en.style.transform = 'none';
         } else {
-          var approxWidth = enWidth + maxLs * gaps;
-          var scale = cnWidth / approxWidth;
           en.style.letterSpacing = maxLs + 'px';
+        }
+        var afterLsW = en.getBoundingClientRect().width;
+        if (Math.abs(afterLsW - cnWidth) > 0.5) {
+          var scale = cnWidth / afterLsW;
           en.style.transform = 'scaleX(' + scale + ')';
+        } else {
+          en.style.transform = 'none';
         }
       } else if (enWidth > cnWidth) {
         var scale2 = cnWidth / enWidth;

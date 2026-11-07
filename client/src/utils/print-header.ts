@@ -296,48 +296,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   function matchWidth(cnSelector, enSelector, align) {
     var cn = document.querySelector(cnSelector);
     var en = document.querySelector(enSelector);
-    if (!cn || !en) return;
-    var targetW = cn.getBoundingClientRect().width;
-    // 先复位
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    var enW = en.getBoundingClientRect().width;
-    var text = en.textContent || '';
-    var gaps = text.length - 1;
-    var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    var maxLsEm = ${enMaxLsEm};
-    var maxLsPx = maxLsEm * fontSize;
-
-    if (gaps > 0 && enW > 0 && targetW > 0) {
-      var diff = targetW - enW;
-      var ls = diff / gaps;
-      if (ls > 0 && ls <= maxLsPx) {
-        // letter-spacing 能搞定
-        en.style.letterSpacing = ls + 'px';
-      } else if (ls > maxLsPx) {
-        // letter-spacing 到上限还不够，先加满再 scaleX
-        en.style.letterSpacing = maxLsPx + 'px';
-        var lsW = en.getBoundingClientRect().width;
-        if (lsW < targetW) {
-          var scale = targetW / lsW;
-          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
-          if (align === 'center') {
-            en.style.transformOrigin = 'center top';
-          } else {
-            en.style.transformOrigin = 'left center';
-          }
-        }
-      } else if (diff < 0) {
-        // 英文比中文宽，用 scaleX 压缩
-        var scale2 = targetW / enW;
-        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
-        if (align === 'center') {
-          en.style.transformOrigin = 'center top';
-        } else {
-          en.style.transformOrigin = 'left center';
-        }
-      }
-    }
+    matchWidthEl(cn, en, align);
   }
   function matchWidthEl(cn, en, align) {
     if (!cn || !en) return;
@@ -350,23 +309,23 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
     var maxLsEm = ${enMaxLsEm};
     var maxLsPx = maxLsEm * fontSize;
+    var origin = align === 'center' ? 'center top' : 'left center';
+    en.style.transformOrigin = origin;
     if (gaps > 0 && enW > 0 && targetW > 0) {
       var diff = targetW - enW;
-      var ls = diff / gaps;
-      if (ls > 0 && ls <= maxLsPx) {
-        en.style.letterSpacing = ls + 'px';
-      } else if (ls > maxLsPx) {
-        en.style.letterSpacing = maxLsPx + 'px';
-        var lsW = en.getBoundingClientRect().width;
-        if (lsW < targetW) {
-          var scale = targetW / lsW;
-          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
-          en.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
+      if (diff > 0) {
+        var ls = diff / gaps;
+        if (ls <= maxLsPx) {
+          en.style.letterSpacing = ls + 'px';
+        } else {
+          en.style.letterSpacing = maxLsPx + 'px';
+        }
+        var afterLs = en.getBoundingClientRect().width;
+        if (Math.abs(afterLs - targetW) > 0.5) {
+          en.style.transform = 'scaleX(' + (targetW / afterLs) + ')';
         }
       } else if (diff < 0) {
-        var scale2 = targetW / enW;
-        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
-        en.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
+        en.style.transform = 'scaleX(' + (targetW / enW) + ')';
       }
     }
   }
