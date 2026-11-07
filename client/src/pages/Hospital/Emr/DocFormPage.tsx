@@ -1945,7 +1945,7 @@ export default function DocFormPage() {
   };
 
   const PRINT_RICH_CSS = `
-    .field-placeholder { background: transparent !important; border: none !important; color: inherit !important; padding: 0 !important; display: inline !important; }
+    .field-placeholder { background: transparent !important; border: none !important; color: inherit !important; padding: 0 !important; display: inline !important; white-space: normal !important; word-break: break-all !important; }
     table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
     th, td { border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; word-break: break-word; overflow-wrap: break-word; }
     th { background-color: #f1f5f9; font-weight: 600; border-bottom-width: 2px; }
