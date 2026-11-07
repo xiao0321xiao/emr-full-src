@@ -57,7 +57,7 @@ const menuItems: MenuItem[] = [
     children: [
       { key: 'op-new', label: '新建门诊病历', path: '/hospital/emr/outpatient/new' },
       { key: 'op-list', label: '我的门诊病历', path: '/hospital/emr/outpatient/list' },
-      { key: 'op-templates', label: '门诊病历模板', path: '/hospital/emr/outpatient/templates' },
+
       { key: 'op-docs', label: '门急诊文书', path: '/hospital/emr/outpatient-docs' },
     ],
   },

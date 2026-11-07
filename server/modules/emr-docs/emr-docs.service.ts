@@ -28,7 +28,7 @@ export class EmrDocsService {
     if (params.docId !== undefined) {
       conditions.push(eq(docRecords.docId, params.docId));
     }
-    const rows = conditions.length > 0
+    const allRows = conditions.length > 0
       ? await this.db
           .select()
           .from(docRecords)
@@ -39,7 +39,20 @@ export class EmrDocsService {
           .from(docRecords)
           .orderBy(desc(docRecords.updatedAt));
 
-    return rows.map((row) => this.toDocRecord(row));
+    return allRows
+      .filter((row) => {
+        const formData = (row.formData ?? {}) as Record<string, unknown>;
+        const keys = Object.keys(formData);
+        if (keys.length === 0) return false;
+        return keys.some((k) => {
+          const v = formData[k];
+          if (v == null) return false;
+          if (typeof v === 'string') return v.trim().length > 0;
+          if (Array.isArray(v)) return v.some((item) => typeof item === 'string' && item.trim().length > 0);
+          return true;
+        });
+      })
+      .map((row) => this.toDocRecord(row));
   }
 
   async findOne(id: string): Promise<DocRecord> {

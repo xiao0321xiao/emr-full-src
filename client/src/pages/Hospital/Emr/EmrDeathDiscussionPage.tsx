@@ -706,7 +706,7 @@ img { max-width: 100%; }
           }
           .print-page {
             width: 100%; min-height: 100vh; background: #fff !important;
-            padding: 15mm; box-sizing: border-box;
+            padding: 20mm; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
           ${PRINT_HEADER_CSS}

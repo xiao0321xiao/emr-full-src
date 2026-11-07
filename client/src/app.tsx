@@ -125,7 +125,7 @@ import ConsentSelfPayPage from './pages/Hospital/Emr/ConsentSelfPayPage';
 import ConsentCriticalPage from './pages/Hospital/Emr/ConsentCriticalPage';
 import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
-import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
+
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
 import EmrReadmissionPage from './pages/Hospital/Emr/EmrReadmissionPage';
 import EmrInpatientRecordPage from './pages/Hospital/Emr/EmrInpatientRecordPage';
@@ -692,7 +692,7 @@ const RoutesComponent = () => {
             <Route path="outpatient" element={<OutpatientEmrPage />} />
             <Route path="outpatient/new" element={<EmrOutpatientNewPage />} />
             <Route path="outpatient/list" element={<EmrOutpatientListPage />} />
-            <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
+
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
             <Route path="inpatient/readmission" element={<EmrReadmissionPage />} />
