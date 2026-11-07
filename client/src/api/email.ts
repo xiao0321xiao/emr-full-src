@@ -1,15 +1,60 @@
-import { logger } from '@lark-apaas/client-toolkit/logger';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import type {
+  SendEmailRequest,
+  SendEmailResponse,
+  EmailLogListResponse,
+} from '@shared/api.interface';
 
-export async function sendTestEmail(to: string): Promise<{ success: boolean }> {
+export async function sendTestEmail(to: string): Promise<SendEmailResponse> {
   try {
     const response = await axiosForBackend({
-      url: `/api/email/test?to=${encodeURIComponent(to)}`,
-      method: 'GET',
+      url: '/api/email/test',
+      method: 'POST',
+      data: { to },
     });
     return response.data;
   } catch (error) {
     logger.error('发送测试邮件失败', error);
+    throw error;
+  }
+}
+
+export async function sendEmail(
+  data: SendEmailRequest,
+): Promise<SendEmailResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/email/send',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('发送邮件失败', error);
+    throw error;
+  }
+}
+
+export async function getEmailLogs(params: {
+  patientKey?: string;
+  recordId?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<EmailLogListResponse> {
+  try {
+    const search = new URLSearchParams();
+    if (params.patientKey) search.set('patientKey', params.patientKey);
+    if (params.recordId) search.set('recordId', params.recordId);
+    if (params.page) search.set('page', String(params.page));
+    if (params.pageSize) search.set('pageSize', String(params.pageSize));
+    const response = await axiosForBackend({
+      url: `/api/email/logs?${search.toString()}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取邮件日志失败', error);
     throw error;
   }
 }

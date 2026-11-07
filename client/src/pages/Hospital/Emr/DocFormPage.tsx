@@ -3488,6 +3488,29 @@ export default function DocFormPage() {
         onInsertToCursor={handleInsertToCursor}
         paperWidthMm={210}
         paperHeightMm={297}
+        showSendToPatient={true}
+        patientName={contextPatient?.name || record?.patientName || ''}
+        patientEmail={(contextPatient as unknown as Record<string, unknown>)?.email as string || ''}
+        patientKey={contextPatient?.patientNo || record?.mrNo || record?.id || ''}
+        documentType={template?.name}
+        docRecordId={record?.id}
+        recordNo={record?.mrNo}
+        generateDocHtml={async () => {
+          if (record && template) {
+            return buildViewDocumentHtml(
+              template,
+              record.formData || {},
+              record.doctorName || '',
+              record.doctorSigned || false,
+              hospitalName,
+              hospitalEnName,
+              isStampEnabled && viewStamped,
+              isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+              firstCourseRecord,
+            );
+          }
+          return '';
+        }}
         titleBadge={
           <div className="flex items-center gap-1.5">
             {record.mrNo && (

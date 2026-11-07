@@ -141,7 +141,7 @@ export interface Patient {
   /** 年龄，兼容字符串和数字 */
   age: string | number;
   phone: string;
-  email: string;
+  email?: string;
   idCard: string;
   address: string;
   department: string;

@@ -1968,6 +1968,7 @@ export interface SendEmailRequest {
   recordId?: string;
   recordNo?: string;
   sendMode?: 'auto' | 'manual';
+  trigger?: string;
 }
 
 export interface SendEmailResponse {

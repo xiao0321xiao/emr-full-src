@@ -29,6 +29,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
     RotateCcw,
     AlertTriangle,
     Stamp,
+    Mail as MailIcon,
   } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -133,6 +134,12 @@ import {
 } from '@client/src/utils/print-pipeline';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
+import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
+import { buildAdmissionCertEmail } from '@client/src/utils/email-templates';
+import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
+import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
+import { sendEmail } from '@client/src/api/email';
+import type { SendEmailRequest, HospitalCertificate } from '@shared/api.interface';
 
 interface Patient {
   id: string;
@@ -1508,7 +1515,178 @@ export default function ClinicWorkstationPage() {
         `住院证已开具成功（本地模式）\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
       );
     }
+    autoSendAdmissionEmail();
   };
+
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailDocHtml, setEmailDocHtml] = useState('');
+  const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
+  const [emailPatientInfo, setEmailPatientInfo] = useState({ name: '', email: '', patientKey: '' });
+  const [emailRecordNo, setEmailRecordNo] = useState('');
+  const [preparingEmail, setPreparingEmail] = useState(false);
+
+  const prepareAdmissionEmail = useCallback(async () => {
+    if (!selectedPatient) return;
+    setPreparingEmail(true);
+    try {
+      const certData: HospitalCertificate = {
+        id: `cert_${Date.now()}`,
+        patientName: selectedPatient.name,
+        patientGender: selectedPatient.gender,
+        patientAge: selectedPatient.age ? String(selectedPatient.age) : '',
+        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
+        preliminaryDiagnosis: diagnosis,
+        appointmentDepartment: admissionDept,
+        appointmentWard: admissionWard,
+        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
+        applyDepartment: admissionDept,
+        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
+        depositAmount: 0,
+        registrationNo: `ZYZ${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const docHtml = buildHospitalCertHtml(certData, { stamped: true, forPrint: true });
+      setEmailDocHtml(docHtml);
+
+      const issueTime = new Date().toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      const { subject, html } = buildAdmissionCertEmail({
+        patientName: selectedPatient.name,
+        inpatientNo: certData.registrationNo || '-',
+        department: admissionDept || '-',
+        ward: admissionWard || '-',
+        bedNo: '-',
+        deposit: '-',
+        doctorName: admissionSignDoctor || currentDoctorName,
+        issueTime,
+        admissionDate: admissionDate || undefined,
+      });
+      setEmailSubject(subject);
+      setEmailHtml(html);
+
+      const pdfFilename = `住院证_${selectedPatient.name}_${certData.certNo || '001'}.pdf`;
+      try {
+        const pdfResult = await generatePdfBase64FromHtml({
+          html: docHtml,
+          filename: pdfFilename,
+        });
+        const sizeBytes = Math.round((pdfResult.base64.length * 3) / 4);
+        setEmailAttachments([{
+          filename: pdfResult.filename,
+          contentBase64: pdfResult.base64,
+          size: formatFileSize(sizeBytes),
+          type: 'application/pdf',
+        }]);
+      } catch (pdfErr) {
+        logger.warn('生成住院证PDF失败', pdfErr);
+        setEmailAttachments([]);
+      }
+
+      setEmailPatientInfo({
+        name: selectedPatient.name,
+        email: (selectedPatient as unknown as Record<string, unknown>).email as string || '',
+        patientKey: selectedPatient.id,
+      });
+      setEmailRecordNo(certData.registrationNo || '');
+    } finally {
+      setPreparingEmail(false);
+    }
+  }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
+
+  const handleSendEmailClick = () => {
+    if (!selectedPatient) return;
+    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
+    if (!patientEmail) {
+      toast.warning('该患者未设置邮箱');
+      return;
+    }
+    setEmailDialogOpen(true);
+    prepareAdmissionEmail();
+  };
+
+  const autoSendAdmissionEmail = useCallback(async () => {
+    if (!selectedPatient) return;
+    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
+    if (!patientEmail) {
+      logger.info('患者未设置邮箱，跳过自动发送住院证通知');
+      return;
+    }
+    try {
+      const certData: HospitalCertificate = {
+        id: `cert_${Date.now()}`,
+        patientName: selectedPatient.name,
+        patientGender: selectedPatient.gender,
+        patientAge: selectedPatient.age ? String(selectedPatient.age) : '',
+        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
+        preliminaryDiagnosis: diagnosis,
+        appointmentDepartment: admissionDept,
+        appointmentWard: admissionWard,
+        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
+        applyDepartment: admissionDept,
+        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
+        depositAmount: 0,
+        registrationNo: `ZYZ${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const docHtml = buildHospitalCertHtml(certData, { stamped: true, forPrint: true });
+      const issueTime = new Date().toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+      });
+      const { subject, html } = buildAdmissionCertEmail({
+        patientName: selectedPatient.name,
+        inpatientNo: certData.registrationNo || '-',
+        department: admissionDept || '-',
+        ward: admissionWard || '-',
+        bedNo: '-',
+        deposit: '-',
+        doctorName: admissionSignDoctor || currentDoctorName,
+        issueTime,
+        admissionDate: admissionDate || undefined,
+      });
+
+      let attachments: Array<{ filename: string; contentBase64: string }> = [];
+      try {
+        const pdfFilename = `住院证_${selectedPatient.name}_${certData.certNo || '001'}.pdf`;
+        const pdfResult = await generatePdfBase64FromHtml({ html: docHtml, filename: pdfFilename });
+        attachments = [{ filename: pdfResult.filename, contentBase64: pdfResult.base64 }];
+      } catch {
+        // PDF生成失败也发送正文
+      }
+
+      const payload: SendEmailRequest = {
+        to: patientEmail,
+        subject,
+        html,
+        attachments,
+        patientKey: selectedPatient.id,
+        patientName: selectedPatient.name,
+        documentType: '住院证',
+        recordNo: certData.certNo,
+        sendMode: 'auto',
+        trigger: 'auto',
+      };
+
+      await sendEmail(payload);
+      logger.info('住院证通知邮件自动发送成功', patientEmail);
+    } catch (err) {
+      logger.error('住院证通知邮件自动发送失败', err);
+    }
+  }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
 
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
@@ -4022,6 +4200,16 @@ export default function ClinicWorkstationPage() {
            </div>
 
            <DialogFooter>
+             <Button
+               variant="outline"
+               size="sm"
+               onClick={handleSendEmailClick}
+               disabled={preparingEmail}
+               className="mr-auto gap-1"
+             >
+               <MailIcon className="w-3 h-3" />
+               发送给患者
+             </Button>
              <Button variant="outline" onClick={() => setAdmissionOpen(false)}>
                取消
              </Button>
@@ -4031,6 +4219,20 @@ export default function ClinicWorkstationPage() {
            </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SendEmailDialog
+        open={emailDialogOpen}
+        onOpenChange={setEmailDialogOpen}
+        patientName={emailPatientInfo.name}
+        patientEmail={emailPatientInfo.email}
+        patientKey={emailPatientInfo.patientKey}
+        documentType="住院证"
+        recordNo={emailRecordNo}
+        defaultSubject={emailSubject}
+        emailHtml={emailHtml}
+        attachments={emailAttachments}
+        docPreviewHtml={emailDocHtml}
+      />
 
       {/* ============ 门诊接诊完整病历弹窗 ============ */}
       <Dialog open={consultOpen} onOpenChange={setConsultOpen}>

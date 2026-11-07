@@ -256,20 +256,20 @@ export class EmailService implements OnModuleInit {
     trigger: 'auto' | 'manual';
   }): Promise<void> {
     try {
-      const insertData: Record<string, unknown> = {
+      const insertData: typeof emailSendLogs.$inferInsert = {
         recipientEmail: params.recipientEmail,
         documentType: params.documentType,
         status: params.status,
         trigger: params.trigger,
+        patientId: params.patientId ?? undefined,
+        patientKey: params.patientKey ?? undefined,
+        patientName: params.patientName ?? undefined,
+        recordId: params.recordId ?? undefined,
+        recordNo: params.recordNo ?? undefined,
+        subject: params.subject ?? undefined,
+        errorMessage: params.errorMessage ?? undefined,
+        messageId: params.messageId ?? undefined,
       };
-      if (params.patientId) insertData.patientId = params.patientId;
-      if (params.patientKey) insertData.patientKey = params.patientKey;
-      if (params.patientName) insertData.patientName = params.patientName;
-      if (params.recordId) insertData.recordId = params.recordId;
-      if (params.recordNo) insertData.recordNo = params.recordNo;
-      if (params.subject) insertData.subject = params.subject;
-      if (params.errorMessage) insertData.errorMessage = params.errorMessage;
-      if (params.messageId) insertData.messageId = params.messageId;
 
       await this.db.insert(emailSendLogs).values(insertData);
     } catch (err) {
