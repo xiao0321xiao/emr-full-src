@@ -57,7 +57,7 @@ function writeAndPrint(
   // 给 body 加显式可见性保证，防止继承宿主页面样式导致打印空白
   const htmlWithBodyGuarantee = fullHtml.replace(
     /<body([^>]*)>/i,
-    '<body$1 style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+    (_, attrs: string) => `<body${attrs} style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">`
   );
 
   printWindow.document.open();
@@ -343,7 +343,7 @@ export async function exportEmrPdf(
         // 给 body 加可见性保证，防止继承宿主样式；加 pdf-export 类抑制屏幕预览的纸张效果
         const htmlWithBodyGuarantee = fullHtml.replace(
           /<body([^>]*)>/i,
-          '<body$1 class="pdf-export print-clean-mode" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;'>'
+          (_, attrs: string) => `<body${attrs} class="pdf-export print-clean-mode" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">`
         );
 
         doc.open();
@@ -615,7 +615,7 @@ export async function exportEmrPdf(
               ]) as HTMLCanvasElement;
             } catch (pageErr: unknown) {
               const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
-              throw new Error(`第 ${pageIdx + 1} 页失败：${msg}`);
+              throw new Error(`第 ${i + 1} 页失败：${msg}`);
             }
 
             if (cancelled) {
