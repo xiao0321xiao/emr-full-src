@@ -151,12 +151,14 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
   const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
-  const requestDate = record.createdAt
-    ? new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-    : '';
-  const replyDate = record.repliedAt
-    ? new Date(record.repliedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-    : '';
+  const formatDate = (iso: string | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const requestDate = formatDate(record.createdAt);
+  const replyDate = formatDate(record.repliedAt);
   const requestDoctorSig = record.requestingDoctor
     ? getSignatureByName(record.requestingDoctor, 'doctor')
     : '';
@@ -177,21 +179,18 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
         titleFontSize={20}
         titleLetterSpacing="0.15em"
         hospitalBlockWidth={340}
-        subtitleContent={
-          <div style={{ fontSize: 11, letterSpacing: '3px', color: '#555', fontFamily: 'Georgia, serif', marginTop: 2, textAlign: 'center' }}>
-            CONSULTATION FORM
-          </div>
-        }
-        rightContent={
-          <div style={{ fontSize: 12, color: '#333', lineHeight: 1.8, whiteSpace: 'nowrap' }}>
-            <div>会诊单号：{record.requestNo || ''}</div>
-            <div>类型：{typeText}</div>
-          </div>
-        }
+        subtitleContent={null}
+        rightContent={null}
       />
 
+      {/* 会诊单号 + 类型：横排 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 8px', fontSize: 14, fontFamily: '"SimSun", "宋体", serif', color: '#000' }}>
+        <span style={{ whiteSpace: 'nowrap' }}>会诊单号：{record.requestNo || ''}</span>
+        <span style={{ whiteSpace: 'nowrap' }}>类型：{typeText}</span>
+      </div>
+
       {/* 信息表格 */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto', margin: '0 auto' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', margin: '0 auto' }}>
         <tbody>
           <tr>
             <td style={consLabelStyle}>申请科室</td>
@@ -213,9 +212,9 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
           </tr>
           <tr>
             <td style={consLabelStyle}>会诊时间</td>
-            <td style={{ ...consValueStyle, whiteSpace: 'normal' }} colSpan={5}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
+            <td style={{ ...consValueStyle, whiteSpace: 'normal' }} colSpan={4}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
             <td style={consLabelStyle}>会诊地点</td>
-            <td style={consValueStyle}>{record.consultationPlace || ''}</td>
+            <td style={consValueStyle} colSpan={2}>{record.consultationPlace || ''}</td>
           </tr>
         </tbody>
       </table>
@@ -224,7 +223,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 56 }}>{record.diagnosis || ''}</div>
 
-      <BilingualTitle cn="会诊目的" en="PURPOSE OF CONSULTATION" level={2} />
+      <BilingualTitle cn="会诊目的" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 60 }}>{record.consultationReason || ''}</div>
 
@@ -232,7 +231,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 80 }}>{record.conditionSummary || ''}</div>
 
-      <BilingualTitle cn="会诊意见" en="CONSULTATION OPINION" level={2} />
+      <BilingualTitle cn="会诊意见" level={2} />
       <div style={consSectionDividerStyle} />
       <div style={{ ...consContentBoxStyle, minHeight: 120 }}>{record.replyContent || ''}</div>
 
@@ -246,38 +245,27 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
               <span style={{
                 flexShrink: 0,
+                width: 120,
                 whiteSpace: 'nowrap',
                 fontSize: 13,
                 fontWeight: 'normal',
                 color: '#000',
                 fontFamily: '"SimSun", "宋体", serif',
+                textAlign: 'left',
               }}>
                 {item.label}：
               </span>
               <div style={{
                 flex: 1,
                 borderBottom: '1px solid #000',
-                minHeight: 28,
+                minHeight: 32,
                 position: 'relative',
                 paddingBottom: 2,
                 display: 'flex',
                 alignItems: 'flex-end',
+                justifyContent: 'center',
                 gap: 6,
               }}>
-                {item.name && (
-                  <span style={{
-                    fontFamily: '"SimSun", "宋体", serif',
-                    fontSize: 13,
-                    fontWeight: 'normal',
-                    color: '#000',
-                    padding: '0 0 0 4px',
-                    lineHeight: 1.3,
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                  }}>
-                    {item.name}
-                  </span>
-                )}
                 {item.sig ? (
                   <Image
                     src={item.sig}
@@ -294,29 +282,43 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
                     }}
                   />
                 ) : null}
+                {item.name && (
+                  <span style={{
+                    fontFamily: '"KaiTi", "楷体", serif',
+                    fontSize: 18,
+                    fontWeight: 'normal',
+                    color: '#000',
+                    lineHeight: 1.2,
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    paddingBottom: 1,
+                  }}>
+                    {item.name}
+                  </span>
+                )}
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', visibility: 'hidden' }}>
-                {item.label}：
+            <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: 8 }}>
+              <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 13, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', textAlign: 'left', width: 120 }}>
+                日　　期：
               </span>
               <div style={{
                 flex: 1,
+                borderBottom: '1px solid #000',
+                minHeight: 26,
                 display: 'flex',
                 alignItems: 'flex-end',
-                gap: 4,
+                justifyContent: 'center',
+                paddingBottom: 2,
               }}>
-                <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
-                  日　　期：
-                </span>
                 <span style={{
-                  flex: 1,
-                  borderBottom: '1px solid #000',
-                  minHeight: 22,
-                  padding: '0 4px',
                   fontFamily: '"SimSun", "宋体", serif',
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: '#000',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.2,
+                  paddingBottom: 1,
+                  fontVariantNumeric: 'tabular-nums',
                 }}>
                   {item.date || ''}
                 </span>
@@ -775,10 +777,12 @@ export default function ConsultationPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: auto; }
-  .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 34px; font-family: "SimSun", "宋体", serif; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
+  .info-table th, .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 36px; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
   .info-table td.cell-wrap { white-space: normal; }
+  .consult-meta-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; font-size: 14px; font-family: "SimSun", "宋体", serif; color: #000; }
+  .consult-meta-row .meta-left, .consult-meta-row .meta-right { white-space: nowrap; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; width: 100%; }
 </style></head><body>
@@ -786,13 +790,17 @@ export default function ConsultationPage() {
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '会 诊 单',
-      titleEn: 'CONSULTATION FORM',
+      titleEn: '',
       titleLetterSpacing: '0.15em',
       showDivider: true,
       dividerWidth: '2px',
-      titleRightHtml: `会诊单号：${r.requestNo || ''}　类型：${typeText}`,
       hospitalBlockWidth: 380,
     })}
+
+    <div class="consult-meta-row">
+      <span class="meta-left">会诊单号：${r.requestNo || ''}</span>
+      <span class="meta-right">类型：${typeText}</span>
+    </div>
 
     <table class="info-table">
       <tr>
@@ -815,9 +823,9 @@ export default function ConsultationPage() {
       </tr>
       <tr>
         <td class="info-label">会诊时间</td>
-        <td class="cell-wrap" colspan="5">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
+        <td class="cell-wrap" colspan="4">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
         <td class="info-label">会诊地点</td>
-        <td>${r.consultationPlace || ''}</td>
+        <td colspan="2">${r.consultationPlace || ''}</td>
       </tr>
     </table>
 
