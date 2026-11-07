@@ -1,6 +1,6 @@
 import type { EmrDocumentItem } from '../EmrPrintPage';
 import type { Patient } from '@client/src/data/patients';
-import type { HisInpatient, HisOrder } from '@shared/api.interface';
+import type { HisInpatient, HisOrder, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
 import type { DocTemplate } from '@client/src/data/doc-templates';
 import { docTemplates } from '@client/src/data/doc-templates';
 import { buildViewDocumentHtml } from './doc-view-html';
@@ -10,6 +10,8 @@ import {
   readDocData,
   buildLongTermOrdersHtml,
   buildTemporaryOrdersHtml,
+  buildTemperatureChartHtml,
+  buildNursingRecordHtml,
 } from './print-templates';
 import type {
   MultiDocHtmlItem,
@@ -356,6 +358,54 @@ export function buildOrdersHtmlItems(opts: {
 }
 
 // ============================================================
+// 体温单 & 护理记录 构建
+// ============================================================
+
+export function buildVitalNursingItems(opts: {
+  patient: Patient;
+  inpatient?: HisInpatient | null;
+  hospitalName: string;
+  hospitalEn: string;
+  emblemUrl: string;
+  vitalSigns?: HisVitalSign[];
+  nursingRecords?: HisNursingRecord[];
+}): MultiDocHtmlItem[] {
+  const { patient, inpatient, hospitalName, hospitalEn, emblemUrl, vitalSigns, nursingRecords } = opts;
+  const items: MultiDocHtmlItem[] = [];
+  const headerOptsBase = buildHeaderOpts(patient, inpatient);
+  const headerOpts = {
+    ...headerOptsBase,
+    emblemUrl,
+    hospitalName,
+    hospitalEn,
+  };
+
+  // 体温单（横版）
+  const vitalList = vitalSigns || [];
+  const vitalPageCount = Math.max(1, Math.ceil(vitalList.length / 20));
+  items.push({
+    html: buildTemperatureChartHtml(vitalList, headerOpts),
+    order: 47,
+    pageCount: vitalPageCount,
+    landscape: true,
+    name: '体温单',
+  });
+
+  // 护理记录单（纵版）
+  const nursingList = nursingRecords || [];
+  const nursingPageCount = Math.max(1, Math.ceil(nursingList.length / 20));
+  items.push({
+    html: buildNursingRecordHtml(nursingList, headerOpts),
+    order: 48,
+    pageCount: nursingPageCount,
+    landscape: false,
+    name: '护理记录单',
+  });
+
+  return items;
+}
+
+// ============================================================
 // 便捷函数：一次性构建全部 items（文书 + 医嘱）
 // ============================================================
 
@@ -368,12 +418,14 @@ export function buildAllDocItems(opts: {
   emblemUrl: string;
   longTermOrders?: HisOrder[];
   temporaryOrders?: HisOrder[];
+  vitalSigns?: HisVitalSign[];
+  nursingRecords?: HisNursingRecord[];
 }): MultiDocHtmlItem[] {
-  const { documents, patient, inpatient, hospitalName, hospitalEn, emblemUrl, longTermOrders, temporaryOrders } = opts;
+  const { documents, patient, inpatient, hospitalName, hospitalEn, emblemUrl, longTermOrders, temporaryOrders, vitalSigns, nursingRecords } = opts;
 
-  // 非医嘱类文书
+  // 非医嘱、非体温/护理类文书
   const docItems = documents
-    .filter((d) => d.type !== 'orders_long_term' && d.type !== 'orders_temporary')
+    .filter((d) => d.type !== 'orders_long_term' && d.type !== 'orders_temporary' && d.type !== 'temperature_chart' && d.type !== 'nursing_record')
     .map((doc) =>
       buildDocHtmlItem({ doc, patient, inpatient, hospitalName, hospitalEn, emblemUrl })
     );
@@ -389,5 +441,16 @@ export function buildAllDocItems(opts: {
     temporaryOrders,
   });
 
-  return [...docItems, ...orderItems];
+  // 体温单 & 护理记录
+  const vitalNursingItems = buildVitalNursingItems({
+    patient,
+    inpatient,
+    hospitalName,
+    hospitalEn,
+    emblemUrl,
+    vitalSigns,
+    nursingRecords,
+  });
+
+  return [...docItems, ...orderItems, ...vitalNursingItems];
 }

@@ -11,7 +11,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import type { Patient } from '@client/src/data/patients';
 import type { EmrDocumentItem } from '../EmrPrintPage';
-import type { HisInpatient } from '@shared/api.interface';
+import type { HisInpatient, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
 
 // ============================================================
 // 医嘱打印类型
@@ -838,6 +838,259 @@ export function buildLongTermOrdersHtml(
   return buildPaginatedOrdersHtml(sorted, opts, config);
 }
 
+// ============================================================
+// 体温单 & 护理记录
+// ============================================================
+
+const VITAL_ROWS_PER_PAGE_LANDSCAPE = 20;
+const NURSING_ROWS_PER_PAGE_PORTRAIT = 20;
+
+function formatVitalDate(dateStr: string | undefined | null): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatVitalTime(timeStr: string | undefined | null): string {
+  if (!timeStr) return '';
+  // 如果是完整 ISO 字符串，取 HH:mm
+  if (timeStr.includes('T') || timeStr.includes(' ')) {
+    const d = new Date(timeStr);
+    if (!isNaN(d.getTime())) {
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+  }
+  // 已经是 HH:mm 或 HH:mm:ss 形式
+  const match = timeStr.match(/^(\d{2}:\d{2})/);
+  return match ? match[1] : timeStr;
+}
+
+function formatNursingDateTime(timeStr: string | undefined | null): string {
+  if (!timeStr) return '';
+  const d = new Date(timeStr);
+  if (isNaN(d.getTime())) return timeStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 体温单（横版 A4，分页 + 续页标记 + 表头重复） */
+export function buildTemperatureChartHtml(
+  vitalSigns: HisVitalSign[],
+  opts: PrintHeaderOptions,
+): string {
+  const title = '体 温 单';
+  const continuedTitle = '体 温 单（续）';
+  const emptyText = '暂无生命体征记录';
+
+  // 按时间从旧到新排序
+  const sorted = [...vitalSigns].sort((a, b) => {
+    const aTime = new Date(a.recordTime || a.recordDate || '').getTime();
+    const bTime = new Date(b.recordTime || b.recordDate || '').getTime();
+    return aTime - bTime;
+  });
+
+  // 计算日期合并：同一天多行合并
+  type VitalRow = { vital: HisVitalSign; dateStr: string; timeStr: string; rowspan: number };
+  const rows: VitalRow[] = [];
+  const dateCountMap = new Map<string, number>();
+  for (const v of sorted) {
+    const dateStr = formatVitalDate(v.recordDate);
+    dateCountMap.set(dateStr, (dateCountMap.get(dateStr) || 0) + 1);
+  }
+  const seenDates = new Set<string>();
+  for (const v of sorted) {
+    const dateStr = formatVitalDate(v.recordDate);
+    const timeStr = formatVitalTime(v.recordTime);
+    const isFirstOfDate = !seenDates.has(dateStr);
+    if (isFirstOfDate) seenDates.add(dateStr);
+    rows.push({
+      vital: v,
+      dateStr,
+      timeStr,
+      rowspan: isFirstOfDate ? (dateCountMap.get(dateStr) || 1) : 0,
+    });
+  }
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / VITAL_ROWS_PER_PAGE_LANDSCAPE));
+  const pages: string[] = [];
+
+  for (let i = 0; i < totalPages; i += 1) {
+    const isFirst = i === 0;
+    const isLast = i === totalPages - 1;
+    const pageRows = rows.slice(i * VITAL_ROWS_PER_PAGE_LANDSCAPE, (i + 1) * VITAL_ROWS_PER_PAGE_LANDSCAPE);
+    const pageTitle = isFirst ? title : continuedTitle;
+    const pageBreakClass = isLast ? '' : 'order-page-break';
+
+    const bodyRows = pageRows.length === 0
+      ? `<tr><td class="order-cell" colspan="12" style="text-align:center;color:#94a3b8;padding:40px 0;">${emptyText}</td></tr>`
+      : pageRows.map((row) => {
+          const { vital, dateStr, timeStr, rowspan } = row;
+          const tempStr = vital.temperature !== undefined && vital.temperature !== null
+            ? vital.temperature.toFixed(1)
+            : '';
+          const pulseStr = vital.pulse !== undefined && vital.pulse !== null ? String(vital.pulse) : '';
+          const respStr = vital.respiration !== undefined && vital.respiration !== null ? String(vital.respiration) : '';
+          const bpStr = (vital.bloodPressureSystolic !== undefined && vital.bloodPressureSystolic !== null)
+            || (vital.bloodPressureDiastolic !== undefined && vital.bloodPressureDiastolic !== null)
+            ? `${vital.bloodPressureSystolic ?? ''}/${vital.bloodPressureDiastolic ?? ''}`
+            : '';
+          const weightStr = vital.weight !== undefined && vital.weight !== null ? String(vital.weight) : '';
+          const remarkStr = vital.remark || '';
+
+          const dateCell = rowspan > 0
+            ? `<td class="vital-cell vital-date-cell" rowspan="${rowspan}">${dateStr}</td>`
+            : '';
+
+          return `
+            <tr class="vital-row">
+              ${dateCell}
+              <td class="vital-cell vital-time-cell">${timeStr}</td>
+              <td class="vital-cell vital-num-cell">${tempStr}</td>
+              <td class="vital-cell vital-num-cell">${pulseStr}</td>
+              <td class="vital-cell vital-num-cell">${respStr}</td>
+              <td class="vital-cell vital-num-cell">${bpStr}</td>
+              <td class="vital-cell vital-num-cell">${weightStr}</td>
+              <td class="vital-cell vital-num-cell"></td>
+              <td class="vital-cell vital-num-cell"></td>
+              <td class="vital-cell vital-num-cell"></td>
+              <td class="vital-cell vital-num-cell"></td>
+              <td class="vital-cell vital-remark-cell">${remarkStr}</td>
+            </tr>
+          `;
+        }).join('');
+
+    pages.push(`
+      <div class="landscape-page order-page temperature-page ${pageBreakClass}">
+        ${buildOrderHeaderHtml(opts, pageTitle, isFirst)}
+        <table class="order-table vital-table">
+          <colgroup>
+            <col style="width: 8%">
+            <col style="width: 6%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 9%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 7%">
+            <col style="width: 21%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="order-cell order-head">日期</th>
+              <th class="order-cell order-head">时间</th>
+              <th class="order-cell order-head">体温(℃)</th>
+              <th class="order-cell order-head">脉搏(次/分)</th>
+              <th class="order-cell order-head">呼吸(次/分)</th>
+              <th class="order-cell order-head">血压(mmHg)</th>
+              <th class="order-cell order-head">体重(kg)</th>
+              <th class="order-cell order-head">大便次数</th>
+              <th class="order-cell order-head">尿量(ml)</th>
+              <th class="order-cell order-head">输入量(ml)</th>
+              <th class="order-cell order-head">输出量(ml)</th>
+              <th class="order-cell order-head">备注</th>
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    `);
+  }
+
+  return pages.join('');
+}
+
+/** 护理记录单（纵版 A4，分页 + 续页标记 + 表头重复） */
+export function buildNursingRecordHtml(
+  records: HisNursingRecord[],
+  opts: PrintHeaderOptions,
+): string {
+  const title = '护 理 记 录 单';
+  const continuedTitle = '护 理 记 录 单（续）';
+  const emptyText = '暂无护理记录';
+
+  // 按时间从旧到新排序
+  const sorted = [...records].sort((a, b) => {
+    const aTime = new Date(a.recordTime || '').getTime();
+    const bTime = new Date(b.recordTime || '').getTime();
+    return aTime - bTime;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / NURSING_ROWS_PER_PAGE_PORTRAIT));
+  const pages: string[] = [];
+
+  for (let i = 0; i < totalPages; i += 1) {
+    const isFirst = i === 0;
+    const isLast = i === totalPages - 1;
+    const pageRecords = sorted.slice(i * NURSING_ROWS_PER_PAGE_PORTRAIT, (i + 1) * NURSING_ROWS_PER_PAGE_PORTRAIT);
+    const pageTitle = isFirst ? title : continuedTitle;
+
+    const bodyRows = pageRecords.length === 0
+      ? `<tr><td class="nursing-cell" colspan="8" style="text-align:center;color:#94a3b8;padding:40px 0;">${emptyText}</td></tr>`
+      : pageRecords.map((rec) => {
+          const dtStr = formatNursingDateTime(rec.recordTime);
+          const intakeStr = rec.intakeAmount !== undefined && rec.intakeAmount !== null ? String(rec.intakeAmount) : '';
+          const outputStr = rec.outputAmount !== undefined && rec.outputAmount !== null ? String(rec.outputAmount) : '';
+          const contentStr = rec.content || '';
+          const nurseName = rec.nurseName || '';
+
+          return `
+            <tr class="nursing-row">
+              <td class="nursing-cell nursing-time-cell">${dtStr}</td>
+              <td class="nursing-cell"></td>
+              <td class="nursing-cell"></td>
+              <td class="nursing-cell"></td>
+              <td class="nursing-cell nursing-num-cell">${intakeStr}</td>
+              <td class="nursing-cell nursing-num-cell">${outputStr}</td>
+              <td class="nursing-cell nursing-content-cell">${contentStr}</td>
+              <td class="nursing-cell nursing-sign-cell">
+                <span class="nursing-sign-name" style="font-family: 'KaiTi','楷体',serif;">${nurseName}</span>
+                <span class="nursing-sign-line"></span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+    pages.push(`
+      <div class="nursing-page">
+        ${buildOrderHeaderHtml(opts, pageTitle, isFirst)}
+        <table class="nursing-table">
+          <colgroup>
+            <col style="width: 14%">
+            <col style="width: 7%">
+            <col style="width: 8%">
+            <col style="width: 16%">
+            <col style="width: 8%">
+            <col style="width: 8%">
+            <col style="width: 27%">
+            <col style="width: 12%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="nursing-cell nursing-head">日期/时间</th>
+              <th class="nursing-cell nursing-head">意识</th>
+              <th class="nursing-cell nursing-head">瞳孔</th>
+              <th class="nursing-cell nursing-head">生命体征</th>
+              <th class="nursing-cell nursing-head">入量(ml)</th>
+              <th class="nursing-cell nursing-head">出量(ml)</th>
+              <th class="nursing-cell nursing-head">护理措施</th>
+              <th class="nursing-cell nursing-head">护士签名</th>
+            </tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    `);
+  }
+
+  return pages.join('');
+}
+
 /** 临时医嘱单（横版 A4，支持真实分页 + 续页标题） */
 export function buildTemporaryOrdersHtml(
   orders: OrderPrintItem[],
@@ -1077,6 +1330,15 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   /* ===== 打印模式 ===== */
   @page { size: A4 portrait; margin: 0; }
   @page landscape-page { size: A4 landscape; margin: 0; }
+  @page {
+    @bottom-center {
+      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+      font-family: 'SimSun', '宋体', serif;
+      font-size: 10px;
+      color: #64748b;
+      margin-bottom: 8mm;
+    }
+  }
 
   @media print {
     html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
@@ -1285,6 +1547,93 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
 
   .order-table thead { display: table-header-group; }
   .order-table tr { page-break-inside: avoid; break-inside: avoid; }
+
+  /* ===== 体温单样式（复用医嘱单横版基础） ===== */
+  .vital-table { font-size: 11px; }
+  .vital-cell {
+    border: 1px solid #334155;
+    padding: 3px 4px;
+    vertical-align: middle;
+    height: 26px;
+    line-height: 1.3;
+    text-align: center;
+    word-break: break-all;
+  }
+  .vital-date-cell {
+    text-align: center;
+    vertical-align: middle;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .vital-time-cell { text-align: center; font-size: 11px; }
+  .vital-num-cell { text-align: center; font-size: 11px; }
+  .vital-remark-cell { text-align: left; font-size: 11px; }
+  .vital-table thead { display: table-header-group; }
+  .vital-table tr { page-break-inside: avoid; break-inside: avoid; }
+
+  /* ===== 护理记录单样式（纵版 A4） ===== */
+  .nursing-page {
+    width: 100%;
+    box-sizing: border-box;
+    page-break-inside: auto;
+    font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+    font-size: 12px;
+    color: #1a202c;
+    line-height: 1.5;
+  }
+  .nursing-page + .nursing-page {
+    page-break-before: always;
+    break-before: page;
+  }
+  .nursing-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  .nursing-cell {
+    border: 1px solid #334155;
+    padding: 4px 6px;
+    vertical-align: top;
+    height: 30px;
+    line-height: 1.4;
+    word-break: break-all;
+    text-align: center;
+  }
+  .nursing-head {
+    background: #f1f5f9;
+    text-align: center;
+    font-weight: bold;
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    height: 30px;
+    vertical-align: middle;
+  }
+  .nursing-time-cell { text-align: center; vertical-align: middle; font-size: 11px; white-space: nowrap; }
+  .nursing-num-cell { text-align: center; vertical-align: middle; }
+  .nursing-content-cell { text-align: left; vertical-align: top; font-size: 12px; }
+  .nursing-sign-cell {
+    text-align: center;
+    vertical-align: bottom;
+    padding-bottom: 2px;
+    height: 30px;
+    position: relative;
+  }
+  .nursing-sign-name {
+    display: block;
+    font-size: 12px;
+    color: #334155;
+    line-height: 1;
+    padding-bottom: 2px;
+  }
+  .nursing-sign-line {
+    display: block;
+    border-bottom: 1px solid #334155;
+    width: 100%;
+    height: 1px;
+    margin-top: auto;
+  }
+  .nursing-table thead { display: table-header-group; }
+  .nursing-table tr { page-break-inside: avoid; break-inside: avoid; }
 
   /* ===== 病案首页样式 ===== */
   .cover-page-inner {
