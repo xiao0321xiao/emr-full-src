@@ -37,6 +37,13 @@ import {
   type ExamItem,
 } from '@client/src/data/exam-items';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  buildExamRequestPdfHtml,
+  buildExamRequestEmail,
+} from '@client/src/utils/email-templates';
+import { generatePdfBase64FromHtml } from '@client/src/utils/email-pdf';
+import { sendEmail } from '@client/src/api/email';
 
 const STORAGE_KEY = 'his_exam_requests';
 const SCALE_CATEGORY_NAME = '心理测评';
@@ -75,8 +82,14 @@ interface ExamRequestRecord {
   id: string;
   patientId: string;
   patientName: string;
+  patientEmail?: string;
+  patientKey?: string;
+  recordId?: string;
+  recordNo?: string;
+  requestNo: string;
   department: string;
   doctorName: string;
+  clinicalIndication?: string;
   status: 'submitted' | 'draft';
   items: ExamRequestItem[];
   totalPrice: number;
@@ -90,10 +103,15 @@ interface ExamRequestModalProps {
   onOpenChange: (open: boolean) => void;
   patientName?: string;
   patientId?: string;
+  patientEmail?: string;
+  patientKey?: string;
+  recordId?: string;
+  recordNo?: string;
   doctorName?: string;
   department?: string;
   initialRecordId?: string;
   mode?: ExamModalMode;
+  onSuccess?: (record: ExamRequestRecord) => void;
 }
 
 // 常见检验项目参考范围（mock）
@@ -163,10 +181,15 @@ export function ExamRequestModal({
   onOpenChange,
   patientName = '',
   patientId = '',
+  patientEmail = '',
+  patientKey = '',
+  recordId = '',
+  recordNo = '',
   doctorName = '',
   department = '',
   initialRecordId = '',
   mode = 'create',
+  onSuccess,
 }: ExamRequestModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<ExamRequestItem[]>([]);
@@ -412,23 +435,102 @@ export function ExamRequestModal({
           onOpenChange(false);
         }
       } else {
+        const now = new Date();
+        const requestNo = `JC${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
         const record: ExamRequestRecord = {
           id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           patientId,
           patientName,
+          patientEmail,
+          patientKey,
+          recordId,
+          recordNo,
+          requestNo,
           department,
           doctorName,
+          clinicalIndication: '',
           status: submit ? 'submitted' : 'draft',
           items: selectedItems,
           totalPrice,
-          createdAt: new Date().toISOString(),
+          createdAt: now.toISOString(),
         };
         list.push(record);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
         toast.success(submit ? '检查申请已提交' : '草稿已保存');
         if (submit) {
+          if (record.patientEmail) {
+            void (async () => {
+              try {
+                const emailItems = record.items.map((ei) => ({
+                  examName: ei.item.name,
+                  examDept: ei.item.category || '-',
+                  notes: (ei.item as { notes?: string }).notes || undefined,
+                }));
+                const pdfItems = record.items.map((ei) => ({
+                  name: ei.item.name,
+                  category: ei.item.category || '',
+                  specimen: (ei.item as { specimen?: string }).specimen || '',
+                  price: ei.item.price || 0,
+                }));
+                const { subject, html } = buildExamRequestEmail({
+                  patientName: record.patientName,
+                  examItems: emailItems,
+                  doctorName: record.doctorName,
+                  issueTime: new Date(record.createdAt).toLocaleString('zh-CN', {
+                    timeZone: 'Asia/Shanghai',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  requestNo: record.requestNo,
+                });
+                const pdfHtml = buildExamRequestPdfHtml({
+                  requestNo: record.requestNo,
+                  patientName: record.patientName,
+                  department: record.department,
+                  doctorName: record.doctorName,
+                  items: pdfItems,
+                  totalPrice: record.totalPrice,
+                  issueDate: new Date(record.createdAt)
+                    .toLocaleDateString('zh-CN', {
+                      timeZone: 'Asia/Shanghai',
+                      year: 'numeric',
+                      month: '2-digit',
+                      day: '2-digit',
+                    }),
+                  clinicalIndication: record.clinicalIndication,
+                });
+                const { base64 } = await generatePdfBase64FromHtml({
+                  html: pdfHtml,
+                  filename: `检查申请单_${record.requestNo}.pdf`,
+                });
+                await sendEmail({
+                  to: record.patientEmail,
+                  subject,
+                  html,
+                  patientKey: record.patientKey,
+                  patientName: record.patientName,
+                  recordId: record.recordId,
+                  recordNo: record.recordNo,
+                  documentType: 'exam_request',
+                  sendMode: 'auto',
+                  attachments: [
+                    {
+                      filename: `检查申请单_${record.requestNo}.pdf`,
+                      contentBase64: base64,
+                    },
+                  ],
+                });
+              } catch (err) {
+                logger.warn('检查申请单自动发信失败', err);
+              }
+            })();
+          }
           handleReset();
           onOpenChange(false);
+          onSuccess?.(record);
         }
       }
     } catch {

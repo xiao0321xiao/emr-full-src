@@ -443,13 +443,13 @@ export default function DocumentRecordsPage() {
                           {item.typeName}
                         </Badge>
                       </td>
-                      <td className="py-3 px-3 font-mono text-blue-600">
+                      <td className="py-3 px-3 font-mono text-blue-600 whitespace-nowrap">
                         {item.registrationNo || '-'}
                       </td>
                       <td className="py-3 px-3 font-medium text-slate-800">
                         {item.patientName}
                       </td>
-                      <td className="py-3 px-3 text-slate-600">
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap min-w-[110px]">
                         {item.department || '-'}
                       </td>
                       <td className="py-3 px-3 text-slate-600">

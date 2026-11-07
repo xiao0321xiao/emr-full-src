@@ -5201,7 +5201,7 @@ function renderFormSections(
                   style={{
                     width: stacked ? 'auto' : labelWidth,
                     color: '#334155',
-                    textAlign: 'justify',
+                    textAlign: 'left',
                     fontWeight: 'normal',
                     whiteSpace: stacked ? 'normal' : 'nowrap',
                     fontFamily: '"SimSun", "宋体", serif',

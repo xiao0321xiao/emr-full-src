@@ -423,11 +423,11 @@ export default function EmrOutpatientListPage() {
               ) : (
                 filtered.map((row) => (
                 <TableRow key={row.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-sm text-slate-600">{row.recordNo || row.id}</TableCell>
+                  <TableCell className="font-mono text-sm text-slate-600 whitespace-nowrap">{row.recordNo || row.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{row.patientName}</TableCell>
                   <TableCell>{row.gender}</TableCell>
                   <TableCell>{row.age}岁</TableCell>
-                  <TableCell>{row.department}</TableCell>
+                  <TableCell className="whitespace-nowrap min-w-[110px]">{row.department}</TableCell>
                   <TableCell className="text-sm text-slate-600">
                     <div className="flex flex-col gap-1">
                       <span>{row.diagnosis || <span className="text-slate-300">—</span>}</span>

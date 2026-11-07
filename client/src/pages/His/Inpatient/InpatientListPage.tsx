@@ -621,7 +621,7 @@ export default function InpatientListPage() {
                             aria-label={`选择患者 ${ip.patientName}`}
                           />
                         </td>
-                      <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
+                      <td className="py-3 px-3 font-mono text-blue-600 whitespace-nowrap">{ip.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
                         {getGenderDisplay(ip.gender)}
@@ -629,7 +629,7 @@ export default function InpatientListPage() {
                        <td className="py-3 px-3 text-slate-600">
                          {ip.age && ip.age !== '0' ? `${ip.age}岁` : '-'}
                        </td>
-                      <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap min-w-[110px]">{ip.currentDeptName}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.ward || '-'}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
                        <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
