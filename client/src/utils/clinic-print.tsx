@@ -846,6 +846,59 @@ export function buildPrintHtml(
      }
      @media print {
        body { padding: 0; }
+       /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
+       .input-underline,
+       .border-dashed,
+       [class*="divider"]:not(table *):not(table),
+       .brace-field-trigger > span:first-child,
+       .brace-field-trigger > span:last-child,
+       .field-placeholder::before,
+       .field-placeholder::after,
+       input::placeholder,
+       textarea::placeholder,
+       [class*="calendar-icon"],
+       [class*="chevron"]:not(button),
+       .select-arrow,
+       input[type="radio"],
+       .radio-circle,
+       .radio-group-item [role="radio"],
+       [class*="badge"]:not([class*="sign"]),
+       .section-edit-bar,
+       .field-toolbar,
+       .plus-icon,
+       .add-icon,
+       .lucide-plus {
+         display: none !important;
+       }
+       input, textarea, select {
+         border: none !important;
+         background: transparent !important;
+         outline: none !important;
+         -webkit-appearance: none !important;
+         appearance: none !important;
+       }
+       /* 保留：签名横线 */
+       .signature-line,
+       .sign-line,
+       .consent-sign-line {
+         border-bottom: 1px solid #000 !important;
+       }
+       /* 保留：表格框线 */
+       table, th, td {
+         border-color: #000 !important;
+       }
+       /* 徽章去背景去色但保留文字 */
+       [class*="badge"] {
+         background: transparent !important;
+         border: none !important;
+         color: #000 !important;
+       }
+       .bg-red-500, .bg-red-100, .bg-amber-100, .bg-teal-100, .bg-purple-100 {
+         background: transparent !important;
+       }
+       .text-red-600, .text-red-700, .text-amber-600, .text-teal-600, .text-purple-600 {
+         color: #000 !important;
+       }
      }
 ${PRINT_HEADER_CSS}
     .print-header {

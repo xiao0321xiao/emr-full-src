@@ -903,6 +903,12 @@ export interface BuildMultiDocOptions {
 }
 
 export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
+  // 验收点：单份打印 vs 一键打印内同一份文书，DOM 与样式一致，唯一差异是页脚页码。
+  // - 表单类文书（buildViewDocumentHtml 产物）：内容容器 .a4-doc-content 自带 20mm padding，
+  //   外层 .a4-paper:has(.a4-doc-content) 清零 padding，避免双重边距。
+  // - 数组/旧格式文书（buildEmrDocPrintHtml 产物）：内容无 padding，由 .a4-paper 的 20mm 控制。
+  // - 医嘱单（buildLongTermOrdersHtml / buildTemporaryOrdersHtml 产物）：横版，20mm padding。
+  // - 每页 A4 堆叠：灰底画布（a4-canvas）、794×1123 纸张、纸间 24px、双层阴影、四边 20mm、全册连续页码。
   const {
     patient,
     inpatient,
@@ -1004,7 +1010,14 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .a4-paper.a4-landscape {
     width: 1123px; /* ≈ 297mm @ 96dpi */
     min-height: 794px; /* ≈ 210mm @ 96dpi */
-    padding: 15mm 12mm;
+    padding: 20mm;
+  }
+
+  /* 表单类文书（buildViewDocumentHtml 产物）：内容容器自带20mm padding，
+     外层 .a4-paper 清零 padding，避免双重边距导致签名位置跑偏。
+     验收点：单份打印 vs 一键打印内同一份，DOM 与样式一致，唯一差异是页脚页码。 */
+  .a4-paper:has(.a4-doc-content) {
+    padding: 0 !important;
   }
 
   /* 页间距 */
@@ -1088,7 +1101,11 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     }
     .a4-paper.a4-landscape {
       page: landscape-page;
-      padding: 15mm 12mm !important;
+      padding: 20mm !important;
+    }
+    /* 表单类文书：内容容器自带20mm padding，外层清零避免双重边距 */
+    .a4-paper:has(.a4-doc-content) {
+      padding: 0 !important;
     }
     .a4-page-break-before {
       page-break-before: always !important;

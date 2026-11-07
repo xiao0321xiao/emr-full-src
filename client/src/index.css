@@ -1827,6 +1827,47 @@ img[alt*="sig"] {
     page-break-after: auto;
     break-after: auto;
   }
+
+  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
+  body.emr-print-mode .input-underline,
+  body.emr-print-mode .border-dashed,
+  body.emr-print-mode [class*="divider"]:not(table *):not(table),
+  body.emr-print-mode .brace-field-trigger > span:first-child,
+  body.emr-print-mode .brace-field-trigger > span:last-child,
+  body.emr-print-mode .field-placeholder::before,
+  body.emr-print-mode .field-placeholder::after,
+  body.emr-print-mode input::placeholder,
+  body.emr-print-mode textarea::placeholder,
+  body.emr-print-mode [class*="calendar-icon"],
+  body.emr-print-mode [class*="chevron"]:not(button),
+  body.emr-print-mode .select-arrow,
+  body.emr-print-mode input[type="radio"],
+  body.emr-print-mode .radio-circle,
+  body.emr-print-mode [class*="badge"]:not([class*="sign"]),
+  body.emr-print-mode .section-edit-bar,
+  body.emr-print-mode .field-toolbar,
+  body.emr-print-mode [data-hide-on-print] {
+    display: none !important;
+  }
+  body.emr-print-mode input,
+  body.emr-print-mode textarea,
+  body.emr-print-mode select {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+  }
+  /* 保留：签名横线、表格框线 */
+  body.emr-print-mode .signature-line,
+  body.emr-print-mode .sign-line {
+    border-bottom: 1px solid #000 !important;
+  }
+  body.emr-print-mode table,
+  body.emr-print-mode th,
+  body.emr-print-mode td {
+    border-color: #000 !important;
+  }
 }
 
 /* ========== EMR 文书真表格样式 ========== */
