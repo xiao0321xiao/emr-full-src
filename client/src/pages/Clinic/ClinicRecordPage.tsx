@@ -25,6 +25,7 @@ import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -1047,13 +1048,10 @@ const ClinicRecordPage = () => {
 
     const visitDateStr = formatVisitDate(record.visitDate);
 
-    // 英文院名等宽对齐中文（按字符数估算 scaleX）
+    // 医院名称（用于打印页眉）
     const printCnName = hospitalName || LEKE_HOSPITAL_NAME;
     const printEnName = hospitalEnName || LEKE_HOSPITAL_EN_NAME;
-    const printCnLen = printCnName.length;
-    const printEnLen = printEnName.length;
-    const printEnScale = printEnLen > 0 ? (printCnLen * 18) / (printEnLen * 9 * 0.58) : 1;
-    const clampedEnScale = Math.max(0.5, Math.min(1.8, printEnScale));
+    const printEmblemUrl = new URL(nailongEmblem, window.location.href).href;
 
     // 就诊科室显示
     const deptDisplay = getDepartmentDisplay(record.department, record.departments).split('、')[0]
@@ -1460,6 +1458,7 @@ const ClinicRecordPage = () => {
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
       <style>
+      ${PRINT_HEADER_CSS}
       @page {
         size: A4 portrait;
         margin: 12mm 15mm 15mm 15mm;
@@ -1486,80 +1485,8 @@ const ClinicRecordPage = () => {
         background: #fff;
       }
       p { margin: 0; padding: 0; }
-      /* ===== 页眉（LEKE 旧版）===== */
-      .record-header {
-        break-after: avoid;
-        page-break-after: avoid;
-        position: relative;
-        margin-bottom: 2mm;
-      }
-      .header-top {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        position: relative;
-        gap: 10px;
-      }
-      .hospital-logo {
-        height: 17mm;
-        width: 17mm;
-        flex-shrink: 0;
-        border-radius: 50%;
-        object-fit: cover;
-      }
-      .hospital-text {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: flex-start;
-        text-align: left;
-        padding-left: 4px;
-      }
-      .hospital-name {
-        font-size: 16pt;
-        font-weight: bold;
-        color: #1a202c;
-        line-height: 1.25;
-        margin: 0;
-        letter-spacing: 2px;
-        font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-        white-space: nowrap;
-      }
-      .hospital-en {
-        font-size: 9pt;
-        color: #1a202c;
-        font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif;
-        font-style: normal;
-        line-height: 1.25;
-        white-space: nowrap;
-        display: inline-block;
-        transform-origin: left center;
-        letter-spacing: 0.5px;
-        text-align: left;
-        margin-top: 1mm;
-      }
-      .hospital-en-wrapper {
-        text-align: left;
-        white-space: nowrap;
-        overflow: visible;
-      }
-      .record-title {
-        text-align: center;
-        font-size: 18pt;
-        font-weight: bold;
-        letter-spacing: 0.35em;
-        text-indent: 0.35em;
-        color: #1a202c;
-        margin-top: 2mm;
-        margin-bottom: 0;
-        font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-      }
-      .header-divider {
-        height: 1.5px;
-        background: #2d3748;
-        margin-bottom: 2mm;
-        margin-top: 1mm;
-      }
+      /* ===== 页眉：使用 buildPrintHeaderHtml，样式由 PRINT_HEADER_CSS 提供 ===== */
+      .print-header { margin-bottom: 2mm; }
       /* ===== 患者信息：横线分隔 5 行 ===== */
       .patient-info {
         break-inside: avoid;
@@ -2012,19 +1939,14 @@ const ClinicRecordPage = () => {
     </style>
 </head>
   <body style="visibility: visible !important; display: block !important;">
-   <div class="record-header">
-     <div class="header-top">
-       <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
-       <div class="hospital-text">
-         <div class="hospital-name">${printCnName}</div>
-         <div class="hospital-en-wrapper">
-           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: left center;">${printEnName}</div>
-         </div>
-       </div>
-     </div>
-     ${buildBilingualTitleHtml('门（急）诊病历', SECTION_EN_MAP['门（急）诊病历'] || 'OUTPATIENT MEDICAL RECORD', 1)}
-     <div class="header-divider"></div>
-   </div>
+   ${buildPrintHeaderHtml({
+     emblemUrl: printEmblemUrl,
+     hospitalName: printCnName,
+     hospitalEn: printEnName,
+     title: '门（急）诊病历',
+     titleEn: SECTION_EN_MAP['门（急）诊病历'] || 'OUTPATIENT MEDICAL RECORD',
+     showDivider: true,
+   })}
 
    <!-- 患者信息：2 行横线分隔（旧版格式） -->
     <div class="patient-info">

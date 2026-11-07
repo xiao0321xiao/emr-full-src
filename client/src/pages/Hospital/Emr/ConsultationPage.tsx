@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTitleCnHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -749,20 +750,12 @@ export default function ConsultationPage() {
 <html><head><meta charset="utf-8">
 <title>会诊单 - ${r.patientName}</title>
 <style>
+  ${PRINT_HEADER_CSS}
   @page { size: A4; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; }
-  .header-left { display: flex; align-items: center; gap: 10px; justify-content: center; }
-  .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; text-align: center; line-height: 1.2; }
-  .hospital-en { font-size: 10.5px; letter-spacing: 0.5px; color: #000; margin-top: 2px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
-  .print-title-row { position: relative; display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; }
-  .print-title-main { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.15em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; color: #000; line-height: 1.3; }
-  .print-title-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 13px; color: #333; text-align: right; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
-  .print-divider { border-bottom: 2px solid #000; margin-bottom: 12px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: auto; }
   .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 34px; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
@@ -771,20 +764,16 @@ export default function ConsultationPage() {
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; width: 100%; }
 </style></head><body>
   <div class="print-page">
-    <div class="print-header">
-      <div class="header-left">
-        <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div style="text-align:center;min-width:280px;">
-          <div class="hospital-name">${hospitalName}</div>
-          <div class="hospital-en">${hospitalEnName}</div>
-        </div>
-      </div>
-    </div>
-    <div class="print-title-row">
-      <div class="print-title-main">会 诊 单</div>
-      <div class="print-title-right">会诊单号：${r.requestNo || ''}　类型：${typeText}</div>
-    </div>
-    <div class="print-divider"></div>
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      title: '会 诊 单',
+      titleEn: 'CONSULTATION FORM',
+      titleLetterSpacing: '0.15em',
+      showDivider: true,
+      dividerWidth: '2px',
+      titleRightHtml: `会诊单号：${r.requestNo || ''}　类型：${typeText}`,
+      hospitalBlockWidth: 380,
+    })}
 
     <table class="info-table">
       <tr>

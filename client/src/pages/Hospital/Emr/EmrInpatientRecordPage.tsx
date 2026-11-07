@@ -25,6 +25,7 @@ import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import '@client/src/components/a4-stacking.css';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrSignatureBlock,
@@ -269,13 +270,7 @@ export default function EmrInpatientRecordPage() {
       titleEn: SECTION_EN_MAP['住院病历首页'],
       showDivider: true,
       dividerWidth: '1.5px',
-      cnFontSize: 22,
-      enFontSize: 11,
-      titleFontSize: 22,
-      cnLetterSpacing: '2px',
-      enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
     })}
   </div>
   <div class="print-patient-bar">
@@ -657,8 +652,11 @@ export default function EmrInpatientRecordPage() {
               </Button>
             </div>
           </div>
-          <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px', border: '1px solid #2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: '2px', background: '#fff' }}>
+          <div className="a4-canvas flex-1 min-h-0">
+            <div
+              className="a4-paper"
+              style={{ padding: 0, overflow: 'hidden' }}
+            >
               <iframe
                 title="住院病历预览"
                 srcDoc={buildPrintHtml()}

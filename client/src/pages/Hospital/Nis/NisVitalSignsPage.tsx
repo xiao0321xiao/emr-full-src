@@ -25,6 +25,7 @@ import { PatientSelect } from '@client/src/components/selectors';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface VitalRecord {
   id: number;
@@ -159,11 +160,7 @@ export default function NisVitalSignsPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; text-align: justify; text-align-last: justify; width: 100%; display: block; letter-spacing: 2px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.08em; margin-top: 2px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+  ${PRINT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -195,20 +192,18 @@ export default function NisVitalSignsPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '体温单',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `
       <div>记录日期：${today}</div>
       <div>监测患者：${patientCount} 人</div>
-    </div>
-  </div>
-  <h1 class="print-title">体温单</h1>
+    `,
+  })}
   <div class="print-body">
     <div class="print-stats">
       <div>总记录数：<span class="num">${records.length}</span></div>

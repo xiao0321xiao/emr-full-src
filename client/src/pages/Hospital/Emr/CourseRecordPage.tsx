@@ -24,6 +24,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import '@client/src/components/a4-stacking.css';
 
 // ============== 类型定义 ==============
 
@@ -880,15 +881,12 @@ export default function CourseRecordPage() {
       )}
 
       {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
-      <div className="flex justify-center">
+      <div className="a4-canvas">
         <div
           ref={viewContainerRef}
-          className="cr-view-container"
+          className="a4-paper cr-view-container"
           style={{
-            width: '210mm',
-            maxWidth: '100%',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-            background: '#fff',
+            padding: 0,
             overflow: 'hidden',
           }}
           dangerouslySetInnerHTML={{ __html: viewHtml }}

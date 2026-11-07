@@ -43,7 +43,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 
 const HOSPITAL_NAME = '中南大学湘雅二医院';
-const HOSPITAL_EN = 'The Second Xiangya Hospital of Central South University';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const NOTE_TYPES = [
   { value: 'admission', label: '入院记录' },

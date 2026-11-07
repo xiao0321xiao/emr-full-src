@@ -27,7 +27,9 @@ import {
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import '@client/src/components/a4-stacking.css';
 
 interface ArchiveRecord {
   id: string;
@@ -85,8 +87,6 @@ export default function QualityArchivePage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -119,13 +119,9 @@ export default function QualityArchivePage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
+  ${PRINT_HEADER_CSS}
   .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
+  .print-title { font-size: 22px; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
   .print-summary { display: flex; gap: 24px; justify-content: center; margin-bottom: 16px; font-size: 13px; color: #475569; }
   .print-summary span strong { color: #1e293b; font-weight: bold; margin: 0 4px; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -141,20 +137,14 @@ export default function QualityArchivePage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-right-info">
-      <div>病历归档清单</div>
-      <div>统计日期：${today}</div>
-    </div>
-  </div>
-  <h1 class="print-title">归档质控检查</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '归档质控检查',
+    titleLetterSpacing: '0.15em',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `<div class="print-right-info"><div>病历归档清单</div><div>统计日期：${today}</div></div>`,
+  })}
   <div class="print-summary">
     <span>总病历数：<strong>${records.length}</strong> 份</span>
     <span>已归档：<strong>${archivedCount}</strong> 份</span>
@@ -460,18 +450,20 @@ export default function QualityArchivePage() {
               关闭
             </Button>
           </div>
-          <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px' }}>
+          <div className="a4-canvas flex-1 min-h-0">
+            <div
+              className="a4-paper"
+              style={{ padding: 0, overflow: 'hidden' }}
+            >
               <iframe
                 title="归档质控预览"
                 srcDoc={buildPrintHtml()}
                 style={{
                   width: '100%',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '4px',
+                  border: 'none',
                   background: '#fff',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                  display: 'block',
                 }}
               />
             </div>

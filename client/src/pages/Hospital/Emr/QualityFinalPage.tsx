@@ -34,6 +34,8 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import '@client/src/components/a4-stacking.css';
 
 interface FinalQualityRecord {
   id: string;
@@ -161,13 +163,7 @@ export default function QualityFinalPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
+  ${PRINT_HEADER_CSS}
   .print-stats { display: flex; gap: 16px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
   .print-stat-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px 16px; text-align: center; min-width: 90px; }
   .print-stat-label { font-size: 12px; color: #64748b; margin-bottom: 2px; }
@@ -189,20 +185,20 @@ export default function QualityFinalPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '终末质控检查',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `
+      <div class="print-right-info" style="text-align:right;font-size:12px;color:#475569;line-height:1.8;">
+        <div>终末质控报告</div>
+        <div>统计日期：${today}</div>
       </div>
-    </div>
-    <div class="print-right-info">
-      <div>终末质控报告</div>
-      <div>统计日期：${today}</div>
-    </div>
-  </div>
-  <h1 class="print-title">终末质控检查</h1>
+    `,
+  })}
   <div class="print-stats">
     <div class="print-stat-item print-stat-a">
       <div class="print-stat-label">甲级病历</div>
@@ -565,8 +561,11 @@ export default function QualityFinalPage() {
               </Button>
             </div>
           </div>
-          <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px', border: '1px solid #2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: '2px', background: '#fff' }}>
+          <div className="a4-canvas flex-1 min-h-0">
+            <div
+              className="a4-paper"
+              style={{ padding: 0, overflow: 'hidden' }}
+            >
               <iframe
                 title="终末质控预览"
                 srcDoc={buildPrintHtml()}

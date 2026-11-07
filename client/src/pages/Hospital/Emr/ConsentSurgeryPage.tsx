@@ -47,7 +47,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -67,6 +67,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -672,18 +673,18 @@ export default function ConsentSurgeryPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      ${buildBilingualTitleHtml('手术风险及可能发生的并发症', 'OPERATIVE RISKS AND COMPLICATIONS', 2)}
+      ${buildSectionTitleCnHtml('手术风险及可能发生的并发症', 2)}
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      ${buildBilingualTitleHtml('替代治疗方案', 'ALTERNATIVE TREATMENT OPTIONS', 2)}
+      ${buildSectionTitleCnHtml('替代治疗方案', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
       </div>
 
-      ${buildBilingualTitleHtml('患者/家属意见', 'PATIENT/FAMILY OPINION', 2)}
+      ${buildSectionTitleCnHtml('患者/家属意见', 2)}
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}
       </div>
@@ -832,11 +833,10 @@ export default function ConsentSurgeryPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 主标题 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="手术知情同意书"
+        <DocHeader
+          title="手术知情同意书"
           titleEn="SURGICAL INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

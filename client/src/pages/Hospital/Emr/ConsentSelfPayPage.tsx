@@ -27,7 +27,7 @@ import { printConsent } from '@client/src/utils/consent-print';
 import '@client/src/components/a4-stacking.css';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { BilingualTitle } from './utils/section-titles';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 
 const STORAGE_KEY = 'consent_selfpay_data';
 
@@ -263,11 +263,10 @@ export default function ConsentSelfPayPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="自费项目知情同意书"
+        <DocHeader
+          title="自费项目知情同意书"
           titleEn="SELF-PAY ITEMS INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

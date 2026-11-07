@@ -1,6 +1,7 @@
 import { useRef, useLayoutEffect, useState } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 export interface PrintHeaderProps {
   /** 是否显示院徽，默认 true */
@@ -39,9 +40,9 @@ export interface PrintHeaderProps {
   cnEnGap?: number;
 }
 
-const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
-const DEFAULT_HOSPITAL_EN_NAME = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
+const DEFAULT_HOSPITAL_EN = HOSPITAL_EN_NAME;
+const DEFAULT_HOSPITAL_EN_NAME = HOSPITAL_EN_NAME;
 const DEFAULT_CN_FONT = 'SimSun, "宋体", "Songti SC", serif';
 const DEFAULT_EN_FONT = "'Times New Roman', Times, 'SimSun', serif";
 const DEFAULT_TITLE_FONT = 'SimSun, "宋体", "Songti SC", serif';

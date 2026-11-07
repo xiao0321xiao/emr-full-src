@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
-import { buildLekePrintHtml } from '@client/src/utils/clinic-print-html';
+import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -711,7 +711,7 @@ const ClinicConsultPage = () => {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   // HTML 转义
   const escapeHtml = (str: string): string => {
@@ -727,27 +727,82 @@ const ClinicConsultPage = () => {
   // 生成 A4 门诊咨询记录打印 HTML
   const buildPrintHtml = (): string => {
     if (!record) return '';
-    return buildLekePrintHtml(record, {
+    return buildLekeOutpatientHtml(record, {
       hospitalName,
       hospitalEnName,
     });
   };
 
-  // 打印
+  // 打印（iframe + contentWindow.print() 方式，标题为「门（急）诊病历」）
   const handlePrint = (): void => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    const html = buildPrintHtml();
+    if (!html) return;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText =
+      'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
+    iframe.title = '打印-门（急）诊病历';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      toast.error('打印初始化失败');
       return;
     }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
+    doc.open();
+    // 注入自动打印脚本
+    const fullHtml = html.replace(
+      '</body>',
+      `<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 200);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 200); });
+  }
+})();
+<\/script></body>`,
+    );
+    doc.write(fullHtml);
+    doc.close();
+
+    const cleanup = () => {
+      try {
+        if (iframe.parentNode) document.body.removeChild(iframe);
+      } catch {
+        // ignore
+      }
+    };
+
+    const doPrint = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(cleanup, 1000);
+      } catch {
+        cleanup();
+      }
+    };
+
+    iframe.onload = () => {
+      setTimeout(doPrint, 500);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) {
+        doPrint();
+      } else {
+        cleanup();
+      }
+    }, 2000);
   };
 
-  // 导出图片
+  // 导出图片（不弹打印框，直接下载 PNG）
   const handleExportImage = (): void => {
     const html = buildPrintHtml();
+    if (!html) return;
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     document.body.appendChild(iframe);
@@ -755,6 +810,7 @@ const ClinicConsultPage = () => {
     const doc = iframe.contentDocument;
     if (!doc) {
       document.body.removeChild(iframe);
+      toast.error('导出图片失败');
       return;
     }
     doc.open();
@@ -766,17 +822,23 @@ const ClinicConsultPage = () => {
       const body = iframe.contentDocument.body;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '咨询记录' });
+          return exportA4PagedImages(body, { fileName: '门急诊病历' });
         })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
+        .then(() => {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+          toast.success('导出图片成功');
+        })
+        .catch(() => {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+          toast.error('导出图片失败');
+        });
     };
 
     iframe.onload = () => {
       setTimeout(doExport, 300);
     };
     setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
+      if (iframe.contentDocument?.body && iframe.parentNode) doExport();
     }, 1000);
   };
 

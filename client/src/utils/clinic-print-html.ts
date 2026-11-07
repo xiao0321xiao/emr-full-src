@@ -1,5 +1,6 @@
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getClinicDepartmentDisplay } from '@client/src/utils/clinic-dept-display';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { medications } from '@client/src/data/medications';
@@ -15,8 +16,8 @@ import {
   type PrescriptionItem,
 } from '@client/src/data/clinic';
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_NAME = HOSPITAL_CN_NAME;
+const HOSPITAL_EN = HOSPITAL_EN_NAME;
 
 function escapeHtml(str: string): string {
   if (!str) return '';

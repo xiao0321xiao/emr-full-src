@@ -357,13 +357,7 @@ export default function EmrReadmissionPage() {
       hospitalEn: hEn,
       title: titleText,
       showDivider: false,
-      cnFontSize: 22,
-      enFontSize: 11,
-      titleFontSize: 22,
-      cnLetterSpacing: '2px',
-      enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
     })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>

@@ -51,6 +51,7 @@ import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, looku
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
+import '@client/src/components/a4-stacking.css';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
@@ -1261,22 +1262,15 @@ export default function SurgeryRecordPage() {
             {/* 左侧A4实时预览 - 可滚动 */}
             <div
               ref={containerRef}
-              className="overflow-y-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              className="a4-canvas flex-1 min-h-0"
             >
               <div
                 ref={previewRef}
+                className="a4-paper a4-preview-paper"
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                  flexShrink: 0,
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  padding: 0,
                   transformOrigin: 'top center',
-                  boxSizing: 'border-box',
                 }}
-                className="a4-preview-paper"
               >
                 <SurgeryRecordPrint data={{
                   id: '预览',
@@ -1563,22 +1557,15 @@ export default function SurgeryRecordPage() {
             {/* 左侧A4实时预览 - 可滚动 */}
             <div
               ref={containerRef}
-              className="overflow-y-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              className="a4-canvas flex-1 min-h-0"
             >
               <div
                 ref={previewRef}
+                className="a4-paper a4-preview-paper"
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                  flexShrink: 0,
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  padding: 0,
                   transformOrigin: 'top center',
-                  boxSizing: 'border-box',
                 }}
-                className="a4-preview-paper"
               >
                 <SurgeryRecordPrint data={{
                   id: editItem?.id || '预览',

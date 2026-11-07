@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 const CAMPUS_KEY = 'hospital_display_campus';
 
@@ -11,8 +12,8 @@ export const CAMPUS_OPTIONS = [
   { id: 'north', name: '北院区' },
 ];
 
-const BASE_NAME = '奶龙国第一人民医院';
-const BASE_EN_NAME = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
+const BASE_NAME = HOSPITAL_CN_NAME;
+const BASE_EN_NAME = HOSPITAL_EN_NAME;
 
 export function getHospitalName(campusId?: string): string {
   if (!campusId) return BASE_NAME;

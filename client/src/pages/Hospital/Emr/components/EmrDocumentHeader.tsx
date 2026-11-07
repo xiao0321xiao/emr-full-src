@@ -8,10 +8,11 @@ import '@client/src/components/a4-stacking.css';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { SECTION_EN_MAP } from '../utils/section-titles';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import type { Patient } from '@client/src/data/patients';
 
-const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
+const DEFAULT_HOSPITAL_EN = HOSPITAL_EN_NAME;
 
 export function formatDateTime(dateStr: string | undefined | null): string {
   if (!dateStr) return '—';

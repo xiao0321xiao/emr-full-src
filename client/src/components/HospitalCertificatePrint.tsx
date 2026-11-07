@@ -4,6 +4,8 @@ import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -144,142 +146,39 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         lineHeight: LINE_HEIGHT,
       };
 
-  // ===== 页眉常量（与门诊病历风格一致：院徽 + 中文院名 + 英文院名） =====
-  const EMBLEM_SIZE = 42;
-  const CN_FONT_SIZE = 30;
-  const CN_TEXT = '奶龙国第一人民医院';
-  const EN_TEXT = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
-  const EN_FONT_SIZE = 11;
-  // 中文块宽度（字宽近似字号）
-  const cnBlockWidth = Math.round(CN_TEXT.length * CN_FONT_SIZE);
+  const titleRight = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'baseline',
+      }}
+    >
+      <span style={{ marginRight: 4 }}>登记号：</span>
+      <span
+        style={{
+          display: 'inline-block',
+          minWidth: 120,
+          borderBottom: '1px solid #000',
+          textAlign: 'center',
+          paddingBottom: 2,
+        }}
+      >
+        {data.registrationNo || '\u00A0'}
+      </span>
+    </div>
+  );
 
   return (
     <div className={className}>
       <div style={outerStyle}>
-        {/* ===== 页眉：院徽 + 中文院名 + 英文院名（整体水平居中） ===== */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            marginBottom: 8,
-          }}
-        >
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            placeholder="empty"
-            style={{
-              width: EMBLEM_SIZE,
-              height: EMBLEM_SIZE,
-              borderRadius: '50%',
-              objectFit: 'cover',
-              flexShrink: 0,
-              display: 'block',
-            }}
+        {/* ===== 页眉 + 标题 ===== */}
+        <div className="no-break-inside">
+          <DocHeader
+            title="住　院　证"
+            showDivider
+            titleRight={titleRight}
           />
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              flexShrink: 0,
-              width: cnBlockWidth,
-            }}
-          >
-            <div
-              style={{
-                fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-                fontSize: CN_FONT_SIZE,
-                fontWeight: 'bold',
-                color: '#000',
-                lineHeight: 1.2,
-                height: Math.round(CN_FONT_SIZE * 1.25),
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                textAlign: 'center',
-              }}
-            >
-              {CN_TEXT}
-            </div>
-            <div
-              style={{
-                fontFamily: "'Times New Roman', 'Palatino', Georgia, serif",
-                fontSize: EN_FONT_SIZE,
-                fontWeight: 'normal',
-                color: '#000',
-                lineHeight: 1.2,
-                marginTop: 3,
-                height: Math.round(EN_FONT_SIZE * 1.6),
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                textJustify: 'inter-word',
-                letterSpacing: 0.3,
-              }}
-            >
-              {EN_TEXT}
-            </div>
-          </div>
         </div>
-
-        {/* ===== 标题行：左侧「住院证」 + 右侧「登记号」 ===== */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            marginTop: 10,
-            marginBottom: 6,
-          }}
-          className="no-break-inside"
-        >
-          {/* 左侧：住院证 */}
-          <div
-            style={{
-              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-              fontSize: 24,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.5em',
-              paddingLeft: '0.5em',
-              lineHeight: 1.3,
-            }}
-          >
-            住　院　证
-          </div>
-          {/* 右侧：登记号 */}
-          <div
-            style={{
-              fontSize: FONT_SIZE,
-              fontFamily: FONT,
-              color: '#000',
-              lineHeight: LINE_HEIGHT,
-              whiteSpace: 'nowrap',
-              display: 'flex',
-              alignItems: 'baseline',
-              paddingBottom: 2,
-            }}
-          >
-            <span style={{ marginRight: 4 }}>登记号：</span>
-            <span
-              style={{
-                display: 'inline-block',
-                minWidth: 120,
-                borderBottom: '1px solid #000',
-                textAlign: 'center',
-                paddingBottom: 2,
-              }}
-            >
-              {data.registrationNo || '\u00A0'}
-            </span>
-          </div>
-        </div>
-
-        {/* ===== 标题下方唯一一条通栏横线 ===== */}
-        <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
 
         {/* ===== 字段区域 ===== */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT, lineHeight: LINE_HEIGHT }}>

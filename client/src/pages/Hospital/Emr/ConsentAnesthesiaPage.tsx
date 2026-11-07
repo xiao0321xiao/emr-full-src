@@ -3,6 +3,7 @@ import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-
 import { toast } from 'sonner';
 import {
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   SECTION_EN_MAP,
   EMR_SECTION_TITLE_CSS,
   BilingualTitle,
@@ -47,7 +48,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -360,7 +361,7 @@ export default function ConsentAnesthesiaPage() {
         bedNo: d.bedNo,
       })}
 
-      ${buildBilingualTitleHtml('术前诊断', SECTION_EN_MAP['术前诊断'] || 'PREOPERATIVE DIAGNOSIS', 2)}
+      ${buildSectionTitleCnHtml('术前诊断', 2)}
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -370,13 +371,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      ${buildBilingualTitleHtml('麻醉风险及可能发生的并发症', SECTION_EN_MAP['麻醉风险及可能发生的并发症'] || 'ANESTHESIA RISKS AND COMPLICATIONS', 2)}
+      ${buildSectionTitleCnHtml('麻醉风险及可能发生的并发症', 2)}
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      ${buildBilingualTitleHtml('患者家属意见', SECTION_EN_MAP['患者家属意见'] || 'PATIENT/FAMILY OPINION', 2)}
+      ${buildSectionTitleCnHtml('患者家属意见', 2)}
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -509,11 +510,10 @@ export default function ConsentAnesthesiaPage() {
           data-print-content
         >
         {/* 打印抬头 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="麻醉知情同意书"
+        <DocHeader
+          title="麻醉知情同意书"
           titleEn="ANESTHESIA INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

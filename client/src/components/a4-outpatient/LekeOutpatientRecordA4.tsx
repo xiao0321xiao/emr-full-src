@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { SignatureBlock } from '@client/src/components/SignatureBlock';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { getHospitalName, getHospitalEnName } from '@client/src/hooks/useHospitalName';
@@ -92,68 +93,6 @@ export const LekeOutpatientRecordA4: React.FC<LekeOutpatientRecordA4Props> = ({
     hour12: false,
   }).replace(/\//g, '-');
 
-  // ========== 英文院名等宽计算（压缩到中文宽度，绝不许撑满整行） ==========
-  const cnRef = useRef<HTMLDivElement>(null);
-  const enRef = useRef<HTMLDivElement>(null);
-  const [enStyle, setEnStyle] = useState<React.CSSProperties>({});
-
-  useEffect(() => {
-    const compute = () => {
-      const cnEl = cnRef.current;
-      const enEl = enRef.current;
-      if (!cnEl || !enEl) return;
-
-      const cnWidth = cnEl.getBoundingClientRect().width;
-      if (cnWidth === 0) return;
-
-      // 重置后测量英文原生宽度
-      enEl.style.letterSpacing = '0';
-      enEl.style.transform = 'none';
-      const enNativeWidth = enEl.getBoundingClientRect().width;
-      const text = hospitalEnName;
-      const gaps = text.length - 1;
-
-      if (gaps <= 0 || enNativeWidth <= 0) {
-        setEnStyle({});
-        return;
-      }
-
-      const enFontSize = 10;
-      const maxLsPx = 0.12 * enFontSize; // 上限 0.12em
-      const diff = cnWidth - enNativeWidth;
-      const ls = diff / gaps;
-
-      if (ls > 0 && ls <= maxLsPx) {
-        // letter-spacing 够用
-        setEnStyle({ letterSpacing: `${ls}px`, transform: 'none' });
-      } else if (ls > maxLsPx) {
-        // letter-spacing 到上限，再加 scaleX
-        const approxLsW = enNativeWidth + maxLsPx * gaps;
-        const scale = cnWidth / approxLsW;
-        setEnStyle({
-          letterSpacing: `${maxLsPx}px`,
-          transform: `scaleX(${scale})`,
-          transformOrigin: 'center top',
-        });
-      } else if (diff < 0) {
-        // 英文比中文宽，压缩到中文宽度
-        const scale = cnWidth / enNativeWidth;
-        setEnStyle({
-          letterSpacing: '0',
-          transform: `scaleX(${scale})`,
-          transformOrigin: 'center top',
-        });
-      } else {
-        setEnStyle({});
-      }
-    };
-
-    compute();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(compute).catch(() => {});
-    }
-  }, [hospitalName, hospitalEnName]);
-
   // ========== 诊断内容：按行拆分，加序号 + 悬挂缩进 ==========
   const renderDiagnosis = () => {
     const raw = diagnosis || preliminaryDiagnosis || '';
@@ -228,35 +167,14 @@ export const LekeOutpatientRecordA4: React.FC<LekeOutpatientRecordA4Props> = ({
   return (
     <div className="a4-canvas" data-a4-pages={allPages ? 'auto' : '1'}>
       <div className="a4-paper padding-tight a4op-page">
-        {/* ===== 页眉：院徽 + 院名 ===== */}
-        <div className="a4op-header">
-          <div className="a4op-header-row">
-            <Image
-              src={hospitalEmblem}
-              alt="院徽"
-              className="a4op-emblem"
-              style={{ width: 42, height: 42 }}
-            />
-            <div className="a4op-hospital-block">
-              <div ref={cnRef} className="a4op-hospital-cn">
-                {hospitalName}
-              </div>
-              <div
-                ref={enRef}
-                className="a4op-hospital-en"
-                style={enStyle}
-              >
-                {hospitalEnName}
-              </div>
-            </div>
-          </div>
-
-          {/* 标题 + 通栏横线 */}
-          <div className="a4op-title-block">
-            <div className="a4op-title">门（急）诊病历</div>
-          </div>
-          <div className="a4op-title-divider" />
-        </div>
+        {/* ===== 页眉：院徽 + 院名 + 标题 ===== */}
+        <DocHeader
+          title="门（急）诊病历"
+          showDivider
+          emblemUrl={hospitalEmblem as string}
+          hospitalName={hospitalName}
+          hospitalEn={hospitalEnName}
+        />
 
         {/* ===== 患者信息（五行表格布局） ===== */}
         <div className="a4op-patient-info">

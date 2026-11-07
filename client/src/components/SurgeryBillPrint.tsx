@@ -229,7 +229,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
       <div style={outerStyle}>
         <PrintDocumentHeader
           title="手术费用清单"
-          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
+          hospitalEnName="THE FIRST PEOPLE'S HOSPITAL OF NAILONG"
           cnFontSize={24}
           enFontSize={13}
           cnLetterSpacing="2px"

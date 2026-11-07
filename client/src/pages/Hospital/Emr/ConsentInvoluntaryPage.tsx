@@ -30,7 +30,7 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
@@ -39,6 +39,7 @@ import { isMockName } from '@client/src/utils/patient-sanitize';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -397,16 +398,16 @@ export default function ConsentInvoluntaryPage() {
         bedNo: d.bedNo,
       })}
 
-      ${buildBilingualTitleHtml('诊断', 'DIAGNOSIS', 2)}
+      ${buildSectionTitleCnHtml('诊断', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
-      ${buildBilingualTitleHtml('非自愿住院依据', 'INVOLUNTARY HOSPITALIZATION BASIS', 2)}
+      ${buildSectionTitleCnHtml('非自愿住院依据', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
 
-      ${buildBilingualTitleHtml('医学诊断意见', 'MEDICAL DIAGNOSIS OPINION', 2)}
+      ${buildSectionTitleCnHtml('医学诊断意见', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
 
-      ${buildBilingualTitleHtml('法律告知', 'LEGAL NOTICE', 2)}
+      ${buildSectionTitleCnHtml('法律告知', 2)}
       <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
@@ -527,11 +528,10 @@ export default function ConsentInvoluntaryPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 主标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="非自愿住院通知书"
+        <DocHeader
+          title="非自愿住院通知书"
           titleEn="INVOLUNTARY HOSPITALIZATION NOTICE"
+          showDivider
         />
 
         {/* 患者信息栏（显示态，两行横排分散对齐，与打印态一致） */}

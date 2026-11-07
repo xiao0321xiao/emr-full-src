@@ -899,12 +899,6 @@ export default function SurgeryRequestPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-title-row { position: relative; display: flex; align-items: center; justify-content: center; margin: 6px 0 4px; }
-  .print-title-main { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.25em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; color: #000; line-height: 1.3; }
-  .print-title-en-row { display: flex; justify-content: center; margin-bottom: 8px; }
-  .print-title-en { font-size: 10px; font-weight: normal; font-style: normal; font-family: "Times New Roman", Times, serif; color: #000; line-height: 1.3; white-space: nowrap; transform-origin: center top; }
-  .print-title-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 13px; color: #333; text-align: right; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
-  .print-divider { border-bottom: 1px solid #000; margin-bottom: 12px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: auto; }
   .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
   .info-table td.info-label { font-weight: bold; background: transparent; }
@@ -916,25 +910,14 @@ export default function SurgeryRequestPage() {
   <div class="print-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
-      hospitalName: '',
-      hospitalEn: '',
-      title: ' ',
-      cnFontSize: 22,
-      titleFontSize: 24,
-      emblemSize: 48,
-      showDivider: false,
-      hospitalBlockWidth: 260,
-      autoLetterSpacing: false,
+      title: '手 术 申 请 单',
+      titleEn: 'SURGERY REQUEST FORM',
+      titleLetterSpacing: '0.25em',
+      showDivider: true,
+      dividerWidth: '1px',
+      titleRightHtml: `申请单号：${r.requestNo || ''}　类型：${typeText}`,
+      hospitalBlockWidth: 360,
     })}
-
-    <div class="print-title-row">
-      <div class="print-title-main">手 术 申 请 单</div>
-      <div class="print-title-right">申请单号：${r.requestNo || ''}　类型：${typeText}</div>
-    </div>
-    <div class="print-title-en-row">
-      <div class="print-title-en" data-title-en="SURGERY REQUEST FORM">SURGERY REQUEST FORM</div>
-    </div>
-    <div class="print-divider"></div>
 
     <table class="info-table">
       <tr>
@@ -997,39 +980,6 @@ export default function SurgeryRequestPage() {
   </div>
   <script>
 (function() {
-  function matchTitleEn() {
-    var cn = document.querySelector('.print-title-main');
-    var en = document.querySelector('.print-title-en');
-    if (!cn || !en) return;
-    var targetW = cn.getBoundingClientRect().width;
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    var enW = en.getBoundingClientRect().width;
-    var text = en.textContent || '';
-    var gaps = text.length - 1;
-    var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 10;
-    var maxLsEm = 0.12;
-    var maxLsPx = maxLsEm * fontSize;
-    if (gaps > 0 && enW > 0 && targetW > 0) {
-      var diff = targetW - enW;
-      var ls = diff / gaps;
-      if (ls > 0 && ls <= maxLsPx) {
-        en.style.letterSpacing = ls + 'px';
-      } else if (ls > maxLsPx) {
-        en.style.letterSpacing = maxLsPx + 'px';
-        var lsW = en.getBoundingClientRect().width;
-        if (lsW < targetW) {
-          var scale = targetW / lsW;
-          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
-        }
-      } else if (diff < 0) {
-        var scale2 = targetW / enW;
-        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
-      }
-    }
-  }
-  if (document.readyState === 'complete') { matchTitleEn(); } 
-  else { window.addEventListener('load', function() { matchTitleEn(); }); }
   ${autoPrint ? `
   function doPrint() { try { window.focus(); window.print(); } catch(e) {} }
   if (document.readyState === 'complete') { setTimeout(doPrint, 200); }

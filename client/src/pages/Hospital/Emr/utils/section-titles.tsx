@@ -586,27 +586,41 @@ function escapeHtml(s: string): string {
 }
 
 /**
- * 构建带等长英文的标题 HTML（用于打印模板）
- * 先按字号+字距估算中文宽度，再反算英文 letter-spacing
+ * 构建标题 HTML（用于打印模板）
+ * - level=1（文书主标题）：保留中英双语等宽两行
+ * - level=2~5（正文小节标题）：一律只显示中文，不再输出英文副标题
  */
 export function buildBilingualTitleHtml(
   cn: string,
   en: string,
   level: 1 | 2 | 3 | 4 | 5 = 2,
 ): string {
+  if (level >= 2) {
+    return buildSectionTitleCnHtml(cn, level);
+  }
   const style = TITLE_LEVEL_STYLES[level];
   const cnPx = style.cnFontSize;
   const enPx = style.enFontSize;
 
-  // 英文宽度计算：若超过中文宽度则 scaleX 压缩，否则自然宽度（letter-spacing 仅给基础 0.05em）
-  let enScaleX = 1;
-  if (typeof document !== 'undefined' && en && en.length >= 2) {
-    const cnWidth = measureTextWidth(cn, cnPx, style.fontFamily, style.cnFontWeight);
-    const enNativeWidth = measureTextWidth(en, enPx, style.fontFamily, style.enFontWeight);
-    if (enNativeWidth > cnWidth && cnWidth > 0) {
-      enScaleX = cnWidth / enNativeWidth;
-    }
-  }
+  const textAlign = style.align;
+
+  return `
+<div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
+  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;">${escapeHtml(cn)}</div>
+  ${en ? `<div style="display:flex;justify-content:center;line-height:0;overflow:hidden;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0.05em;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
+</div>`;
+}
+
+/**
+ * 构建纯中文小节标题 HTML（用于正文内部小节，不显示英文副标题）
+ * level 默认 2（正文二级标题）
+ */
+export function buildSectionTitleCnHtml(
+  cn: string,
+  level: 1 | 2 | 3 | 4 | 5 = 2,
+): string {
+  const style = TITLE_LEVEL_STYLES[level];
+  const cnPx = style.cnFontSize;
 
   const textAlign = style.align;
   const display = textAlign === 'center' ? 'inline-block' : 'block';
@@ -617,15 +631,14 @@ export function buildBilingualTitleHtml(
     : '';
 
   return `
-<div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};${containerExtra}">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:${display};font-style:normal;">${escapeHtml(cn)}</div>
-  ${en ? `<div style="display:${textAlign === 'center' ? 'flex' : 'block'};justify-content:${textAlign === 'center' ? 'center' : 'flex-start'};line-height:0;overflow:hidden;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0.05em;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;transform:scaleX(${enScaleX});transform-origin:left;">${escapeHtml(en)}</div></div>` : ''}
+<div class="emr-section-title-cn level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};${containerExtra}">
+  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:${display};font-style:normal;">${escapeHtml(cn)}</div>
 </div>`;
 }
 
 /**
  * 把纯文本按行切分，识别标题行，生成带样式的 HTML 字符串（打印模板用）。
- * 标题用精确等长英文，非标题行用 <p> 包裹。
+ * 正文小节标题只显示中文，不显示英文副标题。
  */
 export function renderEmrSectionsHtml(text: string): string {
   if (!text) return '';
@@ -646,14 +659,68 @@ export function renderEmrSectionsHtml(text: string): string {
     const title = extractSectionTitle(line);
     if (title) {
       flushParagraph();
-      const en = SECTION_EN_MAP[title] || '';
-      parts.push(buildBilingualTitleHtml(title, en, 2));
+      // 正文小节标题只显示中文
+      parts.push(buildSectionTitleCnHtml(title, 2));
     } else {
       paragraphBuf.push(escapeHtml(line));
     }
   }
   flushParagraph();
   return parts.join('\n');
+}
+
+// ============================================================
+// React 组件：SectionTitleCn（正文纯中文小节标题）
+// ============================================================
+
+export interface SectionTitleCnProps {
+  cn: string;
+  level?: 2 | 3 | 4 | 5;
+  align?: 'left' | 'center' | 'inherit';
+  className?: string;
+}
+
+export function SectionTitleCn({
+  cn,
+  level = 2,
+  align,
+  className = '',
+}: SectionTitleCnProps) {
+  const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
+  const textAlign = align ?? style.align;
+  const isSectionTitle = level === 2 && textAlign === 'left';
+
+  const containerStyle: React.CSSProperties = {
+    marginTop: style.marginTop,
+    marginBottom: style.marginBottom,
+    textAlign: textAlign as React.CSSProperties['textAlign'],
+    ...(isSectionTitle
+      ? {
+          borderLeft: '3px solid #2b6cb0',
+          paddingLeft: 8,
+        }
+      : {}),
+  };
+
+  const cnStyle: React.CSSProperties = {
+    fontSize: style.cnFontSize,
+    fontWeight: style.cnFontWeight,
+    fontFamily: style.fontFamily,
+    letterSpacing: style.cnLetterSpacing,
+    lineHeight: style.cnLineHeight,
+    color: '#1a202c',
+    whiteSpace: 'nowrap',
+    display: textAlign === 'center' ? 'inline-block' : 'block',
+    fontStyle: 'normal',
+  };
+
+  return (
+    <div className={`emr-section-title-cn level-${level} ${className}`} style={containerStyle}>
+      <div className="emr-section-title-cn-text" style={cnStyle}>
+        {cn}
+      </div>
+    </div>
+  );
 }
 
 // ============================================================
@@ -688,9 +755,9 @@ export function renderEmrSectionsReact(text: string): (React.ReactElement | stri
     const title = extractSectionTitle(line);
     if (title) {
       flushParagraph();
-      const en = SECTION_EN_MAP[title] || '';
+      // 正文小节标题只显示中文
       result.push(
-        <BilingualTitle key={`t-${titleKey++}`} cn={title} en={en} level={2} />,
+        <SectionTitleCn key={`t-${titleKey++}`} cn={title} level={2} />,
       );
     } else {
       paragraphBuf.push(line);

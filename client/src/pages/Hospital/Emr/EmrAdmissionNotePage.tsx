@@ -216,13 +216,7 @@ export default function EmrAdmissionNotePage() {
       title: '入院记录',
       titleEn: SECTION_EN_MAP['入院记录'],
       showDivider: false,
-      cnFontSize: 22,
-      enFontSize: 11,
-      titleFontSize: 22,
-      cnLetterSpacing: '2px',
-      enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
     })}
     <div class="emr-patient-bar">
       <div class="emr-patient-row">

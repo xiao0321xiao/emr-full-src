@@ -37,6 +37,7 @@ import {
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface DiscussionRecord {
   id: string;
@@ -254,11 +255,7 @@ export default function EmrDeathDiscussionPage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-.print-emblem-col { display: flex; align-items: center; gap: 12px; }
-.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
+${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 ${EMR_SECTION_TITLE_CSS}
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
@@ -271,24 +268,24 @@ ${EMR_SECTION_TITLE_CSS}
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-emblem-col">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hospitalName}</div>
-        <div class="print-hospital-en">${hospitalEnName}</div>
-      </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '死亡病例讨论记录',
+    titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',
+    showDivider: true,
+    dividerWidth: '2px',
+    titleLetterSpacing: '0.15em',
+  })}
+  <div class="emr-patient-bar" style="text-align:right;margin-bottom:12px;">
+    <div class="emr-patient-row" style="justify-content:flex-end;">
+      <span>患者：${escapeHtml(patientName)}</span>
     </div>
-    <div class="emr-patient-bar" style="text-align:right;">
-      <div class="emr-patient-row" style="justify-content:flex-end;">
-        <span>患者：${escapeHtml(patientName)}</span>
-      </div>
-      <div class="emr-patient-row" style="justify-content:flex-end;">
-        <span>共 ${records.length} 条死亡讨论记录</span>
-      </div>
+    <div class="emr-patient-row" style="justify-content:flex-end;">
+      <span>共 ${records.length} 条死亡讨论记录</span>
     </div>
   </div>
-  ${buildBilingualTitleHtml('死亡病例讨论记录', SECTION_EN_MAP['死亡病例讨论记录'] || '', 1)}
   <div class="print-body">
     ${recordsHtml}
   </div>

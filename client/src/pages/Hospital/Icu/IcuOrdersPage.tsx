@@ -47,6 +47,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import type { Patient } from '@client/src/data/patients';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { useIcuStorage } from './hooks/useIcuStorage';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface Order {
   id: string;
@@ -310,6 +311,7 @@ export default function IcuOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>ICU 医嘱单</title>
 <style>
+  ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
   .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
@@ -318,13 +320,7 @@ export default function IcuOrdersPage() {
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
   .print-patient, .print-sign-area { page-break-inside: avoid; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
-  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.1em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
+
   .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
   .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
   .print-patient-label { color: #475569; flex-shrink: 0; }
@@ -346,20 +342,13 @@ export default function IcuOrdersPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
-    </div>
-    <div class="print-header-right">
-      <div>科室：重症医学科 (ICU)</div>
-      <div>打印时间：${printDate}</div>
-    </div>
-  </div>
-  <h1 class="print-title">ICU 医嘱单</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: 'ICU 医嘱单',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `<div>科室：重症医学科 (ICU)</div><div>打印时间：${printDate}</div>`,
+  })}
   ${patientInfoHtml}
   <div class="print-section-title">长期医嘱（${longTermOrders.length} 条）</div>
   <table class="print-table">

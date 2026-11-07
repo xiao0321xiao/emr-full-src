@@ -41,6 +41,7 @@ import {
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
@@ -256,8 +257,6 @@ export default function EmrPrescriptionPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -288,13 +287,9 @@ export default function EmrPrescriptionPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: "Times New Roman", Times, "SimSun", serif; font-style: normal; font-weight: 500; }
+  ${PRINT_HEADER_CSS}
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
+  .print-title { font-size: 22px; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
@@ -309,20 +304,14 @@ export default function EmrPrescriptionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-prescription-no">
-      <div>处方编号：${prescriptionNo}</div>
-      <div>处方类型：${patient?.patientType || '门诊'}处方</div>
-    </div>
-  </div>
-  <h1 class="print-title">处方笺</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '处方笺',
+    titleLetterSpacing: '0.15em',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `<div class="print-prescription-no"><div>处方编号：${prescriptionNo}</div><div>处方类型：${patient?.patientType || '门诊'}处方</div></div>`,
+  })}
   <div class="print-patient-bar">
     <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${patient?.age || '-'}岁　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
   </div>

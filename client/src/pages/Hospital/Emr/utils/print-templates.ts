@@ -215,13 +215,7 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
     title,
     titleEn,
     showDivider: false,
-    cnFontSize: 22,
-    enFontSize: 11,
-    titleFontSize: 22,
-    cnLetterSpacing: '2px',
-    enLetterSpacing: '0.5px',
     titleLetterSpacing: '0.15em',
-    hospitalBlockWidth: 380,
   });
 
   const secondRowRight = extraPatientRowRight

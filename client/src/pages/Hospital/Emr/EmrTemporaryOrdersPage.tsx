@@ -45,6 +45,7 @@ import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDia
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface TempOrder {
   id: string;
@@ -279,8 +280,6 @@ export default function EmrTemporaryOrdersPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -335,13 +334,8 @@ export default function EmrTemporaryOrdersPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; flex: 1; }
-  .print-logo { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: "Times New Roman", Times, "SimSun", serif; font-style: normal; font-weight: 500; }
-  .print-title { flex: 1; text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.2em; }
-  .print-header-right { flex: 1; }
+  ${PRINT_HEADER_CSS}
+  .print-title { font-size: 22px; letter-spacing: 0.1em; }
   .print-patient-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid #94a3b8; margin-bottom: 12px; font-size: 12px; }
   .print-patient-grid > div { padding: 6px 10px; border: 1px solid #cbd5e1; text-align: center; line-height: 1.8; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
@@ -356,17 +350,13 @@ export default function EmrTemporaryOrdersPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-title">临时医嘱单</div>
-    <div class="print-header-right"></div>
-  </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '临时医嘱单',
+    titleLetterSpacing: '0.1em',
+    showDivider: true,
+    dividerWidth: '2px',
+  })}
   <div class="print-patient-grid">
     <div>姓名：${patient?.name || '-'}</div>
     <div>性别：${patient?.gender || '-'}</div>

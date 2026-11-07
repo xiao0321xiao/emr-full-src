@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
+import { HOSPITAL_EMBLEM_SIZE_RATIO } from '@client/src/utils/hospital-constants';
 
 export interface ConsentHeaderProps {
   hospitalCnName: string;
@@ -99,8 +100,8 @@ export function ConsentHeader({
   const [titleEnLs, setTitleEnLs] = useState(0);
   const [titleEnScale, setTitleEnScale] = useState(1);
 
-  // 院徽直径 = 中文院名行高 × 1.25；行高 ≈ cnActualFontSize × 1.25
-  const emblemSize = cnActualFontSize * 1.25 * 1.25;
+  // 院徽直径 = 中文院名行高 × 院徽尺寸比；行高 ≈ cnActualFontSize × 1.25
+  const emblemSize = cnActualFontSize * 1.25 * HOSPITAL_EMBLEM_SIZE_RATIO;
 
   useEffect(() => {
     const compute = () => {
