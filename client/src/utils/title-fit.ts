@@ -1,7 +1,7 @@
 /**
  * 英文标题等宽适配工具
  *
- * 算法：测量中文实际宽度，英文先用 letter-spacing 补足（上限 0.25em），
+ * 算法：测量中文实际宽度，英文先用 letter-spacing 补足（上限 0.2em），
  * 不够再用 scaleX 横向拉伸/压缩。两端严格对齐，误差 ±2px 内。
  *
  * 使用场景：编辑态 DOM、打印预览 DOM、导出图片前测量校正
@@ -9,7 +9,7 @@
  */
 
 export interface FitEnTitleOptions {
-  /** letter-spacing 上限，单位 em，默认 0.25 */
+  /** letter-spacing 上限，单位 em，默认 0.2 */
   maxLsEm?: number;
   /** 对齐方式：center 表示英文居中于中文、scale 基点在中心；left 表示左端对齐，scale 基点在左 */
   align?: 'center' | 'left';
@@ -28,7 +28,7 @@ export function fitEnTitleWidth(
   enEl: HTMLElement,
   options: FitEnTitleOptions = {},
 ): void {
-  const { maxLsEm = 0.25, align = 'center', doubleCheck = true } = options;
+  const { maxLsEm = 0.2, align = 'center', doubleCheck = true } = options;
 
   const doFit = () => {
     const targetW = cnEl.getBoundingClientRect().width;
