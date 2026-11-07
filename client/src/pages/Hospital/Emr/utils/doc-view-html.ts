@@ -175,18 +175,18 @@ export function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const cols = 4;
   const cells = fields.map((f) => {
     const valueStyle = f.isDate
-      ? 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
-      : 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;word-break:break-all;overflow-wrap:break-word;';
+      ? 'flex:1;min-width:0;border-bottom:1px solid #000;text-align:center;padding:0 4px;line-height:1.6;min-height:26px;font-size:14px;word-break:break-all;overflow-wrap:break-word;'
+      : 'flex:1;min-width:0;border-bottom:1px solid #000;text-align:center;padding:0 4px;line-height:1.6;min-height:26px;font-size:14px;word-break:break-all;overflow-wrap:break-word;';
     return `
     <div style="display:flex;align-items:baseline;gap:2px;min-width:0;flex:1 1 calc(25% - 12px);padding:2px 0;">
-      <span style="flex-shrink:0;white-space:nowrap;font-size:12px;text-align:left;">${f.label}：</span>
+      <span style="flex-shrink:0;white-space:nowrap;font-size:14px;text-align:left;">${f.label}：</span>
       <span style="${valueStyle}">${f.value || dash}</span>
     </div>
   `;
   }).join('');
   return `
     <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;font-size:14px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
         ${cells}
       </div>
     </div>
@@ -425,13 +425,9 @@ export function buildPrintSections(
       const isFirstSameName = si === 0 && section.name === template.name;
       // 去掉序号前缀（一、二、1. 2、等）
       const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
-      const enTitle = getSectionEnglish(section.name);
-      const enTitleHtml = enTitle
-        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#475569;letter-spacing:0;margin-top:2px;margin-bottom:6px;text-align:left;display:inline-block;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;text-transform:uppercase;transform-origin:left;">${enTitle.toUpperCase()}</div>`
-        : '';
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}
@@ -460,7 +456,7 @@ export function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date()));
+  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date())).replace(/:\d{2}$/, '');
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
@@ -518,7 +514,7 @@ export function buildViewDocumentHtml(
     ${PRINT_HEADER_CSS}
     @page {
       size: A4 portrait;
-      margin: 0 0 15mm 0;
+      margin: 20mm 20mm 15mm 20mm;
       @bottom-center {
         content: "第 " counter(page) " 页";
         font-size: 10pt;
@@ -526,8 +522,11 @@ export function buildViewDocumentHtml(
         font-family: SimSun, serif;
       }
     }
-    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
-    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+    @media print {
+      .a4-doc-content { padding: 0 !important; }
+    }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; }
+    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; border: 1px solid #000; }
     .section-title {
       font-weight: 700;
       font-size: 16px;
@@ -867,13 +866,13 @@ export function buildViewDocumentHtml(
     hospitalEn: hospitalEnName,
     title: template.name,
     titleEn: getSectionEnglish(template.name),
-    cnFontSize: 24,
-    enFontSize: 13,
-    titleFontSize: 20,
-    cnLetterSpacing: '3px',
+    cnFontSize: 36,
+    enFontSize: 12,
+    titleFontSize: 22,
+    cnLetterSpacing: '4px',
     enLetterSpacing: '1.5px',
     titleLetterSpacing: '0.15em',
-    hospitalBlockWidth: 420,
+    hospitalBlockWidth: 520,
     titleMarginTop: 10,
     titleMarginBottom: 6,
     showDivider: true,
@@ -896,7 +895,7 @@ export function buildViewDocumentHtml(
       /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
       .input-underline,
       .border-dashed,
-      [class*="divider"]:not(table *):not(table),
+      [class*="divider"]:not(table *):not(table):not(.print-header-divider),
       .brace-field-trigger > span:first-child,
       .brace-field-trigger > span:last-child,
       .field-placeholder::before,
@@ -962,45 +961,5 @@ export function buildViewDocumentHtml(
       ${sections}
       ${signatureAreaHtml}
     </div>
-    <script>
-    (function() {
-      function matchEn() {
-        var titles = document.querySelectorAll('.section-title');
-        titles.forEach(function(title) {
-          var en = title.nextElementSibling;
-          if (!en || !en.classList.contains('section-title-en')) return;
-          var targetW = title.offsetWidth;
-          en.style.letterSpacing = '0';
-          en.style.transform = 'none';
-          var enW = en.offsetWidth;
-          var text = en.textContent || '';
-          var gaps = text.length - 1;
-          var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-          var maxLs = 0.12 * fontSize;
-          if (gaps > 0 && enW > 0 && targetW > 0) {
-            var diff = targetW - enW;
-            var ls = diff / gaps;
-            if (ls <= maxLs) {
-              en.style.letterSpacing = ls + 'px';
-            } else {
-              en.style.letterSpacing = maxLs + 'px';
-              // re-measure with max letter-spacing
-              var newW = en.offsetWidth;
-              var scale = targetW / newW;
-              en.style.transform = 'scaleX(' + scale + ')';
-              en.style.transformOrigin = 'left';
-            }
-          }
-        });
-      }
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(matchEn);
-      } else {
-        matchEn();
-      }
-      // Also run on next frame in case fonts are already loaded but layout not settled
-      requestAnimationFrame(function() { setTimeout(matchEn, 0); });
-    })();
-    </script>
   `;
 }
