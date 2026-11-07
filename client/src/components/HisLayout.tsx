@@ -37,6 +37,7 @@ import {
   AlertTriangle,
   DollarSign,
   Code,
+  ChevronLeft,
   Menu,
   X,
 } from 'lucide-react';
@@ -389,6 +390,7 @@ export default function HisLayout() {
   const [newDoctorDepartment, setNewDoctorDepartment] = useState('');
   const [newDoctorTitle, setNewDoctorTitle] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const openSettings = () => {
     setSelectedDoctorName(dutyDoctor.name);
@@ -442,10 +444,15 @@ export default function HisLayout() {
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex">
-        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
+      <aside className={`bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex transition-all duration-200 ease-in-out ${collapsed ? 'w-16' : 'w-60'}`}>
+        <div className={`h-14 flex items-center bg-slate-900 border-b border-slate-700 flex-shrink-0 ${collapsed ? 'justify-center px-0' : 'px-4 justify-start'}`}>
           <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-          <span className="ml-3 font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
+          {!collapsed && (
+            <div className="ml-3 flex flex-col leading-tight overflow-hidden">
+              <span className="font-bold text-sm whitespace-nowrap overflow-hidden text-ellipsis">{hospitalName}</span>
+              <span className="text-xs text-slate-400 whitespace-nowrap">HIS 系统</span>
+            </div>
+          )}
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {visibleMenuItems.map((item) => (
@@ -455,10 +462,11 @@ export default function HisLayout() {
                   to={item.path}
                   className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                     location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
-                  }`}
+                  } ${collapsed ? 'justify-center px-0' : ''}`}
+                  title={collapsed ? item.label : undefined}
                 >
-                  <span className="mr-3">{item.icon}</span>
-                  <span>{item.label}</span>
+                  <span className={collapsed ? '' : 'mr-3'}>{item.icon}</span>
+                  {!collapsed && <span>{item.label}</span>}
                 </NavLink>
               ) : (
                 <button
@@ -466,17 +474,18 @@ export default function HisLayout() {
                   onClick={() => toggle(item.key)}
                   className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                     isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
-                  }`}
+                  } ${collapsed ? 'justify-center px-0' : ''}`}
+                  title={collapsed ? item.label : undefined}
                 >
                   <span className="flex items-center">
-                    <span className="mr-3">{item.icon}</span>
-                    <span>{item.label}</span>
+                    <span className={collapsed ? '' : 'mr-3'}>{item.icon}</span>
+                    {!collapsed && <span>{item.label}</span>}
                   </span>
-                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {!collapsed && (expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
                 </button>
               )}
-              {item.children && expandedKey === item.key && (
-                <div className="bg-slate-900/50 pointer-events-auto">
+              {!collapsed && item.children && expandedKey === item.key && (
+                <div className="bg-slate-900/50">
                   {item.children.map((child) => (
                     <NavLink
                       key={child.key}
@@ -496,14 +505,25 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0">
-          <NavLink
-            to="/hospital"
-            className="flex items-center text-sm text-slate-300 hover:text-white"
+        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0 space-y-1">
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            className="w-full flex items-center text-sm text-slate-300 hover:text-white hover:bg-slate-700/50 rounded px-1 py-1.5 transition-colors"
+            aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
           >
-            <HomeIcon size={16} className="mr-2" />
-            返回医院导航
-          </NavLink>
+            <ChevronLeft size={16} className={`mr-2 transition-transform ${collapsed ? 'rotate-180' : ''}`} />
+            {!collapsed && <span>收起侧栏</span>}
+          </button>
+          {!collapsed && (
+            <NavLink
+              to="/hospital"
+              className="flex items-center text-sm text-slate-300 hover:text-white hover:bg-slate-700/50 rounded px-1 py-1.5 transition-colors"
+            >
+              <HomeIcon size={16} className="mr-2" />
+              返回医院导航
+            </NavLink>
+          )}
         </div>
       </aside>
 

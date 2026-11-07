@@ -85,9 +85,9 @@ export const PRINT_HEADER_CSS = `
   .print-header-row {
     position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 16px;
     width: 100%;
   }
   .print-emblem {
@@ -277,8 +277,8 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
 
   const cnHeight = Math.round(finalCnSize * 1.2);
   const enHeight = Math.round(finalEnSize * 1.25);
-  // 院徽与中文行顶部间距固定 16px
-  const emblemMarginTop = 16;
+  // 院徽与中英两行整体垂直居中，不设顶部偏移
+  const emblemMarginTop = 0;
 
   const titleEnHtml = titleEn
     ? `<div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:${titleEnLetterSpacing};font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;">${titleEn}</div>`
