@@ -1377,6 +1377,8 @@ export default function ConsultationPage() {
           )
         }
         paperPadding="15mm 18mm"
+        showToolbar
+        printTitle="会诊单"
         footerActions={
           <>
             {selectedRecord && activeTab === 'mine' && (
@@ -1390,9 +1392,6 @@ export default function ConsultationPage() {
                 <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
               </Button>
             )}
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
             <Button variant="outline" onClick={handleExportTemplate}>
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
@@ -1410,34 +1409,10 @@ export default function ConsultationPage() {
                 <Trash2 className="w-4 h-4 mr-1" /> 删除
               </Button>
             )}
-            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
           </>
         }
       >
-        {selectedRecord && (
-          <iframe
-            title="会诊单预览"
-            srcDoc={buildPrintHtml(selectedRecord)}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              display: 'block',
-              background: '#fff',
-            }}
-            onLoad={(e) => {
-              const iframe = e.currentTarget;
-              const doc = iframe.contentDocument;
-              if (!doc) return;
-              const page = doc.querySelector('.print-page') as HTMLElement | null;
-              if (page) {
-                iframe.style.height = page.offsetHeight + 20 + 'px';
-              }
-            }}
-          />
-        )}
+        {selectedRecord && <ConsultationPrintContent record={selectedRecord} />}
       </A4DocumentDialog>
 
       {/* 操作对话框 */}

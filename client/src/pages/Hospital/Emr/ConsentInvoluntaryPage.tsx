@@ -34,7 +34,10 @@ import type { PatientInfo } from '@client/src/services/patient-service';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { isMockName } from '@client/src/utils/patient-sanitize';
 import {
@@ -248,9 +251,13 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '非自愿住院知情同意书')
-      .then(() => toast.success('导出图片成功'))
-      .catch(() => toast.error('导出图片失败'));
+    if (!printContentRef.current) {
+      toast.error('导出失败：内容未就绪');
+      return;
+    }
+    exportImageFromDom(printContentRef.current, '非自愿住院知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const handleExportTemplate = () => {
@@ -279,7 +286,7 @@ export default function ConsentInvoluntaryPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '非自愿住院知情同意书');
   };
 
   interface InvoluntaryPrintData {

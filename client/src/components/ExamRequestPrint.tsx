@@ -1,5 +1,8 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react';
-import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface ExamRequestData {
@@ -89,49 +92,14 @@ export const ExamRequestPrint = forwardRef<
 
   useImperativeHandle(ref, () => ({
     handlePrint: () => {
-      const printWin = window.open(
-        '',
-        '_blank',
-        'width=800,height=1100',
-      );
-      if (!printWin) {
-        logger.warn('打印窗口被浏览器拦截');
-        window.print();
-        return;
-      }
-
-      const contentEl = printRef.current;
-      if (!contentEl) return;
-
-      const htmlContent = buildPrintHtml(
-        hospitalName,
-        requestTypeName,
-        contentEl.innerHTML,
-      );
-
-      printWin.document.open();
-      printWin.document.write(htmlContent);
-      printWin.document.close();
+      if (!printRef.current) return;
+      printFromDom(printRef.current, requestTypeName);
     },
 
     handleExportImage: async () => {
-      const contentEl = printRef.current;
-      if (!contentEl) return;
-
-      try {
-        const { toPng } = await import('html-to-image');
-        const dataUrl = await toPng(contentEl, {
-          backgroundColor: '#ffffff',
-          pixelRatio: 2,
-        });
-        const link = document.createElement('a');
-        link.download = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}.png`;
-        link.href = dataUrl;
-        link.click();
-      } catch (err) {
-        logger.error('导出图片失败', err);
-        throw err;
-      }
+      if (!printRef.current) return;
+      const fileName = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}`;
+      await exportImageFromDom(printRef.current, fileName);
     },
   }));
 

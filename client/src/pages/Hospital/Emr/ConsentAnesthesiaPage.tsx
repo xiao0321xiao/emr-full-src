@@ -46,7 +46,10 @@ import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByN
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
@@ -57,7 +60,6 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import html2canvas from 'html2canvas';
 import '@client/src/components/a4-stacking.css';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
@@ -314,21 +316,9 @@ export default function ConsentAnesthesiaPage() {
       toast.error('导出失败：内容未就绪');
       return;
     }
-    html2canvas(el, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      windowWidth: el.scrollWidth,
-    })
-      .then((canvas) => {
-        const url = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = '麻醉知情同意书.png';
-        a.click();
-        toast.success('导出图片成功');
-      })
-      .catch(() => toast.error('导出图片失败'));
+    exportImageFromDom(el, '麻醉知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const buildPrintHtml = (data?: AnesthesiaData): string => {
@@ -454,7 +444,7 @@ export default function ConsentAnesthesiaPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '麻醉知情同意书');
   };
   const handleSave = () => {
     try {

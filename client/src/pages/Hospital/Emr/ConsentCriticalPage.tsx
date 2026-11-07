@@ -43,7 +43,10 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -54,7 +57,6 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import html2canvas from 'html2canvas';
 import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
@@ -329,36 +331,20 @@ export default function ConsentCriticalPage() {
   };
 
   const handleExportImage = () => {
-    const target = document.querySelector('[data-print-content]') as HTMLElement;
-    if (!target) {
+    if (!printContentRef.current) {
       toast.error('导出失败：内容未就绪');
       return;
     }
-    html2canvas(target, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      windowWidth: target.scrollWidth,
-    })
-      .then((canvas) => {
-        const url = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        const dateStr = new Date().toISOString().slice(0, 10);
-        const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}.png`;
-        a.download = fileName;
-        a.click();
-        toast.success('导出图片成功');
-      })
-      .catch((err: unknown) => {
-        logger.error('导出图片失败', err);
-        toast.error('导出图片失败，请稍后重试');
-      });
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}`;
+    exportImageFromDom(printContentRef.current, fileName).catch((err: unknown) => {
+      logger.error('导出图片失败', err);
+    });
   };
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '病危病重通知书');
   };
 
   const handleSave = () => {

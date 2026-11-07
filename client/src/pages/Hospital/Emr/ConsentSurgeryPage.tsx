@@ -8,8 +8,10 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { isMockName } from '@client/src/utils/patient-sanitize';
 import { toast } from 'sonner';
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import {
   FileCheck,
   Save,
@@ -24,7 +26,6 @@ import {
   Plus,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import html2canvas from 'html2canvas';
 import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -441,21 +442,9 @@ export default function ConsentSurgeryPage() {
       toast.error('导出失败：内容未就绪');
       return;
     }
-    html2canvas(el, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      windowWidth: el.scrollWidth,
-    })
-      .then((canvas) => {
-        const url = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = '手术知情同意书.png';
-        a.click();
-        toast.success('导出图片成功');
-      })
-      .catch(() => toast.error('导出图片失败'));
+    exportImageFromDom(el, '手术知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const handleExportTemplate = () => {
@@ -724,7 +713,7 @@ export default function ConsentSurgeryPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '手术知情同意书');
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {

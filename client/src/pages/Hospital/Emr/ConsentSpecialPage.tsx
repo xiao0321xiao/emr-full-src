@@ -35,7 +35,10 @@ import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { BilingualTitle } from './utils/section-titles';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import '@client/src/components/a4-stacking.css';
@@ -308,31 +311,17 @@ export default function ConsentSpecialPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '特殊检查治疗知情同意书');
   };
 
   const handleExportImage = () => {
-    const target = document.querySelector('[data-print-content]') as HTMLElement;
-    if (!target) {
+    if (!printContentRef.current) {
       toast.error('导出失败：未找到内容');
       return;
     }
-    import('html2canvas')
-      .then(({ default: html2canvas }) =>
-        html2canvas(target, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-        })
-      )
-      .then((canvas) => {
-        const link = document.createElement('a');
-        link.download = '特殊检查治疗知情同意书.png';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        toast.success('导出图片成功');
-      })
-      .catch(() => toast.error('导出图片失败'));
+    exportImageFromDom(printContentRef.current, '特殊检查治疗知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const handleSave = () => {

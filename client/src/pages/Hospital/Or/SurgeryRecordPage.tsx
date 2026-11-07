@@ -53,6 +53,10 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
 import '@client/src/components/a4-stacking.css';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { INITIAL_ROOMS } from './constants';
@@ -167,6 +171,7 @@ export default function SurgeryRecordPage() {
   };
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
+  const [autoPrintOnView, setAutoPrintOnView] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<SurgeryRecord | null>(null);
   const [editItem, setEditItem] = useState<SurgeryRecord | null>(null);
@@ -182,6 +187,7 @@ export default function SurgeryRecordPage() {
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewPaperRef = useRef<HTMLDivElement>(null);
 
   // A4预览自动等比缩放
   useEffect(() => {
@@ -634,56 +640,34 @@ export default function SurgeryRecordPage() {
 `;
   };
 
+  // 自动打印：行内打印按钮打开详情并自动触发打印
+  useEffect(() => {
+    if (!showViewDialog || !autoPrintOnView) return;
+    if (!viewPaperRef.current) return;
+    const timer = setTimeout(() => {
+      if (viewPaperRef.current && viewItem) {
+        printFromDom(viewPaperRef.current, `手术记录_${viewItem.patient}`);
+      }
+      setAutoPrintOnView(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [showViewDialog, autoPrintOnView, viewItem]);
+
   const handlePrint = (r: SurgeryRecord) => {
-    toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-
-    const htmlContent = buildPrintHtml(r);
-
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
+    setViewItem(r);
+    setAutoPrintOnView(true);
+    setShowViewDialog(true);
   };
 
   const handleExportImage = async () => {
-    if (!viewItem) {
+    if (!viewItem || !viewPaperRef.current) {
       toast.warning('没有可导出的手术记录');
       return;
     }
-    toast.info('正在生成图片...');
     try {
-      const html = buildPrintHtml(viewItem);
-      const container = document.createElement('div');
-      container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
-      if (!printNode) {
-        toast.error('导出图片失败：内容构建失败');
-        return;
-      }
-      document.body.appendChild(container);
-      container.style.position = 'fixed';
-      container.style.left = '-99999px';
-      container.style.top = '0';
-      container.style.visibility = 'hidden';
-      container.style.pointerEvents = 'none';
-      container.style.zIndex = '-1';
-
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-      try {
-        await exportA4PagedImages(printNode, { fileName: `手术记录_${viewItem.patient}` });
-        toast.success('导出图片成功');
-      } finally {
-        if (container.parentNode) {
-          container.parentNode.removeChild(container);
-        }
-      }
-    } catch (e) {
-      logger.error('手术记录导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
+      await exportImageFromDom(viewPaperRef.current, `手术记录_${viewItem.patient}`);
+    } catch {
+      // toast already shown
     }
   };
 
@@ -1319,6 +1303,7 @@ export default function SurgeryRecordPage() {
           <div className="overflow-y-auto p-6 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
              {viewItem && (
               <div
+                ref={viewPaperRef}
                 style={{
                   width: '210mm',
                   maxWidth: '100%',
