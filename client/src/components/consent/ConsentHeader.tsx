@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image } from '@client/src/components/ui/image';
 
 export interface ConsentHeaderProps {
   hospitalCnName: string;
@@ -130,7 +131,7 @@ export function ConsentHeader({
           minWidth: 0,
         }}
       >
-        <img
+        <Image
           src={nailongEmblem}
           alt="院徽"
           style={{

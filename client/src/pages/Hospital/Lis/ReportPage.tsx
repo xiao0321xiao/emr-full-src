@@ -246,11 +246,11 @@ export default function ReportPage() {
           const resultColor = item.status === 'high' ? '#dc2626' : item.status === 'low' ? '#2563eb' : '#1e293b';
           return `
             <tr>
-              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;color:#334155;">${item.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
-              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || '—'}</td>
+              <td style="text-align:left;font-size:13px;color:#334155;">${item.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
+              <td style="text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || '—'}</td>
             </tr>
           `;
         }).join('');
@@ -852,46 +852,55 @@ export default function ReportPage() {
                       共 {displayItems.length} 项
                     </Badge>
                   </h4>
-                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
-                    <div className="min-w-[500px]">
-                    <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 border-b border-slate-200">
-                      <div className="col-span-5">项目名称</div>
-                      <div className="col-span-2 text-right">结果</div>
-                      <div className="col-span-2 text-center">单位</div>
-                      <div className="col-span-2 text-center">参考值</div>
-                      <div className="col-span-1 text-center">异常</div>
-                    </div>
-                    {displayItems.map((item, index) => (
-                      <div
-                        key={index}
-                        className={`grid grid-cols-12 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 items-center ${
-                          item.status !== 'normal' ? 'bg-red-50/60' : 'bg-white'
-                        }`}
-                      >
-                        <div className="col-span-5 text-slate-700">{item.name}</div>
-                        <div className={`col-span-2 text-right font-medium ${
-                          item.status === 'high' ? 'text-red-600' : item.status === 'low' ? 'text-blue-600' : 'text-slate-800'
-                        }`}>
-                          {isEditing ? (
-                            <Input
-                              value={item.result}
-                              onChange={(e) => handleItemResultChange(index, e.target.value)}
-                              className="h-7 text-right text-sm w-full"
-                            />
-                          ) : (
-                            item.result
-                          )}
-                        </div>
-                        <div className="col-span-2 text-center text-slate-500 text-xs">{item.unit}</div>
-                        <div className="col-span-2 text-center text-slate-400 text-xs">{item.refRange}</div>
-                        <div className="col-span-1 text-center">
-                          {item.status === 'high' && <span className="text-red-600 font-bold text-base">↑</span>}
-                          {item.status === 'low' && <span className="text-blue-600 font-bold text-base">↓</span>}
-                          {item.status === 'normal' && <span className="text-slate-300 text-xs">—</span>}
-                        </div>
-                      </div>
-                    ))}
-                    </div>
+                  <div className="overflow-x-auto">
+                    <table className="emr-table">
+                      <colgroup>
+                        <col style={{ width: '36%' }} />
+                        <col style={{ width: '18%' }} />
+                        <col style={{ width: '14%' }} />
+                        <col style={{ width: '20%' }} />
+                        <col style={{ width: '12%' }} />
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th className="col-text">项目名称</th>
+                          <th className="col-num">结果</th>
+                          <th>单位</th>
+                          <th>参考值</th>
+                          <th>异常</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {displayItems.map((item, index) => (
+                          <tr
+                            key={index}
+                            className={item.status !== 'normal' ? 'bg-red-50/60' : ''}
+                          >
+                            <td className="col-text text-slate-700">{item.name}</td>
+                            <td className={`col-num font-medium ${
+                              item.status === 'high' ? 'text-red-600' : item.status === 'low' ? 'text-blue-600' : 'text-slate-800'
+                            }`}>
+                              {isEditing ? (
+                                <Input
+                                  value={item.result}
+                                  onChange={(e) => handleItemResultChange(index, e.target.value)}
+                                  className="h-7 text-right text-sm w-full"
+                                />
+                              ) : (
+                                item.result
+                              )}
+                            </td>
+                            <td className="text-slate-500 text-xs">{item.unit}</td>
+                            <td className="text-slate-400 text-xs">{item.refRange}</td>
+                            <td>
+                              {item.status === 'high' && <span className="text-red-600 font-bold text-base">↑</span>}
+                              {item.status === 'low' && <span className="text-blue-600 font-bold text-base">↓</span>}
+                              {item.status === 'normal' && <span className="text-slate-300 text-xs">—</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 

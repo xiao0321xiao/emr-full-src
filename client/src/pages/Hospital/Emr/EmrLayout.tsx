@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import { EmrPatientProvider } from './EmrPatientContext';
+import { DocTabsProvider } from './DocTabsContext';
+import DocTabBar from './DocTabBar';
 import '../hospital-tables.css';
 import {
   LayoutDashboard,
@@ -375,7 +377,16 @@ export default function EmrLayout() {
             </span>
           </div>
         </header>
-        <main className="flex-1 overflow-auto p-4"><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
+        <main className="flex-1 overflow-hidden flex flex-col p-0">
+          <DocTabsProvider>
+            <DocTabBar />
+            <div className="flex-1 overflow-auto p-4">
+              <EmrPatientProvider>
+                <Outlet />
+              </EmrPatientProvider>
+            </div>
+          </DocTabsProvider>
+        </main>
       </div>
     </div>
   );

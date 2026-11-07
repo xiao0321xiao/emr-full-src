@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -33,8 +33,10 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { printConsent } from '@client/src/utils/consent-print';
 import { BilingualTitle } from './utils/section-titles';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import '@client/src/components/a4-stacking.css';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -168,6 +170,7 @@ interface SpecialData {
 
 export default function ConsentSpecialPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: SpecialData = {
     selectedPatientId: '',
@@ -304,19 +307,8 @@ export default function ConsentSpecialPage() {
   );
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(cleanup, 5000);
-    const doPrint = () => window.print();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(doPrint).catch(doPrint);
-    } else {
-      doPrint();
-    }
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleExportImage = () => {
@@ -366,7 +358,7 @@ export default function ConsentSpecialPage() {
   const typeText = form.itemType === '检查' ? '特殊检查' : form.itemType === '治疗' ? '特殊治疗' : '特殊操作';
 
   return (
-    <div className="consent-special-page consent-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-teal-600 flex items-center justify-center">
@@ -408,19 +400,13 @@ export default function ConsentSpecialPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
-        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
+          {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
           hospitalEnName={hospitalEnName}
@@ -836,8 +822,8 @@ export default function ConsentSpecialPage() {
             />
           </div>
         </div>
+        </div>
       </div>
-
 
     </div>
   );

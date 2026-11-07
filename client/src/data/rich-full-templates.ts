@@ -2,10 +2,13 @@
 // key 与 docTemplates 的 id 对齐
 // 模板结构：院徽+中英文院名居中 → 文书标题 → 患者信息栏 → 分节内容 → 签名落款
 
-const FIELD_STYLE = 'color:#000;background:transparent;padding:0 2px;cursor:text;display:inline-block;min-width:6em;border-bottom:1px solid #94a3b8;text-align:center;';
+const FIELD_STYLE =
+  'color:#475569;background-color:#f8fafc;padding:0 2px;cursor:pointer;' +
+  'white-space:nowrap;vertical-align:baseline;font-size:inherit;' +
+  'line-height:inherit;font-family:inherit;display:inline;';
 
 function field(key: string, label: string): string {
-  return `<span class="field-placeholder" data-field="${key}" style="${FIELD_STYLE}">${'\u00A0'.repeat(4)}</span>`;
+  return `<span class="field-placeholder" data-field="${key}" data-label="${label}" style="${FIELD_STYLE}">{{${label}}}</span>`;
 }
 
 // 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中）
@@ -49,11 +52,124 @@ function buildPatientInfoBar(fields: Array<[string, string, string]>): string {
 </div>`;
 }
 
-// 分节标题（加粗 + 下分隔横线）
+// 英文标题映射（用于中英等长标题）
+const SECTION_EN_MAP: Record<string, string> = {
+  '病　史': 'HISTORY',
+  '体格检查': 'PHYSICAL EXAMINATION',
+  '辅助检查': 'AUXILIARY EXAMINATION',
+  '诊断与处理': 'DIAGNOSIS AND TREATMENT',
+  '复诊情况': 'FOLLOW-UP VISIT',
+  '辅助检查回报': 'LAB RESULTS',
+  '诊断处理': 'DIAGNOSIS AND MANAGEMENT',
+  '转诊信息': 'REFERRAL INFORMATION',
+  '病情摘要': 'MEDICAL SUMMARY',
+  '转诊原因与目的': 'REASON AND PURPOSE',
+  '主　　诉': 'CHIEF COMPLAINT',
+  '主 诉': 'CHIEF COMPLAINT',
+  '现 病 史': 'HISTORY OF PRESENT ILLNESS',
+  '现病史': 'HISTORY OF PRESENT ILLNESS',
+  '既 往 史': 'PAST MEDICAL HISTORY',
+  '既往史': 'PAST MEDICAL HISTORY',
+  '既往住院史': 'PAST HOSPITALIZATION',
+  '个 人 史': 'PERSONAL HISTORY',
+  '个人史': 'PERSONAL HISTORY',
+  '婚育史': 'MARITAL AND OBSTETRIC HISTORY',
+  '月经史': 'MENSTRUAL HISTORY',
+  '家 族 史': 'FAMILY HISTORY',
+  '家族史': 'FAMILY HISTORY',
+  '专科检查': 'SPECIALIST EXAMINATION',
+  '初步诊断': 'PRELIMINARY DIAGNOSIS',
+  '诊断依据': 'DIAGNOSTIC BASIS',
+  '鉴别诊断': 'DIFFERENTIAL DIAGNOSIS',
+  '诊疗计划': 'TREATMENT PLAN',
+  '病例特点': 'CASE FEATURES',
+  '拟诊讨论': 'DIAGNOSTIC DISCUSSION',
+  '诊疗经过': 'HOSPITAL COURSE',
+  '治疗经过': 'TREATMENT COURSE',
+  '出院情况': 'DISCHARGE CONDITION',
+  '出院诊断': 'DISCHARGE DIAGNOSIS',
+  '出院医嘱': 'DISCHARGE ORDERS',
+  '入院诊断': 'ADMISSION DIAGNOSIS',
+  '入院情况': 'ADMISSION CONDITION',
+  '死亡原因': 'CAUSE OF DEATH',
+  '死亡诊断': 'DEATH DIAGNOSIS',
+  '术前诊断': 'PREOPERATIVE DIAGNOSIS',
+  '术后诊断': 'POSTOPERATIVE DIAGNOSIS',
+  '拟行手术名称': 'PLANNED SURGERY',
+  '手术指征': 'SURGICAL INDICATION',
+  '手术风险评估': 'SURGICAL RISK ASSESSMENT',
+  '手术风险及可能并发症': 'SURGICAL RISKS AND COMPLICATIONS',
+  '手术风险': 'SURGICAL RISKS',
+  '风险防范措施': 'RISK PREVENTION MEASURES',
+  '麻醉风险及可能并发症': 'ANESTHESIA RISKS AND COMPLICATIONS',
+  '输血风险': 'TRANSFUSION RISKS',
+  '检查风险及可能并发症': 'EXAMINATION RISKS AND COMPLICATIONS',
+  '治疗风险及可能并发症': 'TREATMENT RISKS AND COMPLICATIONS',
+  '特殊检查名称': 'SPECIAL EXAMINATION',
+  '检查目的': 'PURPOSE OF EXAMINATION',
+  '拟输血液成分及量': 'BLOOD COMPONENT PLAN',
+  '替代方案': 'ALTERNATIVE OPTIONS',
+  '患者及家属意见': 'PATIENT AND FAMILY OPINION',
+  '可能风险及并发症': 'POSSIBLE RISKS AND COMPLICATIONS',
+  '术前准备': 'PREOPERATIVE PREPARATION',
+  '手术经过': 'OPERATIVE PROCEDURE',
+  '术中发现': 'INTRAOPERATIVE FINDINGS',
+  '术后处理': 'POSTOPERATIVE MANAGEMENT',
+  '麻醉方式': 'ANESTHESIA METHOD',
+  '麻醉过程': 'ANESTHESIA PROCESS',
+  '诊断': 'DIAGNOSIS',
+  '讨论意见': 'DISCUSSION OPINIONS',
+  '病情告知': 'INFORMATION DISCLOSURE',
+  '病历摘要': 'MEDICAL RECORD SUMMARY',
+  '入院记录': 'ADMISSION NOTE',
+  '病程记录': 'COURSE NOTES',
+  '交班小结': 'SHIFT SUMMARY',
+  '转入诊疗计划': 'TRANSFER TREATMENT PLAN',
+  '阶段小结': 'STAGE SUMMARY',
+  '备注': 'REMARKS',
+  '诊断名称': 'DIAGNOSIS NAME',
+  '诊 断': 'DIAGNOSIS',
+  '处理意见': 'TREATMENT OPINION',
+  '建议': 'RECOMMENDATIONS',
+  '评估': 'ASSESSMENT',
+  '随访': 'FOLLOW-UP',
+  '康复': 'REHABILITATION',
+  '营养': 'NUTRITION',
+  '疼痛': 'PAIN',
+  '医嘱': 'ORDERS',
+  '处方': 'PRESCRIPTION',
+  '申请': 'APPLICATION',
+  '报告': 'REPORT',
+  '签名': 'SIGNATURE',
+  '结案信息': 'CASE CLOSURE INFO',
+};
+
+// 清理标题序号（"一、" "二、" "1." "2、" 等）
+function stripTitleNumber(text: string): string {
+  return text.replace(/^[一二三四五六七八九十百]+[、.．]/, '').replace(/^\d+[、.．]\s*/, '').trim();
+}
+
+// 归一化标题文本用于查找英文翻译（去除全角/半角空格）
+function normalizeTitleKey(text: string): string {
+  return text.replace(/[\s\u3000]/g, '');
+}
+
+// 分节标题（上通栏横线 + 中文标题 + 英文副标题等长，左对齐顶格）
 function sectionTitle(text: string): string {
+  const cnText = stripTitleNumber(text);
+  const lookupKey = normalizeTitleKey(cnText);
+  // 先精确匹配，再用归一化 key 匹配
+  const enText = SECTION_EN_MAP[cnText] || SECTION_EN_MAP[lookupKey] || '';
+  if (enText) {
+    return `
+<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
+  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;display:inline-block;">${cnText}</div>
+  <div class="emr-section-title-en" style="font-size:11px;font-weight:600;line-height:1.3;color:#475569;letter-spacing:0.08em;white-space:nowrap;text-transform:uppercase;margin-top:2px;display:inline-block;">${enText}</div>
+</div>`;
+  }
   return `
-<div style="font-weight:bold;font-size:15px;margin:16px 0 8px 0;padding-bottom:4px;border-bottom:1px solid #94a3b8;color:#000;">
-  ${text}
+<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
+  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;">${cnText}</div>
 </div>`;
 }
 
@@ -74,13 +190,13 @@ function labeledLine(label: string, key: string, content: string): string {
 </div>`;
 }
 
-// 签名落款区（右下角）
+// 签名落款区（右下角，标签左对齐，值紧随其后）
 function signatureBlock(lines: Array<[string, string]>, dateKey = 'recordDate'): string {
   // lines: [[label, fieldKey]]
   const sigLines = lines.map(([label, key]) => `
     <div style="display:flex;align-items:flex-end;gap:4px;font-size:14px;">
-      <span style="width:80px;flex-shrink:0;text-align:right;font-weight:500;padding-bottom:2px;">${label}：</span>
-      <span style="flex:1;min-width:120px;border-bottom:1px solid #000;padding-bottom:2px;text-align:right;padding-right:4px;min-height:28px;">
+      <span style="flex-shrink:0;text-align:left;font-weight:500;padding-bottom:2px;white-space:nowrap;">${label}：</span>
+      <span style="flex:1;min-width:120px;border-bottom:1px solid #000;padding-bottom:2px;text-align:left;padding-left:4px;min-height:28px;">
         ${key ? field(key, label) : ''}
       </span>
     </div>
@@ -90,8 +206,8 @@ function signatureBlock(lines: Array<[string, string]>, dateKey = 'recordDate'):
   <div style="min-width:260px;">
     ${sigLines}
     <div style="display:flex;align-items:flex-end;gap:4px;font-size:12px;margin-top:6px;">
-      <span style="width:80px;flex-shrink:0;text-align:right;padding-bottom:2px;color:#555;">日　　期：</span>
-      <span style="flex:1;min-width:120px;border-bottom:1px solid #000;padding-bottom:2px;text-align:right;padding-right:4px;color:#000;font-size:14px;">
+      <span style="flex-shrink:0;text-align:left;padding-bottom:2px;color:#555;white-space:nowrap;">日　　期：</span>
+      <span style="flex:1;min-width:120px;border-bottom:1px solid #000;padding-bottom:2px;text-align:left;padding-left:4px;color:#000;font-size:14px;">
         ${field(dateKey, '记录日期')}
       </span>
     </div>
@@ -1820,7 +1936,7 @@ ${sectionTitle('患者离开手术室前（三方共同核查）')}
     <div style="margin-top:24px;min-width:100px;border-bottom:1px solid #000;">${field('scrubNurseSignature', '巡回护士签名')}</div>
   </div>
 </div>
-<div style="text-align:right;margin-top:10px;">核查日期：${field('checkDate', '核查日期')}</div>
+<div style="text-align:left;margin-top:10px;">核查日期：${field('checkDate', '核查日期')}</div>
 `;
     return header + infoBar + body + signature;
   })(),
@@ -2714,7 +2830,7 @@ ${sectionTitle('鉴定结论')}
     <div style="margin-top:20px;min-width:120px;border-bottom:1px solid #000;display:inline-block;">${field('orgStamp', '鉴定机构公章')}</div>
   </div>
 </div>
-<div style="text-align:right;margin-top:10px;">鉴定日期：${field('assessmentDate', '鉴定日期')}</div>
+<div style="text-align:left;margin-top:10px;">鉴定日期：${field('assessmentDate', '鉴定日期')}</div>
 `;
     return header + infoBar + body + signature;
   })(),
@@ -2768,7 +2884,7 @@ ${contentParagraph(field('rectificationFeedback', '科室整改情况及反馈�
     <div style="margin-top:20px;min-width:120px;border-bottom:1px solid #000;display:inline-block;">${field('qcDeptStamp', '质控科盖章')}</div>
   </div>
 </div>
-<div style="text-align:right;margin-top:10px;">日期：${field('qcDate', '质控日期')}</div>
+<div style="text-align:left;margin-top:10px;">日期：${field('qcDate', '质控日期')}</div>
 `;
     return header + infoBar + body + signature;
   })(),
@@ -3007,21 +3123,25 @@ ${contentParagraph(field('remarks', '备注'))}
 
 const TEMPLATE_ID_MAP: Record<string, string> = {
   '9': '415',
-  '12': '4',
-  '13': '6',
-  '20': '101',
-  '21': '102',
-  '22': '104',
-  '23': '401',
-  '24': '105',
-  '25': '106',
-  '26': '107',
-  '27': '6',
-  '28': '14',
-  '29': '19',
-  '30': '411',
-  '31': '209',
-  '35': '300',
+  // 住院病案模板映射
+  '12': '100',     // 入院记录 → 100 入院记录
+  '15': '101',     // 再次/多次入院记录 → 101 再次入院记录
+  '16': '102',     // 首次病程记录 → 102 首次病程记录
+  '17': '103',     // 日常病程记录 → 103 日常病程记录
+  '18': '104',     // 上级医师查房记录 → 104 上级医师查房记录
+  '22': '108',     // 阶段小结 → 108 阶段小结
+  '20': '109',     // 交接班记录 → 109 交接班记录
+  '21': '110',     // 转科记录 → 110 转科记录
+  '23': '401',     // 会诊记录 → 401
+  '24': '105',     // 术前小结 → 105 术前小结
+  '25': '106',     // 术前讨论 → 106 术前讨论
+  '26': '107',     // 术后首次病程 → 107 术后首次病程
+  '27': '112',     // 出院记录 → 112 出院记录
+  '28': '113',     // 死亡记录 → 113 死亡记录
+  '29': '111',     // 死亡病例讨论 → 111 疑难病例讨论（结构相近）
+  '30': '411',     // 病危通知书 → 411
+  '31': '209',     // 质控意见 → 209
+  '35': '300',     // LEKE心理门诊 → 300
   '41': '406',
   '42': '407',
   '43': '408',

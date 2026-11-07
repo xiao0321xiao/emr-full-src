@@ -125,6 +125,7 @@ import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import '@client/src/components/a4-stacking.css';
 import type { HospitalCertificate } from '@shared/api.interface';
 import {
   Dialog,
@@ -6959,7 +6960,7 @@ const ClinicConsultPage = () => {
             if (!open) setIsHistoryCertView(false);
           }}
         >
-          <DialogContent className="w-[95vw] max-w-[900px] max-h-[98vh] overflow-y-auto print-only-container">
+          <DialogContent className="w-[95vw] max-w-[900px] a4-editor-dialog print-only-container">
             <DialogHeader>
               <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
                 <Printer size={18} />
@@ -6971,19 +6972,14 @@ const ClinicConsultPage = () => {
                 )}
               </DialogTitle>
             </DialogHeader>
-            <div className="py-2">
+            <div className="a4-canvas flex-1 min-h-0">
               {lastHospitalCert && (
                 <div
                   id="hospital-cert-print-area"
                   ref={certPrintRef}
                   data-no-export-padding
-                  style={{
-                    width: '210mm',
-                    padding: '18mm 20mm',
-                    margin: '0 auto',
-                    boxSizing: 'border-box',
-                    background: '#fff',
-                  }}
+                  className="a4-paper"
+                  style={{ padding: '18mm 20mm' }}
                 >
                   <HospitalCertificatePrint data={lastHospitalCert} embedded stamped={certStamped} />
                 </div>

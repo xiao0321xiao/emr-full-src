@@ -1,24 +1,23 @@
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { X, Printer, FileText, Download, AlertTriangle } from 'lucide-react';
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { X, Printer, Download, AlertTriangle } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Switch } from '@client/src/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { deriveWardFromDept } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
-import { EmrDocumentHeader, formatDateTimeMinute } from './components/EmrDocumentHeader';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
+
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import {
-  exportToPdf,
-  isCanvasBlank,
+  exportEmrPdf,
   useBlankPagePadding,
 } from './utils/print-utils';
+import { buildMultiDocPrintHtml } from './utils/print-templates';
+import { Image } from '@client/src/components/ui/image';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
@@ -35,87 +34,6 @@ interface EmrPrintPreviewProps {
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
-
-// 从 localStorage 读取文书内容用于预览
-function readDocContent(doc: EmrDocumentItem): string {
-  try {
-    const raw = localStorage.getItem(doc.storageKey);
-    if (!raw) return '';
-    const parsed = JSON.parse(raw);
-
-    // 数组类型
-    if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
-      return parsed.notes
-        .map((n: any, i: number) => {
-          const content = n.content || '';
-          const date = n.date || n.signatureTime || '';
-          const doctor = n.doctor || '';
-          return `第 ${i + 1} 次 ${date || ''}\n医师：${doctor || '＿＿＿'}\n\n${content}`;
-        })
-        .join('\n\n————————————————\n\n');
-    }
-    if (Array.isArray(parsed.records) && parsed.records.length > 0) {
-      return parsed.records
-        .map((n: any, i: number) => {
-          const content = n.content || '';
-          const date = n.date || '';
-          const doctor = n.doctor || '';
-          return `第 ${i + 1} 次 ${date || ''}\n医师：${doctor || '＿＿＿'}\n\n${content}`;
-        })
-        .join('\n\n————————————————\n\n');
-    }
-
-    // 单条类型
-    if (parsed.content && typeof parsed.content === 'string') {
-      return parsed.content;
-    }
-
-    return '';
-  } catch {
-    return '';
-  }
-}
-
-function readDocDoctor(doc: EmrDocumentItem): string {
-  try {
-    const raw = localStorage.getItem(doc.storageKey);
-    if (!raw) return '';
-    const parsed = JSON.parse(raw);
-    return (
-      parsed.signingDoctor ||
-      parsed.doctor ||
-      parsed.doctorName ||
-      (Array.isArray(parsed.notes) && parsed.notes[0]?.doctor) ||
-      ''
-    );
-  } catch {
-    return '';
-  }
-}
-
-// 病案首页字段渲染辅助
-function FieldLine({
-  label,
-  value,
-  width = 'w-24',
-}: {
-  label: string;
-  value?: string;
-  width?: string;
-}) {
-  return (
-    <div className="flex items-center text-sm" style={{ lineHeight: '28px' }}>
-      <span className="text-slate-700 flex-shrink-0" style={{ minWidth: '80px' }}>
-        {label}：
-      </span>
-      {value ? (
-        <span className="text-slate-900 font-medium">{value}</span>
-      ) : (
-        <span className={`border-b border-black ${width} inline-block`}>&nbsp;</span>
-      )}
-    </div>
-  );
-}
 
 // 计算住院天数
 function calcHospitalDays(admissionDate?: string, dischargeDate?: string): string {
@@ -179,7 +97,7 @@ function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
   };
 }
 
-// 病案首页组件
+// 病案首页 React 组件（保留定义，预览/打印时使用 HTML 模板版本）
 function MedicalRecordCover({
   patient,
   inpatient,
@@ -215,7 +133,7 @@ function MedicalRecordCover({
         {/* 院徽 + 院名 */}
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3">
-            <img
+            <Image
               src={nailongEmblem}
               alt="院徽"
               style={{ width: 67, height: 67, borderRadius: '50%', objectFit: 'cover' }}
@@ -600,126 +518,6 @@ function MedicalRecordCover({
   );
 }
 
-// 单份文书的打印预览占位组件
-function DocPrintPage({
-  doc,
-  patient,
-}: {
-  doc: EmrDocumentItem;
-  patient: Patient;
-}) {
-  const content = readDocContent(doc);
-  const doctor = readDocDoctor(doc);
-
-  const lines = content ? content.split('\n') : [`【${doc.name}】`, '（此处为文书内容占位）'];
-
-  const signatureImg = doctor ? getSignatureByName(doctor, 'doctor') : '';
-  const signDateStr = doc.updatedAt ? formatDateTimeMinute(doc.updatedAt) : '';
-
-  return (
-    <div className="print-page" style={{ pageBreakAfter: 'always' }}>
-      <div className="print-content" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-        {/* 页眉 + 患者信息 */}
-        <EmrDocumentHeader title={doc.name} patient={patient} />
-
-        {/* 文书内容 */}
-        <div
-          style={{
-            fontSize: 14,
-            lineHeight: 1.8,
-            color: '#1a202c',
-            whiteSpace: 'pre-wrap',
-            wordWrap: 'break-word',
-            fontFamily: '"SimSun", "宋体", serif',
-            minHeight: 200,
-          }}
-        >
-          {lines.map((line: string, i: number) => (
-            <div key={i}>{line || '\u00A0'}</div>
-          ))}
-        </div>
-
-        {/* 签名：右下对齐，样式与首程/日常病程打印一致 */}
-        <div className="flex justify-end" style={{ marginTop: 14 }}>
-          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 220, fontFamily: 'SimSun, 宋体, serif', fontSize: 14, color: '#1e293b' }}>
-            {/* 签名行 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, minHeight: 28 }}>
-              <span style={{ width: 72, flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', paddingBottom: 2 }}>
-                医师签名：
-              </span>
-              {doctor && (
-                <span style={{ whiteSpace: 'nowrap', flexShrink: 0, paddingLeft: 4, paddingBottom: 2 }}>
-                  {doctor}
-                </span>
-              )}
-              <div
-                style={{
-                  flex: 1,
-                  minWidth: 90,
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'flex-end',
-                  height: 28,
-                  borderBottom: '1px solid #1e293b',
-                  paddingRight: 4,
-                }}
-              >
-                {signatureImg ? (
-                  <img
-                    src={signatureImg}
-                    alt="电子签名"
-                    style={{
-                      maxWidth: 90,
-                      maxHeight: 28,
-                      width: 'auto',
-                      height: 'auto',
-                      objectFit: 'contain',
-                      background: 'transparent',
-                      display: 'block',
-                    }}
-                  />
-                ) : null}
-              </div>
-            </div>
-            {/* 日期行 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-              <span style={{ width: 72, flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', paddingBottom: 2 }}>
-                日　　期：
-              </span>
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 90,
-                  borderBottom: '1px solid #1e293b',
-                  paddingLeft: 4,
-                  paddingBottom: 2,
-                }}
-              >
-                {signDateStr || ''}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// 空白补页（完全空白，纯白A4，无任何文字/水印/页码/页眉页脚）
-function BlankPage() {
-  return (
-    <div
-      className="print-page blank-page"
-      style={{
-        pageBreakAfter: 'always',
-        width: '100%',
-        height: '100%',
-        background: '#fff',
-      }}
-    />
-  );
-}
-
 export default function EmrPrintPreview({
   patient,
   inpatient,
@@ -732,7 +530,7 @@ export default function EmrPrintPreview({
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || HOSPITAL_NAME;
   const hEn = hospitalEnName || HOSPITAL_EN;
-  const printRef = useRef<HTMLDivElement>(null);
+  const printIframeRef = useRef<HTMLIFrameElement>(null);
 
   // 补白开关：默认开启，状态存 localStorage（使用共享 hook）
   const [blankPagePadding, setBlankPagePadding] = useBlankPagePadding(
@@ -742,67 +540,12 @@ export default function EmrPrintPreview({
   // 实际生效的补白开关：props 上的 backBlank 作为总控，UI 开关作为子开关
   const effectiveBackBlank = backBlank && blankPagePadding;
 
-  // 计算页码序列与总页数
-  // 注意：pageItems 中每页记录 type，PDF 导出时用于纯白检测判断是否为预期空白页
-  const { pageItems, totalPages, blankCount, pageTypes } = useMemo(() => {
-    const items: Array<
-      | { type: 'cover'; pageNum: number }
-      | { type: 'doc'; doc: EmrDocumentItem; startPage: number; isFirst: boolean }
-      | { type: 'blank'; pageNum: number }
-    > = [];
-    const types: Array<'cover' | 'doc' | 'blank'> = [];
+  // 当前完整的 HTML 字符串（预览/打印/PDF 共用同一份）
+  const [printHtml, setPrintHtml] = useState<string>('');
+  const [estimatedPages, setEstimatedPages] = useState<number>(0);
+  const [iframeLoaded, setIframeLoaded] = useState<boolean>(false);
 
-    let currentPage = 1;
-    let blanks = 0;
-
-    // 病案首页（固定 1 页）
-    items.push({ type: 'cover', pageNum: currentPage });
-    types.push('cover');
-    currentPage += 1;
-
-    // 补白页（病案首页 1 页，奇数）
-    if (effectiveBackBlank && 1 % 2 === 1) {
-      items.push({ type: 'blank', pageNum: currentPage });
-      types.push('blank');
-      currentPage += 1;
-      blanks += 1;
-    }
-
-    // 每份文书：按真实分页页数（doc.pageCount）逐份统计，奇数则补一张空白页
-    for (const doc of documents) {
-      // 每份文书的第一页（分页由 DocPrintPage 内部样式控制，这里用 pageCount 表示真实页数）
-      items.push({ type: 'doc', doc, startPage: currentPage, isFirst: true });
-      types.push('doc');
-      // 其余页（如果有多页，也标记为 doc）
-      for (let p = 1; p < doc.pageCount; p += 1) {
-        items.push({
-          type: 'doc',
-          doc,
-          startPage: currentPage + p,
-          isFirst: false,
-        });
-        types.push('doc');
-      }
-      currentPage += doc.pageCount;
-
-      // 奇数页后补白
-      if (effectiveBackBlank && doc.pageCount % 2 === 1) {
-        items.push({ type: 'blank', pageNum: currentPage });
-        types.push('blank');
-        currentPage += 1;
-        blanks += 1;
-      }
-    }
-
-    return {
-      pageItems: items,
-      totalPages: Math.max(1, currentPage - 1),
-      blankCount: blanks,
-      pageTypes: types,
-    };
-  }, [documents, effectiveBackBlank]);
-
-  // 文件名前缀：{患者姓名}_{住院号}_住院病历
+  // 文件名前缀
   const getExportFileName = useCallback(
     (dateSeparator: string = '-'): string => {
       const today = new Date();
@@ -814,91 +557,110 @@ export default function EmrPrintPreview({
     [patient],
   );
 
-  // 导出真正的 PDF 文件（使用共享 exportToPdf）
-  const handleExportPDF = useCallback(async () => {
-    if (!printRef.current) return;
+  // 生成完整 HTML 字符串（预览/打印/PDF 三者同源）
+  useEffect(() => {
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
-    const loadingToastId = toast.loading('正在生成 PDF，请稍候...');
+    const html = buildMultiDocPrintHtml({
+      patient,
+      inpatient,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      documents,
+      backBlank: effectiveBackBlank,
+      includeCover: true,
+    });
 
-    try {
-      const fileName = getExportFileName();
+    setPrintHtml(html);
+    setIframeLoaded(false);
 
-      await exportToPdf(printRef.current, fileName, {
-        pageSelector: '.a4-page',
-        scale: 2,
-        onPageCaptured: (canvas, index) => {
-          const pageType = pageTypes[index];
-          const blank = isCanvasBlank(canvas);
-          if (blank && (pageType === 'cover' || pageType === 'doc')) {
-            toast.error(`第 ${index + 1} 页内容为空，导出已终止`);
-            return false; // 中止导出
-          }
-          return true;
-        },
-      });
-
-      toast.success('PDF 已导出');
-    } catch (err: unknown) {
-      logger.error('导出 PDF 失败', err);
-      toast.error('导出 PDF 失败，请稍后重试');
-    } finally {
-      toast.dismiss(loadingToastId);
+    // 粗略估算页数：病案首页 1 页 + 各文书 pageCount + 补白
+    let total = 1; // 病案首页
+    if (effectiveBackBlank) {
+      // 首页 1 页（奇数）补 1 张空白
+      total += 1;
     }
-  }, [getExportFileName, pageTypes]);
+    for (const doc of documents) {
+      total += doc.pageCount;
+      if (effectiveBackBlank && doc.pageCount % 2 === 1) {
+        total += 1;
+      }
+    }
+    setEstimatedPages(Math.max(1, total));
+  }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank]);
 
-  const handlePrint = useCallback(async () => {
-    if (!printRef.current) return;
+  // iframe onload 后读取 scrollHeight 估算实际页数（更准确）
+  const handleIframeLoad = useCallback(() => {
+    setIframeLoaded(true);
+    const iframe = printIframeRef.current;
+    if (!iframe?.contentDocument?.body) return;
+    const body = iframe.contentDocument.body;
+    // A4 高 297mm，约 1123px @ 96dpi
+    // iframe 宽 210mm = 794px，用 scrollWidth / 210 算 px per mm
+    const pxPerMm = body.scrollWidth / 210;
+    const pageHeightPx = pxPerMm * 297;
+    const actualPages = Math.max(1, Math.ceil(body.scrollHeight / pageHeightPx));
+    setEstimatedPages(actualPages);
+  }, []);
+
+  // 打印：在 iframe 的 contentWindow 中触发，完全独立，不受主页 body visibility 影响
+  const handlePrint = useCallback(() => {
+    const iframe = printIframeRef.current;
+    if (!iframe?.contentWindow) {
+      toast.error('预览未就绪，请稍后再试');
+      return;
+    }
 
     const printTitle = getExportFileName('');
+    // 设置 iframe 文档标题（打印时作为文件名）
+    try {
+      iframe.contentDocument.title = printTitle;
+    } catch {
+      // ignore
+    }
 
-    // 设置文档标题（打印时可能作为文件名）
-    const origTitle = document.title;
-    document.title = printTitle;
-
-    // 给 body 添加 emr-print-mode class，用于 @media print 中覆盖全局 visibility:hidden
-    document.body.classList.add('emr-print-mode');
-
-    const cleanup = (): void => {
-      document.body.classList.remove('emr-print-mode');
-      document.title = origTitle;
-      window.removeEventListener('afterprint', handleAfterPrint);
-    };
-
-    const handleAfterPrint = (): void => {
-      cleanup();
-    };
-
-    const triggerPrint = (): void => {
-      window.addEventListener('afterprint', handleAfterPrint);
-      // 兜底清理（mac 预览应用等场景 afterprint 可能不触发）
-      setTimeout(() => {
-        cleanup();
-      }, 30000);
-
+    const doPrint = (): void => {
       try {
-        window.print();
+        iframe.contentWindow!.focus();
+        iframe.contentWindow!.print();
       } catch (printErr: unknown) {
-        logger.error('打印触发失败', printErr);
-        cleanup();
+        logger.error('iframe 打印触发失败', printErr);
+        toast.error('打印触发失败，请稍后重试');
       }
     };
 
-    try {
-      // 等字体就绪 + 两帧 rAF 后再打印，确保渲染稳定
-      await new Promise<void>((resolve) => {
-        const fontReady = document.fonts?.ready ?? Promise.resolve();
-        fontReady.catch(() => undefined).then(() => {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => resolve()),
-          );
+    // 等字体 + 图片就绪 + 两帧 rAF
+    const win = iframe.contentWindow;
+    const doc = iframe.contentDocument;
+    const fontReady = (doc as Document & { fonts?: { ready: Promise<void> } }).fonts?.ready;
+
+    const trigger = (): void => {
+      win.requestAnimationFrame(() => {
+        win.requestAnimationFrame(() => {
+          setTimeout(doPrint, 50);
         });
       });
-      triggerPrint();
-    } catch (err: unknown) {
-      logger.error('打印准备失败', err);
-      cleanup();
+    };
+
+    if (fontReady) {
+      fontReady.catch(() => undefined).then(trigger);
+    } else {
+      trigger();
     }
   }, [getExportFileName]);
+
+  // 导出 PDF：用同一份 HTML
+  const handleExportPDF = useCallback(async () => {
+    if (!printHtml) {
+      toast.error('文档未就绪，请稍后再试');
+      return;
+    }
+    const fileName = getExportFileName();
+    await exportEmrPdf(printHtml, fileName);
+  }, [printHtml, getExportFileName]);
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
@@ -911,7 +673,7 @@ export default function EmrPrintPreview({
             <Printer className="w-4 h-4 text-blue-600" />
             病历打印预览
             <span className="text-sm font-normal text-slate-500 ml-2">
-              共 {totalPages} 页 · {documents.length} 份文书
+              共 {estimatedPages} 页 · {documents.length} 份文书
             </span>
           </DialogTitle>
           <div className="flex items-center gap-4">
@@ -944,248 +706,63 @@ export default function EmrPrintPreview({
           </div>
         </DialogHeader>
 
+        {/* 预览区：iframe 渲染完整 HTML，预览/打印/PDF 三者同源 */}
         <div
-          ref={printRef}
           className="flex-1 overflow-auto bg-slate-200 p-4 print-preview-container"
-          style={{
-            '@media print': {
-              overflow: 'visible',
-              background: 'transparent',
-              padding: 0,
-            },
-          } as React.CSSProperties}
         >
-          {/* 打印样式：print-hide 预览显示/打印隐藏，print-only 预览隐藏/打印显示 */}
-          <style>{`
-            @page { size: A4 portrait; margin: 0; }
-            @media print {
-              html, body {
-                margin: 0 !important;
-                padding: 0 !important;
-                background: #fff !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-              }
-              /* 批量打印模式：隐藏页面所有内容，只显示打印预览弹窗的纸张 */
-              body.emr-print-mode > *:not([role="dialog"]) {
-                display: none !important;
-              }
-              /* 隐藏 Dialog overlay */
-              body.emr-print-mode [data-state="open"][class*="fixed"][class*="inset-0"] {
-                display: none !important;
-              }
-              /* Dialog 容器：撑满页面，去掉定位装饰 */
-              body.emr-print-mode [role="dialog"] {
-                position: static !important;
-                left: auto !important;
-                right: auto !important;
-                top: auto !important;
-                bottom: auto !important;
-                transform: none !important;
-                width: 100% !important;
-                max-width: none !important;
-                max-height: none !important;
-                height: auto !important;
-                border: none !important;
-                box-shadow: none !important;
-                border-radius: 0 !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                background: #fff !important;
-                overflow: visible !important;
-              }
-              /* 隐藏 Dialog header */
-              body.emr-print-mode [role="dialog"] header {
-                display: none !important;
-              }
-              /* 打印内容容器：去掉滚动和背景 */
-              body.emr-print-mode .print-preview-container {
-                overflow: visible !important;
-                background: #fff !important;
-                padding: 0 !important;
-                max-height: none !important;
-                height: auto !important;
-              }
-              .print-hide { display: none !important; }
-              .print-only { display: block !important; }
-              .a4-page {
-                box-shadow: none !important;
-                page-break-after: always;
-                break-after: page;
-              }
-              .a4-page:last-child {
-                page-break-after: auto;
-                break-after: auto;
-              }
-            }
-            @media screen {
-              .print-only { display: none !important; }
-            }
-          `}</style>
-          <div className="flex flex-col items-center gap-6">
-            {pageItems.map((item, idx) => {
-              if (item.type === 'cover') {
-                return (
-                  <div key={`cover-${idx}`} className="relative">
-                    {/* 页码（纸张外底部） */}
-                    <div className="print-page-footer print-hide text-center text-xs text-slate-400 mt-1 mb-1">
-                      第 {item.pageNum} 页 / 共 {totalPages} 页
-                    </div>
-                    <div
-                      className="a4-page shadow-lg bg-white relative"
-                      style={{
-                        width: '210mm',
-                        minHeight: '297mm',
-                        padding: '15mm 18mm',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      {/* 打印页脚（打印时显示） */}
-                      <div
-                        className="print-only"
-                        style={{
-                          position: 'absolute',
-                          bottom: '8mm',
-                          left: 0,
-                          right: 0,
-                          textAlign: 'center',
-                          fontSize: 12,
-                          color: '#666',
-                        }}
-                      >
-                        第 {item.pageNum} 页 / 共 {totalPages} 页
-                      </div>
-                      {/* 患者档案加载错误提示（预览显示，打印隐藏） */}
-                      {inpatientError && (
-                        <div className="print-hide mb-3 p-2 bg-amber-50 border border-amber-200 rounded flex items-start gap-2 text-xs text-amber-800">
-                          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
-                          <span>
-                            患者档案加载失败，病案首页字段可能不完整
-                          </span>
-                        </div>
-                      )}
-                      {inpatientLoading && (
-                        <div className="print-hide mb-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700 text-center">
-                          正在加载患者档案...
-                        </div>
-                      )}
-                      <MedicalRecordCover
-                        patient={patient}
-                        inpatient={inpatient}
-                        loading={inpatientLoading}
-                        error={inpatientError}
-                      />
-                    </div>
-                  </div>
-                );
-              }
-              if (item.type === 'doc') {
-                // 非首页的 doc 页：作为同一份文书的续页，不重复渲染整页结构，
-                // 而是渲染一个空 a4-page（内容由 DocPrintPage 内部的分页 CSS 自然流动）。
-                // 由于我们按 pageCount 展开了多个 doc item，这里只给第一页渲染完整内容，
-                // 其余续页仅保留空 a4-page 占位以匹配打印分页。
-                if (!item.isFirst) {
-                  return (
-                    <div key={`doc-${item.doc.id}-${idx}`} className="relative">
-                      {/* 页码（纸张外底部，预览显示） */}
-                      <div className="print-page-footer print-hide text-center text-xs text-slate-400 mt-1 mb-1">
-                        第 {item.startPage} 页 / 共 {totalPages} 页
-                      </div>
-                      <div
-                        className="a4-page shadow-lg bg-white relative"
-                        style={{
-                          width: '210mm',
-                          minHeight: '297mm',
-                          padding: '12mm 15mm 15mm 18mm',
-                          boxSizing: 'border-box',
-                        }}
-                      >
-                        {/* 打印页脚（打印时显示） */}
-                        <div
-                          className="print-only"
-                          style={{
-                            position: 'absolute',
-                            bottom: '8mm',
-                            left: 0,
-                            right: 0,
-                            textAlign: 'center',
-                            fontSize: 12,
-                            color: '#666',
-                          }}
-                        >
-                          第 {item.startPage} 页 / 共 {totalPages} 页
-                        </div>
-                        <DocPrintPage
-                          doc={item.doc}
-                          patient={patient}
-                        />
-                      </div>
-                    </div>
-                  );
-                }
-                return (
-                  <div key={`doc-${item.doc.id}-${idx}`} className="relative">
-                    {/* 起始页标注（纸张外顶部，仅预览显示） */}
-                    <div className="print-hide text-center text-xs text-slate-400 mb-2 font-medium">
-                      {item.doc.name} · 第{item.startPage}页起 · 共{item.doc.pageCount}页
-                    </div>
-                    {/* 页码（纸张外底部，预览显示） */}
-                    <div className="print-page-footer print-hide text-center text-xs text-slate-400 mt-1 mb-1">
-                      第 {item.startPage} 页 / 共 {totalPages} 页
-                    </div>
-                    <div
-                      className="a4-page shadow-lg bg-white relative"
-                      style={{
-                        width: '210mm',
-                        minHeight: '297mm',
-                        padding: '12mm 15mm 15mm 18mm',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      {/* 打印页脚（打印时显示） */}
-                      <div
-                        className="print-only"
-                        style={{
-                          position: 'absolute',
-                          bottom: '8mm',
-                          left: 0,
-                          right: 0,
-                          textAlign: 'center',
-                          fontSize: 12,
-                          color: '#666',
-                        }}
-                      >
-                        第 {item.startPage} 页 / 共 {totalPages} 页
-                      </div>
-                      <DocPrintPage
-                        doc={item.doc}
-                        patient={patient}
-                      />
-                    </div>
-                  </div>
-                );
-              }
-              // blank 页：完全空白，纯白A4，无任何文字/水印/页码/边框/阴影
-              return (
-                <div key={`blank-${idx}`} className="relative print-hide-pagenum">
-                  {/* 预览时显示「空白补页」小字标签，打印和 PDF 时完全隐藏 */}
-                  <div className="print-hide text-center text-xs text-slate-300 mt-1 mb-1">
-                    空白补页
-                  </div>
-                  <div
-                    className="a4-page bg-white"
-                    style={{
-                      width: '210mm',
-                      minHeight: '297mm',
-                      background: '#fff',
-                      boxSizing: 'border-box',
-                      boxShadow: 'none',
-                    }}
-                  />
-                </div>
-              );
-            })}
+          {/* 患者档案加载错误提示（预览显示） */}
+          {inpatientError && (
+            <div className="mb-3 p-2 bg-amber-50 border border-amber-200 rounded flex items-start gap-2 text-xs text-amber-800 max-w-[210mm] mx-auto">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+              <span>
+                患者档案加载失败，病案首页字段可能不完整
+              </span>
+            </div>
+          )}
+          {inpatientLoading && (
+            <div className="mb-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700 text-center max-w-[210mm] mx-auto">
+              正在加载患者档案...
+            </div>
+          )}
+
+          {/* iframe 预览容器：A4 宽度，带纸张阴影效果 */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              minHeight: '100%',
+            }}
+          >
+            <div
+              style={{
+                width: '210mm',
+                background: '#fff',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+                borderRadius: '2px',
+                overflow: 'hidden',
+              }}
+            >
+              <iframe
+                ref={printIframeRef}
+                srcDoc={printHtml}
+                onLoad={handleIframeLoad}
+                title="病历打印预览"
+                style={{
+                  width: '100%',
+                  border: 'none',
+                  display: 'block',
+                  minHeight: '297mm',
+                  background: '#fff',
+                }}
+              />
+            </div>
           </div>
+
+          {!iframeLoaded && (
+            <div className="text-center text-xs text-slate-400 mt-3">
+              正在渲染预览...
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

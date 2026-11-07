@@ -4600,36 +4600,38 @@ export default function ClinicWorkstationPage() {
                               (c) => c.name === check.name && c.category === '自定义'
                             );
                             return (
-                              <div
-                                key={check.name + check.category}
-                                className="flex items-center gap-2 py-1.5 border-b border-amber-100"
-                              >
-                                <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
-                                {check.name}
-                              </div>
-                              <Input
-                                value={check.result}
-                                onChange={(e) => updateAuxResult(index, e.target.value)}
-                                placeholder="请输入检查结果"
-                                className="doc-emr-input flex-1"
-                                />
-                                <Input
-                                  value={check.unit}
-                                  onChange={(e) => updateAuxUnit(index, e.target.value)}
-                                  placeholder="单位"
-                                  className="doc-emr-input w-20 flex-shrink-0"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
-                                  onClick={() => removeAuxCheck(index)}
-                                  aria-label="移除检查项"
+                              <>
+                                <div
+                                  key={check.name + check.category}
+                                  className="flex items-center gap-2 py-1.5 border-b border-amber-100"
                                 >
-                                  <Trash2 size={14} />
-                                </Button>
-                              </div>
+                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
+                                  {check.name}
+                                </div>
+                                <Input
+                                  value={check.result}
+                                  onChange={(e) => updateAuxResult(index, e.target.value)}
+                                  placeholder="请输入检查结果"
+                                  className="doc-emr-input flex-1"
+                                  />
+                                  <Input
+                                    value={check.unit}
+                                    onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                    placeholder="单位"
+                                    className="doc-emr-input w-20 flex-shrink-0"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
+                                    onClick={() => removeAuxCheck(index)}
+                                    aria-label="移除检查项"
+                                  >
+                                    <Trash2 size={14} />
+                                  </Button>
+                                </div>
+                              </>
                             );
                           })}
                      </div>

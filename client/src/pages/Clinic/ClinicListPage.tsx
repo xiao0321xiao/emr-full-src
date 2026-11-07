@@ -49,6 +49,41 @@ const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 type MergedRecord = ClinicRecord & { _isLocal?: boolean };
 
 /**
+ * 按文书唯一 ID（recordNo）去重，同一份文书保留最新的一条；
+ * 同时过滤掉质控作废 / 驳回的记录，并按更新时间倒序排列。
+ */
+function dedupAndSortRecords<T extends MergedRecord>(records: T[]): T[] {
+  // 1. 先过滤掉作废 / 质控驳回状态的记录
+  const valid = records.filter((r) => r.qcStatus !== 'rejected');
+
+  // 2. 按文书号（recordNo）分组，同组保留 updatedAt 最新的一条
+  //    没有 recordNo 的记录（如未填登记号）按 id 兜底，避免互相合并
+  const latestByDoc = new Map<string, T>();
+  for (const rec of valid) {
+    const key = rec.recordNo || `__no_record_no__${rec.id}`;
+    const existing = latestByDoc.get(key);
+    if (!existing) {
+      latestByDoc.set(key, rec);
+      continue;
+    }
+    const recTime = new Date(rec.updatedAt || rec.createdAt).getTime();
+    const existingTime = new Date(existing.updatedAt || existing.createdAt).getTime();
+    if (recTime >= existingTime) {
+      latestByDoc.set(key, rec);
+    }
+  }
+
+  // 3. 按更新时间倒序排列
+  const result = Array.from(latestByDoc.values());
+  result.sort((a, b) => {
+    const aTime = new Date(a.updatedAt || a.createdAt).getTime();
+    const bTime = new Date(b.updatedAt || b.createdAt).getTime();
+    return bTime - aTime;
+  });
+  return result;
+}
+
+/**
  * 同步读取本地 localStorage 中的病历（上传记录 + LEKE 本地病历），
  * 用于组件首屏同步初始化，避免 useEffect 异步导致的白屏/转圈。
  */
@@ -181,13 +216,7 @@ function readLocalRecordsSync(): { items: MergedRecord[]; total: number } {
   }));
 
   const allLocal = [...uploadedRecords, ...localMerged];
-  const seen = new Set<string>();
-  const deduped = allLocal.filter((r) => {
-    if (seen.has(r.id)) return false;
-    seen.add(r.id);
-    return true;
-  });
-  deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const deduped = dedupAndSortRecords(allLocal);
 
   const startIdx = 0;
   const endIdx = PAGE_SIZE;
@@ -376,13 +405,7 @@ const ClinicListPage = () => {
       }));
 
     const allLocal = [...uploadedRecords, ...localMerged];
-    const localSeen = new Set<string>();
-    const dedupedLocal = allLocal.filter((r) => {
-      if (localSeen.has(r.id)) return false;
-      localSeen.add(r.id);
-      return true;
-    });
-    dedupedLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const dedupedLocal = dedupAndSortRecords(allLocal);
 
     const startIdx = (currentPage - 1) * PAGE_SIZE;
     const endIdx = startIdx + PAGE_SIZE;
@@ -478,16 +501,11 @@ const ClinicListPage = () => {
 
       const totalCount = localCount + serverTotal;
 
-      if (localOnPage.length >= PAGE_SIZE) {
-        setRecords(localOnPage);
-      } else {
-        const localIds = new Set(localOnPage.map((r) => r.id));
-        const needFromServer = PAGE_SIZE - localOnPage.length;
-        const serverOnPage = serverItems
-          .filter((r) => !localIds.has(r.id))
-          .slice(0, needFromServer);
-        setRecords([...localOnPage, ...serverOnPage]);
-      }
+      // 合并本地 + 服务端当前页数据，再按文书号去重并按时间排序
+      const localIds = new Set(localOnPage.map((r) => r.id));
+      const serverCandidates = serverItems.filter((r) => !localIds.has(r.id));
+      const mergedPageCandidates = dedupAndSortRecords([...localOnPage, ...serverCandidates]);
+      setRecords(mergedPageCandidates.slice(0, PAGE_SIZE));
       setTotal(totalCount);
       setLoading(false);
     } catch (err: unknown) {

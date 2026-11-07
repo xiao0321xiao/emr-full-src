@@ -258,8 +258,8 @@ function isCanvasSampleBlank(canvas: HTMLCanvasElement): boolean {
  * 步骤：
  *   1. 创建一个离屏 iframe，把 HTML 写进去
  *   2. 等字体 + 图片加载 + 2 帧 rAF
- *   3. 用 html2canvas 对 body 整体截图（高分辨率）
- *   4. 按 A4 高度切片，逐片贴到 jsPDF 页面上
+ *   3. 逐页串行截图（html2canvas y/height 限定单页区域），每页截图后立刻写入 PDF 并释放 canvas
+ *   4. 每页之间 2 帧 rAF 让位，避免浏览器卡死
  *   5. 保存下载
  *
  * 文件名示例：张三_123456_首次病程记录_2026-11-06.pdf
@@ -276,7 +276,18 @@ export async function exportEmrPdf(
   const { jsPDF } = await import('jspdf');
   const { logger } = await import('@lark-apaas/client-toolkit/logger');
 
-  const loadingId = toast.loading('正在生成 PDF，请稍候...');
+  // A4 纵向 @ 96dpi：宽 210mm ≈ 794px，高 297mm ≈ 1123px
+  const PAGE_WIDTH_PX = 794;
+  const PAGE_HEIGHT_PX = 1123;
+  const PAGE_WIDTH_MM = 210;
+  const PAGE_HEIGHT_MM = 297;
+  const SCALE = 1.5; // 高 DPI 但控制内存
+  const JPEG_QUALITY = 0.92;
+  const TOTAL_TIMEOUT_MS = 120_000; // 总超时 120 秒
+  const PAGE_TIMEOUT_MS = 30_000;   // 单页超时 30 秒
+  const IMG_WAIT_TIMEOUT_MS = 5000; // 图片等待最多 5 秒
+
+  let loadingId: string | number = toast.loading('正在准备导出 PDF...');
 
   // 离屏容器
   const container = document.createElement('div');
@@ -284,7 +295,7 @@ export async function exportEmrPdf(
     position: fixed;
     left: -99999px;
     top: 0;
-    width: 794px; /* A4 宽 @ 96dpi：210mm ≈ 794px */
+    width: ${PAGE_WIDTH_PX}px; /* A4 宽 @ 96dpi */
     background: #fff;
     z-index: -1;
     pointer-events: none;
@@ -293,125 +304,232 @@ export async function exportEmrPdf(
 
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'width: 100%; border: none; display: block;';
-  // 设置一个初始高度，内容会撑开
-  iframe.height = '1123';
+  iframe.height = String(PAGE_HEIGHT_PX);
   container.appendChild(iframe);
   document.body.appendChild(container);
 
+  let cancelled = false;
+
   const cleanup = (): void => {
-    if (container.parentNode) container.parentNode.removeChild(container);
+    cancelled = true;
+    if (container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
     toast.dismiss(loadingId);
   };
 
   try {
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      throw new Error('无法创建 iframe 文档');
-    }
-
-    // 给 body 加可见性保证，防止继承宿主样式
-    const htmlWithBodyGuarantee = fullHtml.replace(
-      /<body([^>]*)>/i,
-      '<body$1 style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
-    );
-
-    doc.open();
-    doc.write(htmlWithBodyGuarantee);
-    doc.close();
-
-    // 等资源就绪
-    await waitIframeReady(iframe);
-
-    const iframeDoc = iframe.contentDocument;
-    const body = iframeDoc?.body;
-    if (!body) {
-      throw new Error('iframe body 未就绪');
-    }
-
-    // 自适应 iframe 高度到内容高度，确保内容完整展示
-    const bodyHeight = body.scrollHeight;
-    iframe.height = String(bodyHeight + 50);
-
-    // 再等一帧让高度调整生效
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    // 整体截图（高 DPI）
-    const canvas = await html2canvas(body, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false,
-      windowWidth: body.scrollWidth,
-      windowHeight: body.scrollHeight,
+    // 整体超时保护：120 秒
+    const totalTimeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        const err = new Error('PDF 导出超时');
+        err.name = 'TimeoutError';
+        reject(err);
+      }, TOTAL_TIMEOUT_MS);
     });
 
-    // 纯白检测：整体都白 → 报错终止
-    if (isCanvasSampleBlank(canvas)) {
-      toast.error('PDF 内容为空白，导出已终止');
-      cleanup();
-      return;
-    }
+    await Promise.race([
+      (async () => {
+        const doc = iframe.contentDocument;
+        if (!doc) {
+          throw new Error('无法创建 iframe 文档');
+        }
 
-    // 按 A4 纵向切片
-    // A4 宽 210mm 高 297mm，canvas 宽度对应 210mm
-    const pageWidthMm = 210;
-    const pageHeightMm = 297;
-    const canvasPxPerMm = canvas.width / pageWidthMm;
-    const pageHeightPx = Math.ceil(canvasPxPerMm * pageHeightMm);
-    const totalHeight = canvas.height;
-    const totalPages = Math.max(1, Math.ceil(totalHeight / pageHeightPx));
+        // 给 body 加可见性保证，防止继承宿主样式
+        const htmlWithBodyGuarantee = fullHtml.replace(
+          /<body([^>]*)>/i,
+          '<body$1 style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+        );
 
-    const pdf = new jsPDF({
-      unit: 'mm',
-      format: 'a4',
-      orientation: 'portrait',
-    });
+        doc.open();
+        doc.write(htmlWithBodyGuarantee);
+        doc.close();
 
-    const srcCtx = canvas.getContext('2d');
-    if (!srcCtx) {
-      throw new Error('无法获取 canvas 2D 上下文');
-    }
+        const iframeDoc = iframe.contentDocument;
+        const iframeWin = iframe.contentWindow;
+        const body = iframeDoc?.body;
+        if (!body) {
+          throw new Error('iframe body 未就绪');
+        }
 
-    for (let i = 0; i < totalPages; i += 1) {
-      if (i > 0) {
-        pdf.addPage();
-      }
+        if (cancelled) return;
 
-      const yOffset = i * pageHeightPx;
-      const sliceHeight = Math.min(pageHeightPx, totalHeight - yOffset);
+        // ---------- 资源预加载 ----------
+        // 1. 等 iframe 内 document.fonts.ready
+        const iframeFonts = (iframeDoc as Document & { fonts?: { ready: Promise<void> } }).fonts?.ready;
+        if (iframeFonts) {
+          await iframeFonts.catch(() => undefined);
+        }
 
-      // 切出当前页
-      const pageCanvas = document.createElement('canvas');
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = sliceHeight;
-      const pageCtx = pageCanvas.getContext('2d');
-      if (!pageCtx) continue;
-      pageCtx.fillStyle = '#ffffff';
-      pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-      pageCtx.drawImage(
-        canvas,
-        0, yOffset,           // source x, y
-        canvas.width, sliceHeight, // source w, h
-        0, 0,                 // dest x, y
-        canvas.width, sliceHeight  // dest w, h
-      );
+        if (cancelled) return;
 
-      // 每页也做一次采样空白检测（非首页空白可能正常，但首页空白必须报）
-      if (i === 0 && isCanvasSampleBlank(pageCanvas)) {
-        toast.error('第 1 页内容为空白，导出已终止');
-        cleanup();
-        return;
-      }
+        // 2. 等 iframe 内所有 img complete（最多 5 秒）
+        const allImgs: NodeListOf<HTMLImageElement> = iframeDoc.querySelectorAll('img');
+        if (allImgs.length > 0) {
+          let imgDone = false;
+          const imgPromise = new Promise<void>((resolve) => {
+            let remaining = allImgs.length;
+            let imgTimeoutId: ReturnType<typeof setTimeout> | undefined;
+            const onOneDone = (): void => {
+              remaining -= 1;
+              if (remaining <= 0 && !imgDone) {
+                imgDone = true;
+                if (imgTimeoutId) clearTimeout(imgTimeoutId);
+                resolve();
+              }
+            };
+            allImgs.forEach((img: HTMLImageElement) => {
+              if (img.complete) {
+                onOneDone();
+              } else {
+                img.addEventListener('load', onOneDone, { once: true });
+                img.addEventListener('error', onOneDone, { once: true });
+              }
+            });
+            // 兜底：5 秒超时不等了
+            imgTimeoutId = setTimeout(() => {
+              if (!imgDone) {
+                imgDone = true;
+                resolve();
+              }
+            }, IMG_WAIT_TIMEOUT_MS);
+          });
+          await imgPromise;
+        }
 
-      const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
-      pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, (sliceHeight / canvasPxPerMm));
-    }
+        if (cancelled) return;
 
-    pdf.save(`${fileName}.pdf`);
-    toast.success('PDF 已导出');
+        // 2 帧 rAF 确保渲染稳定
+        const rafBind = iframeWin ? iframeWin.requestAnimationFrame.bind(iframeWin) : requestAnimationFrame;
+        await new Promise<void>((resolve) => {
+          rafBind(() => rafBind(() => resolve()));
+        });
+
+        if (cancelled) return;
+
+        // 自适应 iframe 高度到内容总高度
+        const bodyHeight = body.scrollHeight;
+        iframe.height = String(bodyHeight + 50);
+
+        // 再等一帧让高度调整生效
+        await new Promise<void>((resolve) => {
+          rafBind(() => resolve());
+        });
+
+        if (cancelled) return;
+
+        // ---------- 计算总页数 ----------
+        const totalPages = Math.max(1, Math.ceil(bodyHeight / PAGE_HEIGHT_PX));
+        toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
+
+        const pdf = new jsPDF({
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'portrait',
+        });
+
+        // ---------- 逐页串行渲染 ----------
+        for (let i = 0; i < totalPages; i += 1) {
+          if (cancelled) return;
+
+          const pageOffsetPx = i * PAGE_HEIGHT_PX;
+          const remainingHeight = bodyHeight - pageOffsetPx;
+          const pageHeightPx = Math.min(PAGE_HEIGHT_PX, remainingHeight);
+
+          // 单页超时 30 秒
+          const pageTimeoutPromise = new Promise<never>((_, reject) => {
+            setTimeout(() => {
+              const err = new Error(`第 ${i + 1} 页渲染超时`);
+              err.name = 'PageTimeoutError';
+              reject(err);
+            }, PAGE_TIMEOUT_MS);
+          });
+
+          let pageCanvas: HTMLCanvasElement | null = null;
+
+          try {
+            pageCanvas = await Promise.race([
+              html2canvas(body, {
+                scale: SCALE,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                // 只截当前页区域：y/height 限定输出范围
+                y: pageOffsetPx,
+                height: pageHeightPx,
+                windowWidth: PAGE_WIDTH_PX,
+                windowHeight: pageHeightPx,
+              }),
+              pageTimeoutPromise,
+            ]) as HTMLCanvasElement;
+          } catch (pageErr: unknown) {
+            // 单页超时：直接抛出，外层 catch 处理
+            throw pageErr;
+          }
+
+          if (cancelled) {
+            if (pageCanvas) {
+              pageCanvas.width = 0;
+              pageCanvas.height = 0;
+              pageCanvas = null;
+            }
+            return;
+          }
+
+          // 首页空白检测
+          if (i === 0 && isCanvasSampleBlank(pageCanvas)) {
+            pageCanvas.width = 0;
+            pageCanvas.height = 0;
+            pageCanvas = null;
+            throw new Error('第 1 页内容为空白，导出已终止');
+          }
+
+          // 当前页高度（mm）：按 scale 换算回物理 mm
+          const renderedHeightPx = pageCanvas.height / SCALE;
+          const pageHeightMm = (renderedHeightPx / PAGE_WIDTH_PX) * PAGE_WIDTH_MM;
+
+          const imgData = pageCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+
+          if (i > 0) {
+            pdf.addPage();
+          }
+          pdf.addImage(imgData, 'JPEG', 0, 0, PAGE_WIDTH_MM, pageHeightMm);
+
+          // 释放 canvas 内存（宽度高度清零 + 引用置空，帮助 GC）
+          pageCanvas.width = 0;
+          pageCanvas.height = 0;
+          pageCanvas = null;
+
+          // 更新进度
+          toast.loading(`正在生成 PDF（第 ${i + 1}/${totalPages} 页）...`, { id: loadingId });
+
+          // 每页之间 2 帧 rAF 让位，避免浏览器卡死
+          if (i < totalPages - 1) {
+            await new Promise<void>((resolve) => {
+              rafBind(() => rafBind(() => resolve()));
+            });
+          }
+
+          if (cancelled) return;
+        }
+
+        if (cancelled) return;
+
+        pdf.save(`${fileName}.pdf`);
+        toast.success('PDF 已导出');
+      })(),
+      totalTimeoutPromise,
+    ]);
   } catch (err: unknown) {
     logger.error('导出 PDF 失败', err);
-    toast.error('导出 PDF 失败，请稍后重试');
+    const isTimeout = err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'PageTimeoutError');
+    const msg = isTimeout
+      ? 'PDF 导出超时，请重试'
+      : err instanceof Error && err.message.includes('空白')
+      ? err.message
+      : 'PDF 导出失败，请重试';
+    toast.error(msg);
   } finally {
     cleanup();
   }

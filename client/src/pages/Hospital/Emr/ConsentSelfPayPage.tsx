@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -22,6 +22,8 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
+import '@client/src/components/a4-stacking.css';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { BilingualTitle } from './utils/section-titles';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
@@ -59,6 +61,7 @@ interface SelfPayData {
 
 export default function ConsentSelfPayPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: SelfPayData = {
     selectedPatientId: '',
@@ -177,19 +180,8 @@ export default function ConsentSelfPayPage() {
   }, 0);
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    setTimeout(cleanup, 5000);
-    const doPrint = () => window.print();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(doPrint).catch(doPrint);
-    } else {
-      doPrint();
-    }
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleExportImage = () => {
@@ -237,7 +229,7 @@ export default function ConsentSelfPayPage() {
   };
 
   return (
-    <div className="consent-selfpay-page consent-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
@@ -279,18 +271,12 @@ export default function ConsentSelfPayPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -407,23 +393,32 @@ export default function ConsentSelfPayPage() {
               <Plus className="w-3.5 h-3.5 mr-1" />添加项目
             </Button>
           </div>
-          <div className="border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="rounded-lg overflow-hidden">
+            <table className="emr-table">
+              <colgroup>
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '34%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '12%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '14%' }} />
+                <col style={{ width: '8%' }} />
+              </colgroup>
               <thead>
-                <tr className="bg-amber-50 text-slate-700">
-                  <th className="text-left py-2 px-2 font-medium w-10">序号</th>
-                  <th className="text-left py-2 px-2 font-medium">项目名称</th>
-                  <th className="text-left py-2 px-2 font-medium w-24">规格</th>
-                  <th className="text-right py-2 px-2 font-medium w-20">单价</th>
-                  <th className="text-right py-2 px-2 font-medium w-16">数量</th>
-                  <th className="text-right py-2 px-2 font-medium w-20">金额</th>
-                  <th className="py-2 px-2 w-10 print:hidden"></th>
+                <tr>
+                  <th>序号</th>
+                  <th className="col-text">项目名称</th>
+                  <th className="col-text">规格</th>
+                  <th className="col-num">单价</th>
+                  <th className="col-num">数量</th>
+                  <th className="col-num">金额</th>
+                  <th className="print:hidden"></th>
                 </tr>
               </thead>
               <tbody>
                 {form.items.map((item, idx) => (
-                  <tr key={item.id} className="border-t border-slate-100">
-                    <td className="py-2 px-2 text-slate-500 text-center">{idx + 1}</td>
+                  <tr key={item.id}>
+                    <td>{idx + 1}</td>
                     <td className="py-2 px-2">
                       <Input
                         value={item.name}
@@ -471,11 +466,11 @@ export default function ConsentSelfPayPage() {
                     </td>
                   </tr>
                 ))}
-                <tr className="border-t-2 border-amber-200 bg-amber-50/50">
-                  <td colSpan={5} className="py-2 px-3 text-right font-medium text-slate-700">
+                <tr className="col-total">
+                  <td colSpan={5} className="col-text">
                     合计金额
                   </td>
-                  <td className="py-2 px-2 text-right font-bold text-amber-600">
+                  <td className="col-num text-amber-600">
                     ¥{totalAmount.toFixed(2)}
                   </td>
                   <td className="print:hidden"></td>
@@ -569,6 +564,7 @@ export default function ConsentSelfPayPage() {
               className="inline-block w-40 text-sm"
             />
           </div>
+        </div>
         </div>
       </div>
 

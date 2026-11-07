@@ -3,8 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
-import emblemImg from '@client/src/assets/hospital/nailong-emblem.png';
-import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
+import { SignatureBlock } from '@client/src/components/SignatureBlock';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -18,6 +17,14 @@ const formatDate = (dateStr?: string): string => {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const formatDateTime = (dateStr?: string): string => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 const conditionLabel = (condition?: string): string => {
@@ -97,27 +104,8 @@ const UnderlineValue: React.FC<{
       verticalAlign: 'baseline',
       paddingBottom: 1,
       lineHeight: 1.6,
-      wordBreak: 'break-all',
-      overflowWrap: 'break-word',
-    }}
-  >
-    {value || '\u00A0'}
-  </span>
-);
-
-const PlainValue: React.FC<{
-  value: string;
-  flex?: number | string;
-}> = ({ value, flex }) => (
-  <span
-    style={{
-      display: 'inline-block',
-      flex: flex ?? undefined,
-      textAlign: 'left',
-      verticalAlign: 'baseline',
-      lineHeight: 1.6,
-      wordBreak: 'break-all',
-      overflowWrap: 'break-word',
+      wordBreak: 'normal',
+      overflowWrap: 'normal',
     }}
   >
     {value || '\u00A0'}
@@ -154,22 +142,18 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         position: 'relative',
       };
 
-  // 表头：中文院名 + 英文院名 整体居中（旧版无院徽）
-  const CN_FONT_SIZE = 24;
+  // 表头：中文院名 + 英文院名 整体居中（无院徽）
+  const CN_FONT_SIZE = 27;
   const CN_TEXT = '奶龙国第一人民医院';
   const EN_TEXT = 'NAILONG FIRST PEOPLE\'S HOSPITAL';
-  const CN_LETTER_SPACING = 2;
-  // 中文块宽度（字 + 字距）
-  const cnBlockWidth = Math.round(
-    CN_TEXT.length * CN_FONT_SIZE + (CN_TEXT.length - 1) * CN_LETTER_SPACING
-  );
+  // 中文块宽度（字宽近似字号）
+  const cnBlockWidth = Math.round(CN_TEXT.length * CN_FONT_SIZE);
 
   const cnFontStyle: React.CSSProperties = {
     fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
     fontSize: CN_FONT_SIZE,
     fontWeight: 'bold',
     color: '#000',
-    letterSpacing: `${CN_LETTER_SPACING}px`,
     lineHeight: 1.25,
     textAlign: 'center',
     width: cnBlockWidth,
@@ -177,15 +161,14 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
     whiteSpace: 'nowrap',
   };
 
-  // 英文：Serif 大写，13px，字母间距拉开与中文视觉等宽
-  const EN_FONT_SIZE = 13;
+  // 英文：11px 正体，宽度等于中文宽度，居中
+  const EN_FONT_SIZE = 11;
   const enFontStyle: React.CSSProperties = {
     fontFamily: "'Times New Roman', 'Palatino', Georgia, serif",
     fontSize: EN_FONT_SIZE,
-    fontWeight: 600,
+    fontWeight: 'normal',
     color: '#000',
     textTransform: 'uppercase',
-    letterSpacing: '0.08em',
     lineHeight: 1.3,
     marginTop: 4,
     textAlign: 'justify',
@@ -201,28 +184,16 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* ===== 表头：院徽 + 中文院名 + 英文院名（整体居中） ===== */}
+        {/* ===== 表头：中文院名 + 英文院名（整体居中，无院徽） ===== */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            marginBottom: 6,
+            marginBottom: 10,
           }}
         >
-          <Image
-            src={emblemImg}
-            alt="院徽"
-            placeholder="empty"
-            style={{
-              width: 56,
-              height: 56,
-              objectFit: 'contain',
-              marginBottom: 4,
-              display: 'block',
-            }}
-          />
           <div style={cnFontStyle}>{CN_TEXT}</div>
           <div style={enFontStyle}>{EN_TEXT}</div>
         </div>
@@ -244,59 +215,44 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div
             style={{
               fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
-              fontSize: 30,
+              fontSize: 26,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '0.4em',
+              letterSpacing: '0.5em',
               textAlign: 'center',
               lineHeight: 1.3,
-              paddingLeft: '0.4em',
+              paddingLeft: '0.5em',
               flex: 1,
               minWidth: 0,
             }}
           >
-            住　　院　　证
+            住　院　证
           </div>
           {/* 登记号在标题右侧 */}
           <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
               alignItems: 'flex-end',
               flexShrink: 0,
-              width: 120,
-              paddingBottom: 4,
+              paddingBottom: 6,
+              whiteSpace: 'nowrap',
             }}
           >
             <div
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 fontFamily: '"SimSun", "宋体", serif',
                 color: '#000',
-                whiteSpace: 'nowrap',
                 lineHeight: 1.4,
               }}
             >
               登记号：{data.registrationNo || ''}
             </div>
-            <div
-              style={{
-                fontSize: 10,
-                fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
-                fontStyle: 'italic',
-                color: '#000',
-                whiteSpace: 'nowrap',
-                lineHeight: 1.3,
-              }}
-            >
-              Registration No.: {data.registrationNo || ''}
-            </div>
           </div>
         </div>
 
-        {/* ===== 分隔横线（仅一条） ===== */}
-        <div style={{ borderBottom: '2px solid #000', marginBottom: 16 }} />
+        {/* ===== 分隔横线 ===== */}
+        <div style={{ borderBottom: '1px solid #000', marginBottom: 16 }} />
 
         {/* ===== 信息栏：标签等宽分散对齐，值横线等宽 ===== */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT, lineHeight: LINE_HEIGHT }}>
@@ -357,11 +313,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </div>
           </div>
 
-          {/* 初步诊断：标签固定宽，值占剩余宽度，底部横线 */}
+          {/* 初步诊断：标签固定宽，值占剩余宽度，底部横线，整段换行 */}
           <div
             style={{
               display: 'flex',
-              alignItems: 'flex-end',
+              alignItems: 'flex-start',
               gap: 0,
               marginBottom: 12,
             }}
@@ -377,8 +333,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 lineHeight: 1.6,
                 minHeight: 28,
                 paddingBottom: 1,
-                wordBreak: 'break-all',
+                wordBreak: 'normal',
+                overflowWrap: 'normal',
                 whiteSpace: 'pre-wrap',
+                textAlign: 'left',
               }}
             >
               {formatDiagnosisList(data.preliminaryDiagnosis) || '\u00A0'}
@@ -472,45 +430,19 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* ===== 医生签字区 + 印章 ===== */}
+          {/* ===== 医生签字区 + 印章 ===== */}
         <div
           style={{
             marginTop: 30,
             position: 'relative',
             minHeight: '55mm',
             overflow: 'visible',
+            display: 'flex',
+            justifyContent: 'flex-end',
           }}
           className="no-break-inside"
         >
-          {/* 签字 + 日期组：右下角，只显示开证医师一个人的签名 */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'row',
-              justifyContent: 'flex-end',
-              alignItems: 'flex-end',
-              gap: 20,
-              position: 'relative',
-              zIndex: 1,
-            }}
-          >
-            {/* 医生签字 */}
-            <div style={{ flex: '0 0 200px', width: 200, minWidth: 0 }}>
-              <PrintSignatureColumn
-                signLabel="医生签字"
-                name={data.prescribingDoctorName || ''}
-                sigSrc={data.doctorSignature || ''}
-                dateValue={formatDate(data.outpatientDate)}
-                dateLabel="日期"
-                fontFamily={FONT}
-                fontSize={FONT_SIZE - 2}
-                labelWidth="5em"
-                signatureHeight={36}
-              />
-            </div>
-          </div>
-
-          {/* 医院业务专用章：右下角签名区右上方，不压住签名和日期 */}
+          {/* 医院业务专用章：签名区右上方，不压住签名和日期 */}
           {stamped && (
             <Image
               src={stampImg}
@@ -529,6 +461,20 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               }}
             />
           )}
+          {/* 右下角 SignatureBlock */}
+          <div style={{ position: 'relative', zIndex: 1 }}>
+            <SignatureBlock
+              label1="医生签字："
+              label2="日　期："
+              value1={data.prescribingDoctorName || ''}
+              signatureUrl={data.doctorSignature || ''}
+              value2={formatDateTime(data.outpatientDate)}
+              align="right"
+              lineWidth={180}
+              labelWidth={80}
+              rowGap={10}
+            />
+          </div>
         </div>
 
       </div>

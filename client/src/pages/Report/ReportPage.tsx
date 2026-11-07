@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
 import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
@@ -13,11 +13,110 @@ import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { formatAge } from '@client/src/utils/format-age';
+import { saveDocRecord, createNewRecord } from '@client/src/utils/doc-storage';
+import { docTemplates } from '@client/src/data/doc-templates';
+import { calculateScore } from '@client/src/utils/scoring';
+import type { ScaleConfig } from '@client/src/data/scales';
+
+/** 计算每题的原始得分（与 scoring.ts 逻辑一致，提取精简版用于回填） */
+function computeRawItemScores(scale: ScaleConfig, answers: number[]): number[] {
+  const itemScores: number[] = [];
+  const reverseSet = new Set(scale.reverse ?? []);
+  const isOneBased = scale.oneBased === true
+    || (typeof scale.optionType === 'number'
+      && scale.reverse && scale.reverse.length > 0
+      && scale.scoreRule.toStandard);
+
+  for (let i = 0; i < answers.length; i++) {
+    const answerIndex = answers[i];
+    let score: number;
+    if (scale.optionType === 'item' && scale.items?.[i]) {
+      score = scale.items[i].options?.[answerIndex]?.score ?? 0;
+    } else if (scale.optionType === 'yesno') {
+      score = answerIndex === 1 ? 1 : 0;
+    } else if (typeof scale.optionType === 'number') {
+      score = isOneBased ? answerIndex + 1 : answerIndex;
+      if (reverseSet.has(i)) {
+        const reverseMax = isOneBased
+          ? (scale.optionType as number) + 1
+          : (scale.optionType as number) - 1;
+        score = reverseMax - score;
+      }
+    } else {
+      score = answerIndex;
+    }
+    itemScores.push(score);
+  }
+  return itemScores;
+}
+
+/** 生成回填空文本（当模板字段匹配不足时的兜底） */
+function buildFallbackText(
+  record: GetAssessmentResponse,
+  scale: ScaleConfig | null,
+  itemScores: number[],
+): string {
+  const lines: string[] = [];
+  lines.push(`【量表名称】${scale?.name || record.scaleName || record.scaleKey}`);
+  lines.push(`【总分】${record.totalScore ?? '未知'}`);
+  lines.push(`【结果等级】${record.resultLevel || ''}`);
+  lines.push('');
+  if (record.resultDiagnosis) {
+    lines.push('【诊断】' + record.resultDiagnosis);
+    lines.push('');
+  }
+  if (record.resultSuggestion) {
+    lines.push('【建议】' + record.resultSuggestion);
+    lines.push('');
+  }
+  if (itemScores.length > 0) {
+    lines.push('【各条目得分】');
+    const questions = scale?.questions || [];
+    for (let i = 0; i < itemScores.length; i++) {
+      const label = questions[i] ? `${i + 1}. ${questions[i]}` : `条目${i + 1}`;
+      lines.push(`${label}：${itemScores[i]}分`);
+    }
+  }
+  if (record.factorScores && Object.keys(record.factorScores).length > 0) {
+    lines.push('');
+    lines.push('【因子分】');
+    for (const [k, v] of Object.entries(record.factorScores)) {
+      lines.push(`${k}：${v}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** 根据文书分类猜测文书中心 basePath，用于回填后跳转 */
+function guessDocBasePath(cat: string): string {
+  const map: Record<string, string> = {
+    '精神专科': '/hospital/psychology/docs',
+    '门急诊病历': '/hospital/emr/outpatient-docs',
+    '住院病案': '/hospital/emr/inpatient-docs',
+    '专科记录': '/hospital/emr/specialty-docs',
+    '护理文书': '/hospital/nis/nursing-docs',
+    '手术麻醉': '/hospital/or/surgery-docs',
+    '检验检查报告': '/hospital/lis/lab-reports',
+    '医技报告': '/hospital/pacs/imaging-reports',
+  };
+  return map[cat] || '/hospital/emr/specialty-docs';
+}
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { profile } = useDoctorProfile();
+
+  // EMR 回填相关参数
+  const source = searchParams.get('source');
+  const returnDocTemplateId = searchParams.get('returnDocTemplateId');
+  const emrPatientId = searchParams.get('patientId');
+  const emrPatientName = searchParams.get('patientName');
+  const emrGender = searchParams.get('gender');
+  const emrAge = searchParams.get('age');
+  const isFromEmr = source === 'emr' && !!returnDocTemplateId;
+  const [backfilling, setBackfilling] = useState(false);
   const [record, setRecord] = useState<GetAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -528,6 +627,186 @@ const ReportPage: React.FC = () => {
     }
   };
 
+  /**
+   * 生成报告单：将量表结果回填到对应文书模板，创建新病历记录并跳转
+   */
+  const handleGenerateReport = async () => {
+    if (!record || !scale) return;
+    const docId = Number(returnDocTemplateId);
+    if (!docId || isNaN(docId)) {
+      toast.error('缺少报告单模板ID');
+      return;
+    }
+
+    const tpl = docTemplates.find((t) => t.id === docId);
+    if (!tpl) {
+      toast.error('未找到报告单模板');
+      return;
+    }
+
+    setBackfilling(true);
+    try {
+      // 构建表单数据
+      const formData: Record<string, string> = {};
+
+      // 基本信息
+      if (emrPatientName) formData.patientName = emrPatientName;
+      if (emrGender) formData.gender = emrGender;
+      if (emrAge) formData.age = emrAge;
+      formData.assessmentDate = new Date().toISOString().split('T')[0];
+      formData.examiner = profile.name || '乐可';
+
+      // 计算 item 分（用于回填到 item1, item2, ...）
+      const answers: number[] = record.answers && Array.isArray(record.answers)
+        ? (record.answers as number[])
+        : [];
+      const scoringResult = calculateScore(scale, answers, emrGender || undefined);
+      const itemScores: number[] = computeRawItemScores(scale, answers);
+
+      // 回填各条目得分：item1, item2, ... （与模板字段对应）
+      for (let i = 0; i < itemScores.length; i++) {
+        const fieldKey = `item${i + 1}`;
+        // 只回填模板中存在的字段
+        if (tpl.fields.some((f) => f.key === fieldKey)) {
+          formData[fieldKey] = String(itemScores[i]);
+        }
+      }
+
+      // 因子分回填
+      const factorScores = record.factorScores || scoringResult.factorScores || {};
+      const factorEntries = Object.entries(factorScores);
+      if (factorEntries.length > 0) {
+        // 尝试匹配模板中的因子字段
+        for (const field of tpl.fields) {
+          if (!field.key.endsWith('FactorScore') && !field.key.endsWith('Score')) continue;
+          // 用因子名模糊匹配
+          for (const [factorName, score] of factorEntries) {
+            const factorKey = factorName.toLowerCase();
+            const fieldKeyLower = field.key.toLowerCase();
+            // 简化匹配：字段 key 包含因子名关键词
+            const matched =
+              (factorKey.includes('焦虑') && fieldKeyLower.includes('anxiety')) ||
+              (factorKey.includes('阻滞') && fieldKeyLower.includes('retardation')) ||
+              (factorKey.includes('睡眠') && fieldKeyLower.includes('sleep')) ||
+              (factorKey.includes('认知') && fieldKeyLower.includes('cognitive')) ||
+              (factorKey.includes('体重') && fieldKeyLower.includes('weight')) ||
+              (factorKey.includes('绝望') && fieldKeyLower.includes('despair')) ||
+              (factorKey.includes('日夜') && fieldKeyLower.includes('diurnal'));
+            if (matched) {
+              formData[field.key] = String(score);
+              break;
+            }
+          }
+        }
+      }
+
+      // 总分
+      if (tpl.fields.some((f) => f.key === 'totalScore')) {
+        formData.totalScore = String(record.totalScore ?? scoringResult.totalScore ?? 0);
+      }
+
+      // 严重程度分级
+      if (tpl.fields.some((f) => f.key === 'severityLevel')) {
+        formData.severityLevel = record.resultLevel || scoringResult.resultLevel || '';
+      }
+      if (tpl.fields.some((f) => f.key === 'screeningResult')) {
+        formData.screeningResult = record.resultLevel || scoringResult.resultLevel || '';
+      }
+      if (tpl.fields.some((f) => f.key === 'cognitiveImpairmentLevel')) {
+        formData.cognitiveImpairmentLevel = record.resultLevel || scoringResult.resultLevel || '';
+      }
+
+      // MoCA 量表专属回填：各认知域得分 + 教育校正 + 总分
+      if (record.scaleKey === 'moca') {
+        const mocaFactorScores = factorScores;
+        const totalRaw = record.totalScore ?? scoringResult.totalScore ?? 0;
+
+        // 各认知域（视空间执行/命名/注意/语言/抽象/延迟回忆/定向）
+        const factorMap: Record<string, string> = {
+          '视空间执行': 'mocaVisuospatial',
+          '命名': 'mocaNaming',
+          '注意': 'mocaAttention',
+          '语言': 'mocaLanguage',
+          '抽象': 'mocaAbstraction',
+          '延迟回忆': 'mocaDelayedRecall',
+          '定向': 'mocaOrientation',
+        };
+        for (const [factorName, fieldKey] of Object.entries(factorMap)) {
+          if (tpl.fields.some((f) => f.key === fieldKey)) {
+            formData[fieldKey] = String(mocaFactorScores[factorName] ?? 0);
+          }
+        }
+
+        // 总分（原模板兼容字段）
+        if (tpl.fields.some((f) => f.key === 'mocaTotalScore')) {
+          formData.mocaTotalScore = String(totalRaw);
+        }
+
+        // 教育校正：受教育年限未知时默认加1分（临床常用默认），最高不超30
+        // 真实受教育年限需从评估信息或 patient 信息中读取，此处先按规则给出校正值
+        const educationBonusApplied = false; // 未知教育年限时不默认加分，由医生确认
+        const correctedScore = totalRaw;
+        if (tpl.fields.some((f) => f.key === 'mocaEducationBonus')) {
+          formData.mocaEducationBonus = educationBonusApplied ? '加1分' : '不加';
+        }
+        if (tpl.fields.some((f) => f.key === 'mocaCorrectedScore')) {
+          formData.mocaCorrectedScore = String(correctedScore);
+        }
+
+        // 使用量表类型字段（兼容老模板）
+        if (tpl.fields.some((f) => f.key === 'scaleType')) {
+          formData.scaleType = 'MoCA 蒙特利尔认知评估';
+        }
+      }
+
+      // 结果解释
+      const interpretationParts: string[] = [];
+      if (record.resultDiagnosis || scoringResult.resultDiagnosis) {
+        interpretationParts.push(record.resultDiagnosis || scoringResult.resultDiagnosis || '');
+      }
+      if (record.resultSuggestion || scoringResult.resultSuggestion) {
+        interpretationParts.push(record.resultSuggestion || scoringResult.resultSuggestion || '');
+      }
+      const interpretation = interpretationParts.filter(Boolean).join('\n\n');
+      if (tpl.fields.some((f) => f.key === 'resultInterpretation')) {
+        formData.resultInterpretation = interpretation;
+      }
+      if (tpl.fields.some((f) => f.key === 'clinicalSignificance')) {
+        formData.clinicalSignificance = interpretation;
+      }
+
+      // 如果找不到精确字段，至少把 HTML 结果放进 textarea 字段
+      const htmlFallbackField = tpl.fields.find(
+        (f) => f.type === 'textarea' && f.section === '结果解释',
+      );
+      if (htmlFallbackField && !formData[htmlFallbackField.key]) {
+        formData[htmlFallbackField.key] = buildFallbackText(record, scale, itemScores);
+      }
+
+      // 创建新记录
+      const newRec = createNewRecord(docId, tpl.name);
+      newRec.patientId = emrPatientId || '';
+      newRec.patientName = emrPatientName || '';
+      newRec.doctorName = profile.name || '乐可';
+      newRec.formData = formData;
+
+      const saved = await saveDocRecord(newRec);
+
+      toast.success('报告单已生成');
+
+      // 跳转到文书表单页查看
+      // 推断 basePath：从 history 或来源推断，默认回退到 /hospital/emr/specialty-docs
+      const basePath = guessDocBasePath(tpl.cat);
+      navigate(`${basePath}/${docId}/${saved.id}`);
+    } catch (err: unknown) {
+      logger.error('生成报告单失败', err);
+      const msg = err instanceof Error ? err.message : '生成报告单失败，请重试';
+      toast.error(msg);
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
   const handleGoHome = () => {
     navigate('/');
   };
@@ -620,6 +899,20 @@ const ReportPage: React.FC = () => {
             <Home className="w-4 h-4" />
             返回首页
           </button>
+          {isFromEmr && (
+            <button
+              onClick={handleGenerateReport}
+              disabled={backfilling}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2b6cb0] text-white rounded-lg hover:bg-[#2c5282] transition-colors text-[15px] font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {backfilling ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileText className="w-4 h-4" />
+              )}
+              生成报告单
+            </button>
+          )}
           <button
             onClick={() => setViewMode(true)}
             className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-[15px] font-medium"

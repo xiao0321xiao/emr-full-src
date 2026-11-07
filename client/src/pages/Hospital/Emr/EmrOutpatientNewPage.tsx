@@ -16,6 +16,7 @@ import {
 } from '@client/src/data/clinic';
 import {
   FilePlus,
+  FileText,
   User,
   Save,
   CheckCircle,
@@ -29,8 +30,8 @@ import {
   ExternalLink,
   Printer,
   Download,
+  ArrowLeft,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
@@ -61,15 +62,12 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import {
-  BilingualTitle,
-  buildBilingualTitleHtml,
-  SECTION_EN_MAP,
-} from './utils/section-titles';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
+import '@client/src/components/a4-stacking.css';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
@@ -94,8 +92,73 @@ interface EmrFormData {
   treatmentPlan: string;
 }
 
+/**
+ * 收集 A4 门诊病历打印所需的 CSS 样式（从页面 document.styleSheets 中抽取 a4op 相关规则）
+ * 用于 iframe 打印时注入样式，保证与页内预览同源同版式
+ */
+function collectA4PrintStyles(): string {
+  const rules: string[] = [];
+  try {
+    for (const sheet of document.styleSheets) {
+      let cssRules: CSSRuleList | null = null;
+      try {
+        cssRules = sheet.cssRules;
+      } catch {
+        // 跨域样式表读不到，跳过
+        continue;
+      }
+      if (!cssRules) continue;
+      for (let i = 0; i < cssRules.length; i++) {
+        const rule = cssRules[i];
+        const text = rule.cssText;
+        // 抽取 a4op / paper-page 相关的规则
+        if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img/.test(text)) {
+          rules.push(text);
+        }
+      }
+    }
+  } catch {
+    // 收集失败不影响
+  }
+  // 兜底：关键样式内联（保证即使收集不到也能正常打印）
+  if (rules.length < 5) {
+    rules.push(`
+.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
+.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 17mm 18mm 15mm 18mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
+.a4op-header { margin-bottom: 10px; }
+.a4op-header-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.a4op-emblem { width: 41px; height: 41px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.a4op-hospital-block { display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; min-width: 320px; }
+.a4op-hospital-cn { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 27px; font-weight: bold; color: #1a365d; line-height: 1.2; height: 32px; white-space: nowrap; }
+.a4op-hospital-en { font-family: "Times New Roman", Times, "SimSun", serif; font-size: 11px; font-weight: normal; font-style: normal; color: #4a5568; line-height: 1.2; margin-top: 2px; height: 14px; white-space: nowrap; transform-origin: left center; }
+.a4op-title-block { text-align: center; margin-top: 6px; margin-bottom: 2px; }
+.a4op-title { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 22px; font-weight: bold; color: #000; letter-spacing: 0.5em; line-height: 1.3; text-indent: 0.5em; }
+.a4op-title-en { font-family: "Times New Roman", Times, serif; font-size: 10px; font-weight: normal; font-style: normal; color: #000; text-align: center; margin-top: 2px; line-height: 1.3; letter-spacing: 0.15em; }
+.a4op-title-divider { border-bottom: 1px solid #000; margin-top: 8px; margin-bottom: 10px; }
+.a4op-patient-info { margin-bottom: 14px; }
+.a4op-info-row { display: flex; align-items: baseline; gap: 4px 16px; padding-bottom: 2px; margin-bottom: 4px; border-bottom: 1px solid #000; }
+.a4op-info-field { display: flex; align-items: baseline; flex: 1; min-width: 0; }
+.a4op-info-field-wide { flex: 2; }
+.a4op-info-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; vertical-align: baseline; flex-shrink: 0; font-size: 14px; color: #000; line-height: 1.8; }
+.a4op-info-value { flex: 1; min-width: 0; text-align: center; padding-bottom: 1px; font-size: 14px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a4op-body { font-size: 14px; line-height: 1.8; color: #000; text-align: left; }
+.a4op-section { margin-bottom: 4px; text-align: left; }
+.a4op-section-label { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-weight: bold; font-size: 15px; color: #000; display: inline; margin-right: 4px; }
+.a4op-section-content { display: inline; font-size: 14px; color: #000; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
+.a4op-signature-block { position: relative; margin-top: 30px; padding: 4mm 0; float: right; width: 260px; }
+.a4op-seal { position: absolute; right: -10px; top: -30px; width: 100px; height: 100px; opacity: 0.85; pointer-events: none; object-fit: contain; z-index: 0; }
+.a4op-sig-row { position: relative; z-index: 1; display: flex; align-items: flex-end; margin-bottom: 6px; }
+.a4op-sig-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; line-height: 28px; height: 28px; }
+.a4op-sig-line { flex: 1; border-bottom: 1px solid #2d3748; height: 28px; display: flex; align-items: center; padding-left: 6px; }
+.a4op-sig-date { font-size: 13px; color: #4a5568; padding-left: 6px; }
+.a4-paper::after { content: ""; display: table; clear: both; }
+`);
+  }
+  return rules.join('\n');
+}
+
 export default function EmrOutpatientNewPage() {
-  const { hospitalName, hospitalEnName } = useHospitalName();
+  const { campusId } = useHospitalName();
   const navigate = useNavigate();
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<EmrPatient | null>(null);
@@ -193,43 +256,184 @@ export default function EmrOutpatientNewPage() {
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
   const [showSeal, setShowSeal] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
 
-  // ========== 打印病历：独立打印窗口 ==========
+  // ========== 构建 OutpatientRecordA4 的 props（打印/导出/预览同源） ==========
+  const getRecordProps = () => ({
+    patientName: selectedPatient?.name || '',
+    gender: selectedPatient?.gender || '',
+    age: selectedPatient?.age || '',
+    patientNo: selectedPatient?.patientNo || selectedPatient?.id || '',
+    department: dept ? getClinicDepartmentName(dept) : '',
+    visitDate: new Date().toLocaleDateString('zh-CN'),
+    idCard: selectedPatient?.idCard || '',
+    phone: selectedPatient?.phone || '',
+    address: selectedPatient?.address || '',
+    visitMethod: '门诊',
+    cooperation: '合作',
+    occupation: (selectedPatient as unknown as Record<string, string>)?.occupation || '',
+    ethnicity: (selectedPatient as unknown as Record<string, string>)?.ethnicity || '汉族',
+    nativePlace: (selectedPatient as unknown as Record<string, string>)?.nativePlace || '',
+    chiefComplaint: formData.chiefComplaint,
+    presentIllness: formData.presentIllness,
+    pastHistory: formData.pastHistory,
+    personalHistory: formData.personalHistory,
+    familyHistory: formData.familyHistory,
+    physicalExam: formData.physicalExam,
+    auxiliaryExam: formData.auxiliaryExam,
+    preliminaryDiagnosis: formData.preliminaryDiagnosis,
+    diagnosis: formData.diagnosis,
+    treatmentPlan: formData.treatmentPlan,
+    doctorName: '乐可',
+    showSeal,
+    campusId,
+    allPages: true,
+  });
+
+  // ========== 打印病历：iframe + 同源组件渲染 ==========
   const handlePrint = () => {
     if (!selectedPatient) {
       toast.info('请先选择患者');
       return;
     }
-    printFullHtml(buildPrintHtml(), '门诊病历');
+    // 用 OutpatientRecordA4 组件渲染为 HTML 字符串，注入 iframe 打印（同源同版式）
+    const props = getRecordProps();
+    const reactElement = <LekeOutpatientRecordA4 {...props} />;
+    const bodyHtml = renderToStaticMarkup(reactElement);
+
+    // 收集 A4 组件所需的 CSS
+    const cssStyles = collectA4PrintStyles();
+
+    const fullHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>门诊病历</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { visibility: visible !important; display: block !important; }
+${cssStyles}
+@media print {
+  .a4-canvas { background: transparent; padding: 0; }
+  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 17mm 18mm 15mm 18mm; page-break-after: always; }
+  .a4-paper:last-child { page-break-after: auto; }
+}
+</style>
+<script>
+// 英文院名等宽自适应（与 OutpatientRecordA4 组件 useEffect 逻辑一致）
+(function() {
+  function matchEnWidth() {
+    var cn = document.querySelector('.a4op-hospital-cn');
+    var en = document.querySelector('.a4op-hospital-en');
+    if (!cn || !en) return;
+    var cnWidth = cn.getBoundingClientRect().width;
+    if (cnWidth === 0) return;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    var enWidth = en.getBoundingClientRect().width;
+    var text = en.textContent || '';
+    var gaps = text.length - 1;
+    if (gaps <= 0 || enWidth <= 0) return;
+    var enFontSize = 11;
+    var maxLsPx = 0.12 * enFontSize;
+    var diff = cnWidth - enWidth;
+    var ls = diff / gaps;
+    if (ls > 0 && ls <= maxLsPx) {
+      en.style.letterSpacing = ls + 'px';
+      en.style.transform = 'none';
+    } else if (ls > maxLsPx) {
+      var approxLsW = enWidth + maxLsPx * gaps;
+      var scale = cnWidth / approxLsW;
+      en.style.letterSpacing = maxLsPx + 'px';
+      en.style.transform = 'scaleX(' + scale + ')';
+      en.style.transformOrigin = 'left center';
+    } else if (diff < 0) {
+      var scale2 = cnWidth / enWidth;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'scaleX(' + scale2 + ')';
+      en.style.transformOrigin = 'left center';
+    }
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
+  }
+  if (document.readyState === 'complete') {
+    matchEnWidth();
+  } else {
+    window.addEventListener('load', matchEnWidth);
+  }
+})();
+</script>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
+
+    printFullHtml(fullHtml, '门诊病历');
   };
 
-  // ========== 导出图片 ==========
+  // ========== 导出图片：用 OutpatientRecordA4 同源内容 + exportA4PagedImages 分页 ==========
+  // 内容来源与页内预览/打印完全一致（同一份组件 props），保证同源同版式
   const handleExportImage = async () => {
     if (!selectedPatient) {
       toast.info('请先选择患者');
       return;
     }
+    // 从预览 DOM 中获取实际渲染后的内容节点
+    const previewEl = previewRef.current;
+    if (!previewEl) {
+      toast.error('预览区域未就绪，请稍后重试');
+      return;
+    }
+    const paperPage = previewEl.querySelector('.a4-paper') as HTMLElement | null;
+    if (!paperPage) {
+      toast.error('预览内容未就绪，请稍后重试');
+      return;
+    }
+
     setExporting(true);
     try {
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:1123px;visibility:hidden;pointer-events:none;z-index:-1;';
-      document.body.appendChild(iframe);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `${selectedPatient.name}_门诊病历_${dateStr}`;
+
+      // 提取 a4-paper 的内部内容（不含 a4-paper 自身的 wrapper 样式）
+      // exportA4PagedImages 会自己处理 A4 尺寸、页边距、按行分页
+      const exportContainer = document.createElement('div');
+      // 深克隆 a4-paper 的所有子节点到 exportContainer
+      const childNodes = Array.from(paperPage.childNodes);
+      for (const node of childNodes) {
+        exportContainer.appendChild(node.cloneNode(true));
+      }
+
+      // 挂到 body 上让字体和样式生效
+      exportContainer.style.cssText = [
+        'position: fixed',
+        'left: -99999px',
+        'top: 0',
+        'visibility: hidden',
+        'pointer-events: none',
+        'background: #fff',
+        'z-index: -1',
+      ].join(';');
+      document.body.appendChild(exportContainer);
+
       try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (!doc) throw new Error('无法创建打印文档');
-        doc.open();
-        doc.write(buildPrintHtml());
-        doc.close();
-        await new Promise<void>((resolve) => {
-          iframe.onload = () => resolve();
-          setTimeout(() => resolve(), 1500);
-        });
-        const dateStr = new Date().toISOString().slice(0, 10);
-        const fileName = `${selectedPatient?.name || '患者'}_门诊病历_${dateStr}`;
-        await exportA4PagedImages(doc.body, { fileName });
+        // 等字体就绪
+        if (document.fonts?.ready) {
+          try { await document.fonts.ready; } catch { /* ignore */ }
+        }
+        await new Promise<void>((r) => setTimeout(r, 300));
+
+        // 用 exportA4PagedImages 处理分页 + 逐页导出（pixelRatio ≈ 2，清晰度高）
+        await exportA4PagedImages(exportContainer, { fileName });
         toast.success('图片已导出');
       } finally {
-        document.body.removeChild(iframe);
+        if (exportContainer.parentNode) {
+          exportContainer.parentNode.removeChild(exportContainer);
+        }
       }
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
@@ -239,228 +443,7 @@ export default function EmrOutpatientNewPage() {
     }
   };
 
-  // 构建A4门诊病历打印HTML
-  const buildPrintHtml = (): string => {
-    if (!selectedPatient) return '';
-    const patientName = selectedPatient.name;
-    const patientGender = selectedPatient.gender || '-';
-    const patientAge = selectedPatient.age ? `${selectedPatient.age} 岁` : '-';
-    const patientDept = dept ? getClinicDepartmentName(dept) : '-';
-    const visitDate = new Date().toLocaleDateString('zh-CN', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-    });
-
-    const escapeHtml = (text: string): string => {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    };
-
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
-    const stampUrl = new URL(hospitalSeal, window.location.href).href;
-
-    // 诊断条目（每行一个，去重）
-    const diagnosisRawLines = formData.diagnosis
-      .split('\n')
-      .map((l) => l.replace(/^\d+\.\s*/, '').trim())
-      .filter((l) => l.length > 0);
-    const seenDiag = new Set<string>();
-    const diagnosisLines = diagnosisRawLines.filter((l: string) => {
-      if (seenDiag.has(l)) return false;
-      seenDiag.add(l);
-      return true;
-    });
-
-    // 诊疗意见（去重）
-    const treatmentRawLines = formData.treatmentPlan
-      .split('\n')
-      .map((l) => l.replace(/^\d+\.\s*/, '').trim())
-      .filter((l) => l.length > 0);
-    const seenTreat = new Set<string>();
-    const treatmentLines = treatmentRawLines.filter((l: string) => {
-      if (seenTreat.has(l)) return false;
-      seenTreat.add(l);
-      return true;
-    });
-
-    // 辅助检查行（去重）
-    const auxRawLines = formData.auxiliaryExam
-      ? formData.auxiliaryExam.split('\n').filter((l) => l.trim())
-      : [];
-    const seenAux = new Set<string>();
-    const auxLines = auxRawLines.filter((l: string) => {
-      const t = l.trim();
-      if (seenAux.has(t)) return false;
-      seenAux.add(t);
-      return true;
-    });
-
-    const diagnosisHtml = diagnosisLines.length > 0
-      ? `<ol style="margin:0;padding-left:2em;list-style:none;counter-reset:diag;">
-          ${diagnosisLines.map((line) => `
-            <li style="display:flex;align-items:flex-start;gap:0.3em;padding:0.5px 0;page-break-inside:avoid;counter-increment:diag;line-height:1.6;">
-              <span style="flex-shrink:0;min-width:1.5em;"></span>
-              <span style="flex:1;word-break:break-all;">${escapeHtml(line)}</span>
-            </li>`).join('')}
-         </ol>`
-      : '<div style="text-indent:2em;">—</div>';
-
-    const treatmentHtml = treatmentLines.length > 0
-      ? `<ol style="margin:0;padding-left:2em;list-style:none;counter-reset:treat;">
-          ${treatmentLines.map((line) => `
-            <li style="display:flex;align-items:flex-start;gap:0.3em;padding:0.5px 0;page-break-inside:avoid;counter-increment:treat;line-height:1.6;">
-              <span style="flex-shrink:0;min-width:1.5em;"></span>
-              <span style="flex:1;word-break:break-all;white-space:pre-wrap;">${escapeHtml(line)}</span>
-            </li>`).join('')}
-         </ol>`
-      : '<div style="text-indent:2em;">—</div>';
-
-    const today = new Date().toLocaleDateString('zh-CN');
-    const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '28mm'};${showSeal ? 'padding-right:55mm;padding-bottom:12mm;' : ''}overflow:visible;">
-        ${showSeal ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;top:-10mm;width:50mm;height:50mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />` : ''}
-        <div style="display:flex;justify-content:flex-end;position:relative;z-index:2;">
-          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2mm;min-width:60mm;">
-            <div style="display:flex;align-items:flex-end;gap:2mm;width:100%;">
-              <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;width:24mm;text-align:right;">医师签名：</span>
-              <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
-            </div>
-            <div style="display:flex;align-items:flex-end;gap:2mm;width:100%;">
-              <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;width:24mm;text-align:right;color:#4a5568;">日　　期：</span>
-              <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:6mm;display:flex;align-items:flex-end;justify-content:flex-start;padding-left:2mm;font-size:9.5pt;color:#4a5568;">${today}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const inlineSection = (label: string, content: string): string => `
-      <div style="margin-bottom:1.5mm;page-break-inside:avoid;line-height:1.6;">
-        <span style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;margin-right:4px;">${label}</span>
-        <span>${content || '—'}</span>
-      </div>
-    `;
-
-    const blockSection = (label: string, content: string): string => `
-      <div style="margin-bottom:1.5mm;page-break-inside:auto;">
-        <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">${label}</div>
-        <div style="text-indent:2em;white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${content || '—'}</div>
-      </div>
-    `;
-
-    const auxSectionHtml = `
-      <div style="margin-bottom:1.5mm;page-break-inside:avoid;">
-        <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">辅 助 检 查：</div>
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4mm;margin-top:0.5mm;">
-          <div style="flex:1;min-width:0;padding-left:2em;text-indent:0;">
-            ${auxLines.length > 0
-              ? auxLines.map((l) => `<div style="padding:0.5px 0;line-height:1.5;word-break:break-all;">${escapeHtml(l)}</div>`).join('')
-              : '<div style="color:#a0aec0;">—</div>'
-            }
-          </div>
-        </div>
-      </div>
-    `;
-
-    return `
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <title>门诊病历 - ${escapeHtml(patientName)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm 15mm 15mm 15mm; }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0; height: auto; min-height: auto;
-      font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
-      font-size: 10.5pt; line-height: 1.6; color: #1a202c;
-      -webkit-print-color-adjust: exact; print-color-adjust: exact;
-      background: #fff; word-break: break-word; overflow-wrap: break-word;
-    }
-    p { margin: 0; padding: 0; orphans: 3; widows: 2; }
-    .record-header { page-break-after: avoid; margin-bottom: 3mm; }
-    .header-top { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
-    .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: 380px; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 24px; font-weight: bold; line-height: 1.25; letter-spacing: 3px; white-space: nowrap; text-align: justify; text-align-last: justify; width: 100%; color: #000; height: 30px; }
-    .hospital-name-en { font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: normal; font-weight: 600; text-align: justify; text-align-last: justify; width: 100%; }
-    .record-title-block { text-align: center; margin-top: 4px; }
-    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.3; }
-    .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "SimSun", "宋体", "Songti SC", "Times New Roman", serif; font-style: normal; }
-    .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; }
-    .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-top: 6px; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
-    .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
-    .patient-info-table .label { color: #4a5568; white-space: nowrap; }
-    .patient-info-table .value { color: #1a202c; font-weight: 500; }
-    .two-col { display: flex; gap: 6mm; page-break-inside: auto; margin-bottom: 1.5mm; }
-    .two-col > div { flex: 1; min-width: 0; }
-  </style>
-</head>
-<body>
-  <div class="record-header">
-    <div class="header-top">
-      <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
-      <div class="hospital-names">
-        <div class="hospital-name-cn">${hospitalName || '奶龙国第一人民医院'}</div>
-        <div class="hospital-name-en">${hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG"}</div>
-      </div>
-    </div>
-    <div class="record-title-block">
-      ${buildBilingualTitleHtml('门诊病历', SECTION_EN_MAP['门诊病历'], 1)}
-    </div>
-    <div class="header-divider"></div>
-    <table class="patient-info-table">
-      <tbody>
-        <tr>
-          <td style="width:25%;"><span class="label">姓名：</span><span class="value">${escapeHtml(patientName)}</span></td>
-          <td style="width:25%;"><span class="label">性别：</span><span class="value">${escapeHtml(patientGender)}</span></td>
-          <td style="width:25%;"><span class="label">年龄：</span><span class="value">${escapeHtml(patientAge)}</span></td>
-          <td style="width:25%;"><span class="label">门诊号：</span><span class="value">${escapeHtml(selectedPatient.patientNo || selectedPatient.id || '-')}</span></td>
-        </tr>
-        <tr>
-          <td colSpan="2"><span class="label">就诊科室：</span><span class="value">${escapeHtml(patientDept)}</span></td>
-          <td colSpan="2"><span class="label">就诊日期：</span><span class="value">${visitDate}</span></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  ${inlineSection('主  诉：', escapeHtml(formData.chiefComplaint))}
-  ${blockSection('现 病 史：', escapeHtml(formData.presentIllness))}
-  ${inlineSection('既 往 史：', escapeHtml(formData.pastHistory))}
-
-  <div class="two-col">
-    <div>
-      <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;">个 人 史：</div>
-      <div style="white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${escapeHtml(formData.personalHistory) || '—'}</div>
-    </div>
-    <div>
-      <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;">家 族 史：</div>
-      <div style="white-space:pre-wrap;line-height:1.6;margin-top:0.5mm;">${escapeHtml(formData.familyHistory) || '—'}</div>
-    </div>
-  </div>
-
-  ${blockSection('体 格 检 查：', escapeHtml(formData.physicalExam))}
-  ${auxSectionHtml}
-  ${formData.preliminaryDiagnosis ? blockSection('初 步 印 象：', escapeHtml(formData.preliminaryDiagnosis)) : ''}
-
-  <div style="margin-bottom:1.5mm;page-break-inside:auto;">
-    <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">诊  断：</div>
-    ${diagnosisHtml}
-  </div>
-
-  <div style="margin-bottom:1.5mm;page-break-inside:auto;">
-    <div style="font-weight:bold;font-family:SimHei,黑体,STHeiti,sans-serif;font-size:10.5pt;page-break-after:avoid;">处置计划：</div>
-    ${treatmentHtml}
-  </div>
-
-  ${signaturesHtml}
-</body>
-</html>
-    `;
-  };
+  // ===== 引用模板（去掉前缀 + 字段映射 + 剥离标签）=====
 
   // ===== 引用模板（去掉前缀 + 字段映射 + 剥离标签）=====
   useEffect(() => {
@@ -866,58 +849,87 @@ export default function EmrOutpatientNewPage() {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-            <FilePlus className="w-5 h-5 text-white" />
+    <>
+    <div className="min-h-screen bg-slate-100">
+      {/* 顶部工具条 */}
+      <div className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+        <div className="max-w-[860px] mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/hospital/emr/outpatient/list')}
+              className="h-8 px-2"
+              aria-label="返回"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1" />
+              <span className="text-sm">返回</span>
+            </Button>
+            <div className="h-5 w-px bg-slate-200" />
+            <div className="min-w-0">
+              <div className="text-base font-semibold text-slate-800 truncate">
+                门（急）诊病历
+              </div>
+            </div>
           </div>
-          <div>
-            <BilingualTitle level={1} cn="新建门诊病历" />
-            <p className="text-sm text-slate-500">请选择患者并书写病历内容</p>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSeal(!showSeal)}
+              className={showSeal ? 'bg-red-50 border-red-300 text-red-600 hover:bg-red-100' : ''}
+              aria-label={showSeal ? '取消盖章' : '加盖院章'}
+            >
+              <Stamp className="w-3.5 h-3.5 mr-1" />
+              {showSeal ? '已盖章' : '盖章'}
+            </Button>
+            <div className="w-px h-5 bg-slate-200" />
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Printer className="w-3.5 h-3.5 mr-1" />
+              打印
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportImage} disabled={exporting}>
+              <Download className="w-3.5 h-3.5 mr-1" />
+              {exporting ? '导出中' : '导出图片'}
+            </Button>
+            <div className="w-px h-5 bg-slate-200" />
+            <Button variant="outline" size="sm" onClick={handleSave}>
+              <Save className="w-3.5 h-3.5 mr-1" />
+              保存
+            </Button>
           </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant={showSeal ? 'default' : 'outline'}
-            onClick={() => setShowSeal(!showSeal)}
-            className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
-            aria-label={showSeal ? '取消盖章' : '加盖院章'}
-          >
-            <Stamp className="w-4 h-4 mr-1" />
-            {showSeal ? '已盖章' : '盖章'}
-          </Button>
-          <div className="w-px h-5 bg-slate-200 mx-1" />
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" />
-            打印
-          </Button>
-          <Button variant="default" onClick={handleExportImage} disabled={exporting}>
-            <Download className="w-4 h-4 mr-1" />
-            {exporting ? '导出中...' : '导出图片'}
-          </Button>
-          <div className="w-px h-5 bg-slate-200 mx-1" />
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />
-            保存草稿
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <CheckCircle className="w-4 h-4 mr-1" />
-            提交审核
-          </Button>
         </div>
       </div>
 
-      {/* 患者选择 */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">选择患者</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-            {/* 患者搜索 */}
-            <div>
-              <label className="text-sm text-slate-600 mb-1.5 block">选择患者</label>
+      {/* 两栏布局：左侧编辑区 + 右侧 A4 实时预览 */}
+      <div className="py-6 px-4">
+        <div className="flex gap-6 items-start justify-center max-w-[1800px] mx-auto">
+          {/* 左侧：病历编辑器 */}
+          <div className="flex-shrink-0 w-[794px] max-w-full">
+            <div
+              className="bg-white shadow-lg"
+              style={{
+                width: '794px',
+                maxWidth: '100%',
+                minHeight: '1123px',
+                padding: '48px 56px',
+              }}
+            >
+          {/* 页面标题区 */}
+          <div className="mb-6 pb-3 border-b border-slate-200">
+            <div className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <FilePlus className="w-5 h-5 text-blue-600" />
+              {editingId ? '编辑门诊病历' : '新建门诊病历'}
+            </div>
+            <p className="text-sm text-slate-500 mt-1">请选择患者并书写病历内容</p>
+          </div>
+
+          {/* 患者选择 */}
+          <div className="mb-5">
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+              <User className="w-4 h-4 text-blue-600" />
+              选择患者
+            </h3>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
@@ -1049,16 +1061,14 @@ export default function EmrOutpatientNewPage() {
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* 病历书写区 */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">病历内容</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="max-w-4xl mx-auto space-y-5">
+        {/* 病历书写区 */}
+        <div className="mt-6">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600" />
+            病历内容
+          </h3>
             {SECTIONS.map((section) => (
               <div key={section.key}>
                 <h3 className={`text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 ${section.accent} pl-2 pb-1 border-b border-slate-200`}>
@@ -1221,8 +1231,55 @@ export default function EmrOutpatientNewPage() {
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+
+          {/* 底部操作区 */}
+          <div className="mt-8 pt-4 border-t border-slate-200 flex justify-end gap-3">
+            <Button variant="outline" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" />
+              保存草稿
+            </Button>
+            <Button variant="default" onClick={handleSubmit}>
+              <CheckCircle className="w-4 h-4 mr-1" />
+              提交审核
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 右侧：A4 实时预览（与打印/导出同源） */}
+          <div
+            className="flex-shrink-0 sticky top-20 hidden xl:block overflow-y-auto"
+            style={{ width: '595px', maxHeight: 'calc(100vh - 96px)' }}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-600">A4 预览</span>
+              <span className="text-xs text-slate-400">打印 / 导出同源</span>
+            </div>
+            <div
+              ref={previewRef}
+              className="a4-preview-container"
+              style={{
+                transform: 'scale(0.75)',
+                transformOrigin: 'top right',
+                width: '210mm',
+                overflow: 'visible',
+              }}
+            >
+              {selectedPatient ? (
+                <LekeOutpatientRecordA4 {...getRecordProps()} />
+              ) : (
+                <div className="a4-canvas">
+                  <div className="a4-paper padding-tight flex items-center justify-center">
+                    <div className="text-center text-slate-400">
+                      <div className="text-lg mb-2">请先选择患者</div>
+                      <div className="text-sm">选择患者后将在此处显示 A4 预览</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+          </div>
+        </div>
+      </div>
 
       {/* 开具辅助检查弹窗 */}
       <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
@@ -1560,6 +1617,6 @@ export default function EmrOutpatientNewPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

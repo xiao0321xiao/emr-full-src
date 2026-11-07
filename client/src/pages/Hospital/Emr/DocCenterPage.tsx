@@ -6,6 +6,7 @@ export default function DocCenterPage() {
       title="全部文书"
       basePath="/hospital/emr/center"
       showCategoryTabs
+      openInTab
     />
   );
 }

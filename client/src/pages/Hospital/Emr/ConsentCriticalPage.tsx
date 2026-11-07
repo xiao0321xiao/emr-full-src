@@ -27,6 +27,7 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import SignatureBlock from '@client/src/components/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -36,10 +37,10 @@ import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
   xiangyaPatientInfoHtml,
-  xiangyaSignatureLineHtml,
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { printConsent } from '@client/src/utils/consent-print';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -51,6 +52,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import html2canvas from 'html2canvas';
+import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
 
@@ -268,17 +270,34 @@ export default function ConsentCriticalPage() {
         ${knownText || '家属未明确表态。'}
       </div>
 
-      <div class="xy-signature-block print-signature-block">
-        <div class="xy-signature-row print-signature-row">
-          ${xiangyaSignatureLineHtml('家属签名')}
-          ${xiangyaSignatureLineHtml(
-            '经治医师签名',
-            doctorSigUrl || undefined
-          )}
+      <div style="display:flex;justify-content:space-between;gap:24px;margin-top:28px;page-break-inside:avoid;">
+        <div style="display:inline-block;">
+          <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+            <span style="width:80px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">家属签名：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${d.familySignature ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.familySignature}</span>` : ''}
+            </span>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <span style="width:80px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">与患者关系：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${d.familyRelation ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:13px;color:#000;white-space:nowrap;">${d.familyRelation}</span>` : ''}
+            </span>
+          </div>
         </div>
-        <div class="xy-signature-row print-signature-row">
-          ${xiangyaSignatureLineHtml('与患者关系', undefined, d.familyRelation || undefined)}
-          ${xiangyaSignatureLineHtml('日　　期', undefined, familyDateText)}
+        <div style="display:inline-block;">
+          <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">经治医师签名：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${doctorSigUrl ? `<img src="${doctorSigUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:80%;max-height:34px;width:auto;height:auto;object-fit:contain;background:transparent;pointer-events:none;" alt="经治医师签名"/>` : d.doctorName ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.doctorName}</span>` : ''}
+            </span>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">日　期：</span>
+            <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
+              ${familyDateText ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:13px;color:#000;white-space:nowrap;">${familyDateText}</span>` : ''}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -352,20 +371,8 @@ export default function ConsentCriticalPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    // 兜底：afterprint 可能因浏览器差异不触发
-    setTimeout(cleanup, 5000);
-    const doPrint = () => window.print();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(doPrint).catch(doPrint);
-    } else {
-      doPrint();
-    }
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleSave = () => {
@@ -404,7 +411,7 @@ export default function ConsentCriticalPage() {
   };
 
   return (
-    <div className="consent-page consent-critical-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse">
@@ -453,19 +460,12 @@ export default function ConsentCriticalPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -679,8 +679,8 @@ export default function ConsentCriticalPage() {
         {/* 签字确认区 */}
         <div className="border-t-2 border-red-300 pt-5 mt-4">
           <BilingualTitle level={2} cn="签字确认" />
-          <div className="mb-4">
-            <label className="text-sm font-medium text-slate-700 mb-2 block">
+          <div className="mb-4 print-opinion-group">
+            <label className="text-sm font-medium text-slate-700 mb-2 block print:hidden">
               患者近亲属/监护人意见：
             </label>
             <RadioGroup
@@ -688,13 +688,13 @@ export default function ConsentCriticalPage() {
               onValueChange={(v) => updateField('known', v)}
               className="flex gap-6 flex-wrap"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 radio-option-row">
                 <RadioGroupItem value="yes" id="known-yes" />
                 <Label htmlFor="known-yes" className="text-sm">
                   我已了解病情，同意医院诊疗方案，愿意配合治疗
                 </Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 radio-option-row">
                 <RadioGroupItem value="refuse" id="known-refuse" />
                 <Label htmlFor="known-refuse" className="text-sm text-red-600">
                   拒绝治疗，后果自负
@@ -702,73 +702,103 @@ export default function ConsentCriticalPage() {
               </div>
             </RadioGroup>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
-              <span className="inline-flex items-baseline gap-2 w-full">
-                <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">家属签名：</span>
-                <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
-              </span>
+
+          {/* 编辑态：家属信息填写区（仅屏幕显示） */}
+          <div className="border border-slate-200 rounded-lg p-4 mb-4 bg-slate-50/50 print:hidden">
+            <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <User className="w-4 h-4" />家属及签字信息
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">家属签名：</span>
+                <Input
+                  value={form.familySignature}
+                  onChange={(e) => updateField('familySignature', e.target.value)}
+                  placeholder="请输入家属姓名"
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">与患者关系：</span>
+                <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                  <SelectTrigger className="h-8 text-sm">
+                    <SelectValue placeholder="请选择关系" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                      '祖父母', '外祖父母', '孙辈', '其他亲属',
+                      '法定代理人', '监护人', '代办人', '其他',
+                    ].map((opt) => (
+                      <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">签字日期：</span>
+                <Input
+                  type="date"
+                  value={form.familySignDate}
+                  onChange={(e) => updateField('familySignDate', e.target.value)}
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">联系电话：</span>
+                <Input
+                  value={form.contactPhone}
+                  onChange={(e) => updateField('contactPhone', e.target.value)}
+                  placeholder="请输入电话"
+                  className="h-8 text-sm"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-              <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择关系" />
-                </SelectTrigger>
-                <SelectContent>
-                  {[
-                    '本人', '配偶', '父母', '子女', '兄弟姐妹',
-                    '祖父母', '外祖父母', '孙辈', '其他亲属',
-                    '法定代理人', '监护人', '代办人', '其他',
-                  ].map((opt) => (
-                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">签字日期</label>
-              <Input
-                type="date"
-                value={form.familySignDate}
-                onChange={(e) => updateField('familySignDate', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
-              <Input
-                value={form.contactPhone}
-                onChange={(e) => updateField('contactPhone', e.target.value)}
-                placeholder="请输入电话"
+            <div className="mt-3 pt-3 border-t border-dashed border-slate-300">
+              <SignatureSelect
+                role="doctor"
+                value={form.doctorName}
+                editable
+                variant="text"
+                onSelect={handleDoctorSelect}
+                onRevoke={() => updateField('doctorSigned', false)}
+                label="经治医师签名"
+                width={140}
               />
             </div>
           </div>
-          <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
-            <SignatureSelect
-              role="doctor"
-              value={form.doctorName}
-              editable
-              variant="text"
-              onSelect={handleDoctorSelect}
-              onRevoke={() => updateField('doctorSigned', false)}
-              label="经治医师签名"
-              width={140}
+
+          {/* 签名展示区（屏幕 + 打印 双态共用） */}
+          <div className="flex justify-between items-end flex-wrap gap-4 print-signature-area">
+            <SignatureBlock
+              label1="家属签名："
+              label2="与患者关系："
+              value1={form.familySignature}
+              value2={form.familyRelation}
+              lineWidth={200}
+              labelWidth={90}
             />
-            <div className="text-right">
-              <Badge variant="destructive" className="print:hidden">
-                {form.level === 'critical' ? '病危' : '病重'}
-              </Badge>
-              <div className="text-xs text-slate-500 mt-1">{form.noticeTime}</div>
+            <div style={{ textAlign: 'right' }}>
+              <SignatureBlock
+                label1="经治医师签名："
+                label2="日　期："
+                value1={form.doctorName}
+                signatureUrl={form.doctorSigned ? getSignatureByName(form.doctorName, 'doctor') : ''}
+                value2={formatDateChinese(form.familySignDate)}
+                lineWidth={200}
+                labelWidth={110}
+              />
+              <div className="text-xs text-slate-500 mt-2 print:hidden">{form.noticeTime}</div>
             </div>
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200">
-          <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
-            注：本通知书一式两份，医院及患者家属各执一份。
-            本通知书仅为病情告知之用，并非治疗无望的表示。
-          </p>
+          <div className="mt-6 pt-4 border-t border-slate-200">
+            <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
+              注：本通知书一式两份，医院及患者家属各执一份。
+              本通知书仅为病情告知之用，并非治疗无望的表示。
+            </p>
+          </div>
         </div>
       </div>
 
@@ -785,14 +815,6 @@ export default function ConsentCriticalPage() {
           content: attr(data-placeholder);
           color: #a0aec0;
           pointer-events: none;
-        }
-        @media print {
-          .consent-editable {
-            border-bottom: none !important;
-          }
-          .consent-editable:empty::before {
-            content: '';
-          }
         }
       `}</style>
     </div>

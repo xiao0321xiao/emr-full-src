@@ -7,6 +7,7 @@ export default function EmrInpatientDocsPage() {
       categories={['住院病案']}
       basePath="/hospital/emr/inpatient-docs"
       showCategoryTabs={false}
+      openInTab
     />
   );
 }

@@ -33,6 +33,7 @@ import { type Patient } from '@client/src/data/patients';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   BilingualTitle,
@@ -51,6 +52,8 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { Image } from '@client/src/components/ui/image';
+import '@client/src/components/a4-stacking.css';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -273,31 +276,8 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-    };
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    fontReady
-      .catch(() => undefined)
-      .finally(() => {
-        requestAnimationFrame(() => {
-          try {
-            window.print();
-          } catch {
-            // ignore
-          }
-          const handleAfterPrint = () => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          };
-          window.addEventListener('afterprint', handleAfterPrint);
-          setTimeout(() => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          }, 1500);
-        });
-      });
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   interface InvoluntaryPrintData {
@@ -486,7 +466,7 @@ export default function ConsentInvoluntaryPage() {
     .join('；');
 
   return (
-    <div className="space-y-4 pb-8 consent-page consent-involuntary-page">
+    <div className="space-y-4 pb-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')} aria-label="返回">
@@ -531,19 +511,12 @@ export default function ConsentInvoluntaryPage() {
       </div>
 
       {/* A4 纸张：非自愿住院通知书 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 主标题 + 分隔线 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -854,7 +827,7 @@ export default function ConsentInvoluntaryPage() {
                               overflow: 'visible',
                             }}
                           >
-                             <img
+                             <Image
                               src={hospitalStampImg}
                               alt="医院业务专用章"
                               style={{
@@ -882,6 +855,7 @@ export default function ConsentInvoluntaryPage() {
                       </div>
                     </div>
                </div>
+        </div>
       </div>
 
       </div>

@@ -1956,63 +1956,25 @@ const ReportContent: React.FC<ReportContentProps> = ({
             <BilingualTitle level={2} cn="测验结果" align="center" />
             {epqData.hasData ? (
               <table
+                className="emr-table"
                 style={{
                   width: '100%',
-                  borderCollapse: 'collapse',
                   fontSize: '13px',
                   marginBottom: '8px',
                 }}
               >
+                <colgroup>
+                  <col style={{ width: '30%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '20%' }} />
+                  <col style={{ width: '32%' }} />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th
-                      style={{
-                        border: `1px solid ${BORDER_COLOR}`,
-                        backgroundColor: TABLE_HEAD_BG,
-                        padding: '6px 4px',
-                        textAlign: 'center',
-                        fontWeight: 'bold',
-                        width: '30%',
-                      }}
-                    >
-                      维度
-                    </th>
-                    <th
-                      style={{
-                        border: `1px solid ${BORDER_COLOR}`,
-                        backgroundColor: TABLE_HEAD_BG,
-                        padding: '6px 4px',
-                        textAlign: 'center',
-                        fontWeight: 'bold',
-                        width: '18%',
-                      }}
-                    >
-                      原始分
-                    </th>
-                    <th
-                      style={{
-                        border: `1px solid ${BORDER_COLOR}`,
-                        backgroundColor: TABLE_HEAD_BG,
-                        padding: '6px 4px',
-                        textAlign: 'center',
-                        fontWeight: 'bold',
-                        width: '20%',
-                      }}
-                    >
-                      标准分(T)
-                    </th>
-                    <th
-                      style={{
-                        border: `1px solid ${BORDER_COLOR}`,
-                        backgroundColor: TABLE_HEAD_BG,
-                        padding: '6px 4px',
-                        textAlign: 'center',
-                        fontWeight: 'bold',
-                        width: '32%',
-                      }}
-                    >
-                      结果说明
-                    </th>
+                    <th>维度</th>
+                    <th>原始分</th>
+                    <th>标准分(T)</th>
+                    <th>结果说明</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2029,47 +1991,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     const level = epqData.levels?.[key] ?? '-';
                     return (
                       <tr key={key}>
-                        <td
-                          style={{
-                            border: `1px solid ${BORDER_COLOR}`,
-                            padding: '6px 4px',
-                            textAlign: 'left',
-                            fontWeight: 'bold',
-                          }}
-                        >
-                          {name}
-                        </td>
-                        <td
-                          style={{
-                            border: `1px solid ${BORDER_COLOR}`,
-                            padding: '6px 4px',
-                            textAlign: 'center',
-                            fontWeight: 'bold',
-                          }}
-                        >
-                          {raw}
-                        </td>
-                        <td
-                          style={{
-                            border: `1px solid ${BORDER_COLOR}`,
-                            padding: '6px 4px',
-                            textAlign: 'center',
-                            fontWeight: 'bold',
-                          }}
-                        >
-                          {typeof t === 'number' ? t.toFixed(1) : '-'}
-                        </td>
-                        <td
-                          style={{
-                            border: `1px solid ${BORDER_COLOR}`,
-                            padding: '6px 4px',
-                            textAlign: 'center',
-                            fontWeight: 'bold',
-                            color: levelColor,
-                          }}
-                        >
-                          {level}
-                        </td>
+                        <td className="col-text font-bold">{name}</td>
+                        <td className="font-bold">{raw}</td>
+                        <td className="font-bold">{typeof t === 'number' ? t.toFixed(1) : '-'}</td>
+                        <td className="font-bold" style={{ color: levelColor }}>{level}</td>
                       </tr>
                     );
                   })}
@@ -2115,108 +2040,33 @@ const ReportContent: React.FC<ReportContentProps> = ({
         <div className="report-section">
           <BilingualTitle level={2} cn="测验结果" align="center" />
           <table
+            className="emr-table"
             style={{
               width: '100%',
-              borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '4px',
             }}
           >
+            <colgroup>
+              <col style={{ width: '25%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '35%' }} />
+            </colgroup>
             <thead>
               <tr>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '25%',
-                  }}
-                >
-                  项目
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  总粗分
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  标准分
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '35%',
-                  }}
-                >
-                  严重程度
-                </th>
+                <th>项目</th>
+                <th>总粗分</th>
+                <th>标准分</th>
+                <th>严重程度</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  测评结果
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {safeTotalScore}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {standardScore !== null ? standardScore : '-'}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    color: levelColor,
-                  }}
-                >
-                  {safeResultLevel}
-                </td>
+                <td className="font-bold">测评结果</td>
+                <td className="font-bold">{safeTotalScore}</td>
+                <td className="font-bold">{standardScore !== null ? standardScore : '-'}</td>
+                <td className="font-bold" style={{ color: levelColor }}>{safeResultLevel}</td>
               </tr>
             </tbody>
           </table>
@@ -2228,128 +2078,36 @@ const ReportContent: React.FC<ReportContentProps> = ({
         <>
           <BilingualTitle level={2} cn="测验结果汇总" align="center" />
           <table
+            className="emr-table"
             style={{
               width: '100%',
-              borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '8px',
             }}
           >
+            <colgroup>
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '20%' }} />
+            </colgroup>
             <thead>
               <tr>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  总分
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  总均分
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  阳性项目数
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  阳性症状均分
-                </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '20%',
-                  }}
-                >
-                  筛查结果
-                </th>
+                <th>总分</th>
+                <th>总均分</th>
+                <th>阳性项目数</th>
+                <th>阳性症状均分</th>
+                <th>筛查结果</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {safeTotalScore}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {scl90Summary.totalAvg.toFixed(2)}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {scl90Summary.positiveItems}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {scl90Summary.positiveSymptomAvg.toFixed(2)}
-                </td>
-                <td
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    color: scl90Summary.isPositive ? '#dc3545' : '#28a745',
-                  }}
-                >
+                <td className="font-bold">{safeTotalScore}</td>
+                <td className="font-bold">{scl90Summary.totalAvg.toFixed(2)}</td>
+                <td className="font-bold">{scl90Summary.positiveItems}</td>
+                <td className="font-bold">{scl90Summary.positiveSymptomAvg.toFixed(2)}</td>
+                <td className="font-bold" style={{ color: scl90Summary.isPositive ? '#dc3545' : '#28a745' }}>
                   {scl90Summary.isPositive ? '筛查阳性' : '筛查阴性'}
                 </td>
               </tr>

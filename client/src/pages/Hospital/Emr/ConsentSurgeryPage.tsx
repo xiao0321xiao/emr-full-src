@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { printConsent } from '@client/src/utils/consent-print';
 import {
   FileCheck,
   Save,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import html2canvas from 'html2canvas';
+import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
@@ -737,33 +739,8 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePrint = () => {
-    // 给 body 加打印模式 class，用于隐藏外层 Layout 的侧边栏/顶部栏
-    document.body.classList.add('consent-print-mode');
-    const cleanup = (): void => {
-      document.body.classList.remove('consent-print-mode');
-    };
-    // 等待字体加载后打印
-    const fontReady = document.fonts?.ready ?? Promise.resolve();
-    fontReady
-      .catch(() => undefined)
-      .finally(() => {
-        requestAnimationFrame(() => {
-          try {
-            window.print();
-          } catch (err: unknown) {
-            logger.error('知情同意书打印失败', err);
-          }
-          const handleAfterPrint = (): void => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          };
-          window.addEventListener('afterprint', handleAfterPrint);
-          setTimeout(() => {
-            window.removeEventListener('afterprint', handleAfterPrint);
-            cleanup();
-          }, 1500);
-        });
-      });
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -794,7 +771,7 @@ export default function ConsentSurgeryPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8 consent-surgery-page consent-page">
+    <div className="space-y-4 pb-8">
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
         <div className="flex items-center gap-3">
@@ -848,19 +825,12 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* A4 纸张：手术知情同意书 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 页眉：院徽 + 中英文院名 + 主标题 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -1756,6 +1726,7 @@ export default function ConsentSurgeryPage() {
               日　　期：{consentDate || new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

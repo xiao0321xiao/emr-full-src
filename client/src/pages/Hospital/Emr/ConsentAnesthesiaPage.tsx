@@ -44,6 +44,7 @@ import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByN
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { printConsent } from '@client/src/utils/consent-print';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import {
@@ -55,6 +56,7 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import html2canvas from 'html2canvas';
+import '@client/src/components/a4-stacking.css';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const ANESTHESIA_RISKS = [
@@ -448,15 +450,8 @@ export default function ConsentAnesthesiaPage() {
   };
 
   const handlePrint = () => {
-    document.body.classList.add('consent-print-mode');
-    const cleanup = () => {
-      document.body.classList.remove('consent-print-mode');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    // 兜底：afterprint 可能不触发
-    setTimeout(cleanup, 5000);
-    window.print();
+    if (!printContentRef.current) return;
+    printConsent(printContentRef.current);
   };
   const handleSave = () => {
     try {
@@ -478,7 +473,7 @@ export default function ConsentAnesthesiaPage() {
   };
 
   return (
-    <div className="consent-anesthesia-page consent-page space-y-4 pb-8">
+    <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center">
@@ -521,19 +516,12 @@ export default function ConsentAnesthesiaPage() {
       </div>
 
       {/* A4 纸张：页内直接渲染 */}
-      <div
-        ref={printContentRef}
-        className="mx-auto bg-white border border-slate-300 shadow-sm print:border-0 print:shadow-none"
-        data-print-content
-        style={{
-          width: '210mm',
-          maxWidth: '100%',
-          minHeight: '297mm',
-          padding: '15mm 18mm',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}
-      >
+      <div className="a4-canvas">
+        <div
+          ref={printContentRef}
+          className="a4-paper padding-consent"
+          data-print-content
+        >
         {/* 打印抬头 */}
         <ConsentHeader
           hospitalCnName={hospitalName}
@@ -869,6 +857,7 @@ export default function ConsentAnesthesiaPage() {
                     </span>
                   </div>
                 </div>
+        </div>
       </div>
 
       <style>{`

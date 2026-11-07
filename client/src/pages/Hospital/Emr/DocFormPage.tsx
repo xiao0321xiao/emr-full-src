@@ -18,20 +18,16 @@ import {
   Stamp,
   ShieldCheck,
   AlertTriangle,
-  Quote,
   Calendar as CalendarIcon,
+  GripVertical,
+  X,
+  Copy,
+  BookOpen,
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
-import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
-import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { toast } from 'sonner';
 import { Calendar } from '@client/src/components/ui/calendar';
 import {
   Popover,
@@ -47,6 +43,7 @@ import {
 } from '@client/src/components/ui/select';
 import { Textarea } from '@client/src/components/ui/textarea';
 import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
+import A4DocumentDialog, { type ReferenceDoc } from '@client/src/components/A4DocumentDialog';
 import { resolveRichTemplate } from '@client/src/data/rich-full-templates';
 import html2canvas from 'html2canvas';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
@@ -56,14 +53,22 @@ import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-library';
+import { SURGERY_LIBRARY, searchSurgeries, getSurgeryGrade } from '@client/src/data/surgery-library';
+import type { SurgeryGrade } from '@client/src/data/surgery-library';
 import type { ExamItem } from '@client/src/data/exam-items';
+import { EXAM_ITEMS, searchExamItems } from '@client/src/data/exam-items';
 import type { DrugSpecItem } from '@client/src/data/drugs';
+import { DRUG_SPEC_LIST, searchDrugSpecs } from '@client/src/data/drugs';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { BED_LIST } from '@client/src/data/beds';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
+import { type Patient, SAMPLE_PATIENTS, searchSamplePatients } from '@client/src/data/patients';
+import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { useDocTabsSafe } from './DocTabsContext';
+import '@client/src/components/a4-stacking.css';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -79,9 +84,14 @@ import {
   getDocRecord,
   saveDocRecord,
   getDocHistory,
+  getAllPatientHistory,
   type DocRecord,
+  type PatientHistoryItem,
+  type PatientHistoryGroups,
+  type HistoryDocType,
 } from '@client/src/utils/doc-storage';
 import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
+import { SECTION_EN_MAP, fitEnTitleWidth } from './utils/section-titles';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -553,7 +563,7 @@ function HospitalHeader({
             <PatientInfoItem label="病区" value={patientInfo.ward} />
             <PatientInfoItem label="床号" value={patientInfo.bedNo} />
             <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate ? formatDateTimeFull(patientInfo.admissionDate).replace(/:\d{2}$/, '') : ''} />
           </div>
         </div>
       )}
@@ -744,9 +754,113 @@ export default function DocFormPage() {
   }, [showViewDialog, record, useRichMode, viewStamped, template, hospitalName, hospitalEnName, isStampEnabled, hospitalStampImg]);
 
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
-  const [showHistory, setShowHistory] = useState(false);
-  const [history, setHistory] = useState<DocRecord[]>([]);
+  const [showHistory, setShowHistory] = useState(true);
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
+  // 全量历史文书（右侧面板用，按组分）
+  const [historyGroups, setHistoryGroups] = useState<PatientHistoryGroups>({
+    inpatient: [],
+    outpatient: [],
+    leke: [],
+    past: [],
+  });
+  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [historySearch, setHistorySearch] = useState<string>('');
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<HistoryDocType, boolean>>({
+    inpatient: false,
+    outpatient: false,
+    leke: false,
+    past: false,
+  });
+  // 查看弹窗内参考资料抽屉
+  const [showViewReference, setShowViewReference] = useState(false);
+  const historyPanelRef = useRef<HTMLDivElement>(null);
+  const historyPreviewRef = useRef<HTMLDivElement>(null);
+  // 记录历史面板打开前最后聚焦的输入元素，用于插入到光标处
+  const lastFocusedInputRef = useRef<HTMLElement | null>(null);
+  // 抽屉宽度持久化
+  const [historyDrawerWidth, setHistoryDrawerWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('emr-history-panel-width');
+      if (saved) {
+        const n = Number(saved);
+        if (n >= 300 && n <= 600) return n;
+      }
+    } catch {
+      // ignore
+    }
+    return 380;
+  });
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
+
+  // ===== 多标签页集成 =====
+  const tabsCtx = useDocTabsSafe();
+  const tabId = template && recordId ? `${template.id}_${recordId}` : '';
+  const basePath = listPath;
+
+  // 挂载时注册标签页
+  useEffect(() => {
+    if (!tabsCtx || !template || !recordId || !tabId) return;
+    tabsCtx.openTab({
+      id: tabId,
+      templateId: template.id,
+      recordId,
+      title: template.name,
+      category: template.cat,
+      basePath,
+    });
+    return () => {
+      // 卸载时不自动关闭，保留标签；草稿由 beforeunload 保存
+    };
+  }, [tabsCtx, template?.id, recordId, tabId, basePath]);
+
+  // 从草稿恢复数据（仅在记录加载完成后、且是新建或有草稿的情况）
+  const draftRestoredRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!tabsCtx || !record || !tabId || draftRestoredRef.current) return;
+    const draft = tabsCtx.getDraft(tabId);
+    if (draft && draft.formData) {
+      // 恢复表单字段草稿
+      setRecord((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          formData: { ...prev.formData, ...draft.formData } as Record<string, string | string[]>,
+        };
+      });
+      // 恢复富文本草稿
+      if (useRichMode && typeof draft.richHtml === 'string' && draft.richHtml) {
+        setRichHtml(draft.richHtml);
+      }
+      // 标记为脏
+      tabsCtx.setTabDirty(tabId, true);
+    }
+    draftRestoredRef.current = true;
+  }, [tabsCtx, record?.id, tabId, useRichMode]);
+
+  // 页面卸载/切换前保存草稿
+  useEffect(() => {
+    if (!tabsCtx || !tabId) return;
+
+    const handleBeforeUnload = (): void => {
+      if (!record) return;
+      const tab = tabsCtx.tabs.find((t) => t.id === tabId);
+      if (!tab?.isDirty) return;
+      tabsCtx.saveDraft(tabId, {
+        formData: record.formData as Record<string, unknown>,
+        richHtml: useRichMode ? richHtml : undefined,
+      });
+    };
+
+    // 监听 beforeunload（刷新/关闭页面）
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      handleBeforeUnload();
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [tabsCtx, tabId, record, useRichMode, richHtml]);
+
+  // ===== 多标签页集成结束 =====
   const [firstCourseRecord, setFirstCourseRecord] = useState<DocRecord | null>(null);
   const [firstCourseLoading, setFirstCourseLoading] = useState<boolean>(false);
   const [pageNumberEnabled, setPageNumberEnabled] = useState<boolean>(true);
@@ -949,6 +1063,80 @@ export default function DocFormPage() {
     }
   }, [record?.id, template?.id]);
 
+  // 富文本模式下：中英文标题等宽调整
+  // 使用 MutationObserver 监听编辑器内容变化，自动调整英文标题字间距匹配中文宽度
+  useEffect(() => {
+    if (!useRichMode || !richHtml) return;
+
+    const fitSectionTitles = (): void => {
+      const root = document.getElementById('docform-editor-root');
+      if (!root) return;
+      const titles = root.querySelectorAll<HTMLElement>('.emr-section-title');
+      titles.forEach((title) => {
+        const cnEl = title.querySelector<HTMLElement>('.emr-section-title-cn');
+        const enEl = title.querySelector<HTMLElement>('.emr-section-title-en');
+        if (!cnEl || !enEl) return;
+        const targetW = cnEl.offsetWidth;
+        enEl.style.letterSpacing = '0';
+        enEl.style.transform = 'none';
+        const enW = enEl.offsetWidth;
+        const text = enEl.textContent || '';
+        const gaps = text.length - 1;
+        const fontSize = parseFloat(window.getComputedStyle(enEl).fontSize) || 11;
+        const maxLs = 0.18 * fontSize;
+        if (gaps > 0 && enW > 0 && targetW > 0) {
+          const diff = targetW - enW;
+          const ls = diff / gaps;
+          if (ls <= maxLs && ls >= -maxLs) {
+            enEl.style.letterSpacing = `${ls}px`;
+          } else if (ls > maxLs) {
+            enEl.style.letterSpacing = `${maxLs}px`;
+            const newW = enEl.offsetWidth;
+            if (newW > 0 && targetW > 0) {
+              const scale = targetW / newW;
+              enEl.style.transform = `scaleX(${scale})`;
+              enEl.style.transformOrigin = 'left';
+            }
+          }
+        }
+      });
+    };
+
+    // 初始调整 + 字体加载后再调整
+    fitSectionTitles();
+    const fontPromise = document.fonts?.ready ?? Promise.resolve();
+    fontPromise.catch(() => { /* ignore */ }).finally(() => {
+      requestAnimationFrame(() => fitSectionTitles());
+      setTimeout(() => fitSectionTitles(), 300);
+    });
+
+    // 监听编辑器内容变化
+    const root = document.getElementById('docform-editor-root');
+    if (!root) return;
+    const observer = new MutationObserver(() => {
+      requestAnimationFrame(() => fitSectionTitles());
+    });
+    const paperPage = root.querySelector('.paper-page');
+    if (paperPage) {
+      observer.observe(paperPage, { childList: true, subtree: true, characterData: true });
+    } else {
+      // paper-page 可能还没渲染，延迟再试
+      const timeoutId = window.setTimeout(() => {
+        const pp = root.querySelector('.paper-page');
+        if (pp) observer.observe(pp, { childList: true, subtree: true, characterData: true });
+        fitSectionTitles();
+      }, 100);
+      return () => {
+        observer.disconnect();
+        clearTimeout(timeoutId);
+      };
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [useRichMode, richHtml, template?.id]);
+
   const fieldTypesForEditor = useMemo<Record<string, {
     type: string;
     label: string;
@@ -1044,6 +1232,7 @@ export default function DocFormPage() {
         formData: { ...prev.formData, [key]: value },
       };
     });
+    if (tabsCtx && tabId) tabsCtx.setTabDirty(tabId, true);
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
@@ -1054,6 +1243,7 @@ export default function DocFormPage() {
         formData: { ...prev.formData, [key]: values },
       };
     });
+    if (tabsCtx && tabId) tabsCtx.setTabDirty(tabId, true);
   };
 
   const handlePatientChange = (patient: Patient | null) => {
@@ -1142,6 +1332,11 @@ export default function DocFormPage() {
       if (!isMountedRef.current) return;
       setRecord(saved);
       toast.success(msgMap[finalStatus] || '已保存');
+      // 保存成功，清除脏状态和草稿
+      if (tabsCtx && tabId) {
+        tabsCtx.setTabDirty(tabId, false);
+        tabsCtx.clearDraft(tabId);
+      }
     } catch (err) {
       if (!isMountedRef.current) return;
       setRecord(toSave);
@@ -1275,6 +1470,280 @@ export default function DocFormPage() {
     setShowHistory(false);
   };
 
+  // ===== 历史文书抽屉 - 插入到光标处 =====
+  const handleInsertToCursor = useCallback((text: string) => {
+    if (!text) {
+      toast.info('没有可插入的内容');
+      return;
+    }
+    // 确定目标输入元素：
+    // 1. 当前 activeElement 如果是输入框就用它
+    // 2. 如果 activeElement 在历史面板内（比如刚点了按钮），用上次记录的
+    let target: HTMLElement | null = document.activeElement as HTMLElement | null;
+    const isInHistoryPanel = historyPanelRef.current?.contains(target) ?? false;
+    if (isInHistoryPanel || !target || target === document.body) {
+      target = lastFocusedInputRef.current;
+    }
+
+    // textarea 类型字段（兼容 React 受控组件）
+    if (target && target.tagName === 'TEXTAREA') {
+      const ta = target as HTMLTextAreaElement;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const before = ta.value.substring(0, start);
+      const after = ta.value.substring(end);
+      const newValue = before + text + after;
+      // 使用原生 setter 绕过 React 受控值拦截，确保 onChange 正常触发
+      const proto = ta.tagName === 'TEXTAREA'
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+      const valueSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (valueSetter) {
+        valueSetter.call(ta, newValue);
+      } else {
+        ta.value = newValue;
+      }
+      // 触发 React onChange
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      // 光标移到插入后位置
+      requestAnimationFrame(() => {
+        ta.focus();
+        ta.setSelectionRange(start + text.length, start + text.length);
+      });
+      toast.success('已插入到光标位置');
+      return;
+    }
+
+    // 富文本编辑器（contenteditable）
+    if (target && target.isContentEditable) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        // 检查 range 是否在 contenteditable 内
+        let node: Node | null = range.commonAncestorContainer;
+        let inEditable = false;
+        while (node) {
+          if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).isContentEditable) {
+            inEditable = true;
+            break;
+          }
+          node = node.parentNode;
+        }
+        if (inEditable) {
+          // 先聚焦目标富文本编辑器，确保插入位置正确
+          (target as HTMLElement).focus();
+          document.execCommand('insertText', false, text);
+          toast.success('已插入到光标位置');
+          return;
+        }
+      }
+    }
+
+    // 检查上次聚焦元素的父级是否有 contenteditable
+    if (target) {
+      let parent: HTMLElement | null = target.parentElement;
+      while (parent) {
+        if (parent.isContentEditable) {
+          parent.focus();
+          document.execCommand('insertText', false, text);
+          toast.success('已插入到光标位置');
+          return;
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    // 兜底：提示用户先点击输入框
+    toast.warning('请先点击要插入的输入框位置');
+  }, []);
+
+  // ===== 加载该患者全部历史文书（右侧面板用）=====
+  useEffect(() => {
+    if (!record?.patientId) {
+      setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
+      return;
+    }
+    let cancelled = false;
+    setHistoryLoading(true);
+    getAllPatientHistory(
+      record.patientId,
+      record.id,
+      String(record.formData?.admissionDate || ''),
+      record.patientName || '',
+      String(record.formData?.gender || ''),
+      String(record.formData?.age || ''),
+    )
+      .then((groups) => {
+        if (cancelled) return;
+        setHistoryGroups(groups);
+      })
+      .catch(() => {
+        if (cancelled) setHistoryGroups({ inpatient: [], outpatient: [], leke: [], past: [] });
+      })
+      .finally(() => {
+        if (!cancelled) setHistoryLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [record?.patientId, record?.id, record?.formData?.admissionDate, record?.patientName, record?.formData?.gender, record?.formData?.age]);
+
+  // ===== 编辑态中英文标题等宽适配 =====
+  useEffect(() => {
+    const run = (): void => {
+      requestAnimationFrame(() => {
+        fitEnTitleWidth();
+      });
+    };
+    run();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(run).catch(() => {});
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = (): void => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(run, 100);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (timer) clearTimeout(timer);
+    };
+  }, [template?.id, record?.formData, template?.fields?.length, showHistory]);
+
+  // ===== 历史面板宽度拖拽 =====
+  const historyResizeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showHistory || historyCollapsed) return;
+    const handle = historyResizeRef.current;
+    if (!handle) return;
+    let isResizing = false;
+    let startX = 0;
+    let startWidth = 0;
+
+    const onMouseDown = (e: MouseEvent) => {
+      isResizing = true;
+      startX = e.clientX;
+      startWidth = historyDrawerWidth;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isResizing) return;
+      const delta = startX - e.clientX;
+      const next = Math.min(600, Math.max(300, startWidth + delta));
+      setHistoryDrawerWidth(next);
+    };
+    const onMouseUp = () => {
+      if (!isResizing) return;
+      isResizing = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      try {
+        localStorage.setItem('emr-history-panel-width', String(historyDrawerWidth));
+      } catch {
+        // ignore
+      }
+    };
+
+    handle.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      handle.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [showHistory, historyCollapsed, historyDrawerWidth]);
+
+  // 所有历史记录的平铺列表（含搜索过滤）
+  const allHistoryFlat = useMemo(() => {
+    const all: PatientHistoryItem[] = [];
+    for (const t of GROUP_ORDER) {
+      all.push(...historyGroups[t]);
+    }
+    return all;
+  }, [historyGroups]);
+
+  // 过滤后的历史列表（仅搜索过滤，不再按 type 过滤——改为分组折叠）
+  const filteredHistory = useMemo(() => {
+    if (!historySearch.trim()) return allHistoryFlat;
+    const kw = historySearch.trim().toLowerCase();
+    return allHistoryFlat.filter((h) => h.name.toLowerCase().includes(kw));
+  }, [allHistoryFlat, historySearch]);
+
+  // 按类型分组的历史记录
+  const GROUP_ORDER: HistoryDocType[] = ['inpatient', 'outpatient', 'leke', 'past'];
+  const GROUP_LABELS: Record<HistoryDocType, string> = {
+    inpatient: '住院文书',
+    outpatient: '门诊病历',
+    leke: 'LEKE门诊',
+    past: '既往住院',
+  };
+  const groupedHistory = useMemo(() => {
+    const groups: Record<HistoryDocType, PatientHistoryItem[]> = {
+      inpatient: [],
+      outpatient: [],
+      leke: [],
+      past: [],
+    };
+    for (const item of filteredHistory) {
+      if (groups[item.type]) {
+        groups[item.type].push(item);
+      }
+    }
+    return groups;
+  }, [filteredHistory]);
+
+  // 搜索时自动展开匹配到的组
+  useEffect(() => {
+    if (historySearch.trim()) {
+      setCollapsedGroups((prev) => {
+        const next = { ...prev };
+        for (const type of GROUP_ORDER) {
+          if (groupedHistory[type].length > 0) {
+            next[type] = false; // false = 展开
+          }
+        }
+        return next;
+      });
+    }
+  }, [historySearch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 全量历史转换为 A4DocumentDialog 需要的 ReferenceDoc 格式
+  const referenceDocList: ReferenceDoc[] = useMemo(() => {
+    return allHistoryFlat.map((h) => ({
+      id: h.id,
+      type: h.type,
+      typeLabel: h.typeLabel,
+      title: h.name,
+      date: h.date,
+      content: h.content,
+    }));
+  }, [allHistoryFlat]);
+
+  // 历史文书复制全文
+  const handleCopyHistoryItem = useCallback(async (item: PatientHistoryItem) => {
+    try {
+      await navigator.clipboard.writeText(item.content);
+      toast.success('已复制到剪贴板');
+    } catch {
+      toast.error('复制失败');
+    }
+  }, []);
+
+  // 从历史面板插入到光标（处理选中文本优先）
+  const handleInsertFromHistory = useCallback((item: PatientHistoryItem) => {
+    // 优先用户在预览区选中的文本
+    let textToInsert = '';
+    const sel = window.getSelection();
+    if (sel && sel.toString().trim()) {
+      textToInsert = sel.toString();
+    } else {
+      textToInsert = item.content;
+    }
+    handleInsertToCursor(textToInsert);
+  }, [handleInsertToCursor]);
+
   const emblemUrl = new URL(nailongEmblem, window.location.href).href;
 
   const renderRichHtmlForDisplay = (html: string, formData: Record<string, string | string[]>): string => {
@@ -1310,9 +1779,14 @@ export default function DocFormPage() {
       seenFields.add(key);
       return '<span style="display:inline-block;min-width:6em;border-bottom:1px solid #000;padding:0 4px;text-align:center;font-size:inherit;">　</span>';
     });
-    result = result.replace(/background:#fef3c7;?/g, 'background:transparent;');
-    result = result.replace(/color:#d97706;?/g, 'color:inherit;');
-    result = result.replace(/border.*?border-radius:2px;?/g, '');
+    // 仅针对字段占位符（field-placeholder）做样式替换，避免影响标题等元素
+    result = result.replace(/(<span[^>]*class="field-placeholder"[^>]*style=")([^"]*)(")/gi, (match, prefix, style, suffix) => {
+      let s = style;
+      s = s.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
+      s = s.replace(/color:#475569;?/g, 'color:inherit;');
+      s = s.replace(/cursor:pointer;?/g, '');
+      return prefix + s + suffix;
+    });
     result = result.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, key) => {
       // 已通过 data-field 渲染过的字段不再重复显示
       if (seenFields.has(key)) return '';
@@ -1332,13 +1806,20 @@ export default function DocFormPage() {
 
   const PRINT_RICH_CSS = `
     .field-placeholder { background: transparent !important; border: none !important; color: inherit !important; padding: 0 !important; display: inline !important; }
-    table { table-layout: fixed; width: 100%; border-collapse: collapse; }
-    th, td { text-align: center; vertical-align: middle; word-break: break-all; overflow-wrap: break-word; padding: 4px 6px; }
+    table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
+    th, td { border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; word-break: break-word; overflow-wrap: break-word; }
+    th { background-color: #f1f5f9; font-weight: 600; border-bottom-width: 2px; }
+    .col-text { text-align: left; }
+    .col-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .col-total { font-weight: 600; background-color: #f8fafc; }
     .doc-header { text-align: center; }
     .patient-info-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
+    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; border-top: 1px solid #000; text-align: left; color: #000; }
+    .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; white-space: nowrap; display: inline-block; }
+    .emr-section-title-en { font-size: 11px; font-weight: 600; line-height: 1.3; color: #475569; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; margin-top: 2px; display: inline-block; }
   `;
 
   const handlePrint = () => {
@@ -1725,32 +2206,6 @@ export default function DocFormPage() {
       });
   };
 
-  // 加载历史记录列表（云端优先）
-  useEffect(() => {
-    if (!template || !record) return;
-    let cancelled = false;
-    async function loadHistory() {
-      try {
-        const list = await getDocHistory(template.id, record.patientId);
-        if (cancelled) return;
-        // 按 id 去重，保险层
-        const seen = new Set<string>();
-        const deduped: DocRecord[] = [];
-        for (const item of list) {
-          if (item.id && !seen.has(item.id)) {
-            seen.add(item.id);
-            deduped.push(item);
-          }
-        }
-        setHistory(deduped);
-      } catch {
-        if (!cancelled) setHistory([]);
-      }
-    }
-    loadHistory();
-    return () => { cancelled = true; };
-  }, [template, record?.patientId, record?.id]);
-
   if (!template) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-slate-400">
@@ -1804,8 +2259,24 @@ export default function DocFormPage() {
             padding: 0 !important;
             background: #fff !important;
             overflow: visible !important;
+            display: block !important;
           }
-          body.emr-print-view-mode #docform-view-dialog > * {
+          /* 查看态：隐藏头部、底部、参考资料抽屉 */
+          body.emr-print-view-mode #docform-view-dialog > header,
+          body.emr-print-view-mode #docform-view-dialog > div:last-of-type {
+            display: none !important;
+          }
+          /* 查看态：主体区域只保留左侧纸张，隐藏右侧抽屉 */
+          body.emr-print-view-mode #docform-view-dialog > div:nth-of-type(2) {
+            display: block !important;
+            overflow: visible !important;
+            max-height: none !important;
+            background: #fff !important;
+          }
+          body.emr-print-view-mode #docform-view-dialog > div:nth-of-type(2) > div:last-child {
+            display: none !important;
+          }
+          body.emr-print-view-mode #docform-view-dialog > div:nth-of-type(2) > div:nth-of-type(1) {
             overflow: visible !important;
             max-height: none !important;
           }
@@ -1844,14 +2315,42 @@ export default function DocFormPage() {
               {QC_DOC_STATUS_LABELS[record.qcStatus] || '质控中'}
             </Badge>
           )}
+          {hasRichTemplate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setUseRichMode((prev) => !prev)}
+              className={`gap-1 ${useRichMode ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
+            >
+              <FileText size={14} />
+              {useRichMode ? '富文本模式' : '表单模式'}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowHistory(!showHistory)}
-            className="gap-1"
+            onClick={() => {
+              // 记录当前聚焦的输入元素，用于插入到光标处
+              const active = document.activeElement as HTMLElement | null;
+              if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable)) {
+                lastFocusedInputRef.current = active;
+              } else if (active) {
+                // 检查父级是否有 contenteditable
+                let p: HTMLElement | null = active.parentElement;
+                while (p) {
+                  if (p.isContentEditable) {
+                    lastFocusedInputRef.current = p;
+                    break;
+                  }
+                  p = p.parentElement;
+                }
+              }
+              setShowHistory(!showHistory);
+            }}
+            className={`gap-1 ${showHistory ? 'border-blue-300 text-blue-600 bg-blue-50' : ''}`}
           >
             <History size={14} />
-            历史记录 {history.length > 0 && `(${history.length})`}
+            历史记录 {allHistoryFlat.length > 0 && `(${allHistoryFlat.length})`}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setShowViewDialog(true)} className="gap-1">
             <Eye size={14} />
@@ -1912,50 +2411,6 @@ export default function DocFormPage() {
         </div>
       </div>
 
-      {showHistory && history.length > 0 && (
-        <Card className="print:hidden">
-          <CardContent className="p-4">
-            <div className="text-sm font-medium text-slate-700 mb-2 flex items-center justify-between">
-              <span>历史记录（同患者 · 点击引用可将内容带入当前文书）</span>
-              <span className="text-xs text-slate-400">共 {history.length} 条</span>
-            </div>
-            <div className="space-y-1 max-h-56 overflow-y-auto">
-              {history.map((h) => (
-                <div
-                  key={h.id}
-                  className="flex items-center justify-between px-3 py-2 rounded hover:bg-slate-50 gap-2"
-                >
-                  <button
-                    onClick={() => {
-                      navigate(`${listPath}/${template.id}/${h.id}`);
-                      setShowHistory(false);
-                    }}
-                    className="flex-1 text-left min-w-0 flex items-center justify-between"
-                  >
-                    <span className="truncate">{h.patientName || '未关联患者'}</span>
-                    <span className="text-xs text-slate-400 flex items-center gap-2 flex-shrink-0 ml-2">
-                      {h.updatedAt ? formatDateTime(new Date(h.updatedAt)) : ''}
-                      <span className={getStatusBadgeClass(h.status)}>
-                        {getStatusLabel(h.status)}
-                      </span>
-                    </span>
-                  </button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 flex-shrink-0 gap-1"
-                    onClick={() => handleQuoteHistory(h)}
-                  >
-                    <Quote size={13} />
-                    引用
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ② 独立患者选择栏（操作栏下方、A4编辑区上方） */}
       <div className="bg-white border border-slate-200 rounded-lg px-4 py-2 flex items-center gap-4 flex-wrap print:hidden">
         <div className="flex items-center gap-2">
@@ -1996,6 +2451,10 @@ export default function DocFormPage() {
         </div>
       )}
 
+      {/* 主内容区：左编辑 + 右历史 并排布局 */}
+      <div className="flex gap-4 items-start print:block">
+        {/* 左栏：A4 编辑区 */}
+        <div className="flex-1 min-w-0">
       {/* A4 编辑区容器：限高 + 内部滚动，整体A4纸风格 */}
       <div
         className="bg-slate-100 rounded-lg overflow-hidden print:bg-transparent print:rounded-none print:overflow-visible"
@@ -2012,11 +2471,16 @@ export default function DocFormPage() {
             <RichTextEditor
               value={(() => {
                 let v = richHtml.replace(/__EMBLEM_URL__/g, emblemUrl);
-                v = v.replace(/background:#fef3c7;?/g, 'background:transparent;');
-                v = v.replace(/color:#d97706;?/g, 'color:inherit;');
-                v = v.replace(/border-radius:2px;?/g, '');
-                v = v.replace(/padding:1px 4px;?/g, 'padding:0 2px;');
-                v = v.replace(/font-size:0\.9em;?/g, 'font-size:inherit;');
+                // 仅针对字段占位符（field-placeholder）做样式替换，避免影响标题等元素
+                v = v.replace(/(<span[^>]*class="field-placeholder"[^>]*style=")([^"]*)(")/gi, (match, prefix, style, suffix) => {
+                  let s = style;
+                  s = s.replace(/background-color:#f8fafc;?/g, 'background:transparent;');
+                  s = s.replace(/color:#475569;?/g, 'color:inherit;');
+                  s = s.replace(/cursor:pointer;?/g, '');
+                  s = s.replace(/white-space:nowrap;?/g, '');
+                  s = s.replace(/vertical-align:baseline;?/g, '');
+                  return prefix + s + suffix;
+                });
                 return v;
               })()}
               onChange={(html: string) => setRichHtml(html.replace(new RegExp(emblemUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '__EMBLEM_URL__'))}
@@ -2033,14 +2497,11 @@ export default function DocFormPage() {
             />
           </div>
         ) : (
-        <div
-          className="overflow-x-hidden overflow-y-auto flex-1 p-4 print:overflow-visible print:p-0"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+        <div className="a4-canvas flex-1 min-h-0 print:overflow-visible print:p-0">
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg relative mx-auto"
+          className="a4-paper paper-page mx-auto"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             width: '210mm',
@@ -2049,9 +2510,6 @@ export default function DocFormPage() {
             fontSize: '14px',
             lineHeight: '1.8',
             color: '#000',
-            boxSizing: 'border-box',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-            flexShrink: 0,
           }}
         >
           {template.id === 54 && (
@@ -2251,130 +2709,321 @@ export default function DocFormPage() {
           </div>
         </div>
       </div>
+        </div>
 
-      {/* A4 查看弹窗 */}
-      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent
-          id="docform-view-dialog"
-          className="p-0 flex flex-col bg-slate-100 print:bg-transparent"
-          style={{
-            maxHeight: '92vh',
-            maxWidth: '900px',
-            width: '90vw',
-            height: 'auto',
-            border: 'none',
-          }}
-          showCloseButton={false}
-        >
-          <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
-          {/* 顶部工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 flex-shrink-0 print:hidden">
-            <span className="text-sm font-medium text-slate-700">{template.name}</span>
-            <div className="flex items-center gap-2">
-              {isStampEnabled && (
-                <Button
-                  variant={viewStamped ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => {
-                    const next = !viewStamped;
-                    setViewStamped(next);
-                    try {
-                      localStorage.setItem(`emr_stamp_status_${record?.id || template.id}`, next ? '1' : '0');
-                    } catch { /* ignore */ }
-                  }}
-                  className="gap-1 h-7 text-xs"
-                  style={viewStamped ? { backgroundColor: '#dc2626' } : undefined}
-                >
-                  <Stamp size={12} />
-                  {viewStamped ? '已盖章' : '加盖公章'}
-                </Button>
-              )}
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                style={{ backgroundColor: '#2b6cb0' }}
+        {/* 右栏：历史文书面板（并排布局，可拖拽调整宽度，可收起） */}
+        {showHistory && (
+          <div className="flex-shrink-0 flex items-stretch print:hidden">
+            {/* 拖拽分隔条 */}
+            <div
+              ref={historyResizeRef}
+              className="w-1 flex-shrink-0 cursor-col-resize hover:bg-blue-400 transition-colors bg-slate-200 rounded-sm self-stretch"
+              title="拖拽调整宽度"
+            />
+            {/* 收起状态：只显示展开按钮窄条 */}
+            {historyCollapsed ? (
+              <div
+                className="flex flex-col items-center justify-start pt-4 bg-white border border-slate-200 rounded-lg w-12 flex-shrink-0"
+                style={{ minHeight: '400px' }}
               >
-                <Pencil size={12} />
-                重新编辑
-              </Button>
-            </div>
-          </div>
-          {/* 内容区：可滚动 */}
-          <div
-            className="flex-1 flex justify-center overflow-x-hidden overflow-y-auto print:overflow-visible print:bg-white print:p-0"
-            style={{
-              minHeight: 0,
-              padding: '24px',
-              background: '#f0f2f5',
-            }}
-          >
-              {record && useRichMode && richHtml ? (
-                <div style={{ width: '210mm', flexShrink: 0 }}>
-                  <RichTextEditor
-                    value={(() => {
-                      const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
-                      const stampHtml = isStampEnabled && viewStamped
-                        ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;z-index:10;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
-                        : '';
-                      return rendered + stampHtml;
-                    })()}
-                    onChange={() => {}}
-                    readOnly
-                    multiPage
-                    showRuler={false}
-                    showGrid={false}
-                    pageNumberEnabled={pageNumberEnabled}
-                    onPageNumberChange={setPageNumberEnabled}
-                  />
+                <button
+                  type="button"
+                  onClick={() => setHistoryCollapsed(false)}
+                  className="p-2 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+                  title="展开历史记录面板"
+                  aria-label="展开历史记录面板"
+                >
+                  <BookOpen className="w-4 h-4" />
+                </button>
+                <div className="text-[10px] text-slate-400 mt-1 writing-vertical" style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>
+                  历史记录
                 </div>
-              ) : (
-                <div
-                  ref={a4ContentRef}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '28px',
-                    width: '100%',
-                  }}
-                />
-              )}
+              </div>
+            ) : (
+      <div
+        className="bg-white border border-slate-200 rounded-lg shadow-sm flex flex-col flex-shrink-0 overflow-hidden"
+        style={{ width: `${historyDrawerWidth}px`, maxHeight: 'calc(100vh - 140px)' }}
+        ref={historyPanelRef}
+      >
+        {/* 头部 */}
+        <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200 flex-shrink-0">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <BookOpen className="w-4 h-4" />
+            历史文书
+            <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal text-slate-500">
+              {allHistoryFlat.length}
+            </Badge>
           </div>
-          {/* 底部操作栏：固定底部，不随内容滚动 */}
-          <DialogFooter className="flex items-center justify-end gap-2 px-4 py-3 bg-white border-t border-slate-200 flex-shrink-0 m-0 print:hidden">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="gap-1 h-8 text-xs"
-              disabled={printLoading}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setHistoryCollapsed(true)}
+              className="p-1.5 rounded hover:bg-slate-100"
+              title="收起面板"
+              aria-label="收起历史记录面板"
             >
-              <Printer size={14} />
-              {printLoading ? '处理中...' : '打印'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportImage}
-              className="gap-1 h-8 text-xs"
-              disabled={exportImageLoading}
+              <GripVertical className="w-4 h-4 text-slate-400" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHistory(false)}
+              className="p-1.5 rounded hover:bg-slate-100"
+              aria-label="关闭历史记录"
             >
-              <ImageIcon size={14} />
-              {exportImageLoading ? '处理中...' : '导出图片'}
-            </Button>
+              <X className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
+        </div>
+
+        {/* 搜索 + 全部展开/折叠 */}
+        <div className="px-3 py-2 border-b border-slate-100 flex-shrink-0 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            <Input
+              value={historySearch}
+              onChange={(e) => setHistorySearch(e.target.value)}
+              placeholder="按文书名搜索..."
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const allCollapsed = GROUP_ORDER.every((t) => collapsedGroups[t]);
+              const next: Record<HistoryDocType, boolean> = { ...collapsedGroups };
+              for (const t of GROUP_ORDER) {
+                next[t] = !allCollapsed ? true : false;
+              }
+              setCollapsedGroups(next);
+            }}
+            className="h-8 px-2 text-xs text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded flex-shrink-0"
+            title={GROUP_ORDER.every((t) => collapsedGroups[t]) ? '全部展开' : '全部折叠'}
+          >
+            {GROUP_ORDER.every((t) => collapsedGroups[t]) ? '全部展开' : '全部折叠'}
+          </button>
+        </div>
+
+        {/* 分组折叠的文书列表 */}
+        <div className="flex-1 overflow-y-auto px-2">
+          {historyLoading ? (
+            <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+              <BookOpen className="w-10 h-10 mb-2 opacity-30" />
+              <div className="text-xs">
+                {allHistoryFlat.length === 0
+                  ? '暂无该患者的历史文书记录'
+                  : '未找到匹配的文书'}
+              </div>
+            </div>
+          ) : (
+            <div className="py-2 space-y-3">
+              {GROUP_ORDER.map((gType) => {
+                const groupItems = groupedHistory[gType];
+                if (groupItems.length === 0) return null;
+                const isCollapsed = collapsedGroups[gType];
+                return (
+                  <div key={gType} className="rounded border border-slate-200 overflow-hidden">
+                    {/* 分组标题栏 */}
+                    <button
+                      type="button"
+                      onClick={() => setCollapsedGroups((prev) => ({
+                        ...prev,
+                        [gType]: !prev[gType],
+                      }))}
+                      className="w-full flex items-center justify-between px-2.5 py-2 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <svg
+                          className={
+                            'w-3 h-3 text-slate-400 transition-transform ' +
+                            (isCollapsed ? '' : 'rotate-90')
+                          }
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                        <span className="text-xs font-medium text-slate-700">
+                          {GROUP_LABELS[gType]}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="h-5 px-1.5 text-[10px] font-normal text-slate-500"
+                        >
+                          {groupItems.length}
+                        </Badge>
+                      </div>
+                    </button>
+
+                    {/* 分组内列表 */}
+                    {!isCollapsed && (
+                      <div className="border-t border-slate-100">
+                        <div className="space-y-1 py-1 px-1">
+                          {groupItems.map((item: PatientHistoryItem) => (
+                            <div
+                              key={item.id}
+                              className={
+                                'rounded border transition-colors overflow-hidden ' +
+                                (expandedHistoryId === item.id
+                                  ? 'border-blue-200 bg-blue-50/30'
+                                  : 'border-transparent hover:border-slate-200 hover:bg-slate-50')
+                              }
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setExpandedHistoryId(
+                                  expandedHistoryId === item.id ? null : item.id
+                                )}
+                                className="w-full text-left px-2.5 py-2"
+                              >
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <div className="truncate font-medium text-xs flex-1 text-slate-700">
+                                    {item.name}
+                                  </div>
+                                  <Badge
+                                    variant="outline"
+                                    className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
+                                  >
+                                    {item.typeLabel}
+                                  </Badge>
+                                </div>
+                                <div className="text-[10px] text-slate-400">{item.date}</div>
+                              </button>
+
+                              {/* 展开预览 */}
+                              {expandedHistoryId === item.id && (
+                                <div className="border-t border-slate-100 flex flex-col">
+                                  <div
+                                    ref={historyPreviewRef}
+                                    className="px-3 py-2 max-h-52 overflow-y-auto text-xs text-slate-600 leading-relaxed whitespace-pre-wrap bg-white select-text"
+                                  >
+                                    {item.content || '（暂无内容）'}
+                                  </div>
+                                  <div className="px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1 h-7 text-xs"
+                                      onClick={() => handleCopyHistoryItem(item)}
+                                    >
+                                      <Copy className="w-3 h-3 mr-1" />
+                                      全选复制
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      className="flex-1 h-7 text-xs"
+                                      style={{ backgroundColor: '#2b6cb0' }}
+                                      onClick={() => handleInsertFromHistory(item)}
+                                    >
+                                      插入到光标处
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* A4 查看弹窗（复用 A4DocumentDialog，支持右侧参考资料抽屉） */}
+      <A4DocumentDialog
+        open={showViewDialog}
+        onOpenChange={setShowViewDialog}
+        title={template?.name || '病历预览'}
+        contentId="docform-view-dialog"
+        showToolbar={true}
+        showCloseButton={false}
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showReference={showViewReference}
+        onShowReferenceChange={setShowViewReference}
+        referenceList={referenceDocList}
+        onInsertToCursor={handleInsertToCursor}
+        paperWidthMm={210}
+        paperHeightMm={297}
+        titleBadge={
+          isStampEnabled && viewStamped ? (
+            <Badge variant="outline" className="text-red-600 border-red-400 h-5 text-[10px]">已盖章</Badge>
+          ) : undefined
+        }
+        footerActions={
+          <>
+            {isStampEnabled && (
+              <Button
+                variant={viewStamped ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => {
+                  const next = !viewStamped;
+                  setViewStamped(next);
+                  try {
+                    localStorage.setItem(
+                      `emr_stamp_status_${record?.id || template?.id}`,
+                      next ? '1' : '0'
+                    );
+                  } catch { /* ignore */ }
+                }}
+                className="gap-1 h-8 text-xs"
+                style={viewStamped ? { backgroundColor: '#dc2626' } : undefined}
+              >
+                <Stamp size={12} />
+                {viewStamped ? '已盖章' : '加盖公章'}
+              </Button>
+            )}
             <Button
               size="sm"
               onClick={() => setShowViewDialog(false)}
               className="gap-1 h-8 text-xs"
               style={{ backgroundColor: '#2b6cb0' }}
             >
-              关闭
+              <Pencil size={12} />
+              重新编辑
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        {record && useRichMode && richHtml ? (
+          <div style={{ width: '100%' }}>
+            <RichTextEditor
+              value={(() => {
+                const rendered = renderRichHtmlForDisplay(richHtml, record.formData);
+                const stampHtml = isStampEnabled && viewStamped
+                  ? `<div style="position:absolute;right:60px;bottom:120px;pointer-events:none;opacity:0.85;z-index:10;"><img src="${new URL(hospitalStampImg, window.location.href).href}" style="width:120px;height:120px;"/></div>`
+                  : '';
+                return rendered + stampHtml;
+              })()}
+              onChange={() => {}}
+              readOnly
+              multiPage
+              showRuler={false}
+              showGrid={false}
+              pageNumberEnabled={pageNumberEnabled}
+              onPageNumberChange={setPageNumberEnabled}
+            />
+          </div>
+        ) : (
+          <div
+            ref={a4ContentRef}
+            style={{ width: '100%' }}
+          />
+        )}
+      </A4DocumentDialog>
     </div>
   );
 }
@@ -2431,10 +3080,35 @@ function isDoctorField(field: DocField): boolean {
 function isStackedField(field: DocField): boolean {
   if (field.fullWidth) return true;
   if (field.type === 'textarea') return true;
-  if ((field.span || 1) === 2) return true;
-  // 标签超过6个汉字（含标点）则换行
+  // span===2 的短字段不再堆叠，保持标签与值同行
+  // 标签超过8个汉字则换行（放宽到8个，让更多字段保持同行）
   const labelLen = field.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
-  if (labelLen > 6) return true;
+  if (labelLen > 8) return true;
+  return false;
+}
+
+// 计算字段标签的合适宽度（按最长标签统一，保证同行对齐）
+function getLabelWidth(field: DocField, allFields?: DocField[]): string {
+  if (!allFields || allFields.length === 0) {
+    const len = Math.max(field.label.replace(/[^\u4e00-\u9fa5]/g, '').length, 2);
+    return `${Math.min(len * 16 + 12, 180)}px`;
+  }
+  let maxLen = 0;
+  for (const f of allFields) {
+    if (isStackedField(f)) continue;
+    const l = f.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
+    if (l > maxLen) maxLen = l;
+  }
+  const len = Math.max(maxLen || 4, 2);
+  return `${Math.min(len * 16 + 12, 200)}px`;
+}
+
+// 判断是否为量表条目 section（需用 columns 布局保证编号连续递增）
+function isScaleItemSection(sectionName: string, fields: DocField[]): boolean {
+  if (/量表因子|量表项目|躯体性焦虑|精神性焦虑|阳性症状|阴性症状|一般精神病理|量表条目|评定项目/.test(sectionName)) {
+    // 进一步确认：字段 label 以数字+点开头（如 "1.xxx"）
+    return fields.some((f) => /^\d+[.．、]/.test(f.label));
+  }
   return false;
 }
 
@@ -2663,6 +3337,767 @@ function InlineDoctorSelect({
   );
 }
 
+// ===== 花括号字段（BraceField）及配套浮层组件 =====
+
+type FieldPopoverType =
+  | 'patient'
+  | 'diagnosis'
+  | 'date'
+  | 'department'
+  | 'ward'
+  | 'doctor'
+  | 'drug'
+  | 'surgery'
+  | 'exam'
+  | 'select'
+  | 'text'
+  | 'none';
+
+/** 根据字段 key 和 label 判断浮层类型 */
+function detectPopoverType(field: DocField): FieldPopoverType {
+  const key = field.key.toLowerCase();
+  const label = field.label || '';
+
+  // textarea / doctor 签名类型字段：保持原生编辑，不加花括号
+  if (field.type === 'textarea') return 'none';
+  if (field.type === 'doctor') return 'none'; // 签名字段保持原样式
+
+  // 患者姓名字段 → 患者搜索
+  // 排除：医生/医师/主任/术者/麻醉等医务人员姓名字段
+  if (
+    /姓名|patientname|patient_name/.test(label + key) &&
+    !/医生|医师|主任|术者|麻醉|主治|经治|上级|值班|查房|会诊|签名/.test(label) &&
+    !/doctor|physician|surgeon|anesthesiologist|signature/.test(key) &&
+    (field.type === 'text')
+  ) {
+    return 'patient';
+  }
+
+  // 显式类型
+  if (field.type === 'date') return 'date';
+  if (field.type === 'select' || isRelationField(field)) return 'select';
+  if (field.type === 'department' || isDepartmentField(field)) return 'department';
+  if (isDoctorField(field)) return 'doctor';
+  if (field.type === 'surgery') return 'surgery';
+  if (field.type === 'exam') return 'exam';
+  if (field.type === 'drug') return 'drug';
+
+  // 诊断字段
+  if (isDiagnosisField(field)) return 'diagnosis';
+
+  // 关键词匹配（label + key）
+  const combined = label + key;
+  if (/病区|ward/.test(combined)) return 'ward';
+  if (/日期|时间|date|time/.test(combined)) return 'date';
+  if (/科室|科别|department|dept/.test(combined)) return 'department';
+  if (/医师|医生|doctor|physician|surgeon/.test(combined)) return 'doctor';
+  if (/药品|药名|drug|medicine/.test(combined)) return 'drug';
+  if (/手术|operation|surgery/.test(combined)) return 'surgery';
+  if (/检查|检验|exam/.test(combined)) return 'exam';
+  if (/诊断|diagnos/.test(combined)) return 'diagnosis';
+
+  return 'text'; // 纯文本字段，点击可编辑输入
+}
+
+/** 患者字段映射：选患者后自动填充哪些字段 */
+const PATIENT_FIELD_MAP: Array<{ key: string; getValue: (p: Patient) => string }> = [
+  { key: 'patientName', getValue: (p) => p.name },
+  { key: 'name', getValue: (p) => p.name },
+  { key: 'patientGender', getValue: (p) => p.gender },
+  { key: 'gender', getValue: (p) => p.gender },
+  { key: 'sex', getValue: (p) => p.gender },
+  { key: 'patientAge', getValue: (p) => String(p.age) },
+  { key: 'age', getValue: (p) => String(p.age) },
+  { key: 'inpatientNo', getValue: (p) => p.inpatientNo || '' },
+  { key: 'outpatientNo', getValue: (p) => p.outpatientNo || '' },
+  { key: 'patientNo', getValue: (p) => p.patientNo || '' },
+  { key: 'department', getValue: (p) => p.department },
+  { key: 'patientDept', getValue: (p) => p.department },
+  { key: 'ward', getValue: (p) => p.ward || '' },
+  { key: 'patientWard', getValue: (p) => p.ward || '' },
+  { key: 'bedNo', getValue: (p) => p.bedNo || '' },
+  { key: 'bedNumber', getValue: (p) => p.bedNo || '' },
+  { key: 'admissionDate', getValue: (p) => p.admissionDate || '' },
+  { key: 'admitDate', getValue: (p) => p.admissionDate || '' },
+  { key: 'phone', getValue: (p) => p.phone },
+  { key: 'idCard', getValue: (p) => p.idCard },
+  { key: 'address', getValue: (p) => p.address },
+];
+
+/** 花括号字段：显示 {{值或占位名}}，点击弹出对应浮层 */
+function BraceField({
+  value,
+  label,
+  popoverType,
+  field,
+  sectionFields,
+  formData,
+  onChange,
+  onBatchUpdate,
+  placeholder,
+}: {
+  value: string;
+  label: string;
+  popoverType: FieldPopoverType;
+  field: DocField;
+  sectionFields: DocField[];
+  formData: Record<string, string | string[]>;
+  onChange: (val: string) => void;
+  onBatchUpdate?: (updates: Record<string, string>) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const displayText = value || placeholder || label;
+  const hasValue = !!value;
+
+  useEffect(() => {
+    if (open && searchInputRef.current && popoverType !== 'date' && popoverType !== 'select') {
+      searchInputRef.current.focus();
+    }
+  }, [open, popoverType]);
+
+  // 选患者后的批量填充
+  const handlePatientSelect = (patient: Patient) => {
+    if (onBatchUpdate) {
+      const updates: Record<string, string> = {};
+      const sectionKeys = new Set(sectionFields.map((f) => f.key));
+      for (const mapping of PATIENT_FIELD_MAP) {
+        if (sectionKeys.has(mapping.key)) {
+          const v = mapping.getValue(patient);
+          if (v) updates[mapping.key] = v;
+        }
+      }
+      // 确保当前字段也被更新
+      updates[field.key] = mappingGetValue(field.key, patient) || patient.name;
+      onBatchUpdate(updates);
+    } else {
+      onChange(patient.name);
+    }
+    setOpen(false);
+    setSearchText('');
+  };
+
+  // 诊断选择
+  const handleDiagnosisSelect = (entry: IcdEntry) => {
+    const display = `${entry.name}（${entry.code.replace(/^icd1[01]:/i, '')}）`;
+    onChange(display);
+    setOpen(false);
+    setSearchText('');
+  };
+
+  // 日期选择辅助
+  const { date: datePart, time: timePart } = splitDateTime(value);
+
+  // 科室列表
+  const deptNames = useMemo(
+    () => EXTRA_DEPARTMENTS.map((d) => d.name),
+    [],
+  );
+
+  // 病区列表：从床位数据提取所有不重复病区
+  const wardNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const bed of BED_LIST) {
+      if (bed.ward) set.add(bed.ward);
+    }
+    return Array.from(set).sort();
+  }, []);
+
+  // 医生数据
+  const { doctors: doctorList, loading: doctorsLoading } = useDoctors();
+  const deptField = sectionFields.find(
+    (f) => isDepartmentField(f) && f.key !== field.key,
+  );
+  const deptValue = deptField ? String(formData[deptField.key] || '') : '';
+
+  const filteredDoctors = useMemo(() => {
+    let list = doctorList;
+    if (deptValue) {
+      list = list.filter((d) => d.department === deptValue);
+    }
+    if (searchText.trim()) {
+      const kw = searchText.trim().toLowerCase();
+      list = list.filter(
+        (d) =>
+          d.name.toLowerCase().includes(kw) ||
+          d.department.toLowerCase().includes(kw) ||
+          d.title.toLowerCase().includes(kw),
+      );
+    }
+    return list.slice(0, 50);
+  }, [doctorList, deptValue, searchText]);
+
+  // 药品数据（默认展示部分，搜索时用 searchDrugSpecs）
+  const drugEntries = useMemo(() => DRUG_SPEC_LIST.slice(0, 30), []);
+  const filteredDrugs = useMemo(() => {
+    if (!searchText.trim()) return drugEntries;
+    return searchDrugSpecs(searchText).slice(0, 50);
+  }, [drugEntries, searchText]);
+
+  // 手术数据（默认展示前30条，搜索用 searchSurgeries）
+  const surgeryEntries = useMemo(() => SURGERY_LIBRARY.slice(0, 30), []);
+  const filteredSurgeries = useMemo(() => {
+    if (!searchText.trim()) return surgeryEntries;
+    return searchSurgeries(searchText).slice(0, 50);
+  }, [surgeryEntries, searchText]);
+
+  // 检查项目数据（用 searchExamItems 搜索，默认显示前30条）
+  const examEntries = useMemo(() => EXAM_ITEMS.slice(0, 30), []);
+  const filteredExams = useMemo(() => {
+    if (!searchText.trim()) return examEntries;
+    return searchExamItems(searchText).slice(0, 50);
+  }, [searchText, examEntries]);
+
+  // ICD 诊断搜索（预加载 + 搜索）
+  const [icdResults, setIcdResults] = useState<IcdEntry[]>([]);
+  const [icdLoaded, setIcdLoaded] = useState(false);
+  useEffect(() => {
+    if (popoverType !== 'diagnosis') return;
+    if (!icdLoaded) {
+      loadIcd10().then(() => setIcdLoaded(true)).catch(() => setIcdLoaded(true));
+    }
+    if (!searchText.trim()) {
+      setIcdResults([]);
+      return;
+    }
+    const results = searchIcd(searchText, { limit: 30, version: 'ICD-10' });
+    setIcdResults(results);
+  }, [searchText, popoverType, icdLoaded]);
+
+  // 患者搜索
+  const patientResults = useMemo(() => {
+    if (!searchText.trim()) return SAMPLE_PATIENTS.slice(0, 10);
+    return searchSamplePatients(searchText).slice(0, 20);
+  }, [searchText]);
+
+  // 渲染浮层内容
+  const renderPopoverContent = () => {
+    switch (popoverType) {
+      case 'patient':
+        return (
+          <div className="p-2 space-y-2">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索患者姓名/住院号/床号"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {patientResults.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配患者</div>
+              ) : (
+                patientResults.map((p: Patient) => (
+                  <div
+                    key={p.id}
+                    className="px-2 py-2 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors border-b border-slate-100 last:border-b-0"
+                    onClick={() => handlePatientSelect(p)}
+                  >
+                    <div className="font-medium text-slate-800">
+                      {p.name}
+                      <span className="ml-2 text-xs text-slate-500 font-normal">{p.gender} · {p.age}岁</span>
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {p.department} {p.ward ? `· ${p.ward}` : ''} {p.bedNo ? `· ${p.bedNo}床` : ''}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">{p.patientNo}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+
+      case 'diagnosis':
+        return (
+          <div className="p-2 space-y-2">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索诊断名称/ICD编码/拼音"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {!searchText.trim() ? (
+                <div className="py-6 text-center text-sm text-slate-400">请输入关键词搜索</div>
+              ) : icdResults.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配诊断</div>
+              ) : (
+                icdResults.map((entry) => {
+                  const cleanCode = entry.code.replace(/^icd1[01]:/i, '');
+                  return (
+                    <div
+                      key={entry.key}
+                      className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors border-b border-slate-100 last:border-b-0"
+                      onClick={() => handleDiagnosisSelect(entry)}
+                    >
+                      <span className="text-slate-700">{entry.name}</span>
+                      <span className="ml-2 text-xs font-mono text-slate-400">{cleanCode}</span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+
+      case 'date': {
+        const dateObj = datePart ? new Date(datePart) : undefined;
+        const hasTime = /time|时间|时刻|startTime|endTime|recordTime|arrivalTime|admissionTime|dischargeTime|operationTime/i.test(field.key) || /时间|时刻/.test(field.label);
+        return (
+          <div className="p-2 space-y-2 w-[280px]">
+            <Calendar
+              mode="single"
+              selected={dateObj}
+              onSelect={(d) => {
+                if (d) {
+                  if (hasTime && timePart) {
+                    onChange(`${formatDate(d)} ${timePart}`);
+                  } else if (hasTime) {
+                    onChange(`${formatDate(d)} 00:00`);
+                  } else {
+                    onChange(formatDate(d));
+                  }
+                }
+              }}
+              initialFocus
+            />
+            {hasTime && (
+              <div className="flex items-center gap-2 px-1">
+                <span className="text-xs text-slate-500 w-12">时间</span>
+                <input
+                  type="time"
+                  value={timePart || '00:00'}
+                  onChange={(e) => {
+                    const d = datePart || formatDate(new Date());
+                    onChange(`${d} ${e.target.value}`);
+                  }}
+                  className="flex-1 h-7 text-xs px-2 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            )}
+            <div className="flex gap-1.5 pt-1 px-1">
+              {['今天', '明天', '昨天'].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className="px-2 py-1 text-xs bg-slate-100 text-slate-600 rounded hover:bg-blue-100 hover:text-blue-600 transition-colors"
+                  onClick={() => {
+                    const base = new Date();
+                    if (d === '明天') base.setDate(base.getDate() + 1);
+                    if (d === '昨天') base.setDate(base.getDate() - 1);
+                    const v = formatDate(base);
+                    if (hasTime) {
+                      const t = timePart || '00:00';
+                      onChange(`${v} ${t}`);
+                    } else {
+                      onChange(v);
+                    }
+                    setOpen(false);
+                  }}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      case 'department':
+      case 'ward': {
+        const items = popoverType === 'department' ? deptNames : wardNames;
+        const filtered = searchText.trim()
+          ? items.filter((n) => n.toLowerCase().includes(searchText.trim().toLowerCase())).slice(0, 50)
+          : items.slice(0, 30);
+        return (
+          <div className="p-2 space-y-2 w-[280px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder={popoverType === 'department' ? '搜索科室' : '搜索病区'}
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {filtered.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配结果</div>
+              ) : (
+                filtered.map((name) => (
+                  <div
+                    key={name}
+                    className={`px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors ${
+                      value === name ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                    }`}
+                    onClick={() => {
+                      onChange(name);
+                      setOpen(false);
+                      setSearchText('');
+                    }}
+                  >
+                    {name}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      case 'doctor':
+        return (
+          <div className="p-2 space-y-2 w-[280px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索医师姓名/科室/职称"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {doctorsLoading ? (
+                <div className="py-6 text-center text-sm text-slate-400">加载中...</div>
+              ) : filteredDoctors.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配医师</div>
+              ) : (
+                filteredDoctors.map((doctor: Doctor) => {
+                  const titleField = sectionFields.find(
+                    (f) => /职称/.test(f.label) && f.key !== field.key,
+                  );
+                  return (
+                    <div
+                      key={doctor.id}
+                      className={`px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors ${
+                        value === doctor.name ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                      }`}
+                      onClick={() => {
+                        onChange(doctor.name);
+                        if (titleField && doctor.title && onBatchUpdate) {
+                          onBatchUpdate({ [titleField.key]: doctor.title });
+                        }
+                        setOpen(false);
+                        setSearchText('');
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium">
+                          {doctor.name}
+                          {doctor.isDirector && (
+                            <span className="ml-1 text-xs text-amber-600 font-normal">（主任）</span>
+                          )}
+                        </span>
+                        <span className="text-xs text-blue-600">{doctor.title}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{doctor.department}</div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+
+      case 'drug':
+        return (
+          <div className="p-2 space-y-2 w-[320px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索药品名称/规格"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {filteredDrugs.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配药品</div>
+              ) : (
+                filteredDrugs.map((drug: DrugSpecItem) => (
+                  <div
+                    key={drug.id || drug.genericName + drug.spec}
+                    className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors"
+                    onClick={() => {
+                      const display = `${drug.genericName}（${drug.brandName}）${drug.spec}`;
+                      onChange(display);
+                      setOpen(false);
+                      setSearchText('');
+                    }}
+                  >
+                    <div className="text-slate-700">{drug.genericName}</div>
+                    <div className="text-xs text-slate-500">{drug.brandName} · {drug.spec}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+
+      case 'surgery':
+        return (
+          <div className="p-2 space-y-2 w-[320px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索手术名称"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {filteredSurgeries.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配手术</div>
+              ) : (
+                filteredSurgeries.map((surg: SurgeryItem) => (
+                  <div
+                    key={surg.id}
+                    className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors"
+                    onClick={() => {
+                      const grade = getSurgeryGrade(surg);
+                      onChange(surg.name);
+                      // 手术→麻醉/等级/切口联动
+                      if (onBatchUpdate && sectionFields.length > 0) {
+                        const updates: Record<string, string> = {};
+                        const GRADE_LABEL: Record<SurgeryGrade, string> = {
+                          '一级': '一级手术',
+                          '二级': '二级手术',
+                          '三级': '三级手术',
+                          '四级': '四级手术',
+                        };
+                        const ANESTHESIA_BY_GRADE: Record<SurgeryGrade, string> = {
+                          '一级': '局部麻醉',
+                          '二级': '局部麻醉',
+                          '三级': '椎管内麻醉',
+                          '四级': '全身麻醉',
+                        };
+                        const DEFAULT_INCISION = 'Ⅰ类切口';
+                        // 默认麻醉方式集合（用户未手动修改过的判定依据：空值或与默认推断值相同系列）
+                        const defaultAnesthesiaSet = new Set(['', '局部麻醉', '椎管内麻醉', '全身麻醉', '神经阻滞麻醉', '表面麻醉']);
+                        // 切口类别默认集合
+                        const defaultIncisionSet = new Set([
+                          '', 'Ⅰ类切口', 'Ⅱ类切口', 'Ⅲ类切口', 'Ⅳ类切口',
+                          'Ⅰ类切口（清洁）', 'Ⅱ类切口（清洁-污染）', 'Ⅲ类切口（污染）', 'Ⅳ类切口（感染）',
+                        ]);
+                        for (const f of sectionFields) {
+                          if (f.key === field.key) continue;
+                          const k = f.key.toLowerCase();
+                          const curVal = String(formData[f.key] || '');
+                          // 麻醉方式字段：key 含 anesthesia
+                          if (/anesthesia/i.test(k) || /麻醉方式|麻醉方法/.test(f.label)) {
+                            // 只在值为空或仍为默认候选项时覆盖（避免冲掉用户手动修改）
+                            if (defaultAnesthesiaSet.has(curVal)) {
+                              updates[f.key] = ANESTHESIA_BY_GRADE[grade];
+                            }
+                          }
+                          // 手术等级/级别字段：key 含 surgeryLevel 或 operationLevel，或 label 含 手术级别/手术等级
+                          else if (/surgerylevel|operationlevel/i.test(k) || /手术级别|手术等级/.test(f.label)) {
+                            // 等级字段若为 select，选项可能是「一级」或「一级手术」两种格式
+                            // 只在值为空时写入，避免覆盖已有值
+                            if (!curVal) {
+                              // 优先匹配 options 中的格式
+                              if (f.options && f.options.length > 0) {
+                                const matchGrade = f.options.find((opt: string) => opt === grade || opt === GRADE_LABEL[grade]);
+                                updates[f.key] = matchGrade || GRADE_LABEL[grade];
+                              } else {
+                                updates[f.key] = GRADE_LABEL[grade];
+                              }
+                            }
+                          }
+                          // 切口类别字段：key 含 incision
+                          else if (/incision/i.test(k) || /切口类别|切口等级|伤口分级|手术切口/.test(f.label)) {
+                            if (defaultIncisionSet.has(curVal) || !curVal) {
+                              // 优先匹配 options 中的格式
+                              if (f.options && f.options.length > 0) {
+                                const matchInc = f.options.find((opt: string) => opt === DEFAULT_INCISION || opt.startsWith(DEFAULT_INCISION));
+                                updates[f.key] = matchInc || DEFAULT_INCISION;
+                              } else {
+                                updates[f.key] = DEFAULT_INCISION;
+                              }
+                            }
+                          }
+                        }
+                        if (Object.keys(updates).length > 0) {
+                          onBatchUpdate(updates);
+                        }
+                      }
+                      setOpen(false);
+                      setSearchText('');
+                    }}
+                  >
+                    <div className="text-slate-700">{surg.name}</div>
+                    {surg.dept && (
+                      <div className="text-xs text-slate-400">{surg.dept}</div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+
+      case 'exam':
+        return (
+          <div className="p-2 space-y-2 w-[320px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索检查项目/编码"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {filteredExams.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配项目</div>
+              ) : (
+                filteredExams.map((exam: ExamItem) => (
+                  <div
+                    key={exam.id}
+                    className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors"
+                    onClick={() => {
+                      onChange(exam.name);
+                      setOpen(false);
+                      setSearchText('');
+                    }}
+                  >
+                    <div className="text-slate-700">{exam.name}</div>
+                    <div className="text-xs text-slate-400">
+                      <span className="font-mono">{exam.code}</span>
+                      {exam.category && <span className="ml-2">{exam.category}</span>}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+
+      case 'select': {
+        const options = field.type === 'select' ? (field.options || []) : RELATION_OPTIONS;
+        return (
+          <div className="p-2 w-[220px]">
+            <div className="max-h-[240px] overflow-y-auto">
+              {options.map((opt: string) => (
+                <div
+                  key={opt}
+                  className={`px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors ${
+                    value === opt ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                  }`}
+                  onClick={() => {
+                    onChange(opt);
+                    setOpen(false);
+                  }}
+                >
+                  {opt}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      case 'text':
+      default:
+        // 纯文本字段：输入框直接编辑
+        return (
+          <div className="p-2 w-[280px]">
+            <Input
+              ref={searchInputRef as any}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={placeholder || label}
+              className="h-8 text-sm"
+            />
+          </div>
+        );
+    }
+  };
+
+  if (popoverType === 'none') {
+    return null; // 不应该走到这里，由调用方判断
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={`
+            inline-flex items-baseline text-left
+            bg-transparent border-0 p-0 cursor-pointer
+            transition-colors
+            brace-field-trigger
+          `}
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            fontSize: 'inherit',
+            lineHeight: 'inherit',
+            color: hasValue ? '#475569' : '#94a3b8',
+            backgroundColor: '#f8fafc',
+            padding: '0 2px',
+            whiteSpace: 'nowrap',
+            borderRadius: 0,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = '#f1f5f9';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = '#f8fafc';
+          }}
+          title={`点击编辑：${label}`}
+        >
+          <span style={{ color: hasValue ? '#94a3b8' : '#cbd5e1', fontWeight: 500 }}>{'{{'}</span>
+          <span
+            className="max-w-[200px] truncate"
+            style={{ verticalAlign: 'baseline' }}
+          >
+            {displayText}
+          </span>
+          <span style={{ color: hasValue ? '#94a3b8' : '#cbd5e1', fontWeight: 500 }}>{'}}'}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="p-0 z-[9999] shadow-xl border border-slate-200"
+        align="start"
+        side="bottom"
+        sideOffset={2}
+        style={{ minWidth: '260px' }}
+      >
+        {renderPopoverContent()}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** 从 Patient 对象按字段 key 取值 */
+function mappingGetValue(key: string, patient: Patient): string {
+  for (const mapping of PATIENT_FIELD_MAP) {
+    if (mapping.key === key) return mapping.getValue(patient);
+  }
+  return '';
+}
+
 function renderFormSections(
   fields: DocField[],
   formData: Record<string, string | string[]>,
@@ -2726,18 +4161,160 @@ function renderFormSections(
     return dateFields[0];
   };
 
-  const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
-    // 智能识别：科室字段优先匹配
-    if (isDepartmentField(field)) {
-      return (
-        <InlineDepartmentSelect
-          value={getStr(field.key)}
-          onChange={(name) => updateField(field.key, name)}
-          placeholder={field.placeholder || '请选择科室'}
+  // 纸面就地输入富文本组件：contenteditable + 悬浮工具栏（加粗/有序/无序列表）
+  const InlineRichTextarea = ({ value, onChange, placeholder, isBodyText }: {
+    value: string;
+    onChange: (val: string) => void;
+    placeholder?: string;
+    isBodyText: boolean;
+  }) => {
+    const editorRef = useRef<HTMLDivElement>(null);
+    const [showToolbar, setShowToolbar] = useState(false);
+    const [toolbarPos, setToolbarPos] = useState({ top: 0, left: 0 });
+    const lastValueRef = useRef(value);
+
+    // 初次挂载 & value 从外部变化时同步内容（避免光标跳动，只在真正不同步时更新）
+    useEffect(() => {
+      const el = editorRef.current;
+      if (!el) return;
+      // 如果当前值与外部传入值不一致，且编辑器没有焦点，则更新
+      if (lastValueRef.current !== value && document.activeElement !== el) {
+        el.innerHTML = value || '';
+        lastValueRef.current = value;
+      }
+    }, [value]);
+
+    useEffect(() => {
+      const el = editorRef.current;
+      if (el && el.innerHTML !== value) {
+        el.innerHTML = value || '';
+        lastValueRef.current = value;
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handleInput = () => {
+      const el = editorRef.current;
+      if (!el) return;
+      const html = el.innerHTML;
+      lastValueRef.current = html;
+      onChange(html);
+    };
+
+    const updateToolbarPos = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        setShowToolbar(false);
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        setShowToolbar(false);
+        return;
+      }
+      const editorRect = editorRef.current?.getBoundingClientRect();
+      if (!editorRect) return;
+      setToolbarPos({
+        top: rect.top - editorRect.top - 36,
+        left: Math.max(0, rect.left - editorRect.left + rect.width / 2 - 80),
+      });
+      setShowToolbar(true);
+    };
+
+    const execCmd = (cmd: string, val?: string) => {
+      document.execCommand(cmd, false, val);
+      handleInput();
+      editorRef.current?.focus();
+      updateToolbarPos();
+    };
+
+    const handleSelect = () => {
+      setTimeout(updateToolbarPos, 10);
+    };
+
+    const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+      // 点击工具栏时不失焦保存
+      setTimeout(() => {
+        const active = document.activeElement;
+        const toolbar = document.querySelector('.inline-rich-toolbar');
+        if (toolbar && toolbar.contains(active as Node)) return;
+        setShowToolbar(false);
+        handleInput();
+      }, 150);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Ctrl/Cmd + B 加粗
+      if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+        e.preventDefault();
+        execCmd('bold');
+      }
+    };
+
+    return (
+      <div className="relative w-full">
+        {showToolbar && (
+          <div
+            className="inline-rich-toolbar absolute z-10 flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1 py-1 shadow-md"
+            style={{ top: `${toolbarPos.top}px`, left: `${toolbarPos.left}px` }}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <button
+              type="button"
+              onClick={() => execCmd('bold')}
+              className="flex h-6 w-6 items-center justify-center rounded text-sm font-bold hover:bg-slate-100"
+              title="加粗"
+            >
+              B
+            </button>
+            <button
+              type="button"
+              onClick={() => execCmd('insertOrderedList')}
+              className="flex h-6 w-6 items-center justify-center rounded text-xs hover:bg-slate-100"
+              title="有序列表"
+            >
+              1.
+            </button>
+            <button
+              type="button"
+              onClick={() => execCmd('insertUnorderedList')}
+              className="flex h-6 w-6 items-center justify-center rounded text-xs hover:bg-slate-100"
+              title="无序列表"
+            >
+              •
+            </button>
+          </div>
+        )}
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={handleInput}
+          onBlur={handleBlur}
+          onSelect={handleSelect}
+          onKeyDown={handleKeyDown}
+          data-placeholder={placeholder}
+          className="w-full outline-none doc-field-textarea inline-rich-content"
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            fontSize: '14px',
+            lineHeight: '1.8',
+            minHeight: '60px',
+            padding: '4px 0 6px 0',
+            wordBreak: 'break-word',
+            whiteSpace: 'pre-wrap',
+            textIndent: isBodyText ? '2em' : 0,
+            color: value && value !== '<br>' ? '#0f172a' : '#94a3b8',
+          }}
         />
-      );
-    }
+      </div>
+    );
+  };
+
+  const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
     // type='doctor' 字段：签名样式（多医生 + 姓名+签名图并排 + 日期在下方）
+    // 保持原有签名样式，不改花括号
     if (field.type === 'doctor') {
       const names = getArr(field.key);
       // 找同 section 的签名字段配对日期
@@ -2919,217 +4496,60 @@ function renderFormSections(
         </div>
       );
     }
-    // 智能识别：text 类型的医师字段（非签名，用下拉选择）
-    if (isDoctorField(field)) {
-      // 找到同 section 的科室字段值，用于医生列表过滤
-      const deptField = sectionFields.find(
-        (f) => isDepartmentField(f) && f.key !== field.key,
-      );
-      const deptValue = deptField ? getStr(deptField.key) : '';
-      // 找到同 section 的职称字段，选医生后自动填充
-      const titleField = sectionFields.find(
-        (f) => /职称/.test(f.label) && f.key !== field.key,
-      );
-      const handleDoctorSelect = (doctor: Doctor) => {
-        updateField(field.key, doctor.name);
-        if (titleField && doctor.title) {
-          updateField(titleField.key, doctor.title);
-        }
-      };
+    // textarea 长字段：纸面就地输入（contenteditable + 浮动工具栏：加粗/有序/无序列表）
+    if (field.type === 'textarea') {
+      const isBodyText = /主诉|现病史|既往史|个人史|家族史|婚育史|月经史|生育史|过敏史|用药史|体格检查|专科情况|专科检查|辅助检查|病例特点|拟诊讨论|病程记录|查房记录|护理记录|病情告知|病历摘要|治疗经过|诊疗经过|出院情况|出院医嘱|手术经过|会诊意见|健康教育|护理评估|护理计划|讨论意见|交班小结|阶段小结|康复计划|用药指导|饮食指导|一般检查|系统检查|鉴别诊断|诊疗计划|治疗计划|处理意见|评估|医嘱|报告|死亡|会诊|转科|交接班|随访|营养|疼痛|患者目前病情|目前病情|目前诊断|主要症状|体征|辅助检查结果|拒绝原因|患者声明|患者意见|转科原因|营养评估|疼痛评估|质控|培训记录|会议记录|工作总结|申请|处方|同意书|门诊诊断|诊断|初步诊断|影像检查报告|化验检查结果|其他检查资料|在线评估所见|疗效评估|患者提供资料|目前用药|病程\/症状持续时间|既往诊断/.test(field.label);
+      const rawVal = formData[field.key];
+      const val = Array.isArray(rawVal) ? rawVal.join('') : (rawVal || '');
       return (
-        <InlineDoctorSelect
-          value={getStr(field.key)}
-          onChange={(name) => updateField(field.key, name)}
-          department={deptValue || undefined}
-          onSelectDoctor={handleDoctorSelect}
-          placeholder={field.placeholder || '请选择医师'}
+        <InlineRichTextarea
+          value={val}
+          onChange={(val: string) => updateField(field.key, val)}
+          placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
+          isBodyText={isBodyText}
         />
       );
     }
-    if (isDiagnosisField(field)) {
+    // 所有短字段（text/number/department/select/date/surgery/exam/drug/diagnosis/ward/doctor 等）
+    // 统一用花括号样式 + 点击弹浮层
+    const popoverType = detectPopoverType(field);
+    if (popoverType === 'none') {
+      // 极端情况：理论上不会走到这里
       return (
-        <div className="flex-1 w-full">
-          <IcdSearchInput
-            value={getStr(field.key)}
-            onChange={(v) => updateField(field.key, v)}
-            placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-            rows={field.type === 'textarea' ? 4 : 1}
-            enableNumbering
-            className="text-sm doc-emr-icd"
-          />
-        </div>
-      );
-    }
-    if (field.type === 'surgery') {
-      return (
-        <div className="flex-1 w-full">
-          <SurgerySelect
-            value={getStr(field.key)}
-            onChange={(s: SurgeryItem | null) =>
-              updateField(field.key, s ? s.name : '')
-            }
-            placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          />
-        </div>
-      );
-    }
-    if (field.type === 'exam') {
-      const val = formData[field.key] ? getStr(field.key).split('\n').filter(Boolean) : [];
-      return (
-        <div className="flex-1 w-full">
-          <ExamItemSelect
-            value={val}
-            onChange={(items: ExamItem[]) =>
-              updateField(field.key, items.map((i) => i.name).join('\n'))
-            }
-            placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          />
-        </div>
-      );
-    }
-    if (field.type === 'drug') {
-      return (
-        <div className="flex-1 w-full">
-          <DrugSelect
-            value={getStr(field.key)}
-            onChange={(drug: DrugSpecItem | null) =>
-              updateField(field.key, drug ? `${drug.genericName}（${drug.brandName}）${drug.spec}` : '')
-            }
-            placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-            triggerClassName="border-0 border-b border-slate-300 rounded-none bg-transparent h-7 px-1 text-left justify-start font-normal shadow-none hover:bg-transparent hover:border-slate-400"
-          />
-        </div>
-      );
-    }
-    if (field.type === 'select' || isRelationField(field)) {
-      const options = field.type === 'select' ? (field.options || []) : RELATION_OPTIONS;
-      return (
-        <Select
-          value={getStr(field.key)}
-          onValueChange={(v) => updateField(field.key, v)}
-        >
-          <SelectTrigger
-            className="flex-1 w-full text-sm border-0 border-b border-slate-300 rounded-none bg-transparent focus:ring-0 doc-field-select"
-            style={{
-              fontFamily: '"SimSun", "宋体", serif',
-              height: '26px',
-              padding: '2px 4px',
-              lineHeight: '22px',
-              borderBottomColor: '#cbd5e1',
-              boxSizing: 'border-box',
-              minWidth: '3em',
-            }}
-          >
-            <SelectValue placeholder="请选择" />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((opt: string) => (
-              <SelectItem key={opt} value={opt}>
-                {opt}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      );
-    }
-    if (field.type === 'date') {
-      const val = getStr(field.key);
-      const hasTime = /time|时间|时刻|startTime|endTime|recordTime|arrivalTime|admissionTime|dischargeTime|operationTime/i.test(field.key) || /时间|时刻/.test(field.label);
-      const { date: datePart, time: timePart } = splitDateTime(val);
-      const dateObj = datePart ? new Date(datePart) : undefined;
-      if (!hasTime) {
-        // 纯日期字段：只显示日期选择器
-        return (
-          <div className="flex-1 w-full min-w-0">
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className={`w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                  style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '100px' }}
-                >
-                  <span className="inline-flex items-center gap-1 w-full overflow-hidden">
-                    <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
-                    <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
-                  </span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
-                <Calendar
-                  mode="single"
-                  selected={dateObj}
-                  onSelect={(d) => {
-                    if (d) {
-                      updateField(field.key, formatDate(d));
-                    }
-                  }}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        );
-      }
-      // 含时间的日期字段：单个 datetime-local 输入
-      const dateTimeLocalVal = toDateTimeLocal(val);
-      return (
-        <div className="flex-1 w-full min-w-0">
-          <input
-            type="datetime-local"
-            value={dateTimeLocalVal}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v) {
-                const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                if (m) {
-                  updateField(field.key, `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
-                }
-              } else {
-                updateField(field.key, '');
-              }
-            }}
-            className="w-full h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-800"
-            style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: '160px' }}
-          />
-        </div>
-      );
-    }
-    if (field.type === 'textarea') {
-      const isBodyText = /主诉|现病史|既往史|个人史|家族史|婚育史|月经史|生育史|过敏史|用药史|体格检查|专科情况|专科检查|辅助检查|病例特点|拟诊讨论|病程记录|查房记录|护理记录|病情告知|病历摘要|治疗经过|诊疗经过|出院情况|出院医嘱|手术经过|会诊意见|健康教育|护理评估|护理计划|讨论意见|交班小结|阶段小结|康复计划|用药指导|饮食指导|一般检查|系统检查|鉴别诊断|诊疗计划|治疗计划|处理意见|评估|医嘱|报告|死亡|会诊|转科|交接班|随访|营养|疼痛|患者目前病情|目前病情|目前诊断|主要症状|体征|辅助检查结果|拒绝原因|患者声明|患者意见|转科原因|营养评估|疼痛评估|质控|培训记录|会议记录|工作总结|申请|处方|同意书|门诊诊断|诊断|初步诊断|影像检查报告|化验检查结果|其他检查资料|在线评估所见|疗效评估|患者提供资料|目前用药|病程\/症状持续时间|既往诊断/.test(field.label);
-      return (
-        <Textarea
+        <Input
+          type={field.type === 'number' ? 'number' : 'text'}
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
-          placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border-0 border-b border-slate-300 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          placeholder={field.placeholder || '请输入'}
+          className="flex-1 w-full text-sm border-0 border-b border-slate-300 rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.8',
-            minHeight: '60px',
-            padding: '4px 0 6px 0',
+            height: '26px',
+            padding: '2px 4px',
+            lineHeight: '22px',
             borderBottomColor: '#cbd5e1',
             boxSizing: 'border-box',
-            textIndent: isBodyText ? '2em' : 0,
+            minWidth: '3em',
           }}
         />
       );
     }
+    const fieldValue = getStr(field.key);
     return (
-      <Input
-        type={field.type === 'number' ? 'number' : 'text'}
-        value={formData[field.key] || ''}
-        onChange={(e) => updateField(field.key, e.target.value)}
-        placeholder={field.placeholder || '请输入'}
-        className="flex-1 w-full text-sm border-0 border-b border-slate-300 rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
-        style={{
-          fontFamily: '"SimSun", "宋体", serif',
-          height: '26px',
-          padding: '2px 4px',
-          lineHeight: '22px',
-          borderBottomColor: '#cbd5e1',
-          boxSizing: 'border-box',
-          minWidth: '3em',
+      <BraceField
+        value={fieldValue}
+        label={field.label}
+        popoverType={popoverType}
+        field={field}
+        sectionFields={sectionFields}
+        formData={formData}
+        onChange={(val: string) => updateField(field.key, val)}
+        onBatchUpdate={(updates: Record<string, string>) => {
+          for (const [k, v] of Object.entries(updates)) {
+            updateField(k, v);
+          }
         }}
+        placeholder={field.placeholder}
       />
     );
   };
@@ -3158,16 +4578,36 @@ function renderFormSections(
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
-    const secNum = visibleSectionIndex(si);
-    const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
+    const sectionEn = SECTION_EN_MAP[section.name] || '';
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
-          <div
-            className={`font-bold doc-section-title ${titleClass}`}
-            style={{ fontSize: '15px', marginTop: '16px', marginBottom: '10px', paddingTop: '2px', paddingBottom: '2px', textAlign: isConsent ? 'center' : 'left', letterSpacing: isConsent ? '2px' : '1px' }}
-          >
-            {secNumberPrefix}{section.name}
+          <div style={{ borderTop: '1px solid #cbd5e1', paddingTop: '10px', marginTop: '14px' }}>
+            <div
+              className={`font-bold doc-section-title section-title ${titleClass}`}
+              style={{ fontSize: '15px', marginBottom: '2px', textAlign: 'left', letterSpacing: '1px' }}
+            >
+              {section.name}
+            </div>
+            {sectionEn && (
+              <div
+                className="section-title-en"
+                style={{
+                  fontSize: '11px',
+                  color: '#475569',
+                  fontFamily: "'Times New Roman', Times, serif",
+                  textTransform: 'uppercase',
+                  letterSpacing: '0',
+                  textAlign: 'left',
+                  marginBottom: '8px',
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  transformOrigin: 'left',
+                }}
+              >
+                {sectionEn}
+              </div>
+            )}
           </div>
         )}
         {showPatientInfoInSection && (
@@ -3175,10 +4615,45 @@ function renderFormSections(
             {patientInfoBar}
           </div>
         )}
-      <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
+      {isScaleItemSection(section.name, section.fields) ? (
+        <div className="scale-items-columns">
+          {section.fields.map((field) => {
+            const stacked = isStackedField(field);
+            const labelWidth = getLabelWidth(field, section.fields);
+            return (
+              <div
+                key={field.key}
+                className={`scale-item ${stacked ? 'flex-col gap-1' : 'flex items-baseline'}`}
+                style={{ breakInside: 'avoid' }}
+              >
+                <label
+                  className={`doc-field-label text-sm ${stacked ? '' : 'flex-shrink-0'}`}
+                  style={{
+                    width: stacked ? 'auto' : labelWidth,
+                    color: '#334155',
+                    textAlign: 'justify',
+                    fontWeight: 'normal',
+                    whiteSpace: stacked ? 'normal' : 'nowrap',
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: stacked ? '14px' : '14px',
+                    minWidth: stacked ? 'auto' : 'unset',
+                  }}
+                >
+                  {field.label}：
+                </label>
+                <div className="flex-1 min-w-0">
+                  {renderFieldInput(field, section.fields)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
         {section.fields.map((field) => {
           const span = field.span || 1;
           const stacked = isStackedField(field);
+          const labelWidth = getLabelWidth(field, section.fields);
           return (
             <div
               key={field.key}
@@ -3187,8 +4662,8 @@ function renderFormSections(
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
               {field.type !== 'doctor' && field.label && (
                 <span
-                  className={`text-slate-700 break-words text-right flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block text-left' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '120px', paddingRight: '8px', whiteSpace: 'nowrap' } : undefined}
+                  className={`text-slate-700 text-left flex-shrink-0 font-bold ${stacked || field.fullWidth ? 'text-sm' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
+                  style={!stacked && !field.fullWidth ? { width: labelWidth, paddingRight: '8px', whiteSpace: 'nowrap', flexShrink: 0, overflow: 'hidden', textOverflow: 'clip', fontSize: 'clamp(11px, 13px, 14px)' } : undefined}
                 >
                   {field.label}：
                 </span>
@@ -3200,6 +4675,7 @@ function renderFormSections(
           );
         })}
       </div>
+      )}
     </div>
   );
 });
@@ -3489,23 +4965,34 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
   } = opts;
   const dash = '—';
-  const fields: { label: string; value: string }[] = [
-    { label: '姓名', value: patientName },
-    { label: '性别', value: patientGender },
-    { label: '年龄', value: patientAge },
-    { label: '科别', value: patientDepartment },
-    { label: '病区', value: patientWard },
-    { label: '床号', value: patientBedNo },
-    { label: '住院号', value: patientInpatientNo },
-    { label: '入院日期', value: patientAdmissionDate },
+
+  // 入院日期格式化：ISO 字符串 → YYYY-MM-DD HH:mm（去掉秒）
+  const formattedAdmissionDate = patientAdmissionDate && patientAdmissionDate.includes('T')
+    ? formatDateTimeFull(patientAdmissionDate).replace(/:\d{2}$/, '')
+    : patientAdmissionDate;
+
+  const fields: { label: string; value: string; isDate: boolean }[] = [
+    { label: '姓名', value: patientName, isDate: false },
+    { label: '性别', value: patientGender, isDate: false },
+    { label: '年龄', value: patientAge, isDate: false },
+    { label: '科别', value: patientDepartment, isDate: false },
+    { label: '病区', value: patientWard, isDate: false },
+    { label: '床号', value: patientBedNo, isDate: false },
+    { label: '住院号', value: patientInpatientNo, isDate: false },
+    { label: '入院日期', value: formattedAdmissionDate, isDate: true },
   ];
   const cols = 4;
-  const cells = fields.map((f) => `
+  const cells = fields.map((f) => {
+    const valueStyle = f.isDate
+      ? 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+      : 'flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;word-break:break-all;overflow-wrap:break-word;';
+    return `
     <div style="display:flex;align-items:baseline;gap:2px;min-width:0;flex:1 1 calc(25% - 12px);padding:2px 0;">
       <span style="flex-shrink:0;white-space:nowrap;font-size:12px;text-align:left;">${f.label}：</span>
-      <span style="flex:1;min-width:0;border-bottom:1px solid #94a3b8;text-align:center;padding:0 4px;line-height:1.6;min-height:22px;font-size:12px;word-break:break-all;overflow-wrap:break-word;">${f.value || dash}</span>
+      <span style="${valueStyle}">${f.value || dash}</span>
     </div>
-  `).join('');
+  `;
+  }).join('');
   return `
     <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
@@ -3611,7 +5098,8 @@ function buildViewDocumentHtml(
       letter-spacing: 1px;
       text-align: left;
     }
-    .consent-doc .section-title { text-align: center; font-size: 15px; letter-spacing: 2px; }
+    .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
+    .consent-doc .section-body + .section-title { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
     .consent-doc .sign-grid th,
     .consent-doc .sign-grid td { text-align: center; vertical-align: middle; }
     .print-section-narcotic .section-title { color: #000; }
@@ -3668,6 +5156,15 @@ function buildViewDocumentHtml(
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
     .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .scale-print-section {
+      column-count: 2;
+      column-gap: 24px;
+    }
+    .scale-print-section .scale-print-item {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin: 3px 0;
+    }
     .sign-line {
       min-height: 42px;
       display: flex;
@@ -3965,6 +5462,46 @@ function buildViewDocumentHtml(
       ${sections}
       ${signatureAreaHtml}
     </div>
+    <script>
+    (function() {
+      function matchEn() {
+        var titles = document.querySelectorAll('.section-title');
+        titles.forEach(function(title) {
+          var en = title.nextElementSibling;
+          if (!en || !en.classList.contains('section-title-en')) return;
+          var targetW = title.offsetWidth;
+          en.style.letterSpacing = '0';
+          en.style.transform = 'none';
+          var enW = en.offsetWidth;
+          var text = en.textContent || '';
+          var gaps = text.length - 1;
+          var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
+          var maxLs = 0.12 * fontSize;
+          if (gaps > 0 && enW > 0 && targetW > 0) {
+            var diff = targetW - enW;
+            var ls = diff / gaps;
+            if (ls <= maxLs) {
+              en.style.letterSpacing = ls + 'px';
+            } else {
+              en.style.letterSpacing = maxLs + 'px';
+              // re-measure with max letter-spacing
+              var newW = en.offsetWidth;
+              var scale = targetW / newW;
+              en.style.transform = 'scaleX(' + scale + ')';
+              en.style.transformOrigin = 'left';
+            }
+          }
+        });
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(matchEn);
+      } else {
+        matchEn();
+      }
+      // Also run on next frame in case fonts are already loaded but layout not settled
+      requestAnimationFrame(function() { setTimeout(matchEn, 0); });
+    })();
+    </script>
   `;
 }
 
@@ -4025,6 +5562,21 @@ const SECTION_ENGLISH_MAP: Record<string, string> = {
   '第二次核查': 'Second Verification',
   '第三次核查': 'Third Verification',
   '三次安全核查': 'Three Safety Verifications',
+  '病情信息': 'Condition Information',
+  '病情告知': 'Condition Notification',
+  '拒绝治疗后果': 'Consequences of Refusing Treatment',
+  '目前诊断和病情严重程度': 'Current Diagnosis and Severity',
+  '医师建议的治疗方案及其必要性和预期效果': 'Recommended Treatment Plan and Its Necessity and Expected Outcome',
+  '病情加重/恶化': 'Condition Worsening/Aggravation',
+  '并发症发生/加重': 'Complications Occurrence/Aggravation',
+  '手术/治疗窗口期丧失': 'Loss of Surgical/Treatment Window',
+  '签字确认': 'Signature Confirmation',
+  '医师信息': 'Physician Information',
+  '替代方案': 'Alternatives',
+  '知情同意': 'Informed Consent',
+  '自费项目说明': 'Self-Pay Item Description',
+  '自费项目明细': 'Self-Pay Item Details',
+  '患者/家属意见': 'Patient/Family Opinion',
 };
 
 const getSectionEnglish = (name: string): string => {
@@ -4073,7 +5625,13 @@ function buildPrintSections(
       if (!isNaN(d.getTime()) && !/\d+:\d+/.test(val)) {
         return formatDate(d);
       }
-      return formatDateTimeFull(val);
+      return formatDateTimeFull(val).replace(/:\d{2}$/, '');
+    }
+    // 字段 key 含 Date/Time/date/time 且值是 ISO 日期格式，格式化为 YYYY-MM-DD HH:mm
+    if (val && /Date|Time|date|time/.test(field.key) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val)) {
+      const formatted = formatDateTimeFull(val);
+      // 去掉秒
+      return formatted.replace(/:\d{2}$/, '');
     }
     return val;
   };
@@ -4114,7 +5672,7 @@ function buildPrintSections(
         if (isLong) {
           return `<div class="form-row full">
             <span class="form-label">${field.label}：</span>
-            <span class="form-value">${value || ''}</span>
+            <span class="form-value print-rich-value">${value || ''}</span>
           </div>`;
         }
         return null;
@@ -4123,7 +5681,17 @@ function buildPrintSections(
       const shortFields = section.fields.filter(
         (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isSignField(f)
       );
+      const isScaleSection = shortFields.length > 6 && shortFields.every((f) => /^\d+[.．、]/.test(f.label));
       const shortRows: string[] = [];
+      if (isScaleSection) {
+        for (let i = 0; i < shortFields.length; i++) {
+          const f = shortFields[i];
+          shortRows.push(`<div class="form-row scale-print-item">
+            <span class="form-label">${f.label}：</span>
+            <span class="form-value">${getPrintValue(f)}</span>
+          </div>`);
+        }
+      } else {
       for (let i = 0; i < shortFields.length; i += 2) {
         const a = shortFields[i];
         const b = shortFields[i + 1];
@@ -4145,15 +5713,16 @@ function buildPrintSections(
           </div>`);
         }
       }
+      }
 
       const isFirstSameName = si === 0 && section.name === template.name;
-      const secIdx = getVisibleSecIndex(si);
-      const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
-      const titleText = `${secPrefix}${section.name}`;
+      // 去掉序号前缀（一、二、1. 2、等）
+      const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
       const enTitle = getSectionEnglish(section.name);
       const enTitleHtml = enTitle
-        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#4a5568;letter-spacing:0.5px;margin-top:2px;margin-bottom:6px;text-align:justify;text-align-last:justify;text-justify:inter-word;width:100%;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;"><span style="display:inline-block;width:100%;">${enTitle.toUpperCase()}</span></div>`
+        ? `<div class="section-title-en" style="font-size:11px;font-style:normal;color:#475569;letter-spacing:0;margin-top:2px;margin-bottom:6px;text-align:left;display:inline-block;white-space:nowrap;line-height:1.2;font-family:'Times New Roman',Times,serif;text-transform:uppercase;transform-origin:left;">${enTitle.toUpperCase()}</div>`
         : '';
+      const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${enTitleHtml}`}
         <div class="section-body ${sectionBodyClass}">

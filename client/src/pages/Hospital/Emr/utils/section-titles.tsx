@@ -118,7 +118,6 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '术前讨论': 'PREOPERATIVE DISCUSSION',
   '手术指征': 'OPERATIVE INDICATIONS',
   '手术风险': 'OPERATIVE RISKS',
-  '诊疗经过': 'HOSPITAL COURSE',
   '入院情况': 'ADMISSION STATUS',
   '出院情况': 'DISCHARGE STATUS',
   '随访要求': 'FOLLOW-UP REQUIREMENTS',
@@ -168,6 +167,29 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '检查/治疗方式': 'PROCEDURE TYPE',
   '病危通知': 'CRITICAL CONDITION NOTIFICATION',
   '家属知情': 'FAMILY CONSENT',
+
+  // 二级标题补充
+  '病情信息': 'CONDITION INFORMATION',
+  '拒绝治疗后果': 'CONSEQUENCES OF REFUSING TREATMENT',
+  '自费项目说明': 'SELF-PAY ITEM DESCRIPTION',
+  '目前诊断和病情严重程度': 'CURRENT DIAGNOSIS AND SEVERITY',
+  '医师建议的治疗方案及其必要性和预期效果': 'RECOMMENDED TREATMENT PLAN AND ITS NECESSITY AND EXPECTED OUTCOME',
+  '病情加重/恶化': 'CONDITION WORSENING/AGGRAVATION',
+  '并发症发生/加重': 'COMPLICATIONS OCCURRENCE/AGGRAVATION',
+  '手术/治疗窗口期丧失': 'LOSS OF SURGICAL/TREATMENT WINDOW',
+  '诊疗经过': 'CLINICAL COURSE',
+  '目前病情': 'CURRENT CONDITION',
+  '下一步诊疗计划': 'NEXT TREATMENT PLAN',
+  '手术方案': 'SURGICAL PLAN',
+  '术后注意事项': 'POSTOPERATIVE INSTRUCTIONS',
+  '住院天数': 'LENGTH OF STAY',
+  '风险告知': 'RISK NOTIFICATION',
+  '特殊治疗告知': 'SPECIAL TREATMENT NOTIFICATION',
+  '麻醉风险': 'ANESTHESIA RISK',
+  '三次安全核查': 'THREE SAFETY CHECKS',
+  '麻醉实施前': 'BEFORE ANESTHESIA',
+  '切皮前': 'BEFORE INCISION',
+  '离室前': 'BEFORE LEAVING ROOM',
 
   // 三级标题
   '一般情况': 'GENERAL CONDITION',
@@ -411,18 +433,24 @@ export function BilingualTitle({
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const resolvedEn = enProp ?? SECTION_EN_MAP[cn] ?? '';
   const cnRef = useRef<HTMLDivElement>(null);
-  const [enSpacing, setEnSpacing] = useState<number | null>(null);
+  const enRef = useRef<HTMLDivElement>(null);
+  const [enSpacing, setEnSpacing] = useState<number>(0);
+  const [enScaleX, setEnScaleX] = useState<number>(1);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!resolvedEn) {
       setEnSpacing(0);
+      setEnScaleX(1);
+      setReady(true);
       return;
     }
-    const el = cnRef.current;
-    if (!el) return;
+    const cnEl = cnRef.current;
+    const enEl = enRef.current;
+    if (!cnEl) return;
 
     const compute = () => {
-      const cnWidth = el.getBoundingClientRect().width;
+      const cnWidth = cnEl.getBoundingClientRect().width;
       if (cnWidth === 0) return;
 
       const enFontSize = style.enFontSize;
@@ -433,12 +461,29 @@ export function BilingualTitle({
         style.enFontWeight,
       );
       const gapCount = resolvedEn.length - 1;
-      if (gapCount <= 0) {
+      const maxLs = 0.12 * enFontSize;
+
+      if (gapCount <= 0 || enNativeWidth <= 0) {
         setEnSpacing(0);
+        setEnScaleX(1);
+        setReady(true);
         return;
       }
-      const spacing = (cnWidth - enNativeWidth) / gapCount;
-      setEnSpacing(spacing);
+
+      const neededLs = (cnWidth - enNativeWidth) / gapCount;
+      if (neededLs <= maxLs) {
+        // letter-spacing 够用
+        setEnSpacing(Math.max(0, neededLs));
+        setEnScaleX(1);
+      } else {
+        // letter-spacing 拉满后仍不够，用 scaleX 补到精确宽度
+        setEnSpacing(maxLs);
+        // 应用最大 letter-spacing 后的预期宽度
+        const stretchedW = enNativeWidth + maxLs * gapCount;
+        const scale = cnWidth / stretchedW;
+        setEnScaleX(scale > 0 ? scale : 1);
+      }
+      setReady(true);
     };
 
     compute();
@@ -450,6 +495,7 @@ export function BilingualTitle({
   }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight]);
 
   const textAlign = align ?? style.align;
+  const transformOrigin = textAlign === 'center' ? 'center' : 'left';
 
   const containerStyle: React.CSSProperties = {
     marginTop: style.marginTop,
@@ -473,14 +519,23 @@ export function BilingualTitle({
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: enSpacing != null ? `${enSpacing}px` : '0.1em',
+    letterSpacing: `${enSpacing}px`,
     lineHeight: style.enLineHeight,
     color: '#475569',
     whiteSpace: 'nowrap',
     marginTop: 1,
-    display: textAlign === 'center' ? 'block' : 'block',
+    display: 'inline-block',
     fontStyle: 'normal',
     textTransform: 'uppercase',
+    transform: ready ? `scaleX(${enScaleX})` : 'none',
+    transformOrigin,
+  };
+
+  // 外层用 block 保证 scaleX 不影响宽度占位
+  const enWrapStyle: React.CSSProperties = {
+    display: textAlign === 'center' ? 'flex' : 'block',
+    justifyContent: textAlign === 'center' ? 'center' : 'flex-start',
+    lineHeight: 0,
   };
 
   return (
@@ -489,8 +544,10 @@ export function BilingualTitle({
         {cn}
       </div>
       {resolvedEn && (
-        <div className="emr-bilingual-title-en" style={enStyle}>
-          {resolvedEn}
+        <div style={enWrapStyle}>
+          <div className="emr-bilingual-title-en" ref={enRef} style={enStyle}>
+            {resolvedEn}
+          </div>
         </div>
       )}
     </div>
@@ -611,10 +668,10 @@ export function renderEmrSectionsHtml(text: string): string {
 // React 渲染：把纯文本转成 JSX 元素数组
 // ============================================================
 
-export function renderEmrSectionsReact(text: string): (JSX.Element | string)[] {
+export function renderEmrSectionsReact(text: string): (React.ReactElement | string)[] {
   if (!text) return [];
   const lines = text.split('\n');
-  const result: (JSX.Element | string)[] = [];
+  const result: (React.ReactElement | string)[] = [];
   let paragraphBuf: string[] = [];
   let paraKey = 0;
 
@@ -701,5 +758,51 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
 `
+
+// ============================================================
+// 中英文标题等宽适配（编辑态复用）
+// ============================================================
+
+/**
+ * 让 .section-title-en 英文标题与上一个兄弟元素 .section-title / .doc-section-title 中文标题等宽
+ * 算法：测量中文宽度 → letter-spacing 拉伸英文 → 超 maxLs(0.12em) 时 scaleX 拉伸
+ * 英文宽度最终 = 中文宽度，误差 ±2px
+ * @param containerEl 容器元素，内部查找所有标题对（不传则用 document）
+ */
+export function fitEnTitleWidth(
+  containerEl?: HTMLElement | Document,
+): void {
+  const root = containerEl ?? document;
+  const titles = root.querySelectorAll<HTMLElement>(
+    '.section-title, .doc-section-title',
+  );
+  titles.forEach((title) => {
+    const en = title.nextElementSibling as HTMLElement | null;
+    if (!en || !en.classList.contains('section-title-en')) return;
+    const targetW = title.offsetWidth;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    const enW = en.offsetWidth;
+    const text = en.textContent || '';
+    const gaps = text.length - 1;
+    const fontSize =
+      parseFloat(window.getComputedStyle(en).fontSize) || 11;
+    const maxLs = 0.12 * fontSize;
+    if (gaps > 0 && enW > 0 && targetW > 0) {
+      const diff = targetW - enW;
+      const ls = diff / gaps;
+      if (ls <= maxLs) {
+        en.style.letterSpacing = `${ls}px`;
+      } else {
+        en.style.letterSpacing = `${maxLs}px`;
+        // 重新测量应用最大 letter-spacing 后的宽度
+        const newW = en.offsetWidth;
+        const scale = targetW / newW;
+        en.style.transform = `scaleX(${scale})`;
+        en.style.transformOrigin = 'left';
+      }
+    }
+  });
+}
 
 export default BilingualTitle;
