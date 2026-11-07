@@ -261,17 +261,16 @@ export function buildHospitalCertHtml(
       </div>
     </div>
 
-    <!-- 医生签字（左下对齐，横线约 180px） -->
+    <!-- 医生签字（标签在左，横线在右，签名居中于横线上方） -->
     <div style="margin-top:40px;display:flex;align-items:flex-end;">
-      <div style="position:relative;width:180px;text-align:center;">
+      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;padding-bottom:2px;">医生签字：</span>
+      <div style="position:relative;width:180px;">
         <!-- 签名图 / 楷体姓名，居中于横线上方、坐落在横线上不压线 -->
         <div style="height:42px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
           ${signatureHtml}
         </div>
         <!-- 签字横线 -->
         <div style="border-bottom:1px solid #000;width:180px;"></div>
-        <!-- 标签在横线下 -->
-        <div style="font-family:${LABEL_FONT};font-size:${FONT_SIZE}px;text-align:left;margin-top:2px;">医生签字：</div>
       </div>
     </div>
   </div>
@@ -631,9 +630,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 医生签字（左下对齐，横线约 180px） */}
+        {/* 医生签字（标签在左，横线在右，签名居中于横线上方） */}
         <div style={{ marginTop: 40, display: 'flex', alignItems: 'flex-end' }}>
-          <div style={{ position: 'relative', width: 180, textAlign: 'center' }}>
+          <span style={{ ...labelStyle, paddingBottom: 2 }}>医生签字：</span>
+          <div style={{ position: 'relative', width: 180 }}>
             <div style={{ height: 42, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 2 }}>
               {sigUrl ? (
                 <Image
@@ -664,7 +664,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               ) : null}
             </div>
             <div style={{ borderBottom: '1px solid #000', width: 180 }} />
-            <div style={{ ...labelStyle, fontSize: FONT_SIZE, textAlign: 'left', marginTop: 2 }}>医生签字：</div>
           </div>
         </div>
       </div>
