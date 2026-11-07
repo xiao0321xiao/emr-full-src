@@ -85,7 +85,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       titleBadge,
       children,
       footerActions,
-      paperPadding = '20mm 25mm',
+      paperPadding = '20mm',
       showCloseButton = true,
       showToolbar = false,
       onPrint,
@@ -536,7 +536,7 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
   function A4SinglePaper(
     {
       children,
-      paperPadding = '20mm 25mm',
+      paperPadding = '20mm',
       showPageNumber = true,
       paperWidthMm = 210,
       paperHeightMm = 297,
@@ -580,7 +580,6 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
             width: `${paperWidthMm}mm`,
             minHeight: `${paperHeightMm}mm`,
             padding: paperPadding,
-            paddingBottom: '16mm', // 底部留出页码空间
             transform: `scale(${scale})`,
             transformOrigin: 'top center',
           }}

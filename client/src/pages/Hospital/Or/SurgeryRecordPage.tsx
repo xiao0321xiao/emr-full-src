@@ -495,7 +495,7 @@ export default function SurgeryRecordPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
+  .print-page { position: relative; width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; }
   ${PRINT_HEADER_CSS}
   .patient-info { display: flex; flex-wrap: wrap; row-gap: 2px; column-gap: 0; margin: 12px 0; font-size: 14px; }
   .info-item { flex-shrink: 0; display: flex; align-items: baseline; color: #000; }
@@ -1323,7 +1323,7 @@ export default function SurgeryRecordPage() {
                   width: '210mm',
                   maxWidth: '100%',
                   minHeight: '297mm',
-                  padding: '15mm 18mm',
+                  padding: '20mm',
                   margin: '0 auto',
                   background: '#fff',
                   border: '1px solid #cbd5e1',
