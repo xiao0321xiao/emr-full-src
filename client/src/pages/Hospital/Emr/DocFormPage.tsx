@@ -846,6 +846,44 @@ export default function DocFormPage() {
     };
   }, [tabsCtx, template?.id, recordId, tabId, basePath]);
 
+  // 患者身份字段 key 列表（草稿恢复时排除，以当前 contextPatient 为准）
+  const PATIENT_IDENTITY_KEYS = [
+    'patientId', 'patientName', 'patientNo', 'inpatientNo', 'outpatientNo',
+    'gender', 'sex', 'age', 'deptName', 'wardName', 'bedNo',
+    'idCard', 'phone', 'address', 'department', 'ward', 'admissionDate',
+  ];
+
+  /**
+   * 将患者身份字段回填到 formData 中，
+   * 与 createNewRecord 和 handlePatientChange 中的回填逻辑保持一致。
+   * 返回新的 formData（不修改原对象）。
+   */
+  const backfillPatientFields = (
+    baseFormData: Record<string, string | string[]>,
+    patient: Patient | null,
+  ): Record<string, string | string[]> => {
+    if (!patient) {
+      const cleared: Record<string, string | string[]> = { ...baseFormData };
+      PATIENT_IDENTITY_KEYS.forEach((k) => { cleared[k] = ''; });
+      return cleared;
+    }
+    return {
+      ...baseFormData,
+      patientName: patient.name,
+      idCard: patient.idCard || '',
+      patientNo: patient.patientNo || '',
+      gender: patient.gender || '',
+      age: patient.age ? String(patient.age) : '',
+      phone: patient.phone || '',
+      address: patient.address || '',
+      department: patient.department || '',
+      bedNo: patient.bedNo || '',
+      ward: (patient as { ward?: string })?.ward || '',
+      inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
+      admissionDate: (patient as { admissionDate?: string })?.admissionDate || '',
+    };
+  };
+
   // 从草稿恢复数据（仅在记录加载完成后、且是新建或有草稿的情况）
   const draftRestoredRef = useRef<boolean>(false);
   useEffect(() => {
@@ -855,9 +893,30 @@ export default function DocFormPage() {
       // 恢复表单字段草稿
       setRecord((prev) => {
         if (!prev) return prev;
+        let mergedFormData = { ...prev.formData, ...draft.formData } as Record<string, string | string[]>;
+        // 新建模式 + 当前有上下文患者：排除草稿中的患者身份字段，以最新 contextPatient 为准
+        const isNew = recordId === 'new' || !prev.id || prev.status === 'draft';
+        if (isNew && contextPatient) {
+          const draftWithoutPatient: Record<string, string | string[]> = {};
+          for (const [k, v] of Object.entries(draft.formData as Record<string, string | string[]>)) {
+            if (!PATIENT_IDENTITY_KEYS.includes(k)) {
+              draftWithoutPatient[k] = v;
+            }
+          }
+          mergedFormData = backfillPatientFields(
+            { ...prev.formData, ...draftWithoutPatient } as Record<string, string | string[]>,
+            contextPatient,
+          );
+          return {
+            ...prev,
+            patientId: contextPatient.id,
+            patientName: contextPatient.name,
+            formData: mergedFormData,
+          };
+        }
         return {
           ...prev,
-          formData: { ...prev.formData, ...draft.formData } as Record<string, string | string[]>,
+          formData: mergedFormData,
         };
       });
       // 恢复富文本草稿
@@ -868,7 +927,7 @@ export default function DocFormPage() {
       tabsCtx.setTabDirty(tabId, true);
     }
     draftRestoredRef.current = true;
-  }, [tabsCtx, record?.id, tabId, useRichMode]);
+  }, [tabsCtx, record?.id, tabId, useRichMode, contextPatient, recordId]);
 
   // 页面卸载/切换前保存草稿
   useEffect(() => {
@@ -1005,7 +1064,60 @@ export default function DocFormPage() {
 
     loadRecord();
     return () => { cancelled = true; };
-  }, [template, recordId]);
+  }, [template, recordId, contextPatient, setContextPatient]);
+
+  // 新建模式下：监听 contextPatient 变化，自动回填患者身份字段
+  // 只回填患者字段，不覆盖用户已填写的其他内容
+  useEffect(() => {
+    if (!record || recordId !== 'new') return;
+    // 如果记录已有患者且与 contextPatient 一致，跳过（避免初次加载时的重复回填）
+    if (record.patientId && contextPatient && record.patientId === contextPatient.id) return;
+    // 没有 contextPatient 时不处理
+    if (!contextPatient) return;
+
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        patientId: contextPatient.id,
+        patientName: contextPatient.name,
+        formData: backfillPatientFields(
+          prev.formData as Record<string, string | string[]>,
+          contextPatient,
+        ),
+      };
+    });
+
+    // 富文本模式：同步更新富文本中的患者占位符
+    if (useRichMode && richHtml) {
+      setRichHtml((prevHtml: string) => {
+        let html = prevHtml;
+        const updates: Record<string, string> = {
+          patientName: contextPatient.name,
+          gender: contextPatient.gender || '',
+          age: contextPatient.age ? String(contextPatient.age) : '',
+          department: contextPatient.department || '',
+          bedNo: contextPatient.bedNo || '',
+          ward: (contextPatient as { ward?: string })?.ward || '',
+          inpatientNo: (contextPatient as { inpatientNo?: string })?.inpatientNo || '',
+          patientNo: contextPatient.patientNo || '',
+          phone: contextPatient.phone || '',
+          idCard: contextPatient.idCard || '',
+          address: contextPatient.address || '',
+        };
+        for (const [k, v] of Object.entries(updates)) {
+          if (v) {
+            const re = new RegExp(
+              `(<span[^>]*class="field-placeholder"[^>]*data-field="${k}"[^>]*>)[^<]*(</span>)`,
+              'gi',
+            );
+            html = html.replace(re, `$1${v}$2`);
+          }
+        }
+        return html;
+      });
+    }
+  }, [contextPatient?.id]);
 
   // 富文本编辑器字段分组（按 section 分组，供字段面板使用）
   const fieldGroupsForEditor = useMemo<Array<{ group: string; fields: Array<{ key: string; label: string }> }>>(() => {
@@ -1338,12 +1450,22 @@ export default function DocFormPage() {
     }
   };
 
+  const patientBarRef = useRef<HTMLDivElement>(null);
+
   const handleSave = async (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
     // 保存前校验：必须有患者
     const hasPatient = !!(contextPatient || record.patientId || record.formData?.patientName);
     if (!hasPatient) {
-      toast.error('请先选择患者');
+      toast.error('请先在右上角选择患者');
+      // 滚动到患者选择栏
+      if (patientBarRef.current) {
+        patientBarRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        patientBarRef.current.classList.add('ring-2', 'ring-orange-400', 'ring-offset-2');
+        setTimeout(() => {
+          patientBarRef.current?.classList.remove('ring-2', 'ring-orange-400', 'ring-offset-2');
+        }, 2000);
+      }
       return;
     }
     // 只升级状态，不降级（draft < saved < pending_review < qc_pending < qc_done）
@@ -2833,7 +2955,7 @@ export default function DocFormPage() {
       </div>
 
       {/* ② 独立患者选择栏（操作栏下方、A4编辑区上方） */}
-      <div className="bg-white border border-slate-200 rounded-lg px-4 py-2 flex items-center gap-4 flex-wrap print:hidden">
+      <div ref={patientBarRef} className="bg-white border border-slate-200 rounded-lg px-4 py-2 flex items-center gap-4 flex-wrap print:hidden transition-all duration-300">
         <div className="flex items-center gap-2">
           <span className="text-sm text-slate-500 flex-shrink-0">选择患者：</span>
           <PatientSelect

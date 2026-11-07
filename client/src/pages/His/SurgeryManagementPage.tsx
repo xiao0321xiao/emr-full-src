@@ -154,7 +154,7 @@ export default function SurgeryManagementPage() {
   };
 
   const openOrSystem = () => {
-    const url = resolveAppUrl('/hospital/or/request');
+    const url = resolveAppUrl('/hospital/or/surgery-request');
     window.open(url, '_blank');
   };
 

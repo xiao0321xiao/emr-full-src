@@ -8,6 +8,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Plus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -29,6 +30,13 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 
 type BedStatus = '空床' | '占床' | '入院中' | '出院待结算' | '维修中';
@@ -102,6 +110,25 @@ export default function BedManagementPage() {
     toast.success('跳转至床位释放');
   };
 
+  const [addBedOpen, setAddBedOpen] = useState(false);
+  const [newBedWard, setNewBedWard] = useState('');
+  const [newBedRoom, setNewBedRoom] = useState('');
+  const [newBedNo, setNewBedNo] = useState('');
+  const [newBedType, setNewBedType] = useState('普通床');
+
+  const handleAddBed = () => {
+    if (!newBedWard || !newBedNo) {
+      toast.error('请填写病区和床号');
+      return;
+    }
+    toast.success('床位已添加');
+    setAddBedOpen(false);
+    setNewBedWard('');
+    setNewBedRoom('');
+    setNewBedNo('');
+    setNewBedType('普通床');
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -115,7 +142,10 @@ export default function BedManagementPage() {
           <Button variant="outline">
             导出床位表
           </Button>
-          <Button>新增床位</Button>
+          <Button onClick={() => setAddBedOpen(true)}>
+            <Plus className="w-4 h-4 mr-1" />
+            新增床位
+          </Button>
         </div>
       </div>
 
@@ -332,6 +362,65 @@ export default function BedManagementPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={addBedOpen} onOpenChange={setAddBedOpen}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>新增床位</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">病区 <span className="text-red-500">*</span></Label>
+              <Select value={newBedWard} onValueChange={setNewBedWard}>
+                <SelectTrigger>
+                  <SelectValue placeholder="请选择病区" />
+                </SelectTrigger>
+                <SelectContent>
+                  {wards.filter((w) => w !== '全部').map((w) => (
+                    <SelectItem key={w} value={w}>{w}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">房间号</Label>
+                <Input
+                  value={newBedRoom}
+                  onChange={(e) => setNewBedRoom(e.target.value)}
+                  placeholder="如 301"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">床号 <span className="text-red-500">*</span></Label>
+                <Input
+                  value={newBedNo}
+                  onChange={(e) => setNewBedNo(e.target.value)}
+                  placeholder="如 015床"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">床位类型</Label>
+              <Select value={newBedType} onValueChange={setNewBedType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="普通床">普通床</SelectItem>
+                  <SelectItem value="ICU床">ICU床</SelectItem>
+                  <SelectItem value="隔离床">隔离床</SelectItem>
+                  <SelectItem value="监护床">监护床</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddBedOpen(false)}>取消</Button>
+            <Button onClick={handleAddBed}>确认添加</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -13,28 +13,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
+import { toast } from 'sonner';
 
 const financeModules = [
   {
     icon: TrendingUp,
     title: '收入统计',
     desc: '门诊收入、住院收入、检查收入、药品收入统计分析',
-    path: '/hospital/his/finance/dashboard',
+    path: '/his/finance/dashboard',
     color: 'text-green-600 bg-green-50',
   },
   {
     icon: TrendingDown,
     title: '支出统计',
     desc: '药品采购、设备采购、人员成本、运营支出统计',
-    path: '/hospital/his/finance/expense',
+    path: '/his/finance/dashboard',
     color: 'text-red-600 bg-red-50',
+    wip: true,
   },
   {
     icon: FileText,
     title: '财务报表',
     desc: '日报表、月报表、季报表、年报表生成与导出',
-    path: '/hospital/his/finance/reports',
+    path: '/his/finance/dashboard',
     color: 'text-blue-600 bg-blue-50',
+    wip: true,
   },
 ];
 
@@ -133,7 +136,12 @@ export default function FinanceHomePage() {
               <Card
                 key={mod.title}
                 className="border-slate-200 hover:border-green-300 hover:shadow-md transition-all cursor-pointer"
-                onClick={() => navigate(mod.path)}
+                onClick={() => {
+                  if ((mod as { wip?: boolean }).wip) {
+                    toast.info('该功能开发中');
+                  }
+                  navigate(mod.path);
+                }}
               >
                 <CardContent className="p-5">
                   <div className="flex items-start gap-4">
@@ -214,11 +222,11 @@ export default function FinanceHomePage() {
 
       {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => navigate('/hospital/his/finance/dashboard')}>
+        <Button onClick={() => navigate('/his/finance/dashboard')}>
           <TrendingUp className="w-4 h-4 mr-2" />
           收入报表
         </Button>
-        <Button variant="outline" onClick={() => navigate('/hospital/his/finance/reports')}>
+        <Button variant="outline" onClick={() => { toast.info('该功能开发中'); navigate('/his/finance/dashboard'); }}>
           <FileText className="w-4 h-4 mr-2" />
           财务报表
         </Button>
