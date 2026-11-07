@@ -410,7 +410,8 @@ export default function EmrTransferPage() {
         open={showNew}
         onOpenChange={(open: boolean) => { if (!open) setShowNew(false); }}
         title="新增转科记录"
-        showToolbar={false}
+        showToolbar={true}
+        printTitle="转科记录"
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}
@@ -593,8 +594,7 @@ export default function EmrTransferPage() {
           onOpenChange={setViewMode}
           title="转科记录 - 预览"
           showToolbar={true}
-          onPrint={handlePrint}
-          onExportImage={handleExportImage}
+          printTitle="转科记录"
           paperPadding="20mm 25mm"
           showPageNumber={false}
           showCloseButton={true}

@@ -668,9 +668,8 @@ export default function EmrRoundsPage() {
         onOpenChange={(open) => !open && setShowEditor(false)}
         title={editingRecord ? '编辑查房记录' : '新增查房记录'}
         showToolbar={true}
+        printTitle={`${editorLevel}查房记录`}
         onSave={handleSaveEditor}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

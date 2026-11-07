@@ -490,9 +490,8 @@ export default function EmrFirstCoursePage() {
         onOpenChange={setShowEditDialog}
         title="编辑首次病程记录"
         showToolbar={true}
+        printTitle="首次病程记录"
         onSave={handleSaveEdit}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

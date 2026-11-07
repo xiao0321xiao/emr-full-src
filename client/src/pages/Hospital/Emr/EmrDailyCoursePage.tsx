@@ -717,6 +717,7 @@ export default function EmrDailyCoursePage() {
         onOpenChange={(open) => !open && setShowEditor(false)}
         title={editingNote ? '编辑病程记录' : '新增病程记录'}
         showToolbar={true}
+        printTitle={editorType}
         onSave={handleSaveEditor}
         paperPadding="20mm 25mm"
         showPageNumber={false}

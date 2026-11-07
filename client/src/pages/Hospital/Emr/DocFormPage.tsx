@@ -3136,8 +3136,7 @@ export default function DocFormPage() {
         contentId="docform-view-dialog"
         showToolbar={true}
         showCloseButton={false}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
+        printTitle={template?.name || '病历预览'}
         showReference={showViewReference}
         onShowReferenceChange={setShowViewReference}
         referenceList={referenceDocList}

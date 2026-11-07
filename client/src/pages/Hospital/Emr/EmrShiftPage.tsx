@@ -359,7 +359,8 @@ export default function EmrShiftPage() {
         open={showNew}
         onOpenChange={(open: boolean) => { if (!open) setShowNew(false); }}
         title="新增交接班记录"
-        showToolbar={false}
+        showToolbar={true}
+        printTitle="交接班记录"
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}
@@ -545,8 +546,7 @@ export default function EmrShiftPage() {
           onOpenChange={setViewMode}
           title="交接班记录 - 预览"
           showToolbar={true}
-          onPrint={handlePrint}
-          onExportImage={handleExportImage}
+          printTitle="交接班记录"
           paperPadding="20mm 25mm"
           showPageNumber={false}
           showCloseButton={true}

@@ -390,7 +390,8 @@ img { max-width: 100%; }
         open={showNew}
         onOpenChange={(open: boolean) => { if (!open) { setShowNew(false); setEditingId(null); } }}
         title={editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
-        showToolbar={false}
+        showToolbar={true}
+        printTitle="死亡病例讨论记录"
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}
