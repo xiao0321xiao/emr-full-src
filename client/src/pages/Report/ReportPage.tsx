@@ -251,6 +251,7 @@ const ReportPage: React.FC = () => {
     });
 
     const clone = source.cloneNode(true) as HTMLElement;
+    clone.classList.add('for-export', 'print-clean-mode');
 
     // canvas → dataURL 图片替换
     const srcCanvases = source.querySelectorAll('canvas');

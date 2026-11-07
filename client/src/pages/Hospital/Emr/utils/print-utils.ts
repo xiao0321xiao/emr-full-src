@@ -520,7 +520,8 @@ export async function exportEmrPdf(
                 pageTimeoutPromise,
               ]) as HTMLCanvasElement;
             } catch (pageErr: unknown) {
-              throw pageErr;
+              const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+              throw new Error(`第 ${i + 1} 页失败：${msg}`);
             }
 
             if (cancelled) {
@@ -613,7 +614,8 @@ export async function exportEmrPdf(
                 pageTimeoutPromise,
               ]) as HTMLCanvasElement;
             } catch (pageErr: unknown) {
-              throw pageErr;
+              const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+              throw new Error(`第 ${pageIdx + 1} 页失败：${msg}`);
             }
 
             if (cancelled) {

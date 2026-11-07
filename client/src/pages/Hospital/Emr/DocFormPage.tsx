@@ -2153,6 +2153,16 @@ export default function DocFormPage() {
       const dateStr = new Date().toISOString().slice(0, 10);
       const fileName = `${patientName || '患者'}_${template.name}_${dateStr}`;
 
+      // 给页面加清理类，隐藏装饰元素（导出图片不走 @media print）
+      const cleanParents: HTMLElement[] = [];
+      pageEls.forEach((el) => {
+        const paper = el.closest('.paper-page, .a4-paper');
+        if (paper) {
+          paper.classList.add('print-clean-mode');
+          cleanParents.push(paper as HTMLElement);
+        }
+      });
+
       import('html2canvas')
         .then(async ({ default: h2c }) => {
           // 等待字体加载 + 布局稳定
@@ -2199,6 +2209,7 @@ export default function DocFormPage() {
           toast.error('导出图片失败：缺少依赖');
         })
         .finally(() => {
+          cleanParents.forEach((el) => el.classList.remove('print-clean-mode'));
           restoreScale();
           if (isMountedRef.current) setExportImageLoading(false);
         });
