@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
-import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
+import { LekeOutpatientRecordA4 } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
+import type { LekeOutpatientRecordA4Props } from '@client/src/components/a4-outpatient/LekeOutpatientRecordA4';
+import { formatDateTime } from '@client/src/utils/date-time';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -99,6 +102,7 @@ import {
 import { searchIcdGrouped, formatDiagnosisDualCode, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
+import { printFullHtml } from '@client/src/pages/Hospital/Emr/utils/print-utils';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
@@ -701,104 +705,260 @@ const ClinicConsultPage = () => {
   };
   // 查看模式（全屏 A4 文档预览）
   const [viewMode, setViewMode] = useState(false);
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
   const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
-  // HTML 转义
-  const escapeHtml = (str: string): string => {
-    if (!str) return '';
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
-  // 生成 A4 门诊咨询记录打印 HTML
-  const buildPrintHtml = (): string => {
-    if (!record) return '';
-    return buildLekeOutpatientHtml(record as unknown as Parameters<typeof buildLekeOutpatientHtml>[0], {
-      hospitalName,
-      hospitalEnName,
-    });
-  };
-
-  // 打印（iframe + contentWindow.print() 方式，标题为「门（急）诊病历」）
-  const handlePrint = (): void => {
-    const html = buildPrintHtml();
-    if (!html) return;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
-    iframe.title = '打印-门（急）诊病历';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      toast.error('打印初始化失败');
-      return;
+  // ========== A4 打印/导出/预览样式收集（同源同版式）==========
+  const collectA4PrintStyles = (): string => {
+    const rules: string[] = [];
+    try {
+      for (const sheet of document.styleSheets) {
+        let cssRules: CSSRuleList | null = null;
+        try {
+          cssRules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        if (!cssRules) continue;
+        for (let i = 0; i < cssRules.length; i++) {
+          const rule = cssRules[i];
+          const text = rule.cssText;
+          if (/\.a4op|\.paper-page|\.a4-paper|\.doctor-sig|\.signature-img/.test(text)) {
+            rules.push(text);
+          }
+        }
+      }
+    } catch {
+      // 收集失败不影响
     }
-    doc.open();
-    // 注入自动打印脚本
-    const fullHtml = html.replace(
-      '</body>',
-      `<script>
+    // 兜底：关键样式内联
+    if (rules.length < 5) {
+      rules.push(`
+.a4-canvas { width: 100%; background: #fff; padding: 0; box-sizing: border-box; }
+.a4-paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm; background: #fff; box-sizing: border-box; font-family: "SimSun", "宋体", "Songti SC", serif; font-size: 14px; line-height: 1.6; color: #000; overflow: hidden; }
+.a4op-header { margin-bottom: 10px; }
+.a4op-header-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.a4op-emblem { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.a4op-hospital-block { display: flex; flex-direction: column; justify-content: center; flex-shrink: 0; min-width: 320px; }
+.a4op-hospital-cn { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 27px; font-weight: bold; color: #1a365d; line-height: 1.2; height: 32px; white-space: nowrap; }
+.a4op-hospital-en { font-family: "Times New Roman", Times, "SimSun", serif; font-size: 11px; font-weight: normal; font-style: normal; color: #4a5568; line-height: 1.2; margin-top: 2px; height: 14px; white-space: nowrap; transform-origin: left center; }
+.a4op-title-block { text-align: center; margin-top: 6px; margin-bottom: 2px; }
+.a4op-title { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-size: 22px; font-weight: bold; color: #000; letter-spacing: 0.5em; line-height: 1.3; text-indent: 0.5em; }
+.a4op-title-en { font-family: "Times New Roman", Times, serif; font-size: 10px; font-weight: normal; font-style: normal; color: #000; text-align: center; margin-top: 2px; line-height: 1.3; letter-spacing: 0.15em; }
+.a4op-title-divider { border-bottom: 1px solid #000; margin-top: 8px; margin-bottom: 10px; }
+.a4op-patient-info { margin-bottom: 14px; }
+.a4op-info-row { display: flex; align-items: baseline; gap: 4px 16px; padding-bottom: 2px; margin-bottom: 4px; border-bottom: 1px solid #000; }
+.a4op-info-field { display: flex; align-items: baseline; flex: 1; min-width: 0; }
+.a4op-info-field-wide { flex: 2; }
+.a4op-info-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; vertical-align: baseline; flex-shrink: 0; font-size: 14px; color: #000; line-height: 1.8; }
+.a4op-info-value { flex: 1; min-width: 0; text-align: center; padding-bottom: 1px; font-size: 14px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a4op-body { font-size: 14px; line-height: 1.8; color: #000; text-align: left; }
+.a4op-section { margin-bottom: 4px; text-align: left; }
+.a4op-section-label { font-family: "SimHei", "微软雅黑", "黑体", sans-serif; font-weight: bold; font-size: 15px; color: #000; display: inline; margin-right: 4px; }
+.a4op-section-content { display: inline; font-size: 14px; color: #000; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
+.a4op-signature-block { position: relative; margin-top: 30px; padding: 4mm 0; float: right; width: 260px; }
+.a4op-seal { position: absolute; right: -10px; top: -30px; width: 100px; height: 100px; opacity: 0.85; pointer-events: none; object-fit: contain; z-index: 0; }
+.a4op-sig-row { position: relative; z-index: 1; display: flex; align-items: flex-end; margin-bottom: 6px; }
+.a4op-sig-label { display: inline-block; width: 5em; min-width: 5em; text-align: justify; text-align-last: justify; text-justify: inter-character; white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; line-height: 28px; height: 28px; }
+.a4op-sig-line { flex: 1; border-bottom: 1px solid #2d3748; height: 28px; display: flex; align-items: center; padding-left: 6px; }
+.a4op-sig-date { font-size: 13px; color: #4a5568; padding-left: 6px; }
+.a4-paper::after { content: ""; display: table; clear: both; }
+`);
+    }
+    return rules.join('\n');
+  };
+
+  // 体格检查对象转文本描述
+  const physicalExamToText = (exam: ClinicRecord['physicalExam']): string => {
+    if (!exam) return '';
+    const parts: string[] = [];
+    if (exam.general) parts.push(`一般状况：${exam.general}`);
+    const mentalParts: string[] = [];
+    if (exam.consciousness?.length)
+      mentalParts.push(
+        `意识：${exam.consciousness.join('、')}${exam.consciousnessNotes ? `（${exam.consciousnessNotes}）` : ''}`,
+      );
+    if (exam.orientation?.length)
+      mentalParts.push(
+        `定向力：${exam.orientation.join('、')}${exam.orientationNotes ? `（${exam.orientationNotes}）` : ''}`,
+      );
+    if (exam.perception?.length)
+      mentalParts.push(
+        `感知觉：${exam.perception.join('、')}${exam.perceptionNotes ? `（${exam.perceptionNotes}）` : ''}`,
+      );
+    if (exam.thinking?.length)
+      mentalParts.push(
+        `思维：${exam.thinking.join('、')}${exam.thinkingNotes ? `（${exam.thinkingNotes}）` : ''}`,
+      );
+    if (exam.emotion?.length)
+      mentalParts.push(
+        `情感：${exam.emotion.join('、')}${exam.emotionNotes ? `（${exam.emotionNotes}）` : ''}`,
+      );
+    if (exam.cognition?.length)
+      mentalParts.push(
+        `认知功能：${exam.cognition.join('、')}${exam.cognitionNotes ? `（${exam.cognitionNotes}）` : ''}`,
+      );
+    if (exam.behavior?.length)
+      mentalParts.push(
+        `意志行为：${exam.behavior.join('、')}${exam.behaviorNotes ? `（${exam.behaviorNotes}）` : ''}`,
+      );
+    if (exam.notes) mentalParts.push(`补充说明：${exam.notes}`);
+    if (mentalParts.length > 0) {
+      parts.push(`精神检查：${mentalParts.join('；')}`);
+    }
+    return parts.join('；');
+  };
+
+  // 诊断列表转显示文本
+  const buildDiagnosisText = (rec: ClinicRecord): string => {
+    const diagnoses = rec.diagnoses || [];
+    if (diagnoses.length === 0) return '';
+    const lines = diagnoses.map((d: DiagnosisItem, i: number) => {
+      const name = getDiagnosisDisplay(d) || d.diseaseKey || '';
+      return `${i + 1}. ${name}`;
+    });
+    if (lines.length === 1) return lines[0].replace(/^\d+\.\s*/, '') || '';
+    return lines.join('\n');
+  };
+
+  // ========== 构建 LekeOutpatientRecordA4 的 props（打印/导出/预览同源）==========
+  const getLekeRecordProps = (): LekeOutpatientRecordA4Props => {
+    if (!record) {
+      return {
+        patientName: '',
+        showSeal: false,
+        allPages: true,
+      };
+    }
+    const diagnosisText = buildDiagnosisText(record);
+    const treatmentPlanText = formatTreatmentPlanDisplay(
+      (record.treatmentPlan || []) as unknown as Parameters<typeof formatTreatmentPlanDisplay>[0],
+    );
+    return {
+      patientName: record.patientName || '',
+      gender: record.gender || '',
+      age: record.age || '',
+      patientNo: record.recordNo || '',
+      department: record.department || '',
+      visitDate: formatDateTime(record.visitDate || record.createdAt),
+      idCard: '',
+      phone: record.phone || '',
+      address: record.address || '',
+      visitMethod: record.visitMethod || '门诊',
+      cooperation: record.cooperation || '',
+      occupation: record.occupation || '',
+      ethnicity: record.ethnicity || '',
+      nativePlace: record.nativePlace || '',
+      chiefComplaint: record.chiefComplaint || '',
+      presentIllness: record.presentIllness || '',
+      pastHistory: record.pastHistory || '',
+      personalHistory: record.personalHistory || '',
+      familyHistory: record.familyHistory || '',
+      physicalExam: physicalExamToText(record.physicalExam),
+      auxiliaryExam: encodeAuxExamScalesIntoText(
+        record.auxiliaryExam || '',
+        record.auxiliaryExamScales,
+      ),
+      preliminaryDiagnosis: diagnosisText,
+      diagnosis: diagnosisText,
+      treatmentPlan: treatmentPlanText,
+      doctorName: record.doctorName || '',
+      showSeal: recordStamped,
+      allPages: true,
+    };
+  };
+
+  // ========== 打印病历：renderToStaticMarkup + iframe 打印（同源同版式）==========
+  const handlePrint = (): void => {
+    if (!record) return;
+    const props = getLekeRecordProps();
+    const reactElement = <LekeOutpatientRecordA4 {...props} />;
+    const bodyHtml = renderToStaticMarkup(reactElement);
+    const cssStyles = collectA4PrintStyles();
+
+    const fullHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>模拟门诊病历</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { visibility: visible !important; display: block !important; }
+${cssStyles}
+@media print {
+  .a4-canvas { background: transparent; padding: 0; }
+  .a4-paper { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 20mm; page-break-after: always; }
+  .a4-paper:last-child { page-break-after: auto; }
+}
+</style>
+<script>
 (function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
+  function matchEnWidth() {
+    var cn = document.querySelector('.a4op-hospital-cn');
+    var en = document.querySelector('.a4op-hospital-en');
+    if (!cn || !en) return;
+    var cnWidth = cn.getBoundingClientRect().width;
+    if (cnWidth === 0) return;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    var enWidth = en.getBoundingClientRect().width;
+    var text = en.textContent || '';
+    var gaps = text.length - 1;
+    if (gaps <= 0 || enWidth <= 0) return;
+    var enFontSize = 11;
+    var maxLsPx = 0.12 * enFontSize;
+    var diff = cnWidth - enWidth;
+    var ls = diff / gaps;
+    if (ls > 0 && ls <= maxLsPx) {
+      en.style.letterSpacing = ls + 'px';
+      en.style.transform = 'none';
+    } else if (ls > maxLsPx) {
+      var approxLsW = enWidth + maxLsPx * gaps;
+      var scale = cnWidth / approxLsW;
+      en.style.letterSpacing = maxLsPx + 'px';
+      en.style.transform = 'scaleX(' + scale + ')';
+      en.style.transformOrigin = 'left center';
+    } else if (diff < 0) {
+      var scale2 = cnWidth / enWidth;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'scaleX(' + scale2 + ')';
+      en.style.transformOrigin = 'left center';
+    }
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
   }
   if (document.readyState === 'complete') {
-    setTimeout(doPrint, 200);
+    matchEnWidth();
   } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 200); });
+    window.addEventListener('load', matchEnWidth);
   }
 })();
-<\/script></body>`,
-    );
-    doc.write(fullHtml);
-    doc.close();
+</script>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
 
-    const cleanup = () => {
-      try {
-        if (iframe.parentNode) document.body.removeChild(iframe);
-      } catch {
-        // ignore
-      }
-    };
-
-    const doPrint = () => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(cleanup, 1000);
-      } catch {
-        cleanup();
-      }
-    };
-
-    iframe.onload = () => {
-      setTimeout(doPrint, 500);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) {
-        doPrint();
-      } else {
-        cleanup();
-      }
-    }, 2000);
+    printFullHtml(fullHtml, '模拟门诊病历');
   };
 
-  // 导出图片（不弹打印框，直接下载 PNG）
+  // ========== 导出图片：页内预览 DOM + exportA4PagedImages 分页下载 ==========
   const handleExportImage = (): void => {
-    const html = buildPrintHtml();
-    if (!html) return;
+    if (!record) return;
+    const props = getLekeRecordProps();
+    const reactElement = <LekeOutpatientRecordA4 {...props} />;
+    const bodyHtml = renderToStaticMarkup(reactElement);
+    const cssStyles = collectA4PrintStyles();
+
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    iframe.style.cssText =
+      'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;opacity:0;pointer-events:none;';
     document.body.appendChild(iframe);
 
     const doc = iframe.contentDocument;
@@ -807,16 +967,35 @@ const ClinicConsultPage = () => {
       toast.error('导出图片失败');
       return;
     }
+
+    const fullHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<style>
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { visibility: visible !important; display: block !important; }
+${cssStyles}
+</style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
+
     doc.open();
-    doc.write(html);
+    doc.write(fullHtml);
     doc.close();
 
     const doExport = (): void => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
+      const patientName = record?.patientName || '患者';
+      const fileName = `模拟门诊病历_${patientName}`;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '门急诊病历' });
+          return exportA4PagedImages(body, { fileName });
         })
         .then(() => {
           if (iframe.parentNode) document.body.removeChild(iframe);
@@ -829,11 +1008,11 @@ const ClinicConsultPage = () => {
     };
 
     iframe.onload = () => {
-      setTimeout(doExport, 300);
+      setTimeout(doExport, 500);
     };
     setTimeout(() => {
       if (iframe.contentDocument?.body && iframe.parentNode) doExport();
-    }, 1000);
+    }, 2000);
   };
 
   // 查看模式切换
@@ -7215,25 +7394,17 @@ const ClinicConsultPage = () => {
             </div>
             <div className="flex-1 w-full flex justify-center py-6">
               <div
+                className="a4-paper"
                 style={{
-                  width: '794px',
-                  minHeight: '1123px',
+                  width: '210mm',
+                  minHeight: '297mm',
+                  padding: '20mm',
                   background: '#fff',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
+                  boxSizing: 'border-box',
                 }}
               >
-                <iframe
-                  ref={viewIframeRef}
-                  title="A4 文档预览"
-                  srcDoc={buildPrintHtml()}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    minHeight: '1123px',
-                    border: 'none',
-                    display: 'block',
-                  }}
-                />
+                {record && <LekeOutpatientRecordA4 {...getLekeRecordProps()} />}
               </div>
             </div>
           </div>

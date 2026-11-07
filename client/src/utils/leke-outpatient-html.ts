@@ -19,6 +19,7 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { formatDateTime } from '@client/src/utils/date-time';
 import type { ClinicRecord, ClinicDiagnosisItem } from '@shared/api.interface';
 
 const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
@@ -225,18 +226,8 @@ export function buildLekeOutpatientHtml(
   const emblemUrl = toAbsoluteUrl(nailongEmblem);
   const sealUrl = toAbsoluteUrl(hospitalSeal);
 
-  const dateStr =
-    record.visitDate || new Date().toLocaleDateString('zh-CN');
-  const dateTimeStr = new Date()
-    .toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-    .replace(/\//g, '-');
+  const dateStr = formatDateTime(record.visitDate) || formatDateTime(new Date());
+  const dateTimeStr = formatDateTime(new Date());
 
   const deptName = getClinicDepartmentDisplay(
     record.department,

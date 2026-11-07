@@ -22,6 +22,7 @@ import {
   Edit3,
   Trash2,
   Stamp,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -45,6 +46,7 @@ import {
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { formatDateTime } from '@client/src/utils/date-time';
 
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -80,6 +82,12 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 import { Label } from '@client/src/components/ui/label';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@client/src/components/ui/popover';
+import { Calendar } from '@client/src/components/ui/calendar';
 import {
   listSurgeryRequests,
   createSurgeryRequest,
@@ -175,6 +183,130 @@ const setStampedToStorage = (id: string, stamped: boolean): void => {
   } catch (_e) {
     // ignore
   }
+};
+
+// ===== 日期 / 日期时间选择器小组件 =====
+
+interface PopoverDatePickerProps {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}
+
+const PopoverDatePicker = ({
+  value,
+  onChange,
+  placeholder = '选择日期',
+}: PopoverDatePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const selected = value ? new Date(value + 'T00:00:00') : undefined;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <div className="flex items-center border border-slate-300 rounded-md h-9 px-2 bg-white cursor-pointer hover:border-slate-400">
+          <span className="flex-1 text-sm text-slate-900 font-normal">
+            {value || <span className="text-slate-400">{placeholder}</span>}
+          </span>
+          <CalendarIcon className="w-4 h-4 text-slate-400" />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={selected}
+          onSelect={(date) => {
+            if (date) {
+              const y = date.getFullYear();
+              const m = String(date.getMonth() + 1).padStart(2, '0');
+              const d = String(date.getDate()).padStart(2, '0');
+              onChange(`${y}-${m}-${d}`);
+            }
+            setOpen(false);
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+interface PopoverDateTimePickerProps {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}
+
+const PopoverDateTimePicker = ({
+  value,
+  onChange,
+  placeholder = '选择日期时间',
+}: PopoverDateTimePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const [tempDate, setTempDate] = useState<Date | undefined>(
+    value ? new Date(value) : undefined,
+  );
+  const [tempTime, setTempTime] = useState<string>(
+    value && value.length >= 16 ? value.slice(11, 16) : '00:00',
+  );
+
+  const handleOpenChange = (o: boolean) => {
+    if (o && value) {
+      setTempDate(new Date(value));
+      setTempTime(value.length >= 16 ? value.slice(11, 16) : '00:00');
+    }
+    setOpen(o);
+  };
+
+  const handleConfirm = () => {
+    if (tempDate) {
+      const y = tempDate.getFullYear();
+      const m = String(tempDate.getMonth() + 1).padStart(2, '0');
+      const d = String(tempDate.getDate()).padStart(2, '0');
+      const timeStr = tempTime || '00:00';
+      onChange(`${y}-${m}-${d}T${timeStr}`);
+    }
+    setOpen(false);
+  };
+
+  const displayValue = value
+    ? value.replace('T', ' ').slice(0, 16)
+    : '';
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <div className="flex items-center border border-slate-300 rounded-md h-9 px-2 bg-white cursor-pointer hover:border-slate-400">
+          <span className="flex-1 text-sm text-slate-900 font-normal">
+            {displayValue || <span className="text-slate-400">{placeholder}</span>}
+          </span>
+          <CalendarIcon className="w-4 h-4 text-slate-400" />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={tempDate}
+          onSelect={(d) => setTempDate(d || undefined)}
+          initialFocus
+        />
+        <div className="p-3 border-t border-slate-200 flex items-center gap-2">
+          <input
+            type="time"
+            value={tempTime}
+            onChange={(e) => setTempTime(e.target.value)}
+            className="flex-1 h-8 px-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:border-blue-400"
+          />
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="px-3 h-8 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          >
+            确定
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 };
 
 export default function SurgeryRequestPage() {
@@ -965,13 +1097,7 @@ export default function SurgeryRequestPage() {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
-    const formatDate = (iso: string | undefined) => {
-      if (!iso) return '';
-      const d = new Date(iso);
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
-    const requestDate = formatDate(r.createdAt);
+    const requestDate = formatDateTime(r.createdAt);
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
     const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
@@ -1116,7 +1242,7 @@ export default function SurgeryRequestPage() {
         <td class="info-label">麻醉医师</td>
         <td class="cell-wrap">${r.anesthesiologistName || ''}</td>
         <td class="info-label">拟手术日期</td>
-        <td>${r.scheduledDate || ''}</td>
+        <td>${formatDateTime(r.scheduledDate) || ''}</td>
         <td class="info-label">手术室</td>
         <td>${r.operatingRoom || ''}</td>
       </tr>
@@ -1395,7 +1521,7 @@ export default function SurgeryRequestPage() {
                     {item.surgeonName || '-'}
                   </TableCell>
                   <TableCell className="text-xs text-slate-500">
-                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {formatDateTime(item.createdAt)}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -1823,7 +1949,7 @@ export default function SurgeryRequestPage() {
                 <SignatureStampBlock
                   doctorName={form.surgeonName || ''}
                   signatureImg={form.surgeonName ? getSignatureByName(form.surgeonName, 'doctor') : ''}
-                  date={new Date().toISOString().slice(0, 10)}
+                  date={formatDateTime(new Date())}
                   stamped={false}
                   signLabel="医师签名："
                   dateLabel="日　　期："
@@ -1959,13 +2085,12 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                    <Input
-                      type="date"
+                    <PopoverDatePicker
                       value={actionForm.scheduledDate || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, scheduledDate: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, scheduledDate: v })
                       }
-                      className="h-9"
+                      placeholder="请选择手术日期"
                     />
                   </div>
                   <div>
@@ -2013,24 +2138,22 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际开始时间</Label>
-                    <Input
-                      type="datetime-local"
+                    <PopoverDateTimePicker
                       value={actionForm.actualStartTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualStartTime: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, actualStartTime: v })
                       }
-                      className="h-9"
+                      placeholder="请选择开始时间"
                     />
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际结束时间</Label>
-                    <Input
-                      type="datetime-local"
+                    <PopoverDateTimePicker
                       value={actionForm.actualEndTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualEndTime: e.target.value })
+                      onChange={(v) =>
+                        setActionForm({ ...actionForm, actualEndTime: v })
                       }
-                      className="h-9"
+                      placeholder="请选择结束时间"
                     />
                   </div>
                 </div>
