@@ -3852,8 +3852,8 @@ export default function ClinicWorkstationPage() {
                     }
                     setAddPatient(patient);
                   }}
-                  allowCreate
-                  items={combinedPatientItems}
+                  allowCreate={true}
+                  patientType="all"
                   onSearch={handlePatientSearch}
                   onCreate={(kw) => {
                     const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });

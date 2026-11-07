@@ -4,13 +4,21 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { Search, User, X, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, User, X, Loader2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Patient } from '@client/src/data/patients';
 import { cn } from '@client/src/lib/utils';
-import * as api from '@client/src/api/his';
-import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
+import * as patientApi from '@client/src/api/patient';
+import type { PatientMaster, PatientCreateRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 
@@ -27,41 +35,26 @@ interface PatientSelectProps {
 
 const PAGE_SIZE = 20;
 
-function searchItemToPatient(item: PatientSearchItem): Patient {
+function patientMasterToPatient(
+  pm: PatientMaster,
+  type: 'inpatient' | 'outpatient',
+): Patient {
   return {
-    id: item.id,
-    patientNo: item.patientNo,
-    inpatientNo: item.inpatientNo,
-    outpatientNo: item.outpatientNo,
-    name: item.name,
-    gender: (item.gender as '男' | '女' | '其他') || '男',
-    age: item.age ? Number(item.age) || 0 : 0,
-    phone: item.phone || '',
-    idCard: item.idCard || '',
-    address: item.address || '',
-    department: '',
-    bedNo: '',
-    patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
+    id: pm.patientKey,
+    patientNo: type === 'inpatient' ? pm.inpatientNos[0] : pm.outpatientNos[0],
+    inpatientNo: pm.inpatientNos?.[0] || '',
+    outpatientNo: pm.outpatientNos?.[0] || '',
+    name: pm.name,
+    gender: (pm.gender as '男' | '女' | '其他') || '男',
+    age: Number(pm.age) || 0,
+    phone: pm.phone || '',
+    idCard: pm.idCard || '',
+    address: '',
+    department: (pm.extra?.department as string) || '',
+    bedNo: (pm.extra?.bedNo as string) || '',
+    patientType: type === 'inpatient' ? '住院' : '门诊',
     diagnosis: '',
-  };
-}
-
-function inpatientToPatient(ip: HisInpatient): Patient {
-  return {
-    id: ip.id,
-    patientNo: ip.inpatientNo,
-    inpatientNo: ip.inpatientNo,
-    name: ip.patientName,
-    gender: (ip.gender as '男' | '女' | '其他') || '男',
-    age: ip.age ? Number(ip.age) || 0 : 0,
-    phone: ip.phone || '',
-    idCard: ip.idCard || '',
-    address: ip.address || '',
-    department: ip.currentDeptName || ip.admittingDeptName || '',
-    bedNo: ip.bedNo || '',
-    patientType: '住院',
-    admissionDate: ip.admissionDate,
-    diagnosis: ip.diagnosis || '',
+    admissionDate: '',
   };
 }
 
@@ -85,6 +78,15 @@ export default function PatientSelect({
   const [loading, setLoading] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [page, setPage] = useState(1);
+
+  // 录入 Dialog 状态
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createLoading, setCreateLoading] = useState(false);
+  const [formName, setFormName] = useState('');
+  const [formGender, setFormGender] = useState<string>('男');
+  const [formAge, setFormAge] = useState('');
+  const [formInpatientNo, setFormInpatientNo] = useState('');
+  const [formOutpatientNo, setFormOutpatientNo] = useState('');
 
   // 全局患者上下文（EMR 内生效，EMR 外为 [null, noop]）
   const [globalPatient, setGlobalPatient] = useEmrPatientSafe();
@@ -140,27 +142,19 @@ export default function PatientSelect({
 
   const loadPatients = async (kw: string) => {
     setLoading(true);
-    const results: Patient[] = [];
     try {
-      try {
-        const res = await api.searchPatients({
-          keyword: kw,
-          page: 1,
-          pageSize: 50,
-        });
-        results.push(...res.items.map(searchItemToPatient));
-      } catch (err) {
-        logger.warn('搜索门诊患者失败', err);
+      const masters = await patientApi.searchPatients(kw);
+      const results: Patient[] = [];
+      // 先放住院组，再放门诊组（住院优先排序）
+      for (const pm of masters) {
+        if ((pm.inpatientNos?.length || 0) > 0) {
+          results.push(patientMasterToPatient(pm, 'inpatient'));
+        }
       }
-      try {
-        const res = await api.listInpatients({
-          page: 1,
-          pageSize: 50,
-          keyword: kw,
-        });
-        results.push(...res.items.map(inpatientToPatient));
-      } catch (err) {
-        logger.warn('搜索住院患者失败', err);
+      for (const pm of masters) {
+        if ((pm.outpatientNos?.length || 0) > 0) {
+          results.push(patientMasterToPatient(pm, 'outpatient'));
+        }
       }
       setSearchResults(results);
     } catch (err) {
@@ -175,11 +169,41 @@ export default function PatientSelect({
     p.patientType === '住院' || p.patientType === 'inpatient';
 
   const displayPatients = useMemo(() => {
-    if (filterType === 'all') return searchResults;
-    if (filterType === 'inpatient')
-      return searchResults.filter((p) => isInpatient(p));
-    return searchResults.filter((p) => !isInpatient(p));
+    let list: Patient[];
+    if (filterType === 'inpatient') {
+      list = searchResults.filter((p) => isInpatient(p));
+    } else if (filterType === 'outpatient') {
+      list = searchResults.filter((p) => !isInpatient(p));
+    } else {
+      // all 模式下按 patientKey 去重，取第一个出现的（住院优先）
+      const seen = new Set<string>();
+      const deduped: Patient[] = [];
+      for (const p of searchResults) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id);
+          deduped.push(p);
+        }
+      }
+      list = deduped;
+    }
+    return list;
   }, [searchResults, filterType]);
+
+  const showEmptyHint = useMemo(() => {
+    return (
+      !loading &&
+      displayPatients.length === 0 &&
+      search.trim() === ''
+    );
+  }, [loading, displayPatients.length, search]);
+
+  const showCreateEntry = useMemo(() => {
+    return (
+      !loading &&
+      displayPatients.length === 0 &&
+      search.trim() !== ''
+    );
+  }, [loading, displayPatients.length, search]);
 
   // 分页
   const totalPages = Math.max(1, Math.ceil(displayPatients.length / PAGE_SIZE));
@@ -210,6 +234,50 @@ export default function PatientSelect({
     setSearch('');
   };
 
+  const openCreateDialog = () => {
+    setFormName(search.trim());
+    setFormGender('男');
+    setFormAge('');
+    setFormInpatientNo('');
+    setFormOutpatientNo('');
+    setCreateOpen(true);
+  };
+
+  const handleCreate = async () => {
+    const name = formName.trim();
+    if (!name) {
+      toast.error('请输入患者姓名');
+      return;
+    }
+    const data: PatientCreateRequest = {
+      name,
+      gender: formGender || undefined,
+      age: formAge.trim() || undefined,
+      inpatientNo: formInpatientNo.trim() || undefined,
+      outpatientNo: formOutpatientNo.trim() || undefined,
+    };
+    setCreateLoading(true);
+    try {
+      const newMaster = await patientApi.createPatient(data);
+      toast.success('患者创建成功');
+      // 判断新患者的默认类型：有住院号优先住院
+      const defaultType: 'inpatient' | 'outpatient' =
+        (newMaster.inpatientNos?.length || 0) > 0 ? 'inpatient' : 'outpatient';
+      const newPatient = patientMasterToPatient(newMaster, defaultType);
+      // 加入结果列表（放到最前面）
+      setSearchResults((prev) => [newPatient, ...prev]);
+      handleSelect(newPatient);
+      setCreateOpen(false);
+    } catch (error) {
+      logger.error('创建患者失败', error);
+      const err = error as { response?: { data?: { error?: { message?: string } } } };
+      const msg = err.response?.data?.error?.message || '创建失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setCreateLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (open && inputRef.current) {
       inputRef.current.focus();
@@ -237,7 +305,8 @@ export default function PatientSelect({
   ];
 
   return (
-    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+    <>
+      <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -320,9 +389,23 @@ export default function PatientSelect({
             <div className="py-12 text-center text-sm text-slate-400">
               加载中...
             </div>
-          ) : displayPatients.length === 0 ? (
+          ) : showEmptyHint ? (
             <div className="py-12 text-center text-sm text-slate-400">
-              未找到匹配的患者
+              输入关键词搜索患者
+            </div>
+          ) : showCreateEntry ? (
+            <div className="py-8 px-4">
+              <div className="py-8 text-center text-sm text-slate-400 mb-2">
+                未找到匹配的患者
+              </div>
+              <button
+                type="button"
+                onClick={openCreateDialog}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors font-medium"
+              >
+                <Plus className="w-4 h-4" />
+                未找到？点击直接录入患者
+              </button>
             </div>
           ) : (
             <>
@@ -416,5 +499,91 @@ export default function PatientSelect({
         )}
       </PopoverContent>
     </Popover>
+
+      {/* 录入患者 Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base">录入患者信息</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                姓名 <span className="text-red-500">*</span>
+              </label>
+              <Input
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="请输入患者姓名"
+                className="h-9"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">性别</label>
+                <div className="flex gap-2">
+                  {(['男', '女', '其他'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setFormGender(g)}
+                      className={cn(
+                        'flex-1 h-9 text-sm rounded-md border transition-colors',
+                        formGender === g
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'border-slate-200 text-slate-600 hover:border-blue-400',
+                      )}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">年龄</label>
+                <Input
+                  value={formAge}
+                  onChange={(e) => setFormAge(e.target.value)}
+                  placeholder="年龄"
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">住院号</label>
+                <Input
+                  value={formInpatientNo}
+                  onChange={(e) => setFormInpatientNo(e.target.value)}
+                  placeholder="住院号"
+                  className="h-9"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">门诊号</label>
+                <Input
+                  value={formOutpatientNo}
+                  onChange={(e) => setFormOutpatientNo(e.target.value)}
+                  placeholder="门诊号"
+                  className="h-9"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCreateOpen(false)}
+              disabled={createLoading}
+            >
+              取消
+            </Button>
+            <Button onClick={handleCreate} disabled={createLoading}>
+              {createLoading ? '创建中...' : '确认创建'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

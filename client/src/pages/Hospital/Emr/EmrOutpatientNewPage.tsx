@@ -1,32 +1,26 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  searchPatients,
-  addPatient,
-  updatePatient,
-} from '@client/src/store/patientStore';
+import { updatePatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
-import type { RefObject } from 'react';
+import PatientSelect from '@client/src/components/selectors/PatientSelect';
+import { upsertGlobalPatient } from '@client/src/utils/patient-store';
 import {
   saveEmrAsClinicRecord,
   getRecordById,
 } from '@client/src/data/clinic';
 import {
   FilePlus,
-  FileText,
   User,
   Save,
   CheckCircle,
   Search,
   X,
-  Stethoscope,
   Stamp,
   Pencil,
-  UserPlus,
   QrCode,
   ExternalLink,
   Printer,
@@ -86,12 +80,7 @@ type EmrPatient = Patient;
 export default function EmrOutpatientNewPage() {
   const { campusId } = useHospitalName();
   const navigate = useNavigate();
-  const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<EmrPatient | null>(null);
-  const [showPatientList, setShowPatientList] = useState(false);
-  const [patientResults, setPatientResults] = useState<EmrPatient[]>([]);
-  const [searchingPatient, setSearchingPatient] = useState(false);
-  const searchTimerRef = useRef<number | null>(null);
   const [dept, setDept] = useState('gp'); // gp = 全科医学科
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
@@ -417,42 +406,9 @@ export default function EmrOutpatientNewPage() {
     setAuxExamDialogOpen(false);
   };
 
-  // 患者搜索（防抖）
-  useEffect(() => {
-    if (searchTimerRef.current) {
-      window.clearTimeout(searchTimerRef.current);
-    }
-    const kw = searchKeyword.trim();
-    if (!kw) {
-      setPatientResults([]);
-      setShowPatientList(false);
-      return;
-    }
-    setSearchingPatient(true);
-    searchTimerRef.current = window.setTimeout(async () => {
-      try {
-        const results = await searchPatients(kw);
-        setPatientResults(results as EmrPatient[]);
-        setShowPatientList(true);
-      } catch {
-        setPatientResults([]);
-      } finally {
-        setSearchingPatient(false);
-      }
-    }, 300);
-    return () => {
-      if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
-    };
-  }, [searchKeyword]);
-
-  const handleInputChange = (_field: string, _value: string) => {
-    // 已迁移至 ClinicRecordEditor，保留空函数避免其他调用处报错
-  };
-
-  const handleSelectPatient = (patient: EmrPatient) => {
+  const handleSelectPatient = (patient: EmrPatient | null) => {
     setSelectedPatient(patient);
-    setSearchKeyword(patient.name);
-    setShowPatientList(false);
+    if (!patient) return;
 
     // 回填科室：按 name 匹配 CLINIC_DEPARTMENTS，匹配不上保留默认全科
     const p = patient as unknown as Record<string, unknown>;
@@ -479,20 +435,6 @@ export default function EmrOutpatientNewPage() {
           })),
         };
       });
-    }
-  };
-
-  const handleCreateNewPatient = async () => {
-    const name = searchKeyword.trim();
-    if (!name) return;
-    try {
-      const newPatient = await addPatient({ name, gender: '未填', age: '', patientType: 'outpatient' });
-      setSelectedPatient(newPatient as EmrPatient);
-      setSearchKeyword(name);
-      setShowPatientList(false);
-      toast.success('新患者已加入患者库');
-    } catch {
-      toast.error('创建患者失败');
     }
   };
 
@@ -524,6 +466,8 @@ export default function EmrOutpatientNewPage() {
       return;
     }
     try {
+      // TODO: patientApi 暂无 updatePatient 接口，暂时走 patientStore（HIS 侧）兜底
+      // 后续接入 patient_master 更新接口后替换为 patientApi.updatePatient(patientKey, data)
       const updated = await updatePatient(selectedPatient.id, {
         name: patientEditForm.name.trim(),
         gender: patientEditForm.gender,
@@ -544,7 +488,16 @@ export default function EmrOutpatientNewPage() {
           maritalStatus: patientEditForm.maritalStatus,
         };
         setSelectedPatient(merged as unknown as EmrPatient);
-        setSearchKeyword(updated.name);
+        // 同步更新到全局患者存储，供 PatientSelect 等组件读取
+        try {
+          upsertGlobalPatient({
+            ...(merged as unknown as Parameters<typeof upsertGlobalPatient>[0]),
+            source: 'manual',
+            visitDate: new Date().toISOString().slice(0, 10),
+          });
+        } catch {
+          /* ignore */
+        }
         toast.success('患者信息已更新');
       }
       setPatientEditOpen(false);
@@ -687,74 +640,15 @@ export default function EmrOutpatientNewPage() {
               {/* 患者选择 */}
               <div>
                 <label className="text-sm text-slate-600 mb-1.5 block">选择患者 <span className="text-red-500">*</span></label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <Input
-                    placeholder="搜索患者姓名、病历号或手机号"
-                    className="pl-9"
-                    value={searchKeyword}
-                    onChange={(e) => {
-                      setSearchKeyword(e.target.value);
-                      setShowPatientList(true);
-                    }}
-                    onFocus={() => setShowPatientList(true)}
-                  />
-                  {searchKeyword.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchKeyword('');
-                        setSelectedPatient(null);
-                        setPatientResults([]);
-                        setShowPatientList(false);
-                      }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      aria-label="清空搜索"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                  {showPatientList && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
-                      {searchingPatient && (
-                        <div className="px-3 py-2 text-xs text-slate-400">搜索中...</div>
-                      )}
-                      {!searchingPatient && patientResults.length === 0 && searchKeyword.trim() && (
-                        <div className="px-3 py-4 text-center text-xs text-slate-400">未找到匹配患者</div>
-                      )}
-                      {!searchingPatient && patientResults.length > 0 &&
-                        patientResults.map((p: EmrPatient) => (
-                          <div
-                            key={p.id}
-                            className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-0"
-                            onClick={() => handleSelectPatient(p)}
-                          >
-                            <div className="text-sm font-medium text-slate-800">
-                              {p.name}
-                              <span className="text-xs text-slate-500 ml-2">
-                                {p.gender || '未知'} · {p.age ? `${p.age}岁` : ''}
-                              </span>
-                            </div>
-                            <div className="text-xs text-slate-500 truncate">
-                              {p.phone || p.patientNo || p.id}
-                            </div>
-                          </div>
-                        ))}
-                      {!searchingPatient && searchKeyword.trim() && (
-                        <div className="border-t border-slate-100">
-                          <button
-                            type="button"
-                            onClick={handleCreateNewPatient}
-                            className="w-full px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-2 text-left"
-                          >
-                            <UserPlus className="w-4 h-4" />
-                            添加新患者：<span className="font-medium">{searchKeyword.trim()}</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <PatientSelect
+                  value={selectedPatient?.id || ''}
+                  onChange={(patient) => {
+                    handleSelectPatient(patient);
+                  }}
+                  placeholder="搜索患者姓名、病历号或手机号"
+                  patientType="outpatient"
+                  allowCreate={true}
+                />
               </div>
 
               {/* 就诊科室 */}

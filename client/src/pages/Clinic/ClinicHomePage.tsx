@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
-import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Stethoscope, ArrowRight, X, FileText, Search, Shield, Check, ChevronDown, Plus } from 'lucide-react';
+import PatientSelect from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   savePendingRegistration,
   type RegistrationForm,
@@ -10,8 +11,6 @@ import {
   CLINIC_DEPARTMENTS as DEPARTMENTS,
   getClinicDepartmentName as getDepartmentName,
 } from '@client/src/data/departments-extra';
-import { searchPatients, addPatient } from '@client/src/store/patientStore';
-import type { Patient } from '@client/src/store/patientStore';
 
 const ClinicHomePage = () => {
   const navigate = useNavigate();
@@ -32,16 +31,7 @@ const ClinicHomePage = () => {
   const [customDepartments, setCustomDepartments] = useState<{ key: string; name: string; isCustom: boolean }[]>([]);
   const deptDropdownRef = useRef<HTMLDivElement>(null);
 
-  // 患者搜索状态
-  const [patientSearchQuery, setPatientSearchQuery] = useState('');
-  const [patientResults, setPatientResults] = useState<Patient[]>([]);
-  const [showPatientDropdown, setShowPatientDropdown] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
-  const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
-  const [patientSearchLoading, setPatientSearchLoading] = useState(false);
-  const patientInputRef = useRef<HTMLInputElement>(null);
-  const patientDropdownRef = useRef<HTMLDivElement>(null);
-  const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -56,26 +46,6 @@ const ClinicHomePage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-
-  // 新患者（未从下拉选中）保存到患者库
-    if (!selectedPatient && form.patientName.trim()) {
-      try {
-        await addPatient({
-          name: form.patientName.trim(),
-          gender: (form.gender as string) || '男',
-          age: String(Number(form.age) || 0),
-          phone: form.phone,
-          idCard: form.idCard,
-          address: form.address,
-          department: form.departments.length > 0
-            ? getDepartmentName(form.departments[0])
-            : '',
-          patientType: 'outpatient',
-        });
-      } catch (err) {
-        logger.error('保存新患者失败', err);
-      }
-    }
 
     savePendingRegistration(form);
     navigate('/clinic/consult');
@@ -95,101 +65,9 @@ const ClinicHomePage = () => {
     }
   };
 
-  // 患者搜索防抖
-  const handlePatientNameChange = (value: string) => {
-    update('patientName', value);
-    setPatientSearchQuery(value);
-    setSelectedPatient(null);
-    setPatientHighlightIdx(-1);
-    clearError('patientName');
-
-    if (patientSearchTimer.current) {
-      clearTimeout(patientSearchTimer.current);
-    }
-
-    const kw = value.trim();
-    if (!kw) {
-      setPatientResults([]);
-      setShowPatientDropdown(false);
-      return;
-    }
-
-    patientSearchTimer.current = setTimeout(async () => {
-      try {
-        setPatientSearchLoading(true);
-        const results = await searchPatients(kw);
-        setPatientResults(results.slice(0, 6));
-        setShowPatientDropdown(true);
-        setPatientHighlightIdx(-1);
-      } catch (err) {
-        logger.error('搜索患者失败', err);
-        setPatientResults([]);
-        setShowPatientDropdown(false);
-      } finally {
-        setPatientSearchLoading(false);
-      }
-    }, 200);
-  };
-
-  const selectPatient = (patient: Patient) => {
-    setSelectedPatient(patient);
-    setForm((prev) => ({
-      ...prev,
-      patientName: patient.name,
-      gender: patient.gender,
-      age: String(patient.age),
-      phone: patient.phone,
-      idCard: patient.idCard,
-      address: patient.address,
-    }));
-    setPatientSearchQuery(patient.name);
-    setShowPatientDropdown(false);
-    setPatientHighlightIdx(-1);
-    clearError('patientName');
-    clearError('gender');
-    clearError('age');
-  };
-
-  const handlePatientKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!showPatientDropdown) return;
-    const total = patientResults.length;
-    const hasNew = patientSearchQuery.trim() && patientResults.length === 0;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setPatientHighlightIdx((prev) => {
-        const maxIdx = hasNew ? total : total - 1;
-        return prev >= maxIdx ? 0 : prev + 1;
-      });
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setPatientHighlightIdx((prev) => {
-        const maxIdx = hasNew ? total : total - 1;
-        return prev <= 0 ? maxIdx : prev - 1;
-      });
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (patientHighlightIdx >= 0 && patientHighlightIdx < patientResults.length) {
-        selectPatient(patientResults[patientHighlightIdx]);
-      } else if (hasNew && patientHighlightIdx === patientResults.length) {
-        // 新增患者：保持手动输入模式
-        setShowPatientDropdown(false);
-      }
-    } else if (e.key === 'Escape') {
-      setShowPatientDropdown(false);
-    }
-  };
-
-  // 点击外部关闭下拉
+  // 点击外部关闭科室下拉
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        patientDropdownRef.current &&
-        !patientDropdownRef.current.contains(e.target as Node) &&
-        patientInputRef.current &&
-        !patientInputRef.current.contains(e.target as Node)
-      ) {
-        setShowPatientDropdown(false);
-      }
       if (
         deptDropdownRef.current &&
         !deptDropdownRef.current.contains(e.target as Node)
@@ -200,12 +78,6 @@ const ClinicHomePage = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // 诊断摘要截断
-  const truncateDiagnosis = (text: string, maxLen = 40): string => {
-    if (!text) return '';
-    return text.length > maxLen ? text.slice(0, maxLen) + '…' : text;
-  };
 
   const toggleDepartment = (key: string) => {
     const current = form.departments;
@@ -313,114 +185,39 @@ const ClinicHomePage = () => {
 
             <form onSubmit={handleSubmit} className="p-5 md:p-8 space-y-5">
               {/* 姓名（患者搜索） */}
-              <div className="relative">
+              <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
                   姓名 <span className="text-[#c53030]">*</span>
                 </label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
-                  <input
-                    ref={patientInputRef}
-                    type="text"
-                    value={patientSearchQuery}
-                    onChange={(e) => handlePatientNameChange(e.target.value)}
-                    onFocus={() => {
-                      if (patientSearchQuery.trim() && patientResults.length > 0) {
-                        setShowPatientDropdown(true);
-                      }
-                    }}
-                    onKeyDown={handlePatientKeyDown}
-                    placeholder="输入姓名搜索患者"
-                    autoComplete="off"
-                    className={`w-full pl-9 pr-3 py-2 border rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors ${
-                      errors.patientName
-                        ? 'border-[#fc8181]'
-                        : 'border-[#cbd5e0]'
-                    }`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  />
-                </div>
+                <PatientSelect
+                  value={selectedPatient?.id || ''}
+                  onChange={(patient: Patient) => {
+                    setSelectedPatient(patient);
+                    setForm((prev) => ({
+                      ...prev,
+                      patientName: patient.name,
+                      gender: patient.gender,
+                      age: String(patient.age),
+                      phone: patient.phone || '',
+                      idCard: patient.idCard || '',
+                      address: patient.address || '',
+                    }));
+                    clearError('patientName');
+                    clearError('gender');
+                    clearError('age');
+                  }}
+                  placeholder="搜索患者姓名/住院号/门诊号"
+                  patientType="outpatient"
+                  allowCreate={true}
+                />
                 {errors.patientName && (
                   <p className="text-xs text-[#c53030] mt-1">
                     {errors.patientName}
                   </p>
                 )}
-
-                {/* 患者搜索下拉 */}
-                {showPatientDropdown && (
-                  <div
-                    ref={patientDropdownRef}
-                    className="absolute left-0 right-0 top-full mt-1 z-20 bg-white border border-[#bee3f8] rounded-md shadow-lg overflow-hidden"
-                  >
-                    {patientResults.length > 0 ? (
-                      <ul className="max-h-80 overflow-y-auto">
-                        {patientResults.map((patient, idx) => (
-                          <li key={patient.id}>
-                            <button
-                              type="button"
-                              onClick={() => selectPatient(patient)}
-                              onMouseEnter={() => setPatientHighlightIdx(idx)}
-                              className={`w-full text-left px-3 py-2.5 transition-colors border-b border-[#f0f7ff] last:border-b-0 ${
-                                patientHighlightIdx === idx
-                                  ? 'bg-[#ebf8ff]'
-                                  : 'hover:bg-[#f7fafc]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className="font-medium text-[#2d3748] text-sm"
-                                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                  >
-                                    {patient.name}
-                                  </span>
-                                  <span className="text-xs text-[#718096]">
-                                    {patient.gender} · {patient.age}岁
-                                  </span>
-                                </div>
-                                <span className="text-xs text-[#3182ce] font-medium">
-                                  {patient.department}
-                                </span>
-                              </div>
-                              <div className="text-xs text-[#718096] mt-0.5 truncate">
-                                {truncateDiagnosis(patient.diagnosis) || '暂无诊断记录'}
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-
-                    {patientSearchQuery.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          update('patientName', patientSearchQuery.trim());
-                          setShowPatientDropdown(false);
-                        }}
-                        onMouseEnter={() => setPatientHighlightIdx(patientResults.length)}
-                        className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm border-t border-[#bee3f8] transition-colors ${
-                          patientHighlightIdx === patientResults.length
-                            ? 'bg-[#ebf8ff] text-[#3182ce]'
-                            : 'text-[#3182ce] hover:bg-[#f7fafc]'
-                        }`}
-                      >
-                        <UserPlus className="w-4 h-4" />
-                        <span>新增患者：{patientSearchQuery.trim()}</span>
-                      </button>
-                    )}
-
-                    {patientResults.length === 0 && !patientSearchQuery.trim() && (
-                      <div className="px-3 py-4 text-center text-sm text-[#a0aec0]">
-                        请输入姓名搜索
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {/* 历史就诊提示 */}
                 {selectedPatient && (
-                  <div className="mt-2 flex items-center gap-1.5 px-2 py-1.5 bg-[#f0fff4] border border-[#c6f6d5] rounded-[2px] text-xs text-[#276749]">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 bg-[#f0fff4] border border-[#c6f6d5] rounded-[2px] text-xs text-[#276749]">
                     <Check className="w-3.5 h-3.5" />
                     <span>已匹配患者库 · {selectedPatient.department}</span>
                   </div>
