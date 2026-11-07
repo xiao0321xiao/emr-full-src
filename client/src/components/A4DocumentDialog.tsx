@@ -267,7 +267,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           style={{
             width: '1100px',
             maxWidth: '95vw',
-            maxHeight: 'calc(100vh - 140px)',
+            maxHeight: 'calc(100vh - 80px)',
             height: 'auto',
             borderRadius: '8px',
           }}
@@ -545,6 +545,8 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(1);
+    const PAPER_WIDTH = 794;
+    const PAPER_HEIGHT = 1123;
 
     useEffect(() => {
       if (!containerRef.current) return;
@@ -552,21 +554,15 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
 
       const updateScale = () => {
         const containerWidth = container.clientWidth;
-        // 1mm ≈ 3.7795px
-        const paperPx = paperWidthMm * 3.7795275591;
-        const available = containerWidth - 48; // 两侧留白
-        if (paperPx > available) {
-          setScale(available / paperPx);
-        } else {
-          setScale(1);
-        }
+        const available = Math.max(containerWidth - 32, 100);
+        setScale(available / PAPER_WIDTH);
       };
 
       updateScale();
       const ro = new ResizeObserver(updateScale);
       ro.observe(container);
       return () => ro.disconnect();
-    }, [paperWidthMm]);
+    }, []);
 
     return (
       <div
@@ -577,8 +573,8 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
           ref={ref}
           className="a4-paper"
           style={{
-            width: `${paperWidthMm}mm`,
-            minHeight: `${paperHeightMm}mm`,
+            width: `${PAPER_WIDTH}px`,
+            minHeight: `${PAPER_HEIGHT}px`,
             padding: paperPadding,
             transform: `scale(${scale})`,
             transformOrigin: 'top center',
@@ -591,12 +587,12 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
             <div
               style={{
                 position: 'absolute',
-                bottom: '8mm',
-                left: 0,
-                right: 0,
-                textAlign: 'center',
-                fontSize: '9pt',
-                color: '#666',
+              bottom: '32px',
+              left: 0,
+              right: 0,
+              textAlign: 'center',
+              fontSize: '13px',
+              color: '#666',
                 fontFamily: 'SimSun, 宋体, serif',
               }}
             >

@@ -97,17 +97,8 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
 import type { PatientInfo } from '@client/src/services/patient-service';
-import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
+import { buildPrintHtml, printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import '@client/src/components/a4-stacking.css';
-import {
-  OutpatientRecordA4,
-  type OutpatientRecordA4Props,
-  type PrintDiagnosisItem,
-  type PrintPrescriptionItem,
-  type PrintAuxExamItem,
-  type PrintDoctor,
-  type NeuroExamItem,
-} from '@client/src/components/a4-outpatient/OutpatientRecordA4';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import {
   DoctorSelect,
@@ -1588,104 +1579,21 @@ ${printScript}
     }
   };
 
-  // 打印门诊病历（门（急）诊病历标题，iframe + srcDoc 方式）
+  // 打印门诊病历（门（急）诊病历标题）
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
     try {
-      const html = buildLekeOutpatientHtml(record, { showPrintScript: true });
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText =
-        'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
-      iframe.title = '打印-门（急）诊病历';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        toast.error('打印初始化失败');
-        return;
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      const cleanup = () => {
-        try {
-          if (iframe.parentNode) document.body.removeChild(iframe);
-        } catch {
-          // ignore
-        }
-      };
-
-      const doPrint = () => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          // 延迟清理：打印对话框关闭后移除
-          setTimeout(cleanup, 1000);
-        } catch {
-          cleanup();
-        }
-      };
-
-      iframe.onload = () => {
-        setTimeout(doPrint, 300);
-      };
-      // 兜底：1 秒后强制尝试打印
-      setTimeout(() => {
-        if (iframe.contentDocument?.body) {
-          doPrint();
-        } else {
-          cleanup();
-        }
-      }, 1500);
+      printClinicRecord(record as unknown as Parameters<typeof printClinicRecord>[0], detailAssessmentResults, signatureVisible);
     } catch (err: unknown) {
       logger.error('打印病历失败', err);
       toast.error('打印失败');
     }
   };
 
-  // 导出病历图片（门（急）诊病历版式，html2canvas 转 PNG，不弹打印框）
+  // 导出病历图片（门（急）诊病历版式）
   const handleExportImage = async (record: ClinicRecord): Promise<void> => {
     try {
-      const html = buildLekeOutpatientHtml(record);
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText =
-        'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        toast.error('导出图片失败');
-        return;
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      const doExport = () => {
-        if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-        const body = iframe.contentDocument.body;
-        import('@client/src/utils/export-a4-image')
-          .then(({ exportA4PagedImages }) => {
-            return exportA4PagedImages(body, { fileName: '门急诊病历' });
-          })
-          .then(() => {
-            if (iframe.parentNode) document.body.removeChild(iframe);
-            toast.success('导出图片成功');
-          })
-          .catch(() => {
-            if (iframe.parentNode) document.body.removeChild(iframe);
-            toast.error('导出图片失败');
-          });
-      };
-
-      iframe.onload = () => {
-        setTimeout(doExport, 300);
-      };
-      setTimeout(() => {
-        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
-      }, 1500);
+      await exportClinicRecordImage(record as unknown as Parameters<typeof exportClinicRecordImage>[0], detailAssessmentResults, signatureVisible);
+      toast.success('导出图片成功');
     } catch (err: unknown) {
       logger.error('导出病历图片失败', err);
       toast.error('导出图片失败');
@@ -1749,160 +1657,7 @@ ${printScript}
     }
   };
 
-  // 将 ClinicRecord 转换为 OutpatientRecordA4 所需的 content 结构
-  const buildA4ContentFromRecord = (record: ClinicRecord): OutpatientRecordA4Props['content'] => {
-    const exam = record.physicalExam;
-    // 神经精神检查子项
-    const neuroExam: NeuroExamItem[] = [];
-    if (exam.consciousness?.length) {
-      neuroExam.push({
-        label: '意识',
-        content: exam.consciousness.join('、') + (exam.consciousnessNotes ? `（${exam.consciousnessNotes}）` : ''),
-      });
-    }
-    if (exam.orientation?.length) {
-      neuroExam.push({
-        label: '定向力',
-        content: exam.orientation.join('、') + (exam.orientationNotes ? `（${exam.orientationNotes}）` : ''),
-      });
-    }
-    if (exam.perception?.length) {
-      neuroExam.push({
-        label: '感知觉',
-        content: exam.perception.join('、') + (exam.perceptionNotes ? `（${exam.perceptionNotes}）` : ''),
-      });
-    }
-    if (exam.thinking?.length) {
-      neuroExam.push({
-        label: '思维',
-        content: exam.thinking.join('、') + (exam.thinkingNotes ? `（${exam.thinkingNotes}）` : ''),
-      });
-    }
-    if (exam.emotion?.length) {
-      neuroExam.push({
-        label: '情感',
-        content: exam.emotion.join('、') + (exam.emotionNotes ? `（${exam.emotionNotes}）` : ''),
-      });
-    }
-    if (exam.cognition?.length) {
-      neuroExam.push({
-        label: '认知',
-        content: exam.cognition.join('、') + (exam.cognitionNotes ? `（${exam.cognitionNotes}）` : ''),
-      });
-    }
-    if (exam.behavior?.length) {
-      neuroExam.push({
-        label: '行为',
-        content: exam.behavior.join('、') + (exam.behaviorNotes ? `（${exam.behaviorNotes}）` : ''),
-      });
-    }
 
-    // 专科检查
-    const specialtyExam: { name: string; result: string }[] = [];
-    const customExams = exam.customSpecialtyExams || [];
-    for (const item of customExams) {
-      if (item.name) {
-        specialtyExam.push({ name: item.name, result: item.result || '' });
-      }
-    }
-
-    // 辅助检查（结构化 + 文本合并）
-    const auxExamItems: PrintAuxExamItem[] = [];
-    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
-      for (const scaleKey of record.auxiliaryExamScales) {
-        auxExamItems.push({
-          name: scaleKey,
-          result: '待测评',
-          isPending: true,
-        });
-      }
-    }
-    const auxExamText = normalizeAuxExamText(record.auxiliaryExam || '');
-
-    // 诊断
-    const diagnoses: PrintDiagnosisItem[] = (record.diagnoses || [])
-      .filter((d: ClinicDiagnosisItem) => d.diseaseKey || d.displayName)
-      .map((d: ClinicDiagnosisItem) => ({
-        name: getDiagnosisNameOnly(d, d.displayName),
-        icd10: d.icd10 || undefined,
-        isSuspected: d.isSuspected || false,
-      }));
-
-    // 治疗计划（结构化）
-    const structuredTreatment: {
-      treatmentPlan: string[];
-      surgery: string[];
-      psychologicalAssessment: string[];
-    } = {
-      treatmentPlan: [],
-      surgery: [],
-      psychologicalAssessment: [],
-    };
-    const treatmentItems = record.treatmentPlan || [];
-    for (const item of treatmentItems) {
-      if (!item.name) continue;
-      if (item.type === 'surgery') {
-        const line = item.details
-          ? `${item.name}（${item.details}）`
-          : item.name;
-        structuredTreatment.surgery.push(line);
-      } else if (item.type?.startsWith('scale') || item.key?.startsWith('scale:')) {
-        structuredTreatment.psychologicalAssessment.push(item.name);
-      } else {
-        const line = item.details
-          ? `${item.name}（${item.details}）`
-          : item.name;
-        structuredTreatment.treatmentPlan.push(line);
-      }
-    }
-    if (record.nonDrugTreatment) {
-      structuredTreatment.treatmentPlan.push(`非药物治疗：${record.nonDrugTreatment}`);
-    }
-    if (record.healthEducation) {
-      structuredTreatment.treatmentPlan.push(`健康教育：${record.healthEducation}`);
-    }
-
-    // 处方
-    const prescriptions: PrintPrescriptionItem[] = (record.prescriptions || [])
-      .filter((p: ClinicPrescriptionItem) => p.drugKey || p.drugName)
-      .map((p: ClinicPrescriptionItem) => ({
-        drugName: getDrugDisplayName(p.drugName || p.drugKey),
-        spec: p.specLabel || '',
-        dosageForm: p.form || '',
-        quantity: p.dosage ? `${p.dosage}${p.frequency?.match(/日|天/) ? '' : ''}` : '',
-        usage: p.usage || '',
-        frequency: p.frequency || '',
-        days: p.durationDays || undefined,
-      }));
-
-    return {
-      chiefComplaint: record.chiefComplaint || undefined,
-      presentIllness: record.presentIllness || undefined,
-      pastHistory: record.pastHistory || undefined,
-      personalHistory: record.personalHistory || undefined,
-      familyHistory: record.familyHistory || undefined,
-      physicalExam: exam.general || undefined,
-      neuroExam: neuroExam.length > 0 ? neuroExam : undefined,
-      specialtyExam: specialtyExam.length > 0 ? specialtyExam : undefined,
-      auxiliaryExam: auxExamItems.length > 0 ? auxExamItems : undefined,
-      auxiliaryExamText: auxExamText || undefined,
-      diagnoses: diagnoses.length > 0 ? diagnoses : undefined,
-      prescriptions: prescriptions.length > 0 ? prescriptions : undefined,
-      structuredTreatment,
-    };
-  };
-
-  // 构建签名医生列表
-  const buildSignDoctors = (doctorNameStr: string): PrintDoctor[] => {
-    const names = (doctorNameStr || '')
-      .split(/[,，、]/)
-      .filter((n: string) => n && n !== '未设置');
-    if (names.length === 0) return [{ name: '' }];
-    return names.map((name: string): PrintDoctor => ({
-      name,
-      signatureUrl: getDoctorSignature(name) || undefined,
-    }));
-  };
 
   const renderField = (label: string, value: string) => (
     <div className="space-y-1">
@@ -3889,29 +3644,15 @@ ${printScript}
                   </>
                  ) : (
                   <div style={{ width: '100%', background: 'transparent', padding: '8px 0' }}>
-                    <OutpatientRecordA4
-                      hospital={{
-                        name: '奶龙国第一人民医院',
-                        enName: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
-                        emblem: nailongEmblem,
-                        stamp: recordStamped ? hospitalStampImg : undefined,
+                    <iframe
+                      title="门诊病历预览"
+                      srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
+                      style={{
+                        width: '100%',
+                        minHeight: '1200px',
+                        border: 'none',
+                        display: 'block',
                       }}
-                      patient={{
-                        name: detailRecord.patientName,
-                        gender: detailRecord.gender,
-                        age: detailRecord.age ? `${detailRecord.age}岁` : '',
-                        department: getDepartmentDisplayName(detailRecord.department),
-                        recordNo: detailRecord.recordNo,
-                        visitDate: formatDate(detailRecord.visitDate),
-                        phone: detailRecord.phone,
-                      }}
-                      content={buildA4ContentFromRecord(detailRecord)}
-                      signature={{
-                        doctors: buildSignDoctors(detailRecord.doctorName),
-                        stamped: recordStamped,
-                        date: formatDate(detailRecord.visitDate),
-                      }}
-                      mode="screen"
                     />
                   </div>
                 )}
@@ -4560,12 +4301,10 @@ ${printScript}
         ) : detailRecord ? (
           <iframe
             title="门诊病历预览"
-            srcDoc={buildLekeOutpatientHtml(detailRecord, {
-              showSeal: recordStamped,
-            })}
+            srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
             style={{
               width: '100%',
-              minHeight: '1123px',
+              minHeight: '1200px',
               border: 'none',
               display: 'block',
             }}
