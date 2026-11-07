@@ -14,12 +14,11 @@ interface PatientSelectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (patient: PatientInfo) => void;
-  defaultType?: 'inpatient' | 'outpatient' | 'all';
+  defaultType?: 'inpatient' | 'outpatient';
   placeholder?: string;
 }
 
-const TABS: { key: 'all' | 'inpatient' | 'outpatient'; label: string; icon: React.ReactNode }[] = [
-  { key: 'all', label: '全部', icon: <User className="w-3.5 h-3.5" /> },
+const TABS: { key: 'inpatient' | 'outpatient'; label: string; icon: React.ReactNode }[] = [
   { key: 'inpatient', label: '住院', icon: <Hospital className="w-3.5 h-3.5" /> },
   { key: 'outpatient', label: '门诊', icon: <Stethoscope className="w-3.5 h-3.5" /> },
 ];
@@ -28,10 +27,10 @@ export default function PatientSelectDialog({
   open,
   onOpenChange,
   onSelect,
-  defaultType = 'all',
+  defaultType = 'inpatient',
   placeholder,
 }: PatientSelectDialogProps) {
-  const [activeTab, setActiveTab] = useState<'all' | 'inpatient' | 'outpatient'>(defaultType);
+  const [activeTab, setActiveTab] = useState<'inpatient' | 'outpatient'>(defaultType);
   const [keyword, setKeyword] = useState('');
   const [patients, setPatients] = useState<PatientInfo[]>([]);
   const [loading, setLoading] = useState(false);
@@ -56,7 +55,7 @@ export default function PatientSelectDialog({
   useEffect(() => {
     if (!open) return;
 
-    const tabType = activeTab === 'all' ? undefined : activeTab;
+    const tabType = activeTab;
     setLoading(true);
 
     let cancelled = false;
@@ -232,6 +231,9 @@ export default function PatientSelectDialog({
                     )}
                     {(p.department || p.clinicDept) && (
                       <span>{p.department || p.clinicDept}</span>
+                    )}
+                    {p.type === 'inpatient' && p.ward && (
+                      <span>{p.ward}</span>
                     )}
                     {p.bedNo && <span>床号：{p.bedNo}</span>}
                     {p.status && <span>{p.status}</span>}
