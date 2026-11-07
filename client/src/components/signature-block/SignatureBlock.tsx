@@ -143,30 +143,33 @@ export const SIGNATURE_BLOCK_CSS = `
   .sig-value {
     flex-shrink: 0;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
     border-bottom: 1px solid #1e293b;
     padding-bottom: 2px;
-    min-height: 28px;
+    height: 48px;
     box-sizing: border-box;
   }
   .sig-text {
     line-height: 1.2;
-    padding-bottom: 2px;
+    font-family: 'Ma Shan Zheng', KaiTi, '楷体', cursive;
+    font-weight: bold;
+    font-size: 18px;
+    color: #1e293b;
+    text-align: center;
   }
   .sig-date-text {
     line-height: 1.2;
     padding-bottom: 2px;
   }
   .sig-img {
-    max-width: 90px;
-    max-height: 28px;
+    max-width: 140px;
+    max-height: 48px;
     width: auto;
     height: auto;
     object-fit: contain;
     background: transparent;
     display: block;
-    margin-bottom: 0;
   }
 `;
 

@@ -3797,7 +3797,7 @@ export default function RichTextEditor({
             className="mx-auto paper-container"
             style={{
               width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
-              padding: '40px 40px 40px 40px',
+              padding: '24px 40px',
               boxSizing: 'border-box',
             }}
           >

@@ -726,36 +726,42 @@ export function buildViewDocumentHtml(
     }
     .sign-img-wrap {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: center;
-      height: 36px;
+      height: 48px;
       flex: 1;
       min-width: 180px;
-      overflow: visible;
+      overflow: hidden;
       position: relative;
       border-bottom: 1px solid #000;
       padding-bottom: 2px;
+      box-sizing: border-box;
     }
     .sign-img {
-      max-width: 120px;
-      max-height: 40px;
+      max-width: 140px;
+      max-height: 48px;
       width: auto;
       height: auto;
       object-fit: contain;
       opacity: 0.9;
       display: block;
       background: transparent;
-      position: absolute;
-      left: 50%;
-      bottom: 4px;
-      transform: translateX(-50%);
-      z-index: 2;
+    }
+    .sign-img-fallback {
+      font-family: 'Ma Shan Zheng', KaiTi, 楷体, cursive;
+      font-weight: bold;
+      font-size: 18px;
+      color: #000;
+      line-height: 1;
+      text-align: center;
     }
     .sign-text {
       font-family: 'Ma Shan Zheng', KaiTi, 楷体, cursive;
       font-weight: bold;
-      font-size: 16px;
+      font-size: 18px;
       color: #000;
+      line-height: 1;
+      text-align: center;
     }
     .sign-date-line {
       display: flex;
@@ -809,7 +815,7 @@ export function buildViewDocumentHtml(
       const sigsHtml = names.length > 0
         ? names.map((name) => {
             const imgUrl = getSignatureByName(name, 'doctor');
-            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
+             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '';
       return `<div class="sign-block">
@@ -837,7 +843,7 @@ export function buildViewDocumentHtml(
             </span>
             <span class="sign-img-wrap">
               ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${doctorName || ''}</span>`
+                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${doctorName || ''}</span>`
                 : ''}
             </span>
           </div>

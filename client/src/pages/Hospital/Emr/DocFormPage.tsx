@@ -2710,12 +2710,15 @@ export default function DocFormPage() {
           >
             <ArrowLeft size={18} />
           </Button>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-800">{template.name}</h1>
-            <p className="text-xs text-slate-500">
-              {template.cat} · #{template.id}
-              {record.mrNo && <span className="ml-2 text-blue-600 font-medium">病历号：{record.mrNo}</span>}
-            </p>
+          <div className="flex items-start gap-2 pt-0.5">
+            <FileText size={18} className="text-blue-600 flex-shrink-0 mt-1" />
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold text-slate-800 leading-tight">{template.name}</h1>
+              <p className="text-xs text-slate-500 mt-1">
+                {template.cat} · #{template.id}
+                {record.mrNo && <span className="ml-2 text-blue-600 font-medium">病历号：{record.mrNo}</span>}
+              </p>
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -2906,7 +2909,7 @@ export default function DocFormPage() {
               pageNumberEnabled={pageNumberEnabled}
               onPageNumberChange={setPageNumberEnabled}
               title={template.name + ' - 模板编辑器'}
-              showTitleBar={true}
+              showTitleBar={false}
               showFieldPanel={true}
               fieldGroups={fieldGroupsForEditor}
               fieldTypes={fieldTypesForEditor}
@@ -4908,10 +4911,9 @@ function renderFormSections(
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
-                        maxWidth: '140px',
-                        maxHeight: '48px',
-                        width: 'auto',
-                        height: 'auto',
+                        width: '140px',
+                        height: '48px',
+                        minWidth: '80px',
                       }}
                     >
                       {sigUrl ? (
@@ -4920,12 +4922,13 @@ function renderFormSections(
                           alt={`${name}签名`}
                           style={{
                             maxWidth: '100%',
-                            maxHeight: '48px',
+                            maxHeight: '100%',
                             width: 'auto',
                             height: 'auto',
                             objectFit: 'contain',
                             opacity: 0.85,
                             backgroundColor: 'transparent',
+                            display: 'block',
                           }}
                         />
                       ) : (
@@ -4933,8 +4936,10 @@ function renderFormSections(
                           style={{
                             fontWeight: 'bold',
                             color: '#334155',
-                            fontSize: '16px',
+                            fontSize: '18px',
                             fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                            lineHeight: 1,
+                            textAlign: 'center',
                           }}
                         >
                           {name}

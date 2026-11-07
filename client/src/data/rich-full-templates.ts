@@ -21,7 +21,7 @@ function buildHeader(title: string, titleColor = '#000'): string {
   return `
 <div class="doc-header" style="text-align:center;margin-bottom:16px;page-break-inside:avoid;">
   <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
-    <img src="__EMBLEM_URL__" alt="院徽" style="width:67px;height:67px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+    <img src="__EMBLEM_URL__" alt="院徽" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" />
     <div style="display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;">
       <div style="font-family:SimHei,'Microsoft YaHei','黑体',sans-serif;font-size:28px;font-weight:bold;letter-spacing:2px;color:#000;text-align:justify;text-align-last:justify;white-space:nowrap;width:420px;min-width:420px;height:34px;line-height:1.2;">
         奶龙国第一人民医院
