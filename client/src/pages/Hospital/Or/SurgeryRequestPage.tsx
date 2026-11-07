@@ -407,6 +407,8 @@ export default function SurgeryRequestPage() {
         return ['pending_dept_approval', 'pending_anesthesia'];
       case 'scheduled':
         return ['scheduled', 'in_progress'];
+      case 'mine':
+        return ['draft', 'pending_dept_approval', 'dept_approved', 'pending_anesthesia', 'approved', 'scheduled', 'in_progress', 'completed'];
       default:
         return undefined;
     }

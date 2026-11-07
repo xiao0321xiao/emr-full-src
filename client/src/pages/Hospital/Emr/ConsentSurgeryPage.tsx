@@ -797,6 +797,95 @@ export default function ConsentSurgeryPage() {
         </div>
       </div>
 
+      {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
+      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
+        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+          <User className="w-4 h-4" />
+          患者基本信息
+        </h3>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">姓名：</span>
+            <Input
+              value={patientName}
+              onChange={(e) => setPatientName(e.target.value)}
+              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">性别：</span>
+            <Input
+              value={patientGender}
+              onChange={(e) => setPatientGender(e.target.value)}
+              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">年龄：</span>
+            <Input
+              value={patientAge}
+              onChange={(e) => setPatientAge(e.target.value)}
+              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+            <span className="text-slate-500">岁</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">科室：</span>
+            <div className="flex-1 min-w-0">
+              <DepartmentSelect
+                value={selectedDeptId}
+                onChange={handleDepartmentChange}
+                placeholder="请选择科室"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">病区：</span>
+            <div className="flex-1 min-w-0">
+              <SearchableSelect<{ id: string; name: string }>
+                items={wardOptions}
+                value={ward}
+                onChange={(item) => {
+                  const w = item as { id: string; name: string } | null;
+                  handleWardChange(w?.name || '');
+                }}
+                searchKeys={['name']}
+                labelKey="name"
+                valueKey="name"
+                placeholder={department ? '请选择病区' : '请先选择科室'}
+                allowCreate
+                onCreate={(kw) => {
+                  handleWardChange(kw);
+                }}
+                disabled={!department}
+                width="100%"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">床号：</span>
+            <div className="flex-1 min-w-0">
+              <BedSelect
+                value={selectedBedId}
+                onChange={handleBedChange}
+                department={department || undefined}
+                ward={ward || undefined}
+                placeholder={ward ? '请选择床位' : '请先选择病区'}
+                disabled={!ward}
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(patientNo)}：</span>
+            <Input
+              value={patientNo}
+              onChange={(e) => setPatientNo(e.target.value)}
+              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* A4 纸张：手术知情同意书 */}
       <div className="a4-canvas">
         <div
@@ -834,95 +923,6 @@ export default function ConsentSurgeryPage() {
             <span style={{ whiteSpace: 'nowrap' }}>术前诊断：{preDiagnosisItems.length > 0 ? preDiagnosisItems.map((d: DiagnosisOption) => d.name).join('、') : '________'}</span>
           </div>
         </div>
-
-        {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
-              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50 print:hidden">
-                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                  <User className="w-4 h-4" />
-                  患者基本信息
-                </h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
-                    <Input
-                      value={patientName}
-                      onChange={(e) => setPatientName(e.target.value)}
-                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">性别：</span>
-                    <Input
-                      value={patientGender}
-                      onChange={(e) => setPatientGender(e.target.value)}
-                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">年龄：</span>
-                    <Input
-                      value={patientAge}
-                      onChange={(e) => setPatientAge(e.target.value)}
-                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-                    />
-                    <span className="text-slate-500">岁</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">科室：</span>
-                    <div className="flex-1 min-w-0">
-                      <DepartmentSelect
-                        value={selectedDeptId}
-                        onChange={handleDepartmentChange}
-                        placeholder="请选择科室"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">病区：</span>
-                    <div className="flex-1 min-w-0">
-                      <SearchableSelect<{ id: string; name: string }>
-                        items={wardOptions}
-                        value={ward}
-                        onChange={(item) => {
-                          const w = item as { id: string; name: string } | null;
-                          handleWardChange(w?.name || '');
-                        }}
-                        searchKeys={['name']}
-                        labelKey="name"
-                        valueKey="name"
-                        placeholder={department ? '请选择病区' : '请先选择科室'}
-                        allowCreate
-                        onCreate={(kw) => {
-                          handleWardChange(kw);
-                        }}
-                        disabled={!department}
-                        width="100%"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">床号：</span>
-                    <div className="flex-1 min-w-0">
-                      <BedSelect
-                        value={selectedBedId}
-                        onChange={handleBedChange}
-                        department={department || undefined}
-                        ward={ward || undefined}
-                        placeholder={ward ? '请选择床位' : '请先选择病区'}
-                        disabled={!ward}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(patientNo)}：</span>
-                    <Input
-                      value={patientNo}
-                      onChange={(e) => setPatientNo(e.target.value)}
-                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-                    />
-                  </div>
-                </div>
-              </div>
 
               {/* 术前诊断 */}
               <div className="mb-5">

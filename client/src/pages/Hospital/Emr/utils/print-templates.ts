@@ -1175,7 +1175,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   } = opts;
 
   // === 纸张列表：每页是一个 .a4-paper ===
-  const papers: Array<{ html: string; landscape?: boolean }> = [];
+  const papers: Array<{ html: string; landscape?: boolean; isBlank?: boolean }> = [];
 
   // 1. 病案首页（独立一页，需要patient信息）
   if (includeCover && patient) {
@@ -1189,7 +1189,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     papers.push({ html: coverInner });
     // 补白：首页是奇数页，背面补空白
     if (backBlank) {
-      papers.push({ html: '&nbsp;' });
+      papers.push({ html: '&nbsp;', isBlank: true });
     }
   }
 
@@ -1205,7 +1205,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     });
     // 补白：奇数页文书后面补一张空白
     if (backBlank && item.pageCount && item.pageCount % 2 === 1) {
-      papers.push({ html: '&nbsp;', landscape: item.landscape });
+      papers.push({ html: '&nbsp;', landscape: item.landscape, isBlank: true });
     }
   }
 
@@ -1214,6 +1214,9 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     const classes: string[] = ['a4-paper'];
     if (paper.landscape) {
       classes.push('a4-landscape');
+    }
+    if (paper.isBlank) {
+      classes.push('blank-page');
     }
     // 除了第一页，其他都加 page-break-before
     if (idx > 0) {
@@ -1330,6 +1333,11 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   /* ===== 打印模式 ===== */
   @page { size: A4 portrait; margin: 0; }
   @page landscape-page { size: A4 landscape; margin: 0; }
+  @page blank {
+    @bottom-center {
+      content: none;
+    }
+  }
   @page {
     @bottom-center {
       content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
@@ -1338,6 +1346,18 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       color: #64748b;
       margin-bottom: 8mm;
     }
+  }
+  .blank-page {
+    page: blank;
+    visibility: hidden;
+    height: 297mm;
+  }
+  .blank-page::before,
+  .blank-page::after {
+    display: none;
+  }
+  .blank-page * {
+    display: none !important;
   }
 
   @media print {
@@ -1372,6 +1392,13 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     .a4-page-break-before {
       page-break-before: always !important;
       break-before: page !important;
+    }
+    .blank-page {
+      visibility: hidden;
+      box-shadow: none !important;
+      border: none !important;
+      page-break-after: always;
+      break-after: page;
     }
   }
 

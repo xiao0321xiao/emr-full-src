@@ -376,6 +376,8 @@ export default function ConsultationPage() {
         return ['pending_reply'];
       case 'completed':
         return ['replied'];
+      case 'mine':
+        return ['draft', 'pending_reply', 'replied'];
       default:
         return undefined;
     }
