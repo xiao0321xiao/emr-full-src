@@ -48,7 +48,7 @@ import { Image } from '@client/src/components/ui/image';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   listOrders,
@@ -478,51 +478,62 @@ export default function EmrLongTermOrdersPage() {
       toast.info('请先选择患者');
       return;
     }
-    printDocument(buildPrintHtml(), '长期医嘱单');
+    const el = document.querySelector<HTMLElement>('[data-print-content]');
+    if (!el) {
+      toast.error('未找到打印内容');
+      return;
+    }
+    printFromDom(el, '长期医嘱单');
   };
 
-  const handleExportImage = () => {
+  const handleExportImage = async () => {
     if (!patient) {
       toast.info('请先选择患者');
       return;
     }
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:595px;min-height:842px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
+    const el = document.querySelector<HTMLElement>('[data-print-content]');
+    if (!el) {
+      toast.error('未找到导出内容');
       return;
     }
-    doc.open();
-    doc.write(html);
-    doc.close();
+    try {
+      // 临时调整：显示 print-only 元素，隐藏 print:hidden 元素，使导出图与打印布局一致
+      const hiddenEls = el.querySelectorAll<HTMLElement>('.hidden');
+      const hiddenDisplay: string[] = [];
+      hiddenEls.forEach((el2, i) => {
+        hiddenDisplay[i] = el2.style.display;
+        if (el2.classList.contains('print:flex')) {
+          el2.style.display = 'flex';
+        } else if (el2.classList.contains('print:block')) {
+          el2.style.display = 'block';
+        } else if (el2.classList.contains('print:table-cell')) {
+          el2.style.display = 'table-cell';
+        }
+      });
 
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      const dateStr = new Date().toISOString().slice(0, 10);
-      const fileName = `${patient?.name || '患者'}_长期医嘱单_${dateStr}`;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch((err: unknown) => {
-          logger.error('导出图片失败', err);
-          toast.error('导出图片失败，请稍后重试');
-          if (iframe.parentNode) document.body.removeChild(iframe);
+      const printHiddenEls = el.querySelectorAll<HTMLElement>('[class*="print:hidden"]');
+      const printHiddenDisplay: string[] = [];
+      printHiddenEls.forEach((el2, i) => {
+        printHiddenDisplay[i] = el2.style.display;
+        el2.style.display = 'none';
+      });
+
+      try {
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const fileName = `${patient?.name || '患者'}_长期医嘱单_${dateStr}`;
+        await exportImageFromDom(el, fileName);
+      } finally {
+        hiddenEls.forEach((el2, i) => {
+          el2.style.display = hiddenDisplay[i];
         });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+        printHiddenEls.forEach((el2, i) => {
+          el2.style.display = printHiddenDisplay[i];
+        });
+      }
+    } catch (err: unknown) {
+      logger.error('导出图片失败', err);
+      toast.error('导出图片失败，请稍后重试');
+    }
   };
 
   return (

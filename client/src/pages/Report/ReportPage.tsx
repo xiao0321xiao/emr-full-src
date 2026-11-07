@@ -6,6 +6,7 @@ import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { exportWord } from '@client/src/utils/reportExport';
+import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
 import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, Eye } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -325,53 +326,8 @@ const ReportPage: React.FC = () => {
   const handlePrint = async () => {
     setExporting('image');
     try {
+      // 预处理：canvas → 图片，保证打印时图表可见
       const clone = await cloneReportDom();
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-        return;
-      }
-
-      const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>心理测评报告</title>
-<style>
-  @page { size: A4 portrait; margin: 0; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #fff; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .a4-page { width: 210mm; min-height: 297mm; box-sizing: border-box; background: #fff; }
-  .screen-only, .print\\:hidden, [data-print="hide"], [data-print-hide] { display: none !important; }
-</style>
-</head><body>
-<div class="a4-page">${clone.outerHTML}</div>
-</body></html>`;
-
-      printWindow.document.open();
-      printWindow.document.write(printHtml);
-      printWindow.document.close();
-
-      await new Promise<void>((resolve) => {
-        printWindow.onload = () => { setTimeout(resolve, 300); };
-        setTimeout(resolve, 1500);
-      });
-
-      printWindow.print();
-    } catch (err) {
-      logger.error('打印失败', err);
-      const msg = err instanceof Error ? err.message : '打印失败，请重试';
-      toast.error(msg);
-    } finally {
-      setExporting(null);
-    }
-  };
-
-  const handleExportImage = async () => {
-    if (!record || !scale) return;
-    setExporting('image');
-    try {
-      const clone = await cloneReportDom();
-
-      // 用离屏容器承载克隆后的 DOM，再调用 A4 分页导出
       const container = document.createElement('div');
       container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;z-index:-1;background:#fff;';
       const pageEl = document.createElement('div');
@@ -381,13 +337,43 @@ const ReportPage: React.FC = () => {
       document.body.appendChild(container);
 
       try {
-        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-        await exportA4PagedImages(pageEl, {
-          fileName: `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`,
-        });
-        toast.success('图片已导出');
+        const title = `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`;
+        printFromDom(pageEl, title);
       } finally {
-        document.body.removeChild(container);
+        // 延迟清理，确保打印窗口已拿到内容
+        setTimeout(() => {
+          if (container.parentNode) document.body.removeChild(container);
+        }, 3000);
+      }
+    } catch (err) {
+      logger.error('打印失败', err);
+      const msg = err instanceof Error ? err.message : '打印失败，请重试';
+      toast.error(msg);
+      setExporting(null);
+    }
+    // 注意：打印窗口是异步的，这里尽早释放 loading 态
+    setTimeout(() => setExporting(null), 1000);
+  };
+
+  const handleExportImage = async () => {
+    if (!record || !scale) return;
+    setExporting('image');
+    try {
+      // 预处理：canvas → 图片，保证导出时图表可见
+      const clone = await cloneReportDom();
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;z-index:-1;background:#fff;';
+      const pageEl = document.createElement('div');
+      pageEl.style.cssText = 'width:794px;min-height:1123px;box-sizing:border-box;background:#fff;';
+      pageEl.appendChild(clone);
+      container.appendChild(pageEl);
+      document.body.appendChild(container);
+
+      try {
+        const fileName = `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`;
+        await exportImageFromDom(pageEl, fileName);
+      } finally {
+        if (container.parentNode) document.body.removeChild(container);
       }
     } catch (err) {
       logger.error('导出图片失败', err);
