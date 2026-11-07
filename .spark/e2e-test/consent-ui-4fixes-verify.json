@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开非自愿住院治疗通知书页(hospital/emr/consent/involuntary)，验证顶部标题栏：图标+中文标题在同一行flex排列、gap紧凑(≤12px)、标题字号约20-22px、常规字重(非bold)、无页面级英文标题"},
+  {"id":2,"priority":"p0","description":"非自愿住院治疗通知书页内二级标题(诊断/非自愿住院依据/法律告知等)：字号约14-15px、背景条只包文字宽度不拉满行、与正文左对齐、无letter-spacing扩散"},
+  {"id":3,"priority":"p0","description":"非自愿住院治疗通知书页为多页A4堆叠：灰色画布背景、白色纸张有独立阴影、纸张间有间距、页面只有一条竖直滚动条"},
+  {"id":4,"priority":"p1","description":"打开手术知情同意书页(hospital/emr/consent/surgery)，验证顶部标题栏只有中文且图标紧贴标题，二级标题不拉满行，A4堆叠布局"},
+  {"id":5,"priority":"p1","description":"打开病危病重通知书页(hospital/emr/consent/critical)，验证顶部标题栏只有中文且图标紧贴，二级标题样式正确，A4堆叠布局"}
+]}

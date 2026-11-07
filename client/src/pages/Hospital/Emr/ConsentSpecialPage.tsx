@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -42,6 +43,8 @@ import {
 import { BilingualTitle } from './utils/section-titles';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import '@client/src/components/a4-stacking.css';
+import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
+import A4Stack from '@client/src/components/A4Stack';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -174,6 +177,7 @@ interface SpecialData {
 }
 
 export default function ConsentSpecialPage() {
+  const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const printContentRef = useRef<HTMLDivElement>(null);
 
@@ -348,34 +352,32 @@ export default function ConsentSpecialPage() {
 
   return (
     <div className="space-y-4 pb-8">
-      <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-teal-600 flex items-center justify-center">
-            <Stethoscope className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <BilingualTitle level={1} cn="特殊检查治疗知情同意书" />
-            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择患者'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
-            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-          </div>
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" /> 打印
-          </Button>
-          <Button variant="outline" onClick={handleExportImage}>
-            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-          </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" /> 保存
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" /> 提交
-          </Button>
-        </div>
-      </div>
+      <ConsentPageHeader
+        icon={<Stethoscope className="w-5 h-5 text-white" />}
+        iconBg="bg-teal-600"
+        title="特殊检查治疗知情同意书"
+        patientText={form.patientName || '未选择患者'}
+        onBack={() => navigate(-1)}
+        actions={
+          <>
+            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+            </div>
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button variant="default" onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      />
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
@@ -446,13 +448,7 @@ export default function ConsentSpecialPage() {
         </div>
       </div>
 
-      {/* A4 纸张：页内直接渲染 */}
-      <div className="a4-canvas">
-        <div
-          ref={printContentRef}
-          className="a4-paper padding-consent"
-          data-print-content
-        >
+      <A4Stack ref={printContentRef}>
           {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
           title="特殊检查治疗知情同意书"
@@ -810,8 +806,7 @@ export default function ConsentSpecialPage() {
             />
           </div>
         </div>
-        </div>
-      </div>
+      </A4Stack>
 
     </div>
   );

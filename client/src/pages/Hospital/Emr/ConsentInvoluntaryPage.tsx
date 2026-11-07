@@ -61,6 +61,8 @@ import {
 } from '@client/src/utils/xiangya-print';
 import { Image } from '@client/src/components/ui/image';
 import '@client/src/components/a4-stacking.css';
+import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
+import A4Stack from '@client/src/components/A4Stack';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -477,37 +479,32 @@ export default function ConsentInvoluntaryPage() {
 
   return (
     <div className="space-y-4 pb-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')} aria-label="返回">
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
-            <FileWarning className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <BilingualTitle level={1} cn="非自愿住院通知书" />
-            <p className="text-sm text-slate-500">患者：{patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight w-full md:w-auto md:max-w-[200px]">
-            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-          </div>
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" /> 打印
-          </Button>
-          <Button variant="outline" onClick={handleExportImage}>
-            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-          </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" /> 保存
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" /> 提交
-          </Button>
-        </div>
-      </div>
+      <ConsentPageHeader
+        icon={<FileWarning className="w-5 h-5 text-white" />}
+        iconBg="bg-red-600"
+        title="非自愿住院通知书"
+        patientText={patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}
+        onBack={() => navigate('/hospital')}
+        actions={
+          <>
+            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+            </div>
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button variant="default" onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      />
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
@@ -560,14 +557,8 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
-      {/* A4 纸张：非自愿住院通知书 */}
-      <div className="a4-canvas">
-        <div
-          ref={printContentRef}
-          className="a4-paper padding-consent"
-          data-print-content
-        >
-        {/* 页眉：院徽 + 中英文院名 + 主标题 + 分隔线 */}
+      <A4Stack ref={printContentRef}>
+        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
           title="非自愿住院通知书"
           titleEn="INVOLUNTARY HOSPITALIZATION NOTICE"
@@ -870,9 +861,8 @@ export default function ConsentInvoluntaryPage() {
                     </div>
                </div>
         </div>
-      </div>
+      </A4Stack>
 
-      </div>
     </div>
   );
 }

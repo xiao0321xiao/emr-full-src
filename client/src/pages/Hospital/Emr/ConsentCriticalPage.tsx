@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -36,6 +37,8 @@ import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { DocHeader } from '@client/src/components/print/DocHeader';
+import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
+import A4Stack from '@client/src/components/A4Stack';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -99,6 +102,7 @@ const splitDate = (dateStr: string) => {
 const EMPTY_UNDERLINE = '________';
 
 export default function ConsentCriticalPage() {
+  const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const printContentRef = useRef<HTMLDivElement>(null);
 
@@ -384,40 +388,35 @@ export default function ConsentCriticalPage() {
 
   return (
     <div className="space-y-4 pb-8">
-      <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse">
-            <AlertOctagon className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <BilingualTitle level={1} cn="病危病重通知书" />
-            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
-            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-          </div>
-          <Button variant="outline" onClick={handlePrint}>
-             <Printer className="w-4 h-4 mr-1" />
-             打印
-           </Button>
-           <Button variant="outline" onClick={handleExportImage}>
-             <ImageIcon className="w-4 h-4 mr-1" />
-             导出图片
-           </Button>
-           <Button variant="outline" onClick={handleExportTemplate}>
-             <FileText className="w-4 h-4 mr-1" />
-             导出模板
-           </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" /> 保存
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" /> 签发
-          </Button>
-        </div>
-      </div>
+      <ConsentPageHeader
+        icon={<AlertOctagon className="w-5 h-5 text-white" />}
+        iconBg="bg-red-600"
+        title="病危病重通知书"
+        patientText={form.patientName || '未选择'}
+        onBack={() => navigate(-1)}
+        actions={
+          <>
+            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+            </div>
+            <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={handleExportTemplate}>
+              <FileText className="w-4 h-4 mr-1" /> 导出模板
+            </Button>
+            <Button variant="outline" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button variant="default" onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 签发
+            </Button>
+          </>
+        }
+      />
 
       {/* 患者选择栏 */}
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
@@ -489,13 +488,7 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
-      {/* A4 纸张：页内直接渲染 */}
-      <div className="a4-canvas">
-        <div
-          ref={printContentRef}
-          className="a4-paper padding-consent"
-          data-print-content
-        >
+      <A4Stack ref={printContentRef}>
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
           title="病危病重通知书"
@@ -764,14 +757,13 @@ export default function ConsentCriticalPage() {
           </div>
         </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-200">
-            <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
-              注：本通知书一式两份，医院及患者家属各执一份。
-              本通知书仅为病情告知之用，并非治疗无望的表示。
-            </p>
-          </div>
+        <div className="mt-6 pt-4 border-t border-slate-200">
+          <p className="text-xs text-slate-400 leading-relaxed" style={{ textAlign: 'left' }}>
+            注：本通知书一式两份，医院及患者家属各执一份。
+            本通知书仅为病情告知之用，并非治疗无望的表示。
+          </p>
         </div>
-      </div>
+      </A4Stack>
 
       <style>{`
         .consent-editable {
