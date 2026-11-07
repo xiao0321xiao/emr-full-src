@@ -25,7 +25,7 @@ const XIANGYA_HEADER_BLOCK_WIDTH = 320;
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     body {
       font-family: "SimHei", "黑体", "SimSun", "宋体", serif;
@@ -532,7 +532,7 @@ export function xiangyaHeaderStyles(): string {
  */
 export function xiangyaEmrOverrideStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 18mm 16mm 18mm !important; }
+    @page { size: A4 portrait; margin: 0; }
     html, body { margin: 0; padding: 0; }
     body {
       font-family: "SimSun", "宋体", serif;

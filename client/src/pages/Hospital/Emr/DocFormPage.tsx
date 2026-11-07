@@ -2071,7 +2071,7 @@ export default function DocFormPage() {
       <html><head><meta charset="utf-8">
       <title>${title}</title>
       <style>
-        @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; ${pageNumberEnabled ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }' : ''} }
+        @page { size: A4 portrait; margin: 0; ${pageNumberEnabled ? '@bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 10pt; color: #666; font-family: SimSun, serif; }' : ''} }
         html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; }
         * { box-sizing: border-box; }

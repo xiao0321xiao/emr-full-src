@@ -147,7 +147,7 @@ export function getPrintHeaderCss(): string {
  */
 export function getPrintA4Css(): string {
   return `
-  @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: "SimSun", "宋体", serif;
@@ -427,6 +427,8 @@ export async function exportEmrPdf(
         // 支持混合方向：纵向 .doc-page，横版 .doc-page.doc-page-landscape
         const pageEls = Array.from(body.querySelectorAll<HTMLElement>('.doc-page'));
 
+        let pdf: InstanceType<typeof jsPDF> | null = null;
+
         if (pageEls.length > 0) {
           // ===== 有 .doc-page 包装：逐元素截图，支持混合方向 =====
           // .doc-page-landscape 内部可能有多个 .landscape-page（医嘱单多页），需逐页截图
@@ -451,7 +453,7 @@ export async function exportEmrPdf(
           const totalPages = pdfPages.length;
           toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
 
-          const pdf = new jsPDF({
+          pdf = new jsPDF({
             unit: 'mm',
             format: 'a4',
             orientation: 'portrait',
@@ -547,7 +549,7 @@ export async function exportEmrPdf(
           const totalPages = Math.max(1, Math.ceil(bodyHeight / PORTRAIT_HEIGHT_PX));
           toast.loading(`正在生成 PDF（第 1/${totalPages} 页）...`, { id: loadingId });
 
-          const pdf = new jsPDF({
+          pdf = new jsPDF({
             unit: 'mm',
             format: 'a4',
             orientation: 'portrait',
@@ -631,9 +633,10 @@ export async function exportEmrPdf(
         }
 
         if (cancelled) return;
-
-        pdf.save(`${fileName}.pdf`);
-        toast.success('PDF 已导出');
+        if (pdf) {
+          pdf.save(`${fileName}.pdf`);
+          toast.success('PDF 已导出');
+        }
       })(),
       totalTimeoutPromise,
     ]);

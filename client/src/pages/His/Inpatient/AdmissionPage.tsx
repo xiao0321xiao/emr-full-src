@@ -1199,7 +1199,7 @@ export default function AdmissionPage() {
 <html><head><meta charset="utf-8">
 <title>住院证 - ${cert.registrationNo || ''}</title>
 <style>
-  @page { size: A4 portrait; margin: 18mm 20mm; }
+  @page { size: A4 portrait; margin: 0; }
   body {
     font-family: "SimSun", "宋体", serif;
     font-size: 22px;

@@ -408,7 +408,7 @@ export default function IcuEquipmentPage() {
 <title>ICU 设备清单</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 landscape; margin: 12mm; }
+  @page { size: A4 landscape; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
 
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }

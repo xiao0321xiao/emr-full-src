@@ -174,8 +174,8 @@ export function buildLekePrintHtml(
 <html><head><meta charset="utf-8">
 <title>${docTitle}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  @page { size: A4 portrait; margin: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }

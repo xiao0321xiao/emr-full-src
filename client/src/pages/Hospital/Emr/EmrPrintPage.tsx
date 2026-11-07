@@ -21,7 +21,13 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
-import { useBlankPagePadding } from './utils/print-utils';
+import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
+import { buildMultiDocPrintHtml } from './utils/print-templates';
+import type { OrderPrintItem } from './utils/print-templates';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
 import { getInpatient, listOrders } from '@client/src/api/his';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
@@ -598,22 +604,56 @@ export default function EmrPrintPage() {
     return total;
   }, [selectedDocs, backBlank, blankPageCount]);
 
-  const handleExportPdf = () => {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const hName = hospitalName || HOSPITAL_CN_NAME;
+  const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+
+  const handleExportPdf = async () => {
     if (selectedDocs.length === 0 || !patient) return;
-    // 打印前设置 document.title，浏览器"另存为PDF"文件名即为此
-    const originalTitle = document.title;
     const today = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const dateStr = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
     const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const newTitle = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
-    document.title = newTitle;
+    const fileName = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
+
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const toOrderPrintItem = (o: HisOrder): OrderPrintItem => ({
+      id: o.id,
+      orderType: o.orderType,
+      content: o.content,
+      dosage: o.dosage,
+      frequency: o.frequency,
+      route: o.route,
+      startTime: o.startTime || '',
+      stopTime: o.stopTime,
+      executedAt: o.executedAt,
+      status: o.status,
+      doctorName: o.doctorName,
+      nurseName: o.nurseName,
+      isDiscontinued: o.status === 'stopped' || o.status === 'cancelled',
+      remark: o.remark,
+    });
+
+    const html = buildMultiDocPrintHtml({
+      patient,
+      inpatient: inpatient || null,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      documents: selectedDocs,
+      backBlank,
+      includeCover: true,
+      longTermOrders: longTermOrders.map(toOrderPrintItem),
+      temporaryOrders: temporaryOrders.map(toOrderPrintItem),
+    });
+
     try {
-      window.print();
-    } finally {
-      setTimeout(() => {
-        document.title = originalTitle;
-      }, 1000);
+      await exportEmrPdf(html, fileName);
+    } catch (err) {
+      logger.error('导出PDF失败', err);
     }
   };
 

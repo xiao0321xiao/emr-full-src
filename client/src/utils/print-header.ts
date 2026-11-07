@@ -394,7 +394,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
  */
 export function getPrintBaseStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {

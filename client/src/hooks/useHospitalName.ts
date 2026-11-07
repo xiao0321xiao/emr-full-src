@@ -4,7 +4,7 @@ import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-c
 const CAMPUS_KEY = 'hospital_display_campus';
 
 export const CAMPUS_OPTIONS = [
-  { id: '', name: '不显示院区' },
+  { id: '', name: '默认名称' },
 ];
 
 const BASE_NAME = HOSPITAL_CN_NAME;
@@ -53,9 +53,9 @@ export function useHospitalName() {
 
   return {
     campusId,
-    campusName: getCampusName(campusId),
-    hospitalName: getHospitalName(campusId),
-    hospitalEnName: getHospitalEnName(campusId),
+    campusName: getCampusName(),
+    hospitalName: getHospitalName(),
+    hospitalEnName: getHospitalEnName(),
     setCampusId,
     campusOptions: CAMPUS_OPTIONS,
   };

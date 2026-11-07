@@ -185,7 +185,7 @@ export default function KioskReportPage() {
 <html><head><meta charset="utf-8">
 <title>检验报告单</title>
 <style>
-  @page { size: A4 portrait; margin: 18mm 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e3a8a; margin: 10px 0 20px 0; letter-spacing: 0.25em; }

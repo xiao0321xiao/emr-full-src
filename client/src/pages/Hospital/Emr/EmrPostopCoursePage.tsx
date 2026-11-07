@@ -235,7 +235,7 @@ export default function EmrPostopCoursePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>术后首次病程记录</title>
 <style>
-@page { size: A4 portrait; margin: 15mm; }
+@page { size: A4 portrait; margin: 0; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 ${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }

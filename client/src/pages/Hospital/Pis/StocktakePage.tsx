@@ -159,7 +159,7 @@ export default function StocktakePage() {
 <html><head><meta charset="utf-8">
 <title>库存盘点单 - ${order.no}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-header-meta { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }

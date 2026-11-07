@@ -2220,7 +2220,7 @@ export default function ClinicWorkstationPage() {
   <meta charset="utf-8">
   <title>门诊病历 - ${escapeHtml(patientName)}</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm 15mm 15mm 15mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: auto; min-height: auto;

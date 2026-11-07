@@ -144,7 +144,7 @@ export default function IcuHandoverPage() {
 <title>ICU 交班记录</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-section { margin-bottom: 20px; }

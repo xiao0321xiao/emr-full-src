@@ -84,8 +84,8 @@ export const LekeOutpatientRecordA4: React.FC<LekeOutpatientRecordA4Props> = ({
   campusId = '',
   allPages = true,
 }) => {
-  const hospitalName = getHospitalName(campusId);
-  const hospitalEnName = getHospitalEnName(campusId);
+  const hospitalName = getHospitalName();
+  const hospitalEnName = getHospitalEnName();
   const dateStr = visitDate || new Date().toLocaleDateString('zh-CN');
   const dateTimeStr = new Date().toLocaleString('zh-CN', {
     year: 'numeric', month: '2-digit', day: '2-digit',

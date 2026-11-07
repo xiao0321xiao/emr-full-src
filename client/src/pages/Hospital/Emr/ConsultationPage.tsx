@@ -770,7 +770,7 @@ export default function ConsultationPage() {
 <title>会诊单 - ${r.patientName}</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4; margin: 20mm 18mm; }
+  @page { size: A4; margin: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }

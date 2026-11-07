@@ -392,7 +392,7 @@ export default function EmrLongTermOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>长期医嘱单</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.5; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-title { font-size: 22px; margin: 8px 0 12px 0; letter-spacing: 0.1em; }

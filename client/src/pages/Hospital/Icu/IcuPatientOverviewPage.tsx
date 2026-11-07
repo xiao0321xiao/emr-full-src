@@ -154,7 +154,7 @@ export default function IcuPatientOverviewPage() {
 <title>ICU 患者监护记录</title>
 <style>
   ${PRINT_HEADER_CSS}
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
 
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }

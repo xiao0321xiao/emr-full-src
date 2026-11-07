@@ -57,7 +57,7 @@
 
 /* 同意书：上下 15mm，左右 18mm */
 .a4-paper.padding-consent {
-  padding: 15mm 18mm;
+  padding: 20mm;
 }
 
 /* 打印时去掉阴影和背景 */

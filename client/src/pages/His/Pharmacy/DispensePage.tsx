@@ -172,7 +172,7 @@ export default function DispensePage() {
 <html><head><meta charset="utf-8">
 <title>发药核对单 - ${escapeHtml(data.prescriptionNo || '')}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; position: relative; }
   ${PRINT_HEADER_CSS}
   .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
