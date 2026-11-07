@@ -1747,6 +1747,7 @@ export interface PatientSearchItem {
   age: string;
   birthDate?: string;
   phone: string;
+  email?: string;
   idCard?: string;
   address: string;
   department?: string;
@@ -1797,6 +1798,7 @@ export interface PatientItem {
   age?: string;
   birthDate?: string;
   phone?: string;
+  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -1824,6 +1826,7 @@ export interface CreatePatientRequest {
   age?: string;
   birthDate?: string;
   phone?: string;
+  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -1843,6 +1846,7 @@ export interface UpdatePatientRequest {
   age?: string;
   birthDate?: string;
   phone?: string;
+  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -1851,6 +1855,52 @@ export interface UpdatePatientRequest {
   patientType?: string;
   status?: string;
   admissionDate?: string;
+}
+
+// ========== 邮件发送 ==========
+
+export interface EmailAttachment {
+  filename: string;
+  contentBase64: string;
+}
+
+export interface SendEmailRequest {
+  to: string;
+  subject: string;
+  html: string;
+  attachments?: EmailAttachment[];
+  patientId?: string;
+  patientName?: string;
+  documentType?: string;
+  recordId?: string;
+  recordNo?: string;
+  sendMode?: 'auto' | 'manual';
+}
+
+export interface SendEmailResponse {
+  ok: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+export interface EmailLogItem {
+  id: string;
+  recipientEmail: string;
+  patientId?: string;
+  patientName?: string;
+  documentType?: string;
+  recordId?: string;
+  recordNo?: string;
+  subject?: string;
+  status: 'pending' | 'sent' | 'failed' | 'skipped';
+  errorMessage?: string;
+  messageId?: string;
+  createdAt: string;
+}
+
+export interface EmailLogListResponse {
+  items: EmailLogItem[];
+  total: number;
 }
 
 // ========== HIS 入院申请 ==========

@@ -669,3 +669,4 @@ export async function submitTaskAssessment(
 export * as admin from './admin';
 export * as his from './his';
 export * as emrDocs from './emr-docs';
+export * as email from './email';

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import ListLoader from '@client/src/components/ListLoader';
 import { Spinner } from '@client/src/components/ui/spinner';
@@ -128,7 +128,11 @@ export default function InpatientListPage() {
   const totalCount = total;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
+  const requestSeqRef = useRef(0);
+
   const loadData = async () => {
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
     try {
       setLoading(true);
       const result = await api.his.listInpatients({
@@ -138,13 +142,17 @@ export default function InpatientListPage() {
         deptId: deptId || undefined,
         status: status || undefined,
       });
+      if (seq !== requestSeqRef.current) return;
       setInpatients(result.items);
       setTotal(result.total);
     } catch (e: unknown) {
+      if (seq !== requestSeqRef.current) return;
       logger.error('加载住院患者失败', e);
       toast.error('加载失败，请重试');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 

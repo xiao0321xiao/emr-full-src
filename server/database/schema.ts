@@ -117,6 +117,34 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const emailSendLogs = pgTable("email_send_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recipientEmail: varchar("recipient_email", { length: 200 }).notNull(),
+  patientId: uuid("patient_id"),
+  patientName: varchar("patient_name", { length: 100 }),
+  documentType: varchar("document_type", { length: 50 }).notNull(),
+  recordId: uuid("record_id"),
+  recordNo: varchar("record_no", { length: 50 }),
+  subject: varchar("subject", { length: 500 }),
+  status: varchar("status", { length: 20 }).notNull().default('pending'),
+  errorMessage: text("error_message"),
+  messageId: varchar("message_id", { length: 200 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_email_logs_patient_id").on(table.patientId),
+  index("idx_email_logs_status").on(table.status),
+  index("idx_email_logs_doc_type").on(table.documentType),
+]);
+
 export const docRecords = pgTable("doc_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   docId: varchar("doc_id", { length: 100 }).notNull(),
@@ -562,6 +590,7 @@ export const hisPatients = pgTable("his_patients", {
   department: varchar("department", { length: 100 }),
   diagnosis: text("diagnosis"),
   birthDate: date("birth_date"),
+  email: varchar("email", { length: 100 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1462,6 +1491,7 @@ export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
 export const docRecordsTable = docRecords;
+export const emailSendLogsTable = emailSendLogs;
 export const hisAdmissionRequestsTable = hisAdmissionRequests;
 export const hisBedsTable = hisBeds;
 export const hisBloodRequestsTable = hisBloodRequests;

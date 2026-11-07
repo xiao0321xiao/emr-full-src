@@ -526,6 +526,20 @@ const RoutesComponent = () => {
     return () => window.clearTimeout(timer);
   }, [location.pathname]);
 
+  // 路由切换：滚动回顶 + 清理残留的 dialog/drawer 等浮层
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
+    dialogs.forEach((d: HTMLDialogElement) => d.close());
+    const overlays = document.querySelectorAll<HTMLElement>('[data-radix-popper-content-wrapper], [role="dialog"]');
+    overlays.forEach((el: HTMLElement) => {
+      const closeBtn = el.querySelector<HTMLElement>('[aria-label="关闭"], [aria-label="Close"]');
+      if (closeBtn && el.getAttribute('data-state') === 'open') {
+        closeBtn.click();
+      }
+    });
+  }, [location.pathname]);
+
   const errorFallback = (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="max-w-md w-full bg-white rounded-lg shadow-sm border border-slate-200 p-6 text-center">
@@ -538,8 +552,7 @@ const RoutesComponent = () => {
         </p>
         <Button
           onClick={() => {
-            navigate('/');
-            window.location.reload();
+            navigate('/', { replace: true });
           }}
           className="gap-2"
         >
@@ -554,7 +567,7 @@ const RoutesComponent = () => {
     <ThemeProvider>
     <HisAuthProvider>
       <SiteGuard>
-        <ErrorBoundary key={location.pathname} fallback={errorFallback}>
+        <ErrorBoundary fallback={errorFallback} resetKeys={[location.pathname]}>
         <Routes>
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
