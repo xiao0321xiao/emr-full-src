@@ -12,14 +12,15 @@ export interface SignatureBlockProps {
   align?: 'left' | 'right';
   className?: string;
   rowGap?: number;
+  sigHeight?: number;
 }
 
 /**
  * 共享签名区组件：两行式（签名行 + 日期行）
- * - 标签右对齐、等宽
- * - 值区等宽、左端同起点
- * - 值区下方横线，值居中显示在横线上方
- * - 有签名图显示签名图（居中、底部贴线），无图显示打印体姓名
+ * - 标签左端对齐正文边界；值区横线在标签右侧同一基线上
+ * - 签名图/姓名水平居中于横线、坐落在横线上方不压线
+ * - 日期整串一行写完，格式 YYYY-MM-DD HH:mm
+ * - 有签名图显示签名图，无图显示楷体打印体姓名（绝不留白）
  * - 同时用于屏幕显示、打印、导出图片
  */
 export function SignatureBlock({
@@ -28,21 +29,23 @@ export function SignatureBlock({
   value1 = '',
   signatureUrl = '',
   value2 = '',
-  lineWidth = 220,
+  lineWidth = 200,
   labelWidth = 80,
   align = 'right',
   className = '',
-  rowGap = 14,
+  rowGap = 12,
+  sigHeight = 38,
 }: SignatureBlockProps) {
   const labelStyle: React.CSSProperties = {
     width: labelWidth,
     flexShrink: 0,
-    textAlign: align,
-    paddingRight: align === 'right' ? 4 : 0,
+    textAlign: align === 'right' ? 'right' : 'left',
+    paddingRight: align === 'right' ? 6 : 0,
     fontFamily: '"SimHei", "黑体", sans-serif',
     fontSize: 14,
     fontWeight: 'bold',
     whiteSpace: 'nowrap',
+    height: 40,
     lineHeight: '40px',
     color: '#000',
   };
@@ -54,45 +57,42 @@ export function SignatureBlock({
     position: 'relative',
     borderBottom: '1px solid #94a3b8',
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'center',
+    paddingBottom: 2,
+    boxSizing: 'border-box',
   };
 
   const sigImgStyle: React.CSSProperties = {
-    position: 'absolute',
-    bottom: 2,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    maxWidth: '80%',
-    maxHeight: 34,
+    maxWidth: '85%',
+    maxHeight: sigHeight,
     width: 'auto',
     height: 'auto',
     objectFit: 'contain',
     background: 'transparent',
     pointerEvents: 'none',
+    display: 'block',
   };
 
   const nameStyle: React.CSSProperties = {
-    position: 'absolute',
-    bottom: 2,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    fontFamily: '"SimSun", "宋体", serif',
-    fontSize: 14,
+    fontFamily: '"KaiTi", "STKaiti", "楷体", serif',
+    fontSize: 16,
     color: '#000',
     whiteSpace: 'nowrap',
+    lineHeight: 1,
+    paddingBottom: 2,
   };
 
   const dateStyle: React.CSSProperties = {
-    position: 'absolute',
-    bottom: 2,
-    left: '50%',
-    transform: 'translateX(-50%)',
     fontFamily: '"SimSun", "宋体", serif',
     fontSize: 13,
     color: '#000',
     whiteSpace: 'nowrap',
+    lineHeight: 1,
+    paddingBottom: 2,
   };
+
+  const displayName = value1 || '';
 
   return (
     <div
@@ -108,9 +108,9 @@ export function SignatureBlock({
         <span style={labelStyle}>{label1}</span>
         <span style={valueStyle}>
           {signatureUrl ? (
-            <Image src={signatureUrl} alt={label1} style={sigImgStyle} />
-          ) : value1 ? (
-            <span style={nameStyle}>{value1}</span>
+            <Image src={signatureUrl} alt={displayName || label1} style={sigImgStyle} />
+          ) : displayName ? (
+            <span style={nameStyle}>{displayName}</span>
           ) : null}
         </span>
       </div>

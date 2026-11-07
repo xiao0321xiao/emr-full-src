@@ -2582,7 +2582,7 @@ const ClinicRecordPage = () => {
           {/* 底部说明 */}
           <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
             <p>
-              本病历由「LEKE门诊」生成。
+              本病历由「模拟门诊」生成。
               <Link
                 to="/clinic"
                  className="text-black hover:underline ml-1"

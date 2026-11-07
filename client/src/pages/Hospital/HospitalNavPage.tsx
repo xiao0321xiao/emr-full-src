@@ -110,8 +110,8 @@ const categories: CategorySection[] = [
          iconBg: 'bg-indigo-500/20',
        },
        {
-         name: 'LEKE门诊',
-         description: 'LEKE门诊·病历生成·测评二维码',
+         name: '模拟门诊',
+         description: '模拟门诊·病历生成·测评二维码',
          path: '/clinic',
          icon: <Stethoscope size={28} />,
          color: 'from-[#0369a1] to-[#0ea5e9]',

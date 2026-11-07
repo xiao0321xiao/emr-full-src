@@ -257,7 +257,7 @@ export function buildLekeOutpatientHtml(
         primaryDoctor,
       )}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;" />`
     : primaryDoctor
-      ? `<span style="font-family:&quot;SimSun&quot;,&quot;宋体&quot;,serif;font-size:15px;color:#000;line-height:1;">${escapeHtml(
+      ? `<span style="font-family:&quot;KaiTi&quot;,&quot;STKaiti&quot;,&quot;楷体&quot;,serif;font-size:18px;color:#000;line-height:1;">${escapeHtml(
           primaryDoctor,
         )}</span>`
       : '';
@@ -275,7 +275,7 @@ export function buildLekeOutpatientHtml(
     </div>`;
 
   // 治疗意见 + Rx
-  const planText = formatTreatmentPlanDisplay(record.treatmentPlan || []);
+  const planText = formatTreatmentPlanDisplay((record.treatmentPlan || []) as unknown as Parameters<typeof formatTreatmentPlanDisplay>[0]);
   const rxHtml = buildRxHtml(planText);
   const treatmentSection = planText
     ? `

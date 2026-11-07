@@ -920,7 +920,7 @@ export default function ClinicRecordsPage() {
 
   const handleEdit = () => {
     if (!detailRecord) return;
-    navigate(`/clinic/consult/${detailRecord.id}`);
+    setEditing(true);
   };
 
   // 保留原弹窗内编辑模式（向后兼容，供调试或降级使用）
@@ -2294,9 +2294,9 @@ ${printScript}
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
          <div>
-           <h1 className="text-xl md:text-2xl font-bold text-slate-800">LEKE门诊病历</h1>
+           <h1 className="text-xl md:text-2xl font-bold text-slate-800">模拟门诊病历</h1>
            <p className="text-sm text-slate-500 mt-1">
-             查看和管理所有LEKE门诊系统的病历记录
+             查看和管理所有模拟门诊系统的病历记录
            </p>
          </div>
          <Button
@@ -2508,14 +2508,12 @@ ${printScript}
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => {
-                                navigate(`/clinic/consult/${record.id}`);
-                              }}
+                              onClick={() => handleViewAndEdit(record)}
                               className="h-7 px-2 text-amber-600 hover:text-amber-700"
                             >
                               <Pencil className="w-4 h-4 mr-1" />
                               编辑
-                             </Button>
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -2591,7 +2589,7 @@ ${printScript}
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
                <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
-                 {editing ? '编辑病历' : 'LEKE 门诊病历 - 查看'}
+                 {editing ? '编辑病历' : '模拟门诊病历 - 查看'}
                </DialogTitle>
                {!editing && detailRecord && (
                  <Button variant="outline" size="sm" onClick={handleEdit}>

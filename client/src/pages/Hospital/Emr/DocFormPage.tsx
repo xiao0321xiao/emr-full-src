@@ -1676,7 +1676,7 @@ export default function DocFormPage() {
   const GROUP_LABELS: Record<HistoryDocType, string> = {
     inpatient: '住院文书',
     outpatient: '门诊病历',
-    leke: 'LEKE门诊',
+    leke: '模拟门诊',
     past: '既往住院',
   };
   const groupedHistory = useMemo(() => {

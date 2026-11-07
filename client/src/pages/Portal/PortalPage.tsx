@@ -49,9 +49,9 @@ const modules: ModuleCard[] = [
   },
   {
     key: 'clinic',
-    title: 'LEKE门诊',
+    title: '模拟门诊',
     subtitle: '门诊诊疗·病历书写',
-    description: 'LEKE门诊医生接诊、病历书写、处方开具、治疗方案制定',
+    description: '模拟门诊医生接诊、病历书写、处方开具、治疗方案制定',
     icon: <Stethoscope className="w-8 h-8" />,
     color: 'text-emerald-600',
     bgColor: 'bg-emerald-50',
