@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import { useState, useMemo, useCallback } from 'react';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTitleCnHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
@@ -21,8 +20,6 @@ import {
   Eye,
   X,
   Check,
-  Printer,
-  Image as ImageIcon,
   FileText,
   Edit3,
   Sparkles,
@@ -850,48 +847,6 @@ export default function ConsultationPage() {
   </div>
 </body></html>
 `;
-  };
-
-  const handlePrint = (r: HisConsultation) => {
-    printDocument(buildPrintHtml(r), '会诊单打印');
-  };
-
-  const handleExportImage = async () => {
-    if (!selectedRecord) {
-      toast.warning('没有可导出的会诊单');
-      return;
-    }
-    toast.info('正在生成图片...');
-    try {
-      const html = buildPrintHtml(selectedRecord);
-      const container = document.createElement('div');
-      container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
-      if (!printNode) {
-        toast.error('导出图片失败：内容构建失败');
-        return;
-      }
-      document.body.appendChild(container);
-      container.style.position = 'fixed';
-      container.style.left = '-99999px';
-      container.style.top = '0';
-      container.style.visibility = 'hidden';
-      container.style.pointerEvents = 'none';
-      container.style.zIndex = '-1';
-
-      const dateStr = new Date().toISOString().slice(0, 10);
-      const fileName = `${selectedRecord.patientName || '患者'}_会诊单_${dateStr}`;
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-      try {
-        await exportA4PagedImages(printNode, { fileName });
-        toast.success('导出图片成功');
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
-      }
-    } catch (e) {
-      logger.error('会诊单导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
-    }
   };
 
   const handleExportTemplate = async () => {

@@ -1,5 +1,5 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
-import { X, Printer, Download, AlertTriangle } from 'lucide-react';
+import { useRef, useState, useEffect, useCallback, Fragment } from 'react';
+import { X, Printer, Download, Image as ImageIcon, AlertTriangle } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Switch } from '@client/src/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
@@ -13,13 +13,17 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import {
-  exportEmrPdf,
-  useBlankPagePadding,
-} from './utils/print-utils';
-import { buildMultiDocPrintHtml } from './utils/print-templates';
+import { useBlankPagePadding } from './utils/print-utils';
+import { buildCoverPageHtml } from './utils/print-templates';
 import { buildAllDocItems } from './utils/build-doc-items';
 import { Image } from '@client/src/components/ui/image';
+import {
+  printFromDom,
+  exportImageFromDom,
+  exportPdfFromDom,
+} from '@client/src/utils/print-pipeline';
+import '@client/src/components/a4-stacking.css';
+import type { MultiDocHtmlItem } from './utils/print-templates';
 
 interface EmrPrintPreviewProps {
   patient: Patient;
@@ -536,7 +540,7 @@ export default function EmrPrintPreview({
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || HOSPITAL_NAME;
   const hEn = hospitalEnName || HOSPITAL_EN;
-  const printIframeRef = useRef<HTMLIFrameElement>(null);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
 
   // 补白开关：默认开启，状态存 localStorage（使用共享 hook）
   const [blankPagePadding, setBlankPagePadding] = useBlankPagePadding(
@@ -546,10 +550,11 @@ export default function EmrPrintPreview({
   // 实际生效的补白开关：props 上的 backBlank 作为总控，UI 开关作为子开关
   const effectiveBackBlank = backBlank && blankPagePadding;
 
-  // 当前完整的 HTML 字符串（预览/打印/PDF 共用同一份）
-  const [printHtml, setPrintHtml] = useState<string>('');
+  // 多文档 items（每份文书的 html / pageCount / landscape / name）
+  const [items, setItems] = useState<MultiDocHtmlItem[]>([]);
+  // 封面页 HTML 字符串（空字符串表示不包含封面）
+  const [coverHtml, setCoverHtml] = useState<string>('');
   const [estimatedPages, setEstimatedPages] = useState<number>(0);
-  const [iframeLoaded, setIframeLoaded] = useState<boolean>(false);
 
   // 文件名前缀
   const getExportFileName = useCallback(
@@ -563,13 +568,13 @@ export default function EmrPrintPreview({
     [patient],
   );
 
-  // 生成完整 HTML 字符串（预览/打印/PDF 三者同源）
+  // 构建 items 与封面页 HTML
   useEffect(() => {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
-    const items = buildAllDocItems({
+    const newItems = buildAllDocItems({
       documents,
       patient,
       inpatient,
@@ -578,22 +583,19 @@ export default function EmrPrintPreview({
       emblemUrl,
       longTermOrders,
       temporaryOrders,
-    });
+    }).sort((a, b) => a.order - b.order);
 
-    const html = buildMultiDocPrintHtml({
+    setItems(newItems);
+
+    // 封面页 HTML
+    const cover = buildCoverPageHtml({
       patient,
-      inpatient,
+      inpatient: inpatient || null,
       hospitalName: hName,
       hospitalEn: hEn,
       emblemUrl,
-      items,
-      backBlank: effectiveBackBlank,
-      includeCover: true,
-      title: '住院病历',
     });
-
-    setPrintHtml(html);
-    setIframeLoaded(false);
+    setCoverHtml(cover);
 
     // 粗略估算页数：病案首页 1 页 + 各文书 pageCount + 补白
     let total = 1; // 病案首页
@@ -601,7 +603,7 @@ export default function EmrPrintPreview({
       // 首页 1 页（奇数）补 1 张空白
       total += 1;
     }
-    for (const item of items) {
+    for (const item of newItems) {
       const pc = item.pageCount || 1;
       total += pc;
       if (effectiveBackBlank && pc % 2 === 1) {
@@ -611,124 +613,82 @@ export default function EmrPrintPreview({
     setEstimatedPages(Math.max(1, total));
   }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank, longTermOrders, temporaryOrders]);
 
-  // iframe onload 后自适应高度 + 估算页数
-  const handleIframeLoad = useCallback(() => {
-    setIframeLoaded(true);
-    const iframe = printIframeRef.current;
-    if (!iframe?.contentDocument?.body) return;
-    const body = iframe.contentDocument.body;
-    const doc = iframe.contentDocument.documentElement;
+  // DOM 渲染后用 rAF 测量实际页数
+  useEffect(() => {
+    const container = previewContainerRef.current;
+    if (!container) return;
 
-    // 自适应内容高度，让外层容器滚动到最后一页
-    const contentHeight = Math.max(
-      body.scrollHeight,
-      body.offsetHeight,
-      doc.scrollHeight,
-      doc.offsetHeight,
-    );
-    iframe.style.height = `${contentHeight}px`;
+    let rafId = 0;
+    const measure = (): void => {
+      const papers = container.querySelectorAll('.a4-paper');
+      if (papers.length === 0) return;
 
-    // 估算实际页数
-    // 区分纵向页（A4 纵向，297mm 高）和横版页（医嘱单，A4 横向，210mm 高）
-    const landscapePages = body.querySelectorAll('.landscape-page');
-    const docPages = body.querySelectorAll('.doc-page');
-    if (docPages.length > 0 || landscapePages.length > 0) {
+      // 按每张纸的 offsetHeight 估算总页数
+      // 纵向 A4：1123px/页；横版 A4：794px/页（横版每页高度较小）
       let totalPages = 0;
-
-      // 横版医嘱页：每页一个 .landscape-page，直接计数
-      // （横版页包在 .doc-page .order-doc-wrapper 内部）
-      totalPages += landscapePages.length;
-
-      // 纵向文书页：按 doc-page 元素高度估算
-      let portraitHeightPx = 0;
-      docPages.forEach((page) => {
-        const el = page as HTMLElement;
-        // 跳过纯医嘱单的 doc-page（里面全是 landscape-page）
-        const orderWrapper = el.querySelector('.order-doc-wrapper');
-        if (orderWrapper && orderWrapper === el.firstElementChild) {
-          return; // 全是医嘱单的 doc-page，已通过 landscapePages 计数
+      papers.forEach((paper) => {
+        const el = paper as HTMLElement;
+        if (el.classList.contains('blank-page')) {
+          totalPages += 1;
+          return;
         }
-        portraitHeightPx += el.offsetHeight;
+        const isLandscape = el.classList.contains('a4-landscape');
+        const pageHeightPx = isLandscape ? 794 : 1123;
+        const h = el.offsetHeight || pageHeightPx;
+        totalPages += Math.max(1, Math.ceil(h / pageHeightPx));
       });
-      if (portraitHeightPx > 0) {
-        const pxPerMm = body.scrollWidth / 210;
-        const pageHeightPx = pxPerMm * 297;
-        totalPages += Math.max(1, Math.ceil(portraitHeightPx / pageHeightPx));
+
+      if (totalPages > 0) {
+        setEstimatedPages(totalPages);
       }
+    };
 
-      // 加上病案首页（如果有 cover-page 但没算进 doc-page）
-      const coverPage = body.querySelector('.cover-page');
-      if (coverPage && totalPages === 0) {
-        totalPages = 1;
-      } else if (coverPage && !docPages.length) {
-        totalPages += 1;
-      }
+    rafId = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(measure);
+    });
 
-      setEstimatedPages(Math.max(1, totalPages));
-    } else {
-      // 兜底：用 body 总高度估算
-      const pxPerMm = body.scrollWidth / 210;
-      const pageHeightPx = pxPerMm * 297;
-      const actualPages = Math.max(1, Math.ceil(body.scrollHeight / pageHeightPx));
-      setEstimatedPages(actualPages);
-    }
-  }, []);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [items, coverHtml, effectiveBackBlank]);
 
-  // 打印：在 iframe 的 contentWindow 中触发，完全独立，不受主页 body visibility 影响
+  // 打印：从 DOM 克隆 → 新窗口打印
   const handlePrint = useCallback(() => {
-    const iframe = printIframeRef.current;
-    if (!iframe?.contentWindow) {
+    const container = previewContainerRef.current;
+    if (!container) {
       toast.error('预览未就绪，请稍后再试');
       return;
     }
-
     const printTitle = getExportFileName('');
-    // 设置 iframe 文档标题（打印时作为文件名）
     try {
-      iframe.contentDocument.title = printTitle;
-    } catch {
-      // ignore
-    }
-
-    const doPrint = (): void => {
-      try {
-        iframe.contentWindow!.focus();
-        iframe.contentWindow!.print();
-      } catch (printErr: unknown) {
-        logger.error('iframe 打印触发失败', printErr);
-        toast.error('打印触发失败，请稍后重试');
-      }
-    };
-
-    // 等字体 + 图片就绪 + 两帧 rAF
-    const win = iframe.contentWindow;
-    const doc = iframe.contentDocument;
-    const fontReady = (doc as Document & { fonts?: { ready: Promise<void> } }).fonts?.ready;
-
-    const trigger = (): void => {
-      win.requestAnimationFrame(() => {
-        win.requestAnimationFrame(() => {
-          setTimeout(doPrint, 50);
-        });
-      });
-    };
-
-    if (fontReady) {
-      fontReady.catch(() => undefined).then(trigger);
-    } else {
-      trigger();
+      printFromDom(container, printTitle);
+    } catch (printErr: unknown) {
+      logger.error('打印触发失败', printErr);
+      toast.error('打印触发失败，请稍后重试');
     }
   }, [getExportFileName]);
 
-  // 导出 PDF：用同一份 HTML
+  // 导出 PDF：从 DOM 克隆 → html2canvas → jsPDF
   const handleExportPDF = useCallback(async () => {
-    if (!printHtml) {
+    const container = previewContainerRef.current;
+    if (!container || items.length === 0) {
       toast.error('文档未就绪，请稍后再试');
       return;
     }
     const fileName = getExportFileName();
-    await exportEmrPdf(printHtml, fileName);
-  }, [printHtml, getExportFileName]);
+    await exportPdfFromDom(container, fileName);
+  }, [items, getExportFileName]);
+
+  // 导出图片：从 DOM 克隆 → html2canvas → PNG
+  const handleExportImage = useCallback(async () => {
+    const container = previewContainerRef.current;
+    if (!container || items.length === 0) {
+      toast.error('文档未就绪，请稍后再试');
+      return;
+    }
+    const fileName = getExportFileName();
+    await exportImageFromDom(container, fileName);
+  }, [items, getExportFileName]);
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
@@ -754,6 +714,10 @@ export default function EmrPrintPreview({
               奇数页补空白页（双面打印用）
             </label>
             <div className="flex items-center gap-2">
+              <Button onClick={handleExportImage} size="sm" variant="outline" className="gap-1.5">
+                <ImageIcon className="w-4 h-4" />
+                导出图片
+              </Button>
               <Button onClick={handleExportPDF} size="sm" variant="outline" className="gap-1.5">
                 <Download className="w-4 h-4" />
                 导出 PDF
@@ -774,11 +738,8 @@ export default function EmrPrintPreview({
           </div>
         </DialogHeader>
 
-        {/* 预览区：iframe 渲染完整 HTML，预览/打印/PDF 三者同源 */}
-        <div
-          className="flex-1 overflow-auto print-preview-container"
-          style={{ background: '#e5e7eb' }}
-        >
+        {/* 预览区：A4 纸堆叠 DOM 渲染，打印/图片/PDF 三出口共用同一份 DOM */}
+        <div className="flex-1 overflow-auto print-preview-container">
           {/* 患者档案加载错误提示（预览显示） */}
           {inpatientError && (
             <div className="mb-3 p-2 bg-amber-50 border border-amber-200 rounded flex items-start gap-2 text-xs text-amber-800 max-w-[210mm] mx-auto">
@@ -794,36 +755,378 @@ export default function EmrPrintPreview({
             </div>
           )}
 
-          {/* iframe 预览容器：透明背景，纸张效果在 iframe 内部 @media screen 中实现 */}
           <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              padding: '24px 16px',
-              minHeight: '100%',
-            }}
+            className="a4-canvas"
+            ref={previewContainerRef}
           >
-            <iframe
-              ref={printIframeRef}
-              srcDoc={printHtml}
-              onLoad={handleIframeLoad}
-              title="病历打印预览"
-              style={{
-                width: '900px',
-                border: 'none',
-                display: 'block',
-                background: 'transparent',
-                minHeight: '600px',
-                height: 0, /* 初始高度，onLoad 后自适应 */
-              }}
-            />
+            {/* 封面页（病案首页） + 补白 + 文书列表，统一维护纸张序号保证分页类名正确 */}
+            {((): Array<{ key: string; html: string; landscape: boolean; isBlank: boolean; docName?: string }> => {
+              const papers: Array<{ key: string; html: string; landscape: boolean; isBlank: boolean; docName?: string }> = [];
+              if (coverHtml) {
+                papers.push({ key: 'cover', html: coverHtml, landscape: false, isBlank: false, docName: '病案首页' });
+                if (effectiveBackBlank) {
+                  papers.push({ key: 'cover-blank', html: '', landscape: false, isBlank: true });
+                }
+              }
+              items.forEach((item, idx) => {
+                papers.push({
+                  key: `doc-${idx}-${item.order}`,
+                  html: item.html,
+                  landscape: !!item.landscape,
+                  isBlank: false,
+                  docName: item.name || '',
+                });
+                if (effectiveBackBlank && item.pageCount && item.pageCount % 2 === 1) {
+                  papers.push({
+                    key: `doc-blank-${idx}-${item.order}`,
+                    html: '',
+                    landscape: !!item.landscape,
+                    isBlank: true,
+                  });
+                }
+              });
+              return papers;
+            })().map((paper, idx) => (
+              <Fragment key={paper.key}>
+                {paper.isBlank ? (
+                  <div className={`a4-paper ${idx > 0 ? 'a4-page-break-before' : ''} blank-page ${paper.landscape ? 'a4-landscape' : ''}`} />
+                ) : (
+                  <div
+                    className={`a4-paper ${idx > 0 ? 'a4-page-break-before' : ''} ${paper.landscape ? 'a4-landscape' : ''} ${paper.docName === '病案首页' ? 'cover-page' : ''}`}
+                    data-doc-name={paper.docName || ''}
+                    dangerouslySetInnerHTML={{ __html: paper.html }}
+                  />
+                )}
+              </Fragment>
+            ))}
           </div>
 
-          {!iframeLoaded && (
+          {items.length === 0 && (
             <div className="text-center text-xs text-slate-400 mt-3">
               正在渲染预览...
             </div>
           )}
+
+          {/* 打印/导出专用内联样式：分页、空白页、横版 @page 等 */}
+          <style>{`
+            /* 打印分页：每份文书/补白页之前强制分页 */
+            @media print {
+              .a4-page-break-before {
+                page-break-before: always !important;
+                break-before: page !important;
+              }
+              /* 第一张纸（封面或首份文书）之前不分页 */
+              .a4-canvas > .a4-paper:first-child,
+              .a4-canvas > *:first-child > .a4-paper:first-child {
+                page-break-before: auto !important;
+                break-before: auto !important;
+              }
+              .a4-paper {
+                box-shadow: none !important;
+                margin: 0 !important;
+                page-break-after: always;
+                break-after: page;
+              }
+              .a4-paper:last-child {
+                page-break-after: auto;
+                break-after: auto;
+              }
+              .a4-canvas {
+                background: transparent !important;
+                padding: 0 !important;
+                overflow: visible !important;
+              }
+              .blank-page {
+                page: blank;
+                visibility: hidden;
+                box-shadow: none !important;
+                border: none !important;
+                page-break-after: always;
+                break-after: page;
+              }
+              .blank-page * {
+                display: none !important;
+              }
+              .a4-paper.a4-landscape {
+                page: landscape-page;
+                width: 100% !important;
+                min-height: auto !important;
+                padding: 20mm !important;
+              }
+              /* 表单类文书内容容器自带 20mm padding，外层清零 */
+              .a4-paper:has(.a4-doc-content) {
+                padding: 0 !important;
+              }
+            }
+            @page blank {
+              @bottom-center {
+                content: none;
+              }
+            }
+            @page landscape-page {
+              size: A4 landscape;
+              margin: 0;
+            }
+            .blank-page {
+              background: #fff;
+            }
+            /* 页眉底边 + 患者信息栏（与 iframe 内打印样式对齐） */
+            .a4-paper .print-letterhead {
+              position: relative;
+              padding-bottom: 0 !important;
+              margin-bottom: 0 !important;
+              border-bottom: 1.5px solid #334155;
+            }
+            .a4-paper .print-header { margin-bottom: 0 !important; }
+            .a4-paper .print-header-divider { margin-bottom: 0 !important; }
+            .a4-paper .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+            .a4-paper .print-pre {
+              font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+              font-size: 14px;
+              line-height: 1.8;
+              color: #1a202c;
+              margin: 6px 0;
+            }
+            .a4-paper .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+            .a4-paper .print-note-item {
+              margin-bottom: 20px;
+              padding-bottom: 14px;
+              border-bottom: 1px dashed #cbd5e1;
+              page-break-inside: auto;
+            }
+            .a4-paper .print-note-item:last-child {
+              margin-bottom: 0;
+              padding-bottom: 0;
+              border-bottom: none;
+            }
+            .a4-paper .print-note-meta {
+              display: flex;
+              gap: 20px;
+              font-size: 13px;
+              color: #475569;
+              margin-bottom: 6px;
+              padding-bottom: 3px;
+              border-bottom: 1px solid #e2e8f0;
+            }
+            /* 医嘱单横版样式 */
+            .a4-paper .landscape-page {
+              width: 100%;
+              min-height: auto;
+              box-sizing: border-box;
+              page-break-inside: auto;
+            }
+            .a4-paper .order-page-break { page-break-after: always; break-after: page; }
+            .a4-paper .order-sheet {
+              font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+              font-size: 13px;
+              color: #1a202c;
+              line-height: 1.5;
+            }
+            .a4-paper .order-page-header { text-align: center; margin-bottom: 6px; }
+            .a4-paper .order-hospital-name {
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              font-size: 15px;
+              font-weight: bold;
+              letter-spacing: 2px;
+              color: #1a365d;
+            }
+            .a4-paper .order-doc-title {
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              font-size: 20px;
+              font-weight: bold;
+              letter-spacing: 0.3em;
+              margin-top: 4px;
+            }
+            .a4-paper .order-patient-bar {
+              font-size: 12px;
+              margin-top: 6px;
+              padding: 4px 0;
+              border-bottom: 1.5px solid #334155;
+              text-align: left;
+            }
+            .a4-paper .order-patient-row {
+              display: flex;
+              flex-wrap: wrap;
+              justify-content: flex-start;
+              gap: 4px 20px;
+            }
+            .a4-paper .order-patient-row + .order-patient-row { margin-top: 2px; }
+            .a4-paper .order-patient-bar span { white-space: nowrap; }
+            .a4-paper .order-table {
+              width: 100%;
+              border-collapse: collapse;
+              table-layout: fixed;
+              font-size: 12px;
+            }
+            .a4-paper .order-cell {
+              border: 1px solid #334155;
+              padding: 4px 6px;
+              vertical-align: top;
+              height: 28px;
+              line-height: 1.4;
+              word-break: break-all;
+            }
+            .a4-paper .order-head {
+              background: #f1f5f9;
+              text-align: center;
+              font-weight: bold;
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              height: 28px;
+              vertical-align: middle;
+            }
+            .a4-paper .order-time-cell {
+              text-align: center;
+              vertical-align: middle;
+              white-space: pre-line;
+              font-size: 11px;
+              line-height: 1.3;
+            }
+            .a4-paper .order-sign-cell {
+              text-align: center;
+              vertical-align: bottom;
+              padding-bottom: 2px;
+              height: 28px;
+              position: relative;
+            }
+            .a4-paper .order-sign-name {
+              display: block;
+              font-size: 11px;
+              color: #334155;
+              line-height: 1;
+              padding-bottom: 2px;
+            }
+            .a4-paper .order-sign-line {
+              display: block;
+              border-bottom: 1px solid #334155;
+              width: 100%;
+              height: 1px;
+              margin-top: auto;
+            }
+            .a4-paper .order-content-cell { padding-left: 6px; }
+            .a4-paper .order-content-name { font-weight: bold; font-size: 13px; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+            .a4-paper .order-content-detail { font-size: 11px; color: #475569; }
+            .a4-paper .order-remark { font-size: 11px; color: #64748b; margin-top: 2px; }
+            .a4-paper .order-remark-cell { font-size: 11px; color: #64748b; }
+            .a4-paper .order-stop-tag {
+              display: inline-block;
+              background: #fee2e2; color: #dc2626;
+              font-size: 10px; padding: 1px 4px; border-radius: 2px;
+              font-weight: bold; line-height: 1.2;
+              flex-shrink: 0;
+            }
+            .a4-paper .order-row-stopped { background: #f8fafc; }
+            .a4-paper .order-row-stopped .order-cell { color: #64748b; }
+            .a4-paper .order-row-stopped .order-stop-tag { color: #dc2626; text-decoration: none; }
+            .a4-paper .order-row-stopped .order-content-name { color: #475569; }
+            .a4-paper .order-table thead { display: table-header-group; }
+            .a4-paper .order-table tr { page-break-inside: avoid; break-inside: avoid; }
+            /* 体温单 */
+            .a4-paper .vital-table { font-size: 11px; }
+            .a4-paper .vital-cell {
+              border: 1px solid #334155;
+              padding: 3px 4px;
+              vertical-align: middle;
+              height: 26px;
+              line-height: 1.3;
+              text-align: center;
+              word-break: break-all;
+            }
+            .a4-paper .vital-date-cell { text-align: center; vertical-align: middle; font-size: 11px; white-space: nowrap; }
+            .a4-paper .vital-time-cell { text-align: center; font-size: 11px; }
+            .a4-paper .vital-num-cell { text-align: center; font-size: 11px; }
+            .a4-paper .vital-remark-cell { text-align: left; font-size: 11px; }
+            .a4-paper .vital-table thead { display: table-header-group; }
+            .a4-paper .vital-table tr { page-break-inside: avoid; break-inside: avoid; }
+            /* 护理记录单 */
+            .a4-paper .nursing-page {
+              width: 100%;
+              box-sizing: border-box;
+              page-break-inside: auto;
+              font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+              font-size: 12px;
+              color: #1a202c;
+              line-height: 1.5;
+            }
+            .a4-paper .nursing-page + .nursing-page {
+              page-break-before: always;
+              break-before: page;
+            }
+            .a4-paper .nursing-table {
+              width: 100%;
+              border-collapse: collapse;
+              table-layout: fixed;
+              font-size: 12px;
+            }
+            .a4-paper .nursing-cell {
+              border: 1px solid #334155;
+              padding: 4px 6px;
+              vertical-align: top;
+              height: 30px;
+              line-height: 1.4;
+              word-break: break-all;
+              text-align: center;
+            }
+            .a4-paper .nursing-head {
+              background: #f1f5f9;
+              text-align: center;
+              font-weight: bold;
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              height: 30px;
+              vertical-align: middle;
+            }
+            .a4-paper .nursing-time-cell { text-align: center; vertical-align: middle; font-size: 11px; white-space: nowrap; }
+            .a4-paper .nursing-num-cell { text-align: center; vertical-align: middle; }
+            .a4-paper .nursing-content-cell { text-align: left; vertical-align: top; font-size: 12px; }
+            .a4-paper .nursing-sign-cell {
+              text-align: center;
+              vertical-align: bottom;
+              padding-bottom: 2px;
+              height: 30px;
+              position: relative;
+            }
+            .a4-paper .nursing-sign-name { display: block; font-size: 12px; color: #334155; line-height: 1; padding-bottom: 2px; }
+            .a4-paper .nursing-sign-line { display: block; border-bottom: 1px solid #334155; width: 100%; height: 1px; margin-top: auto; }
+            .a4-paper .nursing-table thead { display: table-header-group; }
+            .a4-paper .nursing-table tr { page-break-inside: avoid; break-inside: avoid; }
+            /* 病案首页样式 */
+            .a4-paper.cover-page .cover-page-inner {
+              font-family: "SimSun", "宋体", serif;
+              font-size: 14px;
+              color: #1a202c;
+              line-height: 1.6;
+              padding: 4mm 0;
+            }
+            .a4-paper.cover-page .cover-header { text-align: center; margin-bottom: 14px; }
+            .a4-paper.cover-page .cover-header-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+            .a4-paper.cover-page .cover-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+            .a4-paper.cover-page .cover-hospital-block { display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
+            .a4-paper.cover-page .cover-hospital-cn {
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              font-size: 26px; font-weight: bold; letter-spacing: 2px;
+              color: #1a365d; line-height: 1.25; white-space: nowrap;
+            }
+            .a4-paper.cover-page .cover-hospital-en {
+              font-family: "'Times New Roman', Times, serif";
+              font-size: 12px; font-style: italic; letter-spacing: 1px;
+              color: #4a5568; margin-top: 2px; line-height: 1.25; white-space: nowrap;
+            }
+            .a4-paper.cover-page .cover-title {
+              font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+              font-size: 22px; font-weight: bold; letter-spacing: 0.3em; margin-top: 8px;
+            }
+            .a4-paper.cover-page .cover-divider { border-bottom: 2px solid #000; margin-top: 8px; }
+            .a4-paper.cover-page .cover-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; font-size: 13px; }
+            .a4-paper.cover-page .cover-cell { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; height: 28px; line-height: 1.4; }
+            .a4-paper.cover-page .cover-cell-label { background: #f1f5f9; text-align: center; font-weight: normal; }
+            .a4-paper.cover-page .cover-cell-val { text-align: center; font-weight: 500; }
+            .a4-paper.cover-page .cover-underline { display: block; width: 100%; border-bottom: 1px solid #000; text-align: center; line-height: 1; }
+            .a4-paper.cover-page .cover-sign-area {
+              display: flex; justify-content: space-between; align-items: flex-end;
+              margin-top: 20px; font-size: 13px; line-height: 2;
+            }
+            .a4-paper.cover-page .cover-sign-left, .a4-paper.cover-page .cover-sign-right { display: flex; flex-direction: column; gap: 2px; }
+            .a4-paper.cover-page .cover-sign-right { align-items: flex-end; }
+          `}</style>
         </div>
       </DialogContent>
     </Dialog>

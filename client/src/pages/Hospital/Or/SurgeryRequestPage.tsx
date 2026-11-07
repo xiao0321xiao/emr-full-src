@@ -16,8 +16,6 @@ import {
   X,
   Check,
   Clock,
-  Printer,
-  Image as ImageIcon,
   FileText,
   Edit3,
   Trash2,
@@ -1076,12 +1074,6 @@ export default function SurgeryRequestPage() {
     const next = !detailStamped;
     setDetailStamped(next);
     setStampedToStorage(selectedRecord.id, next);
-    // 强制刷新 iframe（重建 srcDoc）
-    if (selectedRecord) {
-      const rec = selectedRecord;
-      setSelectedRecord(null);
-      setTimeout(() => setSelectedRecord(rec), 0);
-    }
   };
 
   // 签名图 HTML 辅助
@@ -1540,55 +1532,7 @@ export default function SurgeryRequestPage() {
 `;
   };
 
-  const handlePrint = (r: HisSurgeryRequest) => {
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      import('sonner').then(({ toast }) => {
-        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      });
-      return;
-    }
-    const htmlContent = buildPrintHtml(r, detailStamped);
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
-  };
 
-  const handleExportImage = async () => {
-    if (!selectedRecord) {
-      toast.warning('没有可导出的手术申请单');
-      return;
-    }
-    toast.info('正在生成图片...');
-    try {
-      const html = buildPrintHtml(selectedRecord, detailStamped);
-      const container = document.createElement('div');
-      container.innerHTML = html;
-      const printNode = container.querySelector('.sr-page') as HTMLElement | null;
-      if (!printNode) {
-        toast.error('导出图片失败：内容构建失败');
-        return;
-      }
-      document.body.appendChild(container);
-      container.style.position = 'fixed';
-      container.style.left = '-99999px';
-      container.style.top = '0';
-      container.style.visibility = 'hidden';
-      container.style.pointerEvents = 'none';
-      container.style.zIndex = '-1';
-
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-      try {
-        await exportA4PagedImages(printNode, { fileName: `手术申请单_${selectedRecord.patientName}` });
-        toast.success('导出图片成功');
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
-      }
-    } catch (e) {
-      logger.error('手术申请单导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
-    }
-  };
 
   // 导出空白模板
   const handleExportTemplate = async () => {
@@ -2240,6 +2184,8 @@ export default function SurgeryRequestPage() {
           )
         }
         paperPadding="0"
+        showToolbar
+        printTitle={`手术申请单_${selectedRecord?.patientName || ''}`}
         footerActions={
           <>
             <Button
@@ -2265,36 +2211,29 @@ export default function SurgeryRequestPage() {
             <Button variant="outline" onClick={handleExportTemplate}>
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
           </>
         }
       >
         {selectedRecord && (
-          <iframe
-            title="手术申请单预览"
-            srcDoc={buildPrintHtml(selectedRecord, detailStamped, false)}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              display: 'block',
-              background: '#fff',
-            }}
-            onLoad={(e) => {
-              const iframe = e.currentTarget;
-              const doc = iframe.contentDocument;
-              if (!doc) return;
-              const page = doc.querySelector('.sr-page') as HTMLElement | null;
-              if (page) {
-                iframe.style.height = page.offsetHeight + 20 + 'px';
+          <div className="a4-doc-content">
+            {(() => {
+              const html = buildPrintHtml(selectedRecord, detailStamped, false);
+              const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+              const bodyHtml = bodyMatch ? bodyMatch[1] : html;
+              const styleMatches: string[] = [];
+              const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+              let m: RegExpExecArray | null;
+              while ((m = styleRe.exec(html)) !== null) {
+                styleMatches.push(m[1]);
               }
-            }}
-          />
+              return (
+                <>
+                  <style>{styleMatches.join('\n')}</style>
+                  <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+                </>
+              );
+            })()}
+          </div>
         )}
       </A4DocumentDialog>
 
