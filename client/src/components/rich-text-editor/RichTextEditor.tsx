@@ -100,6 +100,15 @@ const LINE_HEIGHT_OPTIONS = [
   { label: '固定值 28pt', value: '28pt' },
 ];
 
+const PARAGRAPH_STYLE_OPTIONS = [
+  { label: '正文', value: 'p', tag: 'P' },
+  { label: '标题 1', value: 'h1', tag: 'H1' },
+  { label: '标题 2', value: 'h2', tag: 'H2' },
+  { label: '标题 3', value: 'h3', tag: 'H3' },
+  { label: '无序列表', value: 'ul', tag: 'UL' },
+  { label: '有序列表', value: 'ol', tag: 'OL' },
+];
+
 const COLOR_PALETTE = [
   '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#ffffff',
   '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0',
@@ -671,6 +680,10 @@ export default function RichTextEditor({
   const [findDialogOpen, setFindDialogOpen] = useState(false);
   const [findText, setFindText] = useState('');
   const [replaceText, setReplaceText] = useState('');
+  const [toolbarSearchText, setToolbarSearchText] = useState('');
+  const [searchMatchIndex, setSearchMatchIndex] = useState(0);
+  const [searchMatchCount, setSearchMatchCount] = useState(0);
+  const [titleBarCollapsed, setTitleBarCollapsed] = useState(false);
 
   const [fieldPanelOpen, setFieldPanelOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
@@ -691,6 +704,7 @@ export default function RichTextEditor({
 
   const [currentFont, setCurrentFont] = useState('"SimSun", "宋体", serif');
   const [currentFontSize, setCurrentFontSize] = useState('12pt');
+  const [currentParagraphStyle, setCurrentParagraphStyle] = useState('p');
   const [currentForeColor, setCurrentForeColor] = useState('#000000');
   const [currentBackColor, setCurrentBackColor] = useState('#ffff00');
 
@@ -936,6 +950,17 @@ export default function RichTextEditor({
               setCurrentFontSize(`${ptVal}pt`);
             }
             if (cs.color) setCurrentForeColor(rgbToHex(cs.color));
+            // 段落样式回显
+            const tag = block.tagName.toLowerCase();
+            if (['p', 'h1', 'h2', 'h3', 'ul', 'ol'].includes(tag)) {
+              setCurrentParagraphStyle(tag);
+            } else if (block.closest('ul')) {
+              setCurrentParagraphStyle('ul');
+            } else if (block.closest('ol')) {
+              setCurrentParagraphStyle('ol');
+            } else {
+              setCurrentParagraphStyle('p');
+            }
             // 更新标尺滑块位置
             updateRulerFromBlock(block);
           }
@@ -1289,6 +1314,17 @@ export default function RichTextEditor({
     const block = getCurrentBlock(editorRef.current);
     if (!block) return;
     block.style.lineHeight = lh;
+    handleInput();
+  };
+
+  const handleParagraphStyle = (style: string) => {
+    focusEditor();
+    if (style === 'ul' || style === 'ol') {
+      execCommand(style === 'ul' ? 'insertUnorderedList' : 'insertOrderedList');
+    } else {
+      execCommand('formatBlock', `<${style}>`);
+    }
+    setCurrentParagraphStyle(style);
     handleInput();
   };
 
@@ -1894,6 +1930,101 @@ export default function RichTextEditor({
       setTotalPages(1);
     }
   }, [pages, value]);
+
+  /* ==== 工具栏搜索（高亮 + 跳转） ==== */
+
+  const clearSearchHighlight = useCallback(() => {
+    if (typeof CSS !== 'undefined' && CSS.highlights) {
+      CSS.highlights.delete('search-results');
+      CSS.highlights.delete('search-current');
+    }
+    setSearchMatchCount(0);
+    setSearchMatchIndex(0);
+  }, []);
+
+  const performSearch = useCallback((keyword: string) => {
+    if (!keyword || !editorRef.current) {
+      clearSearchHighlight();
+      return;
+    }
+    const editor = editorRef.current;
+    const ranges: Range[] = [];
+    const treeWalker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || node.nodeValue.indexOf(keyword) < 0) return NodeFilter.FILTER_REJECT;
+        let el: Node | null = node;
+        while (el && el !== editor) {
+          if (el.nodeType === 1 && ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes((el as HTMLElement).tagName)) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          el = el.parentNode;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    let currentNode = treeWalker.nextNode();
+    while (currentNode) {
+      const text = currentNode.nodeValue || '';
+      let start = 0;
+      while (start < text.length) {
+        const idx = text.indexOf(keyword, start);
+        if (idx < 0) break;
+        const range = document.createRange();
+        range.setStart(currentNode, idx);
+        range.setEnd(currentNode, idx + keyword.length);
+        ranges.push(range);
+        start = idx + keyword.length;
+      }
+      currentNode = treeWalker.nextNode();
+    }
+    if (typeof CSS !== 'undefined' && CSS.highlights && 'Highlight' in window) {
+      const highlight = new (window as any).Highlight(...ranges);
+      CSS.highlights.set('search-results', highlight);
+      setSearchMatchCount(ranges.length);
+      if (ranges.length > 0) {
+        const idx = Math.min(searchMatchIndex, ranges.length - 1);
+        const currentHighlight = new (window as any).Highlight(ranges[idx]);
+        CSS.highlights.set('search-current', currentHighlight);
+        ranges[idx].startContainer.parentElement?.scrollIntoView({ block: 'center' });
+      } else {
+        CSS.highlights.delete('search-current');
+        setSearchMatchIndex(0);
+      }
+    } else {
+      setSearchMatchCount(ranges.length);
+    }
+  }, [searchMatchIndex, clearSearchHighlight]);
+
+  const goToSearchMatch = (direction: 'next' | 'prev') => {
+    if (searchMatchCount === 0) return;
+    const newIndex = direction === 'next'
+      ? (searchMatchIndex + 1) % searchMatchCount
+      : (searchMatchIndex - 1 + searchMatchCount) % searchMatchCount;
+    setSearchMatchIndex(newIndex);
+  };
+
+  useEffect(() => {
+    if (!toolbarSearchText) {
+      clearSearchHighlight();
+      return;
+    }
+    const timer = setTimeout(() => performSearch(toolbarSearchText), 150);
+    return () => clearTimeout(timer);
+  }, [toolbarSearchText, performSearch, clearSearchHighlight]);
+
+  useEffect(() => {
+    if (toolbarSearchText && searchMatchCount > 0) {
+      performSearch(toolbarSearchText);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchMatchIndex]);
+
+  useEffect(() => {
+    if (!toolbarSearchText) return;
+    const timer = setTimeout(() => performSearch(toolbarSearchText), 300);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   /* ==== 查找替换 ==== */
 
@@ -2525,18 +2656,34 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; padding: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
-        /* 二级标题左侧蓝色竖线（DCWriter5 风格） */
+        /* 二级标题（去掉左侧竖线） */
         .rich-editor-wrapper .section-title,
         .rich-editor-wrapper h2 {
-          border-left: 3px solid #2b6cb0;
-          padding-left: 10px;
+          border-left: none;
+          padding-left: 0;
           font-size: 16px;
           font-weight: bold;
           margin-top: 16px;
           margin-bottom: 8px;
           line-height: 1.4;
         }
+        .rich-editor-wrapper h3 {
+          font-size: 14px;
+          font-weight: bold;
+          margin-top: 12px;
+          margin-bottom: 6px;
+          line-height: 1.4;
+        }
         /* 页眉页脚编辑区 */
+        /* 搜索高亮 */
+        .rich-editor-wrapper [contenteditable]::highlight(search-results) {
+          background-color: rgba(255, 235, 59, 0.5);
+          color: inherit;
+        }
+        .rich-editor-wrapper [contenteditable]::highlight(search-current) {
+          background-color: rgba(255, 152, 0, 0.7);
+          color: inherit;
+        }
         .rich-editor-wrapper .header-footer-region {
           font-size: 12px;
           color: #64748b;
@@ -2724,11 +2871,11 @@ export default function RichTextEditor({
             border-bottom-width: 2px !important;
           }
 
-          /* 打印态保留 h2 竖线 */
+          /* 打印态 h2/h3 标题 */
           .section-title,
           h2 {
-            border-left: 3px solid #2b6cb0 !important;
-            padding-left: 10px !important;
+            border-left: none !important;
+            padding-left: 0 !important;
             font-size: 16px !important;
             font-weight: bold !important;
             margin-top: 16px !important;
@@ -2769,7 +2916,7 @@ export default function RichTextEditor({
       `}</style>
 
       {/* 1. 蓝色标题条（DCWriter5 风格） */}
-      {showTitleBar && (
+      {showTitleBar && !titleBarCollapsed && (
         <div
           className="flex items-center justify-between px-3 flex-shrink-0 text-white select-none"
           style={{
@@ -2818,14 +2965,31 @@ export default function RichTextEditor({
             <div className="w-px h-5 bg-white/30 mx-1" />
             <button
               type="button"
-              className="flex items-center justify-center w-7 h-7 rounded hover:bg-red-500/80 transition-colors"
-              onClick={handleTitleClose}
-              title="关闭"
-              aria-label="关闭"
+              className="flex items-center justify-center w-7 h-7 rounded hover:bg-white/20 transition-colors"
+              onClick={() => setTitleBarCollapsed(true)}
+              title="收起标题栏"
+              aria-label="收起标题栏"
             >
               <X size={16} />
             </button>
           </div>
+        </div>
+      )}
+
+      {/* 1b. 折叠后的展开把手 */}
+      {showTitleBar && titleBarCollapsed && (
+        <div
+          className="flex items-center justify-center flex-shrink-0 text-white cursor-pointer select-none transition-all hover:h-2"
+          style={{
+            height: '4px',
+            background: 'linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)',
+          }}
+          onClick={() => setTitleBarCollapsed(false)}
+          onDoubleClick={() => setTitleBarCollapsed(false)}
+          title="点击展开标题栏"
+          aria-label="展开标题栏"
+        >
+          <div className="w-12 h-0.5 bg-white/40 rounded-full" />
         </div>
       )}
 
@@ -2902,6 +3066,22 @@ export default function RichTextEditor({
             className="flex items-center px-2 border-b border-slate-200 flex-shrink-0 overflow-x-auto gap-0.5 whitespace-nowrap bg-white"
             style={{ height: '34px' }}
           >
+            {/* 组 0：段落样式 */}
+            <div className="relative flex-shrink-0">
+              <select
+                className="h-7 text-xs px-2 pr-6 border border-slate-200 bg-white appearance-none cursor-pointer hover:border-slate-300 focus:outline-none focus:border-blue-400 rounded-sm"
+                onChange={(e) => handleParagraphStyle(e.target.value)}
+                value={currentParagraphStyle}
+                title="段落样式"
+                style={{ width: '88px' }}
+              >
+                {PARAGRAPH_STYLE_OPTIONS.map((p) => (
+                  <option key={p.value} value={p.value}>{p.label}</option>
+                ))}
+              </select>
+              <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+
             {/* 组 1：字体 */}
             <div className="relative flex-shrink-0">
               <select
@@ -3116,9 +3296,33 @@ export default function RichTextEditor({
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
-            <ToolbarButton onClick={() => setFindDialogOpen(true)} title="查找替换 (Ctrl+F)" className="h-7 w-7 rounded-sm">
-              <Search size={15} />
-            </ToolbarButton>
+            {/* 组 11：搜索框 */}
+            <div className="relative flex items-center flex-shrink-0" style={{ width: '200px' }}>
+              <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={toolbarSearchText}
+                onChange={(e) => setToolbarSearchText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                      goToSearchMatch('prev');
+                    } else {
+                      goToSearchMatch('next');
+                    }
+                  }
+                }}
+                placeholder="搜索文档内容..."
+                className="w-full h-7 pl-7 pr-14 text-xs border border-slate-200 bg-white rounded-sm focus:outline-none focus:border-blue-400"
+                title="搜索 (Ctrl+F)"
+              />
+              {toolbarSearchText && (
+                <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 select-none">
+                  {searchMatchCount > 0 ? `${searchMatchIndex + 1} / ${searchMatchCount}` : '0 / 0'}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 表格工具栏（紧凑单行） */}
