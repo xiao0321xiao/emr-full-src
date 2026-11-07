@@ -2516,7 +2516,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                          NAILONGGUO FIRST PEOPLE'S HOSPITAL
                         </div>
                       </div>
                     </div>
@@ -3821,7 +3821,7 @@ ${printScript}
                     <OutpatientRecordA4
                       hospital={{
                         name: '奶龙国第一人民医院',
-                        enName: "THE FIRST PEOPLE'S HOSPITAL OF NAILONG",
+                        enName: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
                         emblem: nailongEmblem,
                         stamp: recordStamped ? hospitalStampImg : undefined,
                       }}

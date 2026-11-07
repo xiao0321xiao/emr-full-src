@@ -22,7 +22,6 @@ import {
   LayoutGrid,
   Settings,
   Plus,
-  MapPin,
   Ambulance,
   Microscope,
   Image as ImageIcon,
@@ -58,13 +57,11 @@ import {
 } from '@client/src/components/ui/select';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { getCampuses } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { Image } from '@client/src/components/ui/image';
 import { ThemeToggle } from '@client/src/components/ThemeToggle';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
-const CAMPUS_KEY = 'his_current_campus';
 const ROLE_KEY = 'his_role';
 
 /** 收费员角色可见的菜单 key（顶层组 key 及子菜单项 key） */
@@ -125,14 +122,6 @@ function filterMenuByRole(items: MenuItem[], role: string): MenuItem[] {
 }
 
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-
-const DEFAULT_CAMPUSES = [
-  { id: 'main', name: '中心院区' },
-  { id: 'east', name: '东院（肿瘤医院）' },
-  { id: 'north', name: '北院（儿童医院）' },
-  { id: 'south', name: '南院（康复医院）' },
-  { id: 'west', name: '西院（老年病康养中心）' },
-];
 
 interface MenuItem {
   key: string;
@@ -304,12 +293,6 @@ interface DutyDoctorInfo {
   title: string;
 }
 
-interface CampusInfo {
-  id: string;
-  name: string;
-  address?: string;
-}
-
 export default function HisLayout() {
   const navigate = useNavigate();
   const { user, logout } = useHisAuth();
@@ -398,8 +381,7 @@ export default function HisLayout() {
   }, [location.pathname, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
-  const { campusId, setCampusId, hospitalName, campusOptions } = useHospitalName();
-  const [settingsCampusId, setSettingsCampusId] = useState(campusId);
+  const { hospitalName } = useHospitalName();
 
   // 添加新医生弹窗
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
@@ -408,52 +390,8 @@ export default function HisLayout() {
   const [newDoctorTitle, setNewDoctorTitle] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // 院区切换
-  const [campusList, setCampusList] = useState<CampusInfo[]>(DEFAULT_CAMPUSES);
-  const [currentCampus, setCurrentCampus] = useState<CampusInfo>(() => {
-    if (typeof window === 'undefined') {
-      return DEFAULT_CAMPUSES[0];
-    }
-    try {
-      const saved = localStorage.getItem(CAMPUS_KEY);
-      if (saved) {
-        const found = DEFAULT_CAMPUSES.find((c) => c.id === saved);
-        if (found) return found;
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_CAMPUSES[0];
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    getCampuses()
-      .then((data) => {
-        if (cancelled || !Array.isArray(data) || data.length === 0) return;
-        setCampusList(data);
-        // 如果本地保存的院区在新列表里，切换过去
-        try {
-          const savedId = localStorage.getItem(CAMPUS_KEY);
-          if (savedId) {
-            const found = data.find((c) => c.id === savedId);
-            if (found) setCurrentCampus(found);
-          }
-        } catch {
-          // ignore
-        }
-      })
-      .catch(() => {
-        // 接口失败使用 fallback
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const openSettings = () => {
     setSelectedDoctorName(dutyDoctor.name);
-    setSettingsCampusId(campusId);
     setSettingsOpen(true);
   };
 
@@ -472,7 +410,6 @@ export default function HisLayout() {
         // ignore
       }
     }
-    setCampusId(settingsCampusId);
     setSettingsOpen(false);
     toast.success('设置已保存');
   };
@@ -495,19 +432,6 @@ export default function HisLayout() {
 
   const toggle = (key: string) => {
     setExpandedKey((prev) => (prev === key ? null : key));
-  };
-
-  const handleCampusChange = (campusId: string) => {
-    const campus = campusList.find((c) => c.id === campusId);
-    if (campus) {
-      setCurrentCampus(campus);
-      try {
-        localStorage.setItem(CAMPUS_KEY, campus.id);
-      } catch {
-        // ignore
-      }
-      toast.success(`已切换至${campus.name}`);
-    }
   };
 
   const isActive = (path?: string, children?: { path: string }[]) => {
@@ -693,20 +617,9 @@ export default function HisLayout() {
 
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0 print:hidden">
           <div className="flex items-center">
-            <MapPin size={14} className="text-blue-600 mr-1.5" />
-            <span className="text-sm text-slate-500 mr-1">当前院区：</span>
-            <Select value={currentCampus.id} onValueChange={handleCampusChange}>
-              <SelectTrigger className="h-7 w-52 border-0 bg-transparent hover:bg-slate-100 px-2 text-sm font-medium text-slate-700 cursor-pointer">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {campusList.map((campus) => (
-                  <SelectItem key={campus.id} value={campus.id}>
-                    {campus.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <span className="text-sm text-slate-600 font-medium">
+              {hospitalName}
+            </span>
           </div>
           <div className="ml-4 text-sm text-slate-400">|</div>
           <span className="ml-4 text-sm text-slate-500">
@@ -761,22 +674,6 @@ export default function HisLayout() {
             <DialogTitle>系统设置</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">院区显示</label>
-              <Select value={settingsCampusId} onValueChange={setSettingsCampusId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="选择院区" />
-                </SelectTrigger>
-                <SelectContent>
-                  {campusOptions.map((c) => (
-                    <SelectItem key={c.id || 'none'} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-slate-400">选择后，文书表头、打印件及系统名称将显示对应院区；选择"不显示院区"则仅显示医院名。</p>
-            </div>
             <div className="border-t border-slate-200 pt-4">
               <p className="text-sm font-medium text-slate-700 mb-3">值班医生</p>
             <div className="space-y-2">

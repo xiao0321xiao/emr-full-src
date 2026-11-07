@@ -75,7 +75,7 @@ const PATHOGENS = [
 const SEED_CASES: InfectionCase[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const STATUS_LABELS: Record<string, string> = {
   active: '处理中',
   resolved: '已控制',

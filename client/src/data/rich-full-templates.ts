@@ -27,7 +27,7 @@ function buildHeader(title: string, titleColor = '#000'): string {
         奶龙国第一人民医院
       </div>
       <div style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:13px;color:#000;letter-spacing:1.5px;word-spacing:0.18em;text-align:justify;text-align-last:justify;text-justify:inter-word;white-space:nowrap;width:420px;min-width:420px;height:18px;line-height:1.25;">
-        THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+        NAILONGGUO FIRST PEOPLE'S HOSPITAL
       </div>
     </div>
   </div>

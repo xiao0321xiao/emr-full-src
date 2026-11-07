@@ -1264,18 +1264,6 @@ ${PRINT_HEADER_CSS}
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
   </body>
  </html>
   `;
@@ -1302,6 +1290,11 @@ export function printClinicRecord(
   printWin.document.open();
   printWin.document.write(htmlContent);
   printWin.document.close();
+  printWin.onload = () => {
+    setTimeout(() => {
+      try { printWin.focus(); printWin.print(); } catch { /* ignore */ }
+    }, 200);
+  };
 }
 
 /**

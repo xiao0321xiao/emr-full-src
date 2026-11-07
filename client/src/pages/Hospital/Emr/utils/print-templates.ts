@@ -908,58 +908,59 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   const admissionDate = formatDateTime(patient.admissionDate);
   const ageStr = patient.age ? `${patient.age}岁` : '';
 
-  // 病案首页
-  const coverHtml = includeCover
-    ? `<div class="cover-page">${buildCoverPageHtml({
-        patient,
-        inpatient,
-        hospitalName,
-        hospitalEn,
-        emblemUrl,
-      })}</div>`
-    : '';
+  // === 纸张列表：每页是一个 .a4-paper ===
+  const papers: Array<{ html: string; landscape?: boolean; firstOfDoc?: boolean }> = [];
 
-  // 各文书按顺序拼装：会诊 → 手术/麻醉 → 长期医嘱 → 临时医嘱 → 护理 → 出院
-  // 先把普通文书按 order 排序后分组插入医嘱单
-  const docFragments: Array<{ html: string; order: number; isOrder?: boolean; pageCount?: number }> = documents
-    // 医嘱单类型（orders_long_term / orders_temporary）已单独处理，跳过避免重复渲染
-    .filter((doc) => !doc.type.startsWith('orders_'))
-    .map((doc) => {
-    const data = readDocData(doc);
-    const { bodyHtml, doctorName, signatureImg, signDate } = buildDocContent(
-      doc,
-      data,
-    );
-
-    const docInner = buildEmrDocPrintHtml({
-      emblemUrl,
+  // 1. 病案首页（独立一页）
+  if (includeCover) {
+    const coverInner = buildCoverPageHtml({
+      patient,
+      inpatient,
       hospitalName,
       hospitalEn,
-      title: doc.name,
-      titleEn: getTitleEn(doc.name),
-      patientName: patient.name || '',
-      gender: patient.gender || '',
-      age: ageStr,
-      department: patient.department || '',
-      ward,
-      bedNo,
-      patientNo,
-      patientNoLabel,
-      admissionDate,
-      bodyHtml,
-      doctorName,
-      signatureImg,
-      signDate,
+      emblemUrl,
+    });
+    papers.push({ html: coverInner, firstOfDoc: true });
+    // 补白：首页是奇数页，背面补空白
+    if (backBlank) {
+      papers.push({ html: '&nbsp;', firstOfDoc: false });
+    }
+  }
+
+  // 2. 各文书按顺序拼装（先过滤掉医嘱单类型，它们单独处理）
+  const docFragments: Array<{ html: string; order: number; isOrder?: boolean; pageCount?: number; landscape?: boolean }> = documents
+    .filter((doc) => !doc.type.startsWith('orders_'))
+    .map((doc) => {
+      const data = readDocData(doc);
+      const { bodyHtml, doctorName, signatureImg, signDate } = buildDocContent(doc, data);
+      const docInner = buildEmrDocPrintHtml({
+        emblemUrl,
+        hospitalName,
+        hospitalEn,
+        title: doc.name,
+        titleEn: getTitleEn(doc.name),
+        patientName: patient.name || '',
+        gender: patient.gender || '',
+        age: ageStr,
+        department: patient.department || '',
+        ward,
+        bedNo,
+        patientNo,
+        patientNoLabel,
+        admissionDate,
+        bodyHtml,
+        doctorName,
+        signatureImg,
+        signDate,
+      });
+      return {
+        html: docInner,
+        order: doc.order,
+        pageCount: doc.pageCount,
+      };
     });
 
-    return {
-      html: `<div class="doc-wrapper">${docInner}</div>`,
-      order: doc.order,
-      pageCount: doc.pageCount,
-    };
-  });
-
-  // 插入医嘱单（order 45 长期、46 临时，介于手术麻醉 40-41 和知情同意 50 之间）
+  // 3. 插入医嘱单（order 45 长期、46 临时，介于手术麻醉 40-41 和知情同意 50 之间）
   const headerOpts: PrintHeaderOptions = {
     emblemUrl,
     hospitalName,
@@ -975,68 +976,172 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   };
 
   if (longTermOrders && longTermOrders.length > 0) {
-    const longTermPageCount = Math.ceil(longTermOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE);
     docFragments.push({
-      html: `<div class="doc-wrapper order-doc-wrapper">${buildLongTermOrdersHtml(longTermOrders, headerOpts)}</div>`,
+      html: buildLongTermOrdersHtml(longTermOrders, headerOpts),
       order: 45,
       isOrder: true,
-      pageCount: longTermPageCount,
+      landscape: true,
+      pageCount: Math.ceil(longTermOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE),
     });
   }
   if (temporaryOrders && temporaryOrders.length > 0) {
-    const tempPageCount = Math.ceil(temporaryOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE);
     docFragments.push({
-      html: `<div class="doc-wrapper order-doc-wrapper">${buildTemporaryOrdersHtml(temporaryOrders, headerOpts)}</div>`,
+      html: buildTemporaryOrdersHtml(temporaryOrders, headerOpts),
       order: 46,
       isOrder: true,
-      pageCount: tempPageCount,
+      landscape: true,
+      pageCount: Math.ceil(temporaryOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE),
     });
   }
 
   docFragments.sort((a, b) => a.order - b.order);
 
-  const docPagesHtml: string[] = docFragments.map((frag, idx) => {
-    let pageBreakClass = '';
-    if (idx > 0 || includeCover) {
-      pageBreakClass = backBlank ? 'page-break-before-right' : 'page-break-before-always';
-    }
-    const docInner = frag.html.replace('class="doc-wrapper', `class="doc-wrapper ${pageBreakClass}`);
-    // 每份文书包一层 .doc-page，用于屏幕预览的纸张视觉效果
-    // 医嘱单横版：加 doc-page-landscape 类，屏幕模式下 297mm 宽
-    const pageClass = frag.isOrder ? 'doc-page doc-page-landscape' : 'doc-page';
-    return `<div class="${pageClass}">${docInner}</div>`;
-  });
-
-  // 补空白页：首页后面如果是奇数页补一张空白
-  const blankPagesHtml: string[] = [];
-  if (backBlank && includeCover) {
-    blankPagesHtml.push('<div class="doc-page blank-page"></div>');
-  }
-  // 每份奇数页文书后面补一张空白（屏幕展示用）
-  if (backBlank) {
-    docFragments.forEach((frag, idx) => {
-      // 简化处理：每份文书后都补一张空白页（真实打印由 page-break-before: right 控制）
-      // 这里不额外补，避免预估页数与实际偏差过大；真实分页由浏览器控制
+  // 4. 每份文书作为独立的 .a4-paper 页（内部可自然溢出到打印的多页）
+  //    第一份（有封面时是第一份文书）加 page-break-before 控制
+  let isFirstDoc = !includeCover; // 如果没有封面，第一份文书就是第一页
+  for (const frag of docFragments) {
+    papers.push({
+      html: frag.html,
+      landscape: frag.landscape,
+      firstOfDoc: isFirstDoc ? false : true, // 不是第一份时，前面加分页
     });
+    isFirstDoc = false;
+    // 补白：奇数页文书后面补一张空白（仅屏幕展示提示；真实打印由浏览器控制）
+    if (backBlank && frag.pageCount && frag.pageCount % 2 === 1) {
+      papers.push({ html: '&nbsp;', landscape: frag.landscape, firstOfDoc: false });
+    }
   }
+
+  // 拼装每份 .a4-paper
+  const papersHtml = papers.map((paper, idx) => {
+    const classes: string[] = ['a4-paper'];
+    if (paper.landscape) {
+      classes.push('a4-landscape');
+    }
+    // 除了第一页，其他都加 page-break-before
+    if (idx > 0) {
+      classes.push('a4-page-break-before');
+    }
+    return `<div class="${classes.join(' ')}">${paper.html}</div>`;
+  }).join('\n');
 
   return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>住院病历</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
-  html, body { margin: 0; padding: 0; background: #fff; }
-  body {
-    font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+  /* ===== a4-stacking 核心样式（内联到 iframe，避免依赖外部 CSS） ===== */
+  .a4-canvas {
+    background-color: #e5e7eb;
+    padding: 24px 16px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    scrollbar-width: thin;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+  }
+  .a4-canvas::-webkit-scrollbar { width: 8px; height: 8px; }
+  .a4-canvas::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .a4-canvas::-webkit-scrollbar-track { background: transparent; }
+
+  .a4-paper {
+    width: 794px; /* ≈ 210mm @ 96dpi */
+    min-height: 1123px; /* ≈ 297mm @ 96dpi */
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
+    padding: 20mm;
+    box-sizing: border-box;
+    position: relative;
+    flex-shrink: 0;
+    font-family: 'SimSun', '宋体', serif;
     font-size: 14px;
     line-height: 1.8;
-    color: #1a202c;
+    color: #000;
   }
+
+  /* 横版 A4（医嘱单） */
+  .a4-paper.a4-landscape {
+    width: 1123px; /* ≈ 297mm @ 96dpi */
+    min-height: 794px; /* ≈ 210mm @ 96dpi */
+    padding: 15mm 12mm;
+  }
+
+  /* 页间距 */
+  .a4-canvas > .a4-paper + .a4-paper { margin-top: 24px; }
+
+  /* 分页控制（打印时每份从新页开始） */
+  .a4-page-break-before {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  /* 段落/表格内部分页保护 */
+  .a4-paper .a4-keep-together,
+  .a4-paper section,
+  .a4-paper table,
+  .a4-paper .form-section,
+  .a4-paper .section-block {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .a4-paper h1, .a4-paper h2, .a4-paper h3, .a4-paper .section-title {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  /* ===== 打印模式 ===== */
+  @page { size: A4 portrait; margin: 0; }
+  @page landscape-page { size: A4 landscape; margin: 0; }
+
+  @media print {
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    .a4-canvas {
+      background: transparent !important;
+      padding: 0 !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+    .a4-paper {
+      box-shadow: none !important;
+      margin: 0 !important;
+      page-break-after: always;
+      break-after: page;
+      border: none !important;
+      width: auto !important;
+      min-height: 0 !important;
+    }
+    .a4-paper:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .a4-paper.a4-landscape {
+      page: landscape-page;
+      padding: 15mm 12mm !important;
+    }
+    .a4-page-break-before {
+      page-break-before: always !important;
+      break-before: page !important;
+    }
+  }
+
+  /* ===== 屏幕预览模式 ===== */
+  @media screen {
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e5e7eb;
+    }
+  }
+
+  /* ===== 通用文书样式（与单份打印保持一致） ===== */
   ${PRINT_HEADER_CSS}
   ${EMR_SECTION_TITLE_CSS}
+  ${SIGNATURE_BLOCK_CSS}
 
-  /* 页眉底边 + 患者信息栏三段间距（与首程 buildPrintHtml 完全一致） */
+  /* 页眉底边 + 患者信息栏 */
   .print-letterhead {
     position: relative;
     padding-bottom: 0 !important;
@@ -1079,35 +1184,14 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     border-bottom: 1px solid #e2e8f0;
   }
 
-  ${SIGNATURE_BLOCK_CSS}
-
-  /* 分页控制 */
-  .page-break-before-always { page-break-before: always; break-before: page; }
-  .page-break-before-right { page-break-before: right; break-before: right; }
-  .cover-page { page-break-after: always; break-after: page; }
-  .doc-wrapper { page-break-inside: auto; }
-
-  /* ===== 医嘱单（横版 A4） ===== */
-  @page landscape {
-    size: A4 landscape;
-    margin: 15mm 12mm;
-  }
+  /* ===== 医嘱单样式 ===== */
   .landscape-page {
-    width: 297mm;
-    min-height: 210mm;
+    width: 100%;
+    min-height: auto;
     box-sizing: border-box;
-    page-break-inside: avoid;
+    page-break-inside: auto;
   }
-  @media print {
-    .landscape-page {
-      page: landscape;
-    }
-  }
-  .order-page-break {
-    page-break-after: always;
-    break-after: page;
-  }
-  .order-doc-wrapper { page-break-inside: auto; }
+  .order-page-break { page-break-after: always; break-after: page; }
 
   .order-sheet {
     font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
@@ -1115,10 +1199,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     color: #1a202c;
     line-height: 1.5;
   }
-  .order-page-header {
-    text-align: center;
-    margin-bottom: 6px;
-  }
+  .order-page-header { text-align: center; margin-bottom: 6px; }
   .order-hospital-name {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
     font-size: 15px;
@@ -1146,9 +1227,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     justify-content: flex-start;
     gap: 4px 20px;
   }
-  .order-patient-row + .order-patient-row {
-    margin-top: 2px;
-  }
+  .order-patient-row + .order-patient-row { margin-top: 2px; }
   .order-patient-bar span { white-space: nowrap; }
 
   .order-table {
@@ -1201,49 +1280,23 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     height: 1px;
     margin-top: auto;
   }
-  .order-content-cell {
-    position: relative;
-    padding-left: 22px;
-  }
-  .order-content-name {
-    font-weight: bold;
-    font-size: 13px;
-    margin-bottom: 2px;
-  }
-  .order-content-detail {
-    font-size: 11px;
-    color: #475569;
-  }
-  .order-remark {
-    font-size: 11px;
-    color: #64748b;
-    margin-top: 2px;
-  }
-  .order-remark-cell {
-    font-size: 11px;
-    color: #64748b;
-  }
+  .order-content-cell { position: relative; padding-left: 22px; }
+  .order-content-name { font-weight: bold; font-size: 13px; margin-bottom: 2px; }
+  .order-content-detail { font-size: 11px; color: #475569; }
+  .order-remark { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .order-remark-cell { font-size: 11px; color: #64748b; }
   .order-stop-tag {
-    position: absolute;
-    left: 4px;
-    top: 4px;
+    position: absolute; left: 4px; top: 4px;
     display: inline-block;
-    background: #fee2e2;
-    color: #dc2626;
-    font-size: 10px;
-    padding: 1px 4px;
-    border-radius: 2px;
-    font-weight: bold;
-    line-height: 1.2;
+    background: #fee2e2; color: #dc2626;
+    font-size: 10px; padding: 1px 4px; border-radius: 2px;
+    font-weight: bold; line-height: 1.2;
   }
-  .order-row-stopped {
-    background: #f8fafc;
-  }
+  .order-row-stopped { background: #f8fafc; }
   .order-row-stopped .order-cell { color: #64748b; }
   .order-row-stopped .order-stop-tag { color: #dc2626; text-decoration: none; }
   .order-row-stopped .order-content-name { color: #475569; }
 
-  /* 打印分页：表头每页重复、行不切断 */
   .order-table thead { display: table-header-group; }
   .order-table tr { page-break-inside: avoid; break-inside: avoid; }
 
@@ -1257,109 +1310,60 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
   .cover-header { text-align: center; margin-bottom: 14px; }
   .cover-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
   }
   .cover-emblem {
-    width: 67px;
-    height: 67px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
+    width: 67px; height: 67px; border-radius: 50%;
+    object-fit: cover; flex-shrink: 0;
   }
   .cover-hospital-block {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
+    display: flex; flex-direction: column;
+    align-items: stretch; justify-content: center;
   }
   .cover-hospital-cn {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 26px;
-    font-weight: bold;
-    letter-spacing: 2px;
-    color: #1a365d;
-    line-height: 1.25;
-    white-space: nowrap;
+    font-size: 26px; font-weight: bold; letter-spacing: 2px;
+    color: #1a365d; line-height: 1.25; white-space: nowrap;
   }
   .cover-hospital-en {
     font-family: "'Times New Roman', Times, serif";
-    font-size: 12px;
-    font-style: italic;
-    letter-spacing: 1px;
-    color: #4a5568;
-    margin-top: 2px;
-    line-height: 1.25;
-    white-space: nowrap;
+    font-size: 12px; font-style: italic; letter-spacing: 1px;
+    color: #4a5568; margin-top: 2px; line-height: 1.25; white-space: nowrap;
   }
   .cover-title {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 22px;
-    font-weight: bold;
-    letter-spacing: 0.3em;
-    margin-top: 8px;
+    font-size: 22px; font-weight: bold; letter-spacing: 0.3em; margin-top: 8px;
   }
-  .cover-divider {
-    border-bottom: 2px solid #000;
-    margin-top: 8px;
-  }
+  .cover-divider { border-bottom: 2px solid #000; margin-top: 8px; }
   .cover-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 10px;
-    table-layout: fixed;
-    font-size: 13px;
+    width: 100%; border-collapse: collapse; margin-bottom: 10px;
+    table-layout: fixed; font-size: 13px;
   }
   .cover-cell {
-    border: 1px solid #000;
-    padding: 4px 8px;
-    vertical-align: middle;
-    height: 28px;
-    line-height: 1.4;
+    border: 1px solid #000; padding: 4px 8px;
+    vertical-align: middle; height: 28px; line-height: 1.4;
   }
   .cover-cell-label {
-    background: #f1f5f9;
-    text-align: center;
-    font-weight: normal;
+    background: #f1f5f9; text-align: center; font-weight: normal;
   }
-  .cover-cell-val {
-    text-align: center;
-    font-weight: 500;
-  }
+  .cover-cell-val { text-align: center; font-weight: 500; }
   .cover-cell-center { text-align: center; }
   .cover-cell-sm { height: 26px; }
   .cover-underline {
-    display: block;
-    width: 100%;
-    border-bottom: 1px solid #000;
-    text-align: center;
-    line-height: 1;
+    display: block; width: 100%; border-bottom: 1px solid #000;
+    text-align: center; line-height: 1;
   }
   .cover-underline-sm {
-    display: inline-block;
-    min-width: 96px;
-    border-bottom: 1px solid #000;
-    text-align: center;
-    vertical-align: middle;
-    line-height: 1.2;
+    display: inline-block; min-width: 96px; border-bottom: 1px solid #000;
+    text-align: center; vertical-align: middle; line-height: 1.2;
   }
   .cover-underline-xs {
-    display: inline-block;
-    min-width: 32px;
-    border-bottom: 1px solid #000;
-    text-align: center;
-    vertical-align: middle;
-    line-height: 1.2;
+    display: inline-block; min-width: 32px; border-bottom: 1px solid #000;
+    text-align: center; vertical-align: middle; line-height: 1.2;
   }
   .cover-sign-area {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-top: 20px;
-    font-size: 13px;
-    line-height: 2;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    margin-top: 20px; font-size: 13px; line-height: 2;
   }
   .cover-sign-left, .cover-sign-right { display: flex; flex-direction: column; gap: 2px; }
   .cover-sign-right { align-items: flex-end; }
@@ -1369,102 +1373,46 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   body, body * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 
-  /* ===== 打印模式：清除 .doc-page 视觉包装，恢复原生 @page 分页 ===== */
+  /* ===== 打印时隐藏装饰元素（保留签名横线） ===== */
   @media print {
-    html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
-    .doc-page {
+    /* placeholder 文字 */
+    .a4-paper input::placeholder,
+    .a4-paper textarea::placeholder,
+    .a4-paper input::-webkit-input-placeholder,
+    .a4-paper textarea::-webkit-input-placeholder {
+      color: transparent !important;
+      opacity: 0 !important;
+    }
+    /* 花括号占位符 {xxx} */
+    .a4-paper .print-placeholder-brace {
+      display: none !important;
+    }
+    /* 虚线边框（装饰性） */
+    .a4-paper .print-note-item {
+      border-bottom: none !important;
+    }
+    /* 浅灰小横杠（装饰性分隔线） */
+    .a4-paper .print-note-meta {
+      border-bottom: none !important;
+    }
+    /* 单选圆圈 */
+    .a4-paper input[type="radio"],
+    .a4-paper [role="radio"] {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      border: none !important;
+      outline: none !important;
       background: transparent !important;
-      box-shadow: none !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      width: auto !important;
-      min-height: 0 !important;
     }
-    .doc-page.doc-page-landscape {
-      width: auto !important;
-      min-height: 0 !important;
-    }
-    .doc-page.blank-page {
-      min-height: 0 !important;
-      page-break-after: auto !important;
-    }
-    /* 打印时恢复内部元素的分页控制 */
-    .doc-page .cover-page {
-      page-break-after: always !important;
-      break-after: page !important;
-    }
-    .doc-page .doc-wrapper.page-break-before-always {
-      page-break-before: always !important;
-      break-before: page !important;
-    }
-    .doc-page .doc-wrapper.page-break-before-right {
-      page-break-before: right !important;
-      break-before: right !important;
+    /* 徽章背景色 */
+    .a4-paper [class*="badge"],
+    .a4-paper .order-stop-tag {
+      background: transparent !important;
+      color: inherit !important;
     }
   }
-
-  /* ===== 屏幕预览：多页 A4 堆叠效果（不影响真实打印） ===== */
-  @media screen {
-    html, body {
-      background: #e5e7eb !important;
-      margin: 0;
-      padding: 24px 0;
-    }
-    .doc-page {
-      background: #ffffff;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
-      margin: 0 auto 24px auto;
-      width: 210mm;
-      min-height: 297mm;
-      box-sizing: border-box;
-      padding: 12mm 15mm 15mm 18mm; /* 与 @page margin 对齐 */
-      page-break-after: auto;
-    }
-    .doc-page:last-child {
-      margin-bottom: 0;
-    }
-    /* 清空 doc-page 内部的分页，屏幕模式下由外层 doc-page 控制视觉分页 */
-    .doc-page .cover-page,
-    .doc-page .doc-wrapper,
-    .doc-page .cover-page-inner {
-      page-break-after: auto !important;
-      break-after: auto !important;
-      page-break-before: auto !important;
-      break-before: auto !important;
-    }
-    .doc-page.blank-page {
-      background: #fff;
-      min-height: 297mm;
-    }
-    /* 医嘱单横版在屏幕模式下保持横版尺寸 */
-    .doc-page.doc-page-landscape {
-      width: 297mm;
-      min-height: 210mm;
-      padding: 15mm 12mm;
-    }
-    .doc-page.doc-page-landscape .landscape-page {
-      page: unset;
-      width: auto;
-      min-height: auto;
-    }
-  }
-
-  /* ===== PDF 导出模式：在 @media screen 中但不显示纸张效果 ===== */
-  @media screen {
-    body.pdf-export {
-      background: #fff !important;
-      padding: 0 !important;
-    }
-    body.pdf-export .doc-page {
-      box-shadow: none !important;
-      margin: 0 !important;
-      border-radius: 0 !important;
-    }
-  }
-</style></head><body>
-  <div class="doc-page cover-page">${coverHtml}</div>
-  ${blankPagesHtml.join('')}
-  ${docPagesHtml.join('')}
+</style></head><body class="a4-canvas">
+  ${papersHtml}
 </body></html>
   `.trim();
 }

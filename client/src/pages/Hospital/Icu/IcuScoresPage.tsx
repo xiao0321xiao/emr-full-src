@@ -278,7 +278,7 @@ export default function IcuScoresPage() {
 
   const buildPrintHtml = (): string => {
     const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

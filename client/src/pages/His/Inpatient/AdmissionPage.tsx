@@ -1352,7 +1352,7 @@ export default function AdmissionPage() {
     ${buildPrintHeaderHtml({
       emblemUrl: new URL(nailongEmblem, window.location.href).href,
       hospitalName: '奶龙国第一人民医院',
-      hospitalEn: "THE FIRST PEOPLE'S HOSPITAL OF NAILONG",
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
       title: '住　　院　　证',
       cnFontSize: 32,
       cnLetterSpacing: '2px',

@@ -43,7 +43,7 @@ interface VitalRecord {
 const INITIAL_RECORDS: VitalRecord[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export default function NisVitalSignsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

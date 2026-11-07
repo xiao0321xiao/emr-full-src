@@ -59,7 +59,7 @@ interface IcuPatient {
 const SEED_PATIENTS: IcuPatient[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const STATUS_LABELS: Record<string, string> = {
   critical: '危重',
   serious: '病重',
