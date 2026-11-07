@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useState, useMemo, useCallback } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
+import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTitleCnHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -106,12 +107,11 @@ const CONSULTATION_TYPES: { value: HisConsultationType; label: string }[] = [
 // A4 打印内容样式（与手术记录详情 view 保持一致）
 const consLabelStyle: CSSProperties = {
   border: '1px solid #000',
-  padding: '6px 10px',
+  padding: '4px 6px',
   verticalAlign: 'middle',
   whiteSpace: 'nowrap',
   height: 34,
-  width: '90px',
-  textAlign: 'right',
+  textAlign: 'center',
   fontWeight: 'bold',
   background: 'transparent',
   fontSize: 13,
@@ -120,9 +120,10 @@ const consLabelStyle: CSSProperties = {
 
 const consValueStyle: CSSProperties = {
   border: '1px solid #000',
-  padding: '6px 10px',
+  padding: '4px 6px',
   verticalAlign: 'middle',
-  textAlign: 'left',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
   fontSize: 13,
   fontFamily: '"Songti SC", "SimSun", "宋体", serif',
 };
@@ -188,31 +189,17 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
       />
 
       {/* 信息表格 */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-        <colgroup>
-          <col style={{ width: '90px' }} />
-          <col style={{ width: '23%' }} />
-          <col style={{ width: '90px' }} />
-          <col style={{ width: '24%' }} />
-          <col style={{ width: '90px' }} />
-          <col style={{ width: 'auto' }} />
-        </colgroup>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto', margin: '0 auto' }}>
         <tbody>
           <tr>
             <td style={consLabelStyle}>申请科室</td>
             <td style={consValueStyle}>{record.fromDepartment || ''}</td>
             <td style={consLabelStyle}>申请日期</td>
             <td style={consValueStyle}>{requestDate}</td>
-            <td style={consLabelStyle}></td>
-            <td style={consValueStyle}></td>
-          </tr>
-          <tr>
             <td style={consLabelStyle}>被邀科室</td>
             <td style={consValueStyle}>{record.toDepartment || ''}</td>
-            <td style={consLabelStyle}>申请医师</td>
+            <td style={consLabelStyle}>医师</td>
             <td style={consValueStyle}>{record.requestingDoctor || ''}</td>
-            <td style={consLabelStyle}></td>
-            <td style={consValueStyle}></td>
           </tr>
           <tr>
             <td style={consLabelStyle}>患者姓名</td>
@@ -220,11 +207,11 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
             <td style={consLabelStyle}>性别</td>
             <td style={consValueStyle}>{genderText}</td>
             <td style={consLabelStyle}>年龄</td>
-            <td style={consValueStyle}>{record.patientAge || ''} 岁</td>
+            <td style={{ ...consValueStyle }} colSpan={3}>{record.patientAge || ''} 岁</td>
           </tr>
           <tr>
             <td style={consLabelStyle}>会诊时间</td>
-            <td style={{ ...consValueStyle }} colSpan={3}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
+            <td style={{ ...consValueStyle, whiteSpace: 'normal' }} colSpan={5}>{record.consultationDate || ''} {record.consultationTime || ''}</td>
             <td style={consLabelStyle}>会诊地点</td>
             <td style={consValueStyle}>{record.consultationPlace || ''}</td>
           </tr>
@@ -341,6 +328,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
 }
 
 export default function ConsultationPage() {
+  const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
@@ -406,10 +394,13 @@ export default function ConsultationPage() {
       items = items.filter((i) => tabStatusFilter.includes(i.status));
     }
     if (activeTab === 'mine') {
-      items = items.filter((i) => i.status === 'draft' || i.status === 'pending_reply');
+      const currentName = currentUser?.userName || '';
+      if (currentName) {
+        items = items.filter((i) => i.requestingDoctor === currentName);
+      }
     }
     return items;
-  }, [data, tabStatusFilter, activeTab]);
+  }, [data, tabStatusFilter, activeTab, currentUser]);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -701,12 +692,14 @@ export default function ConsultationPage() {
   const buildPrintHtml = (r: HisConsultation): string => {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const typeText = CONSULTATION_TYPES.find((t) => t.value === r.consultationType)?.label || '';
-    const requestDate = r.createdAt
-      ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-      : '';
-    const replyDate = r.repliedAt
-      ? new Date(r.repliedAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
-      : '';
+    const formatDate = (iso: string | undefined) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const requestDate = formatDate(r.createdAt);
+    const replyDate = formatDate(r.repliedAt);
     const requestDoctorSig = r.requestingDoctor
       ? getSignatureByName(r.requestingDoctor, 'doctor')
       : '';
@@ -715,6 +708,42 @@ export default function ConsultationPage() {
       : '';
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
 
+    const sigLabelWidth = 120;
+
+    const buildSigCol = (label: string, name: string, sigUrl: string, date: string) => `
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:flex-end;width:100%;">
+          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
+            ${label}：
+          </span>
+          <div style="flex:1;border-bottom:1px solid #000;min-height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;overflow:visible;">
+            ${sigUrl
+              ? `<div style="display:flex;align-items:flex-end;gap:6px;justify-content:center;">
+                  <img src="${sigUrl}" alt="${name}签名" style="max-height:32px;max-width:140px;width:auto;height:auto;object-fit:contain;opacity:0.9;background:transparent;flex-shrink:0;" />
+                  ${name ? `<span style="font-family:'KaiTi','楷体',serif;font-size:16px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:1px;">${name}</span>` : ''}
+                 </div>`
+              : name
+                ? `<span style="font-family:'KaiTi','楷体',serif;font-size:20px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;">${name}</span>`
+                : ''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-end;margin-top:8px;width:100%;">
+          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
+            日　　期：
+          </span>
+          <div style="flex:1;border-bottom:1px solid #000;min-height:28px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
+            <span style="font-family:'SimSun','宋体',serif;font-size:14px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;font-variant-numeric:tabular-nums;">
+              ${date}
+            </span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const sectionTitle = (cn: string) => `
+      <div style="font-weight:bold;font-size:15px;margin:14px 0 8px;border-bottom:1px solid #000;padding-bottom:4px;font-family:'SimHei','微软雅黑','黑体',sans-serif;">${cn}</div>
+    `;
+
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -722,74 +751,51 @@ export default function ConsultationPage() {
 <style>
   @page { size: A4; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .print-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; }
   .header-left { display: flex; align-items: center; gap: 10px; justify-content: center; }
   .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; text-align: justify; text-align-last: justify; line-height: 1.2; width: 280px; }
-  .hospital-en { font-size: 10.5px; letter-spacing: 0.5px; color: #000; margin-top: 2px; text-align: justify; text-align-last: justify; text-justify: inter-word; font-family: Georgia, 'Times New Roman', serif; width: 280px; height: 14px; line-height: 14px; }
-  .header-right { font-size: 12px; color: #333; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 16px; white-space: nowrap; margin-top: 6px; line-height: 1.6; width: 100%; border-bottom: 2px solid #000; padding-bottom: 10px; }
-  .header-right .header-right-item { white-space: nowrap; }
-  .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.15em; margin: 4px 0 2px; }
-  .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 3px; margin-bottom: 12px; font-family: Georgia, serif; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
-  .info-table td { border: 1px solid #cbd5e1; padding: 6px 10px; font-size: 14px; height: 34px; vertical-align: middle; }
-  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 10px; }
-  .info-label::after { content: "："; }
-  .section-divider { border-bottom: 1px solid #ccc; margin-bottom: 6px; }
-  ${EMR_SECTION_TITLE_CSS}
-  .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; }
-  .signature-col { flex: 1; display: flex; flex-direction: column; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
-    .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; width: 104px; text-align: left; }
-  .signature-line { flex: 1; display: inline-block; min-height: 36px; position: relative; overflow: visible; border-bottom: 1px solid #000; }
-  .signature-img { display: inline-block; max-width: 180px; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; vertical-align: middle; margin-right: 6px; }
-  .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 18px; color: #000; vertical-align: middle; }
-  .signature-date-row { margin-top: 6px; font-size: 14px; text-align: left; padding-left: 104px; }
-  .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
+  .hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; text-align: center; line-height: 1.2; }
+  .hospital-en { font-size: 10.5px; letter-spacing: 0.5px; color: #000; margin-top: 2px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
+  .print-title-row { position: relative; display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; }
+  .print-title-main { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.15em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; color: #000; line-height: 1.3; }
+  .print-title-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 13px; color: #333; text-align: right; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
+  .print-divider { border-bottom: 2px solid #000; margin-bottom: 12px; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: auto; }
+  .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 34px; font-family: "SimSun", "宋体", serif; }
+  .info-table td.info-label { font-weight: bold; background: transparent; }
+  .info-table td.cell-wrap { white-space: normal; }
+  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: auto; width: 100%; }
 </style></head><body>
   <div class="print-page">
     <div class="print-header">
       <div class="header-left">
         <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
         <div style="text-align:center;min-width:280px;">
-          <div class="hospital-name" style="text-align:center;">${hospitalName}</div>
-          <div class="hospital-en" style="text-align:center;">${hospitalEnName}</div>
+          <div class="hospital-name">${hospitalName}</div>
+          <div class="hospital-en">${hospitalEnName}</div>
         </div>
       </div>
-      <div class="header-right">
-        <span class="header-right-item">会诊单号：${r.requestNo || ''}</span>
-        <span class="header-right-item">类型：${typeText}</span>
-      </div>
     </div>
-    <div class="print-title">会 诊 单</div>
-    <div class="print-subtitle">CONSULTATION FORM</div>
+    <div class="print-title-row">
+      <div class="print-title-main">会 诊 单</div>
+      <div class="print-title-right">会诊单号：${r.requestNo || ''}　类型：${typeText}</div>
+    </div>
+    <div class="print-divider"></div>
 
     <table class="info-table">
-      <colgroup>
-        <col style="width: 90px;">
-        <col style="width: 23%;">
-        <col style="width: 90px;">
-        <col style="width: 24%;">
-        <col style="width: 90px;">
-        <col style="width: auto;">
-      </colgroup>
       <tr>
         <td class="info-label">申请科室</td>
         <td>${r.fromDepartment || ''}</td>
         <td class="info-label">申请日期</td>
         <td>${requestDate}</td>
-        <td class="info-label"></td>
-        <td></td>
-      </tr>
-      <tr>
         <td class="info-label">被邀科室</td>
         <td>${r.toDepartment || ''}</td>
-        <td class="info-label">申请医师</td>
+        <td class="info-label">医师</td>
         <td>${r.requestingDoctor || ''}</td>
-        <td class="info-label"></td>
-        <td></td>
       </tr>
       <tr>
         <td class="info-label">患者姓名</td>
@@ -797,55 +803,31 @@ export default function ConsultationPage() {
         <td class="info-label">性别</td>
         <td>${genderText}</td>
         <td class="info-label">年龄</td>
-        <td>${r.patientAge || ''} 岁</td>
+        <td colspan="3">${r.patientAge || ''} 岁</td>
       </tr>
       <tr>
         <td class="info-label">会诊时间</td>
-        <td colspan="3">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
+        <td class="cell-wrap" colspan="5">${r.consultationDate || ''} ${r.consultationTime || ''}</td>
         <td class="info-label">会诊地点</td>
         <td>${r.consultationPlace || ''}</td>
       </tr>
     </table>
 
-    ${buildBilingualTitleHtml('诊断', 'DIAGNOSIS', 2)}
-    <div class="section-divider"></div>
+    ${sectionTitle('诊断')}
     <div class="content-box">${r.diagnosis || ''}</div>
 
-    ${buildBilingualTitleHtml('会诊目的', 'PURPOSE OF CONSULTATION', 2)}
-    <div class="section-divider"></div>
+    ${sectionTitle('会诊目的')}
     <div class="content-box" style="min-height: 60px;">${r.consultationReason || ''}</div>
 
-    ${buildBilingualTitleHtml('病情摘要', SECTION_EN_MAP['病情摘要'] || 'SUMMARY OF CONDITION', 2)}
-    <div class="section-divider"></div>
+    ${sectionTitle('病情摘要')}
     <div class="content-box" style="min-height: 80px;">${r.conditionSummary || ''}</div>
 
-    ${buildBilingualTitleHtml('会诊意见', 'CONSULTATION OPINION', 2)}
-    <div class="section-divider"></div>
+    ${sectionTitle('会诊意见')}
     <div class="content-box" style="min-height: 120px;">${r.replyContent || ''}</div>
 
     <div class="signature-block">
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">申请医师签名：</span>
-          <span class="signature-line">
-            ${requestDoctorSig ? `<img src="${requestDoctorSig}" class="signature-img" alt="申请医师签名" /><span class="signature-name">${r.requestingDoctor || ''}</span>` : (r.requestingDoctor ? `<span class="signature-name">${r.requestingDoctor}</span>` : '')}
-          </span>
-        </div>
-        <div class="signature-date-row">
-          日　　期：${requestDate}
-        </div>
-      </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">会诊医师签名：</span>
-          <span class="signature-line">
-            ${consultantDoctorSig ? `<img src="${consultantDoctorSig}" class="signature-img" alt="会诊医师签名" /><span class="signature-name">${r.consultantDoctor || ''}</span>` : (r.consultantDoctor ? `<span class="signature-name">${r.consultantDoctor}</span>` : '')}
-          </span>
-        </div>
-        <div class="signature-date-row">
-          日　　期：${replyDate || ''}
-        </div>
-      </div>
+      ${buildSigCol('申请医师签名', r.requestingDoctor || '', requestDoctorSig, requestDate)}
+      ${buildSigCol('会诊医师签名', r.consultantDoctor || '', consultantDoctorSig, replyDate)}
     </div>
   </div>
 </body></html>
@@ -1527,16 +1509,26 @@ export default function ConsultationPage() {
         }
       >
         {selectedRecord && (
-          <div
+          <iframe
+            title="会诊单预览"
+            srcDoc={buildPrintHtml(selectedRecord)}
             style={{
-              fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
-              color: '#000',
-              fontSize: 13,
-              lineHeight: 1.6,
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              display: 'block',
+              background: '#fff',
             }}
-          >
-            <ConsultationPrintContent record={selectedRecord} />
-          </div>
+            onLoad={(e) => {
+              const iframe = e.currentTarget;
+              const doc = iframe.contentDocument;
+              if (!doc) return;
+              const page = doc.querySelector('.print-page') as HTMLElement | null;
+              if (page) {
+                iframe.style.height = page.offsetHeight + 20 + 'px';
+              }
+            }}
+          />
         )}
       </A4DocumentDialog>
 
