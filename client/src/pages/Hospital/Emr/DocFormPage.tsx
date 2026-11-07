@@ -765,31 +765,40 @@ export default function DocFormPage() {
   });
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
   const [historySearch, setHistorySearch] = useState<string>('');
-  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<HistoryDocType, boolean>>({
     inpatient: false,
     outpatient: false,
     leke: false,
     past: false,
   });
+  // 历史面板：选中文书 id（用于右侧 A4 预览）
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
+  // 历史面板：文书类型筛选
+  const [historyTypeFilter, setHistoryTypeFilter] = useState<string>('all');
+  // 历史面板：时间排序（desc=最新在前，asc=最早在前）
+  const [historySortOrder, setHistorySortOrder] = useState<'desc' | 'asc'>('desc');
   // 查看弹窗内参考资料抽屉
   const [showViewReference, setShowViewReference] = useState(false);
   const historyPanelRef = useRef<HTMLDivElement>(null);
   const historyPreviewRef = useRef<HTMLDivElement>(null);
   // 记录历史面板打开前最后聚焦的输入元素，用于插入到光标处
   const lastFocusedInputRef = useRef<HTMLElement | null>(null);
+  // 富文本最后 Range 持久化（解决点击按钮抢焦点导致 range 丢失）
+  const savedRangeRef = useRef<{ el: HTMLElement; range: Range } | null>(null);
+  // textarea 最后选区持久化
+  const savedTextareaRef = useRef<{ el: HTMLTextAreaElement; start: number; end: number } | null>(null);
   // 抽屉宽度持久化
   const [historyDrawerWidth, setHistoryDrawerWidth] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('emr-history-panel-width');
       if (saved) {
         const n = Number(saved);
-        if (n >= 300 && n <= 600) return n;
+        if (n >= 500 && n <= 1000) return n;
       }
     } catch {
       // ignore
     }
-    return 380;
+    return 720;
   });
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
 
@@ -1482,84 +1491,98 @@ export default function DocFormPage() {
       toast.info('没有可插入的内容');
       return;
     }
-    // 确定目标输入元素：
-    // 1. 当前 activeElement 如果是输入框就用它
-    // 2. 如果 activeElement 在历史面板内（比如刚点了按钮），用上次记录的
-    let target: HTMLElement | null = document.activeElement as HTMLElement | null;
-    const isInHistoryPanel = historyPanelRef.current?.contains(target) ?? false;
-    if (isInHistoryPanel || !target || target === document.body) {
-      target = lastFocusedInputRef.current;
-    }
 
-    // textarea 类型字段（兼容 React 受控组件）
-    if (target && target.tagName === 'TEXTAREA') {
-      const ta = target as HTMLTextAreaElement;
-      const start = ta.selectionStart ?? ta.value.length;
-      const end = ta.selectionEnd ?? ta.value.length;
-      const before = ta.value.substring(0, start);
-      const after = ta.value.substring(end);
+    // 简单的 HTML 转义
+    const escapeHtml = (str: string): string =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    // 优先用保存的 textarea 选区
+    if (savedTextareaRef.current && savedTextareaRef.current.el.isConnected) {
+      const { el, start, end } = savedTextareaRef.current;
+      const before = el.value.substring(0, start);
+      const after = el.value.substring(end);
       const newValue = before + text + after;
-      // 使用原生 setter 绕过 React 受控值拦截，确保 onChange 正常触发
-      const proto = ta.tagName === 'TEXTAREA'
-        ? window.HTMLTextAreaElement.prototype
-        : window.HTMLInputElement.prototype;
+
+      const proto = window.HTMLTextAreaElement.prototype;
       const valueSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
       if (valueSetter) {
-        valueSetter.call(ta, newValue);
+        valueSetter.call(el, newValue);
       } else {
-        ta.value = newValue;
+        el.value = newValue;
       }
-      // 触发 React onChange
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      // 光标移到插入后位置
-      requestAnimationFrame(() => {
-        ta.focus();
-        ta.setSelectionRange(start + text.length, start + text.length);
-      });
-      toast.success('已插入到光标位置');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+
+      const newPos = start + text.length;
+      el.focus();
+      el.setSelectionRange(newPos, newPos);
+
+      // 更新保存的选区
+      savedTextareaRef.current = { el, start: newPos, end: newPos };
+
+      toast.success('已插入，光标已在插入位置');
       return;
     }
 
-    // 富文本编辑器（contenteditable）
-    if (target && target.isContentEditable) {
+    // 其次用保存的富文本 Range
+    if (savedRangeRef.current && savedRangeRef.current.el.isConnected) {
+      const { el, range } = savedRangeRef.current;
+      el.focus();
+
+      // 恢复保存的 range
       const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        // 检查 range 是否在 contenteditable 内
-        let node: Node | null = range.commonAncestorContainer;
-        let inEditable = false;
-        while (node) {
-          if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).isContentEditable) {
-            inEditable = true;
-            break;
-          }
-          node = node.parentNode;
-        }
-        if (inEditable) {
-          // 先聚焦目标富文本编辑器，确保插入位置正确
-          (target as HTMLElement).focus();
-          document.execCommand('insertText', false, text);
-          toast.success('已插入到光标位置');
-          return;
-        }
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
       }
+
+      // 插入文本（保留换行）
+      const lines = text.split('\n');
+      if (lines.length > 1) {
+        let html = '';
+        lines.forEach((line, i) => {
+          html += escapeHtml(line);
+          if (i < lines.length - 1) html += '<br>';
+        });
+        document.execCommand('insertHTML', false, html);
+      } else {
+        document.execCommand('insertText', false, text);
+      }
+
+      // 更新保存的 range 为插入后的位置
+      const newSel = window.getSelection();
+      if (newSel && newSel.rangeCount > 0) {
+        savedRangeRef.current = { el, range: newSel.getRangeAt(0).cloneRange() };
+      }
+
+      toast.success('已插入，光标已在插入位置');
+      return;
     }
 
-    // 检查上次聚焦元素的父级是否有 contenteditable
-    if (target) {
-      let parent: HTMLElement | null = target.parentElement;
-      while (parent) {
-        if (parent.isContentEditable) {
-          parent.focus();
-          document.execCommand('insertText', false, text);
-          toast.success('已插入到光标位置');
-          return;
-        }
-        parent = parent.parentElement;
+    // 兜底：从未聚焦过，尝试当前焦点元素末尾或提示
+    const active = document.activeElement as HTMLElement | null;
+    if (active?.tagName === 'TEXTAREA') {
+      const ta = active as HTMLTextAreaElement;
+      const newPos = ta.value.length;
+      const proto = window.HTMLTextAreaElement.prototype;
+      const valueSetter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (valueSetter) {
+        valueSetter.call(ta, ta.value + text);
+      } else {
+        ta.value += text;
       }
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus();
+      ta.setSelectionRange(newPos + text.length, newPos + text.length);
+      toast.info('已插入到字段末尾');
+      return;
     }
 
-    // 兜底：提示用户先点击输入框
+    // 最后兜底
     toast.warning('请先点击要插入的输入框位置');
   }, []);
 
@@ -1636,7 +1659,7 @@ export default function DocFormPage() {
     const onMouseMove = (e: MouseEvent) => {
       if (!isResizing) return;
       const delta = startX - e.clientX;
-      const next = Math.min(600, Math.max(300, startWidth + delta));
+      const next = Math.min(1000, Math.max(500, startWidth + delta));
       setHistoryDrawerWidth(next);
     };
     const onMouseUp = () => {
@@ -1670,21 +1693,63 @@ export default function DocFormPage() {
     past: '既往住院',
   };
 
-  // 所有历史记录的平铺列表（含搜索过滤）
+  // 所有历史记录的平铺列表（先过滤掉空内容/未编辑的记录）
   const allHistoryFlat = useMemo(() => {
     const all: PatientHistoryItem[] = [];
     for (const t of GROUP_ORDER) {
       all.push(...historyGroups[t]);
     }
-    return all;
+    // 过滤：content 非空且不是纯占位符
+    return all.filter((item) => {
+      const content = (item.content || '').trim();
+      if (!content) return false;
+      // 过滤掉仅含空白/换行的内容
+      if (content.replace(/\s/g, '').length === 0) return false;
+      return true;
+    });
   }, [historyGroups]);
 
-  // 过滤后的历史列表（仅搜索过滤，不再按 type 过滤——改为分组折叠）
+  // 类型筛选下拉的可选项（从实际数据中聚合，避免展示没有数据的类型）
+  const historyTypeOptions = useMemo(() => {
+    const typeSet = new Set<string>();
+    for (const item of allHistoryFlat) {
+      typeSet.add(item.typeLabel);
+    }
+    const options = Array.from(typeSet);
+    options.sort();
+    return options;
+  }, [allHistoryFlat]);
+
+  // 过滤后的历史列表：搜索 + 类型筛选 + 按时间排序
   const filteredHistory = useMemo(() => {
-    if (!historySearch.trim()) return allHistoryFlat;
+    let list = allHistoryFlat;
+
+    // 类型筛选
+    if (historyTypeFilter !== 'all') {
+      list = list.filter((h) => h.typeLabel === historyTypeFilter);
+    }
+
+    // 关键词搜索（按标题/内容）
     const kw = historySearch.trim().toLowerCase();
-    return allHistoryFlat.filter((h) => h.name.toLowerCase().includes(kw));
-  }, [allHistoryFlat, historySearch]);
+    if (kw) {
+      list = list.filter((h) =>
+        h.name.toLowerCase().includes(kw) ||
+        h.content.toLowerCase().includes(kw)
+      );
+    }
+
+    // 时间排序
+    const sorted = [...list].sort((a, b) => {
+      if (historySortOrder === 'desc') {
+        return b.date.localeCompare(a.date);
+      }
+      return a.date.localeCompare(b.date);
+    });
+
+    return sorted;
+  }, [allHistoryFlat, historySearch, historyTypeFilter, historySortOrder]);
+
+  // 按住院/门诊分组的历史数据（用于列表分组展示）
   const groupedHistory = useMemo(() => {
     const groups: Record<HistoryDocType, PatientHistoryItem[]> = {
       inpatient: [],
@@ -1699,6 +1764,19 @@ export default function DocFormPage() {
     }
     return groups;
   }, [filteredHistory]);
+
+  // 当前选中的历史文书（用于右侧 A4 预览）
+  const selectedHistoryItem = useMemo(() => {
+    if (!selectedHistoryId) return null;
+    return allHistoryFlat.find((h) => h.id === selectedHistoryId) || null;
+  }, [selectedHistoryId, allHistoryFlat]);
+
+  // 当选中的记录被过滤掉时，清空选中
+  useEffect(() => {
+    if (selectedHistoryId && !filteredHistory.find((h) => h.id === selectedHistoryId)) {
+      setSelectedHistoryId(null);
+    }
+  }, [selectedHistoryId, filteredHistory]);
 
   // 搜索时自动展开匹配到的组
   useEffect(() => {
@@ -1749,6 +1827,62 @@ export default function DocFormPage() {
     }
     handleInsertToCursor(textToInsert);
   }, [handleInsertToCursor]);
+
+  // ===== 监听编辑区内选区变化，持久化保存光标位置 =====
+  useEffect(() => {
+    const root = document.getElementById('docform-editor-root');
+    if (!root) return;
+
+    const saveSelection = (): void => {
+      const active = document.activeElement as HTMLElement | null;
+      if (!active) return;
+
+      // textarea
+      if (active.tagName === 'TEXTAREA') {
+        const ta = active as HTMLTextAreaElement;
+        savedTextareaRef.current = { el: ta, start: ta.selectionStart, end: ta.selectionEnd };
+        lastFocusedInputRef.current = ta;
+        savedRangeRef.current = null;
+        return;
+      }
+
+      // 富文本 contenteditable
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        // 检查 range 是否在编辑区内
+        if (root.contains(range.commonAncestorContainer)) {
+          // 找到最近的 contenteditable 元素
+          let node: Node | null = range.commonAncestorContainer;
+          let editableEl: HTMLElement | null = null;
+          while (node && node !== root) {
+            if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).isContentEditable) {
+              editableEl = node as HTMLElement;
+              break;
+            }
+            node = node.parentNode;
+          }
+          if (editableEl) {
+            savedRangeRef.current = { el: editableEl, range: range.cloneRange() };
+            lastFocusedInputRef.current = editableEl;
+            savedTextareaRef.current = null;
+          }
+        }
+      }
+    };
+
+    document.addEventListener('selectionchange', saveSelection);
+    root.addEventListener('keyup', saveSelection as EventListener);
+    root.addEventListener('mouseup', saveSelection as EventListener);
+    root.addEventListener('focusin', saveSelection as EventListener);
+
+    return () => {
+      document.removeEventListener('selectionchange', saveSelection);
+      root.removeEventListener('keyup', saveSelection as EventListener);
+      root.removeEventListener('mouseup', saveSelection as EventListener);
+      root.removeEventListener('focusin', saveSelection as EventListener);
+    };
+  }, []);
 
   const emblemUrl = new URL(nailongEmblem, window.location.href).href;
 
@@ -2875,67 +3009,35 @@ export default function DocFormPage() {
                       <div className="border-t border-slate-100">
                         <div className="space-y-1 py-1 px-1">
                           {groupItems.map((item: PatientHistoryItem) => (
-                            <div
+                            <button
                               key={item.id}
+                              type="button"
+                              onClick={() => setSelectedHistoryId(
+                                selectedHistoryId === item.id ? null : item.id
+                              )}
                               className={
-                                'rounded border transition-colors overflow-hidden ' +
-                                (expandedHistoryId === item.id
-                                  ? 'border-blue-200 bg-blue-50/30'
+                                'w-full text-left px-2.5 py-2 rounded border transition-colors block ' +
+                                (selectedHistoryId === item.id
+                                  ? 'border-blue-300 bg-blue-50/50'
                                   : 'border-transparent hover:border-slate-200 hover:bg-slate-50')
                               }
                             >
-                              <button
-                                type="button"
-                                onClick={() => setExpandedHistoryId(
-                                  expandedHistoryId === item.id ? null : item.id
-                                )}
-                                className="w-full text-left px-2.5 py-2"
-                              >
-                                <div className="flex items-center justify-between gap-2 mb-1">
-                                  <div className="truncate font-medium text-xs flex-1 text-slate-700">
-                                    {item.name}
-                                  </div>
-                                  <Badge
-                                    variant="outline"
-                                    className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
-                                  >
-                                    {item.typeLabel}
-                                  </Badge>
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <div className="truncate font-medium text-xs flex-1 text-slate-700">
+                                  {item.name}
                                 </div>
-                                <div className="text-[10px] text-slate-400">{item.date}</div>
-                              </button>
-
-                              {/* 展开预览 */}
-                              {expandedHistoryId === item.id && (
-                                <div className="border-t border-slate-100 flex flex-col">
-                                  <div
-                                    ref={historyPreviewRef}
-                                    className="px-3 py-2 max-h-52 overflow-y-auto text-xs text-slate-600 leading-relaxed whitespace-pre-wrap bg-white select-text"
-                                  >
-                                    {item.content || '（暂无内容）'}
-                                  </div>
-                                  <div className="px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="flex-1 h-7 text-xs"
-                                      onClick={() => handleCopyHistoryItem(item)}
-                                    >
-                                      <Copy className="w-3 h-3 mr-1" />
-                                      全选复制
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      className="flex-1 h-7 text-xs"
-                                      style={{ backgroundColor: '#2b6cb0' }}
-                                      onClick={() => handleInsertFromHistory(item)}
-                                    >
-                                      插入到光标处
-                                    </Button>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
+                                <Badge
+                                  variant="outline"
+                                  className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
+                                >
+                                  {item.typeLabel}
+                                </Badge>
+                              </div>
+                              <div className="text-[10px] text-slate-400">{item.date}</div>
+                              <div className="text-[10px] text-slate-500 mt-1 line-clamp-2">
+                                {item.content?.slice(0, 60) || '（暂无内容）'}
+                              </div>
+                            </button>
                           ))}
                         </div>
                       </div>
@@ -2946,6 +3048,68 @@ export default function DocFormPage() {
             </div>
           )}
         </div>
+
+        {/* 选中文书的 A4 预览区 */}
+        {selectedHistoryItem && (
+          <div className="border-t border-slate-200 flex flex-col flex-shrink-0 bg-slate-100" style={{ height: '55%' }}>
+            {/* 预览头部 */}
+            <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200 flex-shrink-0">
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-medium text-slate-700 truncate">{selectedHistoryItem.name}</div>
+                <div className="text-[10px] text-slate-400">{selectedHistoryItem.date}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedHistoryId(null)}
+                className="p-1 rounded hover:bg-slate-100 ml-2 flex-shrink-0"
+                aria-label="关闭预览"
+              >
+                <X className="w-3.5 h-3.5 text-slate-500" />
+              </button>
+            </div>
+            {/* A4 纸张画布 */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <div
+                className="mx-auto bg-white shadow-sm"
+                style={{
+                  width: '100%',
+                  maxWidth: `${historyDrawerWidth - 32}px`,
+                  aspectRatio: '1 / 1.414',
+                  padding: '12mm',
+                  fontSize: '9px',
+                  lineHeight: 1.6,
+                  color: '#1a202c',
+                }}
+              >
+                <div className="whitespace-pre-wrap break-words select-text">
+                  {selectedHistoryItem.content || '（暂无内容）'}
+                </div>
+              </div>
+            </div>
+            {/* 预览底部操作 */}
+            <div className="px-3 py-2 bg-white border-t border-slate-200 flex items-center gap-2 flex-shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1 h-7 text-xs"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectedHistoryItem && handleCopyHistoryItem(selectedHistoryItem)}
+              >
+                <Copy className="w-3 h-3 mr-1" />
+                全选复制
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1 h-7 text-xs"
+                style={{ backgroundColor: '#2b6cb0' }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectedHistoryItem && handleInsertFromHistory(selectedHistoryItem)}
+              >
+                插入到光标处
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
             )}
           </div>

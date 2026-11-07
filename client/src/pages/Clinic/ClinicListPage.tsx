@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -12,10 +12,13 @@ import {
   Upload,
   Edit3,
   Download,
+  Printer,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { Button } from '@client/src/components/ui/button';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
@@ -36,6 +39,8 @@ import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
+import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 
 const PAGE_SIZE = 10;
 /** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
@@ -271,6 +276,110 @@ const ClinicListPage = () => {
     diagnosis: '',
     content: '',
   });
+
+  // A4 查看弹窗状态
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<MergedRecord | null>(null);
+
+  const handleViewRecord = useCallback((record: MergedRecord) => {
+    setViewingRecord(record);
+    setViewDialogOpen(true);
+  }, []);
+
+  const handlePrintViewing = useCallback(() => {
+    if (!viewingRecord) return;
+    try {
+      const html = buildLekeOutpatientHtml(viewingRecord, { showPrintScript: true });
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText =
+        'position:fixed;left:-9999px;top:0;width:0;height:0;opacity:0;pointer-events:none;';
+      iframe.title = '打印-门诊病历';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        toast.error('打印初始化失败');
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+      const cleanup = () => {
+        try {
+          if (iframe.parentNode) document.body.removeChild(iframe);
+        } catch {
+          // ignore
+        }
+      };
+      const doPrint = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          setTimeout(cleanup, 1000);
+        } catch {
+          cleanup();
+        }
+      };
+      iframe.onload = () => {
+        setTimeout(doPrint, 300);
+      };
+      setTimeout(() => {
+        if (iframe.contentDocument?.body) {
+          doPrint();
+        } else {
+          cleanup();
+        }
+      }, 1500);
+    } catch (err: unknown) {
+      logger.error('打印病历失败', err);
+      toast.error('打印失败');
+    }
+  }, [viewingRecord]);
+
+  const handleExportViewingImage = useCallback(async () => {
+    if (!viewingRecord) return;
+    try {
+      const html = buildLekeOutpatientHtml(viewingRecord);
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText =
+        'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        toast.error('导出图片失败');
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+      const doExport = () => {
+        if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+        const body = iframe.contentDocument.body;
+        import('@client/src/utils/export-a4-image')
+          .then(({ exportA4PagedImages }) => {
+            return exportA4PagedImages(body, { fileName: '门诊病历' });
+          })
+          .then(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+            toast.success('导出图片成功');
+          })
+          .catch(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+            toast.error('导出图片失败');
+          });
+      };
+      iframe.onload = () => {
+        setTimeout(doExport, 300);
+      };
+      setTimeout(() => {
+        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
+      }, 1500);
+    } catch (err: unknown) {
+      logger.error('导出病历图片失败', err);
+      toast.error('导出图片失败');
+    }
+  }, [viewingRecord]);
 
   const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
 
@@ -1545,7 +1654,7 @@ const ClinicListPage = () => {
                      <div className="flex-1 min-w-0">
                        <div
                          className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
-                         onClick={() => navigate(`/clinic/record/${record.id}`)}
+                         onClick={() => handleViewRecord(record)}
                        >
                     <div className="flex items-start justify-between mb-2">
                       <div>
@@ -1597,9 +1706,10 @@ const ClinicListPage = () => {
                     </div>
                     <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
                     <button
-                      onClick={() =>
-                        navigate(`/clinic/record/${record.id}`)
-                      }
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         handleViewRecord(record);
+                       }}
                        className="text-xs text-[#3182ce] hover:underline"
                     >
                       查看详情 →
@@ -1896,8 +2006,42 @@ const ClinicListPage = () => {
            </div>
          </div>
        )}
+
+      {/* A4 查看弹窗 */}
+      <A4DocumentDialog
+        open={viewDialogOpen}
+        onOpenChange={(open) => setViewDialogOpen(open)}
+        title="门诊病历"
+        paperPadding="20mm 20mm"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handlePrintViewing}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+            <Button variant="outline" onClick={handleExportViewingImage}>
+              <ImageIcon className="w-4 h-4 mr-1" />
+              导出图片
+            </Button>
+          </>
+        }
+      >
+        {viewingRecord ? (
+          <iframe
+            title="门诊病历预览"
+            srcDoc={buildLekeOutpatientHtml(viewingRecord)}
+            style={{
+              width: '100%',
+              minHeight: '1123px',
+              border: 'none',
+              display: 'block',
+            }}
+          />
+        ) : null}
+      </A4DocumentDialog>
+
      </div>
-   );
+    );
  };
 
 export default ClinicListPage;

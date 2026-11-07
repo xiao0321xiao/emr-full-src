@@ -6,10 +6,16 @@ import {
   updateDocRecord as apiUpdateDocRecord,
   deleteDocRecord as apiDeleteDocRecord,
 } from '@client/src/api/emr-docs';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import { docTemplates } from '@client/src/data/doc-templates';
 import { getAllRecords as getAllClinicRecords } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
-import type { DocRecord, DocRecordStatus, QcDocStatus } from '@shared/api.interface';
+import type {
+  DocRecord,
+  DocRecordStatus,
+  QcDocStatus,
+  ClinicAssessmentResult,
+} from '@shared/api.interface';
 
 export type HistoryDocType = 'inpatient' | 'outpatient' | 'leke' | 'past';
 
@@ -274,15 +280,72 @@ export async function deleteDocRecord(id: string): Promise<void> {
 
 const INPATIENT_CATS = new Set([
   '住院病案', '专科记录', '护理文书', '手术麻醉', '检验检查报告',
-  '精神专科', '医技报告', '妇产科', '产科', '病理',
+  '精神专科', '医技报告', '妇产科', '产科', '病理', '医技专项',
 ]);
 const OUTPATIENT_CATS = new Set(['门急诊病历']);
 
-function classifyDocType(docId: number): { type: HistoryDocType; typeLabel: string } {
+// 按模板进一步细分住院文书标签
+function refineInpatientSubLabel(tplCat: string, docName: string): string {
+  const name = docName || '';
+  // 同意书：cat 为「知情同意书」或名称含「知情同意」「同意书」
+  if (tplCat === '知情同意书' || /同意书|知情同意/.test(name)) {
+    return '同意书';
+  }
+  // 申请单：名称含「申请单」或「申请」类
+  if (/申请单/.test(name)) {
+    return '申请单';
+  }
+  // 护理文书
+  if (tplCat === '护理文书') return '护理文书';
+  // 手术麻醉
+  if (tplCat === '手术麻醉') return '手术麻醉';
+  // 检验/检查报告
+  if (tplCat === '检验检查报告' || tplCat === '医技报告' || tplCat === '医技专项') {
+    if (/报告/.test(name)) return '检查报告';
+    if (/申请/.test(name)) return '申请单';
+    return '检查报告';
+  }
+  // 精神专科
+  if (tplCat === '精神专科') {
+    if (/评估|量表/.test(name)) return '精神评估';
+    return '精神专科';
+  }
+  // 专科记录 → 按名称细分
+  if (tplCat === '专科记录') {
+    if (/会诊/.test(name)) return '会诊记录';
+    if (/病程/.test(name)) return '病程记录';
+    return '专科记录';
+  }
+  // 住院病案 → 按名称细分
+  if (tplCat === '住院病案') {
+    if (/入院记录|入院志/.test(name)) return '入院记录';
+    if (/出院记录|出院小结|出院志/.test(name)) return '出院记录';
+    if (/病程/.test(name)) return '病程记录';
+    if (/手术记录/.test(name)) return '手术记录';
+    if (/死亡记录/.test(name)) return '死亡记录';
+    return '住院病案';
+  }
+  return '住院';
+}
+
+function classifyDocType(docId: number, docName?: string): { type: HistoryDocType; typeLabel: string } {
   const tpl = docTemplates.find((t) => t.id === docId);
   if (!tpl) return { type: 'inpatient', typeLabel: '住院' };
-  if (OUTPATIENT_CATS.has(tpl.cat)) return { type: 'outpatient', typeLabel: '门诊' };
-  if (INPATIENT_CATS.has(tpl.cat)) return { type: 'inpatient', typeLabel: '住院' };
+  if (OUTPATIENT_CATS.has(tpl.cat)) {
+    const name = docName || tpl.name || '';
+    if (/急诊/.test(name)) return { type: 'outpatient', typeLabel: '急诊病历' };
+    if (/复诊/.test(name)) return { type: 'outpatient', typeLabel: '门诊复诊' };
+    if (/初诊/.test(name)) return { type: 'outpatient', typeLabel: '门诊初诊' };
+    if (/转诊|转科/.test(name)) return { type: 'outpatient', typeLabel: '转诊单' };
+    if (/证明|证明书/.test(name)) return { type: 'outpatient', typeLabel: '诊断证明' };
+    if (/抢救/.test(name)) return { type: 'outpatient', typeLabel: '急诊抢救' };
+    if (/留观/.test(name)) return { type: 'outpatient', typeLabel: '急诊留观' };
+    return { type: 'outpatient', typeLabel: '门诊病历' };
+  }
+  if (INPATIENT_CATS.has(tpl.cat) || tpl.cat === '知情同意书') {
+    const label = refineInpatientSubLabel(tpl.cat, docName || tpl.name);
+    return { type: 'inpatient', typeLabel: label };
+  }
   return { type: 'inpatient', typeLabel: '住院' };
 }
 
@@ -301,6 +364,21 @@ function formDataToPlainText(
     }
   }
   return parts.join('\n');
+}
+
+/**
+ * 判断 formData 是否有实质内容（至少一个非空字段）
+ * 排除 patientName / gender / age 这类仅身份信息的字段不算「内容」？
+ * 按需求：formData 里至少有一个非空字段即视为有内容。
+ */
+function formDataHasContent(formData: Record<string, string | string[]> | undefined): boolean {
+  if (!formData) return false;
+  for (const [, value] of Object.entries(formData)) {
+    if (!value) continue;
+    if (typeof value === 'string' && value.trim()) return true;
+    if (Array.isArray(value) && value.some((v) => v && String(v).trim())) return true;
+  }
+  return false;
 }
 
 /** 将 ClinicRecord 转为纯文本摘要（主诉+现病史+既往史+诊断，每段一行） */
@@ -326,6 +404,17 @@ function clinicRecordToPlainText(record: ClinicRecord): string {
   return parts.join('\n');
 }
 
+/** 判断 ClinicRecord 是否有实质内容（主诉/现病史/诊断任一非空） */
+function clinicRecordHasContent(record: ClinicRecord): boolean {
+  if (record.chiefComplaint?.trim()) return true;
+  if (record.presentIllness?.trim()) return true;
+  if (record.diagnoses && record.diagnoses.length > 0) return true;
+  if (record.auxiliaryExam?.trim()) return true;
+  if (record.pastHistory?.trim()) return true;
+  if (record.prescriptions && record.prescriptions.length > 0) return true;
+  return false;
+}
+
 /** 将 ClinicRecord 转为 PatientHistoryItem（LEKE 门诊来源） */
 function clinicRecordToHistoryItem(record: ClinicRecord): PatientHistoryItem {
   const name = `${record.department}门诊 - ${record.chiefComplaint || '初诊'}`;
@@ -340,15 +429,143 @@ function clinicRecordToHistoryItem(record: ClinicRecord): PatientHistoryItem {
       dateStr = `${y}-${m}-${day}`;
     }
   }
+  const isEmergency = record.department === '急诊科' || record.department === '急诊';
   return {
     id: `leke_${record.id}`,
     name,
     type: 'leke',
-    typeLabel: '模拟门诊',
+    typeLabel: isEmergency ? '模拟急诊' : '模拟门诊',
     date: dateStr,
     content: clinicRecordToPlainText(record),
     templateId: 0,
     rawRecord: record,
+  };
+}
+
+/* ---------- 住院证 ---------- */
+
+const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
+
+interface AdmissionCertificate {
+  id: string;
+  patientId: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  diagnosis: string;
+  targetDepartment: string;
+  targetWard?: string;
+  admissionDate: string;
+  doctorName: string;
+  createdAt: string;
+  status: 'pending' | 'admitted' | 'cancelled';
+  admissionReason?: string;
+  doctorSuggestion?: string;
+}
+
+function getAllAdmissionCerts(): AdmissionCertificate[] {
+  try {
+    const raw = localStorage.getItem(ADMISSION_CERT_STORAGE_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw) as AdmissionCertificate[];
+    if (!Array.isArray(arr)) return [];
+    return arr;
+  } catch {
+    return [];
+  }
+}
+
+function admissionCertHasContent(cert: AdmissionCertificate): boolean {
+  if (cert.diagnosis?.trim()) return true;
+  if (cert.targetDepartment?.trim()) return true;
+  if (cert.admissionReason?.trim()) return true;
+  if (cert.doctorSuggestion?.trim()) return true;
+  return false;
+}
+
+function admissionCertToHistoryItem(cert: AdmissionCertificate): PatientHistoryItem {
+  const name = `${cert.targetDepartment || ''}住院证 - ${cert.diagnosis || '待入院'}`.trim();
+  let dateStr = cert.admissionDate || cert.createdAt || '';
+  if (dateStr) {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      dateStr = `${y}-${m}-${day}`;
+    }
+  }
+  const parts: string[] = [];
+  if (cert.diagnosis) parts.push(`初步诊断：${cert.diagnosis}`);
+  if (cert.targetDepartment) parts.push(`拟收科室：${cert.targetDepartment}`);
+  if (cert.targetWard) parts.push(`预约病区：${cert.targetWard}`);
+  if (cert.admissionReason) parts.push(`住院原因：${cert.admissionReason}`);
+  if (cert.doctorSuggestion) parts.push(`医师建议：${cert.doctorSuggestion}`);
+  if (cert.doctorName) parts.push(`开证医生：${cert.doctorName}`);
+  return {
+    id: `cert_${cert.id}`,
+    name: name || '住院证',
+    type: 'inpatient',
+    typeLabel: '住院证',
+    date: dateStr,
+    content: parts.join('\n'),
+    templateId: 0,
+    rawRecord: cert as unknown as DocRecord | ClinicRecord,
+  };
+}
+
+/* ---------- 量表报告 ---------- */
+
+/**
+ * 尝试为匹配到的门诊记录拉取关联的量表测评报告（API，失败静默降级）
+ * 返回 flat 数组，每项是一条测评记录
+ */
+async function loadAssessmentsForClinicRecords(
+  records: ClinicRecord[],
+): Promise<ClinicAssessmentResult[]> {
+  if (!records || records.length === 0) return [];
+  const all: ClinicAssessmentResult[] = [];
+  // 并发控制：最多 5 个请求同时发
+  const concurrency = 5;
+  for (let i = 0; i < records.length; i += concurrency) {
+    const batch = records.slice(i, i + concurrency);
+    const results = await Promise.allSettled(
+      batch.map((r) => getAssessmentsByClinicRecordId(r.id)),
+    );
+    for (const result of results) {
+      if (result.status === 'fulfilled' && Array.isArray(result.value)) {
+        all.push(...result.value);
+      }
+    }
+  }
+  return all;
+}
+
+function assessmentToHistoryItem(assess: ClinicAssessmentResult): PatientHistoryItem {
+  const name = `${assess.scaleName} - ${assess.resultDiagnosis || assess.resultLevel || ''}`.trim();
+  let dateStr = assess.createdAt || '';
+  if (dateStr) {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      dateStr = `${y}-${m}-${day}`;
+    }
+  }
+  const parts: string[] = [];
+  parts.push(`总分：${assess.totalScore}`);
+  parts.push(`结果：${assess.resultDiagnosis || assess.resultLevel || ''}`);
+  if (assess.resultSuggestion) parts.push(`建议：${assess.resultSuggestion}`);
+  return {
+    id: `assess_${assess.id}`,
+    name,
+    type: 'outpatient',
+    typeLabel: '量表报告',
+    date: dateStr,
+    content: parts.join('\n'),
+    templateId: 0,
+    rawRecord: assess as unknown as DocRecord | ClinicRecord,
   };
 }
 
@@ -466,7 +683,14 @@ function isSamePatient(
 
 /**
  * 获取该患者的全部历史文书（住院 + 门诊 + LEKE门诊 + 既往住院）
+ * 收录范围：
+ *   - 富文本/表单文书（住院病案、专科记录、护理、手术、同意书、申请单、检查报告等）
+ *   - 门急诊病历（门诊/急诊）
+ *   - LEKE 模拟门诊病历
+ *   - 住院证
+ *   - 量表测评报告（与门诊病历关联，API 获取）
  * 按四组返回，每组独立数组；空组返回空数组，由上层展示「暂无记录」
+ * 仅收录「已保存且有内容」的文书（空模板不出现）
  * 匹配优先级：patientId / 住院号 / 门诊号 > 姓名+性别+年龄兜底
  */
 export async function getAllPatientHistory(
@@ -523,8 +747,11 @@ export async function getAllPatientHistory(
     if (!r || !r.id) continue;
     if (r.id === currentRecordId) continue; // 排除当前正在编辑的记录
 
+    // 过滤空内容：formData 全部为空的跳过
+    if (!formDataHasContent(r.formData)) continue;
+
     const docIdNum = Number(r.docId) || 0;
-    const { type: baseType, typeLabel: baseLabel } = classifyDocType(docIdNum);
+    const { type: baseType, typeLabel: baseLabel } = classifyDocType(docIdNum, r.docName);
     const dateStr = r.updatedAt || r.createdAt || '';
     let displayDate = dateStr;
     try {
@@ -561,38 +788,88 @@ export async function getAllPatientHistory(
       );
       const isPast = currentAdmDate && admDate && admDate < currentAdmDate;
       if (isPast) {
-        pastItems.push({ ...item, type: 'past', typeLabel: '既往住院' });
+        pastItems.push({ ...item, type: 'past', typeLabel: `既往-${baseLabel}` });
       } else {
         inpatientItems.push(item);
       }
     }
   }
 
-  // 3. LEKE 门诊病历：先用 patientId 匹配，再用身份兜底
+  // 3. 门诊/急诊病历（LEKE clinic 存储）：普通门诊与急诊分 typeLabel，
+  //    全部归到 leke 组（保持原有四组结构，LEKE 作为门诊来源）
   let lekeItems: PatientHistoryItem[] = [];
+  let matchedClinicRecords: ClinicRecord[] = [];
   try {
     const allClinic = getAllClinicRecords();
-    lekeItems = allClinic
-      .filter((r) => {
-        if (!r) return false;
-        const clinicIdent = {
-          patientId: r.patientId || '',
-          patientName: r.patientName || '',
-          gender: r.gender || '',
-          age: r.age || '',
-          inpatientNo: '',
-          outpatientNo: r.recordNo || '',
-          idCard: '',
-          phone: r.phone || '',
-        };
-        return isSamePatient(clinicIdent, target);
-      })
+    matchedClinicRecords = allClinic.filter((r) => {
+      if (!r) return false;
+      const clinicIdent = {
+        patientId: r.patientId || '',
+        patientName: r.patientName || '',
+        gender: r.gender || '',
+        age: r.age || '',
+        inpatientNo: '',
+        outpatientNo: r.recordNo || '',
+        idCard: '',
+        phone: r.phone || '',
+      };
+      return isSamePatient(clinicIdent, target);
+    });
+    lekeItems = matchedClinicRecords
+      .filter((r) => clinicRecordHasContent(r))
       .map((r) => clinicRecordToHistoryItem(r));
   } catch (error) {
     logger.warn('获取 LEKE 门诊病历失败', error);
   }
 
-  // 4. 各组按时间倒序
+  // 4. 住院证：从 localStorage 读取并匹配患者
+  try {
+    const allCerts = getAllAdmissionCerts();
+    const matchedCerts = allCerts.filter((cert) => {
+      if (!cert || !cert.id) return false;
+      if (!admissionCertHasContent(cert)) return false;
+      const certIdent = {
+        patientId: cert.patientId || '',
+        patientName: cert.patientName || '',
+        gender: cert.gender || '',
+        age: String(cert.age || ''),
+        inpatientNo: '',
+        outpatientNo: '',
+        idCard: '',
+        phone: '',
+      };
+      return isSamePatient(certIdent, target);
+    });
+    for (const cert of matchedCerts) {
+      const item = admissionCertToHistoryItem(cert);
+      // 住院证归入住院组
+      const admDate = extractDatePart(cert.admissionDate || cert.createdAt || '');
+      const isPast = currentAdmDate && admDate && admDate < currentAdmDate;
+      if (isPast) {
+        pastItems.push({ ...item, type: 'past', typeLabel: '既往-住院证' });
+      } else {
+        inpatientItems.push(item);
+      }
+    }
+  } catch (error) {
+    logger.warn('获取住院证列表失败', error);
+  }
+
+  // 5. 量表报告：基于匹配到的门诊病历，尝试拉取关联测评（API 失败静默降级）
+  try {
+    const assessments = await loadAssessmentsForClinicRecords(matchedClinicRecords);
+    const seen = new Set<string>();
+    for (const assess of assessments) {
+      if (!assess || !assess.id) continue;
+      if (seen.has(assess.id)) continue;
+      seen.add(assess.id);
+      outpatientItems.push(assessmentToHistoryItem(assess));
+    }
+  } catch (error) {
+    logger.debug('加载门诊关联量表报告失败（可能无后端）', error);
+  }
+
+  // 6. 各组按时间倒序
   const sortDesc = (a: PatientHistoryItem, b: PatientHistoryItem): number =>
     b.date.localeCompare(a.date);
   inpatientItems.sort(sortDesc);
