@@ -23,7 +23,7 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import EmrPrintPreview from './EmrPrintPreview';
 import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
-import type { OrderPrintItem } from './utils/print-templates';
+import { buildAllDocItems } from './utils/build-doc-items';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -620,21 +620,15 @@ export default function EmrPrintPage() {
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
-    const toOrderPrintItem = (o: HisOrder): OrderPrintItem => ({
-      id: o.id,
-      orderType: o.orderType,
-      content: o.content,
-      dosage: o.dosage,
-      frequency: o.frequency,
-      route: o.route,
-      startTime: o.startTime || '',
-      stopTime: o.stopTime,
-      executedAt: o.executedAt,
-      status: o.status,
-      doctorName: o.doctorName,
-      nurseName: o.nurseName,
-      isDiscontinued: o.status === 'stopped' || o.status === 'cancelled',
-      remark: o.remark,
+    const items = buildAllDocItems({
+      documents: selectedDocs,
+      patient,
+      inpatient: inpatient || null,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      longTermOrders,
+      temporaryOrders,
     });
 
     const html = buildMultiDocPrintHtml({
@@ -643,11 +637,10 @@ export default function EmrPrintPage() {
       hospitalName: hName,
       hospitalEn: hEn,
       emblemUrl,
-      documents: selectedDocs,
+      items,
       backBlank,
       includeCover: true,
-      longTermOrders: longTermOrders.map(toOrderPrintItem),
-      temporaryOrders: temporaryOrders.map(toOrderPrintItem),
+      title: '住院病历',
     });
 
     try {

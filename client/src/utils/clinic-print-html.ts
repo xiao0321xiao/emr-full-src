@@ -178,7 +178,7 @@ export function buildLekePrintHtml(
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-logo { width: 42px; height: 42px; max-width: 42px; max-height: 42px; object-fit: contain; flex-shrink: 0; }
   .print-hospital-block { display: flex; flex-direction: column; justify-content: center; }
   .print-hospital-name { font-size: 36px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 0.35em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; white-space: nowrap; }
   .print-hospital-en { font-size: 12px; color: #4a5568; letter-spacing: 0; margin-top: 2px; font-family: "Times New Roman", Times, 'SimSun', serif; white-space: nowrap; transform-origin: left center; }

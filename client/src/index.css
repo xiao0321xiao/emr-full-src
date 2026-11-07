@@ -1941,41 +1941,41 @@ img[alt*="sig"] {
  *       花括号装饰、日历/下拉图标、单选多选圆圈、徽章底色
  * ============================================================ */
 
-/* ---------- 打印态：body 上加 .print-clean-mode ---------- */
+/* ---------- 打印态：全局隐藏装饰元素 ---------- */
 @media print {
-  body.print-clean-mode .input-underline,
-  body.print-clean-mode .border-dashed,
-  body.print-clean-mode [class*="divider"]:not(table *):not(table),
-  body.print-clean-mode [class*="placeholder"]:not(input):not(textarea):not(select),
-  body.print-clean-mode .brace-field-trigger > span:first-child,
-  body.print-clean-mode .brace-field-trigger > span:last-child,
-  body.print-clean-mode .field-placeholder::before,
-  body.print-clean-mode .field-placeholder::after,
-  body.print-clean-mode .calendar-icon,
-  body.print-clean-mode [data-slot="calendar-icon"],
-  body.print-clean-mode .chevron-down,
-  body.print-clean-mode [class*="radio-circle"],
-  body.print-clean-mode [class*="checkbox-box"],
-  body.print-clean-mode [role="img"]:not(img),
-  body.print-clean-mode [data-lucide]:not(.lucide-plus) {
+  .input-underline,
+  .border-dashed,
+  [class*="divider"]:not(table *):not(table),
+  [class*="placeholder"]:not(input):not(textarea):not(select),
+  .brace-field-trigger > span:first-child,
+  .brace-field-trigger > span:last-child,
+  .field-placeholder::before,
+  .field-placeholder::after,
+  .calendar-icon,
+  [data-slot="calendar-icon"],
+  .chevron-down,
+  [class*="radio-circle"],
+  [class*="checkbox-box"],
+  [role="img"]:not(img),
+  [data-lucide]:not(.lucide-plus) {
     display: none !important;
   }
 
   /* placeholder 文字隐藏 */
-  body.print-clean-mode input::placeholder,
-  body.print-clean-mode textarea::placeholder,
-  body.print-clean-mode select::placeholder,
-  body.print-clean-mode input::-webkit-input-placeholder,
-  body.print-clean-mode textarea::-webkit-input-placeholder {
+  input::placeholder,
+  textarea::placeholder,
+  select::placeholder,
+  input::-webkit-input-placeholder,
+  textarea::-webkit-input-placeholder {
     color: transparent !important;
     opacity: 0 !important;
   }
 
   /* 徽章：去掉背景和边框，只留文字 */
-  body.print-clean-mode [class*="badge"],
-  body.print-clean-mode [class*="Badge"],
-  body.print-clean-mode [data-badge],
-  body.print-clean-mode [data-ai-badge] {
+  [class*="badge"],
+  [class*="Badge"],
+  [data-badge],
+  [data-ai-badge] {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -1984,11 +1984,11 @@ img[alt*="sig"] {
   }
 
   /* 表单输入框：去掉边框、背景、阴影，只留文字 */
-  body.print-clean-mode .emr-field-input,
-  body.print-clean-mode .emr-input,
-  body.print-clean-mode input,
-  body.print-clean-mode textarea,
-  body.print-clean-mode select {
+  .emr-field-input,
+  .emr-input,
+  input,
+  textarea,
+  select {
     border: none !important;
     background: transparent !important;
     box-shadow: none !important;
@@ -1997,27 +1997,27 @@ img[alt*="sig"] {
   }
 
   /* 保留表格所有边框 */
-  body.print-clean-mode table,
-  body.print-clean-mode th,
-  body.print-clean-mode td,
-  body.print-clean-mode thead,
-  body.print-clean-mode tbody,
-  body.print-clean-mode tr {
+  table,
+  th,
+  td,
+  thead,
+  tbody,
+  tr {
     border: inherit !important;
   }
-  body.print-clean-mode table {
+  table {
     border-collapse: collapse !important;
   }
 
   /* 保留签名横线 */
-  body.print-clean-mode .signature-line,
-  body.print-clean-mode .sign-line {
+  .signature-line,
+  .sign-line {
     display: inline-block !important;
     border-bottom: 1px solid #333 !important;
   }
 
   /* 花括号字段按钮：去背景去边框，只显示值文字 */
-  body.print-clean-mode .brace-field-trigger {
+  .brace-field-trigger {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;

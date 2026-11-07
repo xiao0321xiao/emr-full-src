@@ -343,7 +343,7 @@ export async function exportEmrPdf(
         // 给 body 加可见性保证，防止继承宿主样式；加 pdf-export 类抑制屏幕预览的纸张效果
         const htmlWithBodyGuarantee = fullHtml.replace(
           /<body([^>]*)>/i,
-          '<body$1 class="pdf-export" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">'
+          '<body$1 class="pdf-export print-clean-mode" style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;'>'
         );
 
         doc.open();
@@ -356,6 +356,32 @@ export async function exportEmrPdf(
         if (!body) {
           throw new Error('iframe body 未就绪');
         }
+
+        // 注入打印清理样式（隐藏装饰横线、花括号、单选圆圈等）
+        const cleanStyle = iframeDoc.createElement('style');
+        cleanStyle.textContent = `
+          .input-underline, .border-dashed, [class*="divider"]:not(table *):not(table),
+          .brace-field-trigger > span:first-child, .brace-field-trigger > span:last-child,
+          .field-placeholder::before, input::placeholder, textarea::placeholder,
+          [class*="calendar-icon"], [class*="chevron"]:not(button), .select-arrow,
+          input[type="radio"]::before, input[type="radio"],
+          .radio-circle, [class*="badge"]:not([class*="sign"]),
+          .section-edit-bar, .field-toolbar {
+            display: none !important;
+          }
+          input, textarea, select {
+            border: none !important;
+            background: transparent !important;
+            outline: none !important;
+          }
+          .signature-line {
+            border-bottom: 1px solid #000 !important;
+          }
+          table, th, td {
+            border-color: #000 !important;
+          }
+        `;
+        iframeDoc.head.appendChild(cleanStyle);
 
         if (cancelled) return;
 

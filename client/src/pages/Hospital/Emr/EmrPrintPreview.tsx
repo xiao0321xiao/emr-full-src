@@ -18,7 +18,7 @@ import {
   useBlankPagePadding,
 } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
-import type { OrderPrintItem } from './utils/print-templates';
+import { buildAllDocItems } from './utils/build-doc-items';
 import { Image } from '@client/src/components/ui/image';
 
 interface EmrPrintPreviewProps {
@@ -569,22 +569,15 @@ export default function EmrPrintPreview({
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
-    // 将 HisOrder 转换为 OrderPrintItem
-    const toOrderPrintItem = (o: HisOrder): OrderPrintItem => ({
-      id: o.id,
-      orderType: o.orderType,
-      content: o.content,
-      dosage: o.dosage,
-      frequency: o.frequency,
-      route: o.route,
-      startTime: o.startTime || o.executedAt || '',
-      stopTime: o.stopTime,
-      status: o.status,
-      doctorName: o.doctorName,
-      nurseName: o.nurseName,
-      executedAt: o.executedAt,
-      remark: o.remark,
-      isDiscontinued: o.status === 'stopped' || o.status === 'cancelled',
+    const items = buildAllDocItems({
+      documents,
+      patient,
+      inpatient,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      longTermOrders,
+      temporaryOrders,
     });
 
     const html = buildMultiDocPrintHtml({
@@ -593,11 +586,10 @@ export default function EmrPrintPreview({
       hospitalName: hName,
       hospitalEn: hEn,
       emblemUrl,
-      documents,
+      items,
       backBlank: effectiveBackBlank,
       includeCover: true,
-      longTermOrders: longTermOrders?.map(toOrderPrintItem),
-      temporaryOrders: temporaryOrders?.map(toOrderPrintItem),
+      title: '住院病历',
     });
 
     setPrintHtml(html);
@@ -609,9 +601,10 @@ export default function EmrPrintPreview({
       // 首页 1 页（奇数）补 1 张空白
       total += 1;
     }
-    for (const doc of documents) {
-      total += doc.pageCount;
-      if (effectiveBackBlank && doc.pageCount % 2 === 1) {
+    for (const item of items) {
+      const pc = item.pageCount || 1;
+      total += pc;
+      if (effectiveBackBlank && pc % 2 === 1) {
         total += 1;
       }
     }

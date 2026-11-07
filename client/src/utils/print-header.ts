@@ -82,11 +82,11 @@ export const PRINT_HEADER_CSS = `
     width: 100%;
   }
   .print-emblem {
-    border-radius: 50%;
-    object-fit: cover;
+    object-fit: contain;
     flex-shrink: 0;
     display: block;
     background: transparent;
+    max-width: 100%;
   }
   .hospital-block {
     display: flex;
@@ -226,7 +226,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     hospitalName = DEFAULT_HOSPITAL_NAME,
     hospitalEn = DEFAULT_HOSPITAL_EN,
     title,
-    emblemSize = 46,
+    emblemSize = 42,
     cnFontSize = 36,
     enFontSize = 12,
     titleFontSize = 26,

@@ -80,7 +80,7 @@ export interface BuildEmrDocOptions {
   lineHeight?: number;
 }
 
-interface ParsedDocData {
+export interface ParsedDocData {
   content?: string;
   signingDoctor?: string;
   signatureTime?: string;
@@ -134,7 +134,7 @@ function calcHospitalDays(admissionDate?: string, dischargeDate?: string): strin
 }
 
 // 从 localStorage 读取文书结构化数据
-function readDocData(doc: EmrDocumentItem): ParsedDocData {
+export function readDocData(doc: EmrDocumentItem): ParsedDocData {
   try {
     const raw = localStorage.getItem(doc.storageKey);
     if (!raw) return {};
@@ -261,7 +261,7 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
 // ============================================================
 
 /** 多条目病程类（notes/records 数组，每条有日期/医师/内容/签名） */
-function buildArrayBodyHtml(
+export function buildArrayBodyHtml(
   items: Array<{
     date: string;
     doctor: string;
@@ -315,7 +315,7 @@ function buildConsentBodyHtml(content: string): string {
 }
 
 /** 根据文书类型 + 解析后的数据，生成 body HTML 及签名信息 */
-function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
+export function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
   bodyHtml: string;
   /** 文档级签名（数组类为空，因为每条自己有签名） */
   doctorName?: string;
@@ -365,7 +365,7 @@ function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
 }
 
 /** 取文书标题对应的英文名 */
-function getTitleEn(docName: string): string {
+export function getTitleEn(docName: string): string {
   return SECTION_EN_MAP[docName] || '';
 }
 
@@ -874,17 +874,32 @@ export function buildTemporaryOrdersHtml(
 // 合并多份文书为一册完整 HTML 文档
 // ============================================================
 
+export interface MultiDocHtmlItem {
+  /** 已渲染好的完整内容HTML（不含.a4-paper容器） */
+  html: string;
+  /** 排序号，越小越靠前 */
+  order: number;
+  /** 估算页数，用于补白计算 */
+  pageCount?: number;
+  /** 是否横版 */
+  landscape?: boolean;
+  /** 文书名称，用于调试和标题 */
+  name?: string;
+}
+
 export interface BuildMultiDocOptions {
-  patient: Patient;
+  patient?: Patient | null;
   inpatient?: HisInpatient | null;
   hospitalName: string;
   hospitalEn: string;
   emblemUrl: string;
-  documents: EmrDocumentItem[];
-  backBlank: boolean;
+  /** 已渲染好的文书HTML列表，按order排序 */
+  items: MultiDocHtmlItem[];
+  backBlank?: boolean;
+  /** 是否包含病案首页（需要patient信息） */
   includeCover?: boolean;
-  longTermOrders?: OrderPrintItem[];
-  temporaryOrders?: OrderPrintItem[];
+  /** 文档标题 */
+  title?: string;
 }
 
 export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
@@ -894,121 +909,44 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     hospitalName,
     hospitalEn,
     emblemUrl,
-    documents,
-    backBlank,
-    includeCover = true,
-    longTermOrders,
-    temporaryOrders,
+    items,
+    backBlank = false,
+    includeCover = false,
+    title = '住院病历',
   } = opts;
 
-  const ward = patient.ward || deriveWardFromDept(patient.department || '');
-  const bedNo = patient.bedNo || '';
-  const patientNo = patient.patientNo || '';
-  const patientNoLabel = getPatientNoLabel(patientNo);
-  const admissionDate = formatDateTime(patient.admissionDate);
-  const ageStr = patient.age ? `${patient.age}岁` : '';
-
   // === 纸张列表：每页是一个 .a4-paper ===
-  const papers: Array<{ html: string; landscape?: boolean; firstOfDoc?: boolean }> = [];
+  const papers: Array<{ html: string; landscape?: boolean }> = [];
 
-  // 1. 病案首页（独立一页）
-  if (includeCover) {
+  // 1. 病案首页（独立一页，需要patient信息）
+  if (includeCover && patient) {
     const coverInner = buildCoverPageHtml({
       patient,
-      inpatient,
+      inpatient: inpatient || null,
       hospitalName,
       hospitalEn,
       emblemUrl,
     });
-    papers.push({ html: coverInner, firstOfDoc: true });
+    papers.push({ html: coverInner });
     // 补白：首页是奇数页，背面补空白
     if (backBlank) {
-      papers.push({ html: '&nbsp;', firstOfDoc: false });
+      papers.push({ html: '&nbsp;' });
     }
   }
 
-  // 2. 各文书按顺序拼装（先过滤掉医嘱单类型，它们单独处理）
-  const docFragments: Array<{ html: string; order: number; isOrder?: boolean; pageCount?: number; landscape?: boolean }> = documents
-    .filter((doc) => !doc.type.startsWith('orders_'))
-    .map((doc) => {
-      const data = readDocData(doc);
-      const { bodyHtml, doctorName, signatureImg, signDate } = buildDocContent(doc, data);
-      const docInner = buildEmrDocPrintHtml({
-        emblemUrl,
-        hospitalName,
-        hospitalEn,
-        title: doc.name,
-        titleEn: getTitleEn(doc.name),
-        patientName: patient.name || '',
-        gender: patient.gender || '',
-        age: ageStr,
-        department: patient.department || '',
-        ward,
-        bedNo,
-        patientNo,
-        patientNoLabel,
-        admissionDate,
-        bodyHtml,
-        doctorName,
-        signatureImg,
-        signDate,
-      });
-      return {
-        html: docInner,
-        order: doc.order,
-        pageCount: doc.pageCount,
-      };
-    });
+  // 2. 按 order 排序
+  const sorted = [...items].sort((a, b) => a.order - b.order);
 
-  // 3. 插入医嘱单（order 45 长期、46 临时，介于手术麻醉 40-41 和知情同意 50 之间）
-  const headerOpts: PrintHeaderOptions = {
-    emblemUrl,
-    hospitalName,
-    hospitalEn,
-    patientName: patient.name || '',
-    gender: patient.gender || '',
-    age: ageStr,
-    department: patient.department || '',
-    ward,
-    bedNo,
-    patientNo,
-    patientNoLabel,
-  };
-
-  if (longTermOrders && longTermOrders.length > 0) {
-    docFragments.push({
-      html: buildLongTermOrdersHtml(longTermOrders, headerOpts),
-      order: 45,
-      isOrder: true,
-      landscape: true,
-      pageCount: Math.ceil(longTermOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE),
-    });
-  }
-  if (temporaryOrders && temporaryOrders.length > 0) {
-    docFragments.push({
-      html: buildTemporaryOrdersHtml(temporaryOrders, headerOpts),
-      order: 46,
-      isOrder: true,
-      landscape: true,
-      pageCount: Math.ceil(temporaryOrders.length / ORDERS_ROWS_PER_PAGE_LANDSCAPE),
-    });
-  }
-
-  docFragments.sort((a, b) => a.order - b.order);
-
-  // 4. 每份文书作为独立的 .a4-paper 页（内部可自然溢出到打印的多页）
-  //    第一份（有封面时是第一份文书）加 page-break-before 控制
-  let isFirstDoc = !includeCover; // 如果没有封面，第一份文书就是第一页
-  for (const frag of docFragments) {
+  // 3. 每份文书作为独立的 .a4-paper 页（内部可自然溢出到打印的多页）
+  for (let i = 0; i < sorted.length; i++) {
+    const item = sorted[i];
     papers.push({
-      html: frag.html,
-      landscape: frag.landscape,
-      firstOfDoc: isFirstDoc ? false : true, // 不是第一份时，前面加分页
+      html: item.html,
+      landscape: item.landscape,
     });
-    isFirstDoc = false;
-    // 补白：奇数页文书后面补一张空白（仅屏幕展示提示；真实打印由浏览器控制）
-    if (backBlank && frag.pageCount && frag.pageCount % 2 === 1) {
-      papers.push({ html: '&nbsp;', landscape: frag.landscape, firstOfDoc: false });
+    // 补白：奇数页文书后面补一张空白
+    if (backBlank && item.pageCount && item.pageCount % 2 === 1) {
+      papers.push({ html: '&nbsp;', landscape: item.landscape });
     }
   }
 
@@ -1028,7 +966,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<title>住院病历</title>
+<title>${title}</title>
 <style>
   /* ===== a4-stacking 核心样式（内联到 iframe，避免依赖外部 CSS） ===== */
   .a4-canvas {
@@ -1090,6 +1028,37 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .a4-paper h1, .a4-paper h2, .a4-paper h3, .a4-paper .section-title {
     page-break-after: avoid;
     break-after: avoid;
+  }
+
+  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈等 ===== */
+  .input-underline,
+  .border-dashed,
+  [class*="divider"]:not(table *):not(table),
+  .brace-field-trigger > span:first-child,
+  .brace-field-trigger > span:last-child,
+  .field-placeholder::before,
+  input::placeholder,
+  textarea::placeholder,
+  [class*="calendar-icon"],
+  [class*="chevron"]:not(button),
+  .select-arrow,
+  input[type="radio"],
+  .radio-circle,
+  [class*="badge"]:not([class*="sign"]),
+  .section-edit-bar,
+  .field-toolbar {
+    display: none !important;
+  }
+  input, textarea, select {
+    border: none !important;
+    background: transparent !important;
+    outline: none !important;
+  }
+  .signature-line {
+    border-bottom: 1px solid #000 !important;
+  }
+  table, th, td {
+    border-color: #000 !important;
   }
 
   /* ===== 打印模式 ===== */
