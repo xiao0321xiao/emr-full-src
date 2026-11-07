@@ -42,6 +42,7 @@ import {
 
 import {
   deleteEmrOutpatientRecord,
+  getAllRecords,
 } from '@client/src/data/clinic';
 import {
   findGenderMismatchDiagnoses,
@@ -137,23 +138,53 @@ export default function EmrOutpatientListPage() {
   const [viewHtml, setViewHtml] = useState<string>('');
   const [viewLoading, setViewLoading] = useState(false);
 
-  // 加载所有门诊病历：仅从后端 API 获取
+  // 加载所有门诊病历：后端 API + localStorage（模拟门诊 / EMR 本地记录）合并
   const loadRecords = async () => {
     setLoading(true);
     try {
-      const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
-      const items: EmrRecord[] = (res.items || []).map((r: ClinicRecord) =>
-        clinicRecordToEmr(r),
-      );
-      // 按就诊日期降序排列
-      items.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
-      setRecords(items);
+      const seenIds = new Set<string>();
+      const merged: EmrRecord[] = [];
 
-      // 同步患者到全局存储
+      // 1. 后端接口数据
+      let serverItems: ClinicRecord[] = [];
       try {
-        for (const r of res.items || []) {
+        const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
+        serverItems = res.items || [];
+      } catch (err) {
+        logger.warn('后端门诊病历加载失败，仅展示本地记录', err);
+      }
+
+      for (const r of serverItems) {
+        if (!r.id || seenIds.has(r.id)) continue;
+        seenIds.add(r.id);
+        merged.push(clinicRecordToEmr(r));
+      }
+
+      // 2. localStorage 中的 clinic_records（模拟门诊、EMR 新建草稿等）
+      try {
+        const localRecords = getAllRecords();
+        for (const r of localRecords) {
+          if (!r.id || seenIds.has(r.id)) continue;
+          seenIds.add(r.id);
+          merged.push(clinicRecordToEmr(r));
+        }
+      } catch (err) {
+        logger.warn('读取本地门诊病历失败', err);
+      }
+
+      // 按就诊日期降序排列
+      merged.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
+      setRecords(merged);
+
+      // 同步患者到全局存储（后端 + 本地全部参与）
+      try {
+        const allRecords: ClinicRecord[] = [...serverItems, ...getAllRecords()];
+        const synced = new Set<string>();
+        for (const r of allRecords) {
           const cr = r as ClinicRecord;
           if (!cr.patientName) continue;
+          if (synced.has(cr.id)) continue;
+          synced.add(cr.id);
           const diagnosis = cr.diagnoses?.[0]?.displayName
             || (cr.diagnoses?.[0] as { customName?: string } | undefined)?.customName
             || cr.diagnoses?.[0]?.diseaseKey

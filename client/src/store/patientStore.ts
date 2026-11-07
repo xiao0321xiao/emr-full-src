@@ -130,11 +130,11 @@ export async function searchPatients(keyword: string, patientType?: string): Pro
       phone: item.phone || '',
       idCard: item.idCard || '',
       address: item.address || '',
-      department: '',
-      diagnosis: '',
+      department: item.department || '',
+      diagnosis: item.diagnosis || '',
       patientType: item.patientType || 'outpatient',
       status: item.status || 'active',
-      createdAt: '',
+      createdAt: item.createdAt || '',
     }));
     return items;
   } catch {
