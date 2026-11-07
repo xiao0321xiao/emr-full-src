@@ -25,6 +25,7 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import { useEmrPatient } from './EmrPatientContext';
 import {
   EmrDocumentHeader,
+  EmrA4Container,
   formatDateTime,
   formatDate,
 } from './components/EmrDocumentHeader';
@@ -392,18 +393,10 @@ export default function EmrAdmissionNotePage() {
             加载中...
           </div>
         )}
-        <div
-          className="mx-auto bg-white shadow-lg print:shadow-none print:border-0"
-          style={{
-            width: '794px',
-            maxWidth: '100%',
-            minHeight: '1123px',
-            padding: '60px 70px',
-            boxSizing: 'border-box',
-          }}
-          data-print-content
+        <EmrA4Container
+          className="print:hidden"
+          pageHeader={<EmrDocumentHeader title="入院记录" patient={patient} centered />}
         >
-          <EmrDocumentHeader title="入院记录" patient={patient} />
           <div
             style={{
               fontFamily: 'SimSun, 宋体, serif',
@@ -446,6 +439,58 @@ export default function EmrAdmissionNotePage() {
                   labelWidth={80}
                 />
               </div>
+            )}
+          </div>
+        </EmrA4Container>
+
+        {/* 打印用内容（保持原有单纸模式） */}
+        <div
+          className="mx-auto bg-white shadow-lg print:shadow-none print:border-0 hidden print:block"
+          style={{
+            width: '794px',
+            maxWidth: '100%',
+            minHeight: '1123px',
+            padding: '60px 70px',
+            boxSizing: 'border-box',
+          }}
+          data-print-content
+        >
+          <EmrDocumentHeader title="入院记录" patient={patient} centered />
+          <div
+            style={{
+              fontFamily: 'SimSun, 宋体, serif',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#000',
+              wordBreak: 'normal',
+              overflowWrap: 'normal',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          />
+          {/* 右下角签名 */}
+          <div className="flex justify-end mt-8">
+            {signingDoctor ? (
+              <SignatureBlock
+                label1="医师签名："
+                label2="日　期："
+                value1={signingDoctor}
+                signatureUrl={signImgUrl}
+                value2={todayStr}
+                align="right"
+                lineWidth={200}
+                labelWidth={80}
+              />
+            ) : (
+              <SignatureBlock
+                label1="医师签名："
+                label2="日　期："
+                value1=""
+                signatureUrl=""
+                value2=""
+                align="right"
+                lineWidth={200}
+                labelWidth={80}
+              />
             )}
           </div>
         </div>

@@ -48,7 +48,7 @@ export function PagedA4Container({
   const pageCount = Math.max(1, Math.ceil(contentHeight / Math.max(availableHeight, 1)));
 
   return (
-    <div className={`a4-canvas ${className}`}>
+    <div className={`a4-canvas ${className}`} style={{ gap: '24px' }}>
       <div
         ref={headerRef}
         style={{

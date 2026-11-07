@@ -448,9 +448,10 @@ export default function EmrFirstCoursePage() {
       </div>
 
       {/* A4 文档视图：表头 + 内容 + 签名 */}
-      <EmrA4Container className="print:hidden">
-          <EmrDocumentHeader title="首次病程记录" patient={patient} />
-
+      <EmrA4Container
+        className="print:hidden"
+        pageHeader={<EmrDocumentHeader title="首次病程记录" patient={patient} centered />}
+      >
           {/* 正文内容区：紧接表头，无大片空白 */}
           <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
             {notes.length === 0 ? (
