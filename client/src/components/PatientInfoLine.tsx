@@ -8,6 +8,7 @@ export interface PatientInfoLineProps {
   name?: string;
   gender?: string;
   age?: string;
+  email?: string;
   department?: string;
   ward?: string;
   bedNo?: string;
@@ -20,6 +21,7 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
   name,
   gender,
   age,
+  email,
   department,
   ward,
   bedNo,
@@ -34,6 +36,7 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
     { label: '姓名', value: name, minWidth: '3em' },
     { label: '性别', value: gender, minWidth: '3em' },
     { label: '年龄', value: age, minWidth: '3em' },
+    ...(email ? [{ label: '电子邮箱', value: email, minWidth: '10em' }] : []),
     { label: '科别', value: department, minWidth: '5em' },
     { label: '病区', value: resolvedWard || undefined, minWidth: '5em' },
     { label: '床号', value: bedNo, minWidth: '3em' },

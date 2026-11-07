@@ -1962,6 +1962,7 @@ export interface SendEmailRequest {
   html: string;
   attachments?: EmailAttachment[];
   patientId?: string;
+  patientKey?: string;
   patientName?: string;
   documentType?: string;
   recordId?: string;
@@ -1979,14 +1980,16 @@ export interface EmailLogItem {
   id: string;
   recipientEmail: string;
   patientId?: string;
+  patientKey?: string;
   patientName?: string;
   documentType?: string;
   recordId?: string;
   recordNo?: string;
   subject?: string;
-  status: 'pending' | 'sent' | 'failed' | 'skipped';
+  status: 'pending' | 'sent' | 'failed' | 'skipped' | 'success';
   errorMessage?: string;
   messageId?: string;
+  trigger?: 'auto' | 'manual';
   createdAt: string;
 }
 

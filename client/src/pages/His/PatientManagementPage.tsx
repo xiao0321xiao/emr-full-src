@@ -49,6 +49,7 @@ interface PatientFormData {
   age?: string;
   birthDate?: string;
   phone?: string;
+  email?: string;
   idCard?: string;
   address?: string;
   departmentId?: string;
@@ -196,6 +197,7 @@ export default function PatientManagementPage() {
       age: '',
       birthDate: '',
       phone: '',
+      email: '',
       status: 'active',
       patientType: 'outpatient',
     });
@@ -214,6 +216,7 @@ export default function PatientManagementPage() {
       age: patient.age,
       birthDate: patient.birthDate,
       phone: patient.phone,
+      email: (patient as unknown as { email?: string }).email || '',
       idCard: patient.idCard,
       address: patient.address,
       departmentName: patient.department,
@@ -224,6 +227,9 @@ export default function PatientManagementPage() {
     setFormOpen(true);
   };
 
+  // 邮箱格式校验（非必填，填了才校验）
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   // 保存患者
   const handleSave = async () => {
     if (!formData.name?.trim()) {
@@ -232,6 +238,10 @@ export default function PatientManagementPage() {
     }
     if (!formData.gender) {
       toast.error('请选择性别');
+      return;
+    }
+    if (formData.email?.trim() && !EMAIL_REGEX.test(formData.email.trim())) {
+      toast.error('请输入正确的电子邮箱格式');
       return;
     }
 
@@ -250,6 +260,7 @@ export default function PatientManagementPage() {
         age: ageIsReadonly ? computedAge : formData.age,
         birthDate: formData.birthDate || undefined,
         phone: formData.phone?.trim() || '',
+        email: formData.email?.trim() || undefined,
         idCard: formData.idCard?.trim() || undefined,
         address: formData.address?.trim() || undefined,
         department: deptName || undefined,
@@ -634,6 +645,17 @@ export default function PatientManagementPage() {
                   placeholder="请输入联系电话"
                 />
               </div>
+              {/* 电子邮箱 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-email">电子邮箱</Label>
+                <Input
+                  id="fm-email"
+                  type="email"
+                  value={formData.email || ''}
+                  onChange={(e) => updateForm('email', e.target.value)}
+                  placeholder="xx@xx.xx"
+                />
+              </div>
               {/* 就诊科室 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-dept">就诊科室</Label>
@@ -781,6 +803,10 @@ export default function PatientManagementPage() {
                   <DetailItem label="出生日期" value={viewingPatient.birthDate} />
                   <DetailItem label="身份证号" value={viewingPatient.idCard} />
                   <DetailItem label="联系电话" value={viewingPatient.phone} />
+                  <DetailItem
+                    label="电子邮箱"
+                    value={(viewingPatient as unknown as { email?: string }).email}
+                  />
                   <DetailItem label="患者类型" value={viewingPatient.patientType} />
                   <DetailItem label="住址" value={viewingPatient.address} full />
                 </div>

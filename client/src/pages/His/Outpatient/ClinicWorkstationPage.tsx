@@ -571,6 +571,7 @@ export default function ClinicWorkstationPage() {
   const [addPatient, setAddPatient] = useState<import('@client/src/data/patients').Patient | null>(null);
   const [addPatientDiagnosis, setAddPatientDiagnosis] = useState('');
   const [addPatientPhone, setAddPatientPhone] = useState('');
+  const [addPatientEmail, setAddPatientEmail] = useState('');
   const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
   const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
@@ -875,6 +876,7 @@ export default function ClinicWorkstationPage() {
     age: 0,
     birthDate: '',
     phone: '',
+    email: '',
     address: '',
     occupation: '',
     idCard: '',
@@ -1349,6 +1351,7 @@ export default function ClinicWorkstationPage() {
       age: selectedPatient.age || 0,
       birthDate: '',
       phone: selectedPatient.phone || '',
+      email: (selectedPatient as unknown as { email?: string }).email || '',
       address: (selectedPatient as unknown as { address?: string }).address || '',
       occupation: (selectedPatient as unknown as { occupation?: string }).occupation || '',
       idCard: (selectedPatient as unknown as { idCard?: string }).idCard || '',
@@ -1369,6 +1372,7 @@ export default function ClinicWorkstationPage() {
       phone: patientEditForm.phone,
     };
     // 将扩展字段挂到对象上（TypeScript 宽松处理）
+    (updated as unknown as Record<string, unknown>).email = patientEditForm.email;
     (updated as unknown as Record<string, unknown>).address = patientEditForm.address;
     (updated as unknown as Record<string, unknown>).occupation = patientEditForm.occupation;
     (updated as unknown as Record<string, unknown>).idCard = patientEditForm.idCard;
@@ -1571,6 +1575,7 @@ export default function ClinicWorkstationPage() {
       regNo: `MZ${dateStr}${visitNo}`,
       visitNo,
       phone: addPatientPhone || undefined,
+      email: addPatientEmail || undefined,
       diagnosis: addPatientDiagnosis.trim() || undefined,
     };
     if (addPatientDiagnosis.trim()) {
@@ -1592,6 +1597,7 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age: String(age),
           phone: addPatientPhone || '',
+          email: addPatientEmail || '',
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
         });
@@ -1603,6 +1609,7 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age: String(age),
           phone: addPatientPhone || '',
+          email: addPatientEmail || '',
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
           patientType: 'outpatient',
@@ -1623,6 +1630,7 @@ export default function ClinicWorkstationPage() {
         gender,
         age,
         phone: addPatientPhone,
+        email: addPatientEmail,
         department: dept,
         chiefComplaint: addPatientDiagnosis.trim() || '',
         diagnosis: addPatientDiagnosis.trim(),
@@ -1648,6 +1656,7 @@ export default function ClinicWorkstationPage() {
           gender,
           age: String(age),
           phone: addPatientPhone || '',
+          email: addPatientEmail || '',
           department: dept,
           departments: [dept],
           visitDate: new Date().toISOString().slice(0, 10),
@@ -1724,6 +1733,7 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age,
           phone: addPatientPhone,
+          email: addPatientEmail,
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
         });
@@ -1741,6 +1751,7 @@ export default function ClinicWorkstationPage() {
     setAddPatient(null);
     setAddPatientDiagnosis('');
     setAddPatientPhone('');
+    setAddPatientEmail('');
     setAddRegType('普通');
     setAddPatientDept('');
     setAddPatientDoctor('');
@@ -3643,6 +3654,15 @@ export default function ClinicWorkstationPage() {
                    placeholder="请输入联系电话"
                  />
                </div>
+               <div className="space-y-1.5 col-span-3">
+                 <Label className="text-sm font-medium text-slate-700">电子邮箱</Label>
+                 <Input
+                   type="email"
+                   value={addPatientEmail}
+                   onChange={(e) => setAddPatientEmail(e.target.value)}
+                   placeholder="xx@xx.xx"
+                 />
+               </div>
              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -4161,6 +4181,16 @@ export default function ClinicWorkstationPage() {
                        value={patientEditForm.phone}
                        onChange={(e) => setPatientEditForm({ ...patientEditForm, phone: e.target.value })}
                        className="h-8 text-sm"
+                     />
+                   </div>
+                   <div className="space-y-1">
+                     <Label className="text-xs text-slate-500">电子邮箱</Label>
+                     <Input
+                       type="email"
+                       value={patientEditForm.email}
+                       onChange={(e) => setPatientEditForm({ ...patientEditForm, email: e.target.value })}
+                       className="h-8 text-sm"
+                       placeholder="xx@xx.xx"
                      />
                    </div>
                    <div className="space-y-1">

@@ -185,6 +185,8 @@ export const emailSendLogs = pgTable("email_send_logs", {
   status: varchar("status", { length: 20 }).notNull().default('pending'),
   errorMessage: text("error_message"),
   messageId: varchar("message_id", { length: 200 }),
+  patientKey: varchar("patient_key", { length: 64 }),
+  trigger: varchar("trigger", { length: 20 }).notNull().default('manual'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -199,6 +201,8 @@ export const emailSendLogs = pgTable("email_send_logs", {
   index("idx_email_logs_patient_id").on(table.patientId),
   index("idx_email_logs_status").on(table.status),
   index("idx_email_logs_doc_type").on(table.documentType),
+  index("idx_email_logs_patient_key").on(table.patientKey),
+  index("idx_email_logs_trigger").on(table.trigger),
 ]);
 
 export const docRecords = pgTable("doc_records", {

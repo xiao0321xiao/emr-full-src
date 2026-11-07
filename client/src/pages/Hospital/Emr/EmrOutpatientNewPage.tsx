@@ -167,6 +167,7 @@ export default function EmrOutpatientNewPage() {
     address: '',
     occupation: '',
     phone: '',
+    email: '',
     idCard: '',
     contactPerson: '',
     contactPhone: '',
@@ -598,6 +599,7 @@ export default function EmrOutpatientNewPage() {
       address: selectedPatient.address || '',
       occupation: (p.occupation as string) || '',
       phone: selectedPatient.phone || '',
+      email: (selectedPatient as { email?: string }).email || '',
       idCard: selectedPatient.idCard || '',
       contactPerson: (p.contactPerson as string) || '',
       contactPhone: (p.contactPhone as string) || '',
@@ -620,6 +622,7 @@ export default function EmrOutpatientNewPage() {
         birthDate: patientEditForm.birthDate || undefined,
         address: patientEditForm.address || undefined,
         phone: patientEditForm.phone || undefined,
+        email: patientEditForm.email || undefined,
         idCard: patientEditForm.idCard || undefined,
       });
       if (updated) {
@@ -978,6 +981,11 @@ export default function EmrOutpatientNewPage() {
                   <div className="text-xs text-slate-400 mt-0.5">
                     {selectedPatient.idCard ? `身份证：${selectedPatient.idCard}` : '身份证：未填写'}
                     {selectedPatient.address ? ` · 住址：${selectedPatient.address}` : ''}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {(selectedPatient as { email?: string }).email
+                      ? `邮箱：${(selectedPatient as { email?: string }).email}`
+                      : '邮箱：未填写'}
                   </div>
                   {(() => {
                     const p = selectedPatient as unknown as Record<string, unknown>;
@@ -1500,13 +1508,22 @@ export default function EmrOutpatientNewPage() {
                 />
               </div>
               <div>
-                <label className="text-sm text-slate-600 mb-1 block">身份证号</label>
+                <label className="text-sm text-slate-600 mb-1 block">电子邮箱</label>
                 <Input
-                  value={patientEditForm.idCard}
-                  onChange={(e) => setPatientEditForm((p) => ({ ...p, idCard: e.target.value }))}
-                  placeholder="身份证号码"
+                  value={patientEditForm.email}
+                  onChange={(e) => setPatientEditForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="xx@xx.xx"
+                  type="email"
                 />
               </div>
+            </div>
+            <div>
+              <label className="text-sm text-slate-600 mb-1 block">身份证号</label>
+              <Input
+                value={patientEditForm.idCard}
+                onChange={(e) => setPatientEditForm((p) => ({ ...p, idCard: e.target.value }))}
+                placeholder="身份证号码"
+              />
             </div>
             <div>
               <label className="text-sm text-slate-600 mb-1 block">住址</label>
