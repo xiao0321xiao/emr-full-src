@@ -3907,6 +3907,8 @@ function detectPopoverType(field: DocField): FieldPopoverType {
     return 'patient';
   }
 
+  // 显式日期时间字段（即使 type 为 text 也按日期处理）
+  if (key === 'deathtime') return 'date';
   // 显式类型
   if (field.type === 'date') return 'date';
   if (field.type === 'select' || isRelationField(field)) return 'select';
@@ -5291,9 +5293,9 @@ function renderSurgerySafetyForm(
           <div className="grid grid-cols-2 gap-x-6 gap-y-2">
             {basicSection.fields.map((field) => {
               const span = field.span || 1;
-              const isDateTimeField = field.type === 'date' && (
+              const isDateTimeField = (field.type === 'date' && (
                 /time|时间|时刻|startTime|endTime|recordTime|arrivalTime|admissionTime|dischargeTime|operationTime/i.test(field.key) || /时间|时刻/.test(field.label)
-              );
+              )) || field.key === 'deathTime';
               const dateVal = String(formData[field.key] || '');
               const { date: datePart } = splitDateTime(dateVal);
               const dateObj = datePart ? new Date(datePart) : undefined;
@@ -5389,7 +5391,7 @@ function renderSurgerySafetyForm(
                         </PopoverContent>
                       </Popover>
                     </div>
-                  ) : field.type === 'date' && isDateTimeField ? (
+                  ) : isDateTimeField ? (
                     <div className="flex-1 ml-2 min-w-0">
                       <input
                         type="datetime-local"

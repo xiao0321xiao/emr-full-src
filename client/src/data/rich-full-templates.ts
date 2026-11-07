@@ -754,25 +754,26 @@ ${contentParagraph('5. 注意事项：')}
       ['床　　号', 'bedNo', '3em'],
       ['住院号', 'inpatientNo', '6em'],
       ['入院日期', 'admissionDate', '10em'],
-      ['死亡时间', 'deathDate', '12em'],
-      ['住院天数', 'hospitalizationDays', '4em'],
+      ['死亡时间', 'deathTime', '12em'],
+      ['住院天数', 'hospitalDays', '4em'],
     ]);
     const body = `
 ${sectionTitle('入院诊断')}
 ${contentParagraph(field('admissionDiagnosis', '入院诊断'))}
 ${sectionTitle('死亡诊断')}
 ${contentParagraph(field('deathDiagnosis', '死亡诊断'))}
-${sectionTitle('入院情况')}
-${contentParagraph(field('admissionCondition', '入院情况'))}
-${sectionTitle('诊疗经过')}
-${contentParagraph(field('treatmentCourse', '诊疗经过'))}
 ${sectionTitle('死亡原因')}
 ${contentParagraph(field('deathCause', '死亡原因'))}
-${sectionTitle('抢救经过')}
-${contentParagraph(field('rescueProcess', '抢救经过'))}
+${sectionTitle('诊疗及抢救经过')}
+${contentParagraph(field('treatmentRescueTimeline', '诊疗及抢救经过'))}
+${sectionTitle('家属意见')}
+${contentParagraph(field('familyOpinion', '家属意见'))}
+${labeledLine('尸检意见', 'autopsyOpinion', field('autopsyOpinion', '尸检意见'))}
+${sectionTitle('参考资料')}
+${contentParagraph(field('reference', '参考资料'))}
 `;
     const signature = signatureBlock(
-      [['经治医师', 'doctorName']],
+      [['记录医师', 'recorder']],
       'deathDate'
     );
     return header + infoBar + body + signature;
@@ -3131,9 +3132,9 @@ const TEMPLATE_ID_MAP: Record<string, string> = {
   '60': '207',
   '79': '400',
   '80': '402',
-  '81': '8',
+  '81': '114',     // 手术记录 → 114 手术记录
   '84': '403',
-  '85': '7',
+  '85': '115',     // 麻醉记录 → 115 麻醉记录
   '86': '405',
   '87': '404',
   '78': '400',
