@@ -11,7 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const examModules = [
   {
@@ -65,7 +65,7 @@ const examModules = [
 ];
 
 export default function ExamHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   const todayTotal = examModules.reduce((sum, m) => sum + m.count, 0);
 

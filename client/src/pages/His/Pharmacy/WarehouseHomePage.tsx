@@ -13,7 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const warehouseModules = [
   {
@@ -60,7 +60,7 @@ const warehouseStats = [
 ];
 
 export default function WarehouseHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   return (
     <div className="space-y-4">

@@ -778,8 +778,8 @@ export default function ConsultationPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
-  .info-table th, .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; height: 36px; font-family: "SimSun", "宋体", serif; }
-  .info-table td.info-label { font-weight: bold; background: transparent; }
+  .info-table th, .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; text-align: center; vertical-align: middle; min-height: 36px; font-family: "SimSun", "宋体", serif; word-break: break-word; overflow-wrap: anywhere; }
+  .info-table td.info-label { font-weight: bold; background: transparent; white-space: nowrap; }
   .info-table td.cell-wrap { white-space: normal; }
   .consult-meta-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 8px; font-size: 14px; font-family: "SimSun", "宋体", serif; color: #000; }
   .consult-meta-row .meta-left, .consult-meta-row .meta-right { white-space: nowrap; }

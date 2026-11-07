@@ -12,7 +12,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const integrationModules = [
   {
@@ -54,7 +54,7 @@ const statusMap: Record<string, { label: string; className: string; icon: typeof
 };
 
 export default function IntegrationHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   const totalInterfaces = interfaceStatus.length;
   const normalCount = interfaceStatus.filter((i) => i.status === '正常').length;

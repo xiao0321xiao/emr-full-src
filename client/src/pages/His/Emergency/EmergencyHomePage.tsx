@@ -11,7 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 
 const emergencyModules = [
   {
@@ -50,7 +50,7 @@ const levelColors: Record<string, string> = {
 };
 
 export default function EmergencyHomePage() {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
 
   const totalWaiting = emergencyModules.reduce((sum, m) => sum + m.count, 0);
 

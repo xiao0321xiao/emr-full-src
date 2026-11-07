@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 import {
   Search,
   MapPin,
@@ -52,6 +53,7 @@ function getDeptIcon(name: string): string {
 
 export default function MhHomePage() {
   const navigate = useNavigate();
+  const throttledNavigate = useThrottledNavigate(300);
   const [bannerIndex, setBannerIndex] = useState(0);
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [doctors, setDoctors] = useState<HisUser[]>([]);
@@ -126,8 +128,8 @@ export default function MhHomePage() {
                 <button
                   key={entry.label}
                   onClick={() => {
-                    if (entry.label === '在线问诊') navigate('/hospital/mobile/consult');
-                    if (entry.label === '报告查询') navigate('/hospital/mobile/report');
+                    if (entry.label === '在线问诊') throttledNavigate('/hospital/mobile/consult');
+                    if (entry.label === '报告查询') throttledNavigate('/hospital/mobile/report');
                   }}
                   className="flex flex-col items-center gap-1.5 py-2"
                 >
@@ -174,7 +176,7 @@ export default function MhHomePage() {
         <div className="bg-white rounded-xl p-3 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-800">推荐医生</h3>
-            <button className="text-xs text-blue-600 flex items-center" onClick={() => navigate('/hospital/mobile/consult')}>
+            <button className="text-xs text-blue-600 flex items-center" onClick={() => throttledNavigate('/hospital/mobile/consult')}>
               更多 <ChevronRight size={12} />
             </button>
           </div>

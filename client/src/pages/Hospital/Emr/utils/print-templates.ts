@@ -1528,17 +1528,17 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     height: 1px;
     margin-top: auto;
   }
-  .order-content-cell { position: relative; padding-left: 22px; }
-  .order-content-name { font-weight: bold; font-size: 13px; margin-bottom: 2px; }
+  .order-content-cell { padding-left: 6px; }
+  .order-content-name { font-weight: bold; font-size: 13px; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .order-content-detail { font-size: 11px; color: #475569; }
   .order-remark { font-size: 11px; color: #64748b; margin-top: 2px; }
   .order-remark-cell { font-size: 11px; color: #64748b; }
   .order-stop-tag {
-    position: absolute; left: 4px; top: 4px;
     display: inline-block;
     background: #fee2e2; color: #dc2626;
     font-size: 10px; padding: 1px 4px; border-radius: 2px;
     font-weight: bold; line-height: 1.2;
+    flex-shrink: 0;
   }
   .order-row-stopped { background: #f8fafc; }
   .order-row-stopped .order-cell { color: #64748b; }

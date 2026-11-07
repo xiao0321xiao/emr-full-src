@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -14,7 +15,7 @@ import { searchPatients, addPatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
 
 const ClinicHomePage = () => {
-  const navigate = useNavigate();
+  const navigate = useThrottledNavigate(300);
   const [form, setForm] = useState<RegistrationForm>({
     patientName: '',
     gender: '',

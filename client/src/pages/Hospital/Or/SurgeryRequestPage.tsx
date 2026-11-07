@@ -1233,20 +1233,19 @@ export default function SurgeryRequestPage() {
     font-size: 14px;
     text-align: center;
     vertical-align: middle;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .sr-table td.sr-label {
     font-weight: bold;
     background: transparent;
     width: 12%;
+    white-space: nowrap;
   }
-  .sr-table td.sr-label-wide { width: 14%; font-weight: bold; }
+  .sr-table td.sr-label-wide { width: 14%; font-weight: bold; white-space: nowrap; }
   .sr-table td.sr-val { width: 13%; }
   .sr-table td.sr-multiline {
-    white-space: normal;
-    word-break: break-all;
     text-align: left;
   }
 
