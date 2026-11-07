@@ -2,6 +2,8 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const A4_WIDTH_PX = 794;
 const A4_HEIGHT_PX = 1123;
+// 20mm 页边距，按 96dpi 换算：20mm ≈ 75.59px
+const PAGE_PADDING_PX = 76;
 const SCALE = 2;
 
 interface CapturedDoc {
@@ -110,6 +112,164 @@ ${captured.css}
 ${captured.html}
 </body>
 </html>`;
+}
+
+/**
+ * 从选择器克隆报告 DOM，并将所有 canvas 转为 dataURL 图片。
+ * 用于打印、导出图片、导出 PDF 三出口共用同一份克隆 DOM，
+ * 保证图表内容在各导出方式中均可正确呈现。
+ *
+ * 1. 等待双 rAF + 缓冲，确保 canvas 渲染完成
+ * 2. 深克隆源节点
+ * 3. 遍历 canvas → dataURL <img> 替换，保留原尺寸
+ * 4. 外层包 A4 页面容器（210mm × 297mm，20mm padding，白底）
+ */
+export async function cloneDomWithCanvas(
+  sourceSelector: string,
+): Promise<HTMLElement> {
+  const source = document.querySelector(sourceSelector) as HTMLElement | null;
+  if (!source) {
+    throw new Error(`未找到源 DOM: ${sourceSelector}`);
+  }
+
+  // 等待 canvas / 图表渲染完成（双 rAF + 缓冲）
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => { setTimeout(resolve, 200); });
+    });
+  });
+
+  const clone = source.cloneNode(true) as HTMLElement;
+  clone.classList.add('for-export', 'print-clean-mode');
+
+  // canvas → dataURL 图片替换
+  const srcCanvases = source.querySelectorAll('canvas');
+  const cloneCanvases = clone.querySelectorAll('canvas');
+  const imgLoadPromises: Promise<void>[] = [];
+  let emptyChartCount = 0;
+
+  for (let i = 0; i < cloneCanvases.length; i += 1) {
+    const cloneCvs = cloneCanvases[i];
+    const srcCvs = srcCanvases[i];
+    const parent = cloneCvs.parentNode;
+    if (!parent) continue;
+
+    let dataUrl = '';
+    let naturalW = 0;
+    let naturalH = 0;
+    try {
+      if (srcCvs && srcCvs.width > 0 && srcCvs.height > 0) {
+        dataUrl = srcCvs.toDataURL('image/png');
+        naturalW = srcCvs.width;
+        naturalH = srcCvs.height;
+      }
+    } catch {
+      dataUrl = '';
+    }
+
+    if (!dataUrl || dataUrl === 'data:,' || naturalW < 20 || naturalH < 20) {
+      emptyChartCount += 1;
+    }
+
+    const cssW = srcCvs?.clientWidth || cloneCvs.clientWidth || naturalW;
+    const cssH = srcCvs?.clientHeight || cloneCvs.clientHeight || naturalH;
+
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = '';
+    img.style.width = `${cssW}px`;
+    img.style.height = `${cssH}px`;
+    img.style.display = 'block';
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+    img.style.objectFit = 'fill';
+    img.style.verticalAlign = 'top';
+
+    imgLoadPromises.push(
+      new Promise<void>((resolve) => {
+        if (img.complete) { resolve(); return; }
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      }),
+    );
+
+    parent.replaceChild(img, cloneCvs);
+  }
+
+  await Promise.all(imgLoadPromises);
+
+  if (emptyChartCount > 0) {
+    logger.warn(`cloneDomWithCanvas: 有 ${emptyChartCount} 个图表可能为空`);
+  }
+
+  // A4 页面容器：210mm × 297mm，padding 20mm，白底
+  const pageEl = document.createElement('div');
+  pageEl.style.cssText =
+    'width:210mm;min-height:297mm;box-sizing:border-box;'
+    + `padding:20mm;background:#fff;`;
+
+  // 追加 @page margin:0 覆盖，避免与打印窗口自身叠加
+  const overrideStyle = document.createElement('style');
+  overrideStyle.textContent = '@page { size: A4 portrait; margin: 0; }';
+  pageEl.appendChild(overrideStyle);
+
+  pageEl.appendChild(clone);
+  return pageEl;
+}
+
+/**
+ * 三出口统一包装：把克隆节点放进离屏容器，执行导出后清理。
+ */
+async function withExportContainer(
+  clone: HTMLElement,
+  fn: (pageEl: HTMLElement) => void | Promise<void>,
+): Promise<void> {
+  const container = document.createElement('div');
+  container.style.cssText =
+    'position:fixed;left:-9999px;top:0;z-index:-1;background:#fff;';
+  container.appendChild(clone);
+  document.body.appendChild(container);
+  try {
+    await fn(clone);
+  } finally {
+    // 延迟清理，确保打印窗口等异步流程已拿到内容
+    setTimeout(() => {
+      if (container.parentNode) document.body.removeChild(container);
+    }, 3000);
+  }
+}
+
+/** 打印 — 从选择器克隆 DOM（含 canvas→img），然后调用浏览器打印 */
+export async function printFromSelector(
+  selector: string,
+  title = '打印',
+): Promise<void> {
+  const clone = await cloneDomWithCanvas(selector);
+  await withExportContainer(clone, (pageEl) => {
+    printFromDom(pageEl, title);
+  });
+}
+
+/** 导出图片 — 从选择器克隆 DOM（含 canvas→img），然后 html2canvas 导出 PNG */
+export async function exportImageFromSelector(
+  selector: string,
+  fileName = 'document',
+): Promise<void> {
+  const clone = await cloneDomWithCanvas(selector);
+  await withExportContainer(clone, async (pageEl) => {
+    await exportImageFromDom(pageEl, fileName);
+  });
+}
+
+/** 导出 PDF — 从选择器克隆 DOM（含 canvas→img），然后 jsPDF 导出 */
+export async function exportPdfFromSelector(
+  selector: string,
+  fileName = 'document',
+): Promise<void> {
+  const clone = await cloneDomWithCanvas(selector);
+  await withExportContainer(clone, async (pageEl) => {
+    await exportPdfFromDom(pageEl, fileName);
+  });
 }
 
 export function printFromDom(sourceEl: HTMLElement, title = '打印'): void {

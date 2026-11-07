@@ -6,8 +6,12 @@ import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { exportWord } from '@client/src/utils/reportExport';
-import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
-import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, Eye } from 'lucide-react';
+import {
+  printFromSelector,
+  exportImageFromSelector,
+  exportPdfFromSelector,
+} from '@client/src/utils/print-pipeline';
+import { Home, Printer, Image, FileText, FileDown, Loader2, ArrowLeft, AlertTriangle, X, Eye } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -120,7 +124,7 @@ const ReportPage: React.FC = () => {
   const [record, setRecord] = useState<GetAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
+  const [exporting, setExporting] = useState<'image' | 'word' | 'pdf' | null>(null);
   const [showReliability, setShowReliability] = useState(true);
   const [viewMode, setViewMode] = useState(false);
 
@@ -226,158 +230,43 @@ const ReportPage: React.FC = () => {
     );
   };
 
-  const escapeHtml = (str: string | number | undefined | null): string => {
-    if (str === undefined || str === null) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
-  /**
-   * 同源克隆报告 DOM：复制页面上 #report-content，将 canvas 转为 dataURL 图片
-   * 保证打印/导出/查看三者与页面显示完全一致
-   */
-  const cloneReportDom = async (): Promise<HTMLElement> => {
-    const source = document.getElementById('report-content');
-    if (!source) throw new Error('未找到报告内容');
-
-    // 等所有 canvas 渲染完成（双 rAF + 缓冲）
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => { setTimeout(resolve, 200); });
-      });
-    });
-
-    const clone = source.cloneNode(true) as HTMLElement;
-    clone.classList.add('for-export', 'print-clean-mode');
-
-    // canvas → dataURL 图片替换
-    const srcCanvases = source.querySelectorAll('canvas');
-    const cloneCanvases = clone.querySelectorAll('canvas');
-    const imgLoadPromises: Promise<void>[] = [];
-    let emptyChartCount = 0;
-
-    for (let i = 0; i < cloneCanvases.length; i++) {
-      const cloneCvs = cloneCanvases[i];
-      const srcCvs = srcCanvases[i];
-      const parent = cloneCvs.parentNode;
-      if (!parent) continue;
-
-      let dataUrl = '';
-      let naturalW = 0;
-      let naturalH = 0;
-      try {
-        if (srcCvs && srcCvs.width > 0 && srcCvs.height > 0) {
-          dataUrl = srcCvs.toDataURL('image/png');
-          naturalW = srcCvs.width;
-          naturalH = srcCvs.height;
-        }
-      } catch {
-        dataUrl = '';
-      }
-
-      // 图表为空检测：太小或 data URL 为空
-      if (!dataUrl || dataUrl === 'data:,' || naturalW < 20 || naturalH < 20) {
-        emptyChartCount++;
-      }
-
-      const cssW = srcCvs?.clientWidth || cloneCvs.clientWidth || naturalW;
-      const cssH = srcCvs?.clientHeight || cloneCvs.clientHeight || naturalH;
-
-      const img = document.createElement('img');
-      img.src = dataUrl;
-      img.alt = '';
-      img.style.width = `${cssW}px`;
-      img.style.height = `${cssH}px`;
-      img.style.display = 'block';
-      img.style.maxWidth = 'none';
-      img.style.maxHeight = 'none';
-      img.style.objectFit = 'fill';
-      img.style.verticalAlign = 'top';
-
-      imgLoadPromises.push(
-        new Promise<void>((resolve) => {
-          if (img.complete) { resolve(); return; }
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-        })
-      );
-
-      parent.replaceChild(img, cloneCvs);
-    }
-
-    await Promise.all(imgLoadPromises);
-
-    // 追加 @page margin:0 覆盖内部样式中的 @page 边距，避免与打印窗口自身叠加
-    const overrideStyle = document.createElement('style');
-    overrideStyle.textContent = '@page { size: A4 portrait; margin: 0; }';
-    clone.appendChild(overrideStyle);
-
-    if (emptyChartCount > 0) {
-      console.warn(`有 ${emptyChartCount} 个图表可能为空`);
-    }
-
-    return clone;
+  const getExportFileName = (): string => {
+    if (!record || !scale) return '心理测评报告';
+    return `${scale.name || '心理测评报告'}_${record.isAnonymous ? '匿名' : record.userName || '报告'}`;
   };
 
   const handlePrint = async () => {
-    setExporting('image');
     try {
-      // 预处理：canvas → 图片，保证打印时图表可见
-      const clone = await cloneReportDom();
-      const container = document.createElement('div');
-      container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;z-index:-1;background:#fff;';
-      const pageEl = document.createElement('div');
-      pageEl.style.cssText = 'width:794px;min-height:1123px;box-sizing:border-box;background:#fff;';
-      pageEl.appendChild(clone);
-      container.appendChild(pageEl);
-      document.body.appendChild(container);
-
-      try {
-        const title = `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`;
-        printFromDom(pageEl, title);
-      } finally {
-        // 延迟清理，确保打印窗口已拿到内容
-        setTimeout(() => {
-          if (container.parentNode) document.body.removeChild(container);
-        }, 3000);
-      }
+      await printFromSelector('#report-content', getExportFileName());
     } catch (err) {
       logger.error('打印失败', err);
       const msg = err instanceof Error ? err.message : '打印失败，请重试';
       toast.error(msg);
-      setExporting(null);
     }
-    // 注意：打印窗口是异步的，这里尽早释放 loading 态
-    setTimeout(() => setExporting(null), 1000);
   };
 
   const handleExportImage = async () => {
     if (!record || !scale) return;
     setExporting('image');
     try {
-      // 预处理：canvas → 图片，保证导出时图表可见
-      const clone = await cloneReportDom();
-      const container = document.createElement('div');
-      container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;z-index:-1;background:#fff;';
-      const pageEl = document.createElement('div');
-      pageEl.style.cssText = 'width:794px;min-height:1123px;box-sizing:border-box;background:#fff;';
-      pageEl.appendChild(clone);
-      container.appendChild(pageEl);
-      document.body.appendChild(container);
-
-      try {
-        const fileName = `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`;
-        await exportImageFromDom(pageEl, fileName);
-      } finally {
-        if (container.parentNode) document.body.removeChild(container);
-      }
+      await exportImageFromSelector('#report-content', getExportFileName());
     } catch (err) {
       logger.error('导出图片失败', err);
       const msg = err instanceof Error ? err.message : '导出图片失败，请重试';
+      toast.error(msg);
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!record || !scale) return;
+    setExporting('pdf');
+    try {
+      await exportPdfFromSelector('#report-content', getExportFileName());
+    } catch (err) {
+      logger.error('导出 PDF 失败', err);
+      const msg = err instanceof Error ? err.message : '导出 PDF 失败，请重试';
       toast.error(msg);
     } finally {
       setExporting(null);
@@ -709,6 +598,18 @@ const ReportPage: React.FC = () => {
               <Image className="w-4 h-4" />
             )}
             导出图片
+          </button>
+          <button
+            onClick={handleExportPdf}
+            disabled={exporting !== null}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#805ad5] text-white rounded-lg hover:bg-[#6b46c1] transition-colors text-[15px] font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {exporting === 'pdf' ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileDown className="w-4 h-4" />
+            )}
+            导出PDF
           </button>
           <button
             onClick={handleExportWord}

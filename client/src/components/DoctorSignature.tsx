@@ -68,8 +68,8 @@ const SignatureContent: React.FC<{
   if (url && !imgError) {
     return (
       <span
-        className="inline-flex items-center justify-center overflow-visible"
-        style={{ minWidth: '40px', minHeight: maxHeight }}
+        className="inline-flex items-center justify-center overflow-hidden"
+        style={{ minWidth: '40px', minHeight: maxHeight, width: 'auto', maxWidth: '100%' }}
       >
         <Image
           src={url}
@@ -239,7 +239,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               {name}
             </span>
             <span
-              className="inline-flex items-center justify-center overflow-visible flex-shrink-0"
+              className="inline-flex items-center justify-center overflow-hidden flex-shrink-0"
               style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
             >
               <SignatureContent name={name} withImage={hasSignatureImg(name)} size={size} />
@@ -259,8 +259,8 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     >
        {label}：
          <span
-          className="inline-flex items-center justify-center w-auto overflow-visible"
-          style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
+          className="inline-flex items-center justify-center w-auto overflow-hidden"
+          style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, maxWidth: '100%' }}
         >
           {multiple ? (
             <MultiSigDisplay />
@@ -288,7 +288,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               {displayName}
             </span>
             <span
-              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
               style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
             >
               <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} size={size} />
@@ -333,7 +333,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               <span className="whitespace-nowrap flex-shrink-0">{displayName}</span>
             )}
             <span
-              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
               style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
             >
               {multiple ? (
@@ -504,7 +504,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
          {label}：
          <span className="whitespace-nowrap flex-shrink-0">{displayName || '—'}</span>
           <span
-           className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+           className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
            style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, maxWidth: '200px' }}
          >
           {showSignature ? (

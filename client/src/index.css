@@ -1116,11 +1116,23 @@ img[alt*="sig"] {
   background: transparent;
 }
 
-/* 签名容器：统一 overflow-visible 保证长签名完整显示 */
+/* 签名容器：统一 overflow-hidden 约束签名图不越界，配合 contain 保持比例 */
 [class*="signature-line"],
 [class*="sig-image-box"],
 [class*="signature-box"] {
-  overflow: visible;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 签名图：补充 display:block + 居中，避免 inline 默认基线留白 */
+img[class*="signature"],
+img[class*="sig"],
+img[alt*="签名"],
+img[alt*="sig"] {
+  display: block;
+  margin: 0 auto;
 }
 
 /* 签名图加载失败兜底文字样式 */
