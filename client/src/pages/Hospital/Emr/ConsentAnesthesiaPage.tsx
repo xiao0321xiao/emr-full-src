@@ -36,11 +36,11 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSelect from '@client/src/components/PatientSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -265,18 +265,34 @@ export default function ConsentAnesthesiaPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient | null) => {
-    const diagItems = patient ? parseDiagnosisString(patient.diagnosis) : [];
+  const patientInfo = useMemo<PatientInfo | null>(() => {
+    if (!form.patientName) return null;
+    return {
+      id: form.selectedPatientId,
+      name: form.patientName,
+      gender: form.patientGender || '',
+      age: form.patientAge ? `${form.patientAge} 岁` : '',
+      type: form.patientNo ? 'inpatient' : 'outpatient',
+      inpatientNo: form.patientNo,
+      department: form.department,
+      ward: form.ward,
+      bedNo: form.bedNo,
+      diagnosis: form.preDiagnosis,
+    };
+  }, [form.selectedPatientId, form.patientName, form.patientGender, form.patientAge, form.patientNo, form.department, form.ward, form.bedNo, form.preDiagnosis]);
+
+  const handlePatientSelect = (patient: PatientInfo) => {
+    const diagItems = patient.diagnosis ? parseDiagnosisString(patient.diagnosis) : [];
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: patient?.id ?? '',
-      patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '',
-      patientAge: patient ? String(patient.age) : '',
-      department: patient?.department ?? '',
-      ward: patient?.ward ?? '',
-      bedNo: patient?.bedNo ?? '',
-      patientNo: patient?.patientNo ?? '',
+      selectedPatientId: patient.id,
+      patientName: patient.name,
+      patientGender: patient.gender,
+      patientAge: patient.age.replace(' 岁', ''),
+      department: patient.department || '',
+      ward: patient.ward || '',
+      bedNo: patient.bedNo || '',
+      patientNo: patient.inpatientNo || patient.outpatientNo || '',
       preDiagnosis: formatDiagnosisString(diagItems),
       preDiagnosisItems: diagItems,
     }));
@@ -494,10 +510,10 @@ export default function ConsentAnesthesiaPage() {
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSelect
-            value={form.selectedPatientId}
-            onChange={handlePatientChange}
-            placeholder="选择患者"
+          <PatientSearchBar
+            patient={patientInfo}
+            onSelect={handlePatientSelect}
+            placeholder="搜索患者姓名 / 住院号 / 门诊号"
           />
         </div>
       </div>

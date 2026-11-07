@@ -25,8 +25,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { PatientSelect, DepartmentSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
-import type { Patient } from '@client/src/data/patients';
+import { DepartmentSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Badge } from '@client/src/components/ui/badge';
@@ -136,8 +137,8 @@ export default function BloodRequestPage() {
     requestingDoctorTitle: '',
   });
 
-  // 下拉选择器选中 ID（用于回显）
-  const [selectedPatientId, setSelectedPatientId] = useState('');
+  // 表单内选中的患者信息（PatientSearchBar 回显用）
+  const [formPatient, setFormPatient] = useState<PatientInfo | null>(null);
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const [selectedBedId, setSelectedBedId] = useState('');
   const [requestingDoctorId, setRequestingDoctorId] = useState('');
@@ -282,9 +283,9 @@ export default function BloodRequestPage() {
     },
   });
 
-  // 患者选择联动：自动回填性别/年龄/科室/病区/床号/住院号
-  const handlePatientChange = (patient: Patient) => {
-    setSelectedPatientId(patient.id);
+  // 患者选择联动（PatientSearchBar 选中后自动回填）
+  const handleFormPatientSelect = (patient: PatientInfo) => {
+    setFormPatient(patient);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
     const matchedDept = patient.department
@@ -299,9 +300,9 @@ export default function BloodRequestPage() {
       ...prev,
       patientName: patient.name,
       patientGender: genderCode as 'male' | 'female' | 'other',
-      patientAge: String(patient.age || ''),
+      patientAge: patient.age ? patient.age.replace(' 岁', '').replace('岁', '') : '',
       department: patient.department || '',
-      ward: '',
+      ward: patient.ward || '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
     }));
@@ -358,7 +359,7 @@ export default function BloodRequestPage() {
       requestingDoctor: '',
       requestingDoctorTitle: '',
     });
-    setSelectedPatientId('');
+    setFormPatient(null);
     setSelectedDeptId('');
     setSelectedBedId('');
     setRequestingDoctorId('');
@@ -385,7 +386,17 @@ export default function BloodRequestPage() {
       requestingDoctor: record.requestingDoctor || '',
       requestingDoctorTitle: '',
     });
-    setSelectedPatientId('');
+    setFormPatient({
+      id: record.inpatientNo || record.id,
+      name: record.patientName,
+      gender: record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '-',
+      age: record.patientAge ? `${record.patientAge} 岁` : '-',
+      type: record.inpatientNo ? 'inpatient' : 'outpatient',
+      inpatientNo: record.inpatientNo,
+      department: record.department || '',
+      ward: record.ward || '',
+      bedNo: record.bedNo || '',
+    });
     setRequestingDoctorId('');
     const matchedDept = record.department
       ? EXTRA_DEPARTMENTS.find(
@@ -907,12 +918,11 @@ export default function BloodRequestPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
-              <PatientSelect
-                value={selectedPatientId}
-                onChange={handlePatientChange}
+              <Label className="text-sm text-slate-600 mb-1 block">患者信息 *</Label>
+              <PatientSearchBar
+                patient={formPatient}
+                onSelect={handleFormPatientSelect}
                 placeholder="搜索患者姓名/住院号/门诊号"
-                patientType="all"
               />
             </div>
             <div className="grid grid-cols-3 gap-3">

@@ -129,6 +129,8 @@ import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import PatientSelectDialog from '@client/src/components/PatientSelectDialog';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import HospitalCertificatePrint, { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
 import '@client/src/components/a4-stacking.css';
 import type { HospitalCertificate } from '@shared/api.interface';
@@ -624,8 +626,36 @@ const ClinicConsultPage = () => {
   const [certExporting, setCertExporting] = useState(false);
   const [isHistoryCertView, setIsHistoryCertView] = useState(false);
   const certPrintRef = useRef<HTMLDivElement>(null);
+  // 患者选择弹窗
+  const [patientPickerOpen, setPatientPickerOpen] = useState(false);
 
    // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
+  const handlePatientPickerSelect = (patient: PatientInfo) => {
+    setPatientPickerOpen(false);
+    const ageNum = patient.age ? patient.age.replace(' 岁', '').replace('岁', '') : '';
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev };
+      // 选中后不覆盖已填字段（除非为空）
+      if (!next.patientName) next.patientName = patient.name;
+      if (!next.gender) {
+        next.gender = patient.gender === '男' || patient.gender === '女' ? patient.gender : '';
+      }
+      if (!next.age) next.age = ageNum;
+      if (!next.department) {
+        next.department = patient.department || patient.clinicDept || '';
+      }
+      if (patient.phone && !prev.phone) {
+        next.phone = patient.phone;
+      }
+      if (patient.idCardNo && !prev.idCard) {
+        next.idCard = patient.idCardNo;
+      }
+      return next;
+    });
+  };
+
+  // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
   const handleExportCertImage = async (): Promise<void> => {
     const node = certPrintRef.current;
     if (!node) return;
@@ -3415,6 +3445,14 @@ ${bodyHtml}
           <div className="flex items-center gap-2 text-sm text-white/90 flex-wrap">
             <Link to="/hospital" onClick={(e) => { try {} catch (err) { e.preventDefault(); navigate('/hospital'); } }} className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
             <Stethoscope className="w-4 h-4 text-white" />
+            <button
+              type="button"
+              onClick={() => setPatientPickerOpen(true)}
+              className="text-xs px-2 py-0.5 bg-white/10 hover:bg-white/20 border border-white/30 rounded-[2px] text-white transition-colors"
+            >
+              选择患者
+            </button>
+            <span className="text-white/40">|</span>
             {isEditMode ? (
               <>
                 <input
@@ -7409,6 +7447,15 @@ ${bodyHtml}
             </div>
           </div>
         )}
+
+        {/* 患者选择弹窗 */}
+        <PatientSelectDialog
+          open={patientPickerOpen}
+          onOpenChange={setPatientPickerOpen}
+          onSelect={handlePatientPickerSelect}
+          defaultType="outpatient"
+          placeholder="搜索患者姓名 / 门诊号"
+        />
     </div>
   );
 };

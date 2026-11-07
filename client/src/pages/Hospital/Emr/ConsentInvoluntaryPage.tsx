@@ -28,8 +28,9 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSelect from '@client/src/components/PatientSelect';
-import { type Patient } from '@client/src/data/patients';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
+
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -215,44 +216,35 @@ export default function ConsentInvoluntaryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handlePatientChange = (patient: Patient | null) => {
-    if (!patient) {
-      setSelectedPatientId('');
-      setPatientName('');
-      setPatientGender('男');
-      setPatientAge('');
-      setDepartment('');
-      setBedNo('');
-      setPatientNo('');
-      setDiagnosisText('');
-      setDiagnosisItems([]);
-      return;
+  // PatientSearchBar 回显用
+  const patientInfo: PatientInfo | null = patientName ? {
+    id: selectedPatientId || '',
+    name: patientName,
+    gender: patientGender || '',
+    age: patientAge ? `${patientAge} 岁` : '',
+    type: patientNo ? 'inpatient' : 'outpatient',
+    inpatientNo: patientNo,
+    department,
+    bedNo,
+    diagnosis: diagnosisText,
+  } : null;
+
+  const handlePatientSelect = (p: PatientInfo) => {
+    setSelectedPatientId(p.id);
+    if (!patientName) setPatientName(p.name);
+    if (!patientGender) setPatientGender((p.gender as '男' | '女' | '其他') || '男');
+    if (!patientAge && p.age) setPatientAge(p.age.replace(' 岁', ''));
+    if (!department && (p.department || p.clinicDept)) {
+      setDepartment(p.department || p.clinicDept || '');
     }
-    setSelectedPatientId(patient.id);
-    setPatientName(patient.name);
-    setPatientGender((patient.gender as '男' | '女' | '其他') || '男');
-    setPatientAge(String(patient.age));
-    setDepartment(patient.department);
-    setBedNo(patient.bedNo);
-    setPatientNo(patient.patientNo);
-    setDiagnosisText(patient.diagnosis);
-    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
-    setSelectedBases(['other-danger']);
-    setCustomBasisDetail('');
-    setMedicalOpinion('');
-    setGuardianName('');
-    setGuardianRelation('');
-    setGuardianPhone('');
-    setReferralUnit('');
-    setReferralPerson('');
-    setPatientOpinion('disagree');
-    setGuardianOpinion('agree');
-     setPatientSignature('');
-     setPatientSigUrl('');
-     setGuardianSignature('');
-     setGuardianSigUrl('');
-    setDoctorName('乐可');
-    setDoctorSigned(false);
+    if (!bedNo && p.bedNo) setBedNo(p.bedNo);
+    if (!patientNo && (p.inpatientNo || p.outpatientNo)) {
+      setPatientNo(p.inpatientNo || p.outpatientNo || '');
+    }
+    if (!diagnosisText && p.diagnosis) {
+      setDiagnosisText(p.diagnosis);
+      setDiagnosisItems(parseDiagnosisItems(p.diagnosis));
+    }
   };
 
   const handleExportImage = () => {
@@ -512,10 +504,10 @@ export default function ConsentInvoluntaryPage() {
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSelect
-            value={selectedPatientId}
-            onChange={handlePatientChange}
-            placeholder="选择患者"
+          <PatientSearchBar
+            patient={patientInfo}
+            onSelect={handlePatientSelect}
+            placeholder="搜索患者姓名 / 住院号 / 门诊号"
           />
         </div>
       </div>

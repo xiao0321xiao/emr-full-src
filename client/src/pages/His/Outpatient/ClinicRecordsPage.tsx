@@ -95,6 +95,8 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { buildLekeOutpatientHtml } from '@client/src/utils/leke-outpatient-html';
 import '@client/src/components/a4-stacking.css';
 import {
@@ -325,6 +327,7 @@ export default function ClinicRecordsPage() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [searchInput, setSearchInput] = useState('');
+  const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
   const [department, setDepartment] = useState('');
 
   const [detailOpen, setDetailOpen] = useState(false);
@@ -648,6 +651,12 @@ export default function ClinicRecordsPage() {
   const handleSearch = () => {
     setKeyword(searchInput);
     setPage(1);
+  };
+
+  const handlePatientSelect = (patient: PatientInfo) => {
+    setPagePatient(patient);
+    setSearchInput(patient.name);
+    setKeyword(patient.name);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -2209,6 +2218,15 @@ ${printScript}
            批量删除（{selectedIds.size}条）
          </Button>
        </div>
+
+       {/* 患者搜索栏 */}
+       <Card className="overflow-hidden">
+         <PatientSearchBar
+           patient={pagePatient}
+           onSelect={handlePatientSelect}
+           placeholder="选择患者后自动筛选其门诊病历记录"
+         />
+       </Card>
 
        {/* 筛选栏 */}
        <Card>

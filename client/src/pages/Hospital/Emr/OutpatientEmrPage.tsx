@@ -20,6 +20,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import {
   Select,
   SelectTrigger,
@@ -291,7 +293,12 @@ export default function OutpatientEmrPage() {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [newFormData, setNewFormData] = useState<NewEmrFormData>(EMPTY_NEW_FORM);
 
-  // 新建病历的患者搜索
+  // 列表级患者筛选（PatientSearchBar）
+  const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
+  // 新建病历表单内选中的患者（PatientSearchBar）
+  const [formPatient, setFormPatient] = useState<PatientInfo | null>(null);
+
+  // 新建病历的患者搜索（保留旧状态兼容）
   const [patientSearchKw, setPatientSearchKw] = useState('');
   const [patientSearchResults, setPatientSearchResults] = useState<Patient[]>([]);
   const [patientSearching, setPatientSearching] = useState(false);
@@ -437,6 +444,26 @@ export default function OutpatientEmrPage() {
     }));
     setPatientSearchKw(patient.name);
     setShowPatientDropdown(false);
+  };
+
+  // 列表级 PatientSearchBar 选中患者 → 过滤病历列表
+  const handlePagePatientSelect = (patient: PatientInfo) => {
+    setPagePatient(patient);
+    setSearchKeyword(patient.name);
+  };
+
+  // 新建病历弹窗内 PatientSearchBar 选中 → 回填患者信息
+  const handleFormPatientSelect = (patient: PatientInfo) => {
+    setFormPatient(patient);
+    const ageNum = patient.age ? patient.age.replace(' 岁', '').replace('岁', '') : '';
+    setNewFormData((prev) => ({
+      ...prev,
+      patientId: patient.id,
+      patientName: patient.name,
+      gender: patient.gender === '男' || patient.gender === '女' ? patient.gender : prev.gender,
+      age: ageNum || prev.age,
+      dept: patient.department || patient.clinicDept || prev.dept,
+    }));
   };
 
   // 点击外部关闭患者搜索下拉
@@ -663,14 +690,24 @@ export default function OutpatientEmrPage() {
               新建
             </Button>
           </div>
+          <div className="-mx-1">
+            <PatientSearchBar
+              patient={pagePatient}
+              onSelect={handlePagePatientSelect}
+              placeholder="选择患者后自动筛选其门诊病历"
+            />
+          </div>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder="搜索患者姓名/ID"
+                placeholder="按姓名/ID/诊断搜索"
                 className="pl-8 text-sm"
                 value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
+                onChange={(e) => {
+                  setSearchKeyword(e.target.value);
+                  if (!e.target.value) setPagePatient(null);
+                }}
               />
             </div>
           </div>
@@ -1026,48 +1063,23 @@ export default function OutpatientEmrPage() {
               <User className="w-4 h-4 text-blue-600" />
               患者信息
             </h3>
+            <div className="mb-3">
+              <label className="text-xs text-slate-600 mb-1 block">选择患者 <span className="text-red-500">*</span></label>
+              <PatientSearchBar
+                patient={formPatient}
+                onSelect={handleFormPatientSelect}
+                placeholder="点击搜索选择患者"
+              />
+            </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              <div className="relative" ref={patientInputRef}>
+              <div>
                 <label className="text-xs text-slate-600 mb-1 block">姓名 <span className="text-red-500">*</span></label>
                 <Input
                   placeholder="请输入患者姓名"
                   className="h-9 text-sm"
-                  value={patientSearchKw}
-                  onChange={(e) => handlePatientInputChange(e.target.value)}
-                  onFocus={() => {
-                    setShowPatientDropdown(true);
-                    if (patientSearchKw.trim()) triggerPatientSearch(patientSearchKw);
-                  }}
+                  value={newFormData.patientName}
+                  onChange={(e) => handleNewFieldChange('patientName', e.target.value)}
                 />
-                {/* 搜索下拉 */}
-                {showPatientDropdown && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                    {patientSearching && (
-                      <div className="px-3 py-2 text-sm text-slate-400 text-center">搜索中...</div>
-                    )}
-                    {!patientSearching && patientSearchResults.length === 0 && patientSearchKw.trim() && (
-                      <div className="px-3 py-2 text-sm text-slate-400 text-center">未找到匹配的患者</div>
-                    )}
-                    {patientSearchResults.map((p) => (
-                      <div
-                        key={p.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
-                        onClick={() => handleSelectPatient(p)}
-                      >
-                        <div className="font-medium text-slate-700">
-                          {p.name}
-                          <span className="text-xs text-slate-500 ml-2 font-normal">
-                            {p.gender} · {p.age}岁
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          {p.patientNo && <span>{p.patientNo} · </span>}
-                          {p.department || '—'}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
               <div>
                 <label className="text-xs text-slate-600 mb-1 block">性别</label>

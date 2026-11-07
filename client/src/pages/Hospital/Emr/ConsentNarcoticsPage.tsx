@@ -11,9 +11,10 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSelect from '@client/src/components/PatientSelect';
+import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import type { PatientInfo } from '@client/src/services/patient-service';
 import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
-import { type Patient } from '@client/src/data/patients';
+
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
@@ -112,23 +113,23 @@ export default function ConsentNarcoticsPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient | null) => {
-    if (!patient) {
-      setForm((prev) => ({
-        ...prev,
-        selectedPatientId: '',
-        patientName: '',
-        idCardNo: '',
-        patientNo: '',
-      }));
-      return;
-    }
+  const patientInfo: PatientInfo | null = form.patientName ? {
+    id: form.selectedPatientId,
+    name: form.patientName,
+    gender: '',
+    age: '',
+    type: form.patientNo ? 'inpatient' : 'outpatient',
+    inpatientNo: form.patientNo,
+    idCardNo: form.idCardNo,
+  } : null;
+
+  const handlePatientSelect = (p: PatientInfo) => {
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: patient.id,
-      patientName: patient.name,
-      idCardNo: patient.idCard || '',
-      patientNo: patient.patientNo || '',
+      selectedPatientId: p.id,
+      patientName: p.name,
+      idCardNo: p.idCardNo || '',
+      patientNo: p.inpatientNo || p.outpatientNo || '',
     }));
   };
 
@@ -231,10 +232,10 @@ export default function ConsentNarcoticsPage() {
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSelect
-            value={form.selectedPatientId}
-            onChange={handlePatientChange}
-            placeholder="选择患者"
+          <PatientSearchBar
+            patient={patientInfo}
+            onSelect={handlePatientSelect}
+            placeholder="搜索患者姓名 / 住院号 / 门诊号"
           />
         </div>
       </div>
