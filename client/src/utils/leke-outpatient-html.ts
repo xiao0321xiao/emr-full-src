@@ -2,13 +2,16 @@
  * LEKE 门诊病历 A4 HTML 生成器
  *
  * 生成「门（急）诊病历」版式，供打印、导出图片、导出 PDF 共用。
- * 是门诊病历的唯一真实来源。
+ * 是门诊/急诊/模拟门诊三处共用的 A4 打印 HTML 模板。
  *
- * 版式规范：
+ * 版式规范（按原件 1:1）：
  *   - A4 纵向，四边 20mm 内边距
  *   - 正文字号 15px、行高 2.0
- *   - 字体：中文 SimSun/宋体，标题 SimHei/黑体
- *   - 全纸横线：标题下 1 条 + 患者信息区每行上下各 1 条
+ *   - 字体：中文 SimSun/宋体，标题/标签 SimHei/黑体
+ *   - 页眉：院徽 + 中文院名（34px 字距 0.3em） + 英文院名（10px，等宽）
+ *   - 标题：「门（急）诊病历」22px 字距 0.35em，黑体
+ *   - 患者信息块：5 行文字，只有 4 条横线
+ *   - 正文小节标题：黑体加粗，只有中文
  */
 
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -18,7 +21,6 @@ import { getClinicDepartmentDisplay } from '@client/src/utils/clinic-dept-displa
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import type { ClinicRecord, ClinicDiagnosisItem } from '@shared/api.interface';
 
 const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
@@ -63,89 +65,234 @@ export interface BuildLekeOutpatientHtmlOptions {
 }
 
 /**
+ * 从 buildLekeOutpatientHtml 返回的完整 HTML 中提取 body 内部内容
+ * - 移除 <script> 标签（打印脚本、英文院名等宽脚本，页码脚本也移除，页内渲染不需要）
+ * - 保留 a4-paper div 及其内部全部内容
+ */
+export function extractA4opBodyHtml(fullHtml: string): string {
+  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (!bodyMatch) return '';
+  let bodyInner = bodyMatch[1];
+  // 移除所有 <script>...</script>（打印脚本、页码脚本、英文对齐脚本）
+  bodyInner = bodyInner.replace(/<script[\s\S]*?<\/script>/gi, '');
+  return bodyInner.trim();
+}
+
+/**
+ * 从完整 HTML 中提取 <style> 标签内的 CSS 文本
+ */
+export function extractA4opStyles(fullHtml: string): string {
+  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  return styleMatch ? styleMatch[1].trim() : '';
+}
+
+// 全局注入标记（浏览器环境下使用 window）
+declare global {
+  interface Window {
+    __lekeA4opCssInjected?: boolean;
+  }
+}
+
+/**
+ * 将 A4 门诊病历 CSS 注入到页面 <head>（只注入一次）
+ * @param cssText CSS 文本
+ */
+export function injectA4opStyles(cssText: string): void {
+  if (typeof document === 'undefined') return;
+  if (window.__lekeA4opCssInjected) return;
+  const styleEl = document.createElement('style');
+  styleEl.setAttribute('data-leke-a4op', 'true');
+  styleEl.textContent = cssText;
+  document.head.appendChild(styleEl);
+  window.__lekeA4opCssInjected = true;
+}
+
+/**
+ * 将日期字符串格式化为中文格式：YYYY年M月D日 H时mm分
+ */
+function formatVisitDateCn(dateStr: string): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const y = d.getFullYear();
+  const mo = d.getMonth() + 1;
+  const day = d.getDate();
+  const h = d.getHours();
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${y}年${mo}月${day}日 ${h}时${mi}分`;
+}
+
+/**
+ * 去掉就诊科室末尾重复的"门诊"后缀
+ * 例："精神心理科门诊" → "精神心理科"；"门诊" → "门诊"（保留）
+ */
+function stripTrailingMenzhen(deptName: string): string {
+  if (!deptName) return '';
+  if (deptName === '门诊') return deptName;
+  if (deptName.endsWith('门诊')) {
+    return deptName.slice(0, -2);
+  }
+  return deptName;
+}
+
+/**
  * 将 ClinicRecord 的体格检查对象转为文本描述
- * 按规范：一般状况 + 精神检查（意识/定向力/感知觉/思维/情感/认知功能/意志行为/补充说明）
+ * 按原件版式：
+ *   - 一般状况：... （缩进 2em）
+ *   - 神经精神检查：  （缩进 2em）
+ *     - 意识：... （缩进 4em）
+ *     - 定向力：...
+ *     - ...
+ *   - 补充说明：... （缩进 2em）
  */
 function physicalExamToText(record: ClinicRecord): string {
   const exam = record.physicalExam;
   if (!exam) return '';
-  const parts: string[] = [];
-  if (exam.general) parts.push(`一般状况：${exam.general}`);
+  const lines: string[] = [];
 
-  const mentalParts: string[] = [];
-  if (exam.consciousness?.length)
-    mentalParts.push(
+  if (exam.general) {
+    lines.push(`一般状况：${exam.general}`);
+  }
+
+  const mentalItems: string[] = [];
+  if (exam.consciousness?.length) {
+    mentalItems.push(
       `意识：${exam.consciousness.join('、')}${
         exam.consciousnessNotes ? `（${exam.consciousnessNotes}）` : ''
       }`,
     );
-  if (exam.orientation?.length)
-    mentalParts.push(
+  }
+  if (exam.orientation?.length) {
+    mentalItems.push(
       `定向力：${exam.orientation.join('、')}${
         exam.orientationNotes ? `（${exam.orientationNotes}）` : ''
       }`,
     );
-  if (exam.perception?.length)
-    mentalParts.push(
+  }
+  if (exam.perception?.length) {
+    mentalItems.push(
       `感知觉：${exam.perception.join('、')}${
         exam.perceptionNotes ? `（${exam.perceptionNotes}）` : ''
       }`,
     );
-  if (exam.thinking?.length)
-    mentalParts.push(
+  }
+  if (exam.thinking?.length) {
+    mentalItems.push(
       `思维：${exam.thinking.join('、')}${
         exam.thinkingNotes ? `（${exam.thinkingNotes}）` : ''
       }`,
     );
-  if (exam.emotion?.length)
-    mentalParts.push(
+  }
+  if (exam.emotion?.length) {
+    mentalItems.push(
       `情感：${exam.emotion.join('、')}${
         exam.emotionNotes ? `（${exam.emotionNotes}）` : ''
       }`,
     );
-  if (exam.cognition?.length)
-    mentalParts.push(
+  }
+  if (exam.cognition?.length) {
+    mentalItems.push(
       `认知功能：${exam.cognition.join('、')}${
         exam.cognitionNotes ? `（${exam.cognitionNotes}）` : ''
       }`,
     );
-  if (exam.behavior?.length)
-    mentalParts.push(
+  }
+  if (exam.behavior?.length) {
+    mentalItems.push(
       `意志行为：${exam.behavior.join('、')}${
         exam.behaviorNotes ? `（${exam.behaviorNotes}）` : ''
       }`,
     );
-  if (exam.notes) mentalParts.push(`补充说明：${exam.notes}`);
-
-  if (mentalParts.length > 0) {
-    parts.push(`精神检查：${mentalParts.join('；')}`);
   }
 
-  return parts.join('；');
+  if (mentalItems.length > 0) {
+    lines.push('神经精神检查：');
+    for (const item of mentalItems) {
+      lines.push(item);
+    }
+  }
+
+  if (exam.notes) {
+    lines.push(`补充说明：${exam.notes}`);
+  }
+
+  // 每行行首加缩进：一级项（一般状况、神经精神检查、补充说明）2em 缩进
+  // 二级项（意识、定向力等子项）4em 缩进
+  const INDENT_2 = '\u3000\u3000';
+  const INDENT_4 = '\u3000\u3000\u3000\u3000';
+  let inMental = false;
+  const resultLines: string[] = [];
+  for (const line of lines) {
+    if (line === '神经精神检查：') {
+      resultLines.push(INDENT_2 + line);
+      inMental = true;
+    } else if (inMental && line.startsWith('补充说明：')) {
+      inMental = false;
+      resultLines.push(INDENT_2 + line);
+    } else if (inMental) {
+      resultLines.push(INDENT_4 + line);
+    } else {
+      resultLines.push(INDENT_2 + line);
+    }
+  }
+
+  return resultLines.join('\n');
 }
 
 /**
  * 合并辅助检查文本 + 量表标记
- * 每项按「【待查】+ 检查名」格式
+ * 每项按「【待查】+ 检查名」格式，每项一行，2em 缩进
  */
 function buildAuxExamText(record: ClinicRecord): string {
-  let content = record.auxiliaryExam || '';
-  if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
-    const scalesText = record.auxiliaryExamScales
-      .map((s: string) => `【待查】${s}`)
-      .join('、');
-    if (content) content = content + '\n' + scalesText;
-    else content = scalesText;
+  const raw = record.auxiliaryExam || '';
+  const scales = record.auxiliaryExamScales || [];
+
+  const lines: string[] = [];
+
+  // 处理已有文本（每行前面加【待查】前缀，如已有则保留；分类标题行不动）
+  if (raw.trim()) {
+    const rawLines = raw.split('\n');
+    for (const rawLine of rawLines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+      // 分类标题行（[检验科]等）不动
+      if (/^\[[^\]]+\]$/.test(trimmed)) {
+        lines.push(trimmed);
+        continue;
+      }
+      // 已经以【待查】/[待查] 开头的，统一成【待查】
+      if (trimmed.startsWith('【待查】') || trimmed.startsWith('[待查]')) {
+        const pure = trimmed
+          .replace(/^【待查】/, '')
+          .replace(/^\[待查\]/, '')
+          .trim();
+        if (pure) lines.push(`【待查】${pure}`);
+      } else {
+        lines.push(`【待查】${trimmed}`);
+      }
+    }
   }
-  return content;
+
+  // 量表标记
+  if (scales.length > 0) {
+    for (const s of scales) {
+      if (!s) continue;
+      lines.push(`【待查】${s}`);
+    }
+  }
+
+  // 每行前面加 2em 缩进（用全角空格）
+  return lines.map((l) => `\u3000\u3000${l}`).join('\n');
 }
 
 /**
  * 诊断转显示文本（带序号，长诊断悬挂缩进）
+ * 格式：每条编号 "1. " "2. " ... 左对齐
+ * 单行时去掉编号（与现有逻辑一致）
  */
 function buildDiagnosisHtml(record: ClinicRecord): string {
   const diagnoses = record.diagnoses || [];
-  if (diagnoses.length === 0) return '\u3000'; // 全角空格占位
+  if (diagnoses.length === 0) return '\u3000';
   const lines = diagnoses.map((d: ClinicDiagnosisItem, i: number) => {
     const name =
       d.displayName ||
@@ -160,7 +307,7 @@ function buildDiagnosisHtml(record: ClinicRecord): string {
 
 /**
  * Rx 处方区 HTML
- * 序号 + 药名【厂家】【规格】【剂型】×数量，换行「用法：…」缩进
+ * 序号 + 药名[厂家][规格] X 数量，换行「用法：…」4em 缩进
  */
 function buildRxHtml(treatmentPlanText: string): string {
   if (!treatmentPlanText) return '';
@@ -188,6 +335,8 @@ function buildRxHtml(treatmentPlanText: string): string {
       seq += 1;
     }
   }
+
+  if (items.length === 0) return '';
 
   const itemsHtml = items
     .map((item) => {
@@ -225,23 +374,19 @@ export function buildLekeOutpatientHtml(
   const emblemUrl = toAbsoluteUrl(nailongEmblem);
   const sealUrl = toAbsoluteUrl(hospitalSeal);
 
-  const dateStr =
-    record.visitDate || new Date().toLocaleDateString('zh-CN');
-  const dateTimeStr = new Date()
-    .toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    })
-    .replace(/\//g, '-');
+  // 就诊日期：中文格式
+  const visitDateStr = formatVisitDateCn(record.visitDate || new Date().toISOString());
 
-  const deptName = getClinicDepartmentDisplay(
+  // 当前日期时间（签名区）
+  const now = new Date();
+  const dateTimeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  // 就诊科室：去掉末尾重复的"门诊"
+  const rawDeptName = getClinicDepartmentDisplay(
     record.department,
     record.departments,
   );
+  const deptName = stripTrailingMenzhen(rawDeptName);
 
   // 签名：取第一位医生
   const doctorNames = (options.doctorName || record.doctorName || '')
@@ -255,9 +400,9 @@ export function buildLekeOutpatientHtml(
   const sigInnerHtml = sigImgUrl
     ? `<img src="${sigImgUrl}" alt="${escapeHtml(
         primaryDoctor,
-      )}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;" />`
+      )}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;vertical-align:bottom;" />`
     : primaryDoctor
-      ? `<span style="font-family:&quot;KaiTi&quot;,&quot;STKaiti&quot;,&quot;楷体&quot;,serif;font-size:18px;color:#000;line-height:1;">${escapeHtml(
+      ? `<span style="font-family:&quot;KaiTi&quot;,&quot;STKaiti&quot;,&quot;楷体&quot;,serif;font-size:22px;color:#000;line-height:1;vertical-align:bottom;">${escapeHtml(
           primaryDoctor,
         )}</span>`
       : '';
@@ -269,56 +414,85 @@ export function buildLekeOutpatientHtml(
   // 诊断
   const diagnosisText = buildDiagnosisHtml(record);
   const diagnosisHtml = `
-    <div class="a4op-section a4op-section-diagnosis">
-      <div class="a4op-section-label">诊\u3000断</div>
-      <div class="a4op-section-content" style="white-space:pre-wrap;">${diagnosisText}</div>
+    <div class="a4op-section a4op-diagnosis-section">
+      <div class="a4op-section-title">诊\u3000断：</div>
+      <div class="a4op-diagnosis-content" style="white-space:pre-wrap;">${diagnosisText}</div>
     </div>`;
 
   // 治疗意见 + Rx
   const planText = formatTreatmentPlanDisplay((record.treatmentPlan || []) as unknown as Parameters<typeof formatTreatmentPlanDisplay>[0]);
   const rxHtml = buildRxHtml(planText);
-  const treatmentSection = planText
-    ? `
-    <div class="a4op-section">
-      <div class="a4op-section-label">诊\u3000疗\u3000意\u3000见</div>
-      <div class="a4op-section-content">治疗计划详见下方处方</div>
-    </div>
-    ${rxHtml}`
+
+  // 从治疗计划中提取治疗计划 / 手术 / 心理测评各项
+  const treatmentPlanItems = record.treatmentPlan || [];
+  const assessmentItem = treatmentPlanItems.find(
+    (t) => t.key === 'psychological-assessment',
+  );
+  const generalItems = treatmentPlanItems.filter(
+    (t) => t.key !== 'psychological-assessment' && t.type !== 'surgery',
+  );
+  const surgeryItems = treatmentPlanItems.filter((t) => t.type === 'surgery');
+
+  const treatmentPlanDisplay = generalItems.length > 0
+    ? generalItems.map((t) => t.name).join('、')
     : '';
+  const surgeryDisplay = surgeryItems.length > 0
+    ? surgeryItems
+        .map((s) => {
+          const detailParts: string[] = [];
+          if (s.surgeryDate) detailParts.push(s.surgeryDate);
+          if (s.anesthesia) detailParts.push(s.anesthesia);
+          if (s.surgeon) detailParts.push(`术者：${s.surgeon}`);
+          return detailParts.length > 0
+            ? `${s.name}（${detailParts.join('，')}）`
+            : s.name;
+        })
+        .join('、')
+    : '';
+  const assessmentDisplay = assessmentItem?.name || '';
+
+  // 治疗意见健康建议（非药物治疗 + 健康教育，编号 1/2/3/4）
+  const adviceItems: string[] = [];
+  if (record.nonDrugTreatment) adviceItems.push(record.nonDrugTreatment);
+  if (record.healthEducation) adviceItems.push(record.healthEducation);
+  // 从 treatmentPlan 中非药物/非手术/非测评的也并入建议
+  const otherAdvice = treatmentPlanItems.filter(
+    (t) =>
+      t.key !== 'psychological-assessment' &&
+      t.type !== 'surgery' &&
+      t.key !== 'medication' &&
+      t.name &&
+      t.name !== '药物治疗',
+  );
+  for (const a of otherAdvice) {
+    if (!adviceItems.includes(a.name)) adviceItems.push(a.name);
+  }
+  const adviceNumbered = adviceItems.length > 0
+    ? adviceItems.map((item, idx) => `${idx + 1}. ${item}`).join('\n')
+    : '';
+
+  const treatmentSectionHtml = `
+    <div class="a4op-section">
+      <div class="a4op-section-title">诊\u3000疗\u3000意\u3000见：</div>
+      <div class="a4op-treatment-content">
+        ${treatmentPlanDisplay ? `<div class="a4op-treat-line">治疗计划：${escapeHtml(treatmentPlanDisplay)}</div>` : ''}
+        ${surgeryDisplay ? `<div class="a4op-treat-line">手术：${escapeHtml(surgeryDisplay)}</div>` : ''}
+        ${assessmentDisplay ? `
+          <div class="a4op-treat-line">心理测评：${escapeHtml(assessmentDisplay)}</div>
+          <div class="a4op-qr-block">
+            <div class="a4op-qr-top">待测评</div>
+            <div class="a4op-qr-img">（二维码位置）</div>
+            <div class="a4op-qr-bottom">扫码完成全部测评</div>
+          </div>
+        ` : ''}
+        ${adviceNumbered ? `<div class="a4op-advice-list" style="white-space:pre-wrap;">${escapeHtml(adviceNumbered)}</div>` : ''}
+      </div>
+    </div>
+    ${rxHtml}`;
 
   // 体格检查文本
   const physicalExamText = physicalExamToText(record);
   const auxExamText = buildAuxExamText(record);
-
-  // 正文 inline section 辅助函数（标签 + 内容同一行）
-  const renderSection = (label: string, content: string) => {
-    if (!content) return '';
-    return `
-    <div class="a4op-section">
-      <div class="a4op-section-label">${label}</div>
-      <div class="a4op-section-content">${escapeHtml(content)}</div>
-    </div>`;
-  };
-
-  // 主诉始终显示（即使空也占位）
-  const chiefComplaintHtml = `
-    <div class="a4op-section">
-      <div class="a4op-section-label">主\u3000诉</div>
-      <div class="a4op-section-content">${
-        escapeHtml(record.chiefComplaint) || '\u3000'
-      }</div>
-    </div>`;
-
-  // 页眉 HTML（走 print-header 统一实现）
-  const headerHtml = buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName,
-    hospitalEn: hospitalEnName,
-    title: '门（急）诊病历',
-    showDivider: true,
-    dividerWidth: '1px',
-    titleLetterSpacing: '0.3em',
-  });
 
   const printScript = showPrintScript
     ? `<script>
@@ -365,12 +539,36 @@ export function buildLekeOutpatientHtml(
 })();
 <\/script>`;
 
+  // 英文院名等宽脚本：测量中文宽度，用 scaleX 让英文对齐中文两端
+  const enMatchScript = `<script>
+(function() {
+  function matchEnWidth() {
+    var cn = document.querySelector('.a4op-hospital-cn');
+    var en = document.querySelector('.a4op-hospital-en');
+    if (!cn || !en) return;
+    en.style.transform = 'none';
+    var cnW = cn.getBoundingClientRect().width;
+    var enW = en.getBoundingClientRect().width;
+    if (enW > 0 && cnW > 0) {
+      var ratio = cnW / enW;
+      // 限制在 0.6 ~ 1.6 之间，避免极端拉伸
+      ratio = Math.max(0.6, Math.min(1.6, ratio));
+      en.style.transform = 'scaleX(' + ratio + ')';
+    }
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(matchEnWidth, 0);
+  } else {
+    window.addEventListener('load', function() { setTimeout(matchEnWidth, 0); });
+  }
+  window.addEventListener('resize', matchEnWidth);
+})();
+<\/script>`;
+
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>门（急）诊病历</title>
 <style>
-  ${PRINT_HEADER_CSS}
-
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body {
@@ -404,74 +602,145 @@ export function buildLekeOutpatientHtml(
     }
   }
 
-  /* ===== 患者信息区（五行表格，每行上下各 1 条横线，行内字段竖线分隔） ===== */
+  /* ===== 页眉 ===== */
+  .a4op-header {
+    position: relative;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+  .a4op-header-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .a4op-emblem {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: block;
+    background: transparent;
+  }
+  .a4op-hospital-block {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .a4op-hospital-cn {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 34px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.3em;
+    line-height: 1.2;
+    white-space: nowrap;
+    display: block;
+    transform-origin: center top;
+  }
+  .a4op-hospital-en {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 10px;
+    font-weight: normal;
+    color: #000;
+    letter-spacing: 0;
+    line-height: 1.2;
+    margin-top: 2px;
+    white-space: nowrap;
+    display: block;
+    transform-origin: center top;
+    text-align: left;
+  }
+
+  /* ===== 标题 ===== */
+  .a4op-title {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.35em;
+    text-align: center;
+    line-height: 1.4;
+    margin-top: 10px;
+    margin-bottom: 6px;
+  }
+  .a4op-title-divider {
+    border-bottom: 1px solid #000;
+    margin-bottom: 2px;
+  }
+
+  /* ===== 患者信息区（5 行，只有 4 条横线） ===== */
   .a4op-patient-info {
     margin-bottom: 12px;
-    border-top: 1px solid #000;
+  }
+  .a4op-info-line {
+    /* 横线类，独立于行内容 */
+    border-bottom: 1px solid #000;
+    padding-top: 2px;
+    padding-bottom: 2px;
   }
   .a4op-info-row {
     display: flex;
-    align-items: stretch;
-    border-bottom: 1px solid #000;
+    align-items: baseline;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-top: 2px;
+    padding-bottom: 2px;
   }
   .a4op-info-field {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     flex: 1;
     min-width: 0;
-    padding: 2px 0;
   }
   .a4op-info-field + .a4op-info-field {
-    border-left: 1px solid #000;
-    padding-left: 6px;
-    margin-left: 6px;
+    /* 无竖线分隔 */
   }
   .a4op-info-label {
     display: inline-block;
     flex-shrink: 0;
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
     font-weight: bold;
-    font-size: 14px;
+    font-size: 15px;
     color: #000;
     white-space: nowrap;
-    margin-right: 4px;
+    margin-right: 2px;
+    line-height: 2;
   }
   .a4op-info-value {
     flex: 1;
     min-width: 0;
     text-align: left;
-    font-size: 14px;
+    font-size: 15px;
     color: #000;
     word-break: normal;
     overflow-wrap: normal;
     font-family: "SimSun", "宋体", "Songti SC", serif;
+    line-height: 2;
   }
-  /* 登记号：一整串完整显示，不拆行 */
+  /* 登记号：一整串完整显示，不折行 */
   .a4op-info-value.a4op-info-value-recordno {
     white-space: nowrap;
     flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 13px;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 15px;
     overflow: visible;
     text-overflow: clip;
     letter-spacing: 0;
-  }
-  /* 就诊科室：整词换行 */
-  .a4op-info-value.a4op-info-value-dept {
-    word-break: normal;
-    overflow-wrap: normal;
-    white-space: normal;
-    line-height: 1.4;
-    font-size: 14px;
-    text-align: left;
+    flex: 0 0 auto;
   }
   /* 住址：通栏 */
   .a4op-info-field.a4op-info-field-full { flex: 1 1 100%; }
   .a4op-info-value.a4op-info-value-address { text-align: left; }
   /* 第5行：就诊科室（左） + 就诊日期（右） */
   .a4op-info-row.a4op-info-row-dept-date .a4op-info-field:first-child { flex: 2; }
-  .a4op-info-row.a4op-info-row-dept-date .a4op-info-field:last-child { flex: 1; justify-content: flex-end; }
+  .a4op-info-row.a4op-info-row-dept-date .a4op-info-field:last-child {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
   .a4op-info-row.a4op-info-row-dept-date .a4op-info-field:last-child .a4op-info-value {
     text-align: right;
     flex: 0 1 auto;
@@ -489,16 +758,25 @@ export function buildLekeOutpatientHtml(
     margin-bottom: 2px;
     text-align: left;
   }
-  .a4op-section-label {
+  /* 小节标题（黑体加粗） */
+  .a4op-section-title {
     font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
     font-weight: bold;
     font-size: 15px;
     color: #000;
+    display: block;
+    line-height: 2;
+  }
+  /* 主诉：标签 + 内容同一行 */
+  .a4op-section.a4op-chief-complaint .a4op-section-title {
     display: inline;
-    margin-right: 4px;
+    margin-right: 0;
+  }
+  .a4op-section.a4op-chief-complaint .a4op-section-content {
+    display: inline;
   }
   .a4op-section-content {
-    display: inline;
+    display: block;
     font-size: 15px;
     color: #000;
     line-height: 2;
@@ -506,17 +784,67 @@ export function buildLekeOutpatientHtml(
     word-break: normal;
     overflow-wrap: normal;
   }
-
-  /* 诊断：悬挂缩进（长诊断第二行起缩进对齐） */
-  .a4op-section.a4op-section-diagnosis .a4op-section-label {
-    display: block;
-    margin-right: 0;
+  /* 现病史/既往史等：内容首行缩进 2 字符 */
+  .a4op-section.a4op-indent-section .a4op-section-content {
+    text-indent: 2em;
   }
-  .a4op-section.a4op-section-diagnosis .a4op-section-content {
-    display: block;
-    padding-left: 1.5em;
-    text-indent: -1.5em;
+
+  /* 体格检查：多级缩进已在文本中用全角空格实现 */
+  .a4op-section.a4op-physical-section .a4op-section-content {
+    white-space: pre-wrap;
+  }
+
+  /* 辅助检查：每项 2em 缩进，已在文本中用全角空格实现 */
+  .a4op-section.a4op-aux-section .a4op-section-content {
+    white-space: pre-wrap;
+  }
+
+  /* 诊断：编号 + 悬挂缩进 */
+  .a4op-diagnosis-section .a4op-diagnosis-content {
+    padding-left: 2em;
+    text-indent: -2em;
     white-space: normal;
+    line-height: 2;
+  }
+
+  /* 诊疗意见 */
+  .a4op-treatment-content {
+    line-height: 2;
+  }
+  .a4op-treat-line {
+    text-indent: 2em;
+    line-height: 2;
+  }
+  .a4op-qr-block {
+    text-align: center;
+    margin: 8px 0;
+  }
+  .a4op-qr-top {
+    font-size: 14px;
+    color: #000;
+    margin-bottom: 4px;
+  }
+  .a4op-qr-img {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #ccc;
+    font-size: 12px;
+    color: #999;
+  }
+  .a4op-qr-bottom {
+    font-size: 13px;
+    color: #000;
+    margin-top: 4px;
+  }
+  .a4op-advice-list {
+    padding-left: 2em;
+    text-indent: -2em;
+    white-space: pre-wrap;
+    line-height: 2;
   }
 
   /* Rx 处方区 */
@@ -531,6 +859,7 @@ export function buildLekeOutpatientHtml(
     color: #000;
     display: block;
     margin-bottom: 2px;
+    line-height: 2;
   }
   .a4op-rx-item {
     padding-left: 2em;
@@ -560,24 +889,31 @@ export function buildLekeOutpatientHtml(
   .a4op-signature-block {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-end;
     position: relative;
     z-index: 1;
   }
   .a4op-signature-line {
-    width: 220px;
+    width: 200px;
     border-bottom: 1px solid #000;
     display: flex;
     justify-content: center;
     align-items: flex-end;
-    height: 50px;
-    padding-bottom: 2px;
+    height: 48px;
+    padding-bottom: 1px;
+  }
+  .a4op-signature-line img,
+  .a4op-signature-line span {
+    /* 签名坐落在线上不压线 */
+    margin-bottom: -1px;
   }
   .a4op-signature-date {
     font-size: 14px;
     color: #000;
     margin-top: 4px;
     font-family: "SimSun", "宋体", "Songti SC", serif;
+    white-space: nowrap;
+    align-self: flex-end;
   }
   .a4op-seal {
     position: absolute;
@@ -612,107 +948,186 @@ export function buildLekeOutpatientHtml(
   }
 </style></head><body>
   <div class="a4-paper">
-    <!-- ===== 页眉（统一构建） ===== -->
-    ${headerHtml}
-
-    <!-- ===== 患者信息 ===== -->
-    <div class="a4op-patient-info">
-      <div class="a4op-info-row">
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">姓\u3000\u3000名</span>
-          <span class="a4op-info-value">${
-            escapeHtml(record.patientName) || '\u3000'
-          }</span>
-        </div>
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">性\u3000\u3000别</span>
-          <span class="a4op-info-value">${
-            escapeHtml(record.gender) || '\u3000'
-          }</span>
-        </div>
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">年\u3000\u3000龄</span>
-          <span class="a4op-info-value">${
-            record.age ? escapeHtml(record.age) + '岁' : '\u3000'
-          }</span>
-        </div>
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">登\u3000记\u3000号</span>
-          <span class="a4op-info-value a4op-info-value-recordno">${
-            escapeHtml(record.recordNo) || '\u3000'
-          }</span>
+    <!-- ===== 页眉（内联，不使用 buildPrintHeaderHtml） ===== -->
+    <div class="a4op-header">
+      <div class="a4op-header-inner">
+        <img class="a4op-emblem" src="${emblemUrl}" alt="院徽" />
+        <div class="a4op-hospital-block">
+          <div class="a4op-hospital-cn">${escapeHtml(hospitalName)}</div>
+          <div class="a4op-hospital-en">${escapeHtml(hospitalEnName)}</div>
         </div>
       </div>
+    </div>
+
+    <!-- ===== 标题 ===== -->
+    <div class="a4op-title">门（急）诊病历</div>
+    <div class="a4op-title-divider"></div>
+
+    <!-- ===== 患者信息（5行，只有4条横线） ===== -->
+    <div class="a4op-patient-info">
+      <!-- 第1行：姓名/年龄/性别/登记号（下方有横线） -->
+      <div class="a4op-info-line">
+        <div class="a4op-info-row">
+          <div class="a4op-info-field">
+            <span class="a4op-info-label">姓名：</span>
+            <span class="a4op-info-value">${
+              escapeHtml(record.patientName) || '\u3000'
+            }</span>
+          </div>
+          <div class="a4op-info-field">
+            <span class="a4op-info-label">年龄：</span>
+            <span class="a4op-info-value">${
+              record.age ? escapeHtml(record.age) + '岁' : '\u3000'
+            }</span>
+          </div>
+          <div class="a4op-info-field">
+            <span class="a4op-info-label">性别：</span>
+            <span class="a4op-info-value">${
+              escapeHtml(record.gender) || '\u3000'
+            }</span>
+          </div>
+          <div class="a4op-info-field" style="flex: 0 0 auto;">
+            <span class="a4op-info-label">登记号：</span>
+            <span class="a4op-info-value a4op-info-value-recordno">${
+              escapeHtml(record.recordNo) || '\u3000'
+            }</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第2行：就诊方式/查体合作度/职业（无横线） -->
       <div class="a4op-info-row">
         <div class="a4op-info-field">
-          <span class="a4op-info-label">就\u3000诊\u3000方\u3000式</span>
+          <span class="a4op-info-label">就诊方式：</span>
           <span class="a4op-info-value">${
             escapeHtml(record.visitMethod) || '门诊'
           }</span>
         </div>
         <div class="a4op-info-field">
-          <span class="a4op-info-label">查\u3000体\u3000合\u3000作\u3000度</span>
+          <span class="a4op-info-label">查体合作度：</span>
           <span class="a4op-info-value">${
             escapeHtml(record.cooperation) || '合作'
           }</span>
         </div>
         <div class="a4op-info-field">
-          <span class="a4op-info-label">职\u3000\u3000业</span>
+          <span class="a4op-info-label">职业：</span>
           <span class="a4op-info-value">${
             escapeHtml(record.occupation) || '\u3000'
           }</span>
         </div>
       </div>
+
+      <!-- 第3行：民族/籍贯（无横线，标签用全角空格对齐） -->
       <div class="a4op-info-row">
         <div class="a4op-info-field">
-          <span class="a4op-info-label">民\u3000\u3000族</span>
+          <span class="a4op-info-label">民\u3000族：</span>
           <span class="a4op-info-value">${
             escapeHtml(record.ethnicity) || '汉族'
           }</span>
         </div>
         <div class="a4op-info-field">
-          <span class="a4op-info-label">籍\u3000\u3000贯</span>
+          <span class="a4op-info-label">籍\u3000贯：</span>
           <span class="a4op-info-value">${
             escapeHtml(record.nativePlace) || '\u3000'
           }</span>
         </div>
       </div>
-      <div class="a4op-info-row">
-        <div class="a4op-info-field a4op-info-field-full">
-          <span class="a4op-info-label">住\u3000\u3000址</span>
-          <span class="a4op-info-value a4op-info-value-address">${
-            escapeHtml(record.address) || '\u3000'
-          }</span>
+
+      <!-- 第4行：住址（通栏，下方有横线） -->
+      <div class="a4op-info-line">
+        <div class="a4op-info-row">
+          <div class="a4op-info-field a4op-info-field-full">
+            <span class="a4op-info-label">住址：</span>
+            <span class="a4op-info-value a4op-info-value-address">${
+              escapeHtml(record.address) || '\u3000'
+            }</span>
+          </div>
         </div>
       </div>
-      <div class="a4op-info-row a4op-info-row-dept-date">
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">就\u3000诊\u3000科\u3000室</span>
-          <span class="a4op-info-value a4op-info-value-dept">${
-            escapeHtml(deptName) || '\u3000'
-          }</span>
-        </div>
-        <div class="a4op-info-field">
-          <span class="a4op-info-label">就\u3000诊\u3000日\u3000期</span>
-          <span class="a4op-info-value">${escapeHtml(dateStr)}</span>
+
+      <!-- 第5行：就诊科室/就诊日期（下方有横线） -->
+      <div class="a4op-info-line">
+        <div class="a4op-info-row a4op-info-row-dept-date">
+          <div class="a4op-info-field">
+            <span class="a4op-info-label">就诊科室：</span>
+            <span class="a4op-info-value">${
+              escapeHtml(deptName) || '\u3000'
+            }</span>
+          </div>
+          <div class="a4op-info-field">
+            <span class="a4op-info-label">就诊日期：</span>
+            <span class="a4op-info-value" style="white-space:nowrap;">${escapeHtml(visitDateStr)}</span>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- ===== 正文 ===== -->
     <div class="a4op-body">
-      ${chiefComplaintHtml}
-      ${renderSection('现\u3000病\u3000史', record.presentIllness)}
-      ${renderSection('既\u3000往\u3000史', record.pastHistory)}
-      ${renderSection('个\u3000人\u3000史', record.personalHistory)}
-      ${renderSection('家\u3000族\u3000史', record.familyHistory)}
-      ${renderSection('体\u3000格\u3000检\u3000查', physicalExamText)}
-      ${renderSection('辅\u3000助\u3000检\u3000查', auxExamText)}
+      <!-- 主诉：标签 + 内容同一行 -->
+      <div class="a4op-section a4op-chief-complaint">
+        <div class="a4op-section-title">主\u3000诉：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(record.chiefComplaint) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 现病史：标题独占一行，内容首行缩进 -->
+      <div class="a4op-section a4op-indent-section">
+        <div class="a4op-section-title">现病史：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(record.presentIllness) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 既往史 -->
+      <div class="a4op-section a4op-indent-section">
+        <div class="a4op-section-title">既\u3000往\u3000史：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(record.pastHistory) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 个人史 -->
+      <div class="a4op-section a4op-indent-section">
+        <div class="a4op-section-title">个\u3000人\u3000史：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(record.personalHistory) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 家族史 -->
+      <div class="a4op-section a4op-indent-section">
+        <div class="a4op-section-title">家\u3000族\u3000史：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(record.familyHistory) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 体格检查 -->
+      <div class="a4op-section a4op-physical-section">
+        <div class="a4op-section-title">体格检查：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(physicalExamText) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 辅助检查结果 -->
+      <div class="a4op-section a4op-aux-section">
+        <div class="a4op-section-title">辅助检查结果：</div>
+        <div class="a4op-section-content">${
+          escapeHtml(auxExamText) || '\u3000'
+        }</div>
+      </div>
+
+      <!-- 诊断 -->
       ${diagnosisHtml}
-      ${treatmentSection}
+
+      <!-- 诊疗意见 + Rx -->
+      ${treatmentSectionHtml}
     </div>
 
-    <!-- ===== 签名区 ===== -->
+    <!-- ===== 签名区（右下角） ===== -->
     <div class="a4op-signature-wrap">
       ${sealHtml}
       <div class="a4op-signature-block">
@@ -723,6 +1138,7 @@ export function buildLekeOutpatientHtml(
       </div>
     </div>
   </div>
+  ${enMatchScript}
   ${pageNumberScriptHtml}
   ${printScript}
 </body></html>`;
