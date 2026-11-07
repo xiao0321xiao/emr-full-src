@@ -127,6 +127,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
 
@@ -1021,6 +1025,7 @@ export default function ClinicWorkstationPage() {
     treatmentOpinion: string;
     prescriptionsLen: number;
   } | null>(null);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!consultOpen || !formSnapshotRef.current) return;
@@ -1828,63 +1833,30 @@ export default function ClinicWorkstationPage() {
     setConsultOpen(true);
   };
 
-  // ========== 导出图片：使用干净的打印HTML ==========
+  // ========== 导出图片：使用统一 print-pipeline ==========
   const handleExportImage = async () => {
-    if (!selectedPatient) {
-      toast.error('未选择患者，无法导出');
+    if (!printContentRef.current) {
+      toast.error('病历内容未加载，无法导出');
       return;
     }
     setExporting(true);
-
     try {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '1123px';
-      iframe.style.visibility = 'hidden';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-1';
-      document.body.appendChild(iframe);
-      try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (!doc) throw new Error('无法创建打印文档');
-        doc.open();
-        doc.write(buildPrintHtml());
-        doc.close();
-        await new Promise<void>((resolve) => {
-          iframe.onload = () => resolve();
-          setTimeout(() => resolve(), 1500);
-        });
-        const body = doc.body;
-        await exportA4PagedImages(body, { fileName: '门诊病历' });
-        toast.success('图片已导出');
-      } finally {
-        document.body.removeChild(iframe);
-      }
+      await exportImageFromDom(printContentRef.current, '门诊病历');
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试或使用打印功能保存');
+      toast.error('导出图片失败，请稍后重试');
     } finally {
       setExporting(false);
     }
   };
 
-  // ========== 打印病历：打开独立打印窗口，使用干净的A4版式 ==========
+  // ========== 打印病历：使用统一 print-pipeline ==========
   const handlePrintRecord = () => {
-    if (!selectedPatient) return;
-
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    if (!printContentRef.current) {
+      toast.error('病历内容未加载，无法打印');
       return;
     }
-
-    const printHtml = buildPrintHtml();
-    printWin.document.open();
-    printWin.document.write(printHtml);
-    printWin.document.close();
+    printFromDom(printContentRef.current, '门诊病历');
   };
 
   // ========== 导出空白模板 ==========
@@ -4095,6 +4067,7 @@ export default function ClinicWorkstationPage() {
            <div className="flex-1 overflow-y-auto min-h-0" style={{ backgroundColor: '#f1f5f9', padding: '20px 24px' }}>
             <div
               id="print-content"
+              ref={printContentRef}
               className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed"
               style={{
                 width: '210mm',

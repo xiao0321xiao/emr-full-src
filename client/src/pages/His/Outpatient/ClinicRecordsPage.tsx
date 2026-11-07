@@ -4260,35 +4260,12 @@ ${printScript}
         }}
         title={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
         paperPadding="20mm 20mm"
-        footerActions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (a4ViewType === 'cert' && viewingCert) {
-                  handlePrintHospitalCert(viewingCert.id);
-                } else if (detailRecord) {
-                  handlePrintClinicRecord(detailRecord);
-                }
-              }}
-            >
-              <Printer className="w-4 h-4 mr-1" />
-              打印
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (a4ViewType === 'cert' && viewingCert) {
-                  handleExportHospitalCert(viewingCert.id);
-                } else if (detailRecord) {
-                  void handleExportImage(detailRecord);
-                }
-              }}
-            >
-              <ImageIcon className="w-4 h-4 mr-1" />
-              导出图片
-            </Button>
-          </>
+        showToolbar={true}
+        printTitle={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
+        onExportImage={
+          a4ViewType === 'record' && detailRecord
+            ? () => void handleExportImage(detailRecord)
+            : undefined
         }
       >
         {detailLoading || certViewLoading ? (
