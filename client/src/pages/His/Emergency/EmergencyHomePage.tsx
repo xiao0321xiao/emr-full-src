@@ -12,13 +12,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
+import { toast } from 'sonner';
 
 const emergencyModules = [
   {
     icon: Stethoscope,
     title: '急诊分诊',
     desc: '急诊患者分诊、分级、分诊记录管理',
-    path: '/hospital/his/emergency/triage',
+    path: '/his/emergency/triage',
     color: 'text-red-600 bg-red-50',
     count: 12,
   },
@@ -26,15 +27,17 @@ const emergencyModules = [
     icon: Heart,
     title: '急诊留观',
     desc: '急诊留观患者管理、留观记录、病情监测',
-    path: '/hospital/his/emergency/observation',
+    path: '/his/emergency',
     color: 'text-amber-600 bg-amber-50',
     count: 8,
+    wip: true,
   },
   {
     icon: ClipboardList,
     title: '抢救记录',
     desc: '抢救记录书写、抢救用药、抢救器械',
-    path: '/hospital/his/emergency/resuscitation',
+    path: '/his/emergency',
+    wip: true,
     color: 'text-purple-600 bg-purple-50',
     count: 3,
   },
@@ -133,7 +136,12 @@ export default function EmergencyHomePage() {
               <Card
                 key={mod.title}
                 className="border-slate-200 hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
-                onClick={() => navigate(mod.path)}
+                onClick={() => {
+                  if ((mod as { wip?: boolean }).wip) {
+                    toast.info('该功能开发中');
+                  }
+                  navigate(mod.path);
+                }}
               >
                 <CardContent className="p-5">
                   <div className="flex items-start gap-4">
@@ -168,7 +176,7 @@ export default function EmergencyHomePage() {
             <AlertTriangle className="w-4 h-4 text-amber-500" />
             近期急诊患者
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/emergency/triage')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/his/emergency/triage')}>
             查看全部
             <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
@@ -198,15 +206,15 @@ export default function EmergencyHomePage() {
 
       {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => navigate('/hospital/his/emergency/triage')}>
+        <Button onClick={() => navigate('/his/emergency/triage')}>
           <Stethoscope className="w-4 h-4 mr-2" />
           急诊分诊
         </Button>
-        <Button variant="outline" onClick={() => navigate('/hospital/his/emergency/observation')}>
+        <Button variant="outline" onClick={() => { toast.info('该功能开发中'); navigate('/his/emergency'); }}>
           <Heart className="w-4 h-4 mr-2" />
           留观记录
         </Button>
-        <Button variant="outline" onClick={() => navigate('/hospital/his/emergency/resuscitation')}>
+        <Button variant="outline" onClick={() => { toast.info('该功能开发中'); navigate('/his/emergency'); }}>
           <ClipboardList className="w-4 h-4 mr-2" />
           抢救记录
         </Button>

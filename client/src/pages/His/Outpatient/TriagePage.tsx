@@ -136,6 +136,7 @@ export default function TriagePage() {
   const [quickPatientName, setQuickPatientName] = useState('');
   const [quickPatientGender, setQuickPatientGender] = useState<'男' | '女' | '其他'>('男');
   const [quickPatientAge, setQuickPatientAge] = useState<number | ''>('');
+  const [quickPatientEmail, setQuickPatientEmail] = useState('');
   // 快捷新建完成后回调的目标（walk-in 或 appointment）
   const quickPatientTarget = useRef<'walkin' | 'appointment'>('walkin');
 
@@ -762,6 +763,15 @@ export default function TriagePage() {
                 />
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">电子邮箱</Label>
+              <Input
+                type="email"
+                value={quickPatientEmail}
+                onChange={(e) => setQuickPatientEmail(e.target.value)}
+                placeholder="xx@xx.xx"
+              />
+            </div>
             <p className="text-xs text-amber-600 flex items-center gap-1">
               <AlertCircle size={12} />
               请填写真实性别和年龄，后续诊疗会用到这些信息
@@ -782,6 +792,7 @@ export default function TriagePage() {
                   name: quickPatientName.trim(),
                   gender: quickPatientGender,
                   age,
+                  email: quickPatientEmail.trim() || undefined,
                 });
                 setSelectedPatient(newPt);
                 setQuickPatientOpen(false);

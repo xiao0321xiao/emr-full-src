@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
@@ -29,6 +29,12 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { getSurgeryDetails } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data';
+import {
+  printFromDom,
+  exportImageFromDom,
+  exportPdfFromDom,
+} from '@client/src/utils/print-pipeline';
+import '@client/src/components/a4-stacking.css';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const ORDER_EXTRAS_STORAGE_KEY = 'his_order_extras';
@@ -301,6 +307,7 @@ export default function OrdersPage() {
   // 执行医嘱相关
   const [executingId, setExecutingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -1124,53 +1131,59 @@ export default function OrdersPage() {
     `;
   };
 
-  const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+  const getPrintBodyHtml = (): { bodyHtml: string; styleHtml: string } => {
+    const html = buildPrintHtml();
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    const bodyHtml = bodyMatch ? bodyMatch[1] : html;
+    const styleMatches: string[] = [];
+    const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = styleRe.exec(html)) !== null) {
+      styleMatches.push(m[1]);
+    }
+    return { bodyHtml, styleHtml: styleMatches.join('\n') };
+  };
+
+  const ensurePreviewThen = (action: () => void): void => {
+    if (printContentRef.current) {
+      action();
       return;
     }
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
-    };
+    setViewMode(true);
+    // 等待 A4 DOM 渲染完成后再执行
+    setTimeout(() => {
+      if (printContentRef.current) {
+        action();
+      }
+    }, 100);
+  };
+
+  const handlePrint = () => {
+    ensurePreviewThen(() => {
+      if (printContentRef.current) {
+        printFromDom(printContentRef.current, '住院医嘱单');
+      }
+    });
   };
 
   const handleExportImage = () => {
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
+    ensurePreviewThen(() => {
+      if (printContentRef.current) {
+        exportImageFromDom(printContentRef.current, '住院医嘱单').catch(() => {
+          // toast already shown
+        });
+      }
+    });
+  };
 
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '住院医嘱单',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+  const handleExportPdf = () => {
+    ensurePreviewThen(() => {
+      if (printContentRef.current) {
+        exportPdfFromDom(printContentRef.current, '住院医嘱单').catch(() => {
+          // toast already shown
+        });
+      }
+    });
   };
 
   if (patientsLoading) {
@@ -1256,7 +1269,14 @@ export default function OrdersPage() {
                     className="px-2.5 py-1 text-xs rounded bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors inline-flex items-center gap-1"
                     title="导出图片"
                   >
-                    <ImageIcon size={12} />导出
+                    <ImageIcon size={12} />图片
+                  </button>
+                  <button
+                    onClick={handleExportPdf}
+                    className="px-2.5 py-1 text-xs rounded bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors inline-flex items-center gap-1"
+                    title="导出PDF"
+                  >
+                    <FileText size={12} />PDF
                   </button>
                   <span className="w-px h-4 bg-slate-500 mx-1"></span>
                    <button
@@ -2125,6 +2145,12 @@ export default function OrdersPage() {
                   <ImageIcon size={14} />导出图片
                 </button>
                 <button
+                  onClick={handleExportPdf}
+                  className="px-3 py-1.5 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1"
+                >
+                  <FileText size={14} />导出PDF
+                </button>
+                <button
                   onClick={() => setViewMode(false)}
                   className="p-1.5 rounded hover:bg-slate-100 text-slate-500"
                   aria-label="关闭"
@@ -2133,19 +2159,18 @@ export default function OrdersPage() {
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
-              <iframe
-                title="住院医嘱单预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '794px',
-                  minHeight: '1123px',
-                  height: '1123px',
-                  border: 'none',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
-                  background: '#fff',
-                }}
-              />
+            <div className="a4-canvas flex-1 min-h-0">
+              <div className="a4-paper" ref={printContentRef}>
+                {(() => {
+                  const { bodyHtml, styleHtml } = getPrintBodyHtml();
+                  return (
+                    <>
+                      <style>{styleHtml}</style>
+                      <div className="a4-doc-content" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           </div>
         </div>

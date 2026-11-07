@@ -125,7 +125,7 @@ import ConsentSelfPayPage from './pages/Hospital/Emr/ConsentSelfPayPage';
 import ConsentCriticalPage from './pages/Hospital/Emr/ConsentCriticalPage';
 import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
-import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
+
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
 import EmrReadmissionPage from './pages/Hospital/Emr/EmrReadmissionPage';
 import EmrInpatientRecordPage from './pages/Hospital/Emr/EmrInpatientRecordPage';
@@ -165,9 +165,6 @@ import QualityFinalPage from './pages/Hospital/Emr/QualityFinalPage';
 import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
 import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
 import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
-import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
-import TemplateListPage from './pages/Hospital/Emr/TemplateListPage';
-import TemplateEditorPage from './pages/Hospital/Emr/TemplateEditorPage';
 import ConsultationPage from './pages/Hospital/Emr/ConsultationPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
@@ -695,7 +692,7 @@ const RoutesComponent = () => {
             <Route path="outpatient" element={<OutpatientEmrPage />} />
             <Route path="outpatient/new" element={<EmrOutpatientNewPage />} />
             <Route path="outpatient/list" element={<EmrOutpatientListPage />} />
-            <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
+
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
             <Route path="inpatient/readmission" element={<EmrReadmissionPage />} />
@@ -761,9 +758,6 @@ const RoutesComponent = () => {
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
-            <Route path="templates" element={<TemplateListPage />} />
-            <Route path="templates/new" element={<TemplateEditorPage />} />
-            <Route path="templates/:templateId" element={<TemplateEditorPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />

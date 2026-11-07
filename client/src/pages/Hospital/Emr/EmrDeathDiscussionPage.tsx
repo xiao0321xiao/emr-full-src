@@ -390,7 +390,8 @@ img { max-width: 100%; }
         open={showNew}
         onOpenChange={(open: boolean) => { if (!open) { setShowNew(false); setEditingId(null); } }}
         title={editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
-        showToolbar={false}
+        showToolbar={true}
+        printTitle="死亡病例讨论记录"
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}
@@ -705,7 +706,7 @@ img { max-width: 100%; }
           }
           .print-page {
             width: 100%; min-height: 100vh; background: #fff !important;
-            padding: 15mm; box-sizing: border-box;
+            padding: 20mm; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
           ${PRINT_HEADER_CSS}

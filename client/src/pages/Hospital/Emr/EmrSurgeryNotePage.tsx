@@ -760,9 +760,8 @@ ${EMR_SECTION_TITLE_CSS}
         onOpenChange={setIsEditing}
         title="编辑手术记录"
         showToolbar={true}
+        printTitle="手术记录"
         onSave={handleSave}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

@@ -412,9 +412,8 @@ export default function EmrPreopSummaryPage() {
         onOpenChange={setIsEditing}
         title="编辑术前小结"
         showToolbar={true}
+        printTitle="术前小结"
         onSave={handleSave}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

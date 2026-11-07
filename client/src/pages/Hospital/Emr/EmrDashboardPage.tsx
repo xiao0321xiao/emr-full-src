@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   FileText,
   AlertTriangle,
@@ -15,6 +16,7 @@ import {
   Pill,
   Printer,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -89,12 +91,19 @@ const MOCK_REMINDERS: {
 export default function EmrDashboardPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'pending' | 'quality' | 'reminder'>('pending');
+  const [patient] = useEmrPatientSafe();
 
   const handleWriteEmr = (type: string) => {
     if (type.includes('住院')) {
-      navigate('/hospital/emr/inpatient');
+      if (patient) {
+        // 首次病程记录模板 id = 16
+        navigate('/hospital/emr/inpatient-docs/16/new');
+      } else {
+        toast.info('请先选择患者');
+        navigate('/hospital/emr/inpatient');
+      }
     } else {
-      navigate('/hospital/emr/outpatient');
+      navigate('/hospital/emr/outpatient/new');
     }
   };
 
@@ -325,8 +334,8 @@ export default function EmrDashboardPage() {
             </CardHeader>
             <CardContent className="p-3 grid grid-cols-2 gap-2">
               {[
-                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600', action: () => navigate('/hospital/emr/outpatient') },
-                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600', action: () => navigate('/hospital/emr/inpatient') },
+                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600', action: () => navigate('/hospital/emr/outpatient/new') },
+                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600', action: () => { if (patient) { navigate('/hospital/emr/inpatient-docs/16/new'); } else { toast.info('请先选择患者'); navigate('/hospital/emr/inpatient'); } } },
                 { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600', action: () => navigate('/hospital/emr/orders') },
                 { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600', action: () => setActiveTab('quality') },
                 { label: '住院病历打印', icon: <Printer className="w-5 h-5" />, color: 'bg-rose-100 text-rose-600', action: () => navigate('/hospital/emr/inpatient/print') },

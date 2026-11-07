@@ -21,7 +21,7 @@ function buildHeader(title: string, titleColor = '#000'): string {
   return `
 <div class="doc-header" style="text-align:center;margin-bottom:16px;page-break-inside:avoid;">
   <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
-    <img src="__EMBLEM_URL__" alt="院徽" style="width:67px;height:67px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+    <img src="__EMBLEM_URL__" alt="院徽" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" />
     <div style="display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;">
       <div style="font-family:SimHei,'Microsoft YaHei','黑体',sans-serif;font-size:28px;font-weight:bold;letter-spacing:2px;color:#000;text-align:justify;text-align-last:justify;white-space:nowrap;width:420px;min-width:420px;height:34px;line-height:1.2;">
         奶龙国第一人民医院
@@ -754,25 +754,26 @@ ${contentParagraph('5. 注意事项：')}
       ['床　　号', 'bedNo', '3em'],
       ['住院号', 'inpatientNo', '6em'],
       ['入院日期', 'admissionDate', '10em'],
-      ['死亡时间', 'deathDate', '12em'],
-      ['住院天数', 'hospitalizationDays', '4em'],
+      ['死亡时间', 'deathTime', '12em'],
+      ['住院天数', 'hospitalDays', '4em'],
     ]);
     const body = `
 ${sectionTitle('入院诊断')}
 ${contentParagraph(field('admissionDiagnosis', '入院诊断'))}
 ${sectionTitle('死亡诊断')}
 ${contentParagraph(field('deathDiagnosis', '死亡诊断'))}
-${sectionTitle('入院情况')}
-${contentParagraph(field('admissionCondition', '入院情况'))}
-${sectionTitle('诊疗经过')}
-${contentParagraph(field('treatmentCourse', '诊疗经过'))}
 ${sectionTitle('死亡原因')}
 ${contentParagraph(field('deathCause', '死亡原因'))}
-${sectionTitle('抢救经过')}
-${contentParagraph(field('rescueProcess', '抢救经过'))}
+${sectionTitle('诊疗及抢救经过')}
+${contentParagraph(field('treatmentRescueTimeline', '诊疗及抢救经过'))}
+${sectionTitle('家属意见')}
+${contentParagraph(field('familyOpinion', '家属意见'))}
+${labeledLine('尸检意见', 'autopsyOpinion', field('autopsyOpinion', '尸检意见'))}
+${sectionTitle('参考资料')}
+${contentParagraph(field('reference', '参考资料'))}
 `;
     const signature = signatureBlock(
-      [['经治医师', 'doctorName']],
+      [['记录医师', 'recorder']],
       'deathDate'
     );
     return header + infoBar + body + signature;
@@ -3131,9 +3132,9 @@ const TEMPLATE_ID_MAP: Record<string, string> = {
   '60': '207',
   '79': '400',
   '80': '402',
-  '81': '8',
+  '81': '114',     // 手术记录 → 114 手术记录
   '84': '403',
-  '85': '7',
+  '85': '115',     // 麻醉记录 → 115 麻醉记录
   '86': '405',
   '87': '404',
   '78': '400',

@@ -43,7 +43,10 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -54,7 +57,6 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import html2canvas from 'html2canvas';
 import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
@@ -329,36 +331,20 @@ export default function ConsentCriticalPage() {
   };
 
   const handleExportImage = () => {
-    const target = document.querySelector('[data-print-content]') as HTMLElement;
-    if (!target) {
+    if (!printContentRef.current) {
       toast.error('导出失败：内容未就绪');
       return;
     }
-    html2canvas(target, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      windowWidth: target.scrollWidth,
-    })
-      .then((canvas) => {
-        const url = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        const dateStr = new Date().toISOString().slice(0, 10);
-        const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}.png`;
-        a.download = fileName;
-        a.click();
-        toast.success('导出图片成功');
-      })
-      .catch((err: unknown) => {
-        logger.error('导出图片失败', err);
-        toast.error('导出图片失败，请稍后重试');
-      });
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `${form.patientName || '患者'}_病危病重通知书_${dateStr}`;
+    exportImageFromDom(printContentRef.current, fileName).catch((err: unknown) => {
+      logger.error('导出图片失败', err);
+    });
   };
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '病危病重通知书');
   };
 
   const handleSave = () => {
@@ -445,6 +431,64 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
+      {/* 患者基本信息编辑区（仅编辑态显示） */}
+      <div className="border border-red-300 rounded-lg p-4 bg-red-50/30 print:hidden max-w-3xl mx-auto">
+        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+          <User className="w-4 h-4" />患者基本信息
+        </h3>
+        <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">姓名：</span>
+            <Input
+              value={form.patientName}
+              onChange={(e) => updateField('patientName', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">性别：</span>
+            <Input
+              value={form.patientGender}
+              onChange={(e) => updateField('patientGender', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">年龄：</span>
+              <Input
+                value={form.patientAge}
+                onChange={(e) => updateField('patientAge', e.target.value)}
+                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+              />
+              <span className="text-slate-500">岁</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">科室：</span>
+            <Input
+                value={form.department}
+                onChange={(e) => updateField('department', e.target.value)}
+                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+              />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">床号：</span>
+            <Input
+                value={form.bedNo}
+                onChange={(e) => updateField('bedNo', e.target.value)}
+                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+              />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">病案号：</span>
+            <Input
+              value={form.patientNo}
+              onChange={(e) => updateField('patientNo', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* A4 纸张：页内直接渲染 */}
       <div className="a4-canvas">
         <div
@@ -504,64 +548,6 @@ export default function ConsentCriticalPage() {
                 <SelectItem value="serious">病重</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </div>
-
-        {/* 患者基本信息编辑区（仅编辑态显示） */}
-        <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30 print:hidden">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <User className="w-4 h-4" />患者基本信息
-          </h3>
-          <div className="grid grid-cols-3 gap-3 text-sm">
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">姓名：</span>
-              <Input
-                value={form.patientName}
-                onChange={(e) => updateField('patientName', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">性别：</span>
-              <Input
-                value={form.patientGender}
-                onChange={(e) => updateField('patientGender', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">年龄：</span>
-              <Input
-                value={form.patientAge}
-                onChange={(e) => updateField('patientAge', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-              <span className="text-slate-500">岁</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">科室：</span>
-              <Input
-                value={form.department}
-                onChange={(e) => updateField('department', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">床号：</span>
-              <Input
-                value={form.bedNo}
-                onChange={(e) => updateField('bedNo', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-slate-500 flex-shrink-0">病案号：</span>
-              <Input
-                value={form.patientNo}
-                onChange={(e) => updateField('patientNo', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-            </div>
           </div>
         </div>
 

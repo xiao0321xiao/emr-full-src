@@ -12,10 +12,16 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatAge } from '@client/src/utils/format-age';
 import {
+  printFromSelector,
+  exportImageFromSelector,
+  exportPdfFromSelector,
+} from '@client/src/utils/print-pipeline';
+import {
   ArrowLeft,
   Printer,
   Image as ImageIcon,
   FileText,
+  FileDown,
   Trash2,
   Loader2,
   AlertTriangle,
@@ -33,7 +39,7 @@ const AdminReportPage: React.FC = () => {
   const [error, setError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [exporting, setExporting] = useState<'image' | null>(null);
+  const [exporting, setExporting] = useState<'image' | 'pdf' | null>(null);
   const [viewMode, setViewMode] = useState(false);
   const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
   const [signDate, setSignDate] = useState<string>('');
@@ -78,6 +84,7 @@ const AdminReportPage: React.FC = () => {
       .replace(/'/g, '&#39;');
   };
 
+  // TODO: 查看模式后续也改为克隆 DOM；此处保留 buildPrintHtml 供 viewMode 兜底使用
   const buildPrintHtml = (): string => {
     if (!record || !scale) return '';
 
@@ -295,10 +302,14 @@ const AdminReportPage: React.FC = () => {
   .rpt-sign-line {
     display: inline-flex; align-items: flex-end; gap: 6px;
     border-bottom: 1px solid #4a5568; padding-bottom: 2px;
-    min-width: 280px; height: 48px;
+    min-width: 180px; max-width: 100%; height: 48px;
+    overflow: hidden;
   }
-  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; }
-  .rpt-sign-img { height: 40px; width: auto; object-fit: contain; background: transparent; }
+  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; flex-shrink: 0; }
+  .rpt-sign-img {
+    max-width: 100%; max-height: 100%; width: auto; height: auto;
+    object-fit: contain; background: transparent; display: block;
+  }
   .rpt-date { margin-top: 8px; color: #4a5568; }
   .rpt-footer {
     margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e0;
@@ -385,56 +396,26 @@ const AdminReportPage: React.FC = () => {
 </body></html>`;
   };
 
-  const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
+  const getExportFileName = (): string => {
+    if (!record || !scale) return '心理测评报告';
+    return `${scale.name || '心理测评报告'}_${record.isAnonymous ? '匿名' : record.userName || '报告'}`;
+  };
+
+  const handlePrint = async () => {
+    try {
+      await printFromSelector('#report-content', getExportFileName());
+    } catch (err: unknown) {
+      logger.error('打印失败', err);
+      const msg = err instanceof Error ? err.message : '打印失败，请重试';
+      toast.error(msg);
     }
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
-    };
   };
 
   const handleExportImage = async () => {
     if (!record || !scale) return;
     setExporting('image');
     try {
-      const html = buildPrintHtml();
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        throw new Error('无法创建导出容器');
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      await new Promise<void>((resolve, reject) => {
-        const doExport = (): void => {
-          if (!iframe.contentDocument?.body) { reject(new Error('导出内容加载失败')); return; }
-          const body = iframe.contentDocument.body;
-          import('@client/src/utils/export-a4-image')
-            .then(({ exportA4PagedImages }) => {
-              return exportA4PagedImages(body, {
-                fileName: `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`,
-              });
-            })
-            .then(() => { resolve(); })
-            .catch((err: unknown) => { reject(err); });
-        };
-        iframe.onload = () => { setTimeout(doExport, 300); };
-        setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
-      });
-
-      document.body.removeChild(iframe);
-      toast.success('图片已导出');
+      await exportImageFromSelector('#report-content', getExportFileName());
     } catch (err: unknown) {
       logger.error('导出图片失败', err);
       const msg = err instanceof Error ? err.message : '导出图片失败，请重试';
@@ -444,7 +425,19 @@ const AdminReportPage: React.FC = () => {
     }
   };
 
-  // 导出图片走 buildPrintHtml + iframe
+  const handleExportPdf = async () => {
+    if (!record || !scale) return;
+    setExporting('pdf');
+    try {
+      await exportPdfFromSelector('#report-content', getExportFileName());
+    } catch (err: unknown) {
+      logger.error('导出 PDF 失败', err);
+      const msg = err instanceof Error ? err.message : '导出 PDF 失败，请重试';
+      toast.error(msg);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const handleDelete = async () => {
     if (!id) return;
@@ -632,6 +625,19 @@ const AdminReportPage: React.FC = () => {
                    <ImageIcon className="w-4 h-4" />
                  )}
                  导出图片
+               </button>
+               <button
+                 onClick={handleExportPdf}
+                 disabled={exporting !== null}
+                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#38a169' }}
+               >
+                 {exporting === 'pdf' ? (
+                   <Loader2 className="w-4 h-4 animate-spin" />
+                 ) : (
+                   <FileDown className="w-4 h-4" />
+                 )}
+                 导出PDF
                </button>
                <button
                  onClick={() => setShowDeleteConfirm(true)}

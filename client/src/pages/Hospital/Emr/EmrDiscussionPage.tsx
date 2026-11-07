@@ -391,9 +391,8 @@ export default function EmrDiscussionPage() {
         onOpenChange={(open) => !open && setShowNew(false)}
         title="新增疑难病例讨论"
         showToolbar={true}
+        printTitle="疑难病例讨论记录"
         onSave={handleSave}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

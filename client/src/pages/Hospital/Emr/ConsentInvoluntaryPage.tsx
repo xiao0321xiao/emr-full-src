@@ -10,6 +10,7 @@ import {
   CheckCircle,
   Stethoscope,
   Image as ImageIcon,
+  User,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -34,7 +35,10 @@ import type { PatientInfo } from '@client/src/services/patient-service';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { isMockName } from '@client/src/utils/patient-sanitize';
 import {
@@ -248,9 +252,13 @@ export default function ConsentInvoluntaryPage() {
   };
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '非自愿住院知情同意书')
-      .then(() => toast.success('导出图片成功'))
-      .catch(() => toast.error('导出图片失败'));
+    if (!printContentRef.current) {
+      toast.error('导出失败：内容未就绪');
+      return;
+    }
+    exportImageFromDom(printContentRef.current, '非自愿住院知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const handleExportTemplate = () => {
@@ -279,7 +287,7 @@ export default function ConsentInvoluntaryPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '非自愿住院知情同意书');
   };
 
   interface InvoluntaryPrintData {
@@ -512,6 +520,46 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
+      {/* 患者信息编辑区（仅页内编辑时显示，打印/导出时隐藏） */}
+      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
+        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+          <User className="w-4 h-4" />患者基本信息
+        </h3>
+        <div className="text-sm text-slate-700 grid grid-cols-3 gap-x-4 gap-y-2" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">姓名：</span>
+            <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">性别：</span>
+            <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">年龄：</span>
+            <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+            <span className="text-slate-600 flex-shrink-0">岁</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">科室：</span>
+            <Input value={department} onChange={(e) => setDepartment(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">床号：</span>
+            <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">住院号：</span>
+            <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
+          </div>
+        </div>
+      </div>
+
       {/* A4 纸张：非自愿住院通知书 */}
       <div className="a4-canvas">
         <div
@@ -546,41 +594,6 @@ export default function ConsentInvoluntaryPage() {
           <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
             <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '________'}</span>
             <span style={{ whiteSpace: 'nowrap' }}>诊断：{diagnosisText || '________'}</span>
-          </div>
-        </div>
-
-        {/* 患者信息编辑区（仅页内编辑时显示，打印/导出时隐藏） */}
-        <div className="text-sm text-slate-700 mb-4 grid grid-cols-3 gap-x-4 gap-y-2 print:hidden" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">姓名：</span>
-            <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">性别：</span>
-            <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">年龄：</span>
-            <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-            <span className="text-slate-600 flex-shrink-0">岁</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">科室：</span>
-            <Input value={department} onChange={(e) => setDepartment(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">床号：</span>
-            <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">住院号：</span>
-            <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
           </div>
         </div>
 

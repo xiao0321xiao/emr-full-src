@@ -46,7 +46,10 @@ import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByN
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { printConsent } from '@client/src/utils/consent-print';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
@@ -57,7 +60,6 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import html2canvas from 'html2canvas';
 import '@client/src/components/a4-stacking.css';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
@@ -314,21 +316,9 @@ export default function ConsentAnesthesiaPage() {
       toast.error('导出失败：内容未就绪');
       return;
     }
-    html2canvas(el, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      windowWidth: el.scrollWidth,
-    })
-      .then((canvas) => {
-        const url = canvas.toDataURL('image/png');
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = '麻醉知情同意书.png';
-        a.click();
-        toast.success('导出图片成功');
-      })
-      .catch(() => toast.error('导出图片失败'));
+    exportImageFromDom(el, '麻醉知情同意书').catch(() => {
+      // toast already shown
+    });
   };
 
   const buildPrintHtml = (data?: AnesthesiaData): string => {
@@ -454,7 +444,7 @@ export default function ConsentAnesthesiaPage() {
 
   const handlePrint = () => {
     if (!printContentRef.current) return;
-    printConsent(printContentRef.current);
+    printFromDom(printContentRef.current, '麻醉知情同意书');
   };
   const handleSave = () => {
     try {
@@ -518,6 +508,44 @@ export default function ConsentAnesthesiaPage() {
         </div>
       </div>
 
+      {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
+      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
+        <BilingualTitle cn="患者基本信息" level={2} />
+        <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">姓名：</span>
+            <Input value={form.patientName} onChange={(e) => updateField('patientName', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">性别：</span>
+            <Input value={form.patientGender} onChange={(e) => updateField('patientGender', e.target.value)}
+               className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">年龄：</span>
+            <Input value={form.patientAge} onChange={(e) => updateField('patientAge', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+            <span className="text-slate-500">岁</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">科室：</span>
+             <Input value={form.department} onChange={(e) => updateField('department', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">床号：</span>
+            <Input value={form.bedNo} onChange={(e) => updateField('bedNo', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 flex-shrink-0">病案号：</span>
+             <Input value={form.patientNo} onChange={(e) => updateField('patientNo', e.target.value)}
+              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+          </div>
+        </div>
+      </div>
+
       {/* A4 纸张：页内直接渲染 */}
       <div className="a4-canvas">
         <div
@@ -555,43 +583,6 @@ export default function ConsentAnesthesiaPage() {
             <span style={{ whiteSpace: 'nowrap' }}>术前诊断：{form.preDiagnosis || '________'}</span>
           </div>
         </div>
-
-             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-               <BilingualTitle cn="患者基本信息" level={2} />
-               <div className="grid grid-cols-3 gap-3 text-sm">
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">姓名：</span>
-                   <Input value={form.patientName} onChange={(e) => updateField('patientName', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                 </div>
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">性别：</span>
-                   <Input value={form.patientGender} onChange={(e) => updateField('patientGender', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                 </div>
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">年龄：</span>
-                   <Input value={form.patientAge} onChange={(e) => updateField('patientAge', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                   <span className="text-slate-500">岁</span>
-                 </div>
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">科室：</span>
-                   <Input value={form.department} onChange={(e) => updateField('department', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                 </div>
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">床号：</span>
-                   <Input value={form.bedNo} onChange={(e) => updateField('bedNo', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                 </div>
-                 <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">病案号：</span>
-                   <Input value={form.patientNo} onChange={(e) => updateField('patientNo', e.target.value)}
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
-                 </div>
-               </div>
-             </div>
 
               <div className="mb-4">
                 <BilingualTitle cn="术前诊断" level={2} />

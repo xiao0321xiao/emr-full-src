@@ -379,9 +379,8 @@ export default function EmrDischargeSummaryPage() {
         onOpenChange={setIsEditing}
         title="编辑出院小结"
         showToolbar={true}
+        printTitle="出院小结"
         onSave={handleSave}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

@@ -532,8 +532,7 @@ export default function EmrDeathRecordPage() {
           onOpenChange={setViewMode}
           title={activeTab === 'record' ? '死亡记录 - 预览' : '死亡病例讨论记录 - 预览'}
           showToolbar={true}
-          onPrint={handlePrint}
-          onExportImage={handleExportImage}
+          printTitle={activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
           paperPadding="20mm 25mm"
           showPageNumber={false}
           showCloseButton={true}
@@ -558,9 +557,8 @@ export default function EmrDeathRecordPage() {
         onOpenChange={setIsEditing}
         title={activeTab === 'record' ? '编辑死亡记录' : '编辑死亡病例讨论记录'}
         showToolbar={true}
+        printTitle={activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
         onSave={handleSave}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

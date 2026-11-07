@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -70,6 +70,10 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import {
+  printFromDom,
+  exportImageFromDom,
+} from '@client/src/utils/print-pipeline';
 import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
@@ -128,6 +132,7 @@ export default function AdmissionPage() {
   const deptIdParam = searchParams.get('deptId');
   // 住院证页内 A4 预览模式（替代原 Dialog 预览）
   const [certPreviewOpen, setCertPreviewOpen] = useState(false);
+  const certPrintRef = useRef<HTMLDivElement>(null);
 
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [beds, setBeds] = useState<HisBed[]>([]);
@@ -1459,50 +1464,25 @@ export default function AdmissionPage() {
     `;
   };
 
-  // 新窗口打印住院证
+  // 打印住院证：使用统一 print-pipeline
   const handlePrintCert = (): void => {
-    if (!printCertData) return;
-    const printWin = window.open('', '_blank', 'width=900,height=700');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    if (!certPrintRef.current) {
+      toast.error('住院证内容未加载，无法打印');
       return;
     }
-    printWin.document.open();
-    printWin.document.write(buildPrintHtml());
-    printWin.document.close();
+    const regNo = printCertData?.registrationNo || '';
+    const title = regNo ? `住院证-${regNo}` : '住院证';
+    printFromDom(certPrintRef.current, title);
   };
 
   const handleExportCertImage = (): void => {
-    if (!printCertData) return;
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
+    if (!certPrintRef.current) {
+      toast.error('住院证内容未加载，无法导出');
       return;
     }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      const regNo = printCertData?.registrationNo || '';
-      const fileName = regNo ? `住院证_${regNo}` : '住院证';
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => exportA4PagedImages(body, { fileName }))
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    const regNo = printCertData?.registrationNo || '';
+    const fileName = regNo ? `住院证_${regNo}` : '住院证';
+    void exportImageFromDom(certPrintRef.current, fileName);
   };
 
   const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
@@ -2519,7 +2499,7 @@ export default function AdmissionPage() {
            </div>
            {/* 灰底画布 + 居中 A4 纸 */}
            <div className="a4-canvas" style={{ flex: 1, minHeight: 0 }}>
-             <div className="a4-paper padding-cert">
+             <div className="a4-paper padding-cert" ref={certPrintRef}>
                <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
              </div>
            </div>

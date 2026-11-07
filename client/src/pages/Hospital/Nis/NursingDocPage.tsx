@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   FileText,
   Search,
@@ -17,6 +17,7 @@ import {
   Printer,
   Image as ImageIcon,
 } from 'lucide-react';
+import { printFromDom, exportImageFromDom, exportPdfFromDom } from '@client/src/utils/print-pipeline';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -97,6 +98,7 @@ export default function NursingDocPage() {
   const [docs, setDocs] = useState<DocItem[]>(INITIAL_DOCS);
   const [viewDoc, setViewDoc] = useState<DocItem | null>(null);
   const [editingDoc, setEditingDoc] = useState<DocItem | null>(null);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const filtered = docs.filter((d) =>
     d.patient.includes(searchKeyword) || d.type.includes(searchKeyword)
@@ -522,6 +524,21 @@ export default function NursingDocPage() {
         }}
         title={viewDoc ? `${viewDoc.type} - ${viewDoc.patient}` : '护理文书'}
         paperPadding="0"
+        showToolbar={true}
+        printTitle={viewDoc?.type || '护理文书'}
+        onPrint={() => {
+          if (printContentRef.current) printFromDom(printContentRef.current, viewDoc?.type || '护理文书');
+        }}
+        onExportImage={() => {
+          if (printContentRef.current) {
+            exportImageFromDom(printContentRef.current, viewDoc?.type || '护理文书').catch(() => {});
+          }
+        }}
+        onExportPdf={() => {
+          if (printContentRef.current) {
+            exportPdfFromDom(printContentRef.current, viewDoc?.type || '护理文书').catch(() => {});
+          }
+        }}
         footerActions={
           <>
             <Button
@@ -535,25 +552,15 @@ export default function NursingDocPage() {
             >
               <Edit className="w-4 h-4 mr-1" /> 重新编辑
             </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
           </>
         }
       >
         {viewDoc && (
-          <iframe
-            title="护理文书预览"
-            srcDoc={buildPrintHtml()}
-            style={{
-              width: '100%',
-              height: '297mm',
-              border: 'none',
-              display: 'block',
-            }}
+          <div
+            ref={printContentRef}
+            data-print-content
+            style={{ width: '100%', minHeight: '297mm' }}
+            dangerouslySetInnerHTML={{ __html: buildPrintHtml() }}
           />
         )}
       </A4DocumentDialog>
@@ -686,65 +693,4 @@ export default function NursingDocPage() {
     `;
   }
 
-  function handlePrint(): void {
-    if (!viewDoc) {
-      toast.error('请先选择文书');
-      return;
-    }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => {
-        printWindow.print();
-      }, 200);
-    };
-  }
-
-  function handleExportImage(): void {
-    if (!viewDoc) {
-      toast.error('请先选择文书');
-      return;
-    }
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = (): void => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: viewDoc?.type || '护理文书' });
-        })
-        .then(() => {
-          document.body.removeChild(iframe);
-        })
-        .catch(() => {
-          document.body.removeChild(iframe);
-        });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  }
 }

@@ -36,6 +36,13 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 
 interface ChargeItem {
@@ -111,6 +118,27 @@ export default function ChargeManagementPage() {
     toast.success('日结报表已导出');
   };
 
+  const [addItemOpen, setAddItemOpen] = useState(false);
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemCode, setNewItemCode] = useState('');
+  const [newItemPrice, setNewItemPrice] = useState('');
+  const [newItemUnit, setNewItemUnit] = useState('次');
+  const [newItemCategory, setNewItemCategory] = useState('检查费');
+
+  const handleAddItem = () => {
+    if (!newItemName || !newItemCode) {
+      toast.error('请填写项目名称和项目编码');
+      return;
+    }
+    toast.success('收费项目已添加');
+    setAddItemOpen(false);
+    setNewItemName('');
+    setNewItemCode('');
+    setNewItemPrice('');
+    setNewItemUnit('次');
+    setNewItemCategory('检查费');
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -125,7 +153,7 @@ export default function ChargeManagementPage() {
             <Download className="w-4 h-4 mr-2" />
             日结报表
           </Button>
-          <Button>
+          <Button onClick={() => setAddItemOpen(true)}>
             <Plus className="w-4 h-4 mr-2" />
             新增收费项目
           </Button>
@@ -330,6 +358,77 @@ export default function ChargeManagementPage() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>新增收费项目</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">项目名称 <span className="text-red-500">*</span></Label>
+                <Input
+                  value={newItemName}
+                  onChange={(e) => setNewItemName(e.target.value)}
+                  placeholder="请输入项目名称"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">项目编码 <span className="text-red-500">*</span></Label>
+                <Input
+                  value={newItemCode}
+                  onChange={(e) => setNewItemCode(e.target.value)}
+                  placeholder="如 XM009"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">价格（元）</Label>
+                <Input
+                  type="number"
+                  value={newItemPrice}
+                  onChange={(e) => setNewItemPrice(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">计价单位</Label>
+                <Select value={newItemUnit} onValueChange={setNewItemUnit}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="次">次</SelectItem>
+                    <SelectItem value="天">天</SelectItem>
+                    <SelectItem value="小时">小时</SelectItem>
+                    <SelectItem value="项">项</SelectItem>
+                    <SelectItem value="盒">盒</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">费用类别</Label>
+              <Select value={newItemCategory} onValueChange={setNewItemCategory}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.filter((c) => c !== '全部').map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddItemOpen(false)}>取消</Button>
+            <Button onClick={handleAddItem}>确认添加</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

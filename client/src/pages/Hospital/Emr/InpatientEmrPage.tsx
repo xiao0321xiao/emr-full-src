@@ -547,7 +547,18 @@ export default function InpatientEmrPage() {
                         <FileText className="w-4 h-4 mr-1" />
                         查看完整病程记录
                       </Button>
-                      <Button size="sm">
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          if (!selectedPatient) {
+                            toast.info('请先选择患者');
+                            navigate('/hospital/emr/inpatient');
+                            return;
+                          }
+                          // 日常病程记录模板 id = 17
+                          navigate('/hospital/emr/inpatient-docs/17/new');
+                        }}
+                      >
                         <Plus className="w-4 h-4 mr-1" />
                         新增病程
                       </Button>

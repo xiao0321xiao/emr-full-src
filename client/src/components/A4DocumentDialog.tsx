@@ -29,9 +29,18 @@ import {
   Copy,
   Search,
   GripVertical,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  printFromDom,
+  exportImageFromDom,
+  exportPdfFromDom,
+} from '@client/src/utils/print-pipeline';
+import SendEmailDialog, { type EmailAttachmentItem } from './SendEmailDialog';
+import { buildEmailSubject } from '@client/src/utils/email-templates';
+import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
 
 // ===== 类型定义 =====
 
@@ -58,7 +67,9 @@ export interface A4DocumentDialogProps {
   showToolbar?: boolean;
   onPrint?: () => void;
   onExportImage?: () => void;
+  onExportPdf?: () => void;
   onSave?: () => void;
+  printTitle?: string;
   showPageNumber?: boolean;
   paperWidthMm?: number;
   paperHeightMm?: number;
@@ -68,6 +79,16 @@ export interface A4DocumentDialogProps {
   referenceList?: ReferenceDoc[];
   onInsertToCursor?: (text: string) => void;
   contentId?: string;
+  // 发送给患者
+  showSendToPatient?: boolean;
+  patientName?: string;
+  patientEmail?: string;
+  patientKey?: string;
+  documentType?: string;
+  docRecordId?: string;
+  recordNo?: string;
+  generateDocHtml?: () => Promise<string> | string;
+  onEmailSent?: () => void;
 }
 
 export interface A4DocumentDialogRef {
@@ -90,7 +111,9 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       showToolbar = false,
       onPrint,
       onExportImage,
+      onExportPdf,
       onSave,
+      printTitle = title,
       showPageNumber = true,
       paperWidthMm = 210,
       paperHeightMm = 297,
@@ -99,10 +122,25 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       referenceList = [],
       onInsertToCursor,
       contentId,
+      showSendToPatient = false,
+      patientName = '',
+      patientEmail = '',
+      patientKey,
+      documentType,
+      docRecordId,
+      recordNo,
+      generateDocHtml,
+      onEmailSent,
     } = props;
 
     const [searchKeyword, setSearchKeyword] = useState('');
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+    const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+    const [emailPreparing, setEmailPreparing] = useState(false);
+    const [emailSubject, setEmailSubject] = useState('');
+    const [emailHtml, setEmailHtml] = useState('');
+    const [emailDocHtml, setEmailDocHtml] = useState('');
+    const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
     const [activeType, setActiveType] = useState<string>('all');
     const previewRef = useRef<HTMLDivElement>(null);
     const paperRef = useRef<HTMLDivElement>(null);
@@ -206,6 +244,56 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     const selectedDoc =
       referenceList.find((d: ReferenceDoc) => d.id === selectedDocId) ?? null;
 
+    const handleSendEmail = useCallback(async () => {
+      if (!patientEmail) {
+        toast.warning('该患者未设置邮箱');
+        return;
+      }
+      setEmailPreparing(true);
+      try {
+        let docHtml = '';
+        if (generateDocHtml) {
+          docHtml = await generateDocHtml();
+        } else if (paperRef.current) {
+          docHtml = paperRef.current.outerHTML;
+        }
+        setEmailDocHtml(docHtml);
+
+        const subj = buildEmailSubject(documentType || title, patientName);
+        setEmailSubject(subj);
+
+        const genericHtml = buildGenericEmailHtml(patientName, documentType || title, recordNo || '');
+        setEmailHtml(genericHtml);
+
+        if (docHtml) {
+          const filename = `${documentType || '文书'}_${patientName}_${recordNo || '001'}.pdf`;
+          try {
+            const pdfResult = await generatePdfBase64FromHtml({
+              html: docHtml,
+              filename,
+            });
+            const sizeBytes = Math.round((pdfResult.base64.length * 3) / 4);
+            setEmailAttachments([{
+              filename: pdfResult.filename,
+              contentBase64: pdfResult.base64,
+              size: formatFileSize(sizeBytes),
+              type: 'application/pdf',
+            }]);
+          } catch (pdfErr) {
+            logger.warn('生成PDF附件失败', pdfErr);
+            setEmailAttachments([]);
+          }
+        }
+
+        setEmailDialogOpen(true);
+      } catch (err) {
+        logger.error('准备邮件失败', err);
+        toast.error('准备邮件失败');
+      } finally {
+        setEmailPreparing(false);
+      }
+    }, [patientName, patientEmail, documentType, title, recordNo, generateDocHtml]);
+
     const handleToggleReference = () => {
       if (onShowReferenceChange) {
         onShowReferenceChange(!showReference);
@@ -260,7 +348,8 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     }, [open]);
 
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <>
+        <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className="p-0 overflow-hidden flex flex-col a4-editor-dialog"
           id={contentId}
@@ -303,6 +392,21 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     打印
                   </Button>
                 )}
+                {!onPrint && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (paperRef.current) {
+                        printFromDom(paperRef.current, printTitle);
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <Printer className="w-4 h-4 mr-1" />
+                    打印
+                  </Button>
+                )}
                 {onExportImage && (
                   <Button
                     variant="ghost"
@@ -312,6 +416,67 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                   >
                     <ImageIcon className="w-4 h-4 mr-1" />
                     导出图片
+                  </Button>
+                )}
+                {!onExportImage && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      if (paperRef.current) {
+                        try {
+                          await exportImageFromDom(paperRef.current, printTitle);
+                        } catch {
+                          // toast already shown
+                        }
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <ImageIcon className="w-4 h-4 mr-1" />
+                    导出图片
+                  </Button>
+                )}
+                {onExportPdf && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onExportPdf}
+                    className="h-8 text-xs"
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    导出PDF
+                  </Button>
+                )}
+                {!onExportPdf && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      if (paperRef.current) {
+                        try {
+                          await exportPdfFromDom(paperRef.current, printTitle);
+                        } catch {
+                          // toast already shown
+                        }
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    导出PDF
+                  </Button>
+                )}
+                {showSendToPatient && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSendEmail}
+                    disabled={emailPreparing}
+                    className="h-8 text-xs"
+                  >
+                    <Mail className="w-4 h-4 mr-1" />
+                    发送给患者
                   </Button>
                 )}
                 {/* 参考资料切换按钮 */}
@@ -518,9 +683,72 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           </div>
         </DialogContent>
       </Dialog>
+
+      <SendEmailDialog
+        open={emailDialogOpen}
+        onOpenChange={setEmailDialogOpen}
+        patientName={patientName}
+        patientEmail={patientEmail}
+        patientKey={patientKey}
+        documentType={documentType || title}
+        docRecordId={docRecordId}
+        recordNo={recordNo}
+        defaultSubject={emailSubject}
+        emailHtml={emailHtml}
+        attachments={emailAttachments}
+        docPreviewHtml={emailDocHtml}
+        onSent={onEmailSent}
+      />
+      </>
     );
   },
 );
+
+function buildGenericEmailHtml(patientName: string, docName: string, recordNo: string): string {
+  const now = new Date().toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit',
+  });
+  const hospitalName = '奶龙国第一人民医院';
+  const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+
+  return `
+    <!DOCTYPE html>
+    <html lang="zh-CN">
+    <head><meta charset="UTF-8" /><title>${docName}</title></head>
+    <body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f3f4f6; padding: 24px 0;">
+        <tr><td align="center">
+          <table width="680" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden;">
+            <tr><td style="background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%); padding: 20px 32px;">
+              <div style="color: #ffffff; font-size: 18px; font-weight: 600;">${hospitalName}</div>
+              <div style="color: rgba(255,255,255,0.7); font-size: 11px; letter-spacing: 1px; margin-top: 2px;">${hospitalEn}</div>
+            </td></tr>
+            <tr><td style="padding: 32px 40px 24px 40px;">
+              <h1 style="margin: 0 0 24px 0; font-size: 20px; color: #1f2937; text-align: center; font-weight: 600;">【${docName}】已为您开具</h1>
+              <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 16px; font-weight: 500;">${patientName}您好！</p>
+              <p style="margin: 0 0 16px 0; line-height: 1.8; color: #374151; font-size: 15px;">
+                医生已为您开具《${docName}》，相关文件已作为附件随本邮件发送，请查阅。
+              </p>
+              <p style="margin: 0 0 16px 0; line-height: 1.8; color: #374151; font-size: 15px;">
+                如有疑问请致电我院导诊台，或前往相应科室咨询。
+              </p>
+              <div style="margin-top: 32px; text-align: right; color: #4b5563;">
+                <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 500;">${hospitalName}</p>
+                <p style="margin: 0; font-size: 13px; color: #9ca3af;">${now}</p>
+              </div>
+            </td></tr>
+            <tr><td style="padding: 16px 40px 24px 40px; border-top: 1px solid #f3f4f6;">
+              <p style="margin: 0; font-size: 12px; color: #9ca3af; text-align: center;">本邮件由系统自动发送，请勿直接回复。</p>
+            </td></tr>
+          </table>
+        </td></tr>
+      </table>
+    </body>
+    </html>
+  `;
+}
 
 // ===== A4 纸张组件（min-height 模式，内容多时纵向延伸） =====
 

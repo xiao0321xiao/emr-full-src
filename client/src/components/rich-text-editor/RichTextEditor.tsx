@@ -62,6 +62,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 
 /* ========= 配置常量 ========= */
 
@@ -180,24 +181,6 @@ const FIELD_GROUPS: { group: string; fields: { key: string; label: string }[] }[
 
 /* ========= 字段类型字典 Mock 数据 ========= */
 
-const MOCK_DIAGNOSES = [
-  { code: 'F31', name: '双相情感障碍' },
-  { code: 'F32', name: '抑郁发作' },
-  { code: 'F33', name: '复发性抑郁障碍' },
-  { code: 'F41.1', name: '广泛性焦虑障碍' },
-  { code: 'F20', name: '精神分裂症' },
-  { code: 'F43.1', name: '创伤后应激障碍' },
-  { code: 'F42', name: '强迫性障碍' },
-  { code: 'F51.0', name: '失眠症' },
-  { code: 'F10', name: '酒精依赖综合征' },
-  { code: 'F60.3', name: '边缘型人格障碍' },
-  { code: 'F06.7', name: '轻度认知障碍' },
-  { code: 'F90.0', name: '注意缺陷多动障碍' },
-  { code: 'F84.0', name: '孤独症谱系障碍' },
-  { code: 'F34.1', name: '恶劣心境' },
-  { code: 'F40.0', name: '场所恐惧症' },
-];
-
 const MOCK_DEPARTMENTS = [
   { code: 'PSY', name: '精神心理科' },
   { code: 'NEU', name: '神经内科' },
@@ -312,6 +295,8 @@ type FieldCategory =
 function detectFieldType(fieldKey: string, fieldLabel?: string): FieldCategory {
   const key = fieldKey.toLowerCase();
   const label = fieldLabel || '';
+  // 显式日期/时间字段（确保死亡时间等字段正确识别为日期类）
+  if (key === 'deathtime' || key === 'deathdatetime') return 'date';
   if (/diagnos/.test(key) || /诊断|诊/.test(label)) return 'diagnosis';
   if (/date|time/.test(key) || /日期|时间/.test(label)) return 'date';
   if (/dept|department/.test(key) || /科室/.test(label)) return 'department';
@@ -681,6 +666,7 @@ export default function RichTextEditor({
 
   const [showRuler, setShowRuler] = useState(initialShowRuler);
   const [showGrid, setShowGrid] = useState(initialShowGrid);
+  const [showEditorMarks, setShowEditorMarks] = useState(false);
   const [pageNumberEnabledInternal, setPageNumberEnabledInternal] = useState(true);
   const isPageNumberControlled = pageNumberEnabledProp !== undefined;
   const pageNumberEnabled = isPageNumberControlled ? pageNumberEnabledProp! : pageNumberEnabledInternal;
@@ -799,6 +785,13 @@ export default function RichTextEditor({
   const fieldPopoverRef = useRef<HTMLDivElement | null>(null);
   const [fieldManualInputMode, setFieldManualInputMode] = useState(false);
   const [activeFieldCategory, setActiveFieldCategory] = useState<FieldCategory>('general');
+
+  // 诊断气泡：已选诊断条目（结构化，便于多选/主诊断/删除操作）
+  const [diagnosisItems, setDiagnosisItems] = useState<Array<{ name: string; code: string; isPrimary: boolean }>>([]);
+  // 诊断气泡：ICD 搜索结果
+  const [icdSearchResults, setIcdSearchResults] = useState<IcdEntry[]>([]);
+  // 诊断气泡：防抖后的搜索关键词
+  const [debouncedFieldSearchText, setDebouncedFieldSearchText] = useState('');
   const formatBrushStyles = useRef<{
     color?: string;
     bgColor?: string;
@@ -1674,7 +1667,15 @@ export default function RichTextEditor({
       setActiveFieldCategory(category);
       setActiveFieldType(fieldTypes?.[key]?.type || 'text');
       setFieldSearchText('');
+      setDebouncedFieldSearchText('');
+      setIcdSearchResults([]);
       setFieldManualInputMode(false);
+      // 诊断类：解析已有值为结构化条目
+      if (category === 'diagnosis') {
+        setDiagnosisItems(parseDiagnosisItems(savedValue));
+      } else {
+        setDiagnosisItems([]);
+      }
       activeFieldElRef.current = fieldEl;
       // 计算字段元素位置（fixed 定位用视口坐标），并做边界检查
       const rect = fieldEl.getBoundingClientRect();
@@ -1691,7 +1692,7 @@ export default function RichTextEditor({
         left = Math.min(left, window.innerWidth - popoverWidth - 8);
       }
       // 底部空间不足时显示在上方
-      const popoverMaxHeight = 320;
+      const popoverMaxHeight = 360;
       const spaceBelow = window.innerHeight - rect.bottom - 8;
       let top: number;
       let positionAbove = false;
@@ -1703,6 +1704,37 @@ export default function RichTextEditor({
       }
       setFieldPopoverPos({ top, left, positionAbove } as { top: number; left: number; positionAbove?: boolean });
       setFieldDialogOpen(true);
+      return;
+    }
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    const node = range.startContainer;
+    if (node.nodeType !== Node.TEXT_NODE) return;
+    const text = node.textContent || '';
+    const offset = range.startOffset;
+    const charBefore = offset > 0 ? text.charAt(offset - 1) : '';
+    const charAt = offset < text.length ? text.charAt(offset) : '';
+    let checkChar = '';
+    let checkOffset = -1;
+    if (charBefore === '☐' || charBefore === '☑') {
+      checkChar = charBefore;
+      checkOffset = offset - 1;
+    } else if (charAt === '☐' || charAt === '☑') {
+      checkChar = charAt;
+      checkOffset = offset;
+    }
+    if (checkChar && checkOffset >= 0) {
+      e.preventDefault();
+      const newChar = checkChar === '☐' ? '☑' : '☐';
+      const newText = text.substring(0, checkOffset) + newChar + text.substring(checkOffset + 1);
+      node.textContent = newText;
+      const newRange = document.createRange();
+      newRange.setStart(node, checkOffset + 1);
+      newRange.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(newRange);
+      handleInput();
     }
   };
 
@@ -1774,13 +1806,71 @@ export default function RichTextEditor({
 
   const QUICK_PHRASES = ['无特殊', '未见异常', '定期复查', '注意休息', '继续观察'];
 
+  // ========== 诊断字段气泡辅助函数 ==========
+
+  // 清理 ICD 编码前缀（icd11:/icd10:/init:）
+  const cleanIcdCode = (code: string): string => {
+    return code.replace(/^(icd1[01]:|init:)/i, '').trim();
+  };
+
+  // 格式化单条诊断显示：名称（编码）
+  const formatDiagnosisDisplay = (name: string, code: string): string => {
+    const cleanCode = cleanIcdCode(code);
+    if (cleanCode) {
+      return `${name}（${cleanCode}）`;
+    }
+    return name;
+  };
+
+  // 解析已有文本为诊断条目数组（支持带编号和不带编号格式）
+  const parseDiagnosisItems = (text: string): Array<{ name: string; code: string; isPrimary: boolean }> => {
+    if (!text.trim()) return [];
+    const lines = text.split('\n').filter((line) => line.trim().length > 0);
+    const items: Array<{ name: string; code: string; isPrimary: boolean }> = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].replace(/^\s*\d+\.\s*/, '').replace(/\s*★主诊断\s*$/, '').trim();
+      // 去掉 init: 前缀
+      const cleanedLine = line.replace(/^init:/i, '');
+      const match = cleanedLine.match(/^(.+?)[（(]([^()（）]+)[)）]\s*$/);
+      let name: string = cleanedLine;
+      let code: string = '';
+      if (match) {
+        name = match[1].trim();
+        code = cleanIcdCode(match[2].trim());
+      }
+      const key = `${name.toLowerCase()}|${code.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({ name, code, isPrimary: i === 0 });
+    }
+    return items;
+  };
+
+  // 将诊断条目格式化为最终字符串（带编号 + ★主诊断）
+  const formatDiagnosisItemsText = (items: Array<{ name: string; code: string; isPrimary: boolean }>): string => {
+    if (items.length === 0) return '';
+    return items
+      .map((item, index) => {
+        const display = formatDiagnosisDisplay(item.name, item.code);
+        const primaryTag = item.isPrimary ? '  ★主诊断' : '';
+        return `${index + 1}. ${display}${primaryTag}`;
+      })
+      .join('\n');
+  };
+
   const handleFieldConfirm = () => {
     if (activeFieldElRef.current && activeFieldKey) {
       const label = activeFieldLabel.replace(/[{}]/g, '');
-      if (activeFieldValue) {
+      // 诊断类：用结构化 items 格式化最终值
+      let finalValue = activeFieldValue;
+      if (activeFieldCategory === 'diagnosis') {
+        finalValue = formatDiagnosisItemsText(diagnosisItems);
+      }
+      if (finalValue) {
         // 有值时：花括号包裹值 {选中值}，保留 data-value
-        activeFieldElRef.current.textContent = `{${activeFieldValue}}`;
-        activeFieldElRef.current.setAttribute('data-value', activeFieldValue);
+        activeFieldElRef.current.textContent = `{${finalValue}}`;
+        activeFieldElRef.current.setAttribute('data-value', finalValue);
         activeFieldElRef.current.setAttribute('data-label', label);
       } else {
         // 无值时：恢复为 {字段名} 占位符样式，去掉 data-value
@@ -1788,7 +1878,7 @@ export default function RichTextEditor({
         activeFieldElRef.current.removeAttribute('data-value');
         activeFieldElRef.current.setAttribute('data-label', label);
       }
-      onFieldChange?.(activeFieldKey, activeFieldValue);
+      onFieldChange?.(activeFieldKey, finalValue);
       handleInput();
     }
     setFieldDialogOpen(false);
@@ -1809,6 +1899,40 @@ export default function RichTextEditor({
       setTimeout(() => editorRef.current?.focus(), 0);
     }
   };
+
+  // 诊断字段：搜索关键词防抖（200ms）
+  useEffect(() => {
+    if (activeFieldCategory !== 'diagnosis') return;
+    const timer = setTimeout(() => {
+      setDebouncedFieldSearchText(fieldSearchText);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [fieldSearchText, activeFieldCategory]);
+
+  // 诊断字段：防抖后调用 ICD 搜索
+  useEffect(() => {
+    if (activeFieldCategory !== 'diagnosis') return;
+    const kw = debouncedFieldSearchText.trim();
+    if (!kw) {
+      setIcdSearchResults([]);
+      return;
+    }
+    const results = searchIcd(kw, { limit: 30, version: 'all' });
+    setIcdSearchResults(results);
+  }, [debouncedFieldSearchText, activeFieldCategory]);
+
+  // 诊断字段：手动输入模式切换或 activeFieldValue 变化时，重新解析结构化条目
+  useEffect(() => {
+    if (activeFieldCategory !== 'diagnosis') return;
+    if (fieldManualInputMode) {
+      setDiagnosisItems(parseDiagnosisItems(activeFieldValue));
+    }
+  }, [fieldManualInputMode, activeFieldValue, activeFieldCategory]);
+
+  // 诊断字段：组件挂载时预加载 ICD-10 数据
+  useEffect(() => {
+    void loadIcd10();
+  }, []);
 
   // 字段浮层：点击外部自动收起
   useEffect(() => {
@@ -2789,6 +2913,28 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; padding: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+        .rich-editor-wrapper [contenteditable] {
+          word-break: break-word;
+          overflow-wrap: anywhere;
+          box-sizing: border-box;
+        }
+        .rich-editor-wrapper .show-marks > p::after,
+        .rich-editor-wrapper .show-marks > div::after,
+        .rich-editor-wrapper .show-marks > h1::after,
+        .rich-editor-wrapper .show-marks > h2::after,
+        .rich-editor-wrapper .show-marks > h3::after,
+        .rich-editor-wrapper .show-marks > h4::after,
+        .rich-editor-wrapper .show-marks > ul > li::after,
+        .rich-editor-wrapper .show-marks > ol > li::after {
+          content: '¶';
+          color: #94a3b8;
+          font-size: 0.75em;
+          margin-left: 2px;
+          font-weight: normal;
+          user-select: none;
+          pointer-events: none;
+          opacity: 0.7;
+        }
         /* 二级标题（去掉左侧竖线） */
         .rich-editor-wrapper .section-title,
         .rich-editor-wrapper h2 {
@@ -3431,6 +3577,18 @@ export default function RichTextEditor({
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
+            {/* 组 10.5：显示编辑标记 */}
+            <ToolbarButton
+              onClick={() => setShowEditorMarks(!showEditorMarks)}
+              title={showEditorMarks ? '隐藏编辑标记' : '显示编辑标记'}
+              active={showEditorMarks}
+              className="h-7 w-7 rounded-sm"
+            >
+              <span className="text-sm font-serif" style={{ lineHeight: 1 }}>¶</span>
+            </ToolbarButton>
+
+            <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
+
             {/* 组 11：搜索框 */}
             <div className="relative flex items-center flex-shrink-0" style={{ width: '200px' }}>
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -3639,7 +3797,7 @@ export default function RichTextEditor({
             className="mx-auto paper-container"
             style={{
               width: `calc(${paperWidth}mm * ${zoomLevel / 100} + 80px)`,
-              padding: '40px 40px 40px 40px',
+              padding: '24px 40px',
               boxSizing: 'border-box',
             }}
           >
@@ -3765,7 +3923,7 @@ export default function RichTextEditor({
                     onKeyDown={handleEditorKeyDown}
                     onMouseDown={handleTableColResizeMouseDown}
                     data-placeholder={placeholder}
-                    className="outline-none flex-1"
+                    className={`outline-none flex-1 ${showEditorMarks ? 'show-marks' : ''}`}
                     style={{ minHeight: '200px' }}
                   />
 
@@ -4250,7 +4408,7 @@ export default function RichTextEditor({
             left: `${fieldPopoverPos.left}px`,
             width: '360px',
             maxWidth: 'calc(100vw - 16px)',
-            maxHeight: '320px',
+            maxHeight: '360px',
             transform: fieldPopoverPos.positionAbove ? 'translateY(-100%)' : 'none',
             marginTop: fieldPopoverPos.positionAbove ? '-4px' : '0',
           }}
@@ -4283,56 +4441,141 @@ export default function RichTextEditor({
           </div>
 
           {/* 内容区 */}
-          <div className="overflow-y-auto" style={{ maxHeight: '248px' }}>
-            {/* 诊断类：ICD 搜索表格 */}
+          <div className="overflow-y-auto" style={{ maxHeight: '284px' }}>
+            {/* 诊断类：ICD 搜索 + 多选 + 主诊断 */}
             {activeFieldCategory === 'diagnosis' && !fieldManualInputMode && (
-              <div className="p-3 space-y-2">
-                <div className="relative">
-                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    placeholder="搜索诊断名称或ICD编码"
-                    value={fieldSearchText}
-                    onChange={(e) => setFieldSearchText(e.target.value)}
-                    className="pl-8 h-8 text-sm"
-                    autoFocus
-                  />
-                </div>
-                <div className="border border-slate-200 rounded-md overflow-hidden">
-                  <div className="grid grid-cols-[60px_1fr] bg-slate-50 text-xs text-slate-500 px-2 py-1.5 border-b border-slate-200 font-medium">
-                    <span>编码</span>
-                    <span>诊断名称</span>
+              <div className="flex flex-col" style={{ maxHeight: '280px' }}>
+                {/* 顶部搜索框 */}
+                <div className="p-3 pb-2 flex-shrink-0">
+                  <div className="relative">
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      placeholder="搜索诊断名称或ICD编码"
+                      value={fieldSearchText}
+                      onChange={(e) => setFieldSearchText(e.target.value)}
+                      className="pl-8 h-8 text-sm"
+                      autoFocus
+                    />
                   </div>
-                  <div style={{ maxHeight: '160px', overflowY: 'auto' }}>
-                    {MOCK_DIAGNOSES.filter(
-                      (d) =>
-                        d.name.includes(fieldSearchText) ||
-                        d.code.toLowerCase().includes(fieldSearchText.toLowerCase())
-                    ).length === 0 ? (
-                      <div className="py-6 text-center text-sm text-slate-400">无匹配结果</div>
-                    ) : (
-                      MOCK_DIAGNOSES.filter(
-                        (d) =>
-                          d.name.includes(fieldSearchText) ||
-                          d.code.toLowerCase().includes(fieldSearchText.toLowerCase())
-                      ).map((item) => {
-                        const displayValue = `${item.name}（${item.code}）`;
+                </div>
+                {/* 中间搜索结果列表 */}
+                <div className="px-3 flex-1 overflow-y-auto" style={{ maxHeight: '160px', minHeight: '60px' }}>
+                  {debouncedFieldSearchText.trim() && icdSearchResults.length === 0 ? (
+                    <div className="py-6 text-center text-sm text-slate-400">无匹配结果</div>
+                  ) : !debouncedFieldSearchText.trim() ? (
+                    <div className="py-4 text-center text-xs text-slate-400">输入关键词搜索诊断</div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-md overflow-hidden">
+                      {icdSearchResults.slice(0, 20).map((item) => {
+                        const cleanCode = cleanIcdCode(item.code);
+                        const isSelected = diagnosisItems.some(
+                          (d) => d.name === item.name && cleanIcdCode(d.code) === cleanCode
+                        );
                         return (
                           <button
-                            key={item.code}
+                            key={item.key}
                             type="button"
-                            className={`w-full grid grid-cols-[60px_1fr] px-2 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 transition-colors ${
-                              activeFieldValue === displayValue ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
+                            className={`w-full grid grid-cols-[60px_1fr_20px] px-2 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 transition-colors items-center ${
+                              isSelected ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
                             }`}
                             onClick={() => {
-                              setActiveFieldValue(displayValue);
-                              handleFieldConfirm();
+                              if (isSelected) return;
+                              const newItem = { name: item.name, code: cleanCode, isPrimary: false };
+                              setDiagnosisItems((prev) => {
+                                const next = [...prev, newItem];
+                                // 第一条自动设为主诊断
+                                if (next.length === 1) {
+                                  next[0].isPrimary = true;
+                                }
+                                // 同步更新 activeFieldValue
+                                const text = formatDiagnosisItemsText(next);
+                                setActiveFieldValue(text);
+                                return next;
+                              });
                             }}
                           >
-                            <span className="font-mono text-xs text-slate-500">{item.code}</span>
-                            <span>{item.name}</span>
+                            <span className="font-mono text-xs text-slate-500 truncate">{cleanCode}</span>
+                            <span className="truncate">{item.name}</span>
+                            <span className="text-blue-600 text-sm text-center">{isSelected ? '✓' : ''}</span>
                           </button>
                         );
-                      })
+                      })}
+                    </div>
+                  )}
+                </div>
+                {/* 底部已选诊断列表 */}
+                <div className="px-3 py-2 border-t border-slate-100 bg-slate-50 flex-shrink-0">
+                  <div className="text-xs text-slate-500 mb-1.5 font-medium flex items-center justify-between">
+                    <span>已选诊断（{diagnosisItems.length}）</span>
+                    {diagnosisItems.length > 0 && (
+                      <button
+                        type="button"
+                        className="text-xs text-slate-400 hover:text-red-500"
+                        onClick={() => {
+                          setDiagnosisItems([]);
+                          setActiveFieldValue('');
+                        }}
+                      >
+                        清空
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-1" style={{ maxHeight: '80px', overflowY: 'auto' }}>
+                    {diagnosisItems.length === 0 ? (
+                      <div className="py-2 text-center text-xs text-slate-400">暂无已选诊断</div>
+                    ) : (
+                      diagnosisItems.map((item, index) => (
+                        <div
+                          key={`${item.name}-${item.code}-${index}`}
+                          className="flex items-center gap-1.5 px-2 py-1 bg-white rounded border border-slate-200 text-xs"
+                        >
+                          <span className="text-slate-400 font-mono w-4 flex-shrink-0">{index + 1}.</span>
+                          <span className="flex-1 truncate text-slate-700">
+                            {formatDiagnosisDisplay(item.name, item.code)}
+                          </span>
+                          {item.isPrimary ? (
+                            <span className="flex-shrink-0 text-amber-500 font-medium" title="主诊断">★主诊断</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="flex-shrink-0 text-slate-400 hover:text-amber-500 transition-colors"
+                              onClick={() => {
+                                setDiagnosisItems((prev) => {
+                                  // 将选中的移到第一位并设为主诊断
+                                  const target = prev[index];
+                                  const others = prev.filter((_, i) => i !== index);
+                                  const next = [{ ...target, isPrimary: true }, ...others.map((d) => ({ ...d, isPrimary: false }))];
+                                  const text = formatDiagnosisItemsText(next);
+                                  setActiveFieldValue(text);
+                                  return next;
+                                });
+                              }}
+                              title="设为主诊断"
+                            >
+                              设主
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="flex-shrink-0 text-slate-300 hover:text-red-500 transition-colors"
+                            onClick={() => {
+                              setDiagnosisItems((prev) => {
+                                let next = prev.filter((_, i) => i !== index);
+                                // 删除后如果没有主诊断，第一条设为主诊断
+                                if (next.length > 0 && !next.some((d) => d.isPrimary)) {
+                                  next = next.map((d, i) => ({ ...d, isPrimary: i === 0 }));
+                                }
+                                const text = formatDiagnosisItemsText(next);
+                                setActiveFieldValue(text);
+                                return next;
+                              });
+                            }}
+                            title="删除"
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))
                     )}
                   </div>
                 </div>

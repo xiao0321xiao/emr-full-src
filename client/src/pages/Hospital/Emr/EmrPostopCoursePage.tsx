@@ -472,9 +472,8 @@ img { max-width: 100%; }
         onOpenChange={setIsEditing}
         title="编辑术后首次病程记录"
         showToolbar={true}
+        printTitle="术后首次病程记录"
         onSave={() => handleSave('saved')}
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
         paperPadding="20mm 25mm"
         showPageNumber={false}
         showCloseButton={false}

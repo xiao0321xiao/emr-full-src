@@ -167,6 +167,7 @@ export default function EmrOutpatientNewPage() {
     address: '',
     occupation: '',
     phone: '',
+    email: '',
     idCard: '',
     contactPerson: '',
     contactPhone: '',
@@ -550,6 +551,26 @@ export default function EmrOutpatientNewPage() {
     setSelectedPatient(patient);
     setSearchKeyword(patient.name);
     setShowPatientList(false);
+
+    // 回填科室：按 name 匹配 CLINIC_DEPARTMENTS，匹配不上保留默认全科
+    const p = patient as unknown as Record<string, unknown>;
+    const deptName = (p.department as string) || '';
+    if (deptName) {
+      const matched = CLINIC_DEPARTMENTS.find((d) => d.name === deptName);
+      if (matched) {
+        setDept(matched.key);
+      }
+    }
+
+    // 回填诊断：如果患者有 diagnosis，回填到 formData 的 diagnosis 和 preliminaryDiagnosis
+    const diagnosis = (p.diagnosis as string) || '';
+    if (diagnosis) {
+      setFormData((prev) => ({
+        ...prev,
+        diagnosis: prev.diagnosis || diagnosis,
+        preliminaryDiagnosis: prev.preliminaryDiagnosis || diagnosis,
+      }));
+    }
   };
 
   const handleCreateNewPatient = async () => {
@@ -578,6 +599,7 @@ export default function EmrOutpatientNewPage() {
       address: selectedPatient.address || '',
       occupation: (p.occupation as string) || '',
       phone: selectedPatient.phone || '',
+      email: (selectedPatient as { email?: string }).email || '',
       idCard: selectedPatient.idCard || '',
       contactPerson: (p.contactPerson as string) || '',
       contactPhone: (p.contactPhone as string) || '',
@@ -600,6 +622,7 @@ export default function EmrOutpatientNewPage() {
         birthDate: patientEditForm.birthDate || undefined,
         address: patientEditForm.address || undefined,
         phone: patientEditForm.phone || undefined,
+        email: patientEditForm.email || undefined,
         idCard: patientEditForm.idCard || undefined,
       });
       if (updated) {
@@ -771,7 +794,7 @@ export default function EmrOutpatientNewPage() {
                 width: '794px',
                 maxWidth: '100%',
                 minHeight: '1123px',
-                padding: '48px 56px',
+                padding: '75px',
               }}
             >
           {/* 页面标题区 */}
@@ -821,31 +844,73 @@ export default function EmrOutpatientNewPage() {
                     {searchingPatient && (
                       <div className="px-3 py-2 text-xs text-slate-400">搜索中...</div>
                     )}
-                    {!searchingPatient && patientResults.length > 0 && patientResults.map((p) => (
-                      <div
-                        key={p.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-0"
-                        onClick={() => handleSelectPatient(p)}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <User className="w-4 h-4 text-blue-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800">
-                              {p.name}
-                              <Badge variant="secondary" className="ml-1.5 text-[10px] align-middle">
-                                {p.gender || '未知'}
-                              </Badge>
+                    {!searchingPatient && patientResults.length === 0 && searchKeyword.trim() && (
+                      <div className="px-3 py-4 text-center text-xs text-slate-400">未找到匹配患者</div>
+                    )}
+                    {!searchingPatient && patientResults.length > 0 && (() => {
+                      const inpatientGroup = patientResults.filter(
+                        (p) => p.patientType === 'inpatient' || p.patientType === '住院',
+                      );
+                      const outpatientGroup = patientResults.filter(
+                        (p) => p.patientType !== 'inpatient' && p.patientType !== '住院',
+                      );
+
+                      const renderPatientItem = (p: EmrPatient) => {
+                        const pExtra = p as unknown as Record<string, unknown>;
+                        const noDisplay =
+                          (pExtra.outpatientNo as string) ||
+                          (pExtra.inpatientNo as string) ||
+                          p.patientNo ||
+                          p.id;
+                        return (
+                          <div
+                            key={p.id}
+                            className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-0"
+                            onClick={() => handleSelectPatient(p)}
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                                <User className="w-4 h-4 text-blue-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-slate-800">
+                                  {p.name}
+                                  <Badge variant="secondary" className="ml-1.5 text-[10px] align-middle">
+                                    {p.gender || '未知'}
+                                  </Badge>
+                                </div>
+                                <div className="text-xs text-slate-500 truncate">
+                                  {noDisplay} · {p.age ? `${p.age}岁` : ''}
+                                  {p.phone ? ` · ${p.phone}` : ''}
+                                  {(pExtra.department as string) ? ` · ${pExtra.department as string}` : ''}
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-xs text-slate-500 truncate">
-                              {p.patientNo || p.id} · {p.age ? `${p.age}岁` : ''}
-                              {p.phone ? ` · ${p.phone}` : ''}
-                            </div>
                           </div>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      };
+
+                      return (
+                        <>
+                          {inpatientGroup.length > 0 && (
+                            <div>
+                              <div className="text-xs text-slate-500 px-3 py-1.5 bg-slate-50 border-b border-slate-100 font-medium">
+                                住院患者
+                              </div>
+                              {inpatientGroup.map(renderPatientItem)}
+                            </div>
+                          )}
+                          {outpatientGroup.length > 0 && (
+                            <div>
+                              <div className="text-xs text-slate-500 px-3 py-1.5 bg-slate-50 border-b border-slate-100 font-medium">
+                                门诊患者
+                              </div>
+                              {outpatientGroup.map(renderPatientItem)}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                     {/* 新增患者入口 */}
                     {!searchingPatient && searchKeyword.trim() && (
                       <div className="border-t border-slate-100">
@@ -897,13 +962,43 @@ export default function EmrOutpatientNewPage() {
                     </span>
                   </div>
                   <div className="text-sm text-slate-500 mt-0.5">
-                    {selectedPatient.patientNo && `病历号：${selectedPatient.patientNo} · `}
-                    {selectedPatient.phone ? `电话：${selectedPatient.phone}` : '电话：未填写'}
+                    {(() => {
+                      const p = selectedPatient as unknown as Record<string, unknown>;
+                      const isInpatient =
+                        p.patientType === 'inpatient' || p.patientType === '住院';
+                      const noValue = isInpatient
+                        ? (p.inpatientNo as string) || selectedPatient.patientNo
+                        : (p.outpatientNo as string) || selectedPatient.patientNo;
+                      const noLabel = isInpatient ? '住院号' : '门诊号';
+                      return (
+                        <>
+                          {noValue && `${noLabel}：${noValue} · `}
+                          {selectedPatient.phone ? `电话：${selectedPatient.phone}` : '电话：未填写'}
+                        </>
+                      );
+                    })()}
                   </div>
                   <div className="text-xs text-slate-400 mt-0.5">
                     {selectedPatient.idCard ? `身份证：${selectedPatient.idCard}` : '身份证：未填写'}
                     {selectedPatient.address ? ` · 住址：${selectedPatient.address}` : ''}
                   </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {(selectedPatient as { email?: string }).email
+                      ? `邮箱：${(selectedPatient as { email?: string }).email}`
+                      : '邮箱：未填写'}
+                  </div>
+                  {(() => {
+                    const p = selectedPatient as unknown as Record<string, unknown>;
+                    const dept = (p.department as string) || '';
+                    const diagnosis = (p.diagnosis as string) || '';
+                    if (!dept && !diagnosis) return null;
+                    return (
+                      <div className="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                        {dept && <span>科室：{dept}</span>}
+                        {diagnosis && <span>诊断：{diagnosis}</span>}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-col items-end gap-2 flex-shrink-0">
                   <Badge variant="default" className="bg-emerald-500">已选择</Badge>
@@ -1413,13 +1508,22 @@ export default function EmrOutpatientNewPage() {
                 />
               </div>
               <div>
-                <label className="text-sm text-slate-600 mb-1 block">身份证号</label>
+                <label className="text-sm text-slate-600 mb-1 block">电子邮箱</label>
                 <Input
-                  value={patientEditForm.idCard}
-                  onChange={(e) => setPatientEditForm((p) => ({ ...p, idCard: e.target.value }))}
-                  placeholder="身份证号码"
+                  value={patientEditForm.email}
+                  onChange={(e) => setPatientEditForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="xx@xx.xx"
+                  type="email"
                 />
               </div>
+            </div>
+            <div>
+              <label className="text-sm text-slate-600 mb-1 block">身份证号</label>
+              <Input
+                value={patientEditForm.idCard}
+                onChange={(e) => setPatientEditForm((p) => ({ ...p, idCard: e.target.value }))}
+                placeholder="身份证号码"
+              />
             </div>
             <div>
               <label className="text-sm text-slate-600 mb-1 block">住址</label>

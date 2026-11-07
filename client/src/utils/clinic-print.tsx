@@ -695,10 +695,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
        @page :first {
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
      * {
        box-sizing: border-box;
@@ -731,8 +731,8 @@ export function buildPrintHtml(
       gap: 16px;
     }
     .hospital-logo {
-      height: 70px;
-      width: 70px;
+      height: 41px;
+      width: 41px;
       flex-shrink: 0;
       border-radius: 50%;
       object-fit: cover;
@@ -741,6 +741,8 @@ export function buildPrintHtml(
       display: flex;
       flex-direction: column;
       justify-content: center;
+      align-items: center;
+      text-align: center;
     }
     .hospital-name {
       font-size: 24pt;
@@ -750,9 +752,9 @@ export function buildPrintHtml(
       margin: 0;
     }
     .hospital-en {
-      font-size: 11pt;
+      font-size: 10pt;
       color: #4a5568;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.32em;
       font-family: Georgia, serif;
       margin-top: 4px;
       line-height: 1.2;
@@ -1008,7 +1010,7 @@ export function buildPrintHtml(
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">奶龙国第一人民医院</div>
+        <div class="hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
       </div>
     </div>
     <div class="record-title">门（急）诊病历</div>

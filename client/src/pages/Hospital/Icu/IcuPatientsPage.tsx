@@ -223,7 +223,7 @@ export default function IcuPatientsPage() {
             <TableBody>
               {filtered.map((patient) => (
                 <TableRow key={patient.id} className="hover:bg-slate-50 cursor-pointer"
-                  onClick={() => navigate(`/hospital/icu/patient-overview`)}>
+                  onClick={() => navigate(`/hospital/icu/patients`)}>
                   <TableCell className="font-mono font-medium text-slate-700">{patient.bedNo}</TableCell>
                   <TableCell className="font-medium">{patient.name}</TableCell>
                   <TableCell>{patient.gender}</TableCell>

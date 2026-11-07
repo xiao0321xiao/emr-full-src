@@ -48,6 +48,8 @@
   font-size: 14px;
   line-height: 1.8;
   color: #000;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* 自定义 padding 变体（统一为 20mm，保留类名兼容调用方） */
@@ -163,6 +165,15 @@
 .a4-paper .section-block {
   page-break-inside: avoid;
   break-inside: avoid;
+}
+
+.a4-paper table { table-layout: fixed; width: 100%; }
+.a4-paper table td,
+.a4-paper table th {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  max-width: 0;
 }
 
 /* 标题避免出现在页尾 */

@@ -7,6 +7,13 @@ import {
   deleteDocRecord as apiDeleteDocRecord,
 } from '@client/src/api/emr-docs';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import {
+  matchPatient,
+  createPatient as apiCreatePatient,
+  getPatient,
+  getPatientHistory as apiGetPatientHistory,
+  generateMrNo as apiGenerateMrNo,
+} from '@client/src/api/patient';
 import { docTemplates } from '@client/src/data/doc-templates';
 import { getAllRecords as getAllClinicRecords } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
@@ -15,6 +22,8 @@ import type {
   DocRecordStatus,
   QcDocStatus,
   ClinicAssessmentResult,
+  PatientMaster,
+  PatientHistoryItem as PatientHistoryItemShared,
 } from '@shared/api.interface';
 
 export type HistoryDocType = 'inpatient' | 'outpatient' | 'leke' | 'past';
@@ -214,6 +223,8 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
       };
+      if (toSave.patientKey) updateBody.patientKey = toSave.patientKey;
+      if (toSave.mrNo) updateBody.mrNo = toSave.mrNo;
       if (toSave.qcStatus !== undefined) updateBody.qcStatus = toSave.qcStatus as QcDocStatus;
       if (toSave.qcComment !== undefined) updateBody.qcComment = toSave.qcComment;
       if (toSave.qcReviewer !== undefined) updateBody.qcReviewer = toSave.qcReviewer;
@@ -235,6 +246,8 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
       };
+      if (toSave.patientKey) createBody.patientKey = toSave.patientKey;
+      if (toSave.mrNo) createBody.mrNo = toSave.mrNo;
       if (toSave.qcStatus !== undefined) createBody.qcStatus = toSave.qcStatus as QcDocStatus;
       const res = await createDocRecord(createBody);
       // 删除旧的本地记录（旧 id）
@@ -898,6 +911,8 @@ export function createNewRecord(docId: number, docName: string): DocRecord {
     docName,
     patientId: '',
     patientName: '',
+    patientKey: '',
+    mrNo: '',
     formData: {},
     doctorName: '乐可',
     doctorSigned: false,
@@ -906,4 +921,231 @@ export function createNewRecord(docId: number, docName: string): DocRecord {
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/* ==================== 患者主索引（patientKey 模式）==================== */
+
+/**
+ * 匹配或创建患者主索引记录
+ * - 有 patientKey 时直接 getPatient 返回
+ * - 没有时先调 matchPatient；匹配成功→返回；匹配失败→createPatient 新建后返回
+ * - 全部失败时降级：从 patient-store 按姓名+电话匹配本地患者，或新建本地患者
+ */
+export async function matchOrCreatePatient(info: {
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  patientKey?: string;
+}): Promise<PatientMaster> {
+  const { patientKey, name, gender, age, phone, idCard, outpatientNo, inpatientNo } = info;
+
+  // 1. 已有 patientKey，直接查询
+  if (patientKey) {
+    try {
+      return await getPatient(patientKey);
+    } catch (err) {
+      logger.warn(`getPatient 失败 key=${patientKey}，降级走匹配流程`, err);
+    }
+  }
+
+  // 2. 尝试匹配
+  try {
+    const matchRes = await matchPatient({
+      name,
+      gender,
+      age,
+      phone,
+      idCard,
+      outpatientNo,
+      inpatientNo,
+    });
+    if (matchRes.matched && matchRes.patient) {
+      logger.debug(`患者匹配成功 name=${name} reason=${matchRes.matchReason}`);
+      return matchRes.patient;
+    }
+  } catch (err) {
+    logger.warn(`matchPatient 失败 name=${name}`, err);
+  }
+
+  // 3. 匹配失败，创建新患者
+  try {
+    const created = await apiCreatePatient({
+      name,
+      gender,
+      age,
+      phone,
+      idCard,
+      outpatientNo,
+      inpatientNo,
+    });
+    logger.debug(`患者创建成功 name=${name} key=${created.patientKey}`);
+    return created;
+  } catch (err) {
+    logger.warn(`createPatient 失败 name=${name}，降级到本地患者`, err);
+  }
+
+  // 4. 降级：从本地 patient-store 匹配或新建
+  //    动态 import 避免在顶部引入 patient-store 形成循环依赖风险
+  const { findExistingPatient, upsertGlobalPatient } = await import('./patient-store');
+  const existing = findExistingPatient(name, phone, idCard);
+  if (existing) {
+    logger.debug(`降级匹配到本地患者 name=${name} id=${existing.id}`);
+    return {
+      id: existing.id,
+      patientKey: existing.id,
+      name: existing.name,
+      gender: existing.gender,
+      age: String(existing.age || ''),
+      phone: existing.phone,
+      idCard: existing.idCard,
+      outpatientNos: existing.outpatientNo ? [existing.outpatientNo] : [],
+      inpatientNos: existing.inpatientNo ? [existing.inpatientNo] : [],
+      createdAt: existing.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  // 新建本地患者
+  const localId = `local_${name}_${phone || Date.now()}`.replace(/\s+/g, '_');
+  upsertGlobalPatient({
+    id: localId,
+    patientNo: outpatientNo || inpatientNo || '',
+    outpatientNo: outpatientNo || '',
+    inpatientNo: inpatientNo || '',
+    name,
+    gender: gender || '男',
+    age: age || 0,
+    phone: phone || '',
+    idCard: idCard || '',
+    address: '',
+    department: '',
+    bedNo: '',
+    patientType: inpatientNo ? '住院' : '门诊',
+    diagnosis: '',
+    source: 'manual',
+  });
+  logger.debug(`降级新建本地患者 name=${name} id=${localId}`);
+  return {
+    id: localId,
+    patientKey: localId,
+    name,
+    gender,
+    age,
+    phone,
+    idCard,
+    outpatientNos: outpatientNo ? [outpatientNo] : [],
+    inpatientNos: inpatientNo ? [inpatientNo] : [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * 按 patientKey 获取患者历史文书（后端聚合）
+ * 失败时降级到本地 getAllPatientHistory（patientKey 当 patientId 传）
+ * 返回扁平数组，类型为 shared 中的 PatientHistoryItem
+ */
+export async function getPatientHistoryByKey(
+  patientKey: string,
+  excludeRecordId?: string,
+): Promise<PatientHistoryItemShared[]> {
+  if (!patientKey) return [];
+
+  try {
+    const res = await apiGetPatientHistory(patientKey);
+    const items = (res.items || []).filter(
+      (item) => !excludeRecordId || item.id !== excludeRecordId,
+    );
+    logger.debug(`后端聚合历史文书 patientKey=${patientKey} 共 ${items.length} 条`);
+    return items;
+  } catch (err) {
+    logger.warn(`getPatientHistory 失败 key=${patientKey}，降级本地`, err);
+  }
+
+  // 降级：把 patientKey 当 patientId 调旧的 getAllPatientHistory，再拍平成数组
+  try {
+    const groups = await getAllPatientHistory(patientKey, excludeRecordId);
+    const flat: PatientHistoryItemShared[] = [];
+    const types: Array<keyof typeof groups> = ['inpatient', 'outpatient', 'leke', 'past'];
+    for (const t of types) {
+      for (const item of groups[t]) {
+        flat.push({
+          id: item.id,
+          docId: String(item.templateId || 0),
+          docName: item.name,
+          docCategory: item.typeLabel,
+          mrNo: '',
+          patientName: '',
+          doctorName: '',
+          status: 'saved',
+          pageCount: 1,
+          createdAt: item.date,
+          updatedAt: item.date,
+        });
+      }
+    }
+    return flat;
+  } catch (fallbackErr) {
+    logger.error(`本地历史文书降级也失败 key=${patientKey}`, fallbackErr);
+    return [];
+  }
+}
+
+/**
+ * 根据文书名称和 docId 判断文档类型编码（用于生成 mrNo）
+ * 关键词匹配，匹配不到返回 'QT01'
+ */
+export function getDocTypeCodeByDocName(docName: string, docId: string): string {
+  const name = docName || '';
+  const idNum = Number(docId) || 0;
+
+  // 按优先级匹配（更具体的在前）
+  if (/入院记录|入院志/.test(name)) return 'RY01';
+  if (/首次病程记录|首次病程/.test(name)) return 'BY01';
+  if (/日常病程记录|日常病程/.test(name)) return 'BY02';
+  if (/上级医师查房|查房记录|查房/.test(name)) return 'BY03';
+  if (/疑难病例讨论|疑难讨论/.test(name)) return 'BY04';
+  if (/术前小结/.test(name)) return 'SS01';
+  if (/术前讨论/.test(name)) return 'SS02';
+  if (/手术记录/.test(name)) return 'SS03';
+  if (/术后首次病程|术后病程|术后首次/.test(name)) return 'SS04';
+  if (/麻醉记录/.test(name)) return 'MZ01';
+  if (/会诊记录|会诊单/.test(name)) return 'HZ01';
+  if (/转科记录|转科/.test(name)) return 'ZK01';
+  if (/出院记录|出院小结|出院志/.test(name)) return 'CY01';
+  if (/死亡记录/.test(name)) return 'SW01';
+  if (/门诊|初诊|复诊/.test(name)) return 'MZ02';
+  if (/急诊|抢救/.test(name)) return 'JZ01';
+  if (/同意书|知情同意/.test(name)) return 'TY01';
+
+  // 按模板分类兜底
+  const tpl = docTemplates.find((t) => t.id === idNum);
+  if (tpl) {
+    if (tpl.cat === '门急诊病历') return 'MZ02';
+    if (tpl.cat === '知情同意书') return 'TY01';
+    if (tpl.cat === '手术麻醉') return 'SS01';
+  }
+
+  return 'QT01';
+}
+
+/**
+ * 生成病历号（对 generateMrNo 的薄封装，失败返回空字符串不阻断主流程）
+ */
+export async function generateMrNoSafe(
+  patientKey: string,
+  docTypeCode: string,
+): Promise<string> {
+  if (!patientKey || !docTypeCode) return '';
+  try {
+    const res = await apiGenerateMrNo(patientKey, docTypeCode);
+    return res.mrNo || '';
+  } catch (err) {
+    logger.warn(`生成病历号失败 patientKey=${patientKey} code=${docTypeCode}`, err);
+    return '';
+  }
 }

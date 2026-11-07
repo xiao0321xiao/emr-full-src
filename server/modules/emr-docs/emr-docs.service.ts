@@ -22,10 +22,13 @@ export class EmrDocsService {
     if (params.patientId) {
       conditions.push(eq(docRecords.patientId, params.patientId));
     }
+    if (params.patientKey) {
+      conditions.push(eq(docRecords.patientKey, params.patientKey));
+    }
     if (params.docId !== undefined) {
       conditions.push(eq(docRecords.docId, params.docId));
     }
-    const rows = conditions.length > 0
+    const allRows = conditions.length > 0
       ? await this.db
           .select()
           .from(docRecords)
@@ -36,7 +39,20 @@ export class EmrDocsService {
           .from(docRecords)
           .orderBy(desc(docRecords.updatedAt));
 
-    return rows.map((row) => this.toDocRecord(row));
+    return allRows
+      .filter((row) => {
+        const formData = (row.formData ?? {}) as Record<string, unknown>;
+        const keys = Object.keys(formData);
+        if (keys.length === 0) return false;
+        return keys.some((k) => {
+          const v = formData[k];
+          if (v == null) return false;
+          if (typeof v === 'string') return v.trim().length > 0;
+          if (Array.isArray(v)) return v.some((item) => typeof item === 'string' && item.trim().length > 0);
+          return true;
+        });
+      })
+      .map((row) => this.toDocRecord(row));
   }
 
   async findOne(id: string): Promise<DocRecord> {
@@ -57,6 +73,7 @@ export class EmrDocsService {
       docName: dto.docName,
       patientId: dto.patientId ?? null,
       patientName: dto.patientName ?? null,
+      patientKey: dto.patientKey ?? null,
       formData: dto.formData as unknown as typeof docRecords.$inferInsert.formData,
       doctorName: dto.doctorName ?? null,
       doctorSigned: dto.doctorSigned ?? false,
@@ -75,6 +92,7 @@ export class EmrDocsService {
     if (dto.docName !== undefined) patch.docName = dto.docName;
     if (dto.patientId !== undefined) patch.patientId = dto.patientId;
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
+    if (dto.patientKey !== undefined) patch.patientKey = dto.patientKey;
     if (dto.formData !== undefined) {
       patch.formData = dto.formData as unknown as Record<string, unknown>;
     }
@@ -209,6 +227,8 @@ export class EmrDocsService {
       docName: row.docName,
       patientId: row.patientId ?? undefined,
       patientName: row.patientName ?? undefined,
+      patientKey: row.patientKey ?? undefined,
+      mrNo: row.mrNo ?? undefined,
       formData,
       doctorName: row.doctorName ?? undefined,
       doctorSigned: row.doctorSigned,

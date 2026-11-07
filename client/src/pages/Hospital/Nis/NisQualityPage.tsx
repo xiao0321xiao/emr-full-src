@@ -234,7 +234,7 @@ export default function NisQualityPage() {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" /> 导出
           </Button>
-          <Button size="sm" onClick={handleNewCheck}>
+          <Button variant="outline" size="sm" onClick={handleNewCheck} className="text-slate-500 border-slate-300 hover:bg-slate-50">
             <Plus className="w-4 h-4 mr-1" /> 新建检查
           </Button>
         </div>

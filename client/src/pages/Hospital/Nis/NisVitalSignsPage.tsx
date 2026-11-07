@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye, FileText } from 'lucide-react';
+import '@client/src/components/a4-stacking.css';
+import { printFromDom, exportImageFromDom, exportPdfFromDom } from '@client/src/utils/print-pipeline';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -70,6 +72,7 @@ export default function NisVitalSignsPage() {
     spo2: '',
   });
   const [viewMode, setViewMode] = useState(false);
+  const printContentRef = useRef<HTMLDivElement>(null);
 
   const patientOptions = Array.from(new Set(records.map((r) => r.patient))).map((p) => ({
     value: p,
@@ -252,50 +255,31 @@ export default function NisVitalSignsPage() {
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    if (!printContentRef.current) {
+      toast.error('预览内容未就绪，请稍后重试');
       return;
     }
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
-    };
+    printFromDom(printContentRef.current, '体温单');
   };
 
   const handleExportImage = () => {
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
+    if (!printContentRef.current) {
+      toast.error('预览内容未就绪，请稍后重试');
       return;
     }
-    doc.open();
-    doc.write(html);
-    doc.close();
+    exportImageFromDom(printContentRef.current, '体温单').catch(() => {
+      // toast already shown
+    });
+  };
 
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '体温单' });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+  const handleExportPdf = () => {
+    if (!printContentRef.current) {
+      toast.error('预览内容未就绪，请稍后重试');
+      return;
+    }
+    exportPdfFromDom(printContentRef.current, '体温单').catch(() => {
+      // toast already shown
+    });
   };
 
   const handleExport = () => {
@@ -380,6 +364,9 @@ export default function NisVitalSignsPage() {
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportPdf}>
+            <FileText className="w-4 h-4 mr-1" /> 导出PDF
           </Button>
           <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
             <Eye className="w-4 h-4 mr-1" /> 查看
@@ -585,23 +572,53 @@ export default function NisVitalSignsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* 离屏 A4 纸张：打印/导出的统一 DOM 来源，始终挂载保证 ref 可用 */}
+      <div
+        style={{
+          position: 'fixed',
+          left: '-9999px',
+          top: '0',
+          zIndex: -1,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          ref={printContentRef}
+          className="a4-paper a4-landscape"
+          data-print-content
+          dangerouslySetInnerHTML={{ __html: buildPrintHtml() }}
+        />
+      </div>
+
       {/* 查看模式全屏覆盖 */}
       {viewMode && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
-          <div className="relative w-full max-w-4xl h-full flex flex-col">
+          <div className="relative w-full max-w-[1200px] h-full flex flex-col">
             <div className="flex items-center justify-between mb-3 text-white">
-              <span className="text-sm">A4 文档预览</span>
-              <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
-                <X className="w-4 h-4 mr-1" /> 关闭
-              </Button>
+              <span className="text-sm">A4 文档预览 · 体温单（横版）</span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handlePrint}>
+                  <Printer className="w-4 h-4 mr-1" /> 打印
+                </Button>
+                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handleExportImage}>
+                  <ImageIcon className="w-4 h-4 mr-1" /> 图片
+                </Button>
+                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handleExportPdf}>
+                  <FileText className="w-4 h-4 mr-1" /> PDF
+                </Button>
+                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
+                  <X className="w-4 h-4 mr-1" /> 关闭
+                </Button>
+              </div>
             </div>
-            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
-              <iframe
-                title="A4 预览"
-                srcDoc={buildPrintHtml()}
-                className="w-full h-full border-0"
-                style={{ minHeight: '70vh' }}
-              />
+            <div className="flex-1 overflow-hidden rounded-lg shadow-2xl">
+              <div className="a4-canvas" style={{ height: '100%' }}>
+                <div
+                  className="a4-paper a4-landscape"
+                  data-print-content
+                  dangerouslySetInnerHTML={{ __html: buildPrintHtml() }}
+                />
+              </div>
             </div>
           </div>
         </div>
