@@ -650,6 +650,13 @@ export default function RichTextEditor({
   const isPageNumberControlled = pageNumberEnabledProp !== undefined;
   const pageNumberEnabled = isPageNumberControlled ? pageNumberEnabledProp! : pageNumberEnabledInternal;
 
+  /* ==== 页眉页脚状态 ==== */
+  const [headerFooterMode, setHeaderFooterMode] = useState<'none' | 'header' | 'footer'>('none');
+  const [headerHtml, setHeaderHtml] = useState('');
+  const [footerHtml, setFooterHtml] = useState('');
+  const headerRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+
   const [wordCount, setWordCount] = useState(0);
   const [charCount, setCharCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -763,6 +770,77 @@ export default function RichTextEditor({
       setPageNumberEnabledInternal(next);
     }
   }, [pageNumberEnabled, isPageNumberControlled, onPageNumberChange]);
+
+  /* ==== 页眉页脚操作 ==== */
+  const handleEditHeader = () => {
+    setHeaderFooterMode('header');
+    setTimeout(() => {
+      headerRef.current?.focus();
+      const range = document.createRange();
+      range.selectNodeContents(headerRef.current!);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }, 0);
+  };
+
+  const handleEditFooter = () => {
+    setHeaderFooterMode('footer');
+    setTimeout(() => {
+      footerRef.current?.focus();
+      const range = document.createRange();
+      range.selectNodeContents(footerRef.current!);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }, 0);
+  };
+
+  const handleCloseHeaderFooter = () => {
+    setHeaderFooterMode('none');
+    editorRef.current?.focus();
+  };
+
+  const handleInsertPageNumber = () => {
+    if (headerFooterMode === 'none') {
+      toast('请先进入页眉或页脚编辑模式，再插入页码');
+      return;
+    }
+    const targetRef = headerFooterMode === 'header' ? headerRef : footerRef;
+    const pageNumberHtml = '<span class="page-number-field">第 1 页 / 共 N 页</span>';
+    const targetEl = targetRef.current;
+    if (targetEl) {
+      targetEl.focus();
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !targetEl.contains(sel.anchorNode)) {
+        const range = document.createRange();
+        range.selectNodeContents(targetEl);
+        range.collapse(false);
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+      insertHtmlAtCursor(pageNumberHtml, targetEl);
+      if (headerFooterMode === 'header') {
+        setHeaderHtml(targetEl.innerHTML);
+      } else {
+        setFooterHtml(targetEl.innerHTML);
+      }
+    }
+  };
+
+  const handleHeaderInput = () => {
+    if (headerRef.current) {
+      setHeaderHtml(headerRef.current.innerHTML);
+    }
+  };
+
+  const handleFooterInput = () => {
+    if (footerRef.current) {
+      setFooterHtml(footerRef.current.innerHTML);
+    }
+  };
 
   const pushHistory = useCallback((html: string) => {
     if (isProgrammaticChangeRef.current) return;
@@ -2262,12 +2340,10 @@ export default function RichTextEditor({
       icon: Rows,
       enabled: true,
       items: [
-        { label: '编辑页眉', onClick: () => { toast('页眉编辑：请在页面顶部编辑区输入页眉内容'); } },
-        { label: '编辑页脚', onClick: () => { toast('页脚编辑：请在页面底部编辑区输入页脚内容'); } },
-        { type: 'divider' },
-        { label: (pageNumberEnabled ? '关闭' : '开启') + '页码', onClick: togglePageNumber },
-        { label: '插入页码', onClick: togglePageNumber },
-        { label: '插入日期', onClick: insertDate },
+        { label: '编辑页眉', key: 'editHeader', onClick: handleEditHeader },
+        { label: '编辑页脚', key: 'editFooter', onClick: handleEditFooter },
+        { label: '插入页码', key: 'insertPageNumber', onClick: handleInsertPageNumber },
+        { label: '关闭页眉页脚', key: 'closeHeaderFooter', onClick: handleCloseHeaderFooter },
       ] as any[],
     },
     {
@@ -2449,6 +2525,43 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] p { margin: 0; padding: 0; }
         .rich-editor-wrapper [contenteditable] ul, .rich-editor-wrapper [contenteditable] ol { margin: 4px 0; padding-left: 24px; }
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
+        /* 二级标题左侧蓝色竖线（DCWriter5 风格） */
+        .rich-editor-wrapper .section-title,
+        .rich-editor-wrapper h2 {
+          border-left: 3px solid #2b6cb0;
+          padding-left: 10px;
+          font-size: 16px;
+          font-weight: bold;
+          margin-top: 16px;
+          margin-bottom: 8px;
+          line-height: 1.4;
+        }
+        /* 页眉页脚编辑区 */
+        .rich-editor-wrapper .header-footer-region {
+          font-size: 12px;
+          color: #64748b;
+          padding: 6px 8px;
+          min-height: 24px;
+          border: 1px dashed #cbd5e1;
+          background-color: #f8fafc;
+          border-radius: 2px;
+          outline: none;
+          line-height: 1.5;
+        }
+        .rich-editor-wrapper .header-footer-region.active {
+          border-color: #2b6cb0;
+          background-color: #eff6ff;
+          color: #1e3a8a;
+        }
+        .rich-editor-wrapper .header-footer-region:empty:before {
+          content: attr(data-placeholder);
+          color: #94a3b8;
+          pointer-events: none;
+        }
+        .rich-editor-wrapper .page-number-field {
+          color: inherit;
+          font-size: inherit;
+        }
         /* 字段占位符：默认（非编辑态）样式 — 普通文本或下划线 */
         .rich-editor-wrapper .field-placeholder {
           display: inline;
@@ -2486,7 +2599,7 @@ export default function RichTextEditor({
           font-family: inherit;
           text-align: left;
           border: none;
-          border-radius: 0;
+          border-radius: 2px;
         }
         .rich-editor-wrapper .field-edit-mode .field-placeholder:hover {
           background-color: #f1f5f9;
@@ -2609,6 +2722,36 @@ export default function RichTextEditor({
             background-color: #f1f5f9 !important;
             font-weight: 600;
             border-bottom-width: 2px !important;
+          }
+
+          /* 打印态保留 h2 竖线 */
+          .section-title,
+          h2 {
+            border-left: 3px solid #2b6cb0 !important;
+            padding-left: 10px !important;
+            font-size: 16px !important;
+            font-weight: bold !important;
+            margin-top: 16px !important;
+            margin-bottom: 8px !important;
+            line-height: 1.4 !important;
+          }
+
+          /* 打印态页眉页脚：去掉边框底纹，只显示内容 */
+          .paper-page .header-footer-region,
+          .paper-page [data-header-footer-region] {
+            border: none !important;
+            background: transparent !important;
+            color: #000 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+            outline: none !important;
+            font-size: 12px !important;
+          }
+          .paper-page .header-footer-region:empty:before {
+            content: '' !important;
+          }
+          .paper-page .page-number-field {
+            color: #000 !important;
           }
 
           /* 页脚页码（打印时使用） */
@@ -3183,7 +3326,21 @@ export default function RichTextEditor({
                       borderRadius: '1px',
                     }}
                   >
+                    {headerHtml && (
+                      <div
+                        data-header-footer-region="header"
+                        style={{ fontSize: '12px', color: '#000', marginBottom: '12px', textAlign: 'center' }}
+                        dangerouslySetInnerHTML={{ __html: headerHtml }}
+                      />
+                    )}
                     <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
+                    {footerHtml && (
+                      <div
+                        data-header-footer-region="footer"
+                        style={{ fontSize: '12px', color: '#000', marginTop: '12px', textAlign: 'center' }}
+                        dangerouslySetInnerHTML={{ __html: footerHtml }}
+                      />
+                    )}
                     {pageNumberEnabled && (
                       <div
                         style={{
@@ -3210,14 +3367,6 @@ export default function RichTextEditor({
                 style={{ transformOrigin: 'top center', transform: `scale(${zoomLevel / 100})`, marginBottom: '16px' }}
               >
                 <div
-                  ref={editorRef}
-                  contentEditable={!readOnly}
-                  suppressContentEditableWarning
-                  onInput={handleInput}
-                  onBlur={handleInput}
-                  onClick={handleEditorClick}
-                  onMouseDown={handleTableColResizeMouseDown}
-                  data-placeholder={placeholder}
                   className={`bg-white outline-none paper-page ${!readOnly ? 'field-edit-mode' : ''}`}
                   style={{
                     width: `${effectivePaperW}mm`,
@@ -3231,8 +3380,83 @@ export default function RichTextEditor({
                     caretColor: '#000',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)',
                     borderRadius: '1px',
+                    display: 'flex',
+                    flexDirection: 'column',
                   }}
-                />
+                >
+                  {/* 页眉编辑区 */}
+                  {(!readOnly && headerFooterMode !== 'none') && (
+                    <div
+                      ref={headerRef}
+                      contentEditable={!readOnly}
+                      suppressContentEditableWarning
+                      onInput={handleHeaderInput}
+                      data-placeholder="请输入页眉内容"
+                      data-header-footer-region="header"
+                      className={`header-footer-region mb-3 ${headerFooterMode === 'header' ? 'active' : ''}`}
+                      style={{ flexShrink: 0 }}
+                      dangerouslySetInnerHTML={{ __html: headerHtml }}
+                    />
+                  )}
+                  {/* 只读或关闭页眉页脚时，仍然渲染内容但隐藏边框 */}
+                  {(!readOnly && headerFooterMode === 'none' && headerHtml) && (
+                    <div
+                      data-header-footer-region="header"
+                      style={{ display: 'none' }}
+                      dangerouslySetInnerHTML={{ __html: headerHtml }}
+                    />
+                  )}
+                  {readOnly && headerHtml && (
+                    <div
+                      data-header-footer-region="header"
+                      style={{ fontSize: '12px', color: '#000', marginBottom: '12px', textAlign: 'center' }}
+                      dangerouslySetInnerHTML={{ __html: headerHtml }}
+                    />
+                  )}
+
+                  {/* 正文编辑区 */}
+                  <div
+                    ref={editorRef}
+                    contentEditable={!readOnly}
+                    suppressContentEditableWarning
+                    onInput={handleInput}
+                    onBlur={handleInput}
+                    onClick={handleEditorClick}
+                    onMouseDown={handleTableColResizeMouseDown}
+                    data-placeholder={placeholder}
+                    className="outline-none flex-1"
+                    style={{ minHeight: '200px' }}
+                  />
+
+                  {/* 页脚编辑区 */}
+                  {(!readOnly && headerFooterMode !== 'none') && (
+                    <div
+                      ref={footerRef}
+                      contentEditable={!readOnly}
+                      suppressContentEditableWarning
+                      onInput={handleFooterInput}
+                      data-placeholder="请输入页脚内容"
+                      data-header-footer-region="footer"
+                      className={`header-footer-region mt-3 ${headerFooterMode === 'footer' ? 'active' : ''}`}
+                      style={{ flexShrink: 0 }}
+                      dangerouslySetInnerHTML={{ __html: footerHtml }}
+                    />
+                  )}
+                  {(!readOnly && headerFooterMode === 'none' && footerHtml) && (
+                    <div
+                      data-header-footer-region="footer"
+                      style={{ display: 'none' }}
+                      dangerouslySetInnerHTML={{ __html: footerHtml }}
+                    />
+                  )}
+                  {readOnly && footerHtml && (
+                    <div
+                      data-header-footer-region="footer"
+                      style={{ fontSize: '12px', color: '#000', marginTop: '12px', textAlign: 'center' }}
+                      dangerouslySetInnerHTML={{ __html: footerHtml }}
+                    />
+                  )}
+                </div>
               </div>
             )}
           </div>

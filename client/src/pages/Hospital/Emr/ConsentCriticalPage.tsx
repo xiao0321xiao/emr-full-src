@@ -30,6 +30,7 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import SignatureBlock from '@client/src/components/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import ConsentHeader from '@client/src/components/consent/ConsentHeader';
@@ -126,7 +127,9 @@ export default function ConsentCriticalPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -163,23 +166,6 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
-  // 从 EMR 全局上下文加载已选患者（无默认患者）
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     try {

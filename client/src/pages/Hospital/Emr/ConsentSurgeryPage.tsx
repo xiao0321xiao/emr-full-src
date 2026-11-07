@@ -6,6 +6,7 @@
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { isMockName } from '@client/src/utils/patient-sanitize';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { printConsent } from '@client/src/utils/consent-print';
@@ -257,6 +258,17 @@ export default function ConsentSurgeryPage() {
       const saved = localStorage.getItem('consent_surgery_data');
       if (saved) {
         const data = JSON.parse(saved);
+        // 旧 mock 数据清洗：命中黑名单时清空患者字段
+        if (data && isMockName(data.patientName)) {
+          setSelectedPatientId('');
+          setPatientName('');
+          setPatientGender('');
+          setPatientAge('');
+          setDepartment('');
+          setWard('');
+          setBedNo('');
+          setPatientNo('');
+        }
         if (data.surgeries === undefined && data.surgeryName !== undefined) {
           setSurgeries(data.surgeryName ? [data.surgeryName] : ['']);
         }
@@ -265,18 +277,6 @@ export default function ConsentSurgeryPage() {
       // ignore
     }
 
-    // 从 localStorage 恢复之前选择的患者（不是 mock）
-    try {
-      const savedPatient = localStorage.getItem('emr_selected_patient');
-      if (savedPatient) {
-        const p = JSON.parse(savedPatient) as Patient;
-        if (p && p.id) {
-          handlePatientChange(p);
-        }
-      }
-    } catch {
-      // ignore
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -781,7 +781,7 @@ export default function ConsentSurgeryPage() {
           <div>
             <BilingualTitle level={1} cn="手术知情同意书" />
             <p className="text-sm text-slate-500">
-              患者：{patientName} · {patientGender} · {patientAge}岁
+              患者：{patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}
             </p>
           </div>
         </div>

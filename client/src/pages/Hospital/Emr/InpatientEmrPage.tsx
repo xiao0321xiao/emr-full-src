@@ -685,7 +685,7 @@ export default function InpatientEmrPage() {
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-slate-400">
-            <p>请选择患者</p>
+            <p>未选择患者</p>
           </div>
         )}
       </Card>

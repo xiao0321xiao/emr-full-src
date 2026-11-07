@@ -7,6 +7,7 @@ import { deriveWardFromDept } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
+import type { HisOrder } from '@shared/api.interface';
 
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -17,6 +18,7 @@ import {
   useBlankPagePadding,
 } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
+import type { OrderPrintItem } from './utils/print-templates';
 import { Image } from '@client/src/components/ui/image';
 
 interface EmrPrintPreviewProps {
@@ -29,6 +31,8 @@ interface EmrPrintPreviewProps {
   inpatientError?: unknown;
   documents: EmrDocumentItem[];
   backBlank: boolean;
+  longTermOrders?: HisOrder[];
+  temporaryOrders?: HisOrder[];
   onClose: () => void;
 }
 
@@ -525,6 +529,8 @@ export default function EmrPrintPreview({
   inpatientError,
   documents,
   backBlank,
+  longTermOrders,
+  temporaryOrders,
   onClose,
 }: EmrPrintPreviewProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -563,6 +569,24 @@ export default function EmrPrintPreview({
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
+    // 将 HisOrder 转换为 OrderPrintItem
+    const toOrderPrintItem = (o: HisOrder): OrderPrintItem => ({
+      id: o.id,
+      orderType: o.orderType,
+      content: o.content,
+      dosage: o.dosage,
+      frequency: o.frequency,
+      route: o.route,
+      startTime: o.startTime || o.executedAt || '',
+      stopTime: o.stopTime,
+      status: o.status,
+      doctorName: o.doctorName,
+      nurseName: o.nurseName,
+      executedAt: o.executedAt,
+      remark: o.remark,
+      isDiscontinued: o.status === 'stopped' || o.status === 'cancelled',
+    });
+
     const html = buildMultiDocPrintHtml({
       patient,
       inpatient,
@@ -572,6 +596,8 @@ export default function EmrPrintPreview({
       documents,
       backBlank: effectiveBackBlank,
       includeCover: true,
+      longTermOrders: longTermOrders?.map(toOrderPrintItem),
+      temporaryOrders: temporaryOrders?.map(toOrderPrintItem),
     });
 
     setPrintHtml(html);
@@ -590,7 +616,7 @@ export default function EmrPrintPreview({
       }
     }
     setEstimatedPages(Math.max(1, total));
-  }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank]);
+  }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank, longTermOrders, temporaryOrders]);
 
   // iframe onload 后读取 scrollHeight 估算实际页数（更准确）
   const handleIframeLoad = useCallback(() => {

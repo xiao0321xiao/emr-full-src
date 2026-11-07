@@ -1,4 +1,5 @@
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import type { BuildPrintHeaderOptions } from '@client/src/utils/print-header';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
@@ -11,6 +12,39 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import type { Patient } from '@client/src/data/patients';
 import type { EmrDocumentItem } from '../EmrPrintPage';
 import type { HisInpatient } from '@shared/api.interface';
+
+// ============================================================
+// 医嘱打印类型
+// ============================================================
+
+export interface OrderPrintItem {
+  id: string;
+  orderType: 'long_term' | 'temporary';
+  content: string;
+  dosage?: string;
+  frequency?: string;
+  route?: string;
+  startTime: string;
+  stopTime?: string;
+  status: string;
+  doctorName?: string;
+  nurseName?: string;
+  executedAt?: string;
+  remark?: string;
+  isDiscontinued?: boolean;
+}
+
+export type PrintHeaderOptions = Pick<
+  BuildPrintHeaderOptions,
+  'emblemUrl' | 'hospitalName' | 'hospitalEn'
+> & {
+  patientName: string;
+  department: string;
+  ward: string;
+  bedNo: string;
+  patientNo: string;
+  patientNoLabel: string;
+};
 
 // ============================================================
 // 类型定义
@@ -591,6 +625,178 @@ export function buildCoverPageHtml(opts: {
 }
 
 // ============================================================
+// 医嘱单打印（横版 A4）
+// ============================================================
+
+function formatOrderTime(dateStr: string | undefined | null): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}
+${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildOrderContentCell(order: OrderPrintItem): string {
+  const parts: string[] = [];
+  if (order.content) parts.push(`<div class="order-content-name">${order.content}</div>`);
+  const detailParts: string[] = [];
+  if (order.dosage) detailParts.push(`剂量：${order.dosage}`);
+  if (order.route) detailParts.push(`用法：${order.route}`);
+  if (order.frequency) detailParts.push(`频次：${order.frequency}`);
+  if (detailParts.length > 0) {
+    parts.push(`<div class="order-content-detail">${detailParts.join('　')}</div>`);
+  }
+  return parts.join('');
+}
+
+/** 长期医嘱单（横版 A4） */
+export function buildLongTermOrdersHtml(
+  orders: OrderPrintItem[],
+  opts: PrintHeaderOptions,
+): string {
+  const { hospitalName = '' } = opts;
+  const sorted = [...orders].sort(
+    (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+  );
+
+  const rowsHtml = sorted.map((order) => {
+    const isStopped = order.status === 'stopped' || order.isDiscontinued;
+    const stoppedClass = isStopped ? ' order-row-stopped' : '';
+    const stopTag = isStopped
+      ? `<span class="order-stop-tag">停</span>`
+      : '';
+    return `
+      <tr class="order-row${stoppedClass}">
+        <td class="order-cell order-time-cell">${formatOrderTime(order.startTime)}</td>
+        <td class="order-cell order-content-cell">
+          ${stopTag}${buildOrderContentCell(order)}
+          ${order.remark ? `<div class="order-remark">备注：${order.remark}</div>` : ''}
+        </td>
+        <td class="order-cell order-sign-cell">${order.doctorName || ''}</td>
+        <td class="order-cell order-sign-cell">${order.nurseName || ''}</td>
+        <td class="order-cell order-time-cell">${isStopped ? formatOrderTime(order.stopTime) : ''}</td>
+        <td class="order-cell order-remark-cell">${order.remark || ''}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div class="order-sheet order-sheet-landscape">
+      <div class="order-sheet-header">
+        <div class="order-sheet-hospital">${hospitalName}</div>
+        <div class="order-sheet-title">长 期 医 嘱 单</div>
+        <div class="order-sheet-patient">
+          <span>姓名：${opts.patientName}</span>
+          <span>科别：${opts.department}</span>
+          <span>病区：${opts.ward}</span>
+          <span>床号：${opts.bedNo}</span>
+          <span>${opts.patientNoLabel}：${opts.patientNo}</span>
+        </div>
+      </div>
+      <table class="order-table">
+        <colgroup>
+          <col style="width: 18%">
+          <col style="width: 40%">
+          <col style="width: 10%">
+          <col style="width: 10%">
+          <col style="width: 12%">
+          <col style="width: 10%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="order-cell order-head">开始时间</th>
+            <th class="order-cell order-head">医嘱内容</th>
+            <th class="order-cell order-head">医师签名</th>
+            <th class="order-cell order-head">护士签名</th>
+            <th class="order-cell order-head">停止时间</th>
+            <th class="order-cell order-head">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml || '<tr><td class="order-cell" colspan="6" style="text-align:center;color:#94a3b8;padding:40px 0;">暂无长期医嘱</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/** 临时医嘱单（横版 A4） */
+export function buildTemporaryOrdersHtml(
+  orders: OrderPrintItem[],
+  opts: PrintHeaderOptions,
+): string {
+  const { hospitalName = '' } = opts;
+  const sorted = [...orders].sort((a, b) => {
+    const aTime = a.executedAt || a.startTime || '';
+    const bTime = b.executedAt || b.startTime || '';
+    return new Date(aTime).getTime() - new Date(bTime).getTime();
+  });
+
+  const rowsHtml = sorted.map((order) => {
+    const isStopped = order.status === 'stopped' || order.status === 'cancelled' || order.isDiscontinued;
+    const stoppedClass = isStopped ? ' order-row-stopped' : '';
+    const execTime = order.executedAt || order.startTime || '';
+    const verifyTime = order.nurseName ? (order.executedAt || '') : '';
+    const stopTag = isStopped
+      ? `<span class="order-stop-tag">${order.status === 'cancelled' ? '取消' : '停'}</span>`
+      : '';
+    return `
+      <tr class="order-row${stoppedClass}">
+        <td class="order-cell order-time-cell">${formatOrderTime(execTime)}</td>
+        <td class="order-cell order-content-cell">
+          ${stopTag}${buildOrderContentCell(order)}
+          ${order.remark ? `<div class="order-remark">备注：${order.remark}</div>` : ''}
+        </td>
+        <td class="order-cell order-sign-cell">${order.doctorName || ''}</td>
+        <td class="order-cell order-sign-cell">${order.nurseName || ''}</td>
+        <td class="order-cell order-time-cell">${verifyTime ? formatOrderTime(verifyTime) : ''}</td>
+        <td class="order-cell order-remark-cell">${order.remark || ''}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div class="order-sheet order-sheet-landscape">
+      <div class="order-sheet-header">
+        <div class="order-sheet-hospital">${hospitalName}</div>
+        <div class="order-sheet-title">临 时 医 嘱 单</div>
+        <div class="order-sheet-patient">
+          <span>姓名：${opts.patientName}</span>
+          <span>科别：${opts.department}</span>
+          <span>病区：${opts.ward}</span>
+          <span>床号：${opts.bedNo}</span>
+          <span>${opts.patientNoLabel}：${opts.patientNo}</span>
+        </div>
+      </div>
+      <table class="order-table">
+        <colgroup>
+          <col style="width: 18%">
+          <col style="width: 40%">
+          <col style="width: 10%">
+          <col style="width: 10%">
+          <col style="width: 12%">
+          <col style="width: 10%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="order-cell order-head">执行时间</th>
+            <th class="order-cell order-head">医嘱内容</th>
+            <th class="order-cell order-head">医师签名</th>
+            <th class="order-cell order-head">护士签名</th>
+            <th class="order-cell order-head">核对时间</th>
+            <th class="order-cell order-head">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml || '<tr><td class="order-cell" colspan="6" style="text-align:center;color:#94a3b8;padding:40px 0;">暂无临时医嘱</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ============================================================
 // 合并多份文书为一册完整 HTML 文档
 // ============================================================
 
@@ -603,6 +809,8 @@ export interface BuildMultiDocOptions {
   documents: EmrDocumentItem[];
   backBlank: boolean;
   includeCover?: boolean;
+  longTermOrders?: OrderPrintItem[];
+  temporaryOrders?: OrderPrintItem[];
 }
 
 export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
@@ -615,6 +823,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     documents,
     backBlank,
     includeCover = true,
+    longTermOrders,
+    temporaryOrders,
   } = opts;
 
   const ward = patient.ward || deriveWardFromDept(patient.department || '');
@@ -635,8 +845,9 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       })}</div>`
     : '';
 
-  // 各文书
-  const docPagesHtml: string[] = documents.map((doc, idx) => {
+  // 各文书按顺序拼装：会诊 → 手术/麻醉 → 长期医嘱 → 临时医嘱 → 护理 → 出院
+  // 先把普通文书按 order 排序后分组插入医嘱单
+  const docFragments: Array<{ html: string; order: number }> = documents.map((doc) => {
     const data = readDocData(doc);
     const { bodyHtml, doctorName, signatureImg, signDate } = buildDocContent(
       doc,
@@ -664,13 +875,43 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       signDate,
     });
 
-    // 第一份文书：前面不加分页；之后的每份：backBlank 时用 right（奇数页前自动补空白），否则 always
+    return { html: `<div class="doc-wrapper">${docInner}</div>`, order: doc.order };
+  });
+
+  // 插入医嘱单（order 45 长期、46 临时，介于手术麻醉 40-41 和知情同意 50 之间）
+  const headerOpts: PrintHeaderOptions = {
+    emblemUrl,
+    hospitalName,
+    hospitalEn,
+    patientName: patient.name || '',
+    department: patient.department || '',
+    ward,
+    bedNo,
+    patientNo,
+    patientNoLabel,
+  };
+
+  if (longTermOrders && longTermOrders.length > 0) {
+    docFragments.push({
+      html: `<div class="doc-wrapper order-doc-wrapper">${buildLongTermOrdersHtml(longTermOrders, headerOpts)}</div>`,
+      order: 45,
+    });
+  }
+  if (temporaryOrders && temporaryOrders.length > 0) {
+    docFragments.push({
+      html: `<div class="doc-wrapper order-doc-wrapper">${buildTemporaryOrdersHtml(temporaryOrders, headerOpts)}</div>`,
+      order: 46,
+    });
+  }
+
+  docFragments.sort((a, b) => a.order - b.order);
+
+  const docPagesHtml: string[] = docFragments.map((frag, idx) => {
     let pageBreakClass = '';
     if (idx > 0 || includeCover) {
       pageBreakClass = backBlank ? 'page-break-before-right' : 'page-break-before-always';
     }
-
-    return `<div class="doc-wrapper ${pageBreakClass}">${docInner}</div>`;
+    return frag.html.replace('class="doc-wrapper', `class="doc-wrapper ${pageBreakClass}`);
   });
 
   return `
@@ -739,6 +980,131 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .page-break-before-right { page-break-before: right; break-before: right; }
   .cover-page { page-break-after: always; break-after: page; }
   .doc-wrapper { page-break-inside: auto; }
+
+  /* ===== 医嘱单（横版 A4） ===== */
+  @page order-landscape {
+    size: A4 landscape;
+    margin: 15mm 12mm;
+    @top-right {
+      content: "第" counter(page) "页 / 共" counter(pages) "页";
+      font-size: 11px;
+      color: #475569;
+      font-family: "SimSun", "宋体", serif;
+    }
+  }
+  .order-sheet-landscape { page: order-landscape; }
+  .order-doc-wrapper { page-break-inside: auto; }
+
+  .order-sheet {
+    font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+    font-size: 13px;
+    color: #1a202c;
+    line-height: 1.5;
+  }
+  .order-sheet-header {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .order-sheet-hospital {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #1a365d;
+  }
+  .order-sheet-title {
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 0.3em;
+    margin-top: 4px;
+  }
+  .order-sheet-patient {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-top: 6px;
+    padding: 4px 0;
+    border-bottom: 1.5px solid #334155;
+  }
+  .order-sheet-patient span { white-space: nowrap; }
+
+  .order-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  .order-cell {
+    border: 1px solid #334155;
+    padding: 4px 6px;
+    vertical-align: top;
+    height: 28px;
+    line-height: 1.4;
+    word-break: break-all;
+  }
+  .order-head {
+    background: #f1f5f9;
+    text-align: center;
+    font-weight: bold;
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    height: 28px;
+    vertical-align: middle;
+  }
+  .order-time-cell {
+    text-align: center;
+    vertical-align: middle;
+    white-space: pre-line;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .order-sign-cell {
+    text-align: center;
+    vertical-align: middle;
+  }
+  .order-content-cell {
+    position: relative;
+    padding-left: 22px;
+  }
+  .order-content-name {
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .order-content-detail {
+    font-size: 11px;
+    color: #475569;
+  }
+  .order-remark {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .order-remark-cell {
+    font-size: 11px;
+    color: #64748b;
+  }
+  .order-stop-tag {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    display: inline-block;
+    background: #fee2e2;
+    color: #dc2626;
+    font-size: 10px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-weight: bold;
+    line-height: 1.2;
+  }
+  .order-row-stopped .order-cell { color: #94a3b8; text-decoration: line-through; text-decoration-color: #cbd5e1; }
+  .order-row-stopped .order-stop-tag { text-decoration: none; }
+  .order-row-stopped .order-content-name { color: #64748b; }
+
+  /* 打印分页：表头每页重复、行不切断 */
+  .order-table thead { display: table-header-group; }
+  .order-table tr { page-break-inside: avoid; break-inside: avoid; }
 
   /* ===== 病案首页样式 ===== */
   .cover-page-inner {

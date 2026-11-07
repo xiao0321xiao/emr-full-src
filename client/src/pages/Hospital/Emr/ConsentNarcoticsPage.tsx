@@ -12,6 +12,7 @@ import {
 } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -85,7 +86,9 @@ export default function ConsentNarcoticsPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -101,23 +104,6 @@ export default function ConsentNarcoticsPage() {
     }
   }, [form]);
 
-  // 初始化患者：优先从 EMR 全局 localStorage 恢复，不设默认 mock 患者
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const updateField = <K extends keyof NarcoticsData>(
     key: K,

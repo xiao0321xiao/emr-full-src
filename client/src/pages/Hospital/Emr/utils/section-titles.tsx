@@ -303,13 +303,13 @@ export const TITLE_LEVEL_STYLES: Record<number, TitleLevelStyle> = {
     fontFamily: 'SimSun, "宋体", "Songti SC", serif',
   },
   2: {
-    cnFontSize: 17,
-    enFontSize: 12.2,
+    cnFontSize: 16,
+    enFontSize: 10,
     cnFontWeight: 700,
-    enFontWeight: 600,
-    cnLetterSpacing: '0.08em',
+    enFontWeight: 400,
+    cnLetterSpacing: '0.05em',
     marginTop: 14,
-    marginBottom: 4,
+    marginBottom: 6,
     align: 'left',
     cnLineHeight: 1.4,
     enLineHeight: 1.4,
@@ -433,74 +433,68 @@ export function BilingualTitle({
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const resolvedEn = enProp ?? SECTION_EN_MAP[cn] ?? '';
   const cnRef = useRef<HTMLDivElement>(null);
-  const enRef = useRef<HTMLDivElement>(null);
-  const [enSpacing, setEnSpacing] = useState<number>(0);
   const [enScaleX, setEnScaleX] = useState<number>(1);
   const [ready, setReady] = useState(false);
 
+  // 英文宽度 ≤ 中文宽度：
+  // - 英文自然宽度 > 中文宽度 → scaleX 压缩到中文宽度
+  // - 英文自然宽度 ≤ 中文宽度 → 保持自然宽度，不拉伸
   useEffect(() => {
     if (!resolvedEn) {
-      setEnSpacing(0);
       setEnScaleX(1);
       setReady(true);
       return;
     }
     const cnEl = cnRef.current;
-    const enEl = enRef.current;
     if (!cnEl) return;
 
     const compute = () => {
       const cnWidth = cnEl.getBoundingClientRect().width;
       if (cnWidth === 0) return;
 
-      const enFontSize = style.enFontSize;
       const enNativeWidth = measureTextWidth(
         resolvedEn,
-        enFontSize,
+        style.enFontSize,
         style.fontFamily,
         style.enFontWeight,
       );
-      const gapCount = resolvedEn.length - 1;
-      const maxLs = 0.12 * enFontSize;
 
-      if (gapCount <= 0 || enNativeWidth <= 0) {
-        setEnSpacing(0);
+      if (enNativeWidth <= 0) {
         setEnScaleX(1);
         setReady(true);
         return;
       }
 
-      const neededLs = (cnWidth - enNativeWidth) / gapCount;
-      if (neededLs <= maxLs) {
-        // letter-spacing 够用
-        setEnSpacing(Math.max(0, neededLs));
-        setEnScaleX(1);
+      if (enNativeWidth > cnWidth) {
+        // 英文太宽 → 压缩到中文宽度
+        setEnScaleX(cnWidth / enNativeWidth);
       } else {
-        // letter-spacing 拉满后仍不够，用 scaleX 补到精确宽度
-        setEnSpacing(maxLs);
-        // 应用最大 letter-spacing 后的预期宽度
-        const stretchedW = enNativeWidth + maxLs * gapCount;
-        const scale = cnWidth / stretchedW;
-        setEnScaleX(scale > 0 ? scale : 1);
+        // 英文比中文窄 → 保持自然宽度，不拉伸
+        setEnScaleX(1);
       }
       setReady(true);
     };
 
     compute();
 
-    // 字体加载后重算
     if (document.fonts?.ready) {
       document.fonts.ready.then(compute).catch(() => {});
     }
   }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight]);
 
   const textAlign = align ?? style.align;
-  const transformOrigin = textAlign === 'center' ? 'center' : 'left';
+  const isSectionTitle = level === 2 && textAlign === 'left';
 
   const containerStyle: React.CSSProperties = {
     marginTop: style.marginTop,
     marginBottom: style.marginBottom,
     textAlign: textAlign as React.CSSProperties['textAlign'],
+    ...(isSectionTitle
+      ? {
+          borderLeft: '3px solid #2b6cb0',
+          paddingLeft: 8,
+        }
+      : {}),
   };
 
   const cnStyle: React.CSSProperties = {
@@ -519,23 +513,24 @@ export function BilingualTitle({
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: `${enSpacing}px`,
+    letterSpacing: '0.05em',
     lineHeight: style.enLineHeight,
-    color: '#475569',
+    color: '#64748b',
     whiteSpace: 'nowrap',
-    marginTop: 1,
+    marginTop: 2,
     display: 'inline-block',
     fontStyle: 'normal',
     textTransform: 'uppercase',
     transform: ready ? `scaleX(${enScaleX})` : 'none',
-    transformOrigin,
+    transformOrigin: 'left',
+    maxWidth: '100%',
   };
 
-  // 外层用 block 保证 scaleX 不影响宽度占位
   const enWrapStyle: React.CSSProperties = {
     display: textAlign === 'center' ? 'flex' : 'block',
     justifyContent: textAlign === 'center' ? 'center' : 'flex-start',
     lineHeight: 0,
+    overflow: 'hidden',
   };
 
   return (
@@ -545,7 +540,7 @@ export function BilingualTitle({
       </div>
       {resolvedEn && (
         <div style={enWrapStyle}>
-          <div className="emr-bilingual-title-en" ref={enRef} style={enStyle}>
+          <div className="emr-bilingual-title-en" style={enStyle}>
             {resolvedEn}
           </div>
         </div>
@@ -603,31 +598,28 @@ export function buildBilingualTitleHtml(
   const cnPx = style.cnFontSize;
   const enPx = style.enFontSize;
 
-  let enLetterSpacingPx = 2;
-  // 用 canvas 精确测量（浏览器环境）
-  if (typeof document !== 'undefined') {
-    // 把 cnLetterSpacing（可能是 em）转成 px 近似值
-    let cnLsPx = 0;
-    const ls = style.cnLetterSpacing;
-    if (ls.endsWith('em')) {
-      cnLsPx = parseFloat(ls) * cnPx;
-    } else if (ls.endsWith('px')) {
-      cnLsPx = parseFloat(ls);
+  // 英文宽度计算：若超过中文宽度则 scaleX 压缩，否则自然宽度（letter-spacing 仅给基础 0.05em）
+  let enScaleX = 1;
+  if (typeof document !== 'undefined' && en && en.length >= 2) {
+    const cnWidth = measureTextWidth(cn, cnPx, style.fontFamily, style.cnFontWeight);
+    const enNativeWidth = measureTextWidth(en, enPx, style.fontFamily, style.enFontWeight);
+    if (enNativeWidth > cnWidth && cnWidth > 0) {
+      enScaleX = cnWidth / enNativeWidth;
     }
-    const computed = calcEnLetterSpacing(
-      cn, en, cnPx, enPx, style.fontFamily,
-      style.cnFontWeight, style.enFontWeight, cnLsPx,
-    );
-    if (computed > 0) enLetterSpacingPx = computed;
   }
 
   const textAlign = style.align;
   const display = textAlign === 'center' ? 'inline-block' : 'block';
+  const isSectionTitle = level === 2 && textAlign === 'left';
+
+  const containerExtra = isSectionTitle
+    ? 'border-left:3px solid #2b6cb0;padding-left:8px;'
+    : '';
 
   return `
-<div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
+<div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};${containerExtra}">
   <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:${display};font-style:normal;">${escapeHtml(cn)}</div>
-  ${en ? `<div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${enLetterSpacingPx}px;line-height:${style.enLineHeight};color:#475569;white-space:nowrap;margin-top:1px;display:block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div>` : ''}
+  ${en ? `<div style="display:${textAlign === 'center' ? 'flex' : 'block'};justify-content:${textAlign === 'center' ? 'center' : 'flex-start'};line-height:0;overflow:hidden;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0.05em;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;transform:scaleX(${enScaleX});transform-origin:left;">${escapeHtml(en)}</div></div>` : ''}
 </div>`;
 }
 
@@ -721,10 +713,11 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
   .emr-bilingual-title-en {
-    color: #475569;
+    color: #64748b;
     white-space: nowrap;
     font-style: normal !important;
     text-transform: uppercase;
+    font-weight: 400;
   }
   .emr-paragraph {
     margin: 0;
@@ -764,9 +757,9 @@ export const EMR_SECTION_TITLE_CSS = `
 // ============================================================
 
 /**
- * 让 .section-title-en 英文标题与上一个兄弟元素 .section-title / .doc-section-title 中文标题等宽
- * 算法：测量中文宽度 → letter-spacing 拉伸英文 → 超 maxLs(0.12em) 时 scaleX 拉伸
- * 英文宽度最终 = 中文宽度，误差 ±2px
+ * 让 .section-title-en 英文标题宽度不超过中文标题宽度
+ * 英文比中文宽 → scaleX 压缩到中文宽度
+ * 英文比中文窄 → 保持自然宽度，不拉伸
  * @param containerEl 容器元素，内部查找所有标题对（不传则用 document）
  */
 export function fitEnTitleWidth(
@@ -780,27 +773,13 @@ export function fitEnTitleWidth(
     const en = title.nextElementSibling as HTMLElement | null;
     if (!en || !en.classList.contains('section-title-en')) return;
     const targetW = title.offsetWidth;
-    en.style.letterSpacing = '0';
+    en.style.letterSpacing = '0.05em';
     en.style.transform = 'none';
     const enW = en.offsetWidth;
-    const text = en.textContent || '';
-    const gaps = text.length - 1;
-    const fontSize =
-      parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    const maxLs = 0.12 * fontSize;
-    if (gaps > 0 && enW > 0 && targetW > 0) {
-      const diff = targetW - enW;
-      const ls = diff / gaps;
-      if (ls <= maxLs) {
-        en.style.letterSpacing = `${ls}px`;
-      } else {
-        en.style.letterSpacing = `${maxLs}px`;
-        // 重新测量应用最大 letter-spacing 后的宽度
-        const newW = en.offsetWidth;
-        const scale = targetW / newW;
-        en.style.transform = `scaleX(${scale})`;
-        en.style.transformOrigin = 'left';
-      }
+    if (enW > 0 && targetW > 0 && enW > targetW) {
+      const scale = targetW / enW;
+      en.style.transform = `scaleX(${scale})`;
+      en.style.transformOrigin = 'left';
     }
   });
 }

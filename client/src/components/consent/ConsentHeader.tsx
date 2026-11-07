@@ -30,12 +30,53 @@ function measureTextWidth(
 const CN_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const EN_FONT = '"Palatino", "Palatino Linotype", "Book Antiqua", Georgia, serif';
 const TITLE_EN_FONT = '"Times New Roman", Times, serif';
-const MAX_CONTENT_WIDTH_PX = 680; // ≈ A4 宽(210mm) - 左右边距(18mm) ≈ 174mm ≈ 659px，留余量
+const MAX_CONTENT_WIDTH_PX = 680;
 const CN_MIN_FONT_SIZE = 20;
-const EN_MAX_LETTER_SPACING_RATIO = 0.2; // 英文字距上限：字号的 20%
+const HOSPITAL_EN_MAX_LS_RATIO = 0.12; // 院名字距上限 0.12em
+const TITLE_EN_MAX_LS_RATIO = 0.12;    // 主标题英文字距上限 0.12em
 
 function clampNumber(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * 计算英文文本在指定字号+字距上限下与中文等宽所需的 letter-spacing 和 scaleX
+ * - 若英文自然宽度 <= 中文宽度：先 letter-spacing 拉伸（不超上限），不够再 scaleX 补
+ * - 若英文自然宽度 > 中文宽度：letter-spacing=0，scaleX 压缩到中文宽度
+ */
+function calcEnFit(
+  cnText: string,
+  enText: string,
+  cnFontSize: number,
+  enFontSize: number,
+  cnFontWeight: number | string,
+  enFontWeight: number | string,
+  cnFontFamily: string,
+  enFontFamily: string,
+  maxLsRatio: number,
+): { letterSpacing: number; scaleX: number } {
+  if (!enText || enText.length < 2) return { letterSpacing: 0, scaleX: 1 };
+  const cnWidth = measureTextWidth(cnText, cnFontSize, cnFontFamily, cnFontWeight);
+  const enNativeWidth = measureTextWidth(enText, enFontSize, enFontFamily, enFontWeight);
+  const gapCount = enText.length - 1;
+  const maxLs = enFontSize * maxLsRatio;
+
+  if (gapCount <= 0 || enNativeWidth <= 0 || cnWidth <= 0) {
+    return { letterSpacing: 0, scaleX: 1 };
+  }
+
+  if (enNativeWidth > cnWidth) {
+    // 英文太宽 → 压缩
+    return { letterSpacing: 0, scaleX: cnWidth / enNativeWidth };
+  }
+
+  // 英文比中文窄 → letter-spacing 拉伸，不够再 scaleX 补
+  const neededLs = (cnWidth - enNativeWidth) / gapCount;
+  if (neededLs <= maxLs) {
+    return { letterSpacing: Math.max(0, neededLs), scaleX: 1 };
+  }
+  const stretchedW = enNativeWidth + maxLs * gapCount;
+  return { letterSpacing: maxLs, scaleX: cnWidth / stretchedW };
 }
 
 export function ConsentHeader({
@@ -47,26 +88,31 @@ export function ConsentHeader({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
-  const cnFontSize = 22;
-  const enFontSize = 12;
-  const titleCnFontSize = 20;
-  const titleEnFontSize = 12;
+  const cnFontSize = 22;         // 中文院名字号
+  const titleCnFontSize = 22;    // 主标题中文 22px 粗体
+  const titleEnFontSize = 10;    // 主标题英文 10px
+  const enFontSize = 12;         // 英文院名字号
 
   const [cnActualFontSize, setCnActualFontSize] = useState(cnFontSize);
-  const [enLetterSpacing, setEnLetterSpacing] = useState(0);
-  const [titleEnSpacing, setTitleEnSpacing] = useState(0);
+  const [hospitalEnLs, setHospitalEnLs] = useState(0);
+  const [hospitalEnScale, setHospitalEnScale] = useState(1);
+  const [titleEnLs, setTitleEnLs] = useState(0);
+  const [titleEnScale, setTitleEnScale] = useState(1);
+
+  // 院徽直径 = 中文院名行高 × 1.25；行高 ≈ cnActualFontSize × 1.25
+  const emblemSize = cnActualFontSize * 1.25 * 1.25;
 
   useEffect(() => {
     const compute = () => {
-      let availWidth = MAX_CONTENT_WIDTH_PX - 60; // 留院徽宽度余量
+      let availWidth = MAX_CONTENT_WIDTH_PX - emblemSize - 12; // 院徽+间距
       if (wrapRef.current) {
         const w = wrapRef.current.getBoundingClientRect().width;
         if (w > 0 && w < availWidth + 200) {
-          availWidth = w - 60;
+          availWidth = w - emblemSize - 12;
         }
       }
 
-      // 中文院名：绝对不加 letter-spacing，超宽就缩字号
+      // 中文院名：不加 letter-spacing，超宽缩字号
       let cnSize = cnFontSize;
       let cnW = measureTextWidth(hospitalCnName, cnSize, CN_FONT, 700);
       while (cnW > availWidth && cnSize > CN_MIN_FONT_SIZE) {
@@ -77,27 +123,38 @@ export function ConsentHeader({
 
       setCnActualFontSize(cnSize);
 
-      // 英文院名：与中文等长（首末字两端对齐），字距不超过 0.2em
+      // 英文院名：与中文等宽；字距上限 0.12em；超出 scaleX 压缩
       if (hospitalEnName && hospitalEnName.length >= 2) {
-        const enNativeW = measureTextWidth(hospitalEnName, enFontSize, EN_FONT, 600);
-        const gapCount = hospitalEnName.length - 1;
-        if (enNativeW > 0 && gapCount > 0) {
-          const spacing = (cnW - enNativeW) / gapCount;
-          const maxSpacing = enFontSize * EN_MAX_LETTER_SPACING_RATIO;
-          setEnLetterSpacing(clampNumber(spacing, 0, maxSpacing));
-        }
+        const fit = calcEnFit(
+          hospitalCnName,
+          hospitalEnName,
+          cnSize,
+          enFontSize,
+          700,
+          400,
+          CN_FONT,
+          EN_FONT,
+          HOSPITAL_EN_MAX_LS_RATIO,
+        );
+        setHospitalEnLs(fit.letterSpacing);
+        setHospitalEnScale(fit.scaleX);
       }
 
-      // 主标题英文：与中文标题等长
+      // 主标题英文：与中文标题等宽；字距上限 0.12em；超出 scaleX 压缩
       if (titleEn && titleEn.length >= 2) {
-        const titleCnW = measureTextWidth(titleCn, titleCnFontSize, CN_FONT, 700);
-        const titleEnNativeW = measureTextWidth(titleEn, titleEnFontSize, TITLE_EN_FONT, 500);
-        const gapCount = titleEn.length - 1;
-        if (titleEnNativeW > 0 && gapCount > 0) {
-          const spacing = (titleCnW - titleEnNativeW) / gapCount;
-          const maxSpacing = titleEnFontSize * EN_MAX_LETTER_SPACING_RATIO;
-          setTitleEnSpacing(clampNumber(spacing, 0, maxSpacing));
-        }
+        const fit = calcEnFit(
+          titleCn,
+          titleEn,
+          titleCnFontSize,
+          titleEnFontSize,
+          700,
+          400,
+          CN_FONT,
+          TITLE_EN_FONT,
+          TITLE_EN_MAX_LS_RATIO,
+        );
+        setTitleEnLs(fit.letterSpacing);
+        setTitleEnScale(fit.scaleX);
       }
 
       setReady(true);
@@ -108,7 +165,7 @@ export function ConsentHeader({
     if (document.fonts?.ready) {
       document.fonts.ready.then(compute).catch(() => {});
     }
-  }, [hospitalCnName, hospitalEnName, titleCn, titleEn]);
+  }, [hospitalCnName, hospitalEnName, titleCn, titleEn, titleCnFontSize, titleEnFontSize, enFontSize, emblemSize]);
 
   return (
     <div
@@ -121,6 +178,7 @@ export function ConsentHeader({
         borderBottom: '2px solid #334155',
       }}
     >
+      {/* 院徽 + 中英文院名：垂直居中对齐 */}
       <div
         style={{
           display: 'inline-flex',
@@ -135,8 +193,8 @@ export function ConsentHeader({
           src={nailongEmblem}
           alt="院徽"
           style={{
-            width: 56,
-            height: 56,
+            width: emblemSize,
+            height: emblemSize,
             borderRadius: '50%',
             objectFit: 'cover',
             flexShrink: 0,
@@ -150,7 +208,7 @@ export function ConsentHeader({
               fontWeight: 700,
               color: '#000',
               lineHeight: 1.25,
-              letterSpacing: 'normal',
+              letterSpacing: '0.1em',
               whiteSpace: 'nowrap',
             }}
           >
@@ -161,13 +219,16 @@ export function ConsentHeader({
               style={{
                 fontFamily: EN_FONT,
                 fontSize: enFontSize,
-                fontWeight: 600,
-                fontStyle: 'italic',
-                color: '#334155',
+                fontWeight: 'normal',
+                fontStyle: 'normal',
+                color: '#64748b',
                 lineHeight: 1.3,
                 marginTop: 2,
-                letterSpacing: ready ? `${enLetterSpacing}px` : '0',
                 whiteSpace: 'nowrap',
+                letterSpacing: ready ? `${hospitalEnLs}px` : '0',
+                display: 'inline-block',
+                transform: ready ? `scaleX(${hospitalEnScale})` : 'none',
+                transformOrigin: 'center',
               }}
             >
               {hospitalEnName}
@@ -176,6 +237,7 @@ export function ConsentHeader({
         </div>
       </div>
 
+      {/* 文书标题 */}
       <div style={{ marginTop: 8 }}>
         <div
           style={{
@@ -184,6 +246,7 @@ export function ConsentHeader({
             fontWeight: 700,
             color: '#000',
             lineHeight: 1.3,
+            letterSpacing: '0.1em',
             whiteSpace: 'nowrap',
           }}
         >
@@ -192,18 +255,30 @@ export function ConsentHeader({
         {titleEn && (
           <div
             style={{
-              fontFamily: TITLE_EN_FONT,
-              fontSize: titleEnFontSize,
-              fontWeight: 500,
-              color: '#475569',
-              letterSpacing: ready ? `${titleEnSpacing}px` : '0',
-              lineHeight: 1.3,
+              display: 'flex',
+              justifyContent: 'center',
+              lineHeight: 0,
               marginTop: 2,
-              whiteSpace: 'nowrap',
-              textTransform: 'uppercase',
             }}
           >
-            {titleEn}
+            <div
+              style={{
+                fontFamily: TITLE_EN_FONT,
+                fontSize: titleEnFontSize,
+                fontWeight: 'normal',
+                fontStyle: 'normal',
+                color: '#64748b',
+                letterSpacing: ready ? `${titleEnLs}px` : '0',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+                textTransform: 'uppercase',
+                display: 'inline-block',
+                transform: ready ? `scaleX(${titleEnScale})` : 'none',
+                transformOrigin: 'center',
+              }}
+            >
+              {titleEn}
+            </div>
           </div>
         )}
       </div>

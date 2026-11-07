@@ -36,6 +36,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { type Patient } from '@client/src/data/patients';
@@ -202,11 +203,13 @@ export default function ConsentAnesthesiaPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        let parsed = JSON.parse(saved);
         if (parsed.surgeries === undefined && parsed.surgeryName !== undefined) {
           parsed.surgeries = parsed.surgeryName ? [parsed.surgeryName] : [''];
           delete parsed.surgeryName;
         }
+        // 旧 mock 数据清洗：命中黑名单时清空患者字段
+        parsed = sanitizeConsentFormPatient(parsed);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -236,23 +239,6 @@ export default function ConsentAnesthesiaPage() {
     return Array.from(customMap.values());
   }, [customDiagnoses]);
 
-  // 全局患者同步
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleSelectSurgery = (items: SurgeryEntry[]) => {
     if (items.length > 0) {
@@ -481,7 +467,7 @@ export default function ConsentAnesthesiaPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">麻醉知情同意书</h2>
-            <p className="text-sm text-slate-500">患者：{form.patientName} · {form.patientGender} · {form.patientAge}岁</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName ? `${form.patientName} · ${form.patientGender} · ${form.patientAge}岁` : '未选择患者'}</p>
           </div>
         </div>
          <div className="flex items-center gap-2">

@@ -50,9 +50,9 @@
   max-width: 100%;
 }
 
-/* 自定义 padding 变体（门诊病历等需要 17mm 顶部） */
+/* 自定义 padding 变体（门诊病历：四边 20mm ≈ 76px） */
 .a4-paper.padding-tight {
-  padding: 17mm 18mm 15mm 18mm;
+  padding: 20mm;
 }
 
 .a4-paper.padding-consent {
@@ -63,6 +63,11 @@
   padding: 3mm 15mm 12mm 15mm;
   font-size: 13px;
   line-height: 1.6;
+}
+
+/* 住院证：四边 20mm 页边距 */
+.a4-paper.padding-cert {
+  padding: 20mm;
 }
 
 /* 打印时去掉阴影和背景 */

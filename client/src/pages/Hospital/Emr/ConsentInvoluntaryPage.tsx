@@ -35,6 +35,7 @@ import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { isMockName } from '@client/src/utils/patient-sanitize';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
@@ -138,24 +139,6 @@ export default function ConsentInvoluntaryPage() {
   );
   const printContentRef = useRef<HTMLDivElement>(null);
 
-  // 初始化患者：优先从 EMR 全局 localStorage 恢复，不设默认 mock 患者
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // 初始化日期
   useEffect(() => {
     setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
@@ -168,6 +151,32 @@ export default function ConsentInvoluntaryPage() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved);
+        // 旧 mock 数据清洗：命中黑名单时跳过患者字段加载
+        if (data && isMockName(data.patientName)) {
+          // 仍然加载非患者字段
+          if (data.diagnosisText !== undefined) {
+            setDiagnosisText(data.diagnosisText);
+            setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
+          }
+          if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
+          if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
+          if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
+          if (data.guardianName !== undefined) setGuardianName(data.guardianName);
+          if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
+          if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
+          if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
+          if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
+          if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
+          if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
+          if (data.guardianOpinion) setGuardianOpinion(data.guardianOpinion);
+          if (data.patientSignature !== undefined) setPatientSignature(data.patientSignature);
+          if (data.patientSigUrl !== undefined) setPatientSigUrl(data.patientSigUrl);
+          if (data.guardianSignature !== undefined) setGuardianSignature(data.guardianSignature);
+          if (data.guardianSigUrl !== undefined) setGuardianSigUrl(data.guardianSigUrl);
+          if (data.doctorName) setDoctorName(data.doctorName);
+          if (data.doctorSigned !== undefined) setDoctorSigned(data.doctorSigned);
+          return;
+        }
         // 仅当保存的数据中包含有效患者 ID 时才加载，避免空数据覆盖默认患者
         if (!data.selectedPatientId) return;
         setSelectedPatientId(data.selectedPatientId);
@@ -477,7 +486,7 @@ export default function ConsentInvoluntaryPage() {
           </div>
           <div>
             <BilingualTitle level={1} cn="非自愿住院通知书" />
-            <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
+            <p className="text-sm text-slate-500">患者：{patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">

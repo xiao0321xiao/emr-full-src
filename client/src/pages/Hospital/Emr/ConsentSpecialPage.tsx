@@ -30,6 +30,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -213,7 +214,9 @@ export default function ConsentSpecialPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -247,23 +250,6 @@ export default function ConsentSpecialPage() {
     }
   }, [form]);
 
-  // 全局患者同步
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const updateField = <K extends keyof SpecialData>(key: K, value: SpecialData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -366,7 +352,7 @@ export default function ConsentSpecialPage() {
           </div>
           <div>
             <BilingualTitle level={1} cn="特殊检查治疗知情同意书" />
-            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择患者'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

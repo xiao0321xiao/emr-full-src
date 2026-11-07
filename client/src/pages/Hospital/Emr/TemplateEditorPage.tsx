@@ -46,7 +46,11 @@ import {
   Image as ImageIcon,
   Search,
   Replace as ReplaceIcon,
+  Paintbrush,
+  ChevronUp,
+  ChevronDown as ChevronDownIcon,
 } from 'lucide-react';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { richTemplateContents } from '@client/src/data/rich-content-templates';
 
@@ -136,7 +140,8 @@ const MENUS: MenuDef[] = [
     items: [
       { label: '编辑页眉', key: 'editHeader' },
       { label: '编辑页脚', key: 'editFooter' },
-      { label: '页码设置', key: 'pageNumber' },
+      { label: '插入页码', key: 'insertPageNumber' },
+      { label: '关闭页眉页脚', key: 'closeHeaderFooter' },
     ],
   },
   {
@@ -219,32 +224,32 @@ const PAPER_SIZES: { label: string; width: number; height: number }[] = [
 const getInitialContent = (): string => `
 <h1 style="text-align:center; font-size:22px; margin-bottom:8px;">入院记录</h1>
 <p style="text-align:center; color:#666; margin-bottom:20px;">
-  姓名：<span class="field-placeholder" data-field="patientName">患者姓名</span>　
-  性别：<span class="field-placeholder" data-field="gender">性别</span>　
-  年龄：<span class="field-placeholder" data-field="age">年龄</span>岁　
-  床号：<span class="field-placeholder" data-field="bedNo">床号</span>
+  姓名：<span class="field-placeholder" data-field="patientName">{{患者姓名}}</span>　
+  性别：<span class="field-placeholder" data-field="gender">{{性别}}</span>　
+  年龄：<span class="field-placeholder" data-field="age">{{年龄}}</span>岁　
+  床号：<span class="field-placeholder" data-field="bedNo">{{床号}}</span>
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">主诉</h2>
+<h2 class="section-title">主诉</h2>
 <p style="text-indent:2em; line-height:1.7;">
-  患者因"____________________"于<span class="field-placeholder" data-field="admissionDate">入院日期</span>步行入院。
+  患者因"____________________"于<span class="field-placeholder" data-field="admissionDate">{{入院日期}}</span>步行入院。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">现病史</h2>
+<h2 class="section-title">现病史</h2>
 <p style="text-indent:2em; line-height:1.7;">
-  患者缘于入院前______天，无明显诱因出现____________________，症状逐渐加重/无明显缓解，为求进一步诊治来我院。门诊以"<span class="field-placeholder" data-field="admissionDiagnosis">入院诊断</span>"收入院。
+  患者缘于入院前______天，无明显诱因出现____________________，症状逐渐加重/无明显缓解，为求进一步诊治来我院。门诊以"<span class="field-placeholder" data-field="admissionDiagnosis">{{入院诊断}}</span>"收入院。
 </p>
 <p style="text-indent:2em; line-height:1.7;">
   患者自发病以来，精神食欲尚可，睡眠欠佳，大小便正常，体重无明显变化。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">既往史</h2>
+<h2 class="section-title">既往史</h2>
 <p style="text-indent:2em; line-height:1.7;">
   既往体健，否认高血压、糖尿病、冠心病等慢性病史。否认肝炎、结核等传染病史。否认手术、外伤史，否认输血史。否认食物、药物过敏史。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">个人史及家族史</h2>
+<h2 class="section-title">个人史及家族史</h2>
 <p style="text-indent:2em; line-height:1.7;">
   生于原籍，久居本地，无疫区旅居史。无吸烟、饮酒等不良嗜好。
   家族中无遗传性疾病及传染病史。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">体格检查</h2>
+<h2 class="section-title">体格检查</h2>
 <p style="text-indent:2em; line-height:1.7;">
   T：____℃　P：____次/分　R：____次/分　BP：____/____mmHg
 </p>
@@ -266,17 +271,17 @@ const getInitialContent = (): string => `
 <p style="text-indent:2em; line-height:1.7;">
   脊柱四肢：脊柱生理弯曲存在，无畸形，四肢无畸形，关节无红肿，活动自如。双下肢无水肿。
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">初步诊断</h2>
+<h2 class="section-title">初步诊断</h2>
 <p style="text-indent:2em; line-height:1.7;">
-  <span class="field-placeholder" data-field="mainDiagnosis">主要诊断</span>
+  <span class="field-placeholder" data-field="mainDiagnosis">{{主要诊断}}</span>
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">诊断依据</h2>
+<h2 class="section-title">诊断依据</h2>
 <p style="text-indent:2em; line-height:1.7;">
   1. 病史：__________________________________<br/>
   2. 体征：__________________________________<br/>
   3. 辅助检查：________________________________
 </p>
-<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px;">诊疗计划</h2>
+<h2 class="section-title">诊疗计划</h2>
 <p style="text-indent:2em; line-height:1.7;">
   1. 完善相关辅助检查（血尿常规、肝肾功能、影像学检查等）<br/>
   2. 对症支持治疗<br/>
@@ -284,8 +289,8 @@ const getInitialContent = (): string => `
   4. 密切观察病情变化
 </p>
 <p style="text-align:right; margin-top:30px; line-height:1.7;">
-  记录医师：<span class="field-placeholder" data-field="recordDoctor">记录医师</span><br/>
-  记录时间：<span class="field-placeholder" data-field="recordTime">记录时间</span>
+  记录医师：<span class="field-placeholder" data-field="recordDoctor">{{记录医师}}</span><br/>
+  记录时间：<span class="field-placeholder" data-field="recordTime">{{记录时间}}</span>
 </p>
 `;
 
@@ -599,16 +604,44 @@ export default function TemplateEditorPage() {
   const [replaceText, setReplaceText] = useState('');
   const [showPageSetup, setShowPageSetup] = useState(false);
   const [paperSizeLabel, setPaperSizeLabel] = useState('A4');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const [paperSizeMode, setPaperSizeMode] = useState<'preset' | 'custom'>('preset');
+  const [customWidth, setCustomWidth] = useState(PAPER_SIZES[0].width);
+  const [customHeight, setCustomHeight] = useState(PAPER_SIZES[0].height);
 
   // Paper size dimensions in px (96dpi)
-  const currentPaper = PAPER_SIZES.find((p) => p.label === paperSizeLabel) || PAPER_SIZES[0];
-  const PAGE_WIDTH = currentPaper.width;
-  const PAGE_HEIGHT = currentPaper.height;
+  const basePaper = paperSizeMode === 'custom'
+    ? { width: customWidth, height: customHeight }
+    : (PAPER_SIZES.find((p) => p.label === paperSizeLabel) || PAPER_SIZES[0]);
+  const PAGE_WIDTH = orientation === 'landscape' ? basePaper.height : basePaper.width;
+  const PAGE_HEIGHT = orientation === 'landscape' ? basePaper.width : basePaper.height;
   const [marginTop, setMarginTop] = useState(2.54);
   const [marginBottom, setMarginBottom] = useState(2.54);
   const [marginLeft, setMarginLeft] = useState(3.17);
   const [marginRight, setMarginRight] = useState(3.17);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Header / Footer
+  const [headerFooterMode, setHeaderFooterMode] = useState<'none' | 'header' | 'footer'>('none');
+  const [headerContent, setHeaderContent] = useState('');
+  const [footerContent, setFooterContent] = useState('');
+  const headerRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  // Changes tracking
+  const [hasChanges, setHasChanges] = useState(false);
+  const lastModifiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lastModified, setLastModified] = useState('');
+
+  // Format brush
+  const [formatBrushActive, setFormatBrushActive] = useState(false);
+  const formatBrushStylesRef = useRef<Record<string, string> | null>(null);
+
+  // Toolbar search
+  const [toolbarSearchText, setToolbarSearchText] = useState('');
+
+  // Paragraph style
+  const [paragraphStyle, setParagraphStyle] = useState('普通');
 
   const isSpecialTemplate = template?.isSpecial;
   const canEdit = !isSpecialTemplate;
@@ -667,6 +700,18 @@ export default function TemplateEditorPage() {
       const text = editorRef.current.innerText || '';
       setWordCount(text.replace(/\s/g, '').length);
     }
+    setHasChanges(true);
+    // Throttle last modified update
+    if (lastModifiedTimerRef.current) {
+      clearTimeout(lastModifiedTimerRef.current);
+    }
+    lastModifiedTimerRef.current = setTimeout(() => {
+      const now = new Date();
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      setLastModified(
+        `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+      );
+    }, 1000);
   }, []);
 
   // Close menu on outside click
@@ -960,7 +1005,7 @@ export default function TemplateEditorPage() {
 
   // Insert field placeholder
   const handleInsertField = (field: FieldItem) => {
-    const html = `<span class="field-placeholder" data-field="${field.key}">${field.name}</span>&nbsp;`;
+    const html = `<span class="field-placeholder" data-field="${field.key}" data-label="${field.name}">{{${field.name}}}</span>&nbsp;`;
     execCmd('insertHTML', html);
     toast.success(`已插入字段：${field.name}`);
   };
@@ -1022,6 +1067,163 @@ export default function TemplateEditorPage() {
     const html =
       '<div style="page-break-after:always; border-bottom:2px dashed #9ca3af; margin:12px 0; text-align:center; color:#9ca3af; font-size:12px;">—— 分页符 ——</div>';
     execCmd('insertHTML', html);
+  };
+
+  // ---------- Header & Footer ----------
+  const handleEditHeader = () => {
+    setHeaderFooterMode('header');
+    setTimeout(() => {
+      headerRef.current?.focus();
+    }, 50);
+  };
+
+  const handleEditFooter = () => {
+    setHeaderFooterMode('footer');
+    setTimeout(() => {
+      footerRef.current?.focus();
+    }, 50);
+  };
+
+  const handleCloseHeaderFooter = () => {
+    if (headerRef.current) {
+      setHeaderContent(headerRef.current.innerHTML);
+    }
+    if (footerRef.current) {
+      setFooterContent(footerRef.current.innerHTML);
+    }
+    setHeaderFooterMode('none');
+  };
+
+  const handleInsertPageNumber = () => {
+    if (headerFooterMode === 'none') {
+      toast.info('请先进入页眉或页脚编辑模式');
+      return;
+    }
+    const targetRef = headerFooterMode === 'header' ? headerRef : footerRef;
+    if (!targetRef.current) return;
+    targetRef.current.focus();
+    document.execCommand('insertHTML', false, '<span class="page-number-field">第 1 页</span>');
+    setHasChanges(true);
+  };
+
+  // ---------- Format Brush ----------
+  const handleFormatBrushToggle = () => {
+    if (formatBrushActive) {
+      // Turn off
+      setFormatBrushActive(false);
+      formatBrushStylesRef.current = null;
+      return;
+    }
+    // Capture current selection styles
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      toast.info('请先选中一段带格式的文字');
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    let node: Node | null = range.startContainer;
+    while (node && node.nodeType !== Node.ELEMENT_NODE) {
+      node = node.parentNode;
+    }
+    const el = node as HTMLElement | null;
+    if (el) {
+      const cs = window.getComputedStyle(el);
+      formatBrushStylesRef.current = {
+        fontSize: cs.fontSize,
+        fontWeight: cs.fontWeight,
+        fontStyle: cs.fontStyle,
+        textDecoration: cs.textDecoration,
+        color: cs.color,
+        fontFamily: cs.fontFamily,
+        lineHeight: cs.lineHeight,
+      };
+      setFormatBrushActive(true);
+    }
+  };
+
+  const applyFormatBrush = (targetEl: HTMLElement) => {
+    const styles = formatBrushStylesRef.current;
+    if (!styles) return;
+    targetEl.style.fontSize = styles.fontSize;
+    targetEl.style.fontWeight = styles.fontWeight;
+    targetEl.style.fontStyle = styles.fontStyle;
+    targetEl.style.textDecoration = styles.textDecoration;
+    targetEl.style.color = styles.color;
+    targetEl.style.fontFamily = styles.fontFamily;
+    targetEl.style.lineHeight = styles.lineHeight;
+    updateWordCount();
+  };
+
+  // ---------- Style Dropdown ----------
+  const STYLE_OPTIONS = [
+    { label: '普通', value: '普通' },
+    { label: '标题1', value: '标题1' },
+    { label: '标题2', value: '标题2' },
+    { label: '标题3', value: '标题3' },
+    { label: '正文缩进', value: '正文缩进' },
+  ];
+
+  const handleStyleChange = (val: string) => {
+    setParagraphStyle(val);
+    focusEditor();
+    switch (val) {
+      case '标题1':
+        document.execCommand('formatBlock', false, 'h1');
+        break;
+      case '标题2':
+        document.execCommand('formatBlock', false, 'h2');
+        break;
+      case '标题3':
+        document.execCommand('formatBlock', false, 'h3');
+        break;
+      case '正文缩进':
+        document.execCommand('formatBlock', false, 'p');
+        // Add text-indent via inline style on current block
+        {
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0 && editorRef.current) {
+            let node: Node | null = sel.anchorNode;
+            while (node && node !== editorRef.current && node.nodeType !== Node.ELEMENT_NODE) {
+              node = node.parentNode;
+            }
+            if (node && node !== editorRef.current && node.nodeType === Node.ELEMENT_NODE) {
+              (node as HTMLElement).style.textIndent = '2em';
+            }
+          }
+        }
+        break;
+      default:
+        document.execCommand('formatBlock', false, 'p');
+    }
+    updateWordCount();
+  };
+
+  // ---------- Toolbar Search ----------
+  const handleToolbarFindNext = () => {
+    if (!toolbarSearchText) return;
+    focusEditor();
+    (window as any).find(toolbarSearchText, false, false, false, false, true, false);
+  };
+
+  const handleToolbarFindPrev = () => {
+    if (!toolbarSearchText) return;
+    focusEditor();
+    (window as any).find(toolbarSearchText, true, false, false, false, true, false);
+  };
+
+  const handleToolbarSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleToolbarFindNext();
+    }
+  };
+
+  // ---------- Close Editor ----------
+  const handleClose = async () => {
+    if (hasChanges) {
+      const confirmed = await showConfirm('有未保存的更改，确定要关闭吗？');
+      if (!confirmed) return;
+    }
+    navigate(-1);
   };
 
   // ---------- Find & Replace ----------
@@ -1090,6 +1292,11 @@ export default function TemplateEditorPage() {
 
   const applyPageSetup = () => {
     setShowPageSetup(false);
+    // Custom size values are already in state, just confirm
+    if (paperSizeMode === 'custom') {
+      setCustomWidth((w) => w);
+      setCustomHeight((h) => h);
+    }
     toast.success('页面设置已应用');
   };
 
@@ -1161,6 +1368,7 @@ export default function TemplateEditorPage() {
 
   // Save template
   const handleSave = useCallback(() => {
+    setHasChanges(false);
     if (!editorRef.current) return;
     if (isSpecialTemplate) {
       toast.error('特殊保留版式不支持富文本编辑');
@@ -1273,7 +1481,7 @@ ${content}
         handleExportImage();
         break;
       case 'close':
-        toast.info('关闭功能开发中');
+        handleClose();
         break;
       case 'undo':
         execCmd('undo');
@@ -1307,9 +1515,16 @@ ${content}
         toast.info('文档状态功能开发中');
         break;
       case 'editHeader':
+        handleEditHeader();
+        break;
       case 'editFooter':
-      case 'pageNumber':
-        toast.info('页眉页脚功能开发中');
+        handleEditFooter();
+        break;
+      case 'insertPageNumber':
+        handleInsertPageNumber();
+        break;
+      case 'closeHeaderFooter':
+        handleCloseHeaderFooter();
         break;
       case 'insertTable':
         // Trigger table insert from toolbar
@@ -1603,6 +1818,24 @@ ${content}
             <Image size={14} />
             导出图片
           </button>
+          <button
+            onClick={handleClose}
+            style={{
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: 3,
+              cursor: 'pointer',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <X size={14} />
+            关闭
+          </button>
         </div>
       </div>
 
@@ -1694,17 +1927,16 @@ ${content}
         })}
       </div>
 
-      {/* Format toolbar */}
+      {/* Format toolbar - Row 1 */}
       <div
         style={{
-          height: 40,
+          height: 36,
           backgroundColor: '#f9fafb',
-          borderBottom: '1px solid #d1d5db',
+          borderBottom: '1px solid #e5e7eb',
           display: 'flex',
           alignItems: 'center',
           padding: '0 8px',
           gap: 4,
-          flexWrap: 'wrap',
         }}
       >
         {/* Font family */}
@@ -1896,10 +2128,21 @@ ${content}
           onClick={handleUnorderedList}
           title="项目符号"
         />
+      </div>
 
-        <Divider />
-
-        {/* Table / Image / Field */}
+      {/* Format toolbar - Row 2 */}
+      <div
+        style={{
+          height: 36,
+          backgroundColor: '#f9fafb',
+          borderBottom: '1px solid #d1d5db',
+          display: 'flex',
+          alignItems: 'center',
+          padding: '0 8px',
+          gap: 4,
+        }}
+      >
+        {/* Table */}
         <div style={{ position: 'relative' }}>
           <ToolButton
             icon={<Table size={16} />}
@@ -1924,21 +2167,39 @@ ${content}
             </div>
           )}
         </div>
+
+        {/* Image */}
         <ToolButton
           icon={<Image size={16} />}
           onClick={handleInsertImage}
           title="插入图片"
         />
+
+        {/* Format brush */}
         <ToolButton
-          icon={<Tag size={16} />}
-          onClick={() => toast.info('请从右侧字段库选择要插入的字段')}
-          title="插入字段"
+          icon={<Paintbrush size={16} />}
+          onClick={handleFormatBrushToggle}
+          title="格式刷 (Esc 退出)"
+          active={formatBrushActive}
         />
+
+        {/* Clear format */}
         <ToolButton
           icon={<Eraser size={16} />}
           onClick={handleRemoveFormat}
           title="清除格式"
         />
+
+        <Divider />
+
+        {/* Style dropdown */}
+        <DropdownSelect
+          value={paragraphStyle}
+          options={STYLE_OPTIONS}
+          onChange={handleStyleChange}
+          width={80}
+        />
+        <span style={{ fontSize: 12, color: '#6b7280', marginLeft: 2 }}>样式</span>
 
         <Divider />
 
@@ -1949,6 +2210,7 @@ ${content}
           onChange={handleMarginPreset}
           width={70}
         />
+        <span style={{ fontSize: 12, color: '#6b7280', marginLeft: 2 }}>页边距</span>
 
         <Divider />
 
@@ -1992,6 +2254,73 @@ ${content}
           >
             <ZoomIn size={14} />
           </button>
+        </div>
+
+        <Divider />
+
+        {/* Search box */}
+        <div style={{ display: 'flex', alignItems: 'center', marginLeft: 'auto' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            border: '1px solid #d1d5db',
+            borderRadius: 4,
+            overflow: 'hidden',
+            background: '#fff',
+            height: 26,
+          }}>
+            <Search size={14} style={{ marginLeft: 6, color: '#9ca3af', flexShrink: 0 }} />
+            <input
+              type="text"
+              value={toolbarSearchText}
+              onChange={(e) => setToolbarSearchText(e.target.value)}
+              onKeyDown={handleToolbarSearchKey}
+              placeholder="查找"
+              style={{
+                border: 'none',
+                outline: 'none',
+                padding: '0 6px',
+                fontSize: 12,
+                width: 120,
+                height: '100%',
+              }}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', borderLeft: '1px solid #e5e7eb' }}>
+              <button
+                onClick={handleToolbarFindPrev}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  padding: '0 4px',
+                  height: 13,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="上一个"
+              >
+                <ChevronUp size={10} />
+              </button>
+              <button
+                onClick={handleToolbarFindNext}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  padding: '0 4px',
+                  height: 13,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderTop: '1px solid #e5e7eb',
+                }}
+                title="下一个"
+              >
+                <ChevronDownIcon size={10} />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2111,29 +2440,163 @@ ${content}
                 </div>
               ) : (
                 <div
-                  ref={editorRef}
-                  contentEditable={canEdit}
-                  suppressContentEditableWarning
-                  onInput={updateWordCount}
-                  onClick={() => {
-                    setShowTablePicker(false);
-                    setShowColorPicker(false);
-                  }}
                   style={{
                     width: PAGE_WIDTH,
                     height: PAGE_HEIGHT,
                     backgroundColor: '#fff',
-                    padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
-                    fontFamily: '"SimSun", "宋体", serif',
-                    fontSize: 14,
-                    lineHeight: 1.7,
-                    color: '#1a202c',
-                    outline: 'none',
-                    overflow: 'auto',
-                    wordWrap: 'break-word',
+                    position: 'relative',
                     boxSizing: 'border-box',
                   }}
-                />
+                >
+                  {/* Editor content styles */}
+                  <style>{`
+                    .template-editor-content h2,
+                    .template-editor-content .section-title {
+                      border-left: 3px solid #2b6cb0;
+                      padding-left: 10px;
+                      font-size: 16px;
+                      font-weight: bold;
+                      margin-top: 16px;
+                      margin-bottom: 8px;
+                      line-height: 1.4;
+                    }
+                    .template-editor-content .field-placeholder {
+                      background: #f8fafc;
+                      color: #475569;
+                      padding: 0 2px;
+                      border-radius: 2px;
+                      cursor: pointer;
+                      white-space: nowrap;
+                      border: none;
+                      font-size: inherit;
+                      font-family: inherit;
+                    }
+                    .template-editor-content .field-placeholder:hover {
+                      background: #e0e7ff;
+                      color: #1e40af;
+                    }
+                    .page-header-area,
+                    .page-footer-area {
+                      font-size: 12px;
+                      color: '#6b7280';
+                      outline: none;
+                      min-height: 24px;
+                    }
+                    .page-header-area.page-header-active,
+                    .page-footer-area.page-footer-active {
+                      border-color: #2b6cb0;
+                      background-color: #eff6ff;
+                    }
+                    @media print {
+                      .page-header-area,
+                      .page-footer-area {
+                        border: none !important;
+                        background: transparent !important;
+                      }
+                    }
+                  `}</style>
+
+                  <div
+                    ref={headerRef}
+                    className={`page-header-area${headerFooterMode === 'header' ? ' page-header-active' : ''}`}
+                    contentEditable={canEdit}
+                    suppressContentEditableWarning
+                    style={{
+                      display: headerFooterMode !== 'none' ? 'block' : 'none',
+                      position: 'absolute',
+                      top: `${marginCm.top * 96 / 2.54 - 20}px`,
+                      left: `${marginCm.left * 96 / 2.54}px`,
+                      right: `${marginCm.right * 96 / 2.54}px`,
+                      height: 50,
+                      border: '1px dashed #9ca3af',
+                      backgroundColor: '#f9fafb',
+                      padding: '4px 8px',
+                      fontSize: 12,
+                      color: '#6b7280',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                      overflow: 'hidden',
+                      zIndex: 10,
+                    }}
+                    dangerouslySetInnerHTML={{ __html: headerContent || '<span style="color:#9ca3af">页眉区域 - 双击编辑</span>' }}
+                    onDoubleClick={(e) => {
+                      e.currentTarget.focus();
+                    }}
+                  />
+
+                  <div
+                    ref={editorRef}
+                    className="template-editor-content"
+                    contentEditable={canEdit}
+                    suppressContentEditableWarning
+                    onInput={updateWordCount}
+                    onClick={(e) => {
+                      setShowTablePicker(false);
+                      setShowColorPicker(false);
+                      // Format brush: apply on click inside editor when active
+                      if (formatBrushActive && formatBrushStylesRef.current) {
+                        const sel = window.getSelection();
+                        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+                          let node: Node | null = sel.anchorNode;
+                          while (node && node !== e.currentTarget && node.nodeType !== Node.ELEMENT_NODE) {
+                            node = node.parentNode;
+                          }
+                          if (node && node !== e.currentTarget && node.nodeType === Node.ELEMENT_NODE) {
+                            applyFormatBrush(node as HTMLElement);
+                          }
+                        }
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && formatBrushActive) {
+                        setFormatBrushActive(false);
+                        formatBrushStylesRef.current = null;
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
+                      fontFamily: '"SimSun", "宋体", serif',
+                      fontSize: 14,
+                      lineHeight: 1.7,
+                      color: '#1a202c',
+                      outline: 'none',
+                      overflow: 'auto',
+                      wordWrap: 'break-word',
+                      boxSizing: 'border-box',
+                      cursor: formatBrushActive ? 'copy' : 'text',
+                    }}
+                  />
+
+                  <div
+                    ref={footerRef}
+                    className={`page-footer-area${headerFooterMode === 'footer' ? ' page-footer-active' : ''}`}
+                    contentEditable={canEdit}
+                    suppressContentEditableWarning
+                    style={{
+                      display: headerFooterMode !== 'none' ? 'block' : 'none',
+                      position: 'absolute',
+                      bottom: `${marginCm.bottom * 96 / 2.54 - 20}px`,
+                      left: `${marginCm.left * 96 / 2.54}px`,
+                      right: `${marginCm.right * 96 / 2.54}px`,
+                      height: 50,
+                      border: '1px dashed #9ca3af',
+                      backgroundColor: '#f9fafb',
+                      padding: '4px 8px',
+                      fontSize: 12,
+                      color: '#6b7280',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                      overflow: 'hidden',
+                      zIndex: 10,
+                    }}
+                    dangerouslySetInnerHTML={{ __html: footerContent || '<span style="color:#9ca3af">页脚区域 - 双击编辑</span>' }}
+                    onDoubleClick={(e) => {
+                      e.currentTarget.focus();
+                    }}
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -2277,9 +2740,10 @@ ${content}
         <div style={{ display: 'flex', gap: 16 }}>
           <span>第 1 页 / 共 1 页</span>
           <span>字数：{wordCount}</span>
+          {lastModified && <span>最近修改：{lastModified}</span>}
         </div>
         <div style={{ display: 'flex', gap: 16 }}>
-          <span>{paperSizeLabel}</span>
+          <span>{paperSizeLabel}{orientation === 'landscape' ? '（横向）' : ''}</span>
           <span>{zoom}%</span>
         </div>
       </div>
@@ -2481,26 +2945,115 @@ ${content}
                 <label style={{ fontSize: 13, color: '#374151', marginBottom: 6, display: 'block' }}>
                   纸张大小
                 </label>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                   {PAPER_SIZES.map((ps) => (
                     <button
                       key={ps.label}
-                      onClick={() => setPaperSizeLabel(ps.label)}
+                      onClick={() => {
+                        setPaperSizeLabel(ps.label);
+                        setPaperSizeMode('preset');
+                      }}
                       style={{
                         flex: 1,
-                        padding: '8px 0',
-                        border: `1px solid ${paperSizeLabel === ps.label ? '#2b6cb0' : '#d1d5db'}`,
+                        padding: '6px 0',
+                        border: `1px solid ${paperSizeMode === 'preset' && paperSizeLabel === ps.label ? '#2b6cb0' : '#d1d5db'}`,
                         borderRadius: 4,
                         cursor: 'pointer',
-                        fontSize: 13,
-                        background: paperSizeLabel === ps.label ? '#eff6ff' : '#fff',
-                        color: paperSizeLabel === ps.label ? '#2b6cb0' : '#374151',
-                        fontWeight: paperSizeLabel === ps.label ? 500 : 400,
+                        fontSize: 12,
+                        background: paperSizeMode === 'preset' && paperSizeLabel === ps.label ? '#eff6ff' : '#fff',
+                        color: paperSizeMode === 'preset' && paperSizeLabel === ps.label ? '#2b6cb0' : '#374151',
+                        fontWeight: paperSizeMode === 'preset' && paperSizeLabel === ps.label ? 500 : 400,
                       }}
                     >
                       {ps.label}
                     </button>
                   ))}
+                  <button
+                    onClick={() => setPaperSizeMode('custom')}
+                    style={{
+                      flex: 1,
+                      padding: '6px 0',
+                      border: `1px solid ${paperSizeMode === 'custom' ? '#2b6cb0' : '#d1d5db'}`,
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      background: paperSizeMode === 'custom' ? '#eff6ff' : '#fff',
+                      color: paperSizeMode === 'custom' ? '#2b6cb0' : '#374151',
+                      fontWeight: paperSizeMode === 'custom' ? 500 : 400,
+                    }}
+                  >
+                    自定义
+                  </button>
+                </div>
+                {paperSizeMode === 'custom' && (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <span style={{ fontSize: 12, color: '#6b7280' }}>宽</span>
+                    <input
+                      type="number"
+                      value={customWidth}
+                      onChange={(e) => setCustomWidth(Math.max(100, Number(e.target.value) || 100))}
+                      style={{
+                        flex: 1,
+                        padding: '4px 8px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 12,
+                      }}
+                    />
+                    <span style={{ fontSize: 12, color: '#6b7280' }}>高</span>
+                    <input
+                      type="number"
+                      value={customHeight}
+                      onChange={(e) => setCustomHeight(Math.max(100, Number(e.target.value) || 100))}
+                      style={{
+                        flex: 1,
+                        padding: '4px 8px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: 4,
+                        fontSize: 12,
+                      }}
+                    />
+                    <span style={{ fontSize: 11, color: '#9ca3af' }}>px</span>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label style={{ fontSize: 13, color: '#374151', marginBottom: 6, display: 'block' }}>
+                  纸张方向
+                </label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => setOrientation('portrait')}
+                    style={{
+                      flex: 1,
+                      padding: '6px 0',
+                      border: `1px solid ${orientation === 'portrait' ? '#2b6cb0' : '#d1d5db'}`,
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      background: orientation === 'portrait' ? '#eff6ff' : '#fff',
+                      color: orientation === 'portrait' ? '#2b6cb0' : '#374151',
+                      fontWeight: orientation === 'portrait' ? 500 : 400,
+                    }}
+                  >
+                    纵向
+                  </button>
+                  <button
+                    onClick={() => setOrientation('landscape')}
+                    style={{
+                      flex: 1,
+                      padding: '6px 0',
+                      border: `1px solid ${orientation === 'landscape' ? '#2b6cb0' : '#d1d5db'}`,
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      background: orientation === 'landscape' ? '#eff6ff' : '#fff',
+                      color: orientation === 'landscape' ? '#2b6cb0' : '#374151',
+                      fontWeight: orientation === 'landscape' ? 500 : 400,
+                    }}
+                  >
+                    横向
+                  </button>
                 </div>
               </div>
               <div>
@@ -2644,11 +3197,10 @@ ${content}
       {/* Global styles for field placeholders */}
       <style>{`
         .field-placeholder {
-          background-color: #fef3c7;
-          border: 1px dashed #f59e0b;
-          padding: 1px 4px;
-          border-radius: 3px;
-          color: #92400e;
+          background-color: #f8fafc;
+          color: #475569;
+          padding: 0 2px;
+          border-radius: 2px;
           font-size: inherit;
           font-family: inherit;
           cursor: pointer;
@@ -2656,8 +3208,18 @@ ${content}
           white-space: nowrap;
         }
         .field-placeholder:hover {
-          background-color: #fde68a;
-          border-style: solid;
+          background-color: #e0e7ff;
+          color: #1e40af;
+        }
+        .template-editor-content h2,
+        .template-editor-content .section-title {
+          border-left: 3px solid #2b6cb0;
+          padding-left: 10px;
+          font-size: 16px;
+          font-weight: bold;
+          margin-top: 16px;
+          margin-bottom: 8px;
+          line-height: 1.4;
         }
         [contenteditable] h1,
         [contenteditable] h2,
@@ -2683,6 +3245,10 @@ ${content}
           border: none;
           border-top: 1px solid #9ca3af;
           margin: 12px 0;
+        }
+        .page-number-field {
+          color: #6b7280;
+          font-size: 12px;
         }
       `}</style>
     </div>
