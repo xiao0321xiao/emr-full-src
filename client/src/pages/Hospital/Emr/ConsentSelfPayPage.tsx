@@ -20,13 +20,14 @@ import { Label } from '@client/src/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
 import '@client/src/components/a4-stacking.css';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { BilingualTitle } from './utils/section-titles';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 
 const STORAGE_KEY = 'consent_selfpay_data';
 
@@ -91,7 +92,8 @@ export default function ConsentSelfPayPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -108,23 +110,6 @@ export default function ConsentSelfPayPage() {
     }
   }, [form]);
 
-  // 从全局上下文恢复已选患者（无默认 mock）
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const updateField = <K extends keyof SelfPayData>(key: K, value: SelfPayData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -237,7 +222,7 @@ export default function ConsentSelfPayPage() {
           </div>
           <div>
             <BilingualTitle level={1} cn="自费项目知情同意书" />
-            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择患者'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -278,11 +263,10 @@ export default function ConsentSelfPayPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="自费项目知情同意书"
+        <DocHeader
+          title="自费项目知情同意书"
           titleEn="SELF-PAY ITEMS INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

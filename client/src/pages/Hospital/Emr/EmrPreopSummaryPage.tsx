@@ -35,6 +35,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { formatDateTime } from './components/EmrDocumentHeader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const BLANK_PREOP_SUMMARY_TEMPLATE = `【一般项目】
 姓名：   性别：   年龄：   科别：   床号：
@@ -159,11 +160,7 @@ export default function EmrPreopSummaryPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 12px; margin-bottom: 20px; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  ${PRINT_HEADER_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -179,30 +176,29 @@ export default function EmrPreopSummaryPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '术前小结',
+    titleEn: SECTION_EN_MAP['术前小结'] || '',
+    showDivider: false,
+    titleLetterSpacing: '0.15em',
+  })}
+  <div class="emr-patient-bar" style="margin-bottom:12px;">
+    <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;margin-bottom:2px;">
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">姓名</span><span style="display:inline-block;min-width:60px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.name || ''}</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">性别</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.gender || ''}</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">年龄</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.age || ''}岁</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">科别</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.department || ''}</span></span>
     </div>
-    <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;left:0;">
-      <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;margin-bottom:2px;">
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">姓名</span><span style="display:inline-block;min-width:60px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.name || ''}</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">性别</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.gender || ''}</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">年龄</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.age || ''}岁</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">科别</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.department || ''}</span></span>
-      </div>
-      <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;">
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">病区</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${(patient?.ward || deriveWardFromDept(patient?.department || '')) || ''}</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">床号</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.bedNo || ''}</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">${getPatientNoLabel(patient?.patientNo || '')}</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.patientNo || ''}</span></span>
-        <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">入院日期</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${formatDateTime(patient?.admissionDate) || ''}</span></span>
-      </div>
+    <div class="emr-patient-row" style="justify-content:flex-end;flex-wrap:wrap;gap:10px 18px;">
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">病区</span><span style="display:inline-block;min-width:80px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${(patient?.ward || deriveWardFromDept(patient?.department || '')) || ''}</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">床号</span><span style="display:inline-block;min-width:40px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.bedNo || ''}</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">${getPatientNoLabel(patient?.patientNo || '')}</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${patient?.patientNo || ''}</span></span>
+      <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">入院日期</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${formatDateTime(patient?.admissionDate) || ''}</span></span>
     </div>
   </div>
-  ${buildBilingualTitleHtml('术前小结', SECTION_EN_MAP['术前小结'] || '', 1)}
   <div class="print-body">
     <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>

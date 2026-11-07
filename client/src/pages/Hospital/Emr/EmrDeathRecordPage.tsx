@@ -27,6 +27,7 @@ import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { formatDateTime } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
@@ -218,11 +219,7 @@ export default function EmrDeathRecordPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  ${PRINT_HEADER_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   ${EMR_SECTION_TITLE_CSS}
@@ -239,26 +236,26 @@ export default function EmrDeathRecordPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '死亡记录',
+    titleEn: SECTION_EN_MAP['死亡记录'],
+    showDivider: true,
+    dividerWidth: '2px',
+    titleLetterSpacing: '0.15em',
+  })}
+  <div class="emr-patient-bar" style="text-align:right; margin-bottom: 16px;">
+    <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+      <span>姓名：${patientName || ''}</span>
+      <span>性别：${patientGender || ''}</span>
+      <span>年龄：${patientAge || ''}岁</span>
     </div>
-    <div class="emr-patient-bar" style="text-align:right;">
-      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
-        <span>姓名：${patientName || ''}</span>
-        <span>性别：${patientGender || ''}</span>
-        <span>年龄：${patientAge || ''}岁</span>
-      </div>
-      <div class="emr-patient-row" style="justify-content:flex-end;">
-        <span>${formatPatientLine({ department, bedNo, patientNo })}</span>
-      </div>
+    <div class="emr-patient-row" style="justify-content:flex-end;">
+      <span>${formatPatientLine({ department, bedNo, patientNo })}</span>
     </div>
   </div>
-  ${buildBilingualTitleHtml('死亡记录', SECTION_EN_MAP['死亡记录'] || '', 1)}
   <div class="print-body">${bodyHtml}</div>
 </body></html>
     `;

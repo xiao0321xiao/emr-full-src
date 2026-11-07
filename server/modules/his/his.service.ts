@@ -438,26 +438,6 @@ export class HisService implements OnModuleInit {
     } catch (err) {
       this.logger.warn('HIS 测试数据清理失败，跳过: ' + (err as Error).message);
     }
-    try {
-      await this.seedPatients();
-    } catch (err) {
-      this.logger.warn('HIS 患者种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      await this.seedInpatients();
-    } catch (err) {
-      this.logger.warn('HIS 住院患者种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      await this.seedClinicRecords();
-    } catch (err) {
-      this.logger.warn('HIS 门诊病历种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      await this.seedCertificates();
-    } catch (err) {
-      this.logger.warn('HIS 诊断证明种子初始化失败，跳过: ' + (err as Error).message);
-    }
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
 
@@ -5872,7 +5852,6 @@ export class HisService implements OnModuleInit {
   /**
    * 手动触发测试数据清理并返回统计结果
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
-   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   async runCleanupTestData(): Promise<{
     deletedPatients: number;
@@ -5947,8 +5926,6 @@ export class HisService implements OnModuleInit {
         'tmp', 'temp', '临时',
       ];
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
-      const keepNames = ['雷琪媛', '李仁杰'];
-
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
         inArray(hisPatients.name, testNames),
@@ -5956,14 +5933,13 @@ export class HisService implements OnModuleInit {
         inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
 
-      // 手动清理测试患者（姓名精确匹配，已从保护名单移除）
-      const manualTestNames = ['学习哥', '张某某'];
+      // 手动清理测试/种子患者（姓名精确匹配）
+      const manualTestNames = ['学习哥', '张某某', '雷琪媛', '李仁杰'];
 
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
           or(...patientConditions, inArray(hisPatients.name, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id });
       deletedPatients = patientResult.length;
@@ -5976,7 +5952,6 @@ export class HisService implements OnModuleInit {
         .delete(clinicRecords)
         .where(and(
           or(...clinicConditions, inArray(clinicRecords.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id });
       deletedClinicRecords = clinicResult.length;
@@ -5989,7 +5964,6 @@ export class HisService implements OnModuleInit {
         .delete(hisInpatients)
         .where(and(
           or(...inpatientConditions, inArray(hisInpatients.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id });
       deletedInpatients = inpatientResult.length;
@@ -6002,7 +5976,6 @@ export class HisService implements OnModuleInit {
         .delete(hisExaminationRequests)
         .where(and(
           or(...examConditions, inArray(hisExaminationRequests.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id });
       deletedExamRequests = examResult.length;
@@ -6015,7 +5988,6 @@ export class HisService implements OnModuleInit {
         .delete(hisSurgeryRequests)
         .where(and(
           or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id });
       deletedSurgeryRequests = surgeryResult.length;
@@ -6028,7 +6000,6 @@ export class HisService implements OnModuleInit {
         .delete(hisBloodRequests)
         .where(and(
           or(...bloodConditions, inArray(hisBloodRequests.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id });
       deletedBloodRequests = bloodResult.length;
@@ -6041,7 +6012,6 @@ export class HisService implements OnModuleInit {
         .delete(hisConsultations)
         .where(and(
           or(...consultationConditions, inArray(hisConsultations.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id });
       deletedConsultations = consultationResult.length;
@@ -6054,11 +6024,11 @@ export class HisService implements OnModuleInit {
         .delete(hisAdmissionRequests)
         .where(and(
           or(...admissionConditions, inArray(hisAdmissionRequests.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id });
       deletedAdmissionRequests = admissionResult.length;
 
+      // 测试处方
       const prescriptionConditions = [
         ...testPatterns.map((p) => like(hisPrescriptions.patientName, p)),
         inArray(hisPrescriptions.patientName, testNames),
@@ -6067,11 +6037,11 @@ export class HisService implements OnModuleInit {
         .delete(hisPrescriptions)
         .where(and(
           or(...prescriptionConditions, inArray(hisPrescriptions.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id });
       deletedPrescriptions = prescriptionResult.length;
 
+      // 测试诊断证明
       const certConditions = [
         ...testPatterns.map((p) => like(hospitalCertificates.patientName, p)),
         inArray(hospitalCertificates.patientName, testNames),
@@ -6080,7 +6050,6 @@ export class HisService implements OnModuleInit {
         .delete(hospitalCertificates)
         .where(and(
           or(...certConditions, inArray(hospitalCertificates.patientName, manualTestNames)),
-          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id });
       deletedCertificates = certResult.length;
@@ -6141,7 +6110,6 @@ export class HisService implements OnModuleInit {
   /**
    * 全站测试/假数据清理（每次启动执行，确保测试数据不残留）
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
-   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   private async cleanupTestData(): Promise<void> {
     try {
@@ -6172,10 +6140,8 @@ export class HisService implements OnModuleInit {
       // 测试病历号前缀
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
 
-      // 需保留的演示患者姓名（保护名单）
-      const keepNames = ['雷琪媛', '李仁杰'];
       // 需清理的测试患者姓名（精确匹配）
-      const extraTestNames = ['学习哥', '张某某'];
+      const extraTestNames = ['学习哥', '张某某', '雷琪媛', '李仁杰'];
 
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
@@ -6184,12 +6150,11 @@ export class HisService implements OnModuleInit {
         inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
 
-      // 删除测试患者（排除保护名单）
+      // 删除测试患者
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
           or(...patientConditions, inArray(hisPatients.name, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id, name: hisPatients.name });
 
@@ -6206,7 +6171,6 @@ export class HisService implements OnModuleInit {
         .delete(clinicRecords)
         .where(and(
           or(...clinicConditions, inArray(clinicRecords.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id, patientName: clinicRecords.patientName, recordNo: clinicRecords.recordNo });
 
@@ -6223,7 +6187,6 @@ export class HisService implements OnModuleInit {
         .delete(hisInpatients)
         .where(and(
           or(...inpatientConditions, inArray(hisInpatients.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id, patientName: hisInpatients.patientName, inpatientNo: hisInpatients.inpatientNo });
 
@@ -6240,7 +6203,6 @@ export class HisService implements OnModuleInit {
         .delete(hisExaminationRequests)
         .where(and(
           or(...examConditions, inArray(hisExaminationRequests.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id, patientName: hisExaminationRequests.patientName });
 
@@ -6257,7 +6219,6 @@ export class HisService implements OnModuleInit {
         .delete(hisSurgeryRequests)
         .where(and(
           or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id, patientName: hisSurgeryRequests.patientName });
 
@@ -6274,7 +6235,6 @@ export class HisService implements OnModuleInit {
         .delete(hisBloodRequests)
         .where(and(
           or(...bloodConditions, inArray(hisBloodRequests.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id, patientName: hisBloodRequests.patientName });
 
@@ -6291,7 +6251,6 @@ export class HisService implements OnModuleInit {
         .delete(hisConsultations)
         .where(and(
           or(...consultationConditions, inArray(hisConsultations.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id, patientName: hisConsultations.patientName });
 
@@ -6308,7 +6267,6 @@ export class HisService implements OnModuleInit {
         .delete(hisAdmissionRequests)
         .where(and(
           or(...admissionConditions, inArray(hisAdmissionRequests.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id, patientName: hisAdmissionRequests.patientName });
 
@@ -6325,7 +6283,6 @@ export class HisService implements OnModuleInit {
         .delete(hisPrescriptions)
         .where(and(
           or(...prescriptionConditions, inArray(hisPrescriptions.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id, patientName: hisPrescriptions.patientName });
 
@@ -6342,7 +6299,6 @@ export class HisService implements OnModuleInit {
         .delete(hospitalCertificates)
         .where(and(
           or(...certConditions, inArray(hospitalCertificates.patientName, extraTestNames)),
-          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id, patientName: hospitalCertificates.patientName });
 

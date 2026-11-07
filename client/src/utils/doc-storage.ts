@@ -344,7 +344,7 @@ function clinicRecordToHistoryItem(record: ClinicRecord): PatientHistoryItem {
     id: `leke_${record.id}`,
     name,
     type: 'leke',
-    typeLabel: 'LEKE门诊',
+    typeLabel: '模拟门诊',
     date: dateStr,
     content: clinicRecordToPlainText(record),
     templateId: 0,

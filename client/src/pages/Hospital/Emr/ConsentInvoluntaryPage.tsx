@@ -30,14 +30,16 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printConsent } from '@client/src/utils/consent-print';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { isMockName } from '@client/src/utils/patient-sanitize';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -138,24 +140,6 @@ export default function ConsentInvoluntaryPage() {
   );
   const printContentRef = useRef<HTMLDivElement>(null);
 
-  // 初始化患者：优先从 EMR 全局 localStorage 恢复，不设默认 mock 患者
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // 初始化日期
   useEffect(() => {
     setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
@@ -168,6 +152,32 @@ export default function ConsentInvoluntaryPage() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved);
+        // 旧 mock 数据清洗：命中黑名单时跳过患者字段加载
+        if (data && isMockName(data.patientName)) {
+          // 仍然加载非患者字段
+          if (data.diagnosisText !== undefined) {
+            setDiagnosisText(data.diagnosisText);
+            setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
+          }
+          if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
+          if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
+          if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
+          if (data.guardianName !== undefined) setGuardianName(data.guardianName);
+          if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
+          if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
+          if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
+          if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
+          if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
+          if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
+          if (data.guardianOpinion) setGuardianOpinion(data.guardianOpinion);
+          if (data.patientSignature !== undefined) setPatientSignature(data.patientSignature);
+          if (data.patientSigUrl !== undefined) setPatientSigUrl(data.patientSigUrl);
+          if (data.guardianSignature !== undefined) setGuardianSignature(data.guardianSignature);
+          if (data.guardianSigUrl !== undefined) setGuardianSigUrl(data.guardianSigUrl);
+          if (data.doctorName) setDoctorName(data.doctorName);
+          if (data.doctorSigned !== undefined) setDoctorSigned(data.doctorSigned);
+          return;
+        }
         // 仅当保存的数据中包含有效患者 ID 时才加载，避免空数据覆盖默认患者
         if (!data.selectedPatientId) return;
         setSelectedPatientId(data.selectedPatientId);
@@ -388,16 +398,16 @@ export default function ConsentInvoluntaryPage() {
         bedNo: d.bedNo,
       })}
 
-      ${buildBilingualTitleHtml('诊断', 'DIAGNOSIS', 2)}
+      ${buildSectionTitleCnHtml('诊断', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
-      ${buildBilingualTitleHtml('非自愿住院依据', 'INVOLUNTARY HOSPITALIZATION BASIS', 2)}
+      ${buildSectionTitleCnHtml('非自愿住院依据', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
 
-      ${buildBilingualTitleHtml('医学诊断意见', 'MEDICAL DIAGNOSIS OPINION', 2)}
+      ${buildSectionTitleCnHtml('医学诊断意见', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
 
-      ${buildBilingualTitleHtml('法律告知', 'LEGAL NOTICE', 2)}
+      ${buildSectionTitleCnHtml('法律告知', 2)}
       <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
@@ -477,7 +487,7 @@ export default function ConsentInvoluntaryPage() {
           </div>
           <div>
             <BilingualTitle level={1} cn="非自愿住院通知书" />
-            <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
+            <p className="text-sm text-slate-500">患者：{patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -518,11 +528,10 @@ export default function ConsentInvoluntaryPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 主标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="非自愿住院通知书"
+        <DocHeader
+          title="非自愿住院通知书"
           titleEn="INVOLUNTARY HOSPITALIZATION NOTICE"
+          showDivider
         />
 
         {/* 患者信息栏（显示态，两行横排分散对齐，与打印态一致） */}

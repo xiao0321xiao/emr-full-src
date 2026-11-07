@@ -27,8 +27,10 @@ import {
 } from '@client/src/components/ui/table';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import '@client/src/components/a4-stacking.css';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -449,8 +451,6 @@ export default function QualityListPage() {
   };
 
   const buildPrintHtml = (record: QualityRecord | null | undefined): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -482,13 +482,9 @@ export default function QualityListPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
+  ${PRINT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
+  .print-title { font-size: 22px; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; background: #f8fafc; padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-size: 13px; }
   .print-info-item { color: #475569; }
   .print-info-item strong { color: #1e293b; margin-right: 4px; font-weight: normal; }
@@ -514,20 +510,14 @@ export default function QualityListPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>病历号：${record.id}</div>
-      <div>质控时间：${record.time}</div>
-    </div>
-  </div>
-  <h1 class="print-title">病历质控记录</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '病历质控记录',
+    titleLetterSpacing: '0.15em',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `<div class="print-patient-info"><div>病历号：${record.id}</div><div>质控时间：${record.time}</div></div>`,
+  })}
   <div class="print-info-grid">
     <div class="print-info-item"><strong>患者姓名：</strong>${esc(record.patientName)}</div>
     <div class="print-info-item"><strong>科室：</strong>${esc(record.department)}</div>
@@ -1155,18 +1145,20 @@ export default function QualityListPage() {
               关闭
             </Button>
           </div>
-          <div className="flex-1 overflow-auto flex justify-center py-6">
-            <div style={{ width: '794px', minHeight: '1123px' }}>
+          <div className="a4-canvas flex-1 min-h-0">
+            <div
+              className="a4-paper"
+              style={{ padding: 0, overflow: 'hidden' }}
+            >
               <iframe
                 title="质控记录预览"
                 srcDoc={buildPrintHtml(currentViewRecord || null)}
                 style={{
                   width: '100%',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '4px',
+                  border: 'none',
                   background: '#fff',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                  display: 'block',
                 }}
               />
             </div>

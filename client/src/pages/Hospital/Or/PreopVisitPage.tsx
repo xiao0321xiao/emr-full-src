@@ -8,6 +8,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
@@ -52,6 +53,7 @@ import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
+import '@client/src/components/a4-stacking.css';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
 
@@ -705,6 +707,7 @@ export default function PreopVisitPage() {
 <html><head><meta charset="utf-8">
 <title>术前访视记录单 - ${escapeHtml(data.patient)}</title>
 <style>
+  ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   html, body { margin: 0; padding: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 12px; line-height: 1.5; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -723,67 +726,7 @@ export default function PreopVisitPage() {
     color: #000;
   }
   .header-wrap { position: relative; margin-bottom: 0; }
-  .header-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 6px;
-    width: 100%;
-  }
-  .header-emblem {
-    width: 67px;
-    height: 67px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    display: block;
-    background: transparent;
-  }
-  .hospital-block {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 320px;
-    min-width: 320px;
-  }
-  .hospital-cn {
-    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 22px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 2px;
-    line-height: 1.25;
-    text-align: justify;
-    text-align-last: justify;
-    width: 100%;
-    display: block;
-    height: 28px;
-    white-space: nowrap !important;
-    flex-shrink: 0;
-  }
-  .hospital-en-wrap { margin-top: 2px; width: 100%; }
-  .hospital-en {
-    font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", cursive;
-    font-weight: 600;
-    font-style: italic;
-    font-size: 11px;
-    color: #000;
-    letter-spacing: 1px;
-    line-height: 1.25;
-    display: block;
-    width: 100%;
-    text-align: justify;
-    text-align-last: justify;
-    text-justify: inter-word;
-    white-space: nowrap !important;
-    height: 16px;
-    overflow: visible !important;
-    flex-shrink: 0;
-  }
-  /* 患者信息行 */
+  /* 信息表格 */
   .patient-line {
     display: flex;
     justify-content: space-between;
@@ -796,22 +739,6 @@ export default function PreopVisitPage() {
     margin-top: 0;
   }
   /* 标题 */
-  .doc-title {
-    text-align: center;
-    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 20px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 0.25em;
-    padding-left: 0.25em;
-    line-height: 1.3;
-    margin-top: 2px;
-    margin-bottom: 4px;
-  }
-  .header-divider {
-    border-bottom: 2px solid #000;
-    margin-bottom: 8px;
-  }
   /* 信息表格 */
   .info-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: "SimSun", "宋体", serif; color: #000; table-layout: fixed; }
   .info-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; height: 28px; font-size: 12px; }
@@ -857,21 +784,15 @@ export default function PreopVisitPage() {
   .multi-line { white-space: pre-wrap; line-height: 1.7; }
 </style></head><body>
   <div class="page">
-    <!-- 表头：院徽（左） + 医院名（中） + 英文名（院名下方） -->
-    <div class="header-wrap">
-      <div class="header-row">
-        <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
-        <div class="hospital-block">
-          <div class="hospital-cn" id="hospitalCn">${escapeHtml(hName)}</div>
-          <div class="hospital-en-wrap">
-            <span class="hospital-en" id="hospitalEn">${escapeHtml(hEn)}</span>
-          </div>
-        </div>
-      </div>
-      <!-- 标题在横线上方 -->
-      <div class="doc-title">术 前 访 视 记 录 单</div>
-      <div class="header-divider"></div>
-    </div>
+    <!-- 统一表头 -->
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      title: '术 前 访 视 记 录 单',
+      titleEn: 'PREOPERATIVE VISIT RECORD',
+      showDivider: true,
+      dividerWidth: '2px',
+      titleLetterSpacing: '0.25em',
+    })}
 
     <!-- 患者信息行 -->
     <div class="patient-line">
@@ -1050,21 +971,6 @@ export default function PreopVisitPage() {
     </div>
 
   </div>
-  <script>
-    (function() {
-      try {
-        var cn = document.getElementById('hospitalCn');
-        var en = document.getElementById('hospitalEn');
-        if (cn && en) {
-          var cnW = cn.offsetWidth;
-          var enW = en.offsetWidth;
-          if (cnW > 0 && enW > 0) {
-            en.style.transform = 'scaleX(' + (cnW / enW) + ')';
-          }
-        }
-      } catch(e) {}
-    })();
-  </script>
 </body></html>
 `;
   };
@@ -1871,22 +1777,15 @@ export default function PreopVisitPage() {
             {/* 左侧A4实时预览 */}
             <div
               ref={containerRef}
-              className="overflow-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              className="a4-canvas flex-1 min-h-0"
             >
               <div
                 ref={previewRef}
+                className="a4-paper a4-preview-paper"
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                  flexShrink: 0,
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  padding: 0,
                   transformOrigin: 'top center',
-                  boxSizing: 'border-box',
                 }}
-                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, '预览')}
@@ -2148,21 +2047,15 @@ export default function PreopVisitPage() {
               {/* 右侧A4实时预览 */}
               <div
                 ref={viewContainerRef}
-                className="overflow-auto p-4 flex items-start justify-center order-1"
-                style={{ backgroundColor: '#f1f5f9' }}
+                className="a4-canvas flex-1 min-h-0 order-1"
               >
                 <div
                   ref={viewPreviewRef}
                   id="preop-visit-print-area"
+                  className="a4-paper"
                   style={{
-                    width: '210mm',
-                    minHeight: '297mm',
-                    boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                    flexShrink: 0,
-                    background: '#fff',
-                    border: '1px solid #cbd5e1',
+                    padding: 0,
                     transformOrigin: 'center center',
-                    boxSizing: 'border-box',
                   }}
                 >
                   <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
@@ -2195,22 +2088,15 @@ export default function PreopVisitPage() {
             {/* 左侧A4实时预览 */}
             <div
               ref={containerRef}
-              className="overflow-auto p-4 flex items-start justify-center"
-              style={{ backgroundColor: '#f1f5f9' }}
+              className="a4-canvas flex-1 min-h-0"
             >
               <div
                 ref={previewRef}
+                className="a4-paper a4-preview-paper"
                 style={{
-                  width: '210mm',
-                  minHeight: '297mm',
-                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                  flexShrink: 0,
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  padding: 0,
                   transformOrigin: 'top center',
-                  boxSizing: 'border-box',
                 }}
-                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, editItem?.id || '预览')}

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { Patient } from '@client/src/data/patients';
+import { sanitizeStoredPatient } from '@client/src/utils/patient-sanitize';
 
 const STORAGE_KEY = 'emr_selected_patient';
 
@@ -15,8 +16,7 @@ export function EmrPatientProvider({ children }: { children: ReactNode }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.id) return parsed as Patient;
+        return sanitizeStoredPatient(raw, STORAGE_KEY);
       }
     } catch {
       // ignore

@@ -49,6 +49,7 @@ import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   listOrders,
   createOrder,
@@ -332,8 +333,6 @@ export default function EmrLongTermOrdersPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -395,12 +394,8 @@ export default function EmrLongTermOrdersPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.5; color: #1a202c; margin: 0; padding: 0; }
-  .print-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 4px; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
-  .print-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 18px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.3px; margin-top: 2px; font-family: "Times New Roman", Times, "SimSun", serif; font-style: normal; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 12px 0; letter-spacing: 0.2em; }
+  ${PRINT_HEADER_CSS}
+  .print-title { font-size: 22px; margin: 8px 0 12px 0; letter-spacing: 0.1em; }
   .print-patient-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid #64748b; font-size: 12px; margin-bottom: 10px; }
   .print-patient-cell { padding: 6px 10px; border-right: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; }
   .print-patient-cell:nth-child(4n) { border-right: none; }
@@ -419,16 +414,12 @@ export default function EmrLongTermOrdersPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-top">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-  </div>
-  <h1 class="print-title">长期医嘱单</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '长期医嘱单',
+    titleLetterSpacing: '0.1em',
+    showDivider: false,
+  })}
   <div class="print-patient-bar">
     <div class="print-patient-cell">姓名：<span>${patient?.name || '-'}</span></div>
     <div class="print-patient-cell">性别：<span>${patient?.gender || '-'}</span></div>

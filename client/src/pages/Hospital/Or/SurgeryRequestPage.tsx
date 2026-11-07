@@ -36,7 +36,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
-import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
+
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -244,10 +244,13 @@ export default function SurgeryRequestPage() {
       items = items.filter((i) => tabStatusFilter.includes(i.status));
     }
     if (activeTab === 'mine') {
-      items = items.filter((i) => i.status === 'draft' || i.status === 'pending_dept_approval');
+      const currentName = currentUser?.userName || '';
+      if (currentName) {
+        items = items.filter((i) => i.surgeonName === currentName);
+      }
     }
     return items;
-  }, [data, tabStatusFilter, activeTab]);
+  }, [data, tabStatusFilter, activeTab, currentUser]);
 
   // 手术行 → 主手术信息（取第一行）
   const primarySurgery = useMemo(() => {
@@ -845,8 +848,46 @@ export default function SurgeryRequestPage() {
     const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
-    const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : '';
+    const formatDate = (iso: string | undefined) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const requestDate = formatDate(r.createdAt);
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+
+    const sigLabelWidth = 120;
+
+    const buildSigCol = (label: string, name: string, sigUrl: string, date: string) => `
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:flex-end;width:100%;">
+          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
+            ${label}：
+          </span>
+          <div style="flex:1;border-bottom:1px solid #000;min-height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;overflow:visible;">
+            ${sigUrl
+              ? `<div style="display:flex;align-items:flex-end;gap:6px;justify-content:center;">
+                  <img src="${sigUrl}" alt="${name}签名" style="max-height:32px;max-width:140px;width:auto;height:auto;object-fit:contain;opacity:0.9;background:transparent;flex-shrink:0;" />
+                  ${name ? `<span style="font-family:'KaiTi','楷体',serif;font-size:16px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:1px;">${name}</span>` : ''}
+                 </div>`
+              : name
+                ? `<span style="font-family:'KaiTi','楷体',serif;font-size:20px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;">${name}</span>`
+                : ''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-end;margin-top:8px;width:100%;">
+          <span style="flex-shrink:0;width:${sigLabelWidth}px;white-space:nowrap;font-size:14px;font-weight:normal;color:#000;font-family:'SimSun','宋体',serif;text-align:left;">
+            日　　期：
+          </span>
+          <div style="flex:1;border-bottom:1px solid #000;min-height:28px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
+            <span style="font-family:'SimSun','宋体',serif;font-size:14px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;font-variant-numeric:tabular-nums;">
+              ${date}
+            </span>
+          </div>
+        </div>
+      </div>
+    `;
 
     return `
 <!DOCTYPE html>
@@ -858,61 +899,44 @@ export default function SurgeryRequestPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  ${PRINT_HEADER_CSS}
-  .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; }
-  .print-header-divider { margin-bottom: 16px; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
-  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 8px; white-space: nowrap; }
-  .info-label::after { content: "："; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: auto; }
+  .info-table td { border: 1px solid #000; padding: 5px 6px; font-size: 14px; text-align: center; vertical-align: middle; white-space: nowrap; font-family: "SimSun", "宋体", serif; }
+  .info-table td.info-label { font-weight: bold; background: transparent; }
+  .info-table td.cell-wrap { white-space: normal; word-break: break-all; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; }
-  .signature-col { flex: 1; min-width: 0; }
-  .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
-  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
-  .signature-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
-  .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
-  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
-  .signature-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; }
-  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
-  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; }
-  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; page-break-inside: avoid; width: 100%; }
 </style></head><body>
   <div class="print-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
       title: '手 术 申 请 单',
-      cnFontSize: 22,
-      cnLetterSpacing: '4px',
-      enFontSize: 11,
-      enLetterSpacing: '0.5px',
-      titleFontSize: 24,
+      titleEn: 'SURGERY REQUEST FORM',
       titleLetterSpacing: '0.25em',
-      titleMarginTop: 2,
-      titleMarginBottom: 4,
-      hospitalBlockWidth: 260,
-      cnEnGap: 0,
-      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
+      showDivider: true,
+      dividerWidth: '1px',
+      titleRightHtml: `申请单号：${r.requestNo || ''}　类型：${typeText}`,
+      hospitalBlockWidth: 360,
     })}
 
     <table class="info-table">
       <tr>
         <td class="info-label">患者姓名</td>
-        <td style="width: 28%;">${r.patientName || ''}</td>
+        <td>${r.patientName || ''}</td>
         <td class="info-label">性别</td>
-        <td style="width: 22%;">${genderText}</td>
+        <td>${genderText}</td>
         <td class="info-label">年龄</td>
-        <td style="width: 20%;">${r.patientAge || ''} 岁</td>
+        <td>${r.patientAge || ''} 岁</td>
+        <td class="info-label">床号</td>
+        <td>${r.bedNo || ''}</td>
       </tr>
       <tr>
         <td class="info-label">申请科室</td>
         <td>${r.department || ''}</td>
         <td class="info-label">病房</td>
         <td>${r.ward || ''}</td>
-        <td class="info-label">床号</td>
-        <td>${r.bedNo || ''}</td>
+        <td class="info-label">住院号</td>
+        <td colspan="3">${r.inpatientId || ''}</td>
       </tr>
     </table>
 
@@ -928,101 +952,41 @@ export default function SurgeryRequestPage() {
     <table class="info-table" style="margin-top: 14px;">
       <tr>
         <td class="info-label">拟施麻醉方式</td>
-        <td style="width: 40%;">${r.anesthesiaType || ''}</td>
+        <td style="min-width: 25%;">${r.anesthesiaType || ''}</td>
         <td class="info-label">手术医师</td>
         <td>${r.surgeonName || ''}</td>
+        <td class="info-label">手术部位</td>
+        <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
       </tr>
       <tr>
         <td class="info-label">麻醉医师</td>
         <td>${r.anesthesiologistName || ''}</td>
-        <td class="info-label">手术部位</td>
-        <td>${(r as { surgerySite?: string }).surgerySite || ''}</td>
+        <td class="info-label">拟手术日期</td>
+        <td>${r.scheduledDate || ''}</td>
+        <td class="info-label">手术室</td>
+        <td>${r.operatingRoom || ''}</td>
       </tr>
     </table>
 
     <div class="signature-block">
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">手术医师签名：</span>
-          <span class="signature-line">
-            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
-            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">手术医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">麻醉医师签名：</span>
-          <span class="signature-line">
-            ${r.anesthesiologistName ? `<span class="signature-name">${r.anesthesiologistName}</span>` : ''}
-            ${buildSignatureImgHtml(r.anesthesiologistName || '', 'anesthesia')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">麻醉医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
+      ${buildSigCol('手术医师签名', r.surgeonName || '', getSignatureByName(r.surgeonName || '', 'doctor'), requestDate)}
+      ${buildSigCol('麻醉医师签名', r.anesthesiologistName || '', getSignatureByName(r.anesthesiologistName || '', 'anesthesia'), requestDate)}
     </div>
 
     <div class="signature-block" style="margin-top: 24px;">
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">科主任签名：</span>
-          <span class="signature-line">
-            ${r.deptApprover ? `<span class="signature-name">${r.deptApprover}</span>` : ''}
-            ${buildSignatureImgHtml(r.deptApprover || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">科主任签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">申请医师签名：</span>
-          <span class="signature-line">
-            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
-            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">申请医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col"></div>
+      ${buildSigCol('科主任签名', r.deptApprover || '', getSignatureByName(r.deptApprover || '', 'doctor'), requestDate)}
+      ${buildSigCol('申请医师签名', r.surgeonName || '', getSignatureByName(r.surgeonName || '', 'doctor'), requestDate)}
     </div>
   </div>
-${autoPrint ? `<script>
+  <script>
 (function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
+  ${autoPrint ? `
+  function doPrint() { try { window.focus(); window.print(); } catch(e) {} }
+  if (document.readyState === 'complete') { setTimeout(doPrint, 200); }
+  else { window.addEventListener('load', function() { setTimeout(doPrint, 200); }); }
+  ` : ''}
 })();
-<\/script>` : ''}
+<\/script>
 </body></html>
 `;
   };
@@ -1975,35 +1939,25 @@ ${autoPrint ? `<script>
         }
       >
         {selectedRecord && (
-          <SurgeryRequestPrint
-            data={{
-              id: selectedRecord.id,
-              patient: selectedRecord.patientName,
-              gender: selectedRecord.patientGender === 'male' ? '男' : selectedRecord.patientGender === 'female' ? '女' : '',
-              age: selectedRecord.patientAge || '',
-              dept: selectedRecord.department || '',
-              bedNo: selectedRecord.bedNo || '',
-              patientNo: selectedRecord.inpatientId || '',
-              surgeries: [selectedRecord.surgeryName || ''],
-              level: SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label || '',
-              date: selectedRecord.scheduledDate || '',
-              doctor: selectedRecord.surgeonName || '',
-              anesthesiologist: selectedRecord.anesthesiologistName || '',
-              surgeryCode: (selectedRecord as { surgeryCode?: string }).surgeryCode || '',
-              surgerySite: (selectedRecord as { surgerySite?: string }).surgerySite || '',
-              operatingRoom: selectedRecord.operatingRoom || '',
-              urgency: SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label || '择期',
-              anesthesiaType: selectedRecord.anesthesiaType || '',
-              diagnosis: selectedRecord.diagnosis
-                ? [{ key: 'd1', name: selectedRecord.diagnosis, code: '' }]
-                : [],
-              surgeryIndication: selectedRecord.indication || '',
-              createdAt: selectedRecord.createdAt,
-              directorSignName: selectedRecord.deptApprover || '',
-              anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
-              anesDate: selectedRecord.anesthesiaApprovedAt || '',
+          <iframe
+            title="手术申请单预览"
+            srcDoc={buildPrintHtml(selectedRecord, false)}
+            style={{
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              display: 'block',
+              background: '#fff',
             }}
-            embedded
+            onLoad={(e) => {
+              const iframe = e.currentTarget;
+              const doc = iframe.contentDocument;
+              if (!doc) return;
+              const page = doc.querySelector('.print-page') as HTMLElement | null;
+              if (page) {
+                iframe.style.height = page.offsetHeight + 20 + 'px';
+              }
+            }}
           />
         )}
       </A4DocumentDialog>

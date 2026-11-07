@@ -23,8 +23,8 @@ import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient
 import EmrPrintPreview from './EmrPrintPreview';
 import { useBlankPagePadding } from './utils/print-utils';
 import type { Patient } from '@client/src/data/patients';
-import { getInpatient } from '@client/src/api/his';
-import type { HisInpatient } from '@shared/api.interface';
+import { getInpatient, listOrders } from '@client/src/api/his';
+import type { HisInpatient, HisOrder } from '@shared/api.interface';
 
 // ===== 文书类型定义 =====
 
@@ -46,6 +46,7 @@ export type EmrDocumentGroup =
   | 'course'
   | 'consultation'
   | 'surgery'
+  | 'orders'
   | 'consent'
   | 'discharge'
   | 'other';
@@ -55,6 +56,7 @@ export const DOC_GROUP_LABELS: Record<EmrDocumentGroup, string> = {
   course: '病程记录',
   consultation: '会诊记录',
   surgery: '手术相关',
+  orders: '医嘱类',
   consent: '知情同意书',
   discharge: '出院记录',
   other: '其他文书',
@@ -66,6 +68,7 @@ const GROUP_ORDER: EmrDocumentGroup[] = [
   'course',
   'consultation',
   'surgery',
+  'orders',
   'consent',
   'discharge',
   'other',
@@ -376,6 +379,34 @@ export default function EmrPrintPage() {
     enabled: !!inpatientId && showPreview,
     retry: false,
   });
+
+  // 长期医嘱
+  const {
+    data: longTermOrders = [],
+    isLoading: longTermOrdersLoading,
+  } = useQuery<HisOrder[]>({
+    queryKey: ['orders-long-term', inpatientId],
+    queryFn: async () => {
+      if (!inpatientId) return [];
+      return await listOrders({ inpatientId, orderType: 'long_term' });
+    },
+    enabled: !!inpatientId,
+    retry: false,
+  });
+
+  // 临时医嘱
+  const {
+    data: temporaryOrders = [],
+    isLoading: temporaryOrdersLoading,
+  } = useQuery<HisOrder[]>({
+    queryKey: ['orders-temporary', inpatientId],
+    queryFn: async () => {
+      if (!inpatientId) return [];
+      return await listOrders({ inpatientId, orderType: 'temporary' });
+    },
+    enabled: !!inpatientId,
+    retry: false,
+  });
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
     start: '',
     end: '',
@@ -385,9 +416,72 @@ export default function EmrPrintPage() {
   const patientNo = patient?.patientNo || patient?.inpatientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
-  // 扫描已编辑文书
+  // 扫描已编辑文书 + 医嘱单
   const documents = useMemo(() => {
     const docs = scanPatientDocuments(patient);
+
+    // 医嘱单（始终显示，不论数量）
+    if (patient) {
+      const latestLt = longTermOrders[0];
+      const latestTmp = temporaryOrders[0];
+      // 长期医嘱单
+      if (longTermOrders.length > 0) {
+        docs.push({
+          id: 'orders_long_term',
+          name: `长期医嘱单（共 ${longTermOrders.length} 条）`,
+          type: 'orders_long_term',
+          group: 'orders',
+          storageKey: 'orders_long_term',
+          hasContent: true,
+          pageCount: Math.max(1, Math.ceil(longTermOrders.length / 20)),
+          updatedAt: latestLt.startTime || latestLt.executedAt || '',
+          doctor: latestLt.doctorName || '医师',
+          order: 45,
+        });
+      } else {
+        docs.push({
+          id: 'orders_long_term',
+          name: '长期医嘱单',
+          type: 'orders_long_term',
+          group: 'orders',
+          storageKey: 'orders_long_term',
+          hasContent: false,
+          pageCount: 1,
+          updatedAt: '',
+          doctor: '',
+          order: 45,
+        });
+      }
+      // 临时医嘱单
+      if (temporaryOrders.length > 0) {
+        docs.push({
+          id: 'orders_temporary',
+          name: `临时医嘱单（共 ${temporaryOrders.length} 条）`,
+          type: 'orders_temporary',
+          group: 'orders',
+          storageKey: 'orders_temporary',
+          hasContent: true,
+          pageCount: Math.max(1, Math.ceil(temporaryOrders.length / 20)),
+          updatedAt: latestTmp.startTime || latestTmp.executedAt || '',
+          doctor: latestTmp.doctorName || '医师',
+          order: 46,
+        });
+      } else {
+        docs.push({
+          id: 'orders_temporary',
+          name: '临时医嘱单',
+          type: 'orders_temporary',
+          group: 'orders',
+          storageKey: 'orders_temporary',
+          hasContent: false,
+          pageCount: 1,
+          updatedAt: '',
+          doctor: '',
+          order: 46,
+        });
+      }
+    }
+
     // 按时间范围过滤
     if (dateRange.start || dateRange.end) {
       return docs.filter((doc) => {
@@ -398,8 +492,8 @@ export default function EmrPrintPage() {
         return true;
       });
     }
-    return docs;
-  }, [patient, dateRange]);
+    return docs.sort((a, b) => a.order - b.order);
+  }, [patient, dateRange, longTermOrders, temporaryOrders]);
 
   // 按组分组
   const groupedDocs = useMemo(() => {
@@ -826,6 +920,8 @@ export default function EmrPrintPage() {
           inpatientError={inpatientError}
           documents={selectedDocs}
           backBlank={backBlank}
+          longTermOrders={longTermOrders}
+          temporaryOrders={temporaryOrders}
           onClose={() => setShowPreview(false)}
         />
       )}

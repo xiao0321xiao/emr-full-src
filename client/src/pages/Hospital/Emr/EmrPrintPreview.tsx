@@ -7,6 +7,7 @@ import { deriveWardFromDept } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
+import type { HisOrder } from '@shared/api.interface';
 
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -17,6 +18,7 @@ import {
   useBlankPagePadding,
 } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
+import type { OrderPrintItem } from './utils/print-templates';
 import { Image } from '@client/src/components/ui/image';
 
 interface EmrPrintPreviewProps {
@@ -29,6 +31,8 @@ interface EmrPrintPreviewProps {
   inpatientError?: unknown;
   documents: EmrDocumentItem[];
   backBlank: boolean;
+  longTermOrders?: HisOrder[];
+  temporaryOrders?: HisOrder[];
   onClose: () => void;
 }
 
@@ -525,6 +529,8 @@ export default function EmrPrintPreview({
   inpatientError,
   documents,
   backBlank,
+  longTermOrders,
+  temporaryOrders,
   onClose,
 }: EmrPrintPreviewProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -563,6 +569,24 @@ export default function EmrPrintPreview({
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
+    // 将 HisOrder 转换为 OrderPrintItem
+    const toOrderPrintItem = (o: HisOrder): OrderPrintItem => ({
+      id: o.id,
+      orderType: o.orderType,
+      content: o.content,
+      dosage: o.dosage,
+      frequency: o.frequency,
+      route: o.route,
+      startTime: o.startTime || o.executedAt || '',
+      stopTime: o.stopTime,
+      status: o.status,
+      doctorName: o.doctorName,
+      nurseName: o.nurseName,
+      executedAt: o.executedAt,
+      remark: o.remark,
+      isDiscontinued: o.status === 'stopped' || o.status === 'cancelled',
+    });
+
     const html = buildMultiDocPrintHtml({
       patient,
       inpatient,
@@ -572,6 +596,8 @@ export default function EmrPrintPreview({
       documents,
       backBlank: effectiveBackBlank,
       includeCover: true,
+      longTermOrders: longTermOrders?.map(toOrderPrintItem),
+      temporaryOrders: temporaryOrders?.map(toOrderPrintItem),
     });
 
     setPrintHtml(html);
@@ -590,20 +616,69 @@ export default function EmrPrintPreview({
       }
     }
     setEstimatedPages(Math.max(1, total));
-  }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank]);
+  }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank, longTermOrders, temporaryOrders]);
 
-  // iframe onload 后读取 scrollHeight 估算实际页数（更准确）
+  // iframe onload 后自适应高度 + 估算页数
   const handleIframeLoad = useCallback(() => {
     setIframeLoaded(true);
     const iframe = printIframeRef.current;
     if (!iframe?.contentDocument?.body) return;
     const body = iframe.contentDocument.body;
-    // A4 高 297mm，约 1123px @ 96dpi
-    // iframe 宽 210mm = 794px，用 scrollWidth / 210 算 px per mm
-    const pxPerMm = body.scrollWidth / 210;
-    const pageHeightPx = pxPerMm * 297;
-    const actualPages = Math.max(1, Math.ceil(body.scrollHeight / pageHeightPx));
-    setEstimatedPages(actualPages);
+    const doc = iframe.contentDocument.documentElement;
+
+    // 自适应内容高度，让外层容器滚动到最后一页
+    const contentHeight = Math.max(
+      body.scrollHeight,
+      body.offsetHeight,
+      doc.scrollHeight,
+      doc.offsetHeight,
+    );
+    iframe.style.height = `${contentHeight}px`;
+
+    // 估算实际页数
+    // 区分纵向页（A4 纵向，297mm 高）和横版页（医嘱单，A4 横向，210mm 高）
+    const landscapePages = body.querySelectorAll('.landscape-page');
+    const docPages = body.querySelectorAll('.doc-page');
+    if (docPages.length > 0 || landscapePages.length > 0) {
+      let totalPages = 0;
+
+      // 横版医嘱页：每页一个 .landscape-page，直接计数
+      // （横版页包在 .doc-page .order-doc-wrapper 内部）
+      totalPages += landscapePages.length;
+
+      // 纵向文书页：按 doc-page 元素高度估算
+      let portraitHeightPx = 0;
+      docPages.forEach((page) => {
+        const el = page as HTMLElement;
+        // 跳过纯医嘱单的 doc-page（里面全是 landscape-page）
+        const orderWrapper = el.querySelector('.order-doc-wrapper');
+        if (orderWrapper && orderWrapper === el.firstElementChild) {
+          return; // 全是医嘱单的 doc-page，已通过 landscapePages 计数
+        }
+        portraitHeightPx += el.offsetHeight;
+      });
+      if (portraitHeightPx > 0) {
+        const pxPerMm = body.scrollWidth / 210;
+        const pageHeightPx = pxPerMm * 297;
+        totalPages += Math.max(1, Math.ceil(portraitHeightPx / pageHeightPx));
+      }
+
+      // 加上病案首页（如果有 cover-page 但没算进 doc-page）
+      const coverPage = body.querySelector('.cover-page');
+      if (coverPage && totalPages === 0) {
+        totalPages = 1;
+      } else if (coverPage && !docPages.length) {
+        totalPages += 1;
+      }
+
+      setEstimatedPages(Math.max(1, totalPages));
+    } else {
+      // 兜底：用 body 总高度估算
+      const pxPerMm = body.scrollWidth / 210;
+      const pageHeightPx = pxPerMm * 297;
+      const actualPages = Math.max(1, Math.ceil(body.scrollHeight / pageHeightPx));
+      setEstimatedPages(actualPages);
+    }
   }, []);
 
   // 打印：在 iframe 的 contentWindow 中触发，完全独立，不受主页 body visibility 影响
@@ -708,7 +783,8 @@ export default function EmrPrintPreview({
 
         {/* 预览区：iframe 渲染完整 HTML，预览/打印/PDF 三者同源 */}
         <div
-          className="flex-1 overflow-auto bg-slate-200 p-4 print-preview-container"
+          className="flex-1 overflow-auto print-preview-container"
+          style={{ background: '#e5e7eb' }}
         >
           {/* 患者档案加载错误提示（预览显示） */}
           {inpatientError && (
@@ -725,37 +801,29 @@ export default function EmrPrintPreview({
             </div>
           )}
 
-          {/* iframe 预览容器：A4 宽度，带纸张阴影效果 */}
+          {/* iframe 预览容器：透明背景，纸张效果在 iframe 内部 @media screen 中实现 */}
           <div
             style={{
               display: 'flex',
               justifyContent: 'center',
+              padding: '24px 16px',
               minHeight: '100%',
             }}
           >
-            <div
+            <iframe
+              ref={printIframeRef}
+              srcDoc={printHtml}
+              onLoad={handleIframeLoad}
+              title="病历打印预览"
               style={{
-                width: '210mm',
-                background: '#fff',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
-                borderRadius: '2px',
-                overflow: 'hidden',
+                width: '900px',
+                border: 'none',
+                display: 'block',
+                background: 'transparent',
+                minHeight: '600px',
+                height: 0, /* 初始高度，onLoad 后自适应 */
               }}
-            >
-              <iframe
-                ref={printIframeRef}
-                srcDoc={printHtml}
-                onLoad={handleIframeLoad}
-                title="病历打印预览"
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  display: 'block',
-                  minHeight: '297mm',
-                  background: '#fff',
-                }}
-              />
-            </div>
+            />
           </div>
 
           {!iframeLoaded && (

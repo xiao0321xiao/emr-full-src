@@ -147,28 +147,31 @@ ${PRINT_HEADER_CSS}
       vertical-align: baseline;
       border-bottom: 1px solid #94a3b8;
     }
-    /* 签名图：靠右放置于横线上方 */
+    /* 签名图：水平居中于横线正上方 */
     .xy-signature-img,
     .print-signature-img {
       position: absolute;
       bottom: 2px;
-      right: 4px;
-      max-width: 60%;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 80%;
       max-height: 36px;
       width: auto;
       height: auto;
       object-fit: contain;
       background: transparent;
     }
-    /* 打印体名字：靠左显示在横线上方 */
+    /* 打印体名字：居中显示在横线上方（无签名图时显示） */
     .xy-signature-name,
     .print-signature-name {
       position: absolute;
       bottom: 2px;
-      left: 6px;
+      left: 50%;
+      transform: translateX(-50%);
       font-family: "SimSun", "宋体", serif;
       font-size: 14px;
       color: #000;
+      white-space: nowrap;
     }
     /* 日期文本：在横线上，左对齐，底部贴线 */
     .xy-date-inline,
@@ -282,6 +285,37 @@ ${PRINT_HEADER_CSS}
       white-space: pre-wrap;
       font-family: "SimSun", "宋体", serif;
       line-height: 1.9;
+    }
+
+    /* 打印态：隐藏表单控件装饰元素，用静态文本呈现值 */
+    .print-mode .form-select-arrow,
+    .print-mode [role="combobox"] svg,
+    .print-mode .calendar-icon,
+    .print-mode input[type="radio"],
+    .print-mode [role="radio"],
+    .print-mode .radio-circle,
+    .print-mode .badge,
+    .print-mode [class*="Badge"] {
+      display: none !important;
+    }
+    /* 打印态：下拉触发器去除边框和箭头，只留文字 */
+    .print-mode [role="combobox"] {
+      border: none !important;
+      background: transparent !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+    }
+    /* 打印态：日期输入框去除边框和图标，显示纯文本 */
+    .print-mode input[type="date"],
+    .print-mode .date-input {
+      border: none !important;
+      background: transparent !important;
+      padding: 0 !important;
+      appearance: none !important;
+      -webkit-appearance: none !important;
+    }
+    .print-mode input[type="date"]::-webkit-calendar-picker-indicator {
+      display: none !important;
     }
 
     /* 页码 */
@@ -426,15 +460,16 @@ export function xiangyaSignatureLineHtml(
   dateText?: string,
   printedName?: string
 ): string {
-  const sigImgHtml = signatureUrl
-    ? `<img src="${signatureUrl}" class="xy-signature-img print-signature-img" alt="${label}" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sig-fallback-text" style="display:none;font-family:cursive;font-style:italic;color:#666;font-size:28px;line-height:1;vertical-align:middle;">${printedName || label.replace(/[：:]/g, '')}</span>`
-    : '';
+  const sigContent = signatureUrl
+    ? `<img src="${signatureUrl}" class="xy-signature-img print-signature-img" alt="${label}" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/>${printedName ? `<span class="sig-fallback-text xy-signature-name print-signature-name" style="display:none;">${printedName}</span>` : ''}`
+    : (printedName
+        ? `<span class="xy-signature-name print-signature-name">${printedName}</span>`
+        : '');
   return `
     <div class="xy-signature-col print-signature-col">
       <span class="xy-signature-label print-signature-label">${label}：</span>
       <span class="xy-signature-line print-signature-line">
-        ${printedName ? `<span class="xy-signature-name print-signature-name">${printedName}</span>` : ''}
-        ${sigImgHtml}
+        ${sigContent}
         ${dateText ? `<span class="xy-date-inline print-date-inline">${dateText}</span>` : ''}
       </span>
     </div>

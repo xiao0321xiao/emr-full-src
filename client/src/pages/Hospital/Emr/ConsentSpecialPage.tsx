@@ -30,12 +30,13 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { printConsent } from '@client/src/utils/consent-print';
 import { BilingualTitle } from './utils/section-titles';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import '@client/src/components/a4-stacking.css';
 
 const SPECIAL_RISKS = [
@@ -213,7 +214,9 @@ export default function ConsentSpecialPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -247,23 +250,6 @@ export default function ConsentSpecialPage() {
     }
   }, [form]);
 
-  // 全局患者同步
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const updateField = <K extends keyof SpecialData>(key: K, value: SpecialData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -366,7 +352,7 @@ export default function ConsentSpecialPage() {
           </div>
           <div>
             <BilingualTitle level={1} cn="特殊检查治疗知情同意书" />
-            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择患者'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -407,11 +393,10 @@ export default function ConsentSpecialPage() {
           data-print-content
         >
           {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="特殊检查治疗知情同意书"
+        <DocHeader
+          title="特殊检查治疗知情同意书"
           titleEn="SPECIAL PROCEDURE INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

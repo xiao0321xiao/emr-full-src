@@ -37,6 +37,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { formatDateTime } from './components/EmrDocumentHeader';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const BLANK_POSTOP_COURSE_TEMPLATE = `【一般项目】
 姓名：   性别：   年龄：   科别：   床号：
@@ -236,11 +237,7 @@ export default function EmrPostopCoursePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { position: relative; display: flex; align-items: center; justify-content: center; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-.print-emblem-col { display: flex; align-items: center; gap: 12px; }
-.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
+${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-pre { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
 ${EMR_SECTION_TITLE_CSS}
@@ -254,26 +251,26 @@ ${EMR_SECTION_TITLE_CSS}
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-emblem-col">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hospitalName}</div>
-        <div class="print-hospital-en">${hospitalEnName}</div>
-      </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '术后首次病程记录',
+    titleEn: SECTION_EN_MAP['术后首次病程记录'] || '',
+    showDivider: true,
+    dividerWidth: '2px',
+    titleLetterSpacing: '0.15em',
+  })}
+  <div class="emr-patient-bar" style="text-align:right;margin-bottom:12px;">
+    <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+      <span>姓名：${patient?.name || ''}</span>
+      <span>性别：${patient?.gender || ''}</span>
+      <span>年龄：${patient?.age || ''}岁</span>
     </div>
-    <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;text-align:right;">
-      <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
-        <span>姓名：${patient?.name || ''}</span>
-        <span>性别：${patient?.gender || ''}</span>
-        <span>年龄：${patient?.age || ''}岁</span>
-      </div>
-      <div class="emr-patient-row" style="justify-content:flex-end;">
-        <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
-      </div>
+    <div class="emr-patient-row" style="justify-content:flex-end;">
+      <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
     </div>
   </div>
-  ${buildBilingualTitleHtml('术后首次病程记录', SECTION_EN_MAP['术后首次病程记录'] || '', 1)}
   <div class="print-body">
     <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
   </div>

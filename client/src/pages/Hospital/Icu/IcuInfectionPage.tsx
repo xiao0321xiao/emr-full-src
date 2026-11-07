@@ -35,6 +35,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface InfectionCase {
   id: string;
@@ -217,15 +218,10 @@ export default function IcuInfectionPage() {
 <html><head><meta charset="utf-8">
 <title>ICU 感染控制记录</title>
 <style>
+  ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 12mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
-  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 14px 0; letter-spacing: 0.15em; }
+
   .print-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
   .print-stat-item { background: #f0fdf4; border-radius: 4px; padding: 8px 10px; text-align: center; }
   .print-stat-label { display: block; font-size: 11px; color: #64748b; margin-bottom: 2px; }
@@ -260,20 +256,13 @@ export default function IcuInfectionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
-    </div>
-    <div class="print-header-right">
-      <div>科室：重症医学科 (ICU)</div>
-      <div>打印时间：${printDate}</div>
-    </div>
-  </div>
-  <h1 class="print-title">ICU 感染控制记录</h1>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: 'ICU 感染控制记录',
+    showDivider: true,
+    dividerWidth: '2px',
+    rightContentHtml: `<div>科室：重症医学科 (ICU)</div><div>打印时间：${printDate}</div>`,
+  })}
   ${statsHtml}
   <div class="print-section-title">院内感染类型统计</div>
   <table class="print-table">

@@ -24,6 +24,8 @@ export function applyConsentPrintCleanup(
 ): () => void {
   // 1. body 加打印模式类
   document.body.classList.add('consent-print-mode');
+  // 同时给容器加 print-mode 类，供 xiangya-print CSS 选择器使用
+  container.classList.add('print-mode');
 
   // 2. 收集需要回滚的 DOM 变更
   const hiddenRows: HTMLElement[] = [];
@@ -97,6 +99,7 @@ export function applyConsentPrintCleanup(
   // --- 回滚函数 ---
   const rollback = () => {
     document.body.classList.remove('consent-print-mode');
+    container.classList.remove('print-mode');
 
     // 恢复隐藏的行
     hiddenRows.forEach((row) => {

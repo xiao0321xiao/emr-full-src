@@ -978,11 +978,12 @@ export default function OrdersPage() {
   .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: avoid; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 12px 0; letter-spacing: 0.2em; }
+  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-hospital-block { display: flex; flex-direction: column; justify-content: center; }
+  .print-hospital-name { font-size: 36px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 0.35em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; white-space: nowrap; }
+  .print-hospital-en { font-size: 12px; color: #4a5568; letter-spacing: 0; margin-top: 2px; font-family: "Times New Roman", Times, 'SimSun', serif; font-style: normal; white-space: nowrap; transform-origin: left center; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; flex-shrink: 0; margin-left: 16px; }
+  .print-title { text-align: center; font-size: 26px; font-weight: bold; color: #1e293b; margin: 6px 0 12px 0; letter-spacing: 0.3em; font-family: "SimHei", "微软雅黑", "黑体", sans-serif; }
   .print-subtitle { font-size: 14px; font-weight: bold; color: #1e293b; margin: 16px 0 6px 0; padding-left: 8px; border-left: 4px solid #2b6cb0; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
@@ -1002,7 +1003,7 @@ export default function OrdersPage() {
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
+      <div class="print-hospital-block">
         <div class="print-hospital-name">${hName}</div>
         <div class="print-hospital-en">${hEn}</div>
       </div>
@@ -1013,6 +1014,51 @@ export default function OrdersPage() {
     </div>
   </div>
   <h1 class="print-title">住院医嘱单</h1>
+  <script>
+  (function() {
+    function matchEnWidth() {
+      var cn = document.querySelector('.print-hospital-name');
+      var en = document.querySelector('.print-hospital-en');
+      if (!cn || !en) return;
+      var targetW = cn.getBoundingClientRect().width;
+      en.style.letterSpacing = '0';
+      en.style.transform = 'none';
+      var enW = en.getBoundingClientRect().width;
+      var text = en.textContent || '';
+      var gaps = text.length - 1;
+      var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 12;
+      var maxLsEm = 0.12;
+      var maxLsPx = maxLsEm * fontSize;
+      if (gaps > 0 && enW > 0 && targetW > 0) {
+        var diff = targetW - enW;
+        var ls = diff / gaps;
+        if (ls > 0 && ls <= maxLsPx) {
+          en.style.letterSpacing = ls + 'px';
+        } else if (ls > maxLsPx) {
+          en.style.letterSpacing = maxLsPx + 'px';
+          var lsW = en.getBoundingClientRect().width;
+          if (lsW < targetW) {
+            var scale = targetW / lsW;
+            en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
+            en.style.transformOrigin = 'left center';
+          }
+        } else if (diff < 0) {
+          var scale2 = targetW / enW;
+          en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
+          en.style.transformOrigin = 'left center';
+        }
+      }
+    }
+    if (document.readyState === 'complete') {
+      setTimeout(matchEnWidth, 10);
+    } else {
+      window.addEventListener('load', function() { setTimeout(matchEnWidth, 10); });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function() { setTimeout(matchEnWidth, 10); });
+    }
+  })();
+  <\/script>
   <div class="print-patient-bar">
     <span>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(patient?.age || '-')}岁　科别：${escapeHtml(patient?.currentDeptName || '-')}　病区：${escapeHtml(patient?.ward || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}　诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
   </div>
@@ -2095,8 +2141,8 @@ export default function OrdersPage() {
                   width: '794px',
                   minHeight: '1123px',
                   height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  border: 'none',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
                   background: '#fff',
                 }}
               />

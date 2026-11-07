@@ -6,6 +6,7 @@
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { isMockName } from '@client/src/utils/patient-sanitize';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { printConsent } from '@client/src/utils/consent-print';
@@ -46,7 +47,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { ConsentHeader } from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -66,6 +67,7 @@ import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -257,6 +259,17 @@ export default function ConsentSurgeryPage() {
       const saved = localStorage.getItem('consent_surgery_data');
       if (saved) {
         const data = JSON.parse(saved);
+        // 旧 mock 数据清洗：命中黑名单时清空患者字段
+        if (data && isMockName(data.patientName)) {
+          setSelectedPatientId('');
+          setPatientName('');
+          setPatientGender('');
+          setPatientAge('');
+          setDepartment('');
+          setWard('');
+          setBedNo('');
+          setPatientNo('');
+        }
         if (data.surgeries === undefined && data.surgeryName !== undefined) {
           setSurgeries(data.surgeryName ? [data.surgeryName] : ['']);
         }
@@ -265,18 +278,6 @@ export default function ConsentSurgeryPage() {
       // ignore
     }
 
-    // 从 localStorage 恢复之前选择的患者（不是 mock）
-    try {
-      const savedPatient = localStorage.getItem('emr_selected_patient');
-      if (savedPatient) {
-        const p = JSON.parse(savedPatient) as Patient;
-        if (p && p.id) {
-          handlePatientChange(p);
-        }
-      }
-    } catch {
-      // ignore
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -672,18 +673,18 @@ export default function ConsentSurgeryPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      ${buildBilingualTitleHtml('手术风险及可能发生的并发症', 'OPERATIVE RISKS AND COMPLICATIONS', 2)}
+      ${buildSectionTitleCnHtml('手术风险及可能发生的并发症', 2)}
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      ${buildBilingualTitleHtml('替代治疗方案', 'ALTERNATIVE TREATMENT OPTIONS', 2)}
+      ${buildSectionTitleCnHtml('替代治疗方案', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
       </div>
 
-      ${buildBilingualTitleHtml('患者/家属意见', 'PATIENT/FAMILY OPINION', 2)}
+      ${buildSectionTitleCnHtml('患者/家属意见', 2)}
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}
       </div>
@@ -781,7 +782,7 @@ export default function ConsentSurgeryPage() {
           <div>
             <BilingualTitle level={1} cn="手术知情同意书" />
             <p className="text-sm text-slate-500">
-              患者：{patientName} · {patientGender} · {patientAge}岁
+              患者：{patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}
             </p>
           </div>
         </div>
@@ -832,11 +833,10 @@ export default function ConsentSurgeryPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 主标题 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="手术知情同意书"
+        <DocHeader
+          title="手术知情同意书"
           titleEn="SURGICAL INFORMED CONSENT"
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排分散对齐） */}

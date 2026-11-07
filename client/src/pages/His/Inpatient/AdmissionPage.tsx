@@ -17,7 +17,6 @@ import {
   Trash2,
   Download,
   Image as ImageIcon,
-  Eye,
   X,
   Pencil,
 } from 'lucide-react';
@@ -58,6 +57,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Label } from '@client/src/components/ui/label';
@@ -126,7 +126,8 @@ export default function AdmissionPage() {
   const [searchParams] = useSearchParams();
   const bedIdParam = searchParams.get('bedId');
   const deptIdParam = searchParams.get('deptId');
-  const [printViewMode, setPrintViewMode] = useState(false);
+  // 住院证页内 A4 预览模式（替代原 Dialog 预览）
+  const [certPreviewOpen, setCertPreviewOpen] = useState(false);
 
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [beds, setBeds] = useState<HisBed[]>([]);
@@ -280,8 +281,7 @@ export default function AdmissionPage() {
   // 当前激活 tab
   const [activeTab, setActiveTab] = useState('pending');
 
-  // 住院证打印弹窗
-  const [certPrintOpen, setCertPrintOpen] = useState(false);
+  // 住院证预览数据
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
   const [certStamped, setCertStamped] = useState(false);
   // 住院证编辑弹窗
@@ -1076,7 +1076,7 @@ export default function AdmissionPage() {
       depositAmount: 0,
     };
     setPrintCertData(printData);
-    setCertPrintOpen(true);
+    setCertPreviewOpen(true);
   };
 
   // 打开住院证编辑弹窗
@@ -2431,111 +2431,100 @@ export default function AdmissionPage() {
         </div>
        )}
 
-       {/* 住院证打印弹窗 */}
-       <Dialog open={certPrintOpen} onOpenChange={setCertPrintOpen}>
-         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-           <DialogHeader>
-             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
-               <Printer size={18} />
-               打印住院证
-             </DialogTitle>
-           </DialogHeader>
-           <div className="py-2">
-              <div className="flex items-center justify-end gap-2 mb-3 pr-2">
-                <label className="text-sm text-slate-600 cursor-pointer select-none" htmlFor="cert-stamp-toggle">
-                  是否盖章
-                </label>
-                <button
-                  type="button"
-                  id="cert-stamp-toggle"
-                  role="switch"
-                  aria-checked={certStamped}
-                  onClick={() => setCertStamped(!certStamped)}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${certStamped ? 'bg-blue-600' : 'bg-slate-300'}`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${certStamped ? 'translate-x-5' : 'translate-x-0.5'}`}
-                  />
-                </button>
-              </div>
-              {printCertData && (
-               <div
-                 id="hospital-cert-print-area"
-                 data-no-export-padding
-                 style={{
-                   width: '210mm',
-                   padding: '18mm 20mm',
-                   margin: '0 auto',
-                   boxSizing: 'border-box',
-                   background: '#fff',
-                 }}
+       {/* 住院证页内 A4 预览 */}
+       {certPreviewOpen && printCertData && (
+         <div className="fixed inset-0 z-50 flex flex-col bg-slate-200">
+           {/* 顶部工具条 */}
+           <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 shadow-sm flex-wrap gap-2">
+             <div className="flex items-center gap-2">
+               <button
+                 type="button"
+                 onClick={() => setCertPreviewOpen(false)}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
                >
-                 <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
-               </div>
-             )}
-           </div>
-           <DialogFooter>
-             <button
-               type="button"
-               onClick={() => setCertPrintOpen(false)}
-               className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
-             >
-                关闭
-             </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // 从printCertData反查对应证书对象
-                    const cert = pendingCerts.find((c) => c.id === printCertData?.id);
-                    if (cert) handleEditCertificate(cert);
-                  }}
-                  className="px-4 py-2 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors flex items-center gap-1.5"
-                >
-                  <Pencil size={16} />
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintViewMode(true)}
-                  className="px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5"
-                >
-                  <Eye size={16} />
-                  查看
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePrintCert}
-                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-                >
-                  <Printer size={16} />
-                  打印住院证
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCertImage}
-                  className="px-4 py-2 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
-                >
-                  <ImageIcon size={16} />
-                  导出图片
-                </button>
+                 <X size={16} />
+                 返回
+               </button>
+               <span className="text-sm font-medium text-slate-800">住院证预览</span>
+             </div>
+             <div className="flex items-center gap-2 flex-wrap">
+               <label className="text-sm text-slate-600 cursor-pointer select-none flex items-center gap-2" htmlFor="cert-stamp-toggle">
+                 是否盖章
+                 <button
+                   type="button"
+                   id="cert-stamp-toggle"
+                   role="switch"
+                   aria-checked={certStamped}
+                   onClick={() => setCertStamped(!certStamped)}
+                   className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${certStamped ? 'bg-blue-600' : 'bg-slate-300'}`}
+                 >
+                   <span
+                     className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${certStamped ? 'translate-x-5' : 'translate-x-0.5'}`}
+                   />
+                 </button>
+               </label>
+               <button
+                 type="button"
+                 onClick={() => {
+                   const cert = pendingCerts.find((c) => c.id === printCertData.id);
+                   if (cert) {
+                     setCertPreviewOpen(false);
+                     handleEditCertificate(cert);
+                   }
+                 }}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors"
+               >
+                 <Pencil size={16} />
+                 编辑
+               </button>
+               <button
+                 type="button"
+                 onClick={handlePrintCert}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+               >
+                 <Printer size={16} />
+                 打印
+               </button>
+               <button
+                 type="button"
+                 onClick={handleExportCertImage}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors"
+               >
+                 <ImageIcon size={16} />
+                 导出图片
+               </button>
                <button
                  type="button"
                  onClick={async () => {
-                   if (!printCertData) return;
                    try {
                      await exportHospitalCertificateToDocx(printCertData);
-                   } catch (e) {
+                   } catch (e: unknown) {
                      logger.error('导出住院证DOCX失败', e);
                    }
                  }}
-                 className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors"
                >
                  <Download size={16} />
                  导出DOCX
                </button>
-           </DialogFooter>
-         </DialogContent>
-        </Dialog>
+               <button
+                 type="button"
+                 onClick={() => setCertPreviewOpen(false)}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+                 aria-label="关闭预览"
+               >
+                 关闭
+               </button>
+             </div>
+           </div>
+           {/* 灰底画布 + 居中 A4 纸 */}
+           <div className="a4-canvas" style={{ flex: 1, minHeight: 0 }}>
+             <div className="a4-paper padding-cert">
+               <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
+             </div>
+           </div>
+         </div>
+       )}
 
         {/* 住院证编辑弹窗 */}
         <Dialog open={certEditOpen} onOpenChange={setCertEditOpen}>
@@ -2681,29 +2670,7 @@ export default function AdmissionPage() {
           </DialogContent>
         </Dialog>
 
-        {/* A4 查看模式全屏 iframe */}
-        {printViewMode && (
-          <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
-            <div className="w-full max-w-4xl flex justify-end mb-2">
-              <button
-                type="button"
-                onClick={() => setPrintViewMode(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors"
-              >
-                <X size={14} />
-                关闭
-              </button>
-            </div>
-            <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
-              <iframe
-                title="住院证预览"
-                className="w-full h-full border-0"
-                style={{ minHeight: 'calc(100vh - 120px)' }}
-                srcDoc={buildPrintHtml()}
-              />
-            </div>
-          </div>
-        )}
+
       </div>
     );
   }

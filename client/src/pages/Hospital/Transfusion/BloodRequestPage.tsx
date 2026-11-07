@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -102,6 +103,7 @@ const BLOOD_TYPES = ['A', 'B', 'AB', 'O'];
 const RH_TYPES = ['RhD阳性', 'RhD阴性'];
 
 export default function BloodRequestPage() {
+  const currentUser = useCurrentUserProfile();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<BloodTab>('mine');
   const [search, setSearch] = useState('');
@@ -169,10 +171,13 @@ export default function BloodRequestPage() {
       items = items.filter((i) => tabStatusFilter.includes(i.status));
     }
     if (activeTab === 'mine') {
-      items = items.filter((i) => i.status === 'draft' || i.status === 'pending_audit');
+      const currentName = currentUser?.userName || '';
+      if (currentName) {
+        items = items.filter((i) => i.requestingDoctor === currentName);
+      }
     }
     return items;
-  }, [data, tabStatusFilter, activeTab]);
+  }, [data, tabStatusFilter, activeTab, currentUser]);
 
   const createMutation = useMutation({
     mutationFn: () => createBloodRequest(form),

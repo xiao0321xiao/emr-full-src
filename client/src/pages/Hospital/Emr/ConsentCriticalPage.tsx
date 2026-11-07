@@ -15,6 +15,7 @@ import {
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
+  buildSectionTitleCnHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -30,9 +31,10 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import SignatureBlock from '@client/src/components/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
 import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import ConsentHeader from '@client/src/components/consent/ConsentHeader';
+import { DocHeader } from '@client/src/components/print/DocHeader';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -126,7 +128,9 @@ export default function ConsentCriticalPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        let parsed = JSON.parse(saved);
+        parsed = sanitizeConsentFormPatient(parsed);
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -163,23 +167,6 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
-  // 从 EMR 全局上下文加载已选患者（无默认患者）
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!form.selectedPatientId) {
-      try {
-        const globalRaw = localStorage.getItem('emr_selected_patient');
-        if (globalRaw) {
-          const p = JSON.parse(globalRaw);
-          if (p && p.id) {
-            handlePatientChange(p);
-            return;
-          }
-        }
-      } catch { /* ignore */ }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     try {
@@ -255,17 +242,17 @@ export default function ConsentCriticalPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">诊断：</span>${d.diagnosis || '—'}
       </div>
 
-      ${buildBilingualTitleHtml('病情告知', 'CONDITION NOTIFICATION', 2)}
+      ${buildSectionTitleCnHtml('病情告知', 2)}
       <div class="xy-warning-box" style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;">
         ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
       </div>
 
-      ${buildBilingualTitleHtml('拟采取的救治措施', 'PROPOSED TREATMENT MEASURES', 2)}
+      ${buildSectionTitleCnHtml('拟采取的救治措施', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
       </div>
 
-      ${buildBilingualTitleHtml('家属知情意见', 'FAMILY INFORMED CONSENT', 2)}
+      ${buildSectionTitleCnHtml('家属知情意见', 2)}
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${knownText || '家属未明确表态。'}
       </div>
@@ -467,11 +454,10 @@ export default function ConsentCriticalPage() {
           data-print-content
         >
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <ConsentHeader
-          hospitalCnName={hospitalName}
-          hospitalEnName={hospitalEnName}
-          titleCn="病危病重通知书"
+        <DocHeader
+          title="病危病重通知书"
           titleEn={getSectionEn('病危病重通知书')}
+          showDivider
         />
 
         {/* 患者信息栏（横线下方，两行横排左对齐） */}

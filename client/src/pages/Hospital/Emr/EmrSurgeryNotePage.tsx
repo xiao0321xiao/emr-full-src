@@ -47,6 +47,7 @@ import {
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -269,68 +270,7 @@ export default function EmrSurgeryNotePage() {
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
-.print-header { position: relative; margin-bottom: 12px; }
-.print-header-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-}
-.print-emblem {
-  width: 67px;
-  height: 67px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-  display: block;
-  background: transparent;
-}
-.hospital-block {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 340px;
-  min-width: 340px;
-}
-.hospital-cn {
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-  font-size: 24px;
-  font-weight: bold;
-  color: #000;
-  letter-spacing: 3px;
-  line-height: 1.25;
-  text-align: justify;
-  text-align-last: justify;
-  width: 100%;
-  display: block;
-  height: 30px;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.hospital-en {
-  font-family: "Times New Roman", Times, "SimSun", serif;
-  font-size: 13px;
-  font-weight: 500;
-  color: #000;
-  font-style: normal;
-  letter-spacing: 1.5px;
-  word-spacing: 0.18em;
-  line-height: 1.25;
-  margin-top: 2px;
-  text-align: justify;
-  text-align-last: justify;
-  text-justify: inter-word;
-  width: 100%;
-  display: block;
-  height: 18px;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  flex-shrink: 0;
-}
+${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #000; }
 ${EMR_SECTION_TITLE_CSS}
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
@@ -346,28 +286,26 @@ ${EMR_SECTION_TITLE_CSS}
 .print-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; padding-bottom: 2px; font-size: 14px; min-height: 22px; text-align: center; }
 </style></head><body>
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-header-row">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div class="hospital-block">
-        <div class="hospital-cn">${hospitalName}</div>
-        <div class="hospital-en">${hospitalEnName}</div>
-      </div>
-      <div class="emr-patient-bar" style="position:absolute;right:0;bottom:0;text-align:right;">
-        <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
-          <span>姓名：${patient?.name || ''}</span>
-          <span>性别：${patient?.gender || ''}</span>
-          <span>年龄：${patient?.age || ''}岁</span>
-        </div>
-        <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
-          <span>科室：${patient?.department || ''}</span>
-          <span>手术：${escapeHtml(surgeryDisplayText || '-')}</span>
-          <span>${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</span>
-        </div>
-      </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '手术记录',
+    titleEn: SECTION_EN_MAP['手术记录'] || '',
+    showDivider: true,
+    titleLetterSpacing: '0.15em',
+  })}
+  <div class="emr-patient-bar" style="text-align:right;margin-bottom:12px;">
+    <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+      <span>姓名：${patient?.name || ''}</span>
+      <span>性别：${patient?.gender || ''}</span>
+      <span>年龄：${patient?.age || ''}岁</span>
     </div>
-    ${buildBilingualTitleHtml('手术记录', SECTION_EN_MAP['手术记录'] || '', 1)}
-    <div class="print-header-divider"></div>
+    <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
+      <span>科室：${patient?.department || ''}</span>
+      <span>手术：${escapeHtml(surgeryDisplayText || '-')}</span>
+      <span>${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</span>
+    </div>
   </div>
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
