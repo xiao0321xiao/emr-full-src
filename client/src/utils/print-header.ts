@@ -339,34 +339,62 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
       }
     }
   }
+  function matchWidthEl(cn, en, align) {
+    if (!cn || !en) return;
+    var targetW = cn.getBoundingClientRect().width;
+    en.style.letterSpacing = '0';
+    en.style.transform = 'none';
+    var enW = en.getBoundingClientRect().width;
+    var text = en.textContent || '';
+    var gaps = text.length - 1;
+    var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
+    var maxLsEm = ${enMaxLsEm};
+    var maxLsPx = maxLsEm * fontSize;
+    if (gaps > 0 && enW > 0 && targetW > 0) {
+      var diff = targetW - enW;
+      var ls = diff / gaps;
+      if (ls > 0 && ls <= maxLsPx) {
+        en.style.letterSpacing = ls + 'px';
+      } else if (ls > maxLsPx) {
+        en.style.letterSpacing = maxLsPx + 'px';
+        var lsW = en.getBoundingClientRect().width;
+        if (lsW < targetW) {
+          var scale = targetW / lsW;
+          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
+          en.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
+        }
+      } else if (diff < 0) {
+        var scale2 = targetW / enW;
+        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
+        en.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
+      }
+    }
+  }
   function adjustAll() {
     try {
       matchWidth('.hospital-cn', '.hospital-en', 'left');
       matchWidth('.print-title', '.print-title-en', 'center');
       // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
-      // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
       var sectionTitles = document.querySelectorAll('.section-title, .doc-section-title');
       for (var i = 0; i < sectionTitles.length; i++) {
         var cnEl = sectionTitles[i];
-        var next = cnEl.nextElementSibling;
-        if (!next || !next.classList || !next.classList.contains('section-title-en')) continue;
-        var cnCls = 'st-tmp-' + i;
-        var enCls = 'ste-tmp-' + i;
-        cnEl.classList.add(cnCls);
-        next.classList.add(enCls);
-        matchWidth('.' + cnCls, '.' + enCls, 'left');
+        // 找下一个兄弟 .section-title-en / .doc-section-title-en
+        var enEl = cnEl.nextElementSibling;
+        while (enEl && !enEl.classList.contains('section-title-en') && !enEl.classList.contains('doc-section-title-en')) {
+          enEl = enEl.nextElementSibling;
+        }
+        if (enEl) {
+          matchWidthEl(cnEl, enEl, 'left');
+        }
       }
-    } catch (e) { /* 测量失败不影响打印 */ }
+    } catch (e) { /* 静默失败 */ }
   }
-  if (document.readyState === 'complete') {
-    setTimeout(adjustAll, 10);
-  } else {
-    window.addEventListener('load', function () { setTimeout(adjustAll, 10); });
+  // 立即执行一次 + 字体加载完成后重新对齐 + 窗口变化重新对齐
+  adjustAll();
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(function() { adjustAll(); });
   }
-  // 字体加载后再校正一次（确保宽度测量基于实际渲染字体）
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { setTimeout(adjustAll, 10); });
-  }
+  window.addEventListener('load', function() { adjustAll(); });
 })();
 <\/script>`
     : '';
