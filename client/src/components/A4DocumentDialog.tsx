@@ -32,6 +32,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  printFromDom,
+  exportImageFromDom,
+  exportPdfFromDom,
+} from '@client/src/utils/print-pipeline';
 
 // ===== 类型定义 =====
 
@@ -58,7 +63,9 @@ export interface A4DocumentDialogProps {
   showToolbar?: boolean;
   onPrint?: () => void;
   onExportImage?: () => void;
+  onExportPdf?: () => void;
   onSave?: () => void;
+  printTitle?: string;
   showPageNumber?: boolean;
   paperWidthMm?: number;
   paperHeightMm?: number;
@@ -90,7 +97,9 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       showToolbar = false,
       onPrint,
       onExportImage,
+      onExportPdf,
       onSave,
+      printTitle = title,
       showPageNumber = true,
       paperWidthMm = 210,
       paperHeightMm = 297,
@@ -303,6 +312,21 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     打印
                   </Button>
                 )}
+                {!onPrint && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (paperRef.current) {
+                        printFromDom(paperRef.current, printTitle);
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <Printer className="w-4 h-4 mr-1" />
+                    打印
+                  </Button>
+                )}
                 {onExportImage && (
                   <Button
                     variant="ghost"
@@ -312,6 +336,55 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                   >
                     <ImageIcon className="w-4 h-4 mr-1" />
                     导出图片
+                  </Button>
+                )}
+                {!onExportImage && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      if (paperRef.current) {
+                        try {
+                          await exportImageFromDom(paperRef.current, printTitle);
+                        } catch {
+                          // toast already shown
+                        }
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <ImageIcon className="w-4 h-4 mr-1" />
+                    导出图片
+                  </Button>
+                )}
+                {onExportPdf && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onExportPdf}
+                    className="h-8 text-xs"
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    导出PDF
+                  </Button>
+                )}
+                {!onExportPdf && showToolbar && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      if (paperRef.current) {
+                        try {
+                          await exportPdfFromDom(paperRef.current, printTitle);
+                        } catch {
+                          // toast already shown
+                        }
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    <Save className="w-4 h-4 mr-1" />
+                    导出PDF
                   </Button>
                 )}
                 {/* 参考资料切换按钮 */}
