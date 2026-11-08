@@ -849,8 +849,19 @@ export class EmailService implements OnModuleInit {
     const subject = dto.subject || `【医院通知】${docName}`;
     const body = dto.bodyHtml || `<p>您好，</p><p>您有一份新的${docName}待查看。</p>`;
 
-    // 简单变量替换（预览用示例数据）
-    const variables: Record<string, string> = {
+    const variables = this.buildSampleVariables(docName);
+    let renderedSubject = subject;
+    let renderedBody = body;
+    for (const [key, value] of Object.entries(variables)) {
+      renderedSubject = renderedSubject.split(key).join(value);
+      renderedBody = renderedBody.split(key).join(value);
+    }
+
+    return { subject: renderedSubject, bodyHtml: renderedBody };
+  }
+
+  private buildSampleVariables(docName: string): Record<string, string> {
+    return {
       '{{patientName}}': '张三',
       '{{patientGender}}': '男',
       '{{patientAge}}': '35岁',
@@ -863,15 +874,37 @@ export class EmailService implements OnModuleInit {
       '{{hospitalName}}': HOSPITAL_NAME,
       '{{viewLink}}': 'https://example.com/view/xxx',
     };
+  }
 
-    let renderedSubject = subject;
-    let renderedBody = body;
+  async testTemplateById(id: string, to?: string): Promise<SendEmailResponse> {
+    const template = await this.getTemplateById(id);
+    if (!template) {
+      throw new NotFoundException('模板不存在');
+    }
+
+    const recipient = to && to.trim() ? to.trim() : DEFAULT_TEST_RECIPIENT;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(recipient)) {
+      throw new BadRequestException('收件人邮箱格式不正确');
+    }
+
+    const docName = EMAIL_DOC_TYPE_LABELS[template.docType] || template.docName;
+    const variables = this.buildSampleVariables(docName);
+
+    let renderedSubject = template.subject;
+    let renderedBody = template.bodyHtml;
     for (const [key, value] of Object.entries(variables)) {
       renderedSubject = renderedSubject.split(key).join(value);
       renderedBody = renderedBody.split(key).join(value);
     }
 
-    return { subject: renderedSubject, bodyHtml: renderedBody };
+    return this.sendEmail({
+      to: recipient,
+      subject: renderedSubject,
+      html: renderedBody,
+      documentType: template.docType,
+      sendMode: 'manual',
+    });
   }
 
   // ========== 发送记录 V2 ==========

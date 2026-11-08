@@ -10,6 +10,7 @@ import {
   updateEmailTemplate,
   resetEmailTemplate,
   previewEmailTemplate,
+  testEmailTemplate,
 } from '@client/src/api/email-management';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -35,6 +36,7 @@ import {
   Eye,
   RotateCcw,
   Copy,
+  Send,
 } from 'lucide-react';
 import type { EmailTemplate, EmailDocType } from '@shared/api.interface';
 import {
@@ -66,6 +68,9 @@ const AdminEmailTemplatesPage: React.FC = () => {
   const [previewSubject, setPreviewSubject] = useState('');
   const [previewBody, setPreviewBody] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+
+  // 测试发送状态
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -150,6 +155,29 @@ const AdminEmailTemplatesPage: React.FC = () => {
     } catch (err: unknown) {
       logger.error('重置模板失败', err);
       toast.error('重置失败，请稍后重试');
+    }
+  };
+
+  const handleTestSend = async (id: string) => {
+    if (!await showConfirm('确定要发送测试邮件到 leke2024@yeah.net 吗？')) return;
+    setSendingId(id);
+    try {
+      const result = await testEmailTemplate(id, 'leke2024@yeah.net');
+      if (result.ok) {
+        toast.success('测试邮件已发送至 leke2024@yeah.net');
+      } else {
+        toast.error('发送失败：' + (result.error || '未知错误'));
+      }
+    } catch (err: unknown) {
+      logger.error('模板测试发送失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '发送失败，请稍后重试';
+      toast.error('发送失败：' + msg);
+    } finally {
+      setSendingId(null);
     }
   };
 
@@ -337,6 +365,19 @@ const AdminEmailTemplatesPage: React.FC = () => {
                         >
                           <RotateCcw className="w-4 h-4 mr-1" />
                           重置
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleTestSend(tpl.id)}
+                          disabled={sendingId === tpl.id}
+                        >
+                          {sendingId === tpl.id ? (
+                            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                          ) : (
+                            <Send className="w-4 h-4 mr-1" />
+                          )}
+                          测试发送
                         </Button>
                       </div>
                     </div>

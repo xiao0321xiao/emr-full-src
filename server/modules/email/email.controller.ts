@@ -576,6 +576,15 @@ export class EmailController {
     return this.emailService.previewTemplate(dto);
   }
 
+  @NeedLogin()
+  @Post('templates/:id/test')
+  async testTemplate(
+    @Param('id') id: string,
+    @Body() dto: TestEmailDto,
+  ): Promise<SendEmailResponse> {
+    return this.emailService.testTemplateById(id, dto.to);
+  }
+
   // ========== 发送记录 V2 接口 ==========
 
   @NeedLogin()
