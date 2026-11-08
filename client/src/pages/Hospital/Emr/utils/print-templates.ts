@@ -3,12 +3,13 @@ import type { BuildPrintHeaderOptions } from '@client/src/utils/print-header';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  BILINGUAL_TITLE_FIT_JS,
   SECTION_EN_MAP,
 } from './section-titles';
 import { buildSignatureBlockHtml, SIGNATURE_BLOCK_CSS, formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import type { Patient } from '@client/src/data/patients';
 import type { EmrDocumentItem } from '../EmrPrintPage';
 import type { HisInpatient, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
@@ -112,15 +113,34 @@ function formatDateTime(dateStr: string | undefined | null): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 剥除值周围的 {{}} 双层花括号占位符 */
+function stripBracePlaceholders(val: string): string {
+  if (typeof val !== 'string') return val;
+  return val.replace(/^\{\{/, '').replace(/\}\}$/, '');
 }
 
 function formatDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+/** 剥去标题的序号前缀和括号包裹：一、/ 1. / （一）/ 【】等 */
+export function stripTitlePrefix(name: string): string {
+  let s = name.trim();
+  // 去掉首尾【】
+  s = s.replace(/^【/, '').replace(/】$/, '').trim();
+  // 去掉中文数字序号：一、二、十、十一 等 + 顿号
+  s = s.replace(/^[一二三四五六七八九十百零两]+、/, '').trim();
+  // 去掉括号序号：（一）/ (一) / （1）/ (1)
+  s = s.replace(/^[（(][一二三四五六七八九十百\d]+[）)]\s*/, '').trim();
+  // 去掉阿拉伯数字序号：1. / 1、 / 1．
+  s = s.replace(/^\d+[.、．]\s*/, '').trim();
+  return s;
 }
 
 function calcHospitalDays(admissionDate?: string, dischargeDate?: string): string {
@@ -269,6 +289,7 @@ export function buildArrayBodyHtml(
     signatureTime?: string;
     type?: string;
   }>,
+  docName?: string,
 ): string {
   if (items.length === 0) {
     return '<p class="print-empty">暂无内容</p>';
@@ -279,6 +300,20 @@ export function buildArrayBodyHtml(
       const sigDate = formatDateTime(item.signatureTime || item.date);
       const itemDate = formatDateTime(item.date);
       const typeTag = item.type ? `<span>${item.type}</span>` : '';
+      const contentClean = stripBracePlaceholders(item.content || '');
+      // 第一条内容如果首行标题与文书主标题同名，跳过该标题（避免与页眉重复）
+      const contentHtml = (idx === 0 && docName)
+        ? renderEmrSectionsHtmlSkipFirstTitle(contentClean, docName)
+        : renderEmrSectionsHtml(contentClean);
+      // content 内已包含签名相关文字时，不再在底部追加签名块（避免重复）
+      const hasSignatureInContent = /医师签名|医生签名|签名：/.test(contentClean);
+      const signatureBlock = hasSignatureInContent
+        ? ''
+        : buildSignatureBlockHtml({
+            doctorName: item.doctor || '',
+            signatureImg: sigUrl || '',
+            date: formatSignatureDateTime(sigDate),
+          });
       return `
         <div class="print-note-item">
           <div class="print-note-meta">
@@ -286,32 +321,73 @@ export function buildArrayBodyHtml(
             ${typeTag}
             <span>${itemDate}</span>
           </div>
-          <div class="print-pre">${renderEmrSectionsHtml(item.content)}</div>
-          ${buildSignatureBlockHtml({
-            doctorName: item.doctor || '',
-            signatureImg: sigUrl || '',
-            date: formatSignatureDateTime(sigDate),
-          })}
+          <div class="print-pre">${contentHtml}</div>
+          ${signatureBlock}
         </div>
       `;
     })
     .join('');
 }
 
+/** renderEmrSectionsHtml 的去重版本：若首行提取出的标题与 docName 相同（剥序号和括号后），跳过该标题渲染 */
+function renderEmrSectionsHtmlSkipFirstTitle(text: string, docName: string): string {
+  if (!text) return '';
+  const docKey = stripTitlePrefix(docName);
+
+  const lines = text.split('\n');
+  if (lines.length === 0) return renderEmrSectionsHtml(text);
+
+  // 检查第一行是否是与 docName 同名的标题
+  const firstTitle = extractSectionTitleFromLine(lines[0]);
+  if (firstTitle && stripTitlePrefix(firstTitle) === docKey) {
+    // 跳过第一行标题，从第二行开始渲染
+    const restLines = lines.slice(1);
+    return renderEmrSectionsHtml(restLines.join('\n'));
+  }
+
+  return renderEmrSectionsHtml(text);
+}
+
+/** 从单行提取标题名（与 section-titles 中 extractSectionTitle 逻辑一致的简化版） */
+function extractSectionTitleFromLine(line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+
+  const bracketMatch = trimmed.match(/^【(.+?)】\s*$/);
+  if (bracketMatch) {
+    return bracketMatch[1].trim();
+  }
+
+  const numMatch = trimmed.match(/^(?:[一二三四五六七八九十百]+、|\d+\.\s+|\d+、)(.+)$/);
+  if (numMatch) {
+    return numMatch[1].trim();
+  }
+
+  return null;
+}
+
 /** 单条正文类（一个 content 字符串 + 签名医生 + 时间） */
-function buildSingleBodyHtml(content: string): string {
+function buildSingleBodyHtml(content: string, docName?: string): string {
   if (!content) return '<p class="print-empty">暂无内容</p>';
-  return `<div class="print-pre">${renderEmrSectionsHtml(content)}</div>`;
+  const clean = stripBracePlaceholders(content);
+  const html = docName
+    ? renderEmrSectionsHtmlSkipFirstTitle(clean, docName)
+    : renderEmrSectionsHtml(clean);
+  return `<div class="print-pre">${html}</div>`;
 }
 
 /** 知情同意书类（content 可能是富文本 HTML） */
-function buildConsentBodyHtml(content: string): string {
+function buildConsentBodyHtml(content: string, docName?: string): string {
   if (!content) return '<p class="print-empty">暂无内容</p>';
+  const clean = stripBracePlaceholders(content);
   // 含 HTML 标签时直接渲染，纯文本走 section 渲染
-  if (/<[a-z][\s\S]*>/i.test(content)) {
-    return `<div class="print-pre consent-body">${content}</div>`;
+  if (/<[a-z][\s\S]*>/i.test(clean)) {
+    return `<div class="print-pre consent-body">${clean}</div>`;
   }
-  return `<div class="print-pre">${renderEmrSectionsHtml(content)}</div>`;
+  const html = docName
+    ? renderEmrSectionsHtmlSkipFirstTitle(clean, docName)
+    : renderEmrSectionsHtml(clean);
+  return `<div class="print-pre">${html}</div>`;
 }
 
 /** 根据文书类型 + 解析后的数据，生成 body HTML 及签名信息 */
@@ -322,13 +398,15 @@ export function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
   signatureImg?: string;
   signDate?: string;
 } {
+  const docName = doc.title || doc.name || '';
+
   // 数组类型：notes / records
   if (data.notes && data.notes.length > 0) {
     const sorted = [...data.notes].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
     return {
-      bodyHtml: buildArrayBodyHtml(sorted),
+      bodyHtml: buildArrayBodyHtml(sorted, docName),
     };
   }
 
@@ -337,7 +415,7 @@ export function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
     return {
-      bodyHtml: buildArrayBodyHtml(sorted),
+      bodyHtml: buildArrayBodyHtml(sorted, docName),
     };
   }
 
@@ -349,7 +427,7 @@ export function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
 
   if (doc.type === '知情同意书') {
     return {
-      bodyHtml: buildConsentBodyHtml(content),
+      bodyHtml: buildConsentBodyHtml(content, docName),
       doctorName: doctor,
       signatureImg: sigUrl,
       signDate,
@@ -357,7 +435,7 @@ export function buildDocContent(doc: EmrDocumentItem, data: ParsedDocData): {
   }
 
   return {
-    bodyHtml: buildSingleBodyHtml(content),
+    bodyHtml: buildSingleBodyHtml(content, docName),
     doctorName: doctor,
     signatureImg: sigUrl,
     signDate,
@@ -403,18 +481,18 @@ export function buildCoverPageHtml(opts: {
     idCard = inpatient.idCard || '';
     inpatientNo = inpatient.inpatientNo || '';
     department = deptName;
-    ward = inpatient.ward || deriveWardFromDept(deptName);
+    ward = inpatient.ward || '';
     bedNo = inpatient.bedNo || '';
+    diagnosis = inpatient.diagnosis || '';
+    hospitalDays = calcHospitalDays(inpatient.admissionDate, inpatient.dischargeDate);
     admissionDate = inpatient.admissionDate
-      ? inpatient.admissionDate.slice(0, 10)
+      ? formatDate(inpatient.admissionDate)
       : '';
     dischargeDate = inpatient.dischargeDate
-      ? inpatient.dischargeDate.slice(0, 10)
+      ? formatDate(inpatient.dischargeDate)
       : '';
-    diagnosis = inpatient.diagnosis || '';
-    hospitalDays = calcHospitalDays(admissionDate, dischargeDate);
   } else {
-    ward = patient.ward || deriveWardFromDept(patient.department || '');
+    ward = patient.ward || '';
     inpatientNo = patient.inpatientNo || patient.patientNo || '';
     hospitalDays = calcHospitalDays(patient.admissionDate);
     name = patient.name || '';
@@ -629,7 +707,7 @@ function formatOrderTime(dateStr: string | undefined | null): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日
 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
@@ -849,8 +927,7 @@ function formatVitalDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
 function formatVitalTime(timeStr: string | undefined | null): string {
@@ -873,7 +950,7 @@ function formatNursingDateTime(timeStr: string | undefined | null): string {
   const d = new Date(timeStr);
   if (isNaN(d.getTime())) return timeStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** 体温单（横版 A4，分页 + 续页标记 + 表头重复） */
@@ -1157,11 +1234,11 @@ export interface BuildMultiDocOptions {
 
 export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   // 验收点：单份打印 vs 一键打印内同一份文书，DOM 与样式一致，唯一差异是页脚页码。
-  // - 表单类文书（buildViewDocumentHtml 产物）：内容容器 .a4-doc-content 自带 20mm padding，
-  //   外层 .a4-paper:has(.a4-doc-content) 清零 padding，避免双重边距。
-  // - 数组/旧格式文书（buildEmrDocPrintHtml 产物）：内容无 padding，由 .a4-paper 的 20mm 控制。
+  // - 所有 .a4-paper 四边统一 20mm padding（屏幕预览 + 打印一致）。
+  // - 表单类 / 数组类 / 旧格式文书：内容由 .a4-paper 的 20mm padding 控制留白。
   // - 医嘱单（buildLongTermOrdersHtml / buildTemporaryOrdersHtml 产物）：横版，20mm padding。
   // - 每页 A4 堆叠：灰底画布（a4-canvas）、794×1123 纸张、纸间 24px、双层阴影、四边 20mm、全册连续页码。
+  // - 页眉/标题/患者信息栏首屏不拆页；空白补页纯白、无页码、不计入总页数。
   const {
     patient,
     inpatient,
@@ -1269,13 +1346,6 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     padding: 20mm;
   }
 
-  /* 表单类文书（buildViewDocumentHtml 产物）：内容容器自带20mm padding，
-     外层 .a4-paper 清零 padding，避免双重边距导致签名位置跑偏。
-     验收点：单份打印 vs 一键打印内同一份，DOM 与样式一致，唯一差异是页脚页码。 */
-  .a4-paper:has(.a4-doc-content) {
-    padding: 0 !important;
-  }
-
   /* 页间距 */
   .a4-canvas > .a4-paper + .a4-paper { margin-top: 24px; }
 
@@ -1297,6 +1367,20 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .a4-paper h1, .a4-paper h2, .a4-paper h3, .a4-paper .section-title {
     page-break-after: avoid;
     break-after: avoid;
+  }
+
+  /* 页眉 / 主标题 / 患者信息栏：首屏必须在同一页，避免被拆 */
+  .print-header, .print-title {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+  .emr-patient-bar {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  .emr-bilingual-title {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈等 ===== */
@@ -1334,6 +1418,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   @page { size: A4 portrait; margin: 0; }
   @page landscape-page { size: A4 landscape; margin: 0; }
   @page blank {
+    size: A4 portrait;
+    margin: 0;
     @bottom-center {
       content: none;
     }
@@ -1349,8 +1435,10 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
   .blank-page {
     page: blank;
+    background: #fff;
     visibility: hidden;
     height: 297mm;
+    counter-increment: none;
   }
   .blank-page::before,
   .blank-page::after {
@@ -1385,13 +1473,12 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       page: landscape-page;
       padding: 20mm !important;
     }
-    /* 表单类文书：内容容器自带20mm padding，外层清零避免双重边距 */
-    .a4-paper:has(.a4-doc-content) {
-      padding: 0 !important;
-    }
     .a4-page-break-before {
       page-break-before: always !important;
       break-before: page !important;
+    }
+    .a4-paper {
+      padding: 20mm !important;
     }
     .blank-page {
       visibility: hidden;
@@ -1399,6 +1486,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       border: none !important;
       page-break-after: always;
       break-after: page;
+      padding: 20mm !important;
+      background: #fff !important;
     }
   }
 
@@ -1775,6 +1864,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
 </style></head><body class="a4-canvas">
   ${papersHtml}
+  <script>${BILINGUAL_TITLE_FIT_JS}</script>
 </body></html>
   `.trim();
 }

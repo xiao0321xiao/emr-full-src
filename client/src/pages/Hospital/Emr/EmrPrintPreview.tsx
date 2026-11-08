@@ -3,14 +3,15 @@ import { X, Printer, Download, Image as ImageIcon, AlertTriangle } from 'lucide-
 import { Button } from '@client/src/components/ui/button';
 import { Switch } from '@client/src/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
-import { deriveWardFromDept } from '@client/src/utils/patient-info';
+import { fmtDateCn } from '@client/src/utils/date-format';
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
 import type { HisOrder } from '@shared/api.interface';
 
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useBlankPagePadding } from './utils/print-utils';
@@ -40,8 +41,7 @@ interface EmrPrintPreviewProps {
   onClose: () => void;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 // 计算住院天数
 function calcHospitalDays(admissionDate?: string, dischargeDate?: string): string {
@@ -58,13 +58,11 @@ function calcHospitalDays(admissionDate?: string, dischargeDate?: string): strin
 function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
   if (inpatient) {
     const deptName = inpatient.currentDeptName || inpatient.admittingDeptName || '';
-    const ward = inpatient.ward || deriveWardFromDept(deptName);
-    const admissionDateStr = inpatient.admissionDate
-      ? inpatient.admissionDate.slice(0, 10)
-      : '';
-    const dischargeDateStr = inpatient.dischargeDate
-      ? inpatient.dischargeDate.slice(0, 10)
-      : '';
+    const ward = inpatient.ward || '';
+    const admissionDateRaw = inpatient.admissionDate || '';
+    const dischargeDateRaw = inpatient.dischargeDate || '';
+    const admissionDateStr = fmtDateCn(admissionDateRaw);
+    const dischargeDateStr = fmtDateCn(dischargeDateRaw);
     const ageStr = inpatient.age ? `${inpatient.age}岁` : '';
     return {
       name: inpatient.patientName || '',
@@ -78,13 +76,13 @@ function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
       admissionDate: admissionDateStr,
       dischargeDate: dischargeDateStr,
       diagnosis: inpatient.diagnosis || '',
-      hospitalDays: calcHospitalDays(admissionDateStr, dischargeDateStr),
+      hospitalDays: calcHospitalDays(admissionDateRaw, dischargeDateRaw),
       mainDiagnosisCode: '',
       attendingDoctor: '',
     };
   }
   // 兜底：用 patient mock 数据（仅在无 inpatient 时保留）
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const ward = patient?.ward || '';
   const inpatientNo = patient?.inpatientNo || patient?.patientNo || '';
   const hospitalDays = calcHospitalDays(patient?.admissionDate);
   return {
@@ -96,7 +94,7 @@ function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
     department: patient?.department || '',
     ward,
     bedNo: patient?.bedNo || '',
-    admissionDate: patient?.admissionDate || '',
+    admissionDate: patient?.admissionDate ? fmtDateCn(patient.admissionDate) : '',
     dischargeDate: '',
     diagnosis: patient?.diagnosis || '',
     hospitalDays,
@@ -142,7 +140,7 @@ function MedicalRecordCover({
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3">
             <Image
-              src={nailongEmblem}
+              src={hospitalEmblem}
               alt="院徽"
               style={{ width: 67, height: 67, borderRadius: '50%', objectFit: 'cover' }}
             />
@@ -155,7 +153,7 @@ function MedicalRecordCover({
                   letterSpacing: '2px',
                 }}
               >
-                奶龙国第一人民医院
+                {HOSPITAL_CN_NAME}
               </div>
               <div
                 style={{
@@ -166,7 +164,7 @@ function MedicalRecordCover({
                   marginTop: 2,
                 }}
               >
-                NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                  {HOSPITAL_EN_NAME}
               </div>
             </div>
           </div>
@@ -538,8 +536,8 @@ export default function EmrPrintPreview({
   onClose,
 }: EmrPrintPreviewProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const hName = hospitalName || HOSPITAL_NAME;
-  const hEn = hospitalEnName || HOSPITAL_EN;
+  const hName = hospitalName || HOSPITAL_CN_NAME;
+  const hEn = hospitalEnName || HOSPITAL_EN_NAME;
   const previewContainerRef = useRef<HTMLDivElement>(null);
 
   // 补白开关：默认开启，状态存 localStorage（使用共享 hook）
@@ -571,8 +569,8 @@ export default function EmrPrintPreview({
   // 构建 items 与封面页 HTML
   useEffect(() => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const newItems = buildAllDocItems({
       documents,
@@ -826,6 +824,7 @@ export default function EmrPrintPreview({
                 margin: 0 !important;
                 page-break-after: always;
                 break-after: page;
+                padding: 20mm !important;
               }
               .a4-paper:last-child {
                 page-break-after: auto;
@@ -853,12 +852,10 @@ export default function EmrPrintPreview({
                 min-height: auto !important;
                 padding: 20mm !important;
               }
-              /* 表单类文书内容容器自带 20mm padding，外层清零 */
-              .a4-paper:has(.a4-doc-content) {
-                padding: 0 !important;
-              }
             }
             @page blank {
+              size: A4 portrait;
+              margin: 0;
               @bottom-center {
                 content: none;
               }
@@ -869,6 +866,21 @@ export default function EmrPrintPreview({
             }
             .blank-page {
               background: #fff;
+              page: blank;
+              counter-increment: none;
+            }
+            /* 页眉/标题/患者信息栏：首屏保持在同一页 */
+            .print-header, .print-title {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
+            }
+            .emr-patient-bar {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            .emr-bilingual-title {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
             }
             /* 页眉底边 + 患者信息栏（与 iframe 内打印样式对齐） */
             .a4-paper .print-letterhead {

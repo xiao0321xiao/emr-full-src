@@ -355,7 +355,7 @@ export default function EmrSearchPatientPage() {
             <div className="w-32">
               <label className="text-sm text-slate-600 mb-1 block">搜索类型</label>
               <Select value={searchType} onValueChange={setSearchType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="name">患者姓名</SelectItem>
                   <SelectItem value="mrn">住院号</SelectItem>
@@ -374,6 +374,7 @@ export default function EmrSearchPatientPage() {
                 onKeyDown={handleKeyDown}
                 placeholder={getPlaceholder()}
                 autoComplete="off"
+                className="h-9"
               />
               {/* 下拉列表 */}
               {dropdownOpen && filteredPatients.length > 0 && (
@@ -421,7 +422,7 @@ export default function EmrSearchPatientPage() {
                 </div>
               )}
             </div>
-            <Button variant="default" onClick={handleSearch}>
+            <Button variant="default" onClick={handleSearch} className="h-9 mb-[1px]">
               <Search className="w-4 h-4 mr-1" />
               搜索
             </Button>
@@ -444,8 +445,8 @@ export default function EmrSearchPatientPage() {
                 )}
               </CardTitle>
               <div className="flex gap-2">
-                <Select defaultValue="all">
-                  <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <Select defaultValue="all">
+                    <SelectTrigger className="w-28 h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全部类型</SelectItem>
                     <SelectItem value="inpatient">住院病历</SelectItem>
@@ -491,9 +492,14 @@ export default function EmrSearchPatientPage() {
                       <td className="py-2.5 px-4 text-slate-600">{record.age}岁</td>
                       <td className="py-2.5 px-4 text-slate-600 font-mono text-xs">{record.mrn}</td>
                       <td className="py-2.5 px-4 text-slate-600">{record.department}</td>
-                      <td className="py-2.5 px-4 text-slate-600">
+                      <td className="py-2.5 px-4 text-slate-600 align-top">
                         <div className="flex flex-col gap-1">
-                          <span className="text-sm">{record.diagnosis || <span className="text-slate-300">—</span>}</span>
+                          <span
+                            className="text-sm line-clamp-2 leading-relaxed"
+                            title={record.diagnosis}
+                          >
+                            {record.diagnosis || <span className="text-slate-300">—</span>}
+                          </span>
                           {record.genderMismatchDiagnoses.length > 0 && (
                             <Badge
                               variant="outline"

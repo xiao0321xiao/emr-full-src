@@ -1,47 +1,9 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { fmtDateCn as fmtDate, fmtDateTimeCn as fmtDateTime } from '@client/src/utils/date-format';
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import type { DocRecord } from '@client/src/utils/doc-storage';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-
-// ============================================================
-// 日期格式化工具函数
-// ============================================================
-
-const formatDate = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
-
-const formatDateTime = (d: Date): string => {
-  const datePart = formatDate(d);
-  const h = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const s = String(d.getSeconds()).padStart(2, '0');
-  return `${datePart} ${h}:${min}:${s}`;
-};
-
-export const formatDateTimeFull = (dtStr: string): string => {
-  if (!dtStr) return '';
-  const d = new Date(dtStr);
-  if (isNaN(d.getTime())) {
-    // 尝试直接解析 yyyy-MM-dd HH:mm:ss 格式
-    const m = dtStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
-    if (m) {
-      const y = m[1];
-      const mo = String(m[2]).padStart(2, '0');
-      const day = String(m[3]).padStart(2, '0');
-      const h = String(m[4]).padStart(2, '0');
-      const mi = String(m[5]).padStart(2, '0');
-      const se = m[6] !== undefined ? String(m[6]).padStart(2, '0') : '00';
-      return `${y}-${mo}-${day} ${h}:${mi}:${se}`;
-    }
-    return dtStr;
-  }
-  return formatDateTime(d);
-};
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 
 // ============================================================
 // 中英文 section 名称映射（view 版：混合大小写标题风格）
@@ -129,6 +91,20 @@ export const getSectionEnglish = (name: string): string => {
   return directMatch ? SECTION_ENGLISH_MAP[directMatch] : '';
 };
 
+/** 剥去标题的序号前缀和括号包裹：一、/ 1. / （一）/ 【】等 */
+function stripTitlePrefix(name: string): string {
+  let s = name.trim();
+  // 去掉首尾【】
+  s = s.replace(/^【/, '').replace(/】$/, '').trim();
+  // 去掉中文数字序号：一、二、十、十一 等 + 顿号
+  s = s.replace(/^[一二三四五六七八九十百零两]+、/, '').trim();
+  // 去掉括号序号：（一）/ (一) / （1）/ (1)
+  s = s.replace(/^[（(][一二三四五六七八九十百\d]+[）)]\s*/, '').trim();
+  // 去掉阿拉伯数字序号：1. / 1、 / 1．
+  s = s.replace(/^\d+[.、．]\s*/, '').trim();
+  return s;
+}
+
 // ============================================================
 // 患者信息行 HTML 构建
 // ============================================================
@@ -157,10 +133,7 @@ export function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   } = opts;
   const dash = '—';
 
-  // 入院日期格式化：ISO 字符串 → YYYY-MM-DD HH:mm（去掉秒）
-  const formattedAdmissionDate = patientAdmissionDate && patientAdmissionDate.includes('T')
-    ? formatDateTimeFull(patientAdmissionDate).replace(/:\d{2}$/, '')
-    : patientAdmissionDate;
+  const formattedAdmissionDate = fmtDate(patientAdmissionDate);
 
   const fields: { label: string; value: string; isDate: boolean }[] = [
     { label: '姓名', value: patientName, isDate: false },
@@ -201,6 +174,13 @@ function buildSurgerySafetyPrint(
   template: DocTemplate,
   formData: Record<string, string | string[]>
 ): string {
+  const stripBraces = (v: string): string =>
+    v.replace(/^\{\{/, '').replace(/\}\}$/, '');
+  const safeVal = (key: string): string => {
+    const raw = formData[key];
+    const s = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    return stripBraces(s);
+  };
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
   for (const f of template.fields) {
@@ -230,13 +210,13 @@ function buildSurgerySafetyPrint(
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${safeVal(a.key)}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${safeVal(a.key)}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${safeVal(b.key)}</span></div></div>`);
       }
     }
     const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
+      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${safeVal(f.key)}</span></div>`
     ).join('');
     basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
   }
@@ -244,7 +224,7 @@ function buildSurgerySafetyPrint(
   const renderPhaseCol = (phase: { name: string; fields: DocField[] } | undefined, headerBg: string): string => {
     if (!phase) return '<div></div>';
     const rows = phase.fields.map((f) => {
-      const val = String(formData[f.key] || '');
+      const val = safeVal(f.key);
       const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
         <span style="flex:1;color:#000;">${f.label}</span>
@@ -263,7 +243,7 @@ function buildSurgerySafetyPrint(
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
   ].map((row) => `<tr style="border-bottom:1px solid #000;">
     <td style="padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
+    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${safeVal(key)}</td>`).join('')}
   </tr>`).join('');
 
   const signTable = `<div class="section-title">三方签名</div>
@@ -322,23 +302,29 @@ export function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化
+  // 获取打印值：日期字段格式化（任何看起来像 ISO 日期的值都统一格式化，去除 T/Z）
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
-    const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    let val: string | string[] = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    if (typeof val === 'string') {
+      // 剥除值周围的 {{}} 双层花括号占位符
+      val = val.replace(/^\{\{/, '').replace(/\}\}$/, '');
+    }
+    if (typeof val === 'string' && val) {
+      // 值本身看起来是 ISO 日期（带 T 和 Z/T），强制格式化
+      if (/^\d{4}-\d{2}-\d{2}T/.test(val)) {
+        return fmtDateTime(val);
+      }
+    }
     if (field.type === 'date' && val) {
-      // 纯日期字段按 yyyy-MM-dd 展示
       const d = new Date(val);
       if (!isNaN(d.getTime()) && !/\d+:\d+/.test(val)) {
-        return formatDate(d);
+        return fmtDate(d);
       }
-      return formatDateTimeFull(val).replace(/:\d{2}$/, '');
+      return fmtDateTime(val);
     }
-    // 字段 key 含 Date/Time/date/time 且值是 ISO 日期格式，格式化为 YYYY-MM-DD HH:mm
     if (val && /Date|Time|date|time/.test(field.key) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val)) {
-      const formatted = formatDateTimeFull(val);
-      // 去掉秒
-      return formatted.replace(/:\d{2}$/, '');
+      return fmtDateTime(val);
     }
     return val;
   };
@@ -358,11 +344,11 @@ export function buildPrintSections(
     return String(n);
   };
 
-  // 计算可见分节标题序号（跳过与模板同名的第一节）
+  // 计算可见分节标题序号（跳过与模板同名的第一节，剥去序号和括号后比较）
   const getVisibleSecIndex = (si: number): number => {
     let count = 0;
     for (let i = 0; i <= si; i++) {
-      const isFirstSame = i === 0 && sections[i].name === template.name;
+      const isFirstSame = i === 0 && stripTitlePrefix(sections[i].name) === stripTitlePrefix(template.name);
       if (!isFirstSame) count++;
     }
     return count;
@@ -422,12 +408,12 @@ export function buildPrintSections(
       }
       }
 
-      const isFirstSameName = si === 0 && section.name === template.name;
-      // 去掉序号前缀（一、二、1. 2、等）
-      const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
+      // 剥去序号前缀和【】括号后再比较，避免"一、住院知情同意书"/"【病程记录】"匹配不上
+      const titleText = stripTitlePrefix(section.name);
+      const isFirstSameName = si === 0 && titleText === stripTitlePrefix(template.name);
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${getSectionEnglish(titleText) ? `<div class="section-title-en">${getSectionEnglish(titleText)}</div>` : ''}`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}
@@ -456,7 +442,7 @@ export function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date())).replace(/:\d{2}$/, '');
+  const signDateStr = fmtDateTime(dateVal || new Date());
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
@@ -530,14 +516,27 @@ export function buildViewDocumentHtml(
     .section-title {
       font-weight: 700;
       font-size: 16px;
-      margin: 16px 0 8px;
+      margin: 16px 0 2px;
       padding: 0;
       border: none;
       page-break-after: avoid;
       break-after: avoid;
       color: #000;
       letter-spacing: 1px;
-      text-align: left;
+      text-align: center;
+    }
+    .section-title-en {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 400;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      font-family: SimSun, 'Songti SC', serif;
+      white-space: nowrap;
+      page-break-before: avoid;
+      break-before: avoid;
     }
     .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
     .consent-doc .section-body + .section-title { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
@@ -732,7 +731,6 @@ export function buildViewDocumentHtml(
       min-width: 180px;
       overflow: hidden;
       position: relative;
-      border-bottom: 1px solid #000;
       padding-bottom: 2px;
       box-sizing: border-box;
     }
@@ -807,22 +805,18 @@ export function buildViewDocumentHtml(
       const names: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 第1行：标签 + 打印体姓名 + 紧跟其后的签名图
-      const namesHtml = names.length > 0
-        ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
-        : '';
-      const sigsHtml = names.length > 0
-        ? names.map((name) => {
-            const imgUrl = getSignatureByName(name, 'doctor');
-             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
-          }).join('')
-        : '';
+      // 只取第一位医师（避免数组全量渲染造成重复）
+      const firstDoctor = names[0] || '';
+      const imgUrl = firstDoctor ? getSignatureByName(firstDoctor, 'doctor') : '';
+      // 有签名图时只显示图，不显示打印体姓名；无图时显示空横线（不显示姓名文字）
+      const signValueHtml = imgUrl
+        ? `<span class="sign-img-wrap"><img src="${imgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none'"/></span>`
+        : `<span class="sign-img-wrap">&nbsp;</span>`;
       return `<div class="sign-block">
         <div class="sign-block-inner">
           <div class="sign-line-item">
             <span class="sign-label">${f.label}：</span>
-            <span class="sign-names">${namesHtml}</span>
-            ${sigsHtml}
+            ${signValueHtml}
           </div>
           <div class="sign-date-line">
             <span class="sign-date-label">日期：</span>
@@ -833,18 +827,15 @@ export function buildViewDocumentHtml(
     }).join('');
     signatureAreaHtml = signBlocksHtml;
   } else {
+    // 兜底分支：有签名图只显示签名图，不显示"医师签名：姓名"文字行；无图显示空横线
+    const signValueHtml = signatureImgUrl
+      ? `<span class="sign-img-wrap"><img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none'"/></span>`
+      : `<span class="sign-img-wrap">&nbsp;</span>`;
     signatureAreaHtml = `<div class="sign-block">
         <div class="sign-block-inner">
           <div class="sign-line-item">
             <span class="sign-label">医师签名：</span>
-            <span class="sign-names">
-              <span class="sign-name">${doctorName || ''}</span>
-            </span>
-            <span class="sign-img-wrap">
-              ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${doctorName || ''}</span>`
-                : ''}
-            </span>
+            ${signValueHtml}
           </div>
           <div class="sign-date-line">
             <span class="sign-date-label">日期：</span>
@@ -854,7 +845,7 @@ export function buildViewDocumentHtml(
       </div>`;
   }
 
-  const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+  const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
 
   // 构建表头 HTML
   let headerHtml: string;
@@ -953,7 +944,7 @@ export function buildViewDocumentHtml(
       ${isConsent ? subtitleHtml : ''}
       ${firstCourseRecord ? `<div style="margin: 8px 0 16px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; page-break-inside: avoid; break-inside: avoid;">
         <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #334155;">首次病程记录</div>
-        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? fmtDateTime(firstCourseRecord.createdAt) : '—'}</div>
         <div style="font-size: 13px; color: #1e293b; line-height: 1.6; white-space: pre-wrap;">${(firstCourseRecord.formData?.caseFeature || '').toString().slice(0, 500)}${(firstCourseRecord.formData?.caseFeature || '').toString().length > 500 ? '...' : ''}</div>
       </div>` : (template.id === 17 ? `<div style="margin: 8px 0 16px; padding: 12px 14px; border: 1px dashed #f59e0b; border-radius: 4px; background: #fffbeb; page-break-inside: avoid;">
         <div style="font-size: 13px; color: #b45309; font-weight: 500;">首次病程记录未完成</div>

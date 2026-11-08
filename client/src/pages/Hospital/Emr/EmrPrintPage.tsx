@@ -19,14 +19,14 @@ import { Switch } from '@client/src/components/ui/switch';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
 import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
 import { buildAllDocItems } from './utils/build-doc-items';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
 import { getInpatient, listOrders, listVitalSigns, listNursingRecords } from '@client/src/api/his';
@@ -289,45 +289,54 @@ function scanPatientDocuments(patient: Patient | null): EmrDocumentItem[] {
       let itemCount = 1;
 
       if (def.isArray) {
-        // 数组类型：notes / records 等
+        // 数组类型：notes / records 等，逐条判断是否有实质内容
         const arr = parsed.notes || parsed.records || parsed.items || parsed;
         if (Array.isArray(arr) && arr.length > 0) {
-          hasContent = true;
-          itemCount = arr.length;
-          // 按每条内容实际长度估算页数（约 800 字/页），再累加，不用固定每页常量
-          let totalChars = 0;
-          for (const item of arr) {
-            const itemContent = item.content || '';
-            totalChars += itemContent.length + 40; // +40 为每条标题/日期/医生行的估算字数
+          const validItems = arr.filter((item: any) => docRecordHasContent(item));
+          if (validItems.length > 0) {
+            hasContent = true;
+            itemCount = validItems.length;
+            // 按每条内容实际长度估算页数（约 800 字/页），再累加，不用固定每页常量
+            let totalChars = 0;
+            for (const item of validItems) {
+              const itemContent = item.content || '';
+              totalChars += itemContent.length + 40; // +40 为每条标题/日期/医生行的估算字数
+            }
+            pageCount = Math.max(1, Math.ceil(totalChars / 800));
+            // 取最新一条的时间和医生
+            const latest = validItems[0];
+            updatedAt = latest.date || latest.signatureTime || latest.createdAt || '';
+            doctor = latest.doctor || latest.doctorName || '';
           }
-          pageCount = Math.max(1, Math.ceil(totalChars / 800));
-          // 取最新一条的时间和医生
-          const latest = arr[0];
-          updatedAt = latest.date || latest.signatureTime || latest.createdAt || '';
-          doctor = latest.doctor || latest.doctorName || '';
         }
       } else {
-        // 单条类型
-        const content = parsed.content;
-        if (content && typeof content === 'string' && content.trim().length > 0) {
-          hasContent = true;
-          // 根据内容长度估算页数（约 800 字/页）
-          const estimatedPages = Math.max(1, Math.ceil(content.length / 800));
-          pageCount = Math.max(def.defaultPages || 1, estimatedPages);
-          updatedAt = parsed.updatedAt || parsed.savedAt || '';
-          doctor = parsed.signingDoctor || parsed.doctor || parsed.doctorName || '';
-        } else if (parsed.notes && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
-          // 有些可能存的是 { notes: [...] } 结构
-          hasContent = true;
-          itemCount = parsed.notes.length;
-          let totalChars = 0;
-          for (const item of parsed.notes) {
-            const itemContent = item.content || '';
-            totalChars += itemContent.length + 40;
+        // 单条类型：先检查 notes 数组结构
+        if (parsed.notes && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+          // 有 notes 数组 → 逐条判断是否有内容
+          const itemsWithContent = parsed.notes.filter((item: any) => docRecordHasContent(item));
+          if (itemsWithContent.length > 0) {
+            hasContent = true;
+            itemCount = itemsWithContent.length;
+            let totalChars = 0;
+            for (const item of itemsWithContent) {
+              const itemContent = item.content || '';
+              totalChars += itemContent.length + 40;
+            }
+            pageCount = Math.max(1, Math.ceil(totalChars / 800));
+            updatedAt = parsed.notes[0]?.date || parsed.updatedAt || '';
+            doctor = parsed.notes[0]?.doctor || parsed.notes[0]?.doctorName || '';
           }
-          pageCount = Math.max(1, Math.ceil(totalChars / 800));
-          updatedAt = parsed.notes[0]?.date || '';
-          doctor = parsed.notes[0]?.doctor || '';
+        } else {
+          // 单条 DocRecord：用统一内容判断逻辑
+          if (docRecordHasContent(parsed)) {
+            hasContent = true;
+            // 根据内容长度估算页数（约 800 字/页）
+            const contentLen = (parsed.content || '').length;
+            const estimatedPages = Math.max(1, Math.ceil(contentLen / 800));
+            pageCount = Math.max(def.defaultPages || 1, estimatedPages);
+            updatedAt = parsed.updatedAt || parsed.savedAt || '';
+            doctor = parsed.signingDoctor || parsed.doctor || parsed.doctorName || '';
+          }
         }
       }
 
@@ -357,6 +366,34 @@ function formatNow(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * 判断单条文书记录是否有实质内容（S5：按真实数据判断）
+ * 有内容：formData 有非空字段 / content 非空 / 有医师签名或姓名
+ */
+function docRecordHasContent(record: any): boolean {
+  if (!record) return false;
+  // formData 有字段且不全为空
+  if (record.formData && typeof record.formData === 'object' && !Array.isArray(record.formData)) {
+    const vals = Object.values(record.formData).filter((v) => {
+      if (v === '' || v == null || v === undefined) return false;
+      if (typeof v === 'string' && v.trim() === '') return false;
+      if (Array.isArray(v) && v.length === 0) return false;
+      return true;
+    });
+    if (vals.length > 0) return true;
+  }
+  // 有正文内容
+  if (record.content && typeof record.content === 'string' && record.content.trim().length > 0) {
+    return true;
+  }
+  // 有签名 / 医师
+  if (record.doctorSigned && record.doctorSigned !== false) return true;
+  if (record.doctorName && String(record.doctorName).trim().length > 0) return true;
+  if (record.signingDoctor && String(record.signingDoctor).trim().length > 0) return true;
+  if (record.doctor && String(record.doctor).trim().length > 0) return true;
+  return false;
 }
 
 // ===== 页面组件 =====
@@ -450,7 +487,7 @@ export default function EmrPrintPage() {
     end: '',
   });
 
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const ward = patient?.ward || '';
   const patientNo = patient?.patientNo || patient?.inpatientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
@@ -676,8 +713,8 @@ export default function EmrPrintPage() {
     const fileName = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
 
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const items = buildAllDocItems({
       documents: selectedDocs,

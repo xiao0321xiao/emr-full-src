@@ -16,11 +16,12 @@ import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useEmrPatient } from './EmrPatientContext';
 import {
@@ -61,8 +62,7 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function EmrAdmissionNotePage() {
   const navigate = useNavigate();
@@ -171,11 +171,11 @@ export default function EmrAdmissionNotePage() {
 
   const buildPrintHtml = (): string => {
     const today = formatDate(new Date().toISOString());
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -191,7 +191,7 @@ export default function EmrAdmissionNotePage() {
 <title>入院记录</title>
 <style>
   @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; word-break: normal; overflow-wrap: normal; }
@@ -504,7 +504,7 @@ export default function EmrAdmissionNotePage() {
         showToolbar={true}
         printTitle="入院记录"
         onSave={handleSave}
-        paperPadding="20mm 25mm"
+        paperPadding="20mm"
         showPageNumber={false}
         showCloseButton={false}
         footerActions={

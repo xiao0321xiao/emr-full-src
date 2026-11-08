@@ -24,10 +24,10 @@ function buildHeader(title: string, titleColor = '#000'): string {
     <img src="__EMBLEM_URL__" alt="院徽" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" />
     <div style="display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;">
       <div style="font-family:SimHei,'Microsoft YaHei','黑体',sans-serif;font-size:28px;font-weight:bold;letter-spacing:2px;color:#000;text-align:justify;text-align-last:justify;white-space:nowrap;width:420px;min-width:420px;height:34px;line-height:1.2;">
-        奶龙国第一人民医院
+        乐康医院
       </div>
       <div style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:13px;color:#000;letter-spacing:1.5px;word-spacing:0.18em;text-align:justify;text-align-last:justify;text-justify:inter-word;white-space:nowrap;width:420px;min-width:420px;height:18px;line-height:1.25;">
-        NAILONGGUO FIRST PEOPLE'S HOSPITAL
+        LEKANG HOSPITAL
       </div>
     </div>
   </div>

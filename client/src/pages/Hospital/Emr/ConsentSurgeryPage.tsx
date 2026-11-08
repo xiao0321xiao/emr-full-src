@@ -46,7 +46,7 @@ import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
 import type { PatientInfo } from '@client/src/services/patient-service';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { DocHeader } from '@client/src/components/print/DocHeader';
@@ -1318,7 +1318,7 @@ export default function ConsentSurgeryPage() {
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
             <Image
-              src={nailongEmblem}
+              src={hospitalEmblem}
               alt="院徽"
               style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
             />

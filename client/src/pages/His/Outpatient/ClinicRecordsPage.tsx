@@ -58,7 +58,7 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
   getDiagnosisWithIcdDisplay,
@@ -2304,7 +2304,7 @@ ${printScript}
                   <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
                     <div className="flex items-center justify-center gap-3 mb-1">
                       <Image
-                        src={nailongEmblem}
+                        src={hospitalEmblem}
                         alt="医院院徽"
                         style={{
                           height: '56px',
@@ -2328,7 +2328,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          奶龙国第一人民医院
+                          乐康医院
                         </div>
                         <div
                           style={{
@@ -2344,7 +2344,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                          LEKANG HOSPITAL
                         </div>
                       </div>
                     </div>

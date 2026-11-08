@@ -21,9 +21,10 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogClose,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { X, Printer, Download } from 'lucide-react';
+import DepartmentSelect from '@client/src/components/selectors/DepartmentSelect';
 import {
   Select,
   SelectTrigger,
@@ -130,7 +131,7 @@ export default function EmrOutpatientListPage() {
   const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [deptFilter, setDeptFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
@@ -233,7 +234,7 @@ export default function EmrOutpatientListPage() {
       r.id.includes(searchKeyword) ||
       r.diagnosis.includes(searchKeyword);
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    const matchDept = deptFilter === 'all' || r.department === deptFilter;
+    const matchDept = !deptFilter || r.department === deptFilter;
     return matchKeyword && matchStatus && matchDept;
   });
 
@@ -328,7 +329,9 @@ export default function EmrOutpatientListPage() {
     }
   };
 
-  const departments = Array.from(new Set(records.map((r) => r.department)));
+  const handleDeptChange = (dept: { name: string } | null) => {
+    setDeptFilter(dept?.name || '');
+  };
 
   return (
     <div className="space-y-4">
@@ -356,13 +359,13 @@ export default function EmrOutpatientListPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder="搜索患者姓名/病历号/诊断"
-                className="pl-9"
+                className="pl-9 h-9"
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-36">
+              <SelectTrigger className="w-full md:w-36 h-9">
                 <SelectValue placeholder="全部状态" />
               </SelectTrigger>
               <SelectContent>
@@ -374,17 +377,26 @@ export default function EmrOutpatientListPage() {
                 <SelectItem value="已驳回">已驳回</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={deptFilter} onValueChange={setDeptFilter}>
-              <SelectTrigger className="w-full md:w-36">
-                <SelectValue placeholder="全部科室" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部科室</SelectItem>
-                {departments.map((d) => (
-                  <SelectItem key={d} value={d}>{d}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="relative" style={{ width: '180px' }}>
+              <DepartmentSelect
+                value={deptFilter}
+                onChange={handleDeptChange}
+                placeholder="全部科室"
+                width="100%"
+                allowCreate={false}
+                triggerClassName="h-9"
+              />
+              {deptFilter && (
+                <button
+                  type="button"
+                  onClick={() => setDeptFilter('')}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-600 z-10"
+                  aria-label="清除科室筛选"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -428,9 +440,14 @@ export default function EmrOutpatientListPage() {
                   <TableCell>{row.gender}</TableCell>
                   <TableCell>{row.age}岁</TableCell>
                   <TableCell className="whitespace-nowrap min-w-[110px]">{row.department}</TableCell>
-                  <TableCell className="text-sm text-slate-600">
+                  <TableCell className="text-sm text-slate-600 min-w-[200px] max-w-[280px] align-top">
                     <div className="flex flex-col gap-1">
-                      <span>{row.diagnosis || <span className="text-slate-300">—</span>}</span>
+                      <span
+                        className="line-clamp-2 leading-relaxed"
+                        title={row.diagnosis || ''}
+                      >
+                        {row.diagnosis || <span className="text-slate-300">—</span>}
+                      </span>
                       {findGenderMismatchDiagnoses(row.diagnosis, row.gender).length > 0 && (
                         <Badge
                           variant="outline"
@@ -489,60 +506,50 @@ export default function EmrOutpatientListPage() {
       </Card>
 
       {/* 查看病历 A4 弹窗 */}
-      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="max-w-[900px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
-          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
-            <DialogTitle className="text-base font-medium flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              门诊病历详情
-              {currentViewRecord && (
-                <Badge variant="outline" className="ml-2 text-xs">
-                  {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
-                </Badge>
-              )}
-            </DialogTitle>
-            <DialogDescription className="sr-only">门诊病历 A4 查看</DialogDescription>
-          </DialogHeader>
-          <div
-            className="overflow-y-auto flex-1 min-h-0"
-            style={{ backgroundColor: '#f1f5f9', padding: '24px' }}
-          >
-            {viewLoading ? (
-              <div className="h-96 flex items-center justify-center">
-                <div className="animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
-              </div>
-            ) : (
-              <div style={{ width: '210mm', maxWidth: '100%', margin: '0 auto' }}>
-                <iframe
-                  id="emr-view-iframe"
-                  title="门诊病历预览"
-                  srcDoc={viewHtml}
-                  style={{
-                    width: '100%',
-                    minHeight: '297mm',
-                    height: '297mm',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '4px',
-                    background: '#fff',
-                    boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-                  }}
-                />
-              </div>
-            )}
+      {/* 病历详情查看 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={(open) => {
+          setViewOpen(open);
+          if (!open) {
+            setCurrentViewRecord(null);
+            setViewHtml('');
+          }
+        }}
+        title="门诊病历详情"
+        titleBadge={currentViewRecord ? (
+          <Badge variant="outline" className="text-blue-600 border-blue-400 h-5 text-[10px]">
+            {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
+          </Badge>
+        ) : undefined}
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="门诊病历"
+        onPrint={handlePrintDialog}
+        onExportImage={handleExportDialog}
+        showCloseButton={true}
+      >
+        {viewLoading ? (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>
+            <div className="inline-block animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={handlePrintDialog} disabled={viewLoading}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-            <Button variant="outline" onClick={handleExportDialog} disabled={viewLoading}>
-              <Download className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button variant="outline" onClick={() => setViewOpen(false)}>
-              <X className="w-4 h-4 mr-1" /> 关闭
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        ) : viewHtml ? (
+          <iframe
+            title="门诊病历预览"
+            srcDoc={viewHtml}
+            style={{
+              width: '100%',
+              height: '1123px',
+              border: 'none',
+              background: '#fff',
+              display: 'block',
+            }}
+          />
+        ) : (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>暂无内容</div>
+        )}
+      </A4DocumentDialog>
 
       {/* 删除确认 Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

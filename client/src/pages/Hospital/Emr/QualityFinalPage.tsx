@@ -29,11 +29,13 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Textarea } from '@client/src/components/ui/textarea';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import '@client/src/components/a4-stacking.css';
 
@@ -53,8 +55,7 @@ interface FinalQualityRecord {
 
 const INITIAL_RECORDS: FinalQualityRecord[] = [];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function QualityFinalPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -114,11 +115,11 @@ export default function QualityFinalPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const esc = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const today = new Date().toLocaleDateString('zh-CN');
@@ -535,52 +536,42 @@ export default function QualityFinalPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式：全屏 A4 iframe */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
-            <div className="text-sm text-slate-600">A4 文档预览</div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="default"
-                onClick={() => setViewMode(false)}
-                style={{ backgroundColor: '#2b6cb0' }}
-              >
-                <Edit3 className="w-4 h-4 mr-1" />
-                重新编辑
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setViewMode(false)}
-                aria-label="关闭查看"
-              >
-                <X className="w-4 h-4 mr-1" />
-                关闭
-              </Button>
-            </div>
-          </div>
-          <div className="a4-canvas flex-1 min-h-0">
-            <div
-              className="a4-paper"
-              style={{ padding: 0, overflow: 'hidden' }}
-            >
-              <iframe
-                title="终末质控预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '100%',
-                  height: '1123px',
-                  border: 'none',
-                  background: '#fff',
-                  display: 'block',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="终末质控检查"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="终末质控报告"
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+        footerActions={
+          <Button
+            size="sm"
+            onClick={() => setViewMode(false)}
+            className="gap-1 h-8 text-xs"
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            重新编辑
+          </Button>
+        }
+      >
+        <iframe
+          title="终末质控预览"
+          srcDoc={buildPrintHtml()}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

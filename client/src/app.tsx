@@ -30,6 +30,11 @@ import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import AdminClinicRecordsPage from './pages/Admin/AdminClinicRecordsPage';
 import AdminClinicDetailPage from './pages/Admin/AdminClinicDetailPage';
 import AdminPatientManagePage from './pages/Admin/AdminPatientManagePage';
+import AdminEmailConfigPage from './pages/Admin/Email/AdminEmailConfigPage';
+import AdminEmailRulesPage from './pages/Admin/Email/AdminEmailRulesPage';
+import AdminEmailTemplatesPage from './pages/Admin/Email/AdminEmailTemplatesPage';
+import AdminEmailLogsPage from './pages/Admin/Email/AdminEmailLogsPage';
+import AdminEmailRecipientsPage from './pages/Admin/Email/AdminEmailRecipientsPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
@@ -368,6 +373,11 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/admin\/tasks$/, title: '任务管理' },
   { pattern: /^\/admin\/settings$/, title: '系统设置' },
   { pattern: /^\/admin\/email-settings$/, title: '邮件配置' },
+  { pattern: /^\/admin\/email\/config$/, title: '邮箱管理 - 邮件配置' },
+  { pattern: /^\/admin\/email\/rules$/, title: '邮箱管理 - 通知规则' },
+  { pattern: /^\/admin\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
+  { pattern: /^\/admin\/email\/logs$/, title: '邮箱管理 - 发送记录' },
+  { pattern: /^\/admin\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
@@ -508,7 +518,7 @@ const getPageTitle = (pathname: string): string => {
       return entry.title;
     }
   }
-  return '奶龙国第一人民医院';
+  return '乐康医院';
 };
 
 const RoutesComponent = () => {
@@ -517,7 +527,7 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    const fullTitle = `${pageTitle} - 奶龙国第一人民医院`;
+    const fullTitle = `${pageTitle} - 乐康医院`;
     document.title = fullTitle;
     const timer = window.setTimeout(() => {
       document.title = fullTitle;
@@ -585,6 +595,11 @@ const RoutesComponent = () => {
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
         <Route path="email-settings" element={<AdminEmailSettingsPage />} />
+        <Route path="email/config" element={<AdminEmailConfigPage />} />
+        <Route path="email/rules" element={<AdminEmailRulesPage />} />
+        <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
+        <Route path="email/logs" element={<AdminEmailLogsPage />} />
+        <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
         <Route path="announcements" element={<AdminAnnouncementsPage />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="tasks" element={<AdminTasksPage />} />

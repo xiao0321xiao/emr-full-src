@@ -22,8 +22,9 @@ import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
@@ -696,10 +697,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
-       @page :first {
-         margin: 8mm 15mm 15mm 15mm;
+        @page :first {
+         margin: 20mm;
        }
      * {
        box-sizing: border-box;
@@ -712,15 +713,47 @@ export function buildPrintHtml(
      }
      body {
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-       font-size: 10.5pt;
-       line-height: 1.6;
-       color: #1a202c;
+       font-size: 14px;
+       line-height: 1.8;
+       color: #000;
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
      }
-    /* 统一页眉样式 */
-    ${PRINT_HEADER_CSS}
+    .record-header {
+      margin-bottom: 4px;
+      break-after: avoid;
+      page-break-after: avoid;
+      position: relative;
+    }
+    .hospital-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .hospital-logo {
+      height: 70px;
+      width: 70px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .hospital-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .record-title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      font-family: "SimHei", "黑体", sans-serif;
+      letter-spacing: 6px;
+      color: #000;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
     .patient-row {
       display: flex;
       justify-content: space-between;
@@ -959,25 +992,31 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   ${buildPrintHeaderHtml({
-     emblemUrl: nailongEmblem,
-     hospitalName: '奶龙国第一人民医院',
-     hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
-     title: '门（急）诊病历',
-     showDivider: false,
-     bottomInfoHtml: `
-       <div class="patient-row">
-         <span>姓名：${record.patientName || '____________'}</span>
-         <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
-         <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
-         <span>登记号：${record.recordNo}</span>
-       </div>
-       <div class="patient-row second">
-         <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
-         <span>就诊日期：${visitDateStr}</span>
-       </div>
-     `,
-   })}
+   <div class="record-header">
+    ${buildPrintHeaderHtml({
+      emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem as unknown as string,
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
+      title: '',
+      cnFontSize: 22,
+      enFontSize: 11,
+      cnLetterSpacing: '2px',
+      showDivider: false,
+      centered: true,
+    })}
+    <div class="record-title">门（急）诊病历</div>
+  </div>
+
+  <div class="patient-row">
+    <span>姓名：${record.patientName || '____________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
+    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
+    <span>登记号：${record.recordNo}</span>
+  </div>
+     <div class="patient-row second">
+       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
+       <span>就诊日期：${visitDateStr}</span>
+     </div>
 
    ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}
@@ -1133,7 +1172,7 @@ export async function exportClinicRecordImage(
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');

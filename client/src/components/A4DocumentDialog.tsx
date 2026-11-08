@@ -41,6 +41,7 @@ import {
 import SendEmailDialog, { type EmailAttachmentItem } from './SendEmailDialog';
 import { buildEmailSubject } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 // ===== 类型定义 =====
 
@@ -78,6 +79,7 @@ export interface A4DocumentDialogProps {
   onShowReferenceChange?: (show: boolean) => void;
   referenceList?: ReferenceDoc[];
   onInsertToCursor?: (text: string) => void;
+  onViewReference?: (doc: ReferenceDoc) => void;
   contentId?: string;
   // 发送给患者
   showSendToPatient?: boolean;
@@ -123,6 +125,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       onShowReferenceChange,
       referenceList = [],
       onInsertToCursor,
+      onViewReference,
       contentId,
       showSendToPatient = false,
       patientName = '',
@@ -588,7 +591,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                 </div>
 
                 {/* 文书列表 */}
-                <div className="flex-1 overflow-y-auto px-2">
+                <div className="flex-1 min-h-0 overflow-y-auto px-2">
                   {filteredDocs.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-10 text-slate-400">
                       <BookOpen className="w-8 h-8 mb-2 opacity-40" />
@@ -601,32 +604,49 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                   ) : (
                     <div className="space-y-1 py-1">
                       {filteredDocs.map((doc: ReferenceDoc) => (
-                        <button
+                        <div
                           key={doc.id}
-                          type="button"
-                          onClick={() => setSelectedDocId(doc.id)}
                           className={
-                            'w-full text-left px-2.5 py-2 rounded transition-colors ' +
+                            'rounded transition-colors ' +
                             (selectedDocId === doc.id
                               ? 'bg-blue-50 text-blue-700'
                               : 'hover:bg-slate-50 text-slate-700')
                           }
                         >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <div className="truncate font-medium text-xs flex-1">
-                              {doc.title}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDocId(doc.id)}
+                            className="w-full text-left px-2.5 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <div className="truncate font-medium text-xs flex-1">
+                                {doc.title}
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
+                              >
+                                {doc.typeLabel}
+                              </Badge>
                             </div>
-                            <Badge
-                              variant="outline"
-                              className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
-                            >
-                              {doc.typeLabel}
-                            </Badge>
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {doc.date}
-                          </div>
-                        </button>
+                            <div className="text-[10px] text-slate-400">
+                              {doc.date}
+                            </div>
+                          </button>
+                          {onViewReference && (
+                            <div className="px-2.5 pb-1.5 -mt-0.5">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-[10px] text-blue-600 hover:text-blue-700 hover:bg-blue-100/50 w-full"
+                                onClick={() => onViewReference(doc)}
+                              >
+                                <BookOpen className="w-3 h-3 mr-1" />
+                                查看完整文书
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
                   )}
@@ -639,7 +659,10 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     style={{ height: '45%' }}
                   >
                     <div className="px-3 py-1.5 text-xs font-medium text-slate-600 flex-shrink-0 bg-slate-50 flex items-center justify-between">
-                      <span className="truncate pr-2">预览：{selectedDoc.title}</span>
+                      <span className="truncate pr-2 flex items-center gap-1">
+                        <span className="inline-block w-1 h-3 bg-slate-300 rounded-full" />
+                        文本预览：{selectedDoc.title}
+                      </span>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -652,7 +675,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     </div>
                     <div
                       ref={previewRef}
-                      className="flex-1 overflow-y-auto px-3 py-2 text-xs text-slate-600 leading-relaxed whitespace-pre-wrap select-text"
+                      className="flex-1 min-h-0 overflow-y-auto px-3 py-2 text-xs text-slate-600 leading-relaxed whitespace-pre-wrap select-text"
                     >
                       {selectedDoc.content ?? '（暂无内容）'}
                     </div>
@@ -714,8 +737,8 @@ function buildGenericEmailHtml(patientName: string, docName: string, recordNo: s
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit',
   });
-  const hospitalName = '奶龙国第一人民医院';
-  const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+  const hospitalName = HOSPITAL_CN_NAME;
+  const hospitalEn = HOSPITAL_EN_NAME;
 
   return `
     <!DOCTYPE html>

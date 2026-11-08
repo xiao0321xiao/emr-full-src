@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatAge } from '@client/src/utils/format-age';
+import { fmtDateTimeCn } from '@client/src/utils/date-format';
 import {
   printFromSelector,
   exportImageFromSelector,
@@ -565,7 +566,7 @@ const AdminReportPage: React.FC = () => {
                    <div><span className="font-medium">年龄：</span>{record.age ? formatAge(record.age, '-') : '-'}</div>
                    <div><span className="font-medium">总分：</span>{typeof record.totalScore === 'number' ? record.totalScore : '-'}</div>
                    <div><span className="font-medium">结果：</span>{record.resultLevel || '-'}</div>
-                   <div><span className="font-medium">提交时间：</span>{record.createdAt || '-'}</div>
+                   <div><span className="font-medium">提交时间：</span>{record.createdAt ? fmtDateTimeCn(record.createdAt) : '-'}</div>
                  </div>
                </div>
              </div>

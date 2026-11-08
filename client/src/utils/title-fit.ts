@@ -1,16 +1,17 @@
 /**
  * 英文标题等宽适配工具
  *
- * 算法：测量中文实际宽度，英文先用 letter-spacing 补足（上限 0.2em），
- * 不够再用 scaleX 横向拉伸/压缩。两端严格对齐，误差 ±2px 内。
+ * 算法：测量中文实际宽度，英文用 letter-spacing 补足（上限 2.4px）。
+ * 字距到上限仍不够宽 → 保持自然宽度，禁止 scaleX 拉伸。
+ * 英文比中文宽 → scaleX 压缩到中文宽度。
  *
  * 使用场景：编辑态 DOM、打印预览 DOM、导出图片前测量校正
  * 禁止使用 text-align: justify 拉伸中文（字距不均）
  */
 
 export interface FitEnTitleOptions {
-  /** letter-spacing 上限，单位 em，默认 0.2 */
-  maxLsEm?: number;
+  /** letter-spacing 上限，单位 px，默认 2.4 */
+  maxLsPx?: number;
   /** 对齐方式：center 表示英文居中于中文、scale 基点在中心；left 表示左端对齐，scale 基点在左 */
   align?: 'center' | 'left';
   /** 首次测量后再复测一次，差 >2px 重算（字体加载可能引起宽度变化） */
@@ -28,7 +29,7 @@ export function fitEnTitleWidth(
   enEl: HTMLElement,
   options: FitEnTitleOptions = {},
 ): void {
-  const { maxLsEm = 0.2, align = 'center', doubleCheck = true } = options;
+  const { maxLsPx = 2.4, align = 'center', doubleCheck = true } = options;
 
   const doFit = () => {
     const targetW = cnEl.getBoundingClientRect().width;
@@ -39,34 +40,30 @@ export function fitEnTitleWidth(
     const text = enEl.textContent || '';
     const gaps = text.length - 1;
     const fontSize = parseFloat(getComputedStyle(enEl).fontSize) || 10;
-    const maxLsPx = maxLsEm * fontSize;
 
     if (gaps <= 0 || enW <= 0 || targetW <= 0) return;
 
     const diff = targetW - enW;
-    const ls = diff / gaps;
 
-    if (ls > 0 && ls <= maxLsPx) {
-      enEl.style.letterSpacing = `${ls}px`;
-      // 复测
+    if (diff > 0) {
+      // 英文比中文窄 → letter-spacing 补足，上限 maxLsPx
+      const ls = diff / gaps;
+      const finalLs = Math.min(ls, maxLsPx);
+      enEl.style.letterSpacing = `${finalLs}px`;
+      // 字距到上限仍不够宽 → 保持自然宽度，禁止拉伸
+      enEl.style.transform = 'none';
+      enEl.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
       if (doubleCheck) {
         const actualW = enEl.getBoundingClientRect().width;
-        if (Math.abs(actualW - targetW) > 2) {
+        if (actualW > targetW) {
+          // letter-spacing 后超了 → 压缩回中文宽度
           const scale = targetW / actualW;
           enEl.style.transform = `scaleX(${scale.toFixed(4)})`;
-          enEl.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
         }
       }
-    } else if (ls > maxLsPx) {
-      enEl.style.letterSpacing = `${maxLsPx}px`;
-      const lsW = enEl.getBoundingClientRect().width;
-      if (lsW < targetW) {
-        const scale = targetW / lsW;
-        enEl.style.transform = `scaleX(${scale.toFixed(4)})`;
-        enEl.style.transformOrigin = align === 'center' ? 'center top' : 'left center';
-      }
     } else {
-      // 英文比中文宽，scaleX 压缩
+      // 英文比中文宽 → scaleX 压缩
+      enEl.style.letterSpacing = '0';
       const scale2 = targetW / enW;
       enEl.style.transform = `scaleX(${scale2.toFixed(4)})`;
       enEl.style.transformOrigin = align === 'center' ? 'center top' : 'left center';

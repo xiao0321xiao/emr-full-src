@@ -41,6 +41,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import type { HisOrder } from '@shared/api.interface';
+import { fmtDateTimeCn } from '@client/src/utils/date-format';
 import {
   listOrders,
   verifyOrder,
@@ -537,11 +538,11 @@ export default function OrderExecutePage() {
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">开始时间</Label>
-                  <div className="text-slate-700">{selectedOrder.startTime || '-'}</div>
+                  <div className="text-slate-700">{selectedOrder.startTime ? fmtDateTimeCn(selectedOrder.startTime) : '-'}</div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">执行时间</Label>
-                  <div className="text-slate-700">{selectedOrder.executedAt || '-'}</div>
+                  <div className="text-slate-700">{selectedOrder.executedAt ? fmtDateTimeCn(selectedOrder.executedAt) : '-'}</div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">药房状态</Label>

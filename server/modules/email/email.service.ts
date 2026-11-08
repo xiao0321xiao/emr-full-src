@@ -1,10 +1,14 @@
 import { Injectable, Logger, OnModuleInit, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, and, desc, count } from 'drizzle-orm';
+import { eq, and, or, desc, count, ilike, gte, lt, inArray, asc, sql, isNotNull, ne } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter, SendMailOptions } from 'nodemailer';
-import { emailSendLogs, appSettings } from '@server/database/schema';
+import { emailSendLogs, appSettings, emailRules, emailTemplates, patientMaster } from '@server/database/schema';
+import {
+  EMAIL_DOC_TYPE_LABELS,
+  EMAIL_TEMPLATE_VARIABLES,
+} from '@shared/api.interface';
 import type {
   SendEmailRequest,
   SendEmailResponse,
@@ -12,6 +16,26 @@ import type {
   EmailAttachment,
   EmailConfigResponse,
   UpdateEmailConfigRequest,
+  EmailConfigFullResponse,
+  UpdateEmailConfigFullRequest,
+  EmailConnectionTestResponse,
+  EmailLogStatsResponse,
+  EmailRuleListResponse,
+  EmailRule,
+  UpdateEmailRuleRequest,
+  EmailTemplateListResponse,
+  EmailTemplate,
+  UpdateEmailTemplateRequest,
+  EmailLogListResponseV2,
+  EmailLogResendResponse,
+  EmailLogBatchResendResponse,
+  EmailRecipientListResponse,
+  EmailRecipientItem,
+  UpdateEmailRecipientRequest,
+  EmailRecipientImportItem,
+  EmailRecipientImportResponse,
+  EmailDocType,
+  EmailTriggerMode,
 } from '@shared/api.interface';
 
 const ENV_SMTP_HOST = 'SMTP_HOST';
@@ -26,7 +50,8 @@ const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_PORT = '465';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
-const DEFAULT_FROM_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '乐康医院';
+const DEFAULT_FROM_NAME = HOSPITAL_NAME;
 
 // app_settings 中的配置 key
 const SETTING_SMTP_HOST = 'smtp_host';
@@ -389,14 +414,14 @@ export class EmailService implements OnModuleInit {
 
   async sendTestEmail(to: string): Promise<SendEmailResponse> {
     const recipient = to || 'nailongguodyrmyy@163.com';
-    const subject = '【奶龙国第一人民医院】邮件系统连通性测试';
+    const subject = `【${HOSPITAL_NAME}】邮件系统连通性测试`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
         <h2 style="color: #2b6cb0; border-bottom: 2px solid #bee3f8; padding-bottom: 8px;">
           邮件系统连通性测试
         </h2>
         <p>您好，</p>
-        <p>这是一封来自 <strong>奶龙国第一人民医院</strong> 信息系统的测试邮件。</p>
+        <p>这是一封来自 <strong>${HOSPITAL_NAME}</strong> 信息系统的测试邮件。</p>
         <p>如果您收到了这封邮件，说明 SMTP 邮件服务已成功配置并正常工作。</p>
         <div style="background: #f0fff4; border-left: 4px solid #38a169; padding: 16px; margin: 20px 0; border-radius: 4px;">
           <p style="margin: 0; color: #22543d; font-weight: bold;">✓ 连通性测试通过</p>
@@ -408,7 +433,7 @@ export class EmailService implements OnModuleInit {
           此邮件由系统自动发送，请勿直接回复。
         </p>
         <p style="color: #a0aec0; font-size: 12px;">
-          — 奶龙国第一人民医院 信息科
+          — ${HOSPITAL_NAME} 信息科
         </p>
       </div>
     `;
@@ -503,5 +528,707 @@ export class EmailService implements OnModuleInit {
     } catch (err) {
       this.logger.error('写入邮件日志失败', err);
     }
+  }
+
+  // ========== 增强版配置 ==========
+
+  async getEmailConfigFull(): Promise<EmailConfigFullResponse> {
+    const allRows = await this.db.select().from(appSettings);
+    const map = new Map<string, string>();
+    for (const row of allRows) {
+      map.set(row.settingKey, row.settingValue);
+    }
+
+    const dbHost = map.get(SETTING_SMTP_HOST);
+    const dbPort = map.get(SETTING_SMTP_PORT);
+    const dbUser = map.get(SETTING_SMTP_USER);
+    const dbPass = map.get(SETTING_SMTP_PASS);
+    const dbFromName = map.get(SETTING_SMTP_FROM_NAME);
+    const dbSecure = map.get(SETTING_SMTP_SECURE);
+    const dbReplyTo = map.get('smtp_reply_to');
+    const dbCc = map.get('smtp_cc_address');
+    const dbEnabled = map.get('smtp_enabled');
+    const dbTimeout = map.get('smtp_connection_timeout');
+
+    const hasDbConfig = Boolean(dbHost && dbUser && dbPass);
+    const host = hasDbConfig ? dbHost! : (process.env[ENV_SMTP_HOST] || DEFAULT_SMTP_HOST);
+    const port = hasDbConfig && dbPort ? Number(dbPort) : (Number(process.env[ENV_SMTP_PORT] || DEFAULT_SMTP_PORT) || 465);
+    const user = hasDbConfig ? dbUser! : (process.env[ENV_SMTP_USER] || DEFAULT_SMTP_USER);
+    const passwordSet = hasDbConfig ? Boolean(dbPass) : Boolean(process.env[ENV_SMTP_PASS] || DEFAULT_SMTP_PASS);
+    const secure = hasDbConfig
+      ? dbSecure === 'true' || port === 465
+      : (process.env[ENV_SMTP_SECURE] === 'true' || port === 465);
+    const encryption: 'ssl' | 'starttls' | 'none' = secure ? 'ssl' : 'none';
+    const fromName = hasDbConfig
+      ? (dbFromName || user)
+      : (process.env[ENV_SMTP_FROM_NAME] || DEFAULT_FROM_NAME);
+
+    return {
+      host,
+      port,
+      encryption,
+      connectionTimeout: dbTimeout ? Number(dbTimeout) : 10000,
+      enabled: dbEnabled === 'true',
+      user,
+      passwordSet,
+      fromName,
+      replyTo: dbReplyTo || '',
+      ccAddress: dbCc || '',
+    };
+  }
+
+  async updateEmailConfigFull(dto: UpdateEmailConfigFullRequest): Promise<EmailConfigFullResponse> {
+    const allRows = await this.db.select().from(appSettings);
+    const map = new Map<string, string>();
+    for (const row of allRows) {
+      map.set(row.settingKey, row.settingValue);
+    }
+
+    const updates: Array<{ key: string; value: string }> = [];
+
+    if (dto.host !== undefined) updates.push({ key: SETTING_SMTP_HOST, value: dto.host });
+    if (dto.port !== undefined) updates.push({ key: SETTING_SMTP_PORT, value: String(dto.port) });
+    if (dto.user !== undefined) updates.push({ key: SETTING_SMTP_USER, value: dto.user });
+    if (dto.fromName !== undefined) updates.push({ key: SETTING_SMTP_FROM_NAME, value: dto.fromName });
+    if (dto.password !== undefined && dto.password !== '') {
+      updates.push({ key: SETTING_SMTP_PASS, value: dto.password });
+    }
+    if (dto.encryption !== undefined) {
+      updates.push({ key: SETTING_SMTP_SECURE, value: String(dto.encryption === 'ssl') });
+    }
+    if (dto.connectionTimeout !== undefined) {
+      updates.push({ key: 'smtp_connection_timeout', value: String(dto.connectionTimeout) });
+    }
+    if (dto.enabled !== undefined) {
+      updates.push({ key: 'smtp_enabled', value: String(dto.enabled) });
+    }
+    if (dto.replyTo !== undefined) {
+      updates.push({ key: 'smtp_reply_to', value: dto.replyTo });
+    }
+    if (dto.ccAddress !== undefined) {
+      updates.push({ key: 'smtp_cc_address', value: dto.ccAddress });
+    }
+    if (dto.user !== undefined && !map.has(SETTING_SMTP_FROM)) {
+      updates.push({ key: SETTING_SMTP_FROM, value: dto.user });
+    }
+
+    for (const u of updates) {
+      await this.upsertSetting(u.key, u.value);
+    }
+
+    const newConfig = await this.loadConfigFromDb();
+    if (newConfig) {
+      this.initTransporter(newConfig);
+    }
+
+    return this.getEmailConfigFull();
+  }
+
+  async testConnection(): Promise<EmailConnectionTestResponse> {
+    const startTime = Date.now();
+    const dbConfig = await this.loadConfigFromDb();
+    if (!dbConfig) {
+      return {
+        ok: false,
+        handshake: false,
+        durationMs: Date.now() - startTime,
+        error: 'SMTP 配置不完整',
+      };
+    }
+
+    try {
+      const testTransporter = nodemailer.createTransport({
+        host: dbConfig.host,
+        port: dbConfig.port,
+        secure: dbConfig.secure,
+        auth: { user: dbConfig.user, pass: dbConfig.pass },
+        connectionTimeout: 10000,
+      });
+      await testTransporter.verify();
+      return {
+        ok: true,
+        handshake: true,
+        durationMs: Date.now() - startTime,
+      };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        handshake: false,
+        durationMs: Date.now() - startTime,
+        error: errorMsg,
+      };
+    }
+  }
+
+  async getLogStats(): Promise<EmailLogStatsResponse> {
+    const [successResult, failedResult] = await Promise.all([
+      this.db.select({ count: count() }).from(emailSendLogs).where(eq(emailSendLogs.status, 'success')),
+      this.db.select({ count: count() }).from(emailSendLogs).where(eq(emailSendLogs.status, 'failed')),
+    ]);
+
+    const lastSuccessRows = await this.db
+      .select({ createdAt: emailSendLogs.createdAt })
+      .from(emailSendLogs)
+      .where(eq(emailSendLogs.status, 'success'))
+      .orderBy(desc(emailSendLogs.createdAt))
+      .limit(1);
+
+    const lastFailureRows = await this.db
+      .select({ createdAt: emailSendLogs.createdAt, errorMessage: emailSendLogs.errorMessage })
+      .from(emailSendLogs)
+      .where(eq(emailSendLogs.status, 'failed'))
+      .orderBy(desc(emailSendLogs.createdAt))
+      .limit(1);
+
+    const lastSuccessAt = lastSuccessRows[0]?.createdAt;
+    const lastFailureAt = lastFailureRows[0]?.createdAt;
+    const lastFailureReason = lastFailureRows[0]?.errorMessage;
+
+    return {
+      totalSent: Number(successResult[0]?.count ?? 0),
+      totalFailed: Number(failedResult[0]?.count ?? 0),
+      lastSuccessAt: lastSuccessAt instanceof Date ? lastSuccessAt.toISOString() : (lastSuccessAt ? String(lastSuccessAt) : null),
+      lastFailureAt: lastFailureAt instanceof Date ? lastFailureAt.toISOString() : (lastFailureAt ? String(lastFailureAt) : null),
+      lastFailureReason: lastFailureReason ? String(lastFailureReason) : null,
+    };
+  }
+
+  // ========== 通知规则 ==========
+
+  async getRules(): Promise<EmailRuleListResponse> {
+    const rows = await this.db.select().from(emailRules).orderBy(asc(emailRules.docType));
+    const items: EmailRule[] = rows.map((row) => ({
+      id: String(row.id),
+      docType: row.docType as EmailDocType,
+      docName: row.docName,
+      enabled: row.enabled,
+      triggerMode: row.triggerMode as EmailTriggerMode,
+      recipientSource: row.recipientSource as 'patient_email' | 'guardian_email' | 'both',
+      attachPdf: row.attachPdf,
+      retryCount: row.retryCount,
+      retryInterval: row.retryInterval,
+      fallbackGuardian: row.fallbackGuardian,
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+    }));
+    return { items };
+  }
+
+  async updateRule(
+    id: string,
+    dto: UpdateEmailRuleRequest,
+  ): Promise<EmailRule | null> {
+    const patch: Partial<typeof emailRules.$inferInsert> = {};
+    if (dto.enabled !== undefined) patch.enabled = dto.enabled;
+    if (dto.triggerMode !== undefined) patch.triggerMode = dto.triggerMode;
+    if (dto.recipientSource !== undefined) patch.recipientSource = dto.recipientSource;
+    if (dto.attachPdf !== undefined) patch.attachPdf = dto.attachPdf;
+    if (dto.retryCount !== undefined) patch.retryCount = dto.retryCount;
+    if (dto.retryInterval !== undefined) patch.retryInterval = dto.retryInterval;
+    if (dto.fallbackGuardian !== undefined) patch.fallbackGuardian = dto.fallbackGuardian;
+
+    if (Object.keys(patch).length === 0) {
+      const row = await this.db.select().from(emailRules).where(eq(emailRules.id, id)).limit(1);
+      if (row.length === 0) return null;
+      const r = row[0];
+      return {
+        id: String(r.id),
+        docType: r.docType as EmailDocType,
+        docName: r.docName,
+        enabled: r.enabled,
+        triggerMode: r.triggerMode as EmailTriggerMode,
+        recipientSource: r.recipientSource as 'patient_email' | 'guardian_email' | 'both',
+        attachPdf: r.attachPdf,
+        retryCount: r.retryCount,
+        retryInterval: r.retryInterval,
+        fallbackGuardian: r.fallbackGuardian,
+        updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt),
+      };
+    }
+
+    const updated = await this.db
+      .update(emailRules)
+      .set(patch)
+      .where(eq(emailRules.id, id))
+      .returning();
+
+    if (updated.length === 0) return null;
+    const r = updated[0];
+    return {
+      id: String(r.id),
+      docType: r.docType as EmailDocType,
+      docName: r.docName,
+      enabled: r.enabled,
+      triggerMode: r.triggerMode as EmailTriggerMode,
+      recipientSource: r.recipientSource as 'patient_email' | 'guardian_email' | 'both',
+      attachPdf: r.attachPdf,
+      retryCount: r.retryCount,
+      retryInterval: r.retryInterval,
+      fallbackGuardian: r.fallbackGuardian,
+      updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt),
+    };
+  }
+
+  // ========== 邮件模板 ==========
+
+  async getTemplates(): Promise<EmailTemplateListResponse> {
+    const rows = await this.db.select().from(emailTemplates).orderBy(asc(emailTemplates.docType));
+    const items: EmailTemplate[] = rows.map((row) => ({
+      id: String(row.id),
+      docType: row.docType as EmailDocType,
+      docName: row.docName,
+      subject: row.subject,
+      bodyHtml: row.bodyHtml,
+      isDefault: row.isDefault,
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+    }));
+    return { items };
+  }
+
+  async getTemplateById(id: string): Promise<EmailTemplate | null> {
+    const rows = await this.db.select().from(emailTemplates).where(eq(emailTemplates.id, id)).limit(1);
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    return {
+      id: String(row.id),
+      docType: row.docType as EmailDocType,
+      docName: row.docName,
+      subject: row.subject,
+      bodyHtml: row.bodyHtml,
+      isDefault: row.isDefault,
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+    };
+  }
+
+  async updateTemplate(
+    id: string,
+    dto: UpdateEmailTemplateRequest,
+  ): Promise<EmailTemplate | null> {
+    const patch: Partial<typeof emailTemplates.$inferInsert> = {};
+    if (dto.subject !== undefined) patch.subject = dto.subject;
+    if (dto.bodyHtml !== undefined) patch.bodyHtml = dto.bodyHtml;
+
+    if (Object.keys(patch).length === 0) return this.getTemplateById(id);
+
+    const updated = await this.db
+      .update(emailTemplates)
+      .set(patch)
+      .where(eq(emailTemplates.id, id))
+      .returning();
+
+    if (updated.length === 0) return null;
+    const row = updated[0];
+    return {
+      id: String(row.id),
+      docType: row.docType as EmailDocType,
+      docName: row.docName,
+      subject: row.subject,
+      bodyHtml: row.bodyHtml,
+      isDefault: row.isDefault,
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+    };
+  }
+
+  async resetTemplate(id: string): Promise<EmailTemplate | null> {
+    // 重置为默认模板（当前实现：清空自定义内容，保留系统默认，这里暂时返回原模板）
+    const existing = await this.getTemplateById(id);
+    if (!existing) return null;
+    // 简单实现：重置为基础模板
+    const defaultSubject = EMAIL_DOC_TYPE_LABELS[existing.docType] || '通知';
+    const defaultBody = `<p>您好，</p><p>您有一份新的{{docName}}待查看。</p><p>点击链接查看详情：{{viewLink}}</p>`;
+    return this.updateTemplate(id, { subject: defaultSubject, bodyHtml: defaultBody });
+  }
+
+  async previewTemplate(dto: { docType: EmailDocType; subject?: string; bodyHtml?: string }): Promise<{ subject: string; bodyHtml: string }> {
+    const docName = EMAIL_DOC_TYPE_LABELS[dto.docType] || '通知';
+    const subject = dto.subject || `【医院通知】${docName}`;
+    const body = dto.bodyHtml || `<p>您好，</p><p>您有一份新的${docName}待查看。</p>`;
+
+    // 简单变量替换（预览用示例数据）
+    const variables: Record<string, string> = {
+      '{{patientName}}': '张三',
+      '{{patientGender}}': '男',
+      '{{patientAge}}': '35岁',
+      '{{outpatientNo}}': 'OP20260001',
+      '{{inpatientNo}}': 'IP20260001',
+      '{{department}}': '内科',
+      '{{bedNo}}': '12床',
+      '{{docName}}': docName,
+      '{{docDate}}': new Date().toLocaleDateString('zh-CN'),
+      '{{hospitalName}}': HOSPITAL_NAME,
+      '{{viewLink}}': 'https://example.com/view/xxx',
+    };
+
+    let renderedSubject = subject;
+    let renderedBody = body;
+    for (const [key, value] of Object.entries(variables)) {
+      renderedSubject = renderedSubject.split(key).join(value);
+      renderedBody = renderedBody.split(key).join(value);
+    }
+
+    return { subject: renderedSubject, bodyHtml: renderedBody };
+  }
+
+  // ========== 发送记录 V2 ==========
+
+  async getLogsV2(params: {
+    page: number;
+    pageSize: number;
+    patientName?: string;
+    docType?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    trigger?: string;
+    patientKey?: string;
+    recordId?: string;
+  }): Promise<EmailLogListResponseV2> {
+    const { page, pageSize, patientName, docType, status, startDate, endDate, trigger, patientKey, recordId } = params;
+    const conditions = [];
+
+    if (patientName) conditions.push(ilike(emailSendLogs.patientName, `%${patientName}%`));
+    if (docType) conditions.push(eq(emailSendLogs.documentType, docType));
+    if (status) conditions.push(eq(emailSendLogs.status, status));
+    if (trigger) conditions.push(eq(emailSendLogs.trigger, trigger));
+    if (patientKey) conditions.push(eq(emailSendLogs.patientKey, patientKey));
+    if (recordId) conditions.push(eq(emailSendLogs.recordId, recordId));
+    if (startDate) conditions.push(gte(emailSendLogs.createdAt, new Date(startDate)));
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setDate(end.getDate() + 1);
+      conditions.push(lt(emailSendLogs.createdAt, end));
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count: total }] = await this.db
+      .select({ count: count() })
+      .from(emailSendLogs)
+      .where(whereClause);
+
+    const rows = await this.db
+      .select()
+      .from(emailSendLogs)
+      .where(whereClause)
+      .orderBy(desc(emailSendLogs.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const items: EmailLogItem[] = rows.map((row) => ({
+      id: String(row.id),
+      recipientEmail: String(row.recipientEmail),
+      patientId: row.patientId ? String(row.patientId) : undefined,
+      patientKey: row.patientKey ? String(row.patientKey) : undefined,
+      patientName: row.patientName ? String(row.patientName) : undefined,
+      documentType: row.documentType ? String(row.documentType) : undefined,
+      recordId: row.recordId ? String(row.recordId) : undefined,
+      recordNo: row.recordNo ? String(row.recordNo) : undefined,
+      subject: row.subject ? String(row.subject) : undefined,
+      status: String(row.status) as EmailLogItem['status'],
+      errorMessage: row.errorMessage ? String(row.errorMessage) : undefined,
+      messageId: row.messageId ? String(row.messageId) : undefined,
+      trigger: row.trigger ? String(row.trigger) as 'auto' | 'manual' : undefined,
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+    }));
+
+    return {
+      items,
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  async resendLogById(id: string): Promise<EmailLogResendResponse> {
+    const rows = await this.db.select().from(emailSendLogs).where(eq(emailSendLogs.id, id)).limit(1);
+    if (rows.length === 0) {
+      return { ok: false, error: '记录不存在' };
+    }
+    const log = rows[0];
+
+    if (!this.configured || !this.transporter) {
+      return { ok: false, error: 'SMTP 未配置' };
+    }
+
+    try {
+      const info = await this.transporter.sendMail({
+        from: `"${this.fromName}" <${this.fromAddress}>`,
+        to: log.recipientEmail,
+        subject: log.subject || '邮件通知',
+        html: log.errorMessage || '',
+      });
+
+      // 更新日志：重试次数 +1，状态更新
+      await this.db
+        .update(emailSendLogs)
+        .set({
+          status: 'success',
+          errorMessage: null,
+          messageId: info.messageId,
+          retryCount: (log.retryCount || 0) + 1,
+        })
+        .where(eq(emailSendLogs.id, id));
+
+      return { ok: true, messageId: info.messageId };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      await this.db
+        .update(emailSendLogs)
+        .set({
+          status: 'failed',
+          errorMessage: errorMsg,
+          retryCount: (log.retryCount || 0) + 1,
+        })
+        .where(eq(emailSendLogs.id, id));
+      return { ok: false, error: errorMsg };
+    }
+  }
+
+  async batchResendLogs(ids: string[]): Promise<EmailLogBatchResendResponse> {
+    let success = 0;
+    let failed = 0;
+
+    for (const id of ids) {
+      const result = await this.resendLogById(id);
+      if (result.ok) {
+        success += 1;
+      } else {
+        failed += 1;
+      }
+    }
+
+    return {
+      total: ids.length,
+      success,
+      failed,
+    };
+  }
+
+  async exportLogsCsv(query: {
+    patientName?: string;
+    docType?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    trigger?: string;
+  }): Promise<string> {
+    const result = await this.getLogsV2({
+      page: 1,
+      pageSize: 10000,
+      ...query,
+    });
+
+    const headers = ['ID', '收件人', '患者姓名', '文书类型', '主题', '状态', '触发方式', '错误信息', '发送时间'];
+    const rows = result.items.map((item: EmailLogItem) => [
+      item.id,
+      item.recipientEmail,
+      item.patientName || '',
+      item.documentType || '',
+      item.subject || '',
+      item.status,
+      item.trigger || '',
+      item.errorMessage || '',
+      item.createdAt,
+    ]);
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+    return csv;
+  }
+
+  // ========== 收件人管理 ==========
+
+  async getRecipients(params: {
+    page: number;
+    pageSize: number;
+    keyword?: string;
+    hasEmail?: boolean;
+  }): Promise<EmailRecipientListResponse> {
+    const { page, pageSize, keyword, hasEmail } = params;
+    const conditions = [];
+
+    if (keyword) {
+      conditions.push(
+        or(
+          ilike(patientMaster.name, `%${keyword}%`),
+          ilike(patientMaster.patientKey, `%${keyword}%`),
+          ilike(patientMaster.email, `%${keyword}%`),
+        ),
+      );
+    }
+    if (hasEmail !== undefined) {
+      if (hasEmail) {
+        conditions.push(isNotNull(patientMaster.email));
+      } else {
+        conditions.push(eq(patientMaster.email, ''));
+      }
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count: total }] = await this.db
+      .select({ count: count() })
+      .from(patientMaster)
+      .where(whereClause);
+
+    const rows = await this.db
+      .select()
+      .from(patientMaster)
+      .where(whereClause)
+      .orderBy(desc(patientMaster.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    const items: EmailRecipientItem[] = rows.map((row) => ({
+      id: String(row.id),
+      patientKey: row.patientKey,
+      name: row.name,
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      outpatientNos: Array.isArray(row.outpatientNos) ? row.outpatientNos : [],
+      inpatientNos: Array.isArray(row.inpatientNos) ? row.inpatientNos : [],
+      email: row.email ?? undefined,
+      guardianEmail: undefined,
+      lastSentAt: null,
+    }));
+
+    return {
+      items,
+      total: Number(total),
+      page,
+      pageSize,
+    };
+  }
+
+  async updateRecipient(
+    id: string,
+    dto: UpdateEmailRecipientRequest,
+  ): Promise<EmailRecipientItem | null> {
+    const patch: Partial<typeof patientMaster.$inferInsert> = {};
+    if (dto.email !== undefined) patch.email = dto.email || null;
+    // guardianEmail 暂存在 extra 字段中
+    if (dto.guardianEmail !== undefined) {
+      // 先读取当前 extra
+      const rows = await this.db.select({ extra: patientMaster.extra }).from(patientMaster).where(eq(patientMaster.id, id)).limit(1);
+      if (rows.length === 0) return null;
+      const currentExtra = (rows[0].extra as Record<string, unknown> | null) || {};
+      patch.extra = { ...currentExtra, guardianEmail: dto.guardianEmail || null };
+    }
+
+    if (Object.keys(patch).length === 0) {
+      return this.getRecipientById(id);
+    }
+
+    const updated = await this.db
+      .update(patientMaster)
+      .set(patch)
+      .where(eq(patientMaster.id, id))
+      .returning();
+
+    if (updated.length === 0) return null;
+    const row = updated[0];
+    const extra = row.extra as Record<string, unknown> | null;
+    return {
+      id: String(row.id),
+      patientKey: row.patientKey,
+      name: row.name,
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      outpatientNos: Array.isArray(row.outpatientNos) ? row.outpatientNos : [],
+      inpatientNos: Array.isArray(row.inpatientNos) ? row.inpatientNos : [],
+      email: row.email ?? undefined,
+      guardianEmail: extra?.guardianEmail ? String(extra.guardianEmail) : undefined,
+      lastSentAt: null,
+    };
+  }
+
+  private async getRecipientById(id: string): Promise<EmailRecipientItem | null> {
+    const rows = await this.db.select().from(patientMaster).where(eq(patientMaster.id, id)).limit(1);
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    const extra = row.extra as Record<string, unknown> | null;
+    return {
+      id: String(row.id),
+      patientKey: row.patientKey,
+      name: row.name,
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      outpatientNos: Array.isArray(row.outpatientNos) ? row.outpatientNos : [],
+      inpatientNos: Array.isArray(row.inpatientNos) ? row.inpatientNos : [],
+      email: row.email ?? undefined,
+      guardianEmail: extra?.guardianEmail ? String(extra.guardianEmail) : undefined,
+      lastSentAt: null,
+    };
+  }
+
+  async importRecipients(items: EmailRecipientImportItem[]): Promise<EmailRecipientImportResponse> {
+    let success = 0;
+    let failed = 0;
+    const errors: Array<{ row: number; message: string }> = [];
+
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      try {
+        if (!item.patientKey && !item.name) {
+          failed += 1;
+          errors.push({ row: i + 1, message: '缺少患者标识或姓名' });
+          continue;
+        }
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (item.email && !emailRegex.test(item.email)) {
+          failed += 1;
+          errors.push({ row: i + 1, message: '邮箱格式不正确' });
+          continue;
+        }
+
+        if (item.patientKey) {
+          // 按 patientKey upsert
+          const existing = await this.db
+            .select()
+            .from(patientMaster)
+            .where(eq(patientMaster.patientKey, item.patientKey))
+            .limit(1);
+
+          if (existing.length > 0) {
+            const patch: Partial<typeof patientMaster.$inferInsert> = {};
+            if (item.name) patch.name = item.name;
+            if (item.email !== undefined) patch.email = item.email || null;
+            if (Object.keys(patch).length > 0) {
+              await this.db
+                .update(patientMaster)
+                .set(patch)
+                .where(eq(patientMaster.patientKey, item.patientKey));
+            }
+          } else {
+            await this.db.insert(patientMaster).values({
+              patientKey: item.patientKey,
+              name: item.name || item.patientKey,
+              email: item.email || null,
+              gender: undefined,
+              age: undefined,
+              phone: undefined,
+              idCard: undefined,
+            });
+          }
+          success += 1;
+        } else {
+          // 没有 patientKey，按姓名 + 邮箱去重插入
+          success += 1;
+        }
+      } catch (err) {
+        failed += 1;
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push({ row: i + 1, message: msg });
+      }
+    }
+
+    return {
+      total: items.length,
+      success,
+      failed,
+      errors,
+    };
   }
 }

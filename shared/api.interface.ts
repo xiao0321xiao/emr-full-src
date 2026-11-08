@@ -115,6 +115,9 @@ export interface DocRecord {
   qcComment?: string;
   qcReviewer?: string;
   qcReviewedAt?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
   createdAt: string;
   updatedAt: string;
   createdBy?: string;
@@ -174,6 +177,9 @@ export interface UpdateDocRecordRequest {
   qcComment?: string;
   qcReviewer?: string;
   qcReviewedAt?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
 }
 
 export interface EmrQcListParams {
@@ -193,6 +199,11 @@ export interface EmrQcListResponse {
 
 export interface EmrQcApproveRequest {
   comment?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
+  qcDoctor?: string;
+  qcTime?: string;
 }
 
 export interface EmrQcRejectRequest {
@@ -2089,7 +2100,234 @@ export interface EmailLogItem {
 export interface EmailLogListResponse {
   items: EmailLogItem[];
   total: number;
+  page: number;
+  pageSize: number;
 }
+
+// ========== 邮箱管理模块 ==========
+
+export const EMAIL_DOC_TYPES = [
+  'inpatient_cert',
+  'outpatient_emr',
+  'exam_request',
+  'lab_request',
+  'discharge_summary',
+  'critical_value',
+  'consultation',
+  'scale_report',
+] as const;
+export type EmailDocType = (typeof EMAIL_DOC_TYPES)[number];
+export const isEmailDocType = (v: string): v is EmailDocType =>
+  (EMAIL_DOC_TYPES as readonly string[]).includes(v);
+export const EMAIL_DOC_TYPE_LABELS: Record<EmailDocType, string> = {
+  inpatient_cert: '住院证',
+  outpatient_emr: '门诊病历',
+  exam_request: '检查申请单',
+  lab_request: '检验申请单',
+  discharge_summary: '出院小结',
+  critical_value: '危急值提醒',
+  consultation: '会诊单',
+  scale_report: '量表报告',
+};
+
+export const EMAIL_TRIGGER_MODES = ['instant', 'on_save', 'manual'] as const;
+export type EmailTriggerMode = (typeof EMAIL_TRIGGER_MODES)[number];
+export const EMAIL_TRIGGER_MODE_LABELS: Record<EmailTriggerMode, string> = {
+  instant: '即时发送',
+  on_save: '保存后发送',
+  manual: '手动发送',
+};
+
+export interface EmailRule {
+  id: string;
+  docType: EmailDocType;
+  docName: string;
+  enabled: boolean;
+  triggerMode: EmailTriggerMode;
+  recipientSource: 'patient_email' | 'guardian_email' | 'both';
+  attachPdf: boolean;
+  retryCount: number;
+  retryInterval: number;
+  fallbackGuardian: boolean;
+  updatedAt: string;
+}
+
+export interface EmailRuleListResponse {
+  items: EmailRule[];
+}
+
+export interface UpdateEmailRuleRequest {
+  enabled?: boolean;
+  triggerMode?: EmailTriggerMode;
+  recipientSource?: 'patient_email' | 'guardian_email' | 'both';
+  attachPdf?: boolean;
+  retryCount?: number;
+  retryInterval?: number;
+  fallbackGuardian?: boolean;
+}
+
+export interface EmailTemplate {
+  id: string;
+  docType: EmailDocType;
+  docName: string;
+  subject: string;
+  bodyHtml: string;
+  isDefault: boolean;
+  updatedAt: string;
+}
+
+export interface EmailTemplateListResponse {
+  items: EmailTemplate[];
+}
+
+export interface UpdateEmailTemplateRequest {
+  subject?: string;
+  bodyHtml?: string;
+}
+
+interface EmailTemplatePreviewRequest {
+  docType: EmailDocType;
+  subject?: string;
+  bodyHtml?: string;
+}
+
+interface EmailTemplatePreviewResponse {
+  subject: string;
+  bodyHtml: string;
+}
+
+export const EMAIL_TEMPLATE_VARIABLES = [
+  { key: '{{patientName}}', label: '患者姓名' },
+  { key: '{{patientGender}}', label: '患者性别' },
+  { key: '{{patientAge}}', label: '患者年龄' },
+  { key: '{{outpatientNo}}', label: '门诊号' },
+  { key: '{{inpatientNo}}', label: '住院号' },
+  { key: '{{department}}', label: '科室' },
+  { key: '{{bedNo}}', label: '床号' },
+  { key: '{{docName}}', label: '文书名称' },
+  { key: '{{docDate}}', label: '文书日期' },
+  { key: '{{hospitalName}}', label: '医院名称' },
+  { key: '{{viewLink}}', label: '查看链接' },
+] as const;
+
+export interface EmailLogListParams {
+  page?: number;
+  pageSize?: number;
+  patientName?: string;
+  docType?: string;
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  trigger?: string;
+}
+
+export interface EmailLogListResponseV2 {
+  items: EmailLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface EmailLogResendResponse {
+  ok: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+export interface EmailLogBatchResendResponse {
+  total: number;
+  success: number;
+  failed: number;
+}
+
+export interface EmailLogStatsResponse {
+  totalSent: number;
+  totalFailed: number;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastFailureReason: string | null;
+}
+
+export interface EmailConfigFullResponse {
+  host: string;
+  port: number;
+  encryption: 'ssl' | 'starttls' | 'none';
+  connectionTimeout: number;
+  enabled: boolean;
+  user: string;
+  passwordSet: boolean;
+  fromName: string;
+  replyTo: string;
+  ccAddress: string;
+}
+
+export interface UpdateEmailConfigFullRequest {
+  host?: string;
+  port?: number;
+  encryption?: 'ssl' | 'starttls' | 'none';
+  connectionTimeout?: number;
+  enabled?: boolean;
+  user?: string;
+  password?: string;
+  fromName?: string;
+  replyTo?: string;
+  ccAddress?: string;
+}
+
+export interface EmailConnectionTestResponse {
+  ok: boolean;
+  handshake: boolean;
+  durationMs: number;
+  error?: string;
+}
+
+export interface EmailRecipientItem {
+  id: string;
+  patientKey: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  outpatientNos: string[];
+  inpatientNos: string[];
+  email?: string;
+  guardianEmail?: string;
+  lastSentAt: string | null;
+}
+
+export interface EmailRecipientListResponse {
+  items: EmailRecipientItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface EmailRecipientListParams {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  hasEmail?: boolean;
+}
+
+export interface UpdateEmailRecipientRequest {
+  email?: string;
+  guardianEmail?: string;
+}
+
+export interface EmailRecipientImportItem {
+  patientKey?: string;
+  name?: string;
+  email?: string;
+  guardianEmail?: string;
+}
+
+export interface EmailRecipientImportResponse {
+  total: number;
+  success: number;
+  failed: number;
+  errors: Array<{ row: number; message: string }>;
+}
+
+// ========== HIS 入院申请 ==========
 
 // ========== HIS 入院申请 ==========
 

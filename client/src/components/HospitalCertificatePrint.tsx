@@ -3,7 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 
@@ -75,7 +75,7 @@ export function buildHospitalCertHtml(
 ): string {
   const { stamped = false, forPrint = false } = options;
 
-  const emblemUrl = forPrint ? toAbsoluteUrl(nailongEmblem) : nailongEmblem;
+  const emblemUrl = forPrint ? toAbsoluteUrl(hospitalEmblem) : hospitalEmblem;
   const stampUrl = forPrint ? toAbsoluteUrl(stampImg) : stampImg;
   const sigUrl = resolveDoctorSig(data);
   const sigAbsUrl = forPrint ? toAbsoluteUrl(sigUrl) : sigUrl;
@@ -427,7 +427,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       <div
         dangerouslySetInnerHTML={{
           __html: buildPrintHeaderHtml({
-            emblemUrl: nailongEmblem,
+            emblemUrl: hospitalEmblem,
             title: '住　院　证',
             titleFontSize: 26,
             titleLetterSpacing: '0.35em',

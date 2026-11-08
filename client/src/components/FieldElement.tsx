@@ -25,6 +25,8 @@ export interface FieldElementProps {
   editable?: boolean;
   onChange?: (value: string) => void;
   patient?: Patient | null;
+  /** 点击常用短语时的回调，若提供则优先调用（用于插入到编辑器光标处） */
+  onInsertPhrase?: (phrase: string) => void;
 }
 
 /**
@@ -112,6 +114,7 @@ export function FieldElement({
   editable = false,
   onChange,
   patient,
+  onInsertPhrase,
 }: FieldElementProps) {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(value);
@@ -324,7 +327,17 @@ export function FieldElement({
                   key={phrase}
                   type="button"
                   className="px-3 py-1.5 text-xs bg-slate-100 text-slate-600 rounded-full hover:bg-blue-100 hover:text-blue-600 transition-colors"
-                  onClick={() => handleConfirm(phrase)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (onInsertPhrase) {
+                      // 优先插入到编辑器光标处
+                      onInsertPhrase(phrase);
+                      // 同时更新字段值并关闭
+                      handleConfirm(phrase);
+                    } else {
+                      handleConfirm(phrase);
+                    }
+                  }}
                 >
                   {phrase}
                 </button>

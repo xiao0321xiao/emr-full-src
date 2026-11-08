@@ -52,13 +52,16 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { fmtDate, fmtDateTime } from '@client/src/utils/date-format';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
@@ -169,8 +172,7 @@ export default function OutpatientPrescriptionPage() {
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
   const { data, isLoading } = useQuery({
     queryKey: ['his-prescriptions', statusTab, search],
@@ -447,8 +449,8 @@ export default function OutpatientPrescriptionPage() {
 
   const buildPrintHtml = (): string => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const source = isCreating
       ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString() }
@@ -456,7 +458,7 @@ export default function OutpatientPrescriptionPage() {
         ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
         : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString() };
 
-    const printDate = new Date(source.createdAt).toLocaleDateString('zh-CN');
+    const printDate = source.createdAt ? fmtDate(source.createdAt) : '';
     const doctorName = source.prescribingDoctor || '乐可';
     const docSigUrl = getDoctorSignature(doctorName);
     const pharmacistSigUrl = getDoctorSignature('张药师');
@@ -739,7 +741,7 @@ export default function OutpatientPrescriptionPage() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  {new Date(p.createdAt).toLocaleString('zh-CN')}
+                  {p.createdAt ? fmtDateTime(p.createdAt) : ''}
                 </div>
               </button>
             ))}
@@ -1061,44 +1063,31 @@ export default function OutpatientPrescriptionPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式 */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="relative bg-white rounded-lg shadow-2xl max-w-3xl w-full max-h-[95vh] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-slate-500" />
-                <span className="font-medium text-slate-700">门诊处方笺 - A4 预览</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={handlePrint}>
-                  <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
-                  <XIcon className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
-              <iframe
-                title="门诊处方笺预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '794px',
-                  minHeight: '1123px',
-                  height: '1123px',
-                  border: '1px solid #cbd5e1',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-                  background: '#fff',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="门诊处方笺"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="门诊处方笺"
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+      >
+        <iframe
+          title="门诊处方笺预览"
+          srcDoc={buildPrintHtml()}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
 
       {/* 医嘱/药品 OrderDialog */}
       <OrderDialog

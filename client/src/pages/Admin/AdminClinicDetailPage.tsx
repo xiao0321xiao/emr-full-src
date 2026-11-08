@@ -36,8 +36,9 @@ import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import { fmtDateTimeCn } from '@client/src/utils/date-format';
 import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
 import { parseAuxExamText } from '@client/src/data/clinic';
 import type { ParsedAuxExamResult } from '@client/src/data/clinic';
@@ -412,7 +413,7 @@ const AdminClinicDetailPage: React.FC = () => {
          </div>
      </div>`;
 
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -2273,13 +2274,13 @@ const AdminClinicDetailPage: React.FC = () => {
                 <div>
                   <label className={labelClass}>创建时间</label>
                   <p className="text-[14px] text-gray-800 py-2">
-                    {record.createdAt || '-'}
+                    {record.createdAt ? fmtDateTimeCn(record.createdAt) : '-'}
                   </p>
                 </div>
                 <div>
                   <label className={labelClass}>更新时间</label>
                   <p className="text-[14px] text-gray-800 py-2">
-                    {record.updatedAt || '-'}
+                    {record.updatedAt ? fmtDateTimeCn(record.updatedAt) : '-'}
                   </p>
                 </div>
               </div>

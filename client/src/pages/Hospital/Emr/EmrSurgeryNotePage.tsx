@@ -24,7 +24,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -258,7 +259,7 @@ export default function EmrSurgeryNotePage() {
 
   const buildPrintHtml = (): string => {
     const dateStr = new Date().toLocaleDateString('zh-CN');
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -490,10 +491,10 @@ ${EMR_SECTION_TITLE_CSS}
         <div className="print-page">
           <div className="print-header">
             <div className="print-header-row">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-emblem" />
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-emblem" />
               <div className="print-hospital-block">
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
               </div>
             </div>
             <div className="emr-patient-bar text-right">

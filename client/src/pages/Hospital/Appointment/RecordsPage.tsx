@@ -31,6 +31,7 @@ import {
 import { useAppointments } from './storage';
 import type { AppointmentRecord } from './storage';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { fmtDateTimeCn } from '@client/src/utils/date-format';
 
 const statusColors: Record<string, string> = {
   待就诊: 'bg-blue-100 text-blue-600',
@@ -304,7 +305,7 @@ export default function RecordsPage() {
                     <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
                     <div className="flex-1">
                       <p className="text-xs text-slate-700">预约成功 - {selected.channel}</p>
-                      <p className="text-[10px] text-slate-400">{selected.createdAt}</p>
+                      <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.createdAt)}</p>
                     </div>
                   </div>
                   {selected.status === '已就诊' && (
@@ -321,7 +322,7 @@ export default function RecordsPage() {
                       <div className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 flex-shrink-0" />
                       <div className="flex-1">
                         <p className="text-xs text-slate-700">已取消预约</p>
-                        <p className="text-[10px] text-slate-400">{selected.cancelTime}</p>
+                        <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.cancelTime)}</p>
                       </div>
                     </div>
                   )}
@@ -330,7 +331,7 @@ export default function RecordsPage() {
                       <div className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1.5 flex-shrink-0" />
                       <div className="flex-1">
                         <p className="text-xs text-slate-700">标记爽约</p>
-                        <p className="text-[10px] text-slate-400">{selected.noShowTime}</p>
+                        <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.noShowTime)}</p>
                       </div>
                     </div>
                   )}

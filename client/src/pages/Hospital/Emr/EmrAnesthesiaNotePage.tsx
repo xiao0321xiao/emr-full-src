@@ -22,7 +22,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
@@ -247,7 +248,7 @@ export default function EmrAnesthesiaNotePage() {
 
   const buildPrintHtml = (): string => {
     const dateStr = new Date().toLocaleDateString('zh-CN');
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'anesthesia')
       : '';
@@ -472,10 +473,10 @@ img { max-width: 100%; }
         <div className="print-page">
           <div className="print-header">
             <div className="flex items-center gap-3">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
               </div>
             </div>
             <div className="emr-patient-bar text-right">

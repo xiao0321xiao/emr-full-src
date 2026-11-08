@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight } from 'lucide-react';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
@@ -31,7 +31,7 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate, from]);
 
   useEffect(() => {
-    document.title = '登录 - 奶龙国第一人民医院 HIS 系统';
+    document.title = '登录 - 乐康医院 HIS 系统';
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -233,11 +233,11 @@ export default function LoginPage() {
             <div className="mb-6">
               <div className="flex items-center justify-center gap-3">
                 <div className="w-12 h-12 flex-shrink-0">
-                  <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
+                  <Image src={hospitalEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
                 </div>
                 <div className="text-left">
                   <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
-                    奶龙国第一人民医院
+                    乐康医院
                   </h1>
                   <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
                 </div>
@@ -331,7 +331,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-xs text-slate-500 mt-4">
-            © 2026 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
+            © 2026 乐康医院 HIS 系统 · 仅供内部使用
           </p>
         </div>
       </div>

@@ -25,11 +25,12 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   BilingualTitle,
@@ -213,7 +214,7 @@ export default function EmrDeathDiscussionPage() {
 
   const buildPrintHtml = (): string => {
     const dateStr = new Date().toLocaleDateString('zh-CN');
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -721,8 +722,8 @@ img { max-width: 100%; }
         <div className="print-page">
           <div dangerouslySetInnerHTML={{
             __html: buildPrintHeaderHtml({
-              emblemUrl: typeof window !== 'undefined' ? new URL(nailongEmblem, window.location.href).href : nailongEmblem,
-              hospitalName: hospitalName || '奶龙国第一人民医院',
+              emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem,
+              hospitalName: hospitalName || HOSPITAL_CN_NAME,
               hospitalEn: hospitalEnName,
               title: '死亡病例讨论记录',
               titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',

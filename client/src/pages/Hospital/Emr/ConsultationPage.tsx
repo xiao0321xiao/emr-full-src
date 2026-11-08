@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useState, useMemo, useCallback } from 'react';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { fmtDateTime } from '@client/src/utils/date-format';
 import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTitleCnHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -726,7 +727,7 @@ export default function ConsultationPage() {
     const consultantDoctorSig = r.consultantDoctor
       ? getSignatureByName(r.consultantDoctor, 'doctor')
       : '';
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
 
     const sigLabelWidth = 120;
 
@@ -1031,7 +1032,7 @@ export default function ConsultationPage() {
                     {item.requestingDoctor || '-'}
                   </TableCell>
                   <TableCell className="text-xs text-slate-500">
-                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {item.createdAt ? fmtDateTime(item.createdAt) : '-'}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">

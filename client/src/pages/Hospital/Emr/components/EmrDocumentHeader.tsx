@@ -4,8 +4,8 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import '@client/src/components/a4-stacking.css';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { PagedA4Container } from '@client/src/components/PagedA4Container';
 import type { Patient } from '@client/src/data/patients';
@@ -20,7 +20,7 @@ export function formatDateTime(dateStr: string | undefined | null): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 export function formatDateTimeMinute(dateStr: string | undefined | null): string {
@@ -28,15 +28,14 @@ export function formatDateTimeMinute(dateStr: string | undefined | null): string
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function formatDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
 export function getTodayDateString(): string {
@@ -86,7 +85,7 @@ export function EmrDocumentHeader({
   const patientNo = patient?.patientNo || '—';
   const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
   const dept = patient?.department || '—';
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const ward = patient?.ward || '';
   const wardDisplay = ward || '—';
   const admitDate = admissionDateValue
     ? formatDateTimeMinute(admissionDateValue)
@@ -95,8 +94,8 @@ export function EmrDocumentHeader({
   const dash = '—';
 
   const emblemUrl = typeof window !== 'undefined'
-    ? new URL(nailongEmblem, window.location.href).href
-    : nailongEmblem;
+    ? new URL(hospitalEmblem, window.location.href).href
+    : hospitalEmblem;
 
   // 院徽大小 = 中文字号 × 1.28
   const CN_FONT_SIZE = 22;
@@ -121,7 +120,7 @@ export function EmrDocumentHeader({
         gap: '16px',
         width: '100%',
       }}>
-        <img
+        <Image
           src={emblemUrl}
           alt="院徽"
           style={{
@@ -258,7 +257,7 @@ export function EmrA4Container({
       style={{
         width: '210mm',
         minHeight: '297mm',
-        padding: '20mm 25mm',
+        padding: '20mm',
       }}
     >
       {children}

@@ -46,6 +46,51 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '住院须知/入院告知': 'ADMISSION NOTICE',
   '知情同意书': 'INFORMED CONSENT',
 
+  // 二级标题（正文小节）
+  '基本信息': 'BASIC INFORMATION',
+  '主诉': 'CHIEF COMPLAINT',
+  '现病史': 'HISTORY OF PRESENT ILLNESS',
+  '既往史': 'PAST MEDICAL HISTORY',
+  '个人史': 'PERSONAL HISTORY',
+  '家族史': 'FAMILY HISTORY',
+  '月经史': 'MENSTRUAL HISTORY',
+  '婚育史': 'OBSTETRICAL HISTORY',
+  '体格检查': 'PHYSICAL EXAMINATION',
+  '专科检查': 'SPECIALIST EXAMINATION',
+  '辅助检查': 'AUXILIARY EXAMINATION',
+  '实验室检查': 'LABORATORY EXAMINATION',
+  '影像学检查': 'IMAGING EXAMINATION',
+  '初步诊断': 'PRELIMINARY DIAGNOSIS',
+  '诊断': 'DIAGNOSIS',
+  '入院诊断': 'ADMISSION DIAGNOSIS',
+  '出院诊断': 'DISCHARGE DIAGNOSIS',
+  '诊疗计划': 'TREATMENT PLAN',
+  '治疗计划': 'TREATMENT PLAN',
+  '处理意见': 'TREATMENT ADVICE',
+  '手术名称': 'OPERATION NAME',
+  '麻醉方式': 'ANESTHESIA METHOD',
+  '术前诊断': 'PREOPERATIVE DIAGNOSIS',
+  '术后诊断': 'POSTOPERATIVE DIAGNOSIS',
+  '会诊意见': 'CONSULTATION OPINION',
+  '转诊原因': 'REASON FOR REFERRAL',
+  '病例讨论': 'CASE DISCUSSION',
+  '讨论意见': 'DISCUSSION OPINION',
+  '医师查房': 'PHYSICIAN WARD ROUND',
+  '交接记录': 'HANDOVER NOTE',
+  '交班记录': 'SHIFT HANDOVER NOTE',
+  '接班记录': 'SHIFT TAKEOVER NOTE',
+  '转入记录': 'TRANSFER IN NOTE',
+  '转出记录': 'TRANSFER OUT NOTE',
+  '病情信息': 'CONDITION INFORMATION',
+  '病情告知': 'CONDITION NOTIFICATION',
+  '签字确认': 'SIGNATURE CONFIRMATION',
+  '医师信息': 'PHYSICIAN INFORMATION',
+  '替代方案': 'ALTERNATIVES',
+  '知情同意': 'INFORMED CONSENT',
+  '自费项目说明': 'SELF-PAY ITEM DESCRIPTION',
+  '自费项目明细': 'SELF-PAY ITEM DETAILS',
+  '患者/家属意见': 'PATIENT/FAMILY OPINION',
+
   // 一级标题（量表报告）
   '症状自评量表 SCL-90': 'SYMPTOM CHECKLIST 90',
   'SCL-90 症状自评量表': 'SYMPTOM CHECKLIST 90',
@@ -122,7 +167,7 @@ export const TITLE_LEVEL_STYLES: Record<number, TitleLevelStyle> = {
     cnLetterSpacing: '0',
     marginTop: 14,
     marginBottom: 6,
-    align: 'left',
+    align: 'center',
     cnLineHeight: 1.4,
     enLineHeight: 1.4,
     fontFamily: 'SimSun, "宋体", "Songti SC", serif',
@@ -245,14 +290,16 @@ export function BilingualTitle({
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const resolvedEn = enProp ?? SECTION_EN_MAP[cn] ?? '';
   const cnRef = useRef<HTMLDivElement>(null);
+  const [enLs, setEnLs] = useState<number>(0);
   const [enScaleX, setEnScaleX] = useState<number>(1);
   const [ready, setReady] = useState(false);
+  const MAX_EN_LS_PX = 2.4;
 
-  // 英文宽度 ≤ 中文宽度：
-  // - 英文自然宽度 > 中文宽度 → scaleX 压缩到中文宽度
-  // - 英文自然宽度 ≤ 中文宽度 → 保持自然宽度，不拉伸
+  // level === 1：用 letter-spacing + 不超过 2.4px 上限，英文比中文窄时保持自然字距不拉伸
+  // level >= 2：英文比中文宽时压缩，窄时保持自然宽度
   useEffect(() => {
     if (!resolvedEn) {
+      setEnLs(0);
       setEnScaleX(1);
       setReady(true);
       return;
@@ -277,11 +324,21 @@ export function BilingualTitle({
         return;
       }
 
+      const gapCount = resolvedEn.length - 1;
+
       if (enNativeWidth > cnWidth) {
-        // 英文太宽 → 压缩到中文宽度
+        // 英文太宽 → scaleX 压缩到中文宽度
+        setEnLs(0);
         setEnScaleX(cnWidth / enNativeWidth);
+      } else if (level === 1 && gapCount > 0) {
+        // level 1：英文比中文窄 → letter-spacing 补足，上限 2.4px
+        const neededLs = (cnWidth - enNativeWidth) / gapCount;
+        const finalLs = Math.min(neededLs, MAX_EN_LS_PX);
+        setEnLs(finalLs);
+        setEnScaleX(1); // 到上限仍不够宽也不拉伸
       } else {
-        // 英文比中文窄 → 保持自然宽度，不拉伸
+        // 非 level 1 且英文比中文窄 → 保持自然宽度
+        setEnLs(0);
         setEnScaleX(1);
       }
       setReady(true);
@@ -292,7 +349,7 @@ export function BilingualTitle({
     if (document.fonts?.ready) {
       document.fonts.ready.then(compute).catch(() => {});
     }
-  }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight]);
+  }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight, level]);
 
   const textAlign = align ?? style.align;
   const isSectionTitle = level === 2 && textAlign === 'left';
@@ -328,7 +385,7 @@ export function BilingualTitle({
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: level === 2 ? '0' : '0.05em',
+    letterSpacing: `${enLs}px`,
     lineHeight: style.enLineHeight,
     color: '#64748b',
     whiteSpace: 'nowrap',
@@ -337,7 +394,7 @@ export function BilingualTitle({
     fontStyle: 'normal',
     textTransform: 'uppercase',
     transform: ready ? `scaleX(${enScaleX})` : 'none',
-    transformOrigin: 'left',
+    transformOrigin: textAlign === 'center' ? 'center' : 'left',
     maxWidth: '100%',
   };
 
@@ -402,15 +459,16 @@ function escapeHtml(s: string): string {
 
 /**
  * 构建标题 HTML（用于打印模板）
- * - level=1（文书主标题）：保留中英双语等宽两行
- * - level=2~5（正文小节标题）：一律只显示中文，不再输出英文副标题
+ * - level=1（文书主标题）：中英双语等宽两行
+ * - level=2（二级标题）：居中，下方带英文副标题，英文超宽时自动缩字号
+ * - level=3~5（小节标题）：只显示中文
  */
 export function buildBilingualTitleHtml(
   cn: string,
   en: string,
   level: 1 | 2 | 3 | 4 | 5 = 2,
 ): string {
-  if (level >= 2) {
+  if (level >= 3) {
     return buildSectionTitleCnHtml(cn, level);
   }
   const style = TITLE_LEVEL_STYLES[level];
@@ -418,11 +476,15 @@ export function buildBilingualTitleHtml(
   const enPx = style.enFontSize;
 
   const textAlign = style.align;
+  const isSectionTitle = level === 2 && textAlign === 'left';
+  const textExtra = isSectionTitle
+    ? 'border-bottom:2px solid #2b6cb0;padding-bottom:2px;'
+    : '';
 
   return `
 <div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;">${escapeHtml(cn)}</div>
-  ${en ? `<div style="display:flex;justify-content:center;line-height:0;overflow:hidden;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0.05em;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
+  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+  ${en ? `<div class="emr-bilingual-title-en-wrap" style="display:flex;justify-content:${textAlign === 'center' ? 'center' : 'flex-start'};line-height:0;overflow:visible;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
 </div>`;
 }
 
@@ -453,7 +515,7 @@ export function buildSectionTitleCnHtml(
 
 /**
  * 把纯文本按行切分，识别标题行，生成带样式的 HTML 字符串（打印模板用）。
- * 正文小节标题只显示中文，不显示英文副标题。
+ * 二级标题居中显示，下方带英文副标题。
  */
 export function renderEmrSectionsHtml(text: string): string {
   if (!text) return '';
@@ -474,8 +536,9 @@ export function renderEmrSectionsHtml(text: string): string {
     const title = extractSectionTitle(line);
     if (title) {
       flushParagraph();
-      // 正文小节标题只显示中文
-      parts.push(buildSectionTitleCnHtml(title, 2));
+      // 二级标题：中文 + 英文副标题（居中，英文超宽缩字号）
+      const en = SECTION_EN_MAP[title] || '';
+      parts.push(buildBilingualTitleHtml(title, en, 2));
     } else {
       paragraphBuf.push(escapeHtml(line));
     }
@@ -570,9 +633,9 @@ export function renderEmrSectionsReact(text: string): (React.ReactElement | stri
     const title = extractSectionTitle(line);
     if (title) {
       flushParagraph();
-      // 正文小节标题只显示中文
+      // 二级标题：中文 + 英文副标题（居中，英文超宽缩字号）
       result.push(
-        <SectionTitleCn key={`t-${titleKey++}`} cn={title} level={2} />,
+        <BilingualTitle key={`t-${titleKey++}`} cn={title} level={2} />,
       );
     } else {
       paragraphBuf.push(line);
@@ -620,11 +683,28 @@ export const EMR_SECTION_TITLE_CSS = `
   .emr-patient-bar .emr-patient-row {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: baseline;
     width: 100%;
     line-height: 1.7;
     gap: 12px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+  }
+  .emr-patient-bar .emr-patient-field {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .emr-patient-bar .emr-patient-field .emr-patient-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-bottom: 1px solid #000;
+    padding: 0 4px 1px;
+    text-align: center;
   }
   .emr-patient-bar .emr-patient-row + .emr-patient-row {
     margin-top: 8px;
@@ -633,6 +713,42 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
 `
+
+// ============================================================
+// 打印 HTML 端：中英文标题等宽适配脚本
+// 英文比中文宽 → scaleX 压缩到中文宽度（差值≤2px内不处理）
+// 英文比中文窄 → 保持自然宽度，不拉伸字距
+// 在 iframe onload 或 DOMContentLoaded 时执行一次
+// ============================================================
+export const BILINGUAL_TITLE_FIT_JS = `
+(function() {
+  function fitAll() {
+    var titles = document.querySelectorAll('.emr-bilingual-title');
+    for (var i = 0; i < titles.length; i++) {
+      var wrap = titles[i];
+      var cn = wrap.querySelector('.emr-bilingual-title-cn');
+      var en = wrap.querySelector('.emr-bilingual-title-en');
+      if (!cn || !en) continue;
+      en.style.transform = 'none';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      if (enW - cnW > 2) {
+        var scale = cnW / enW;
+        var align = window.getComputedStyle(wrap).textAlign;
+        var origin = align === 'center' ? 'center' : 'left';
+        en.style.transform = 'scaleX(' + scale + ')';
+        en.style.transformOrigin = origin;
+      }
+    }
+  }
+  if (document.readyState === 'complete') {
+    fitAll();
+  } else {
+    window.addEventListener('load', fitAll);
+  }
+})();
+`;
 
 // ============================================================
 // 中英文标题等宽适配（编辑态复用）
@@ -655,7 +771,7 @@ export function fitEnTitleWidth(
     const en = title.nextElementSibling as HTMLElement | null;
     if (!en || !en.classList.contains('section-title-en')) return;
     const targetW = title.offsetWidth;
-    en.style.letterSpacing = '0.05em';
+    en.style.letterSpacing = '0';
     en.style.transform = 'none';
     const enW = en.offsetWidth;
     if (enW > 0 && targetW > 0 && enW > targetW) {

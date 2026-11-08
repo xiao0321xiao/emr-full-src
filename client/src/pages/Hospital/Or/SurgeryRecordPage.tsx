@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Image } from '@client/src/components/ui/image';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -529,7 +529,7 @@ export default function SurgeryRecordPage() {
 </style></head><body>
   <div class="print-page" data-no-export-padding>
   ${buildPrintHeaderHtml({
-    emblemUrl: new URL(nailongEmblem, window.location.href).href,
+    emblemUrl: new URL(hospitalEmblem, window.location.href).href,
     title: '手术记录',
     cnFontSize: 22,
     cnLetterSpacing: '2px',

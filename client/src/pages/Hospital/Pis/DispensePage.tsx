@@ -27,9 +27,10 @@ import {
   findInventoryItemByName,
   type PharmacyOrder,
 } from '@client/src/utils/pharmacy-data';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface DispenseDrug {
@@ -43,8 +44,7 @@ interface DispenseDrug {
 
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -169,11 +169,11 @@ export default function DispensePage() {
 
   const buildPrintHtml = (): string => {
     if (!currentOrder) return '';
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const pharmacistSig = getSignatureByName(currentPharmacist || currentOrder.pharmacistName || '', 'doctor');
     const checkerSig = getSignatureByName(currentOrder.pharmacistName || '', 'doctor');

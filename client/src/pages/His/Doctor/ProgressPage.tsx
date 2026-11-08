@@ -14,7 +14,7 @@ import {
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
@@ -43,7 +43,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 
 const HOSPITAL_NAME = '中南大学湘雅二医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_EN = "LEKANG HOSPITAL";
 
 const NOTE_TYPES = [
   { value: 'admission', label: '入院记录' },
@@ -390,8 +390,8 @@ export default function ProgressPage() {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const admissionDate = selectedPatient?.admissionDate
       ? new Date(selectedPatient.admissionDate).toLocaleDateString('zh-CN')
@@ -1675,7 +1675,7 @@ export default function ProgressPage() {
             hospital={{
               name: hospitalName || HOSPITAL_NAME,
               enName: hospitalEnName || HOSPITAL_EN,
-              emblem: nailongEmblem,
+              emblem: hospitalEmblem,
               stamp: hospitalStampImg,
             }}
             patient={{

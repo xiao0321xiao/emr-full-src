@@ -8,6 +8,7 @@ import SendEmailDialog, {
 } from './SendEmailDialog';
 import { buildEmailSubject } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 export interface SendToPatientButtonProps {
   patientName: string;
@@ -158,8 +159,8 @@ function buildGenericEmailHtml(patientName: string, docName: string, recordNo: s
     hour: '2-digit',
     minute: '2-digit',
   });
-  const hospitalName = '奶龙国第一人民医院';
-  const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+  const hospitalName = HOSPITAL_CN_NAME;
+  const hospitalEn = HOSPITAL_EN_NAME;
 
   return `
     <!DOCTYPE html>

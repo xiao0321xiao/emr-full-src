@@ -13,7 +13,7 @@
  * 查看 / 打印 / 导出图片都调用同一套 HTML。
  */
 
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 
 /** 英文副标题 / 英文院名字体：Palatino 斜体 */
@@ -544,12 +544,12 @@ export function formatDateChinese(dateStr: string): string {
 
 /** 获取院徽 URL（兼容 SSR 和浏览器环境） */
 export function getEmblemUrl(): string {
-  // nailongEmblem 是 Vite 处理后的 URL 字符串
+  // hospitalEmblem 是 Vite 处理后的 URL 字符串
   // 在浏览器 iframe 中需要绝对 URL
   if (typeof window !== 'undefined' && window.location) {
-    return new URL(nailongEmblem, window.location.href).href;
+    return new URL(hospitalEmblem, window.location.href).href;
   }
-  return nailongEmblem as unknown as string;
+  return hospitalEmblem as unknown as string;
 }
 
 /**
@@ -587,8 +587,6 @@ export function xiangyaHeaderStyles(): string {
  */
 export function xiangyaEmrOverrideStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 0; }
-    html, body { margin: 0; padding: 0; }
     body {
       font-family: "SimSun", "宋体", serif;
       font-size: 14px;

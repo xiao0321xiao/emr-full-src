@@ -52,19 +52,23 @@
   overflow-wrap: anywhere;
 }
 
-/* 自定义 padding 变体（统一为 20mm，保留类名兼容调用方） */
+/* 自定义 padding 变体（均为 20mm，保留类名兼容调用方；用途标注见下） */
+/* padding-tight：门诊病历 / 住院证等紧凑版式 */
 .a4-paper.padding-tight {
   padding: 20mm;
 }
 
+/* padding-consent：知情同意书版式 */
 .a4-paper.padding-consent {
   padding: 20mm;
 }
 
+/* padding-cert：诊断证明 / 各类证明书版式 */
 .a4-paper.padding-cert {
   padding: 20mm;
 }
 
+/* padding-leke：乐康医院住院病历通用版式 */
 .a4-paper.padding-leke {
   padding: 20mm;
 }
@@ -73,11 +77,6 @@
 .a4-paper.a4-landscape {
   width: 1123px;
   min-height: 794px;
-}
-
-/* 双重边距清零：若内容自身已带 padding，则外层纸张不再叠加 */
-.a4-paper:has(.a4-doc-content) {
-  padding: 0 !important;
 }
 
 /* ===== A4 堆叠编辑模式 =====
@@ -148,6 +147,7 @@
     page-break-after: always;
     break-after: page;
     border: none !important;
+    padding: 20mm !important;
   }
 
   .a4-paper.padding-tight,
@@ -160,10 +160,7 @@
   .a4-paper.a4-landscape {
     width: 100% !important;
     min-height: auto !important;
-  }
-
-  .a4-paper:has(.a4-doc-content) {
-    padding: 0 !important;
+    padding: 20mm !important;
   }
 
   .a4-paper:last-child {
@@ -232,6 +229,40 @@
 .a4-paper .section-title {
   page-break-after: avoid;
   break-after: avoid;
+}
+
+/* ===== 页眉/标题/患者信息栏：避免被拆到不同页 ===== */
+.a4-paper .print-header,
+.a4-paper .print-title {
+  page-break-after: avoid !important;
+  break-after: avoid !important;
+}
+
+.a4-paper .emr-patient-bar {
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+.a4-paper .emr-bilingual-title {
+  page-break-after: avoid !important;
+  break-after: avoid !important;
+}
+
+/* ===== 空白补页（双面打印用） ===== */
+.a4-paper.blank-page {
+  background: #fff;
+  visibility: hidden;
+  page: blank;
+}
+
+.a4-paper.blank-page * {
+  display: none !important;
+}
+
+@page blank {
+  @bottom-center {
+    content: none;
+  }
 }
 
 /* ===== 画布底部状态栏（在灰底上，不在纸上） ===== */
