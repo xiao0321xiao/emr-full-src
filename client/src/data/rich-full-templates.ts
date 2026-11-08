@@ -133,7 +133,7 @@ function normalizeTitleKey(text: string): string {
   return text.replace(/[\s\u3000]/g, '');
 }
 
-// 分节标题（上通栏横线 + 中文标题 + 英文副标题等长，左对齐顶格）
+// 分节标题（中文标题 + 英文副标题，居中，中英行等宽）
 function sectionTitle(text: string): string {
   const cnText = stripTitleNumber(text);
   const lookupKey = normalizeTitleKey(cnText);
@@ -141,14 +141,16 @@ function sectionTitle(text: string): string {
   const enText = SECTION_EN_MAP[cnText] || SECTION_EN_MAP[lookupKey] || '';
   if (enText) {
     return `
-<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
-  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;display:inline-block;">${cnText}</div>
-  <div class="emr-section-title-en" style="font-size:11px;font-weight:600;line-height:1.3;color:#475569;letter-spacing:0.08em;white-space:nowrap;text-transform:uppercase;margin-top:2px;display:inline-block;">${enText}</div>
+<div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
+  <div style="display:inline-flex;flex-direction:column;align-items:stretch;gap:2px;">
+    <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;text-align:center;">${cnText}</div>
+    <div class="emr-section-title-en" style="font-size:10px;font-weight:500;line-height:1.3;color:#000;letter-spacing:0.15em;white-space:nowrap;text-transform:uppercase;text-align:center;">${enText}</div>
+  </div>
 </div>`;
   }
   return `
-<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
-  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;">${cnText}</div>
+<div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
+  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;text-align:center;">${cnText}</div>
 </div>`;
 }
 

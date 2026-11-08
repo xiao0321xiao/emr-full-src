@@ -469,8 +469,10 @@ export function buildBilingualTitleHtml(
 
   return `
 <div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
-  ${en ? `<div class="emr-bilingual-title-en-wrap" style="display:flex;justify-content:${textAlign === 'center' ? 'center' : 'flex-start'};line-height:0;overflow:visible;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
+  <div style="display:inline-flex;flex-direction:column;align-items:stretch;gap:2px;">
+    <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;text-align:${textAlign};font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+    ${en ? `<div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${level === 2 ? '0.18em' : '0'};line-height:${style.enLineHeight};color:#1a202c;white-space:nowrap;text-align:${textAlign};text-transform:uppercase;font-style:normal;">${escapeHtml(en)}</div>` : ''}
+  </div>
 </div>`;
 }
 
@@ -663,27 +665,26 @@ export const EMR_SECTION_TITLE_CSS = `
   .emr-patient-bar {
     margin-top: 8px;
     margin-bottom: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px 10px;
+    width: 100%;
+    box-sizing: border-box;
   }
   .emr-patient-bar .emr-patient-row {
-    display: flex;
-    justify-content: flex-start;
-    align-items: stretch;
-    width: 100%;
-    gap: 12px;
-    flex-wrap: wrap;
+    display: contents;
   }
   .emr-patient-bar .emr-patient-field {
     display: flex;
     flex-direction: row;
     align-items: center;
-    flex: 1 1 auto;
-    min-width: 140px;
+    min-width: 0;
     border: 1px solid #cbd5e1;
     background: #f8fafc;
     border-radius: 4px;
-    padding: 6px 12px;
+    padding: 6px 10px;
     box-sizing: border-box;
-    gap: 8px;
+    gap: 6px;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
     flex-shrink: 0;
@@ -691,8 +692,9 @@ export const EMR_SECTION_TITLE_CSS = `
     color: #64748b;
     white-space: nowrap;
     line-height: 1.5;
-    width: 4em;
-    text-align: right;
+    width: auto;
+    text-align: left;
+    font-weight: 500;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
     flex: 1;
@@ -705,9 +707,6 @@ export const EMR_SECTION_TITLE_CSS = `
     font-size: 13px;
     color: #0f172a;
     font-weight: 500;
-  }
-  .emr-patient-bar .emr-patient-row + .emr-patient-row {
-    margin-top: 12px;
   }
 `
 
