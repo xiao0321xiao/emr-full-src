@@ -433,6 +433,7 @@ export default function EmrDiscussionPage() {
               <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
               <span>科别：{patient?.department || '＿＿＿'}</span>
               <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+              <span>住院号：{patient?.inpatientNo || patient?.patientNo || '＿＿＿'}</span>
             </div>
           </div>
 

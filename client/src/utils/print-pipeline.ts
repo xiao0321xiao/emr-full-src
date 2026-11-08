@@ -327,13 +327,31 @@ export async function exportImageFromDom(
   const { toast } = await import('sonner');
   const { default: html2canvas } = await import('html2canvas');
 
+  const loadingId = toast.loading('正在生成图片...');
+
   const clone = sourceEl.cloneNode(true) as HTMLElement;
   normalizeForPrint(clone);
 
+  // 解除 overflow / transform 限制，确保内容完全展开，避免被截断
+  clone.style.overflow = 'visible';
+  clone.style.height = 'auto';
+  clone.style.position = 'relative';
+  clone.style.transform = 'none';
+  clone.style.webkitTransform = 'none';
+
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
+  container.style.cssText =
+    'position:fixed;left:-9999px;top:0;z-index:-1;background:#fff;';
   container.appendChild(clone);
   document.body.appendChild(container);
+
+  // 等克隆节点挂到 DOM 后再读取真实尺寸
+  const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
+  const fullHeight = clone.scrollHeight;
+
+  // 显式设置宽高，避免 html2canvas 按元素 clientHeight 截掉溢出内容
+  clone.style.width = `${fullWidth}px`;
+  clone.style.minHeight = `${fullHeight}px`;
 
   try {
     const canvas = await html2canvas(clone, {
@@ -341,18 +359,33 @@ export async function exportImageFromDom(
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
-      width: A4_WIDTH_PX,
-      windowWidth: A4_WIDTH_PX,
+      width: fullWidth,
+      height: fullHeight,
+      windowWidth: fullWidth,
+      scrollX: 0,
+      scrollY: 0,
     });
+
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('生成的画布为空');
+    }
 
     const link = document.createElement('a');
     link.download = `${fileName}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
-    toast.success('导出图片成功');
+    toast.success('导出图片成功', { id: loadingId });
   } catch (e) {
-    logger.error('导出图片失败', e);
-    toast.error('导出图片失败');
+    const err = e as Error;
+    logger.error('导出图片失败', {
+      message: err?.message,
+      stack: err?.stack,
+      sourceTag: sourceEl?.tagName,
+      sourceClass: sourceEl?.className,
+      fullWidth,
+      fullHeight,
+    });
+    toast.error(`导出图片失败：${err?.message || '未知错误'}`, { id: loadingId });
     throw e;
   } finally {
     document.body.removeChild(container);
@@ -372,10 +405,26 @@ export async function exportPdfFromDom(
   const clone = sourceEl.cloneNode(true) as HTMLElement;
   normalizeForPrint(clone);
 
+  // 解除 overflow / transform 限制，确保内容完全展开，避免被截断
+  clone.style.overflow = 'visible';
+  clone.style.height = 'auto';
+  clone.style.position = 'relative';
+  clone.style.transform = 'none';
+  clone.style.webkitTransform = 'none';
+
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;width:' + A4_WIDTH_PX + 'px;';
+  container.style.cssText =
+    'position:fixed;left:-9999px;top:0;z-index:-1;background:#fff;';
   container.appendChild(clone);
   document.body.appendChild(container);
+
+  // 等克隆节点挂到 DOM 后再读取真实尺寸
+  const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
+  const fullHeight = clone.scrollHeight;
+
+  // 显式设置宽高，避免 html2canvas 按元素 clientHeight 截掉溢出内容
+  clone.style.width = `${fullWidth}px`;
+  clone.style.minHeight = `${fullHeight}px`;
 
   try {
     const canvas = await html2canvas(clone, {
@@ -383,9 +432,16 @@ export async function exportPdfFromDom(
       useCORS: true,
       allowTaint: true,
       backgroundColor: '#ffffff',
-      width: A4_WIDTH_PX,
-      windowWidth: A4_WIDTH_PX,
+      width: fullWidth,
+      height: fullHeight,
+      windowWidth: fullWidth,
+      scrollX: 0,
+      scrollY: 0,
     });
+
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('生成的画布为空');
+    }
 
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -397,24 +453,41 @@ export async function exportPdfFromDom(
     const imgHeight = (canvas.height * imgWidth) / canvas.width;
     const pageHeight = 297;
 
-    let heightLeft = imgHeight;
-    let position = 0;
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
+    if (imgHeight <= pageHeight) {
+      // 单页：内容不超过一页，直接贴在顶部
+      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+    } else {
+      // 多页：从顶部开始，每页 297mm，超出部分依次放入后续页
+      let remaining = imgHeight;
+      let offsetY = 0; // 图片在当前页的 Y 偏移（负值表示图片上移）
 
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
+      // 第一页
+      pdf.addImage(imgData, 'JPEG', 0, offsetY, imgWidth, imgHeight);
+      remaining -= pageHeight;
+
+      while (remaining > 0) {
+        offsetY -= pageHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, offsetY, imgWidth, imgHeight);
+        remaining -= pageHeight;
+      }
     }
 
     pdf.save(`${fileName}.pdf`);
     toast.success('导出 PDF 成功', { id: loadingId });
   } catch (e) {
-    logger.error('导出 PDF 失败', e);
-    toast.error('导出 PDF 失败', { id: loadingId });
+    const err = e as Error;
+    logger.error('导出 PDF 失败', {
+      message: err?.message,
+      stack: err?.stack,
+      sourceTag: sourceEl?.tagName,
+      sourceClass: sourceEl?.className,
+      fullWidth,
+      fullHeight,
+    });
+    toast.error(`导出 PDF 失败：${err?.message || '未知错误'}`, { id: loadingId });
     throw e;
   } finally {
     document.body.removeChild(container);
