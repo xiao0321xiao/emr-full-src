@@ -173,7 +173,7 @@ const resolveSurgeonName = (surgeon: string | undefined): string => {
 /**
  * 构建病历打印/导出用的完整 HTML 字符串（含 <head> 样式和 <body> 内容）
  */
-function buildPrintHtml(
+export function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,

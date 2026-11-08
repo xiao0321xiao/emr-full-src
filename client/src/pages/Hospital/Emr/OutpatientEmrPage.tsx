@@ -38,6 +38,7 @@ import {
   DialogClose,
 } from '@client/src/components/ui/dialog';
 import * as clinicApi from '@client/src/api/clinic';
+import * as patientApi from '@client/src/api/patient';
 import type { ClinicRecord } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
 import {
@@ -391,11 +392,15 @@ export default function OutpatientEmrPage() {
         const globalResults = searchGlobalPatients(trimmed);
         let apiResults: Patient[] = [];
         try {
-          const results = await clinicApi.searchPatients({
-            keyword: trimmed,
-            pageSize: 10,
-          });
-          apiResults = results || [];
+          const results = await patientApi.searchPatients(trimmed);
+          apiResults = (results || []).map((p) => ({
+            id: p.patientKey,
+            name: p.name,
+            gender: p.gender,
+            age: p.age ?? '',
+            department: '',
+            patientKey: p.patientKey,
+          } as Patient));
           // 同步 API 结果到全局存储
           for (const p of apiResults) {
             try {
