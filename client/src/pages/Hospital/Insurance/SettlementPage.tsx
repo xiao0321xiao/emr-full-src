@@ -84,7 +84,7 @@ export default function SettlementPage() {
   const [formData, setFormData] = useState({
     patientName: '',
     patientId: '',
-    visitType: '门诊' as const,
+    visitType: '门诊' as '门诊' | '住院',
     insuranceType: '职工医保',
     department: '内科',
     operator: '',
@@ -133,7 +133,7 @@ export default function SettlementPage() {
     setFormData({
       patientName: '',
       patientId: '',
-      visitType: '门诊' as const,
+      visitType: '门诊' as '门诊' | '住院',
       insuranceType: '职工医保',
       department: '内科',
       operator: '',

@@ -790,7 +790,7 @@ img { max-width: 100%; }
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">死亡原因</div>
-                    <div className="print-content-html" style="color:#991b1b;">${record.deathCause}</div>
+                    <div className="print-content-html" style={{ color: '#991b1b' }}>${record.deathCause}</div>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">总结</div>

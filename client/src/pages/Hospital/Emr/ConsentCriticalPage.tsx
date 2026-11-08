@@ -196,8 +196,9 @@ export default function ConsentCriticalPage() {
         if (!migrated.familyName && migrated.familySignature) {
           migrated.familyName = migrated.familySignature;
         }
-        if (typeof migrated.diagnosis === 'string') {
-          const lines = migrated.diagnosis.split('\n').filter((l: string) => l.trim());
+        const rawDiagnosis = (parsed as Record<string, unknown>).diagnosis;
+        if (typeof rawDiagnosis === 'string') {
+          const lines = rawDiagnosis.split('\n').filter((l: string) => l.trim());
           migrated.diagnosis = lines.map((line: string, i: number) => {
             const name = line.replace(/^\d+\.\s*/, '').trim();
             return { id: `legacy-${i}-${name}`, name };
@@ -327,7 +328,7 @@ export default function ConsentCriticalPage() {
       : d.known === 'refuse'
       ? '拒绝治疗，后果自负。'
       : '';
-    const vs = d.vitalSigns || {};
+    const vs = (d.vitalSigns || { temperature: '', pulse: '', respiration: '', bloodPressure: '', consciousness: '' }) as { temperature: string; pulse: string; respiration: string; bloodPressure: string; consciousness: string };
     const vitalItems = [
       { label: '体温', value: vs.temperature, unit: '℃' },
       { label: '脉搏', value: vs.pulse, unit: '次/分' },

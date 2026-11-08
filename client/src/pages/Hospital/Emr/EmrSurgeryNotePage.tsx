@@ -278,8 +278,6 @@ export default function EmrSurgeryNotePage() {
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
-    const contentHtml = escapeHtml(content);
-
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>手术记录</title>
 <style>
@@ -484,7 +482,7 @@ ${PRINT_HEADER_CSS}
             color: '#1a202c',
             margin: 0,
           }}
-        >{content}</pre>
+        >{contentHtml}</pre>
         <EmrSignatureBlock
           signingDoctor={signingDoctor}
           signatureImgSrc={

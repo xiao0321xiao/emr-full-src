@@ -247,7 +247,6 @@ export default function InpatientListPage() {
         patientName: newPatient.name,
         gender: newPatient.gender || 'male',
         age: String(newPatient.age),
-        patientKey: newPatient.id,
         deptId: newDeptId,
         admittingDeptId: newDeptId,
         bedId: newBedId || undefined,

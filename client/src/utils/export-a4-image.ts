@@ -1180,11 +1180,17 @@ export async function exportA4PagedCanvases(
     node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('max-width', 'none', 'important');
 
-    node.style.setProperty(
-      'padding',
-      `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
-      'important',
-    );
+    const hasNoExportPadding =
+      node.hasAttribute('data-no-export-padding') ||
+      node.classList.contains('a4-paper') ||
+      node.classList.contains('paper-page');
+    if (!hasNoExportPadding) {
+      node.style.setProperty(
+        'padding',
+        `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+        'important',
+      );
+    }
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {

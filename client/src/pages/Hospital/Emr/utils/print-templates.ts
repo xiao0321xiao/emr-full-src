@@ -9,6 +9,7 @@ import {
 import { buildSignatureBlockHtml, SIGNATURE_BLOCK_CSS, formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import type { Patient } from '@client/src/data/patients';
 import type { EmrDocumentItem } from '../EmrPrintPage';
@@ -1532,7 +1533,7 @@ export function buildOutpatientEmrPrintHtml(
     ? buildSignatureBlockHtml({
         doctorName: data.doctorName || '',
         signatureImg: data.signatureImg || '',
-        date: formatSignatureDateTime(),
+        date: formatSignatureDateTime(data.visitDate),
         signLabel: '医师签名',
       })
     : '';

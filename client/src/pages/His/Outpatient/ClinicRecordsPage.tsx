@@ -4744,7 +4744,7 @@ ${printScript}
           <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
         ) : detailRecord ? (
           <ClinicRecordEditor
-            value={detailRecord}
+            value={{ ...detailRecord, department: detailRecord.department || '' } as unknown as Parameters<typeof ClinicRecordEditor>[0]['value']}
             onChange={() => { /* 只读模式无操作 */ }}
             showPatientHeader
             readOnly

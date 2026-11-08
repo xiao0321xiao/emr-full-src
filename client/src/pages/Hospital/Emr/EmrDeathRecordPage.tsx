@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { SECTION_EN_MAP } from './utils/section-titles';
 import { toast } from 'sonner';
 import {
   Skull,

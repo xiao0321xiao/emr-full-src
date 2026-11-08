@@ -168,7 +168,7 @@ function hasRecordContent(item: {
     return true;
   }
   // 有签名 / 医师
-  if (item.doctorSigned && item.doctorSigned !== false) return true;
+  if (item.doctorSigned && String(item.doctorSigned) !== 'false') return true;
   if (item.doctorName && String(item.doctorName).trim().length > 0) return true;
   return false;
 }
@@ -1685,13 +1685,13 @@ export default function DocFormPage() {
     const observer = new MutationObserver(() => {
       requestAnimationFrame(() => fitSectionTitles());
     });
-    const paperPage = root.querySelector('.paper-page');
+    const paperPage = root.querySelector('.a4-paper');
     if (paperPage) {
       observer.observe(paperPage, { childList: true, subtree: true, characterData: true });
     } else {
       // paper-page 可能还没渲染，延迟再试
       const timeoutId = window.setTimeout(() => {
-        const pp = root.querySelector('.paper-page');
+        const pp = root.querySelector('.a4-paper');
         if (pp) observer.observe(pp, { childList: true, subtree: true, characterData: true });
         fitSectionTitles();
       }, 100);
@@ -2425,7 +2425,7 @@ export default function DocFormPage() {
         const raw = item.rawRecord as DocRecord | undefined | null;
         const hasContent = hasRecordContent({
           formData: raw?.formData as Record<string, unknown> | undefined,
-          content: item.content || raw?.content,
+          content: item.content || (raw as unknown as Record<string, unknown>)?.content as string | undefined,
           doctorSigned: raw?.doctorSigned,
           doctorName: raw?.doctorName,
         });
@@ -3356,8 +3356,8 @@ export default function DocFormPage() {
 
       // 收集当前可见区域内的图片，等待加载完成
       const scopeSelector = showViewDialog
-        ? '#docform-view-dialog .paper-page img'
-        : '#docform-editor-root .paper-page img';
+        ? '#docform-view-dialog .a4-paper img'
+        : '#docform-editor-root .a4-paper img';
       const allImgs: HTMLImageElement[] = Array.from(document.querySelectorAll(scopeSelector));
       const pending = allImgs.filter((img) => !img.complete || img.naturalWidth === 0);
 
@@ -3450,12 +3450,12 @@ export default function DocFormPage() {
     if (exportImageLoading) return;
     setExportImageLoading(true);
 
-    // 富文本模式：直接对当前已渲染的 .paper-page DOM 截图导出
+    // 富文本模式：直接对当前已渲染的 .a4-paper DOM 截图导出
     // 避免了把 HTML 塞进离屏容器导致的样式缺失，也避免了两个 RichTextEditor 同时响应事件
     if (useRichMode && richHtml) {
       const scopeSelector = showViewDialog
-        ? '#docform-view-dialog .paper-page'
-        : '#docform-editor-root .paper-page';
+        ? '#docform-view-dialog .a4-paper'
+        : '#docform-editor-root .a4-paper';
       const pageEls: HTMLElement[] = Array.from(document.querySelectorAll(scopeSelector));
 
       if (pageEls.length === 0) {
@@ -3642,11 +3642,11 @@ export default function DocFormPage() {
     try {
       // ========== 1. 生成并下载 PDF ==========
       await (async () => {
-        // 富文本模式：直接对已渲染的 .paper-page DOM 截图转 PDF
+        // 富文本模式：直接对已渲染的 .a4-paper DOM 截图转 PDF
         if (useRichMode && richHtml) {
           const scopeSelector = showViewDialog
-            ? '#docform-view-dialog .paper-page'
-            : '#docform-editor-root .paper-page';
+            ? '#docform-view-dialog .a4-paper'
+            : '#docform-editor-root .a4-paper';
           const pageEls: HTMLElement[] = Array.from(document.querySelectorAll(scopeSelector));
 
           if (pageEls.length === 0) {
@@ -4132,7 +4132,7 @@ export default function DocFormPage() {
           }
           /* 纸张容器和页面：去掉缩放和阴影 */
           .paper-container { transform: none !important; }
-          .paper-page { box-shadow: none !important; }
+          .a4-paper { box-shadow: none !important; }
         }
       `}</style>
       <div className="flex items-center justify-between print:hidden">

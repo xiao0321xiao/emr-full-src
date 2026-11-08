@@ -105,7 +105,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
       bedNo: prev.bedNo || userInfo.bedNo || '',
       diagnosis: prev.diagnosis || userInfo.diagnosis || '',
       patientId: prev.patientId || userInfo.patientId || '',
-      ward: prev.ward || (userInfo as Record<string, unknown>).ward as string || '',
+      ward: prev.ward || (userInfo as unknown as Record<string, unknown>).ward as string || '',
     }));
     paddedFromExternalRef.current = true;
   }, [userInfo]);
