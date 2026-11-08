@@ -1761,6 +1761,20 @@ ${printScript}
     }
   };
 
+  const handleViewCertFromList = async (record: ClinicRecord): Promise<void> => {
+    try {
+      const res = await listHospitalCertificates({ clinicRecordId: record.id, page: 1, pageSize: 1 });
+      if (res.items && res.items.length > 0) {
+        await handleViewHospitalCert(res.items[0].id);
+      } else {
+        toast.info('该病历暂无住院证记录');
+      }
+    } catch (err) {
+      logger.error('查询住院证失败', err);
+      toast.error('查询住院证失败');
+    }
+  };
+
 
 
   const renderField = (label: string, value: string) => (
@@ -2281,6 +2295,15 @@ ${printScript}
                            >
                              <Eye className="w-4 h-4 mr-1" />
                              查看
+                           </Button>
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => void handleViewCertFromList(record)}
+                             className="h-7 px-2 text-purple-600 hover:text-purple-700"
+                           >
+                             <FileText className="w-4 h-4 mr-1" />
+                             住院证
                            </Button>
                             <Button
                               variant="ghost"

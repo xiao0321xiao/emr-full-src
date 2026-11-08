@@ -1097,6 +1097,30 @@ export default function AdmissionPage() {
     setCertPreviewOpen(true);
   };
 
+  const handleViewCertForRequest = async (req: HisAdmissionRequest): Promise<void> => {
+    if (!req.clinicRecordId) {
+      toast.info('该申请无关联住院证');
+      return;
+    }
+    try {
+      const res = await hisApi.listHospitalCertificates({
+        clinicRecordId: req.clinicRecordId,
+        page: 1,
+        pageSize: 1,
+      });
+      if (res.items && res.items.length > 0) {
+        const cert = res.items[0];
+        setPrintCertData(cert);
+        setCertPreviewOpen(true);
+      } else {
+        toast.info('该申请暂无住院证记录');
+      }
+    } catch (e: unknown) {
+      logger.error('查询住院证失败', e);
+      toast.error('查询住院证失败');
+    }
+  };
+
   // 打开住院证编辑弹窗
   const handleEditCertificate = (cert: AdmissionCertificate) => {
     setEditingCert(cert);
@@ -1995,6 +2019,13 @@ export default function AdmissionPage() {
                               onClick={() => void handleConfirmRequest(req)}
                             >
                               办理入院
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors"
+                              onClick={() => void handleViewCertForRequest(req)}
+                            >
+                              查看住院证
                             </button>
                             <button
                               type="button"
