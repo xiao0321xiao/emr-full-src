@@ -258,8 +258,8 @@ const menuItems: MenuItem[] = [
     icon: <AlertTriangle size={18} />,
     children: [
       { key: 'emergency-triage', label: '急诊分诊', path: '/his/emergency/triage' },
-      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/triage' },
-      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/triage' },
+      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/green-channel' },
+      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/observation' },
     ],
   },
   // 十、财务

@@ -454,6 +454,8 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/basic\/bed-dict$/, title: '基础数据 - 床位字典' },
   { pattern: /^\/his\/basic\//, title: '基础数据' },
   { pattern: /^\/his\/emergency\/triage$/, title: '急诊分诊' },
+  { pattern: /^\/his\/emergency\/green-channel$/, title: '绿色通道' },
+  { pattern: /^\/his\/emergency\/observation$/, title: '留观管理' },
   { pattern: /^\/his\/emergency\//, title: '急诊管理' },
   { pattern: /^\/his\/finance\/dashboard$/, title: '财务统计' },
   { pattern: /^\/his\/finance\//, title: '财务统计' },
@@ -713,6 +715,8 @@ const RoutesComponent = () => {
           {/* 急诊管理 */}
           <Route path="emergency" element={<EmergencyHomePage />} />
           <Route path="emergency/triage" element={<EmergencyTriagePage />} />
+          <Route path="emergency/green-channel" element={<EmergencyTriagePage />} />
+          <Route path="emergency/observation" element={<EmergencyTriagePage />} />
           {/* 财务管理 */}
           <Route path="finance" element={<FinanceHomePage />} />
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
