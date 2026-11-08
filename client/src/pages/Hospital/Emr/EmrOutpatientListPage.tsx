@@ -24,6 +24,7 @@ import {
   DialogClose,
 } from '@client/src/components/ui/dialog';
 import { X, Printer, Download } from 'lucide-react';
+import DepartmentSelect from '@client/src/components/selectors/DepartmentSelect';
 import {
   Select,
   SelectTrigger,
@@ -130,7 +131,7 @@ export default function EmrOutpatientListPage() {
   const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [deptFilter, setDeptFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
@@ -233,7 +234,7 @@ export default function EmrOutpatientListPage() {
       r.id.includes(searchKeyword) ||
       r.diagnosis.includes(searchKeyword);
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    const matchDept = deptFilter === 'all' || r.department === deptFilter;
+    const matchDept = !deptFilter || r.department === deptFilter;
     return matchKeyword && matchStatus && matchDept;
   });
 
@@ -328,7 +329,9 @@ export default function EmrOutpatientListPage() {
     }
   };
 
-  const departments = Array.from(new Set(records.map((r) => r.department)));
+  const handleDeptChange = (dept: { name: string } | null) => {
+    setDeptFilter(dept?.name || '');
+  };
 
   return (
     <div className="space-y-4">
@@ -356,13 +359,13 @@ export default function EmrOutpatientListPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder="搜索患者姓名/病历号/诊断"
-                className="pl-9"
+                className="pl-9 h-9"
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-36">
+              <SelectTrigger className="w-full md:w-36 h-9">
                 <SelectValue placeholder="全部状态" />
               </SelectTrigger>
               <SelectContent>
@@ -374,17 +377,26 @@ export default function EmrOutpatientListPage() {
                 <SelectItem value="已驳回">已驳回</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={deptFilter} onValueChange={setDeptFilter}>
-              <SelectTrigger className="w-full md:w-36">
-                <SelectValue placeholder="全部科室" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部科室</SelectItem>
-                {departments.map((d) => (
-                  <SelectItem key={d} value={d}>{d}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="relative" style={{ width: '180px' }}>
+              <DepartmentSelect
+                value={deptFilter}
+                onChange={handleDeptChange}
+                placeholder="全部科室"
+                width="100%"
+                allowCreate={false}
+                triggerClassName="h-9"
+              />
+              {deptFilter && (
+                <button
+                  type="button"
+                  onClick={() => setDeptFilter('')}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-600 z-10"
+                  aria-label="清除科室筛选"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -428,9 +440,14 @@ export default function EmrOutpatientListPage() {
                   <TableCell>{row.gender}</TableCell>
                   <TableCell>{row.age}岁</TableCell>
                   <TableCell className="whitespace-nowrap min-w-[110px]">{row.department}</TableCell>
-                  <TableCell className="text-sm text-slate-600">
+                  <TableCell className="text-sm text-slate-600 min-w-[200px] max-w-[280px] align-top">
                     <div className="flex flex-col gap-1">
-                      <span>{row.diagnosis || <span className="text-slate-300">—</span>}</span>
+                      <span
+                        className="line-clamp-2 leading-relaxed"
+                        title={row.diagnosis || ''}
+                      >
+                        {row.diagnosis || <span className="text-slate-300">—</span>}
+                      </span>
                       {findGenderMismatchDiagnoses(row.diagnosis, row.gender).length > 0 && (
                         <Badge
                           variant="outline"

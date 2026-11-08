@@ -63,6 +63,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { BED_LIST } from '@client/src/data/beds';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient, SAMPLE_PATIENTS, searchSamplePatients } from '@client/src/data/patients';
 import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
@@ -139,6 +140,37 @@ function getStatusLabel(status: DocRecord['status']): string {
 
 function getStatusBadgeClass(status: DocRecord['status']): string {
   return STATUS_COLORS[status] || 'text-slate-400';
+}
+
+/**
+ * 判断文书记录是否有实质内容（S5：列表状态按真实数据判断）
+ * 有内容的标准：formData 有非空字段 / 正文非空 / 有医师签名或姓名
+ */
+function hasRecordContent(item: {
+  formData?: Record<string, unknown> | null;
+  content?: string | null;
+  doctorSigned?: boolean | string | null;
+  doctorName?: string | null;
+}): boolean {
+  if (!item) return false;
+  // formData 有字段且不全为空
+  if (item.formData && typeof item.formData === 'object') {
+    const vals = Object.values(item.formData).filter((v) => {
+      if (v === '' || v == null || v === undefined) return false;
+      if (typeof v === 'string' && v.trim() === '') return false;
+      if (Array.isArray(v) && v.length === 0) return false;
+      return true;
+    });
+    if (vals.length > 0) return true;
+  }
+  // 有正文内容
+  if (item.content && typeof item.content === 'string' && item.content.trim().length > 0) {
+    return true;
+  }
+  // 有签名 / 医师
+  if (item.doctorSigned && item.doctorSigned !== false) return true;
+  if (item.doctorName && String(item.doctorName).trim().length > 0) return true;
+  return false;
 }
 
 // ============================================================
@@ -1676,8 +1708,8 @@ export default function DocFormPage() {
     const datetimeKeys = /datetime|time|时间|时刻|startTime|endTime|recordTime|arrivalTime|admissionTime|dischargeTime|operationTime|anesthesia.*Time|surgery.*Time/i;
     const dateKeys = /date|日期|date$/i;
     const numberKeys = /age|temperature|pulse|respiration|bloodPressure|bp|height|weight|spo2|days|count|amount|体温|脉搏|呼吸|血压|身高|体重|年龄|天数|数量|金额/i;
-    const doctorKeys = /doctor|physician|surgeon|医师|医生/i;
-    const nurseKeys = /nurse|护士/i;
+    const doctorKeys = /doctor|physician|surgeon|医师|医生|主任|主治|住院医|术者|手术者|麻醉|质控|经治|管床|签名医师|主刀|助手/i;
+    const nurseKeys = /nurse|护士|护士长|护理组长|操作护士|巡回护士|器械护士/i;
     const departmentKeys = /department|dept|科室/i;
     const wardKeys = /ward|病区/i;
     const bedKeys = /bed|床号/i;
@@ -2350,6 +2382,8 @@ export default function DocFormPage() {
     doctorName?: string;
     patientName?: string;
     mrNo?: string;
+    hasContent: boolean;
+    updatedTime: string;
   }
 
   // 所有历史记录的平铺列表
@@ -2359,10 +2393,21 @@ export default function DocFormPage() {
     // 旧 patientId 模式：从 historyGroups 来，groupKey = type
     for (const t of GROUP_ORDER) {
       for (const item of historyGroups[t]) {
+        // 从 rawRecord 提取 formData / content / 签名信息判断是否有内容
+        const raw = item.rawRecord as DocRecord | undefined | null;
+        const hasContent = hasRecordContent({
+          formData: raw?.formData as Record<string, unknown> | undefined,
+          content: item.content || raw?.content,
+          doctorSigned: raw?.doctorSigned,
+          doctorName: raw?.doctorName,
+        });
+        const updatedTime = item.date || '';
         all.push({
           ...item,
           groupKey: item.type,
           isPatientKeyMode: false,
+          hasContent,
+          updatedTime,
         });
       }
     }
@@ -2395,6 +2440,12 @@ export default function DocFormPage() {
 
         const groupKey = normalizeCategory(item.docCategory, item.docName);
 
+        // patientKey 模式：后端返回的记录均非 draft，有 updatedAt / pageCount / doctorName
+        // 结合状态 + 页数 + 医师信息判断是否有实质内容
+        const pkHasContent = (
+          item.status !== 'draft' &&
+          (item.pageCount > 0 || !!item.doctorName || item.updatedAt !== item.createdAt)
+        );
         all.push({
           id: item.id,
           name: item.docName,
@@ -2411,6 +2462,8 @@ export default function DocFormPage() {
           doctorName: item.doctorName,
           patientName: item.patientName,
           mrNo: item.mrNo,
+          hasContent: pkHasContent,
+          updatedTime: displayDate,
         });
       }
     }
@@ -4017,7 +4070,10 @@ export default function DocFormPage() {
         </div>
 
         {/* 分组折叠的文书列表 */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto px-2 pb-20"
+          style={{ overscrollBehavior: 'contain' }}
+        >
           {historyLoading ? (
             <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
           ) : filteredHistory.length === 0 ? (
@@ -4107,14 +4163,38 @@ export default function DocFormPage() {
                                 <div className="truncate font-medium text-xs flex-1 text-slate-700">
                                   {item.name}
                                 </div>
-                                <Badge
-                                  variant="outline"
-                                  className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
-                                >
-                                  {item.typeLabel}
-                                </Badge>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  {item.hasContent ? (
+                                    <Badge
+                                      className="h-5 px-1.5 text-[10px] font-normal bg-green-50 text-green-600 border-green-200"
+                                    >
+                                      有内容
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="outline"
+                                      className="h-5 px-1.5 text-[10px] font-normal text-slate-400 border-slate-200"
+                                    >
+                                      未填写
+                                    </Badge>
+                                  )}
+                                  <Badge
+                                    variant="outline"
+                                    className="h-5 px-1.5 text-[10px] font-normal"
+                                  >
+                                    {item.typeLabel}
+                                  </Badge>
+                                </div>
                               </div>
-                              <div className="text-[10px] text-slate-400">{item.date}</div>
+                              <div className="text-[10px] text-slate-400 flex items-center gap-2 flex-wrap">
+                                {item.hasContent ? (
+                                  <span className="text-green-600">
+                                    最后编辑：{item.updatedTime || item.date}
+                                  </span>
+                                ) : (
+                                  <span>{item.date}</span>
+                                )}
+                              </div>
                               <div className="text-[10px] text-slate-500 mt-1 line-clamp-2">
                                 {item.isPatientKeyMode
                                   ? (() => {
@@ -4164,7 +4244,10 @@ export default function DocFormPage() {
               </button>
             </div>
             {/* 预览内容区 */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+            <div
+              className="flex-1 min-h-0 overflow-y-auto p-3 pb-20"
+              style={{ overscrollBehavior: 'contain' }}
+            >
               {historyPreviewLoading ? (
                 <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
               ) : historyPreviewError ? (
@@ -4410,12 +4493,28 @@ function isDoctorField(field: DocField): boolean {
   if (field.type !== 'text') return false;
   // label 关键词匹配（含职称类前缀的医师字段）
   const doctorLabelKws = [
-    '医师', '医生', '主任', '经治', '主治', '上级', '值班', '术者',
-    '麻醉医师', '医师签名', '主刀',
+    '转出医师', '转入医师', '术者', '手术者', '麻醉医师', '麻醉师',
+    '科主任', '主任', '副主任', '主治医师', '主治', '住院医师', '住院医',
+    '质控医师', '质控医生', '经治医师', '管床医师', '签名医师',
+    '医师', '医生', '主刀', '助手',
+    '上级医师', '值班医师', '查房医师', '会诊医师',
   ];
   if (doctorLabelKws.some((kw) => field.label.includes(kw))) return true;
   // key 匹配
   if (/(^doctor|^physician|^surgeon|doctor$|physician$|surgeon$)/i.test(field.key)) return true;
+  return false;
+}
+
+// 判断字段是否为护士类字段（自动渲染为护士下拉选择）
+function isNurseField(field: DocField): boolean {
+  if (field.type === 'nurse') return true;
+  if (field.type !== 'text') return false;
+  const nurseLabelKws = [
+    '责任护士', '护士长', '护理组长', '操作护士', '巡回护士', '器械护士',
+    '护士', '护理',
+  ];
+  if (nurseLabelKws.some((kw) => field.label.includes(kw))) return true;
+  if (/(^nurse|nurse$)/i.test(field.key)) return true;
   return false;
 }
 
@@ -4689,6 +4788,7 @@ type FieldPopoverType =
   | 'department'
   | 'ward'
   | 'doctor'
+  | 'nurse'
   | 'drug'
   | 'surgery'
   | 'exam'
@@ -4701,16 +4801,17 @@ function detectPopoverType(field: DocField): FieldPopoverType {
   const key = field.key.toLowerCase();
   const label = field.label || '';
 
-  // textarea / doctor 签名类型字段：保持原生编辑，不加花括号
+  // textarea / doctor / nurse 签名类型字段：保持原生编辑，不加花括号
   if (field.type === 'textarea') return 'none';
   if (field.type === 'doctor') return 'none'; // 签名字段保持原样式
+  if (field.type === 'nurse') return 'none'; // 护士签名字段保持原样式
 
   // 患者姓名字段 → 患者搜索
-  // 排除：医生/医师/主任/术者/麻醉等医务人员姓名字段
+  // 排除：医生/医师/主任/术者/麻醉/护士等医务人员姓名字段
   if (
     /姓名|patientname|patient_name/.test(label + key) &&
-    !/医生|医师|主任|术者|麻醉|主治|经治|上级|值班|查房|会诊|签名/.test(label) &&
-    !/doctor|physician|surgeon|anesthesiologist|signature/.test(key) &&
+    !/医生|医师|主任|术者|麻醉|主治|经治|上级|值班|查房|会诊|签名|护士|护理/.test(label) &&
+    !/doctor|physician|surgeon|anesthesiologist|signature|nurse/.test(key) &&
     (field.type === 'text')
   ) {
     return 'patient';
@@ -4723,6 +4824,7 @@ function detectPopoverType(field: DocField): FieldPopoverType {
   if (field.type === 'select' || isRelationField(field)) return 'select';
   if (field.type === 'department' || isDepartmentField(field)) return 'department';
   if (isDoctorField(field)) return 'doctor';
+  if (isNurseField(field)) return 'nurse';
   if (field.type === 'surgery') return 'surgery';
   if (field.type === 'exam') return 'exam';
   if (field.type === 'drug') return 'drug';
@@ -4735,7 +4837,8 @@ function detectPopoverType(field: DocField): FieldPopoverType {
   if (/病区|ward/.test(combined)) return 'ward';
   if (/日期|时间|date|time/.test(combined)) return 'date';
   if (/科室|科别|department|dept/.test(combined)) return 'department';
-  if (/医师|医生|doctor|physician|surgeon/.test(combined)) return 'doctor';
+  if (/医师|医生|主任|主治|住院医|术者|手术者|麻醉|质控|经治|管床|主刀|助手|doctor|physician|surgeon/.test(combined)) return 'doctor';
+  if (/护士|护士长|护理组长|巡回护士|器械护士|nurse/.test(combined)) return 'nurse';
   if (/药品|药名|drug|medicine/.test(combined)) return 'drug';
   if (/手术|operation|surgery/.test(combined)) return 'surgery';
   if (/检查|检验|exam/.test(combined)) return 'exam';
@@ -4874,6 +4977,19 @@ function BraceField({
     }
     return list.slice(0, 50);
   }, [doctorList, deptValue, searchText]);
+
+  // 护士数据
+  const { users: nurseList, loading: nursesLoading } = useRoleUsers({ role: 'nurse' });
+  const filteredNurses = useMemo(() => {
+    if (!searchText.trim()) return nurseList.slice(0, 50);
+    const kw = searchText.trim().toLowerCase();
+    return nurseList.filter(
+      (n) =>
+        n.name.toLowerCase().includes(kw) ||
+        n.department.toLowerCase().includes(kw) ||
+        n.title.toLowerCase().includes(kw),
+    ).slice(0, 50);
+  }, [nurseList, searchText]);
 
   // 药品数据（默认展示部分，搜索时用 searchDrugSpecs）
   const drugEntries = useMemo(() => DRUG_SPEC_LIST.slice(0, 30), []);
@@ -5150,6 +5266,51 @@ function BraceField({
                         <span className="text-xs text-blue-600">{doctor.title}</span>
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5">{doctor.department}</div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+
+      case 'nurse':
+        return (
+          <div className="p-2 space-y-2 w-[280px]">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                ref={searchInputRef}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜索护士姓名/科室/职称"
+                className="pl-7 h-8 text-sm"
+              />
+            </div>
+            <div className="max-h-[240px] overflow-y-auto">
+              {nursesLoading ? (
+                <div className="py-6 text-center text-sm text-slate-400">加载中...</div>
+              ) : filteredNurses.length === 0 ? (
+                <div className="py-6 text-center text-sm text-slate-400">未找到匹配护士</div>
+              ) : (
+                filteredNurses.map((nurse) => {
+                  return (
+                    <div
+                      key={nurse.id}
+                      className={`px-2 py-1.5 text-sm cursor-pointer hover:bg-pink-50 rounded transition-colors ${
+                        value === nurse.name ? 'bg-pink-50 text-pink-700' : 'text-slate-700'
+                      }`}
+                      onClick={() => {
+                        onChange(nurse.name);
+                        setOpen(false);
+                        setSearchText('');
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium">{nurse.name}</span>
+                        <span className="text-xs text-pink-600">{nurse.title}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{nurse.department}</div>
                     </div>
                   );
                 })
@@ -5849,6 +6010,184 @@ function renderFormSections(
         </div>
       );
     }
+    // type='nurse' 字段：护士签名样式（同医生签名模式，使用护士库 + 护士签名图）
+    if (field.type === 'nurse') {
+      const names = getArr(field.key);
+      const dateField = findSignDateField(sectionFields, field);
+      const dateVal = dateField ? getStr(dateField.key) : '';
+
+      const renderSignatures = () => {
+        if (names.length === 0) return null;
+        return (
+          <div style={{ display: 'inline-block', minWidth: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                minHeight: '48px',
+                width: 'fit-content',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                {names.map((name: string, idx: number) => (
+                  <span key={name + '-name-' + idx} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    {idx > 0 && <span style={{ color: '#64748b', fontSize: '14px' }}>/</span>}
+                    <span
+                      style={{
+                        fontSize: '14px',
+                        color: '#334155',
+                        whiteSpace: 'nowrap',
+                        fontWeight: 500,
+                        fontFamily: 'SimSun, "宋体", serif',
+                      }}
+                    >
+                      {name}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {names.map((name: string, idx: number) => {
+                  const sigUrl = getSignatureByName(name, 'nurse');
+                  return (
+                    <span
+                      key={name + '-sig-' + idx}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        width: '140px',
+                        height: '48px',
+                        minWidth: '80px',
+                      }}
+                    >
+                      {sigUrl ? (
+                        <Image
+                          src={sigUrl}
+                          alt={`${name}签名`}
+                          style={{
+                            maxWidth: '100%',
+                            maxHeight: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            opacity: 0.85,
+                            backgroundColor: 'transparent',
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            fontWeight: 'bold',
+                            color: '#334155',
+                            fontSize: '18px',
+                            fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                            lineHeight: 1,
+                            textAlign: 'center',
+                          }}
+                        >
+                          {name}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="flex-1 w-full">
+          <div className="flex items-center gap-3 flex-wrap">
+            <SignatureSelect
+              role="nurse"
+              label={field.label}
+              values={names}
+              onChange={(vals) => updateFieldArray(field.key, vals)}
+              editable
+              multiple
+              variant="text"
+              width={160}
+            />
+          </div>
+          {names.length > 0 && (
+            <div className="mt-1" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', width: '100%', gap: '16px' }}>
+              <div style={{ flexShrink: 0, minWidth: 0 }}>
+                {renderSignatures()}
+              </div>
+              {dateField && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexShrink: 0,
+                    gap: '6px',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      color: '#64748b',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      fontFamily: 'SimSun, "宋体", serif',
+                      letterSpacing: '0',
+                    }}
+                  >
+                    日　　期：
+                  </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className={`text-xs text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
+                            style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            {splitDateTime(dateVal).date || '请选择日期'}
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                          <Calendar
+                            mode="single"
+                            selected={dateVal ? new Date(splitDateTime(dateVal).date) : undefined}
+                            onSelect={(d) => {
+                              if (d) {
+                                const { time } = splitDateTime(dateVal);
+                                updateField(dateField.key, `${formatDate(d)} ${time || '00:00'}`);
+                              }
+                            }}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <input
+                        type="time"
+                        value={splitDateTime(dateVal).time || '00:00'}
+                        onChange={(e) => {
+                          const { date } = splitDateTime(dateVal);
+                          if (date) {
+                            updateField(dateField.key, `${date} ${e.target.value}`);
+                          } else {
+                            updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
+                          }
+                        }}
+                        className="text-xs px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      />
+                    </div>
+                  </div>
+                )}
+            </div>
+          )}
+        </div>
+      );
+    }
     // textarea 长字段：纸面就地输入（contenteditable + 浮动工具栏：加粗/有序/无序列表）
     if (field.type === 'textarea') {
       const isBodyText = /主诉|现病史|既往史|个人史|家族史|婚育史|月经史|生育史|过敏史|用药史|体格检查|专科情况|专科检查|辅助检查|病例特点|拟诊讨论|病程记录|查房记录|护理记录|病情告知|病历摘要|治疗经过|诊疗经过|出院情况|出院医嘱|手术经过|会诊意见|健康教育|护理评估|护理计划|讨论意见|交班小结|阶段小结|康复计划|用药指导|饮食指导|一般检查|系统检查|鉴别诊断|诊疗计划|治疗计划|处理意见|评估|医嘱|报告|死亡|会诊|转科|交接班|随访|营养|疼痛|患者目前病情|目前病情|目前诊断|主要症状|体征|辅助检查结果|拒绝原因|患者声明|患者意见|转科原因|营养评估|疼痛评估|质控|培训记录|会议记录|工作总结|申请|处方|同意书|门诊诊断|诊断|初步诊断|影像检查报告|化验检查结果|其他检查资料|在线评估所见|疗效评估|患者提供资料|目前用药|病程\/症状持续时间|既往诊断/.test(field.label);
@@ -6013,7 +6352,7 @@ function renderFormSections(
               className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
             >
               {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
-              {field.type !== 'doctor' && field.label && (
+              {field.type !== 'doctor' && field.type !== 'nurse' && field.label && (
                 <span
                   className={`text-slate-700 text-left flex-shrink-0 font-bold ${stacked || field.fullWidth ? 'text-sm' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
                   style={!stacked && !field.fullWidth ? { width: labelWidth, paddingRight: '8px', whiteSpace: 'nowrap', flexShrink: 0, overflow: 'hidden', textOverflow: 'clip', fontSize: 'clamp(11px, 13px, 14px)' } : undefined}

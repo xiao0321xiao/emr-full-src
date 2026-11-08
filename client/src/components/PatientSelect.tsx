@@ -34,6 +34,33 @@ interface PatientSelectProps {
 }
 
 const PAGE_SIZE = 20;
+const RECENT_PATIENTS_KEY = 'emr_recent_patients';
+const MAX_RECENT = 5;
+
+function getRecentPatients(): Patient[] {
+  try {
+    const raw = localStorage.getItem(RECENT_PATIENTS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.slice(0, MAX_RECENT) as Patient[];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentPatient(patient: Patient) {
+  try {
+    const list = getRecentPatients().filter(
+      (p) => p.id !== patient.id,
+    );
+    list.unshift(patient);
+    const trimmed = list.slice(0, MAX_RECENT);
+    localStorage.setItem(RECENT_PATIENTS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore
+  }
+}
 
 function patientMasterToPatient(
   pm: PatientMaster,
@@ -78,6 +105,7 @@ export default function PatientSelect({
   const [loading, setLoading] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [page, setPage] = useState(1);
+  const [recentPatients, setRecentPatients] = useState<Patient[]>([]);
 
   // 录入 Dialog 状态
   const [createOpen, setCreateOpen] = useState(false);
@@ -120,6 +148,8 @@ export default function PatientSelect({
   // 打开选择器时加载全部患者（不输入也显示）
   useEffect(() => {
     if (!open) return;
+    // 加载最近使用患者
+    setRecentPatients(getRecentPatients());
     // 如果已有结果，不重复加载
     if (searchResults.length > 0) return;
     loadPatients('');
@@ -220,6 +250,7 @@ export default function PatientSelect({
 
   const handleSelect = (patient: Patient) => {
     setSelectedPatient(patient);
+    saveRecentPatient(patient);
     if (onChange) onChange(patient);
     if (useGlobal) setGlobalPatient(patient);
     setOpen(false);
@@ -298,7 +329,17 @@ export default function PatientSelect({
     return patient.outpatientNo || patient.patientNo || '—';
   };
 
-  const categoryButtons: { value: 'all' | 'inpatient' | 'outpatient'; label: string }[] = [
+  // 是否显示「最近使用」区块（仅在无搜索、无筛选、且有最近记录时显示）
+  const showRecent = useMemo(() => {
+    return (
+      !loading &&
+      search.trim() === '' &&
+      filterType === 'all' &&
+      recentPatients.length > 0
+    );
+  }, [loading, search, filterType, recentPatients]);
+
+  const categoryTabs: { value: 'all' | 'inpatient' | 'outpatient'; label: string }[] = [
     { value: 'all', label: '全部' },
     { value: 'outpatient', label: '门诊' },
     { value: 'inpatient', label: '住院' },
@@ -361,26 +402,31 @@ export default function PatientSelect({
           </div>
         </div>
 
-        {/* 分类按钮 */}
-        <div className="px-4 py-2 flex gap-1 border-b border-slate-100">
-          {categoryButtons.map((btn) => {
-            const active = filterType === btn.value;
-            return (
-              <button
-                key={btn.value}
-                type="button"
-                onClick={() => setFilterType(btn.value)}
-                className={cn(
-                  'px-3 py-1 text-xs font-medium rounded-md transition-colors',
-                  active
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 hover:bg-slate-100',
-                )}
-              >
-                {btn.label}
-              </button>
-            );
-          })}
+        {/* 分类 Tab */}
+        <div className="px-4 border-b border-slate-100">
+          <div className="flex gap-6">
+            {categoryTabs.map((tab) => {
+              const active = filterType === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setFilterType(tab.value)}
+                  className={cn(
+                    'relative py-2.5 text-sm font-medium transition-colors',
+                    active
+                      ? 'text-blue-600'
+                      : 'text-slate-500 hover:text-slate-700',
+                  )}
+                >
+                  {tab.label}
+                  {active && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* 表格区 */}
@@ -390,8 +436,13 @@ export default function PatientSelect({
               加载中...
             </div>
           ) : showEmptyHint ? (
-            <div className="py-12 text-center text-sm text-slate-400">
-              输入关键词搜索患者
+            <div className="py-10 px-4 text-center">
+              <User className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+              <p className="text-sm text-slate-500 mb-4">暂无患者，可直接录入</p>
+              <Button onClick={openCreateDialog} className="w-full">
+                <Plus className="w-4 h-4 mr-1.5" />
+                点击直接录入患者
+              </Button>
             </div>
           ) : showCreateEntry ? (
             <div className="py-8 px-4">
@@ -409,6 +460,24 @@ export default function PatientSelect({
             </div>
           ) : (
             <>
+              {/* 最近使用 */}
+              {showRecent && (
+                <div className="px-4 py-2 border-b border-slate-100">
+                  <div className="text-xs font-medium text-slate-400 mb-1.5">最近使用</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentPatients.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleSelect(p)}
+                        className="px-2.5 py-1 text-xs rounded-md bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                      >
+                        {p.name} · {p.gender} · {p.age}岁
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {/* 表头 */}
               <div className="px-4 py-2 sticky top-0 bg-white z-10 border-b border-slate-200">
                 <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-slate-600">

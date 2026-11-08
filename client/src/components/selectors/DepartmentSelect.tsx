@@ -15,6 +15,8 @@ interface DepartmentSelectBaseProps {
   disabled?: boolean;
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
+  /** 触发按钮额外样式类，用于控制高度等 */
+  triggerClassName?: string;
 }
 
 interface DepartmentSelectSingleProps extends DepartmentSelectBaseProps {
@@ -40,6 +42,7 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     allowCreate = true,
     onCreate,
     multiple = false,
+    triggerClassName = '',
   } = props;
 
   // 外部传入 departments 时用外部数据，否则走 hook 缓存
@@ -188,6 +191,7 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       width={width}
       disabled={disabled || loading}
       multiple={multiple}
+      triggerClassName={triggerClassName}
       emptyText="无匹配科室"
       createText={(kw) => `新建科室：${kw}`}
       renderItem={(item) => (
