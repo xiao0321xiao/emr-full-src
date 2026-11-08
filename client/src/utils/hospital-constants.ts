@@ -5,7 +5,7 @@
 
 export const HOSPITAL_CN_NAME = '奶龙国第一人民医院';
 
-export const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+export const HOSPITAL_EN_NAME = 'NAILONG FIRST PEOPLE\'S HOSPITAL';
 
 // ===== 页眉字号常量（DocHeader 等组件统一引用） =====
 

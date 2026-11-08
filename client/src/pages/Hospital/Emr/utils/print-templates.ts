@@ -1201,6 +1201,555 @@ export function buildTemporaryOrdersHtml(
 }
 
 // ============================================================
+// 门诊病历打印模板（1:1 复刻 PDF 模板）
+// ============================================================
+
+export interface OutpatientEmrPrintData {
+  /** 基本信息 */
+  patientName: string;
+  age: string;
+  gender: string;
+  registerNo: string;
+  visitType: string; // 就诊方式：门诊/急诊
+  examCooperation: string; // 查体合作度
+  occupation: string;
+  ethnicity: string; // 民族
+  nativePlace: string; // 籍贯
+  address: string; // 住址
+  department: string; // 就诊科室
+  visitDate: string; // 就诊日期（已格式化）
+  /** 正文内容 */
+  chiefComplaint: string; // 主诉
+  presentIllness: string; // 现病史（多行）
+  pastHistory: string; // 既往史（多行）
+  personalHistory: string; // 个人史（多行）
+  familyHistory: string; // 家族史（多行）
+  /** 体格检查 */
+  physicalExam: {
+    generalCondition: string; // 一般状况
+    neuropsychiatric: {
+      consciousness: string; // 意识
+      orientation: string; // 定向力
+      perception: string; // 感知觉
+      thinking: string; // 思维
+      emotion: string; // 情感
+      cognition: string; // 认知功能/自知力
+      willBehavior: string; // 意志行为
+    };
+    supplement?: string; // 补充说明
+  };
+  /** 辅助检查结果 */
+  auxiliaryExams: string[]; // 如 ["【待查】脑电图(EEG)", ...]
+  /** 诊断（编号列表） */
+  diagnoses: string[]; // 如 ["双相情感障碍，目前为混合发作", ...]
+  /** 诊疗意见 */
+  treatmentAdvice: {
+    treatmentPlan?: string; // 治疗计划
+    surgery?: string; // 手术
+    psychologicalAssessment?: string; // 心理测评
+    items: string[]; // 编号条目列表
+    qrCodeText?: string; // 二维码说明文字
+  };
+  /** Rx 处方 */
+  prescriptions: Array<{
+    name: string; // 药品名
+    spec: string; // 规格，如 300mg*100片（缓释）
+    manufacturer: string; // 厂家
+    quantity: string; // 数量，如 X 10盒
+    usage: string; // 用法
+  }>;
+  /** 签名医生 */
+  doctorName?: string;
+  signatureImg?: string;
+}
+
+/** 将纯文本按换行转为 <p> 段落 */
+function outpatientTextToParagraphs(text: string): string {
+  if (!text) return '<p>&nbsp;</p>';
+  return text
+    .split('\n')
+    .map((line) => `<p>${line || '&nbsp;'}</p>`)
+    .join('');
+}
+
+/** 构建门诊病历单页页眉 + 基本信息表格 + 起始正文 */
+function buildOutpatientHeaderAndInfo(
+  data: OutpatientEmrPrintData,
+  emblemUrl: string,
+  hospitalCn: string,
+  hospitalEn: string,
+): string {
+  const headerHtml = buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hospitalCn,
+    hospitalEn: hospitalEn,
+    title: '门（急）诊病历',
+    titleFontSize: 22,
+    titleLetterSpacing: '0.2em',
+    cnFontSize: 34,
+    enFontSize: 13,
+    cnLetterSpacing: '0.35em',
+    showDivider: false,
+    titleMarginTop: 10,
+    titleMarginBottom: 8,
+    hospitalBlockWidth: 420,
+    centered: true,
+    autoLetterSpacing: false,
+    enMaxLsEm: 0.5,
+  });
+
+  const infoRow = (cells: { label: string; value: string; fullWidth?: boolean }[]): string =>
+    `<tr>${cells
+      .map(
+        (c) =>
+          `<td class="outp-info-cell outp-info-label${c.fullWidth ? ' outp-label-span' : ''}">${c.label}</td>` +
+          `<td class="outp-info-cell outp-info-value${c.fullWidth ? ' outp-value-span' : ''}">${c.value || '&nbsp;'}</td>`,
+      )
+      .join('')}</tr>`;
+
+  return `
+    <div class="outp-letterhead">
+      ${headerHtml}
+      <table class="outp-info-table">
+        <colgroup>
+          <col style="width: 9%" />
+          <col style="width: 16%" />
+          <col style="width: 9%" />
+          <col style="width: 16%" />
+          <col style="width: 9%" />
+          <col style="width: 16%" />
+          <col style="width: 9%" />
+          <col style="width: 16%" />
+        </colgroup>
+        <tbody>
+          <tr>
+            <td class="outp-info-cell outp-info-label">姓　名</td>
+            <td class="outp-info-cell outp-info-value">${data.patientName}</td>
+            <td class="outp-info-cell outp-info-label">年　龄</td>
+            <td class="outp-info-cell outp-info-value">${data.age}</td>
+            <td class="outp-info-cell outp-info-label">性　别</td>
+            <td class="outp-info-cell outp-info-value">${data.gender}</td>
+            <td class="outp-info-cell outp-info-label">登记号</td>
+            <td class="outp-info-cell outp-info-value">${data.registerNo}</td>
+          </tr>
+          <tr>
+            <td class="outp-info-cell outp-info-label">就诊方式</td>
+            <td class="outp-info-cell outp-info-value">${data.visitType}</td>
+            <td class="outp-info-cell outp-info-label">查体合作度</td>
+            <td class="outp-info-cell outp-info-value">${data.examCooperation}</td>
+            <td class="outp-info-cell outp-info-label">职　业</td>
+            <td class="outp-info-cell outp-info-value" colspan="3">${data.occupation}</td>
+          </tr>
+          <tr>
+            <td class="outp-info-cell outp-info-label">民　族</td>
+            <td class="outp-info-cell outp-info-value">${data.ethnicity}</td>
+            <td class="outp-info-cell outp-info-label">籍　贯</td>
+            <td class="outp-info-cell outp-info-value" colspan="5">${data.nativePlace}</td>
+          </tr>
+          <tr class="outp-info-thick-bottom">
+            <td class="outp-info-cell outp-info-label">住　址</td>
+            <td class="outp-info-cell outp-info-value" colspan="7">${data.address}</td>
+          </tr>
+          <tr>
+            <td class="outp-info-cell outp-info-label">就诊科室</td>
+            <td class="outp-info-cell outp-info-value" colspan="5">${data.department}</td>
+            <td class="outp-info-cell outp-info-label">就诊日期</td>
+            <td class="outp-info-cell outp-info-value">${data.visitDate}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/** 构建门诊病历正文各区块 */
+function buildOutpatientBody(data: OutpatientEmrPrintData): string {
+  const pe = data.physicalExam;
+  const np = pe.neuropsychiatric;
+
+  const auxItems = data.auxiliaryExams.length > 0
+    ? `<div class="outp-aux-list">
+        ${data.auxiliaryExams.map((item) => `<div class="outp-aux-item">${item}</div>`).join('')}
+      </div>`
+    : '';
+
+  const diagnosisList = data.diagnoses.length > 0
+    ? `<ol class="outp-diagnosis-list">
+        ${data.diagnoses.map((d) => `<li>${d}</li>`).join('')}
+      </ol>`
+    : '<p class="outp-empty">&nbsp;</p>';
+
+  const advice = data.treatmentAdvice;
+  const adviceItems = advice.items.length > 0
+    ? `<ol class="outp-advice-list">
+        ${advice.items.map((item) => `<li>${item}</li>`).join('')}
+      </ol>`
+    : '';
+
+  const rxList = data.prescriptions.length > 0
+    ? `<ol class="outp-rx-list">
+        ${data.prescriptions
+          .map(
+            (rx) =>
+              `<li>
+                <div class="outp-rx-name">${rx.name}${rx.manufacturer ? `[${rx.manufacturer}]` : ''}${rx.spec ? `[${rx.spec}]` : ''}${rx.quantity ? ` ${rx.quantity}` : ''}</div>
+                <div class="outp-rx-usage">用法：${rx.usage}</div>
+              </li>`,
+          )
+          .join('')}
+      </ol>`
+    : '';
+
+  const qrCodeBlock = advice.qrCodeText
+    ? `<div class="outp-qr-code" aria-label="${advice.qrCodeText}">
+        <div class="outp-qr-placeholder">[二维码]</div>
+        <div class="outp-qr-text">${advice.qrCodeText}</div>
+      </div>`
+    : '';
+
+  return `
+    <div class="outp-body">
+      <!-- 主诉 -->
+      <div class="outp-section">
+        <span class="outp-section-label">主　诉</span>
+        <span class="outp-section-content outp-content-inline">${data.chiefComplaint || '&nbsp;'}</span>
+      </div>
+
+      <!-- 现病史 -->
+      <div class="outp-section">
+        <div class="outp-section-label">现 病 史</div>
+        <div class="outp-section-content outp-content-indented">
+          ${outpatientTextToParagraphs(data.presentIllness)}
+        </div>
+      </div>
+
+      <!-- 既往史 -->
+      <div class="outp-section">
+        <div class="outp-section-label">既 往 史</div>
+        <div class="outp-section-content outp-content-indented">
+          ${outpatientTextToParagraphs(data.pastHistory)}
+        </div>
+      </div>
+
+      <!-- 个人史 -->
+      <div class="outp-section">
+        <div class="outp-section-label">个 人 史</div>
+        <div class="outp-section-content outp-content-indented">
+          ${outpatientTextToParagraphs(data.personalHistory)}
+        </div>
+      </div>
+
+      <!-- 家族史 -->
+      <div class="outp-section">
+        <div class="outp-section-label">家 族 史</div>
+        <div class="outp-section-content outp-content-indented">
+          ${outpatientTextToParagraphs(data.familyHistory)}
+        </div>
+      </div>
+
+      <!-- 体格检查 -->
+      <div class="outp-section">
+        <div class="outp-section-label">体 格 检 查</div>
+        <div class="outp-section-content outp-content-indented">
+          <p class="outp-pe-sub">一般状况：${pe.generalCondition || '&nbsp;'}</p>
+          <p class="outp-pe-sub">神经精神检查：</p>
+          <div class="outp-pe-indent">
+            <p>意识：${np.consciousness || '&nbsp;'}</p>
+            <p>定向力：${np.orientation || '&nbsp;'}</p>
+            <p>感知觉：${np.perception || '&nbsp;'}</p>
+            <p>思维：${np.thinking || '&nbsp;'}</p>
+            <p>情感：${np.emotion || '&nbsp;'}</p>
+            <p>认知功能：${np.cognition || '&nbsp;'}</p>
+            <p>意志行为：${np.willBehavior || '&nbsp;'}</p>
+          </div>
+          ${pe.supplement ? `<p class="outp-pe-sub">补充说明：${pe.supplement}</p>` : ''}
+        </div>
+      </div>
+
+      <!-- 辅助检查结果 -->
+      <div class="outp-section">
+        <div class="outp-section-label">辅助检查结果</div>
+        <div class="outp-section-content outp-content-indented">
+          ${auxItems || '<p>&nbsp;</p>'}
+        </div>
+      </div>
+    </div>
+
+    <!-- 第二页内容：诊断 + 诊疗意见 + Rx 处方 -->
+    <div class="outp-body outp-body-page2">
+      <!-- 诊断 -->
+      <div class="outp-section">
+        <div class="outp-section-label">诊　　断</div>
+        <div class="outp-section-content outp-content-indented">
+          ${diagnosisList}
+        </div>
+      </div>
+
+      <!-- 诊疗意见 -->
+      <div class="outp-section">
+        <div class="outp-section-label">诊疗意见</div>
+        <div class="outp-section-content outp-content-indented">
+          ${advice.treatmentPlan ? `<p>治疗计划：${advice.treatmentPlan}</p>` : ''}
+          ${advice.surgery ? `<p>手术：${advice.surgery}</p>` : ''}
+          ${advice.psychologicalAssessment ? `<p>心理测评：${advice.psychologicalAssessment}</p>` : ''}
+          ${qrCodeBlock}
+          ${adviceItems}
+        </div>
+      </div>
+
+      <!-- Rx 处方 -->
+      <div class="outp-section">
+        <div class="outp-section-label outp-rx-label">R<span style="text-transform:none;">x</span></div>
+        <div class="outp-section-content outp-content-indented">
+          ${rxList || '<p class="outp-empty">&nbsp;</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * 构建完整门诊病历打印 HTML
+ * @param data 门诊病历结构化数据
+ * @param opts 页眉配置
+ * @returns 单张 a4-paper 包裹的完整 HTML（两页内容连续，打印时自然分页）
+ */
+export function buildOutpatientEmrPrintHtml(
+  data: OutpatientEmrPrintData,
+  opts: {
+    emblemUrl: string;
+    hospitalName?: string;
+    hospitalEn?: string;
+  },
+): string {
+  const hospitalCn = opts.hospitalName || HOSPITAL_CN_NAME;
+  const hospitalEn = opts.hospitalEn || HOSPITAL_EN_NAME;
+
+  const headerInfo = buildOutpatientHeaderAndInfo(data, opts.emblemUrl, hospitalCn, hospitalEn);
+  const body = buildOutpatientBody(data);
+
+  const signatureHtml = data.doctorName
+    ? buildSignatureBlockHtml({
+        doctorName: data.doctorName || '',
+        signatureImg: data.signatureImg || '',
+        date: formatSignatureDateTime(),
+        signLabel: '医师签名',
+      })
+    : '';
+
+  return `
+    <div class="outp-emr-wrapper">
+      ${headerInfo}
+      ${body}
+      ${signatureHtml}
+    </div>
+  `;
+}
+
+/** 门诊病历专用 CSS（拼到样式块里） */
+export const OUTPATIENT_EMR_CSS = `
+  .outp-emr-wrapper {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #000;
+    width: 100%;
+  }
+  .outp-letterhead {
+    margin-bottom: 10px;
+  }
+
+  /* 基本信息表格 */
+  .outp-info-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .outp-info-cell {
+    border: 1px solid #000;
+    padding: 4px 8px;
+    height: 28px;
+    vertical-align: middle;
+    line-height: 1.4;
+    box-sizing: border-box;
+    word-break: break-all;
+  }
+  .outp-info-label {
+    text-align: center;
+    background: #fff;
+    font-weight: normal;
+    white-space: nowrap;
+    letter-spacing: 0.15em;
+  }
+  .outp-info-value {
+    text-align: left;
+    padding-left: 10px;
+  }
+  /* 住址行底部粗分隔线（区分基本信息与就诊信息） */
+  .outp-info-thick-bottom td {
+    border-bottom: 2px solid #000 !important;
+  }
+
+  /* 正文区块 */
+  .outp-body {
+    font-size: 14px;
+    line-height: 1.8;
+    margin-top: 6px;
+  }
+  .outp-section {
+    margin-bottom: 6px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .outp-section-label {
+    display: inline-block;
+    font-weight: bold;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-character;
+    width: 5em;
+    min-width: 5em;
+    white-space: nowrap;
+    vertical-align: top;
+    flex-shrink: 0;
+    float: left;
+    line-height: 1.8;
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+  }
+  .outp-section-content {
+    display: block;
+    overflow: hidden;
+    min-height: 1.8em;
+  }
+  .outp-content-inline {
+    line-height: 1.8;
+    padding-left: 2px;
+  }
+  .outp-content-indented {
+    padding-left: 2em;
+    text-indent: 0;
+  }
+  .outp-content-indented p {
+    margin: 0;
+    padding: 0;
+    text-indent: 0;
+  }
+
+  /* 体格检查 */
+  .outp-pe-sub {
+    font-weight: bold;
+    margin: 2px 0 !important;
+    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+  }
+  .outp-pe-indent {
+    padding-left: 2em;
+    margin: 2px 0;
+  }
+  .outp-pe-indent p {
+    margin: 0;
+    line-height: 1.7;
+  }
+
+  /* 辅助检查列表 */
+  .outp-aux-list {
+    line-height: 1.8;
+  }
+  .outp-aux-item {
+    line-height: 1.8;
+  }
+
+  /* 诊断编号列表 */
+  .outp-diagnosis-list {
+    margin: 0;
+    padding-left: 0;
+    list-style-position: inside;
+    list-style-type: decimal;
+  }
+  .outp-diagnosis-list li {
+    line-height: 1.9;
+    padding-left: 0;
+    text-indent: 0;
+  }
+  .outp-diagnosis-list li::marker {
+    font-weight: normal;
+  }
+
+  /* 诊疗意见列表 */
+  .outp-advice-list {
+    margin: 4px 0 0;
+    padding-left: 0;
+    list-style-position: inside;
+    list-style-type: decimal;
+  }
+  .outp-advice-list li {
+    line-height: 1.9;
+  }
+
+  /* 二维码 */
+  .outp-qr-code {
+    float: right;
+    margin: 4px 0 8px 12px;
+    text-align: center;
+    width: 80px;
+  }
+  .outp-qr-placeholder {
+    width: 80px;
+    height: 80px;
+    border: 1px solid #999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #999;
+    margin: 0 auto 4px;
+  }
+  .outp-qr-text {
+    font-size: 11px;
+    color: #333;
+    line-height: 1.3;
+  }
+
+  /* Rx 处方 */
+  .outp-rx-label {
+    font-style: italic;
+    font-size: 18px;
+    font-family: "Times New Roman", Times, serif;
+    font-weight: bold;
+    letter-spacing: 0;
+    text-align: left;
+    width: auto;
+    min-width: auto;
+    float: none;
+    display: block;
+    margin-bottom: 4px;
+    margin-top: 4px;
+  }
+  .outp-rx-list {
+    margin: 0;
+    padding-left: 0;
+    list-style-position: inside;
+    list-style-type: decimal;
+  }
+  .outp-rx-list li {
+    line-height: 1.7;
+    margin-bottom: 4px;
+  }
+  .outp-rx-name {
+    font-weight: bold;
+    display: inline;
+  }
+  .outp-rx-usage {
+    text-indent: 2em;
+    line-height: 1.7;
+  }
+  .outp-empty { color: #bbb; }
+`;
+
+// ============================================================
 // 合并多份文书为一册完整 HTML 文档
 // ============================================================
 
@@ -1504,6 +2053,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   ${PRINT_HEADER_CSS}
   ${EMR_SECTION_TITLE_CSS}
   ${SIGNATURE_BLOCK_CSS}
+  ${OUTPATIENT_EMR_CSS}
 
   /* 页眉底边 + 患者信息栏 */
   .print-letterhead {
