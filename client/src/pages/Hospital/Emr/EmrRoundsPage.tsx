@@ -32,7 +32,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
@@ -315,8 +315,8 @@ export default function EmrRoundsPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
     const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';

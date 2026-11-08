@@ -25,7 +25,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -88,8 +88,8 @@ export default function QualityArchivePage() {
 
   const buildPrintHtml = (): string => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const esc = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const today = new Date().toLocaleDateString('zh-CN');
@@ -338,14 +338,14 @@ export default function QualityArchivePage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={nailongEmblem}
+              src={hospitalEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"
               style={{ height: '52px', width: '52px' }}
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                  奶龙国第一人民医院
+                  乐康医院
                 </div>
                 <div
                   className="text-xs text-slate-500 mt-0.5"

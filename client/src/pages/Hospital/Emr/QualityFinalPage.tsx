@@ -30,7 +30,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -117,8 +117,8 @@ export default function QualityFinalPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const esc = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const today = new Date().toLocaleDateString('zh-CN');

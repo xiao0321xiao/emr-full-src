@@ -2162,7 +2162,7 @@ export default function ClinicWorkstationPage() {
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
     const templateHeaderHtml = buildPrintHeaderHtml({
       emblemUrl: new URL(nailongEmblem, window.location.href).href,
-      hospitalName: '奶龙国第一人民医院',
+      hospitalName: '乐康医院',
       hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
       title: '门诊病历',
       titleLetterSpacing: '0.3em',
@@ -2502,7 +2502,7 @@ export default function ClinicWorkstationPage() {
 <body>
   ${buildPrintHeaderHtml({
     emblemUrl,
-    hospitalName: '奶龙国第一人民医院',
+    hospitalName: '乐康医院',
     hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
     title: '门诊病历',
     titleLetterSpacing: '0.3em',
@@ -4398,10 +4398,10 @@ export default function ClinicWorkstationPage() {
                   />
                   <div>
                    <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
-                       奶龙国第一人民医院
+                       乐康医院
                      </div>
                      <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
-                       NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                       LEKANG HOSPITAL
                      </div>
                   </div>
                 </div>

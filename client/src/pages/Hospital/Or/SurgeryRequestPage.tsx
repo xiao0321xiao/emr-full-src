@@ -1304,8 +1304,8 @@ export default function SurgeryRequestPage() {
   <div class="sr-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
-      hospitalName: '奶龙国第一人民医院',
-      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
+      hospitalName: '乐康医院',
+      hospitalEn: "LEKANG HOSPITAL",
       title: '手 术 申 请 单',
       titleEn: 'SURGERY REQUEST FORM',
       rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,

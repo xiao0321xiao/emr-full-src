@@ -23,7 +23,6 @@ import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
@@ -719,8 +718,53 @@ export function buildPrintHtml(
        print-color-adjust: exact;
        background: #fff;
      }
-    /* 统一页眉样式 */
-    ${PRINT_HEADER_CSS}
+    .record-header {
+      margin-bottom: 4px;
+      break-after: avoid;
+      page-break-after: avoid;
+      position: relative;
+    }
+    .hospital-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .hospital-logo {
+      height: 70px;
+      width: 70px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .hospital-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .hospital-name {
+      font-size: 24pt;
+      font-weight: bold;
+      color: #1a202c;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .hospital-en {
+      font-size: 11pt;
+      color: #4a5568;
+      letter-spacing: 0.18em;
+      font-family: Georgia, serif;
+      margin-top: 4px;
+      line-height: 1.2;
+    }
+    .record-title {
+      text-align: center;
+      font-size: 18pt;
+      font-weight: bold;
+      letter-spacing: 0.3em;
+      color: #1a202c;
+      margin-top: 8px;
+    }
     .patient-row {
       display: flex;
       justify-content: space-between;
@@ -959,25 +1003,27 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   ${buildPrintHeaderHtml({
-     emblemUrl: nailongEmblem,
-     hospitalName: '奶龙国第一人民医院',
-     hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
-     title: '门（急）诊病历',
-     showDivider: false,
-     bottomInfoHtml: `
-       <div class="patient-row">
-         <span>姓名：${record.patientName || '____________'}</span>
-         <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
-         <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
-         <span>登记号：${record.recordNo}</span>
-       </div>
-       <div class="patient-row second">
-         <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
-         <span>就诊日期：${visitDateStr}</span>
-       </div>
-     `,
-   })}
+   <div class="record-header">
+    <div class="hospital-row">
+      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+      <div class="hospital-text">
+        <div class="hospital-name">乐康医院</div>
+        <div class="hospital-en">乐康医院</div>
+      </div>
+    </div>
+    <div class="record-title">门（急）诊病历</div>
+  </div>
+
+  <div class="patient-row">
+    <span>姓名：${record.patientName || '____________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
+    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
+    <span>登记号：${record.recordNo}</span>
+  </div>
+     <div class="patient-row second">
+       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
+       <span>就诊日期：${visitDateStr}</span>
+     </div>
 
    ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}
@@ -1133,7 +1179,7 @@ export async function exportClinicRecordImage(
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');

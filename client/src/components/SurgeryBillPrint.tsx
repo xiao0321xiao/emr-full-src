@@ -226,7 +226,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
       <div className="a4-paper padding-consent" style={paperContentStyle}>
         <PrintDocumentHeader
           title="手术费用清单"
-          hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
+          hospitalEnName="LEKANG HOSPITAL"
           cnFontSize={24}
           enFontSize={13}
           cnLetterSpacing="2px"

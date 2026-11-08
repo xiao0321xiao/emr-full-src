@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { ClinicRecord } from '@client/src/data/clinic';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import PagedA4Container from '@client/src/components/PagedA4Container';
 import './a4-stacking.css';
 
@@ -583,21 +583,22 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
                 {value.doctorName ? (
                   <div className="flex flex-col items-end">
                     {(() => {
+                      const sigUrl = getDoctorSignature(value.doctorName);
+                      const hasSig = Boolean(sigUrl);
                       const sigHidden = (value.signatureHidden || []).includes(value.doctorName);
-                      if (sigHidden) {
-                        // 业务隐藏签名：显示宋体姓名（与纸面风格一致）
+                      if (hasSig && !sigHidden) {
                         return (
-                          <span className="text-slate-800" style={PAPER_FONT}>
-                            {value.doctorName}
-                          </span>
+                          <SigImage
+                            src={sigUrl}
+                            name={value.doctorName}
+                            height={40}
+                          />
                         );
                       }
-                      // 有签名图时展示图片，加载失败自动回退为楷体姓名（绝不出现破图）
                       return (
-                        <DoctorSignatureDisplay
-                          doctorName={value.doctorName}
-                          height={40}
-                        />
+                        <span className="text-slate-800" style={PAPER_FONT}>
+                          {value.doctorName}
+                        </span>
                       );
                     })()}
                   </div>
@@ -692,3 +693,49 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
 };
 
 export default ClinicRecordEditor;
+
+// ====== 签名图组件（原生 img + onError 楷体回落，无破图） ======
+interface SigImageProps {
+  src: string;
+  name: string;
+  height?: number;
+  className?: string;
+}
+
+const SigImage: React.FC<SigImageProps> = ({ src, name, height = 40, className = '' }) => {
+  const [errored, setErrored] = useState(false);
+  useEffect(() => setErrored(false), [src]);
+  if (errored || !src) {
+    return (
+      <span
+        className={className}
+        style={{
+          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
+          color: '#1a202c',
+          fontSize: `${height}px`,
+          lineHeight: 1,
+          display: 'inline-block',
+          verticalAlign: 'middle',
+        }}
+      >
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`${name}签名`}
+      className={className}
+      style={{
+        height: `${height}px`,
+        width: 'auto',
+        objectFit: 'contain',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        background: 'transparent',
+      }}
+      onError={() => setErrored(true)}
+    />
+  );
+};

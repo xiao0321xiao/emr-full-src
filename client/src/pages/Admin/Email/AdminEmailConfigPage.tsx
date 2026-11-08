@@ -562,7 +562,7 @@ const AdminEmailConfigPage: React.FC = () => {
                         ) =>
                           setConfig({ ...config, fromName: e.target.value })
                         }
-                        placeholder="奶龙国第一人民医院"
+                        placeholder="乐康医院"
                         className="h-10"
                       />
                     </div>

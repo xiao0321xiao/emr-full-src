@@ -8,7 +8,7 @@ import {
 import { buildSignatureBlockHtml, SIGNATURE_BLOCK_CSS, formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import type { Patient } from '@client/src/data/patients';
 import type { EmrDocumentItem } from '../EmrPrintPage';
 import type { HisInpatient, HisVitalSign, HisNursingRecord } from '@shared/api.interface';

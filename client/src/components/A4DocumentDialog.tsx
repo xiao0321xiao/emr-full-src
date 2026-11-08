@@ -736,7 +736,7 @@ function buildGenericEmailHtml(patientName: string, docName: string, recordNo: s
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit',
   });
-  const hospitalName = '奶龙国第一人民医院';
+  const hospitalName = '乐康医院';
   const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 
   return `

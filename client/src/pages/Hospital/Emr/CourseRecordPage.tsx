@@ -18,7 +18,7 @@ import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -590,8 +590,8 @@ function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string
 
 // ============== 页面组件 ==============
 
-const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
-const HOSPITAL_EN_DEFAULT = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_NAME_DEFAULT = '乐康医院';
+const HOSPITAL_EN_DEFAULT = "LEKANG HOSPITAL";
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();
@@ -613,8 +613,8 @@ export default function CourseRecordPage() {
   const hEn = hospitalEnName || HOSPITAL_EN_DEFAULT;
 
   const emblemUrl = useMemo(() => {
-    if (typeof window === 'undefined') return nailongEmblem;
-    return new URL(nailongEmblem, window.location.href).href;
+    if (typeof window === 'undefined') return hospitalEmblem;
+    return new URL(hospitalEmblem, window.location.href).href;
   }, []);
 
   // 构建查看模式 HTML（同一套渲染函数）

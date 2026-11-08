@@ -355,8 +355,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalName="奶龙国第一人民医院"
-          hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
+          hospitalName="乐康医院"
+          hospitalEnName="LEKANG HOSPITAL"
           title="手术申请单"
           cnFontSize={24}
           cnLetterSpacing="2px"

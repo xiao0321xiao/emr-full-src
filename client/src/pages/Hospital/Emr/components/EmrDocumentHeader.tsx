@@ -5,7 +5,7 @@ import { Image } from '@client/src/components/ui/image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import '@client/src/components/a4-stacking.css';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { PagedA4Container } from '@client/src/components/PagedA4Container';
 import type { Patient } from '@client/src/data/patients';
@@ -95,8 +95,8 @@ export function EmrDocumentHeader({
   const dash = '—';
 
   const emblemUrl = typeof window !== 'undefined'
-    ? new URL(nailongEmblem, window.location.href).href
-    : nailongEmblem;
+    ? new URL(hospitalEmblem, window.location.href).href
+    : hospitalEmblem;
 
   // 院徽大小 = 中文字号 × 1.28
   const CN_FONT_SIZE = 22;

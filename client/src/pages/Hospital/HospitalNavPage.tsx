@@ -94,7 +94,7 @@ const categories: CategorySection[] = [
     accent: 'border-l-blue-600',
     systems: [
       {
-        name: '奶龙国第一人民医院 HIS',
+        name: '乐康医院 HIS',
         description: '住院/门诊/收费/药房 一体化医院信息管理',
         path: '/his',
         icon: <Building2 size={28} />,
@@ -344,7 +344,7 @@ export default function HospitalNavPage() {
               </div>
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                  奶龙国第一人民医院
+                  乐康医院
                 </h1>
                 <p className="text-blue-200 text-sm md:text-base mt-1">
                   数字化医院一站式工作台
@@ -537,7 +537,7 @@ export default function HospitalNavPage() {
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">
-          <p>奶龙国第一人民医院 · 数字化医院整体解决方案</p>
+          <p>乐康医院 · 数字化医院整体解决方案</p>
           <p className="mt-1">
             共 {categories.reduce((sum, c) => sum + c.systems.length, 0)} 个业务系统 · 全院一体化
           </p>

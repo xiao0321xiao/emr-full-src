@@ -18,7 +18,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { DateTimePicker, getNowDateTime, formatDateTimeDisplay } from '@client/src/components/ui/date-time-picker';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -212,8 +212,8 @@ export default function EmrInpatientRecordPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
     const sigUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -497,10 +497,10 @@ export default function EmrInpatientRecordPage() {
           {/* 医院抬头 */}
           <div className="print-header">
             <div className="flex items-center justify-center gap-3">
-              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div className="text-center">
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">乐康医院</div>
+                 <div className="print-hospital-en">LEKANG HOSPITAL</div>
               </div>
             </div>
             <div className="print-patient-info">

@@ -2328,7 +2328,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          奶龙国第一人民医院
+                          乐康医院
                         </div>
                         <div
                           style={{
@@ -2344,7 +2344,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                          LEKANG HOSPITAL
                         </div>
                       </div>
                     </div>

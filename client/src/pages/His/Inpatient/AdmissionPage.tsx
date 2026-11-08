@@ -1356,8 +1356,8 @@ export default function AdmissionPage() {
   <div class="hc-body">
     ${buildPrintHeaderHtml({
       emblemUrl: new URL(nailongEmblem, window.location.href).href,
-      hospitalName: '奶龙国第一人民医院',
-      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
+      hospitalName: '乐康医院',
+      hospitalEn: "LEKANG HOSPITAL",
       title: '住　　院　　证',
       cnFontSize: 32,
       cnLetterSpacing: '2px',

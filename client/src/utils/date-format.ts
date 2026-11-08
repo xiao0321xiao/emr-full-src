@@ -64,6 +64,24 @@ export function fmtAuto(input: string | Date | number | null | undefined): strin
   return fmtDateTime(d);
 }
 
+/**
+ * 安全的智能格式化：优先检测是否为 ISO 日期字符串（含 T/Z），
+ * 是则按本地时间格式化去除 T/Z；否则退化为 fmtAuto。
+ * 用于任何不确定来源的日期字符串显示场景。
+ */
+export function fmtAutoSafe(input: string | Date | number | null | undefined): string {
+  if (typeof input === 'string' && input && /^\d{4}-\d{2}-\d{2}T/.test(input)) {
+    const d = parseDate(input);
+    if (!d) return input;
+    const h = d.getHours();
+    const m = d.getMinutes();
+    const s = d.getSeconds();
+    if (h === 0 && m === 0 && s === 0) return fmtDate(d);
+    return fmtDateTime(d);
+  }
+  return fmtAuto(input);
+}
+
 /** 列表时间显示：今天的显示 HH:mm，今年的显示 MM-DD HH:mm，往年显示 YYYY-MM-DD */
 export function fmtListTime(input: string | Date | number | null | undefined): string {
   const d = parseDate(input);

@@ -92,7 +92,7 @@ export default function HisLoginDialog({
           </div>
           <div className="text-left">
             <DialogTitle className="text-lg font-bold" style={{ color: '#dd6b20' }}>
-              奶龙国第一人民医院
+              乐康医院
             </DialogTitle>
             <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
           </div>

@@ -43,7 +43,7 @@ import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -282,8 +282,8 @@ export default function EmrTemporaryOrdersPage() {
 
   const buildPrintHtml = (): string => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const rowsHtml = orders.length === 0
       ? '<tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
@@ -550,15 +550,15 @@ export default function EmrTemporaryOrdersPage() {
       <div className="max-w-4xl mx-auto" data-print-content>
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
-            <Image
-              src={nailongEmblem}
+            <img
+              src={hospitalEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"
               style={{ height: '52px', width: '52px' }}
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 乐康医院
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"

@@ -81,7 +81,7 @@ export interface ExamRequestPrintHandle {
 export const ExamRequestPrint = forwardRef<
   ExamRequestPrintHandle,
   ExamRequestPrintProps
->(({ request, hospitalName = '奶龙国第一人民医院' }, ref) => {
+>(({ request, hospitalName = '乐康医院' }, ref) => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const requestTypeName =

@@ -9,7 +9,7 @@ import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
 import type { HisOrder } from '@shared/api.interface';
 
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -142,7 +142,7 @@ function MedicalRecordCover({
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3">
             <Image
-              src={nailongEmblem}
+              src={hospitalEmblem}
               alt="院徽"
               style={{ width: 67, height: 67, borderRadius: '50%', objectFit: 'cover' }}
             />
@@ -155,7 +155,7 @@ function MedicalRecordCover({
                   letterSpacing: '2px',
                 }}
               >
-                奶龙国第一人民医院
+                乐康医院
               </div>
               <div
                 style={{
@@ -166,7 +166,7 @@ function MedicalRecordCover({
                   marginTop: 2,
                 }}
               >
-                NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                LEKANG HOSPITAL
               </div>
             </div>
           </div>
@@ -571,8 +571,8 @@ export default function EmrPrintPreview({
   // 构建 items 与封面页 HTML
   useEffect(() => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const newItems = buildAllDocItems({
       documents,

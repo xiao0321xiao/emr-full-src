@@ -1,9 +1,9 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { fmtDate, fmtDateTime, fmtDateTimeFull, fmtAuto } from '@client/src/utils/date-format';
+import { fmtDate, fmtDateTime, fmtDateTimeFull, fmtAuto, fmtAutoSafe } from '@client/src/utils/date-format';
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import type { DocRecord } from '@client/src/utils/doc-storage';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 
 // ============================================================
 // 中英文 section 名称映射（view 版：混合大小写标题风格）
@@ -281,10 +281,16 @@ export function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化
+  // 获取打印值：日期字段格式化（任何看起来像 ISO 日期的值都统一格式化，去除 T/Z）
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    if (typeof val === 'string' && val) {
+      // 值本身看起来是 ISO 日期（带 T 和 Z/T），强制格式化
+      if (/^\d{4}-\d{2}-\d{2}T/.test(val)) {
+        return fmtDateTime(val);
+      }
+    }
     if (field.type === 'date' && val) {
       const d = new Date(val);
       if (!isNaN(d.getTime()) && !/\d+:\d+/.test(val)) {
@@ -382,7 +388,7 @@ export function buildPrintSections(
       const isFirstSameName = si === 0 && titleText === template.name.trim();
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${getSectionEnglish(titleText) ? `<div class="section-title-en">${getSectionEnglish(titleText)}</div>` : ''}`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}
@@ -485,14 +491,27 @@ export function buildViewDocumentHtml(
     .section-title {
       font-weight: 700;
       font-size: 16px;
-      margin: 16px 0 8px;
+      margin: 16px 0 2px;
       padding: 0;
       border: none;
       page-break-after: avoid;
       break-after: avoid;
       color: #000;
       letter-spacing: 1px;
-      text-align: left;
+      text-align: center;
+    }
+    .section-title-en {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 400;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      font-family: SimSun, 'Songti SC', serif;
+      white-space: nowrap;
+      page-break-before: avoid;
+      break-before: avoid;
     }
     .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
     .consent-doc .section-body + .section-title { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
@@ -809,7 +828,7 @@ export function buildViewDocumentHtml(
       </div>`;
   }
 
-  const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+  const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
 
   // 构建表头 HTML
   let headerHtml: string;
@@ -908,7 +927,7 @@ export function buildViewDocumentHtml(
       ${isConsent ? subtitleHtml : ''}
       ${firstCourseRecord ? `<div style="margin: 8px 0 16px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; page-break-inside: avoid; break-inside: avoid;">
         <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #334155;">首次病程记录</div>
-        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? new Date(firstCourseRecord.createdAt).toLocaleString('zh-CN') : '—'}</div>
+        <div style="font-size: 12px; color: #64748b; margin-bottom: 4px;">记录时间：${firstCourseRecord.createdAt ? fmtDateTime(firstCourseRecord.createdAt) : '—'}</div>
         <div style="font-size: 13px; color: #1e293b; line-height: 1.6; white-space: pre-wrap;">${(firstCourseRecord.formData?.caseFeature || '').toString().slice(0, 500)}${(firstCourseRecord.formData?.caseFeature || '').toString().length > 500 ? '...' : ''}</div>
       </div>` : (template.id === 17 ? `<div style="margin: 8px 0 16px; padding: 12px 14px; border: 1px dashed #f59e0b; border-radius: 4px; background: #fffbeb; page-break-inside: avoid;">
         <div style="font-size: 13px; color: #b45309; font-weight: 500;">首次病程记录未完成</div>

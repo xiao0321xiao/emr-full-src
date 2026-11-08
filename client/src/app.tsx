@@ -518,7 +518,7 @@ const getPageTitle = (pathname: string): string => {
       return entry.title;
     }
   }
-  return '奶龙国第一人民医院';
+  return '乐康医院';
 };
 
 const RoutesComponent = () => {
@@ -527,7 +527,7 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    const fullTitle = `${pageTitle} - 奶龙国第一人民医院`;
+    const fullTitle = `${pageTitle} - 乐康医院`;
     document.title = fullTitle;
     const timer = window.setTimeout(() => {
       document.title = fullTitle;

@@ -26,7 +26,7 @@ import { buildMultiDocPrintHtml } from './utils/print-templates';
 import { buildAllDocItems } from './utils/build-doc-items';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
 import { getInpatient, listOrders, listVitalSigns, listNursingRecords } from '@client/src/api/his';
@@ -676,8 +676,8 @@ export default function EmrPrintPage() {
     const fileName = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
 
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const items = buildAllDocItems({
       documents: selectedDocs,

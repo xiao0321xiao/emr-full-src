@@ -58,8 +58,9 @@ import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { fmtDate, fmtDateTime } from '@client/src/utils/date-format';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
@@ -447,8 +448,8 @@ export default function OutpatientPrescriptionPage() {
 
   const buildPrintHtml = (): string => {
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const source = isCreating
       ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString() }
@@ -456,7 +457,7 @@ export default function OutpatientPrescriptionPage() {
         ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
         : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString() };
 
-    const printDate = new Date(source.createdAt).toLocaleDateString('zh-CN');
+    const printDate = source.createdAt ? fmtDate(source.createdAt) : '';
     const doctorName = source.prescribingDoctor || '乐可';
     const docSigUrl = getDoctorSignature(doctorName);
     const pharmacistSigUrl = getDoctorSignature('张药师');
@@ -739,7 +740,7 @@ export default function OutpatientPrescriptionPage() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  {new Date(p.createdAt).toLocaleString('zh-CN')}
+                  {p.createdAt ? fmtDateTime(p.createdAt) : ''}
                 </div>
               </button>
             ))}

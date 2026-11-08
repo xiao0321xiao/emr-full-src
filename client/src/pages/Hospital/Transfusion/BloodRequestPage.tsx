@@ -516,8 +516,8 @@ export default function BloodRequestPage() {
   <div class="print-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
-      hospitalName: '奶龙国第一人民医院',
-      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
+      hospitalName: '乐康医院',
+      hospitalEn: "LEKANG HOSPITAL",
       title,
       titleEn,
       rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
