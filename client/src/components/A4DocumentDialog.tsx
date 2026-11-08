@@ -300,13 +300,18 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
               html: docHtml,
               filename,
             });
-            const sizeBytes = Math.round((pdfResult.base64.length * 3) / 4);
-            setEmailAttachments([{
-              filename: pdfResult.filename,
-              contentBase64: pdfResult.base64,
-              size: formatFileSize(sizeBytes),
-              type: 'application/pdf',
-            }]);
+            if (pdfResult) {
+              const sizeBytes = Math.round((pdfResult.base64.length * 3) / 4);
+              setEmailAttachments([{
+                filename: pdfResult.filename,
+                contentBase64: pdfResult.base64,
+                size: formatFileSize(sizeBytes),
+                type: 'application/pdf',
+              }]);
+            } else {
+              logger.warn('生成PDF附件失败：未找到可渲染页面');
+              setEmailAttachments([]);
+            }
           } catch (pdfErr) {
             logger.warn('生成PDF附件失败', pdfErr);
             setEmailAttachments([]);

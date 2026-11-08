@@ -14,6 +14,8 @@ import type {
 } from '@shared/api.interface';
 import { ASSESSMENT_CODE_STATUS_LABELS, ASSESSMENT_CODE_TYPE_LABELS } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const statusColor: Record<AssessmentCodeStatus, string> = {
   active: 'bg-green-100 text-green-700',
@@ -60,14 +62,14 @@ export const AssessmentCodeManagePage: React.FC = () => {
   }, [page, statusFilter, typeFilter, keyword, pageSize]);
 
   const handleVoid = async (id: string) => {
-    if (!confirm('确定要作废此测评码吗？作废后不可恢复。')) return;
+    if (!await showConfirm('确定要作废此测评码吗？作废后不可恢复。')) return;
     setActionLoading(true);
     try {
       await voidAssessmentCode(id);
       void loadList();
     } catch (err) {
       logger.error('作废失败', err);
-      alert('作废失败');
+      toast('作废失败');
     } finally {
       setActionLoading(false);
     }
@@ -83,7 +85,7 @@ export const AssessmentCodeManagePage: React.FC = () => {
       void loadList();
     } catch (err) {
       logger.error('续期失败', err);
-      alert('续期失败');
+      toast('续期失败');
     } finally {
       setActionLoading(false);
     }
@@ -338,19 +340,19 @@ function CreateCodeModal({
 
   const handleSubmit = async () => {
     if (!scaleKey) {
-      alert('请选择量表');
+      toast('请选择量表');
       return;
     }
     if (!expiresAt) {
-      alert('请选择有效期');
+      toast('请选择有效期');
       return;
     }
     if (type === 'single' && !patientName.trim()) {
-      alert('请输入患者姓名');
+      toast('请输入患者姓名');
       return;
     }
     if (type === 'batch' && count < 1) {
-      alert('请输入生成数量');
+      toast('请输入生成数量');
       return;
     }
 
@@ -380,7 +382,7 @@ function CreateCodeModal({
       }
     } catch (err) {
       logger.error('生成失败', err);
-      alert('生成失败');
+      toast('生成失败');
     } finally {
       setLoading(false);
     }

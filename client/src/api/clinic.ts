@@ -111,6 +111,40 @@ export async function adminBatchDeleteClinicRecords(
   return res.data;
 }
 
+// ========== 门诊患者搜索（兜底用） ==========
+
+export async function searchPatients(params: {
+  keyword: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<import('@client/src/data/patients').Patient[]> {
+  try {
+    const res = await axiosForBackend.get('/api/clinic/patients/search', {
+      params,
+    });
+    const items: import('@shared/api.interface').PatientSearchItem[] = res.data?.items ?? [];
+    return items.map((item) => ({
+      id: item.id,
+      patientNo: item.patientNo,
+      outpatientNo: item.outpatientNo,
+      inpatientNo: item.inpatientNo,
+      name: item.name,
+      gender: item.gender || '',
+      age: item.age || '',
+      phone: item.phone || '',
+      email: item.email,
+      idCard: item.idCard || '',
+      address: item.address || '',
+      department: item.department || '',
+      diagnosis: item.diagnosis || '',
+      patientType: item.patientType || 'outpatient',
+      status: item.status,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // ========== 住院证 ==========
 
 export async function listHospitalCertificatesByClinic(

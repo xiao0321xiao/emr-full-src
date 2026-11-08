@@ -168,7 +168,7 @@
     break-after: auto;
   }
 
-  /* 同意书打印净化：隐藏 canvas 内非打印内容（与 consent-page 行为一致） */
+/* 同意书打印净化：隐藏 canvas 内非打印内容（与 consent-page 行为一致） */
   body.consent-print-mode .a4-canvas > *:not([data-print-content]) {
     display: none !important;
   }
@@ -184,6 +184,7 @@
     background: #fff !important;
     overflow: visible !important;
   }
+
 }
 
 /* ===== 页脚 ===== */
@@ -330,4 +331,19 @@
 .a4-dialog-content .a4-canvas {
   flex: 1;
   min-height: 0;
+}
+
+/* ===== 内容自带 A4 边距时，与外层纸容器配合 ===== */
+/* 当 .a4-paper 内的内容元素自身已有 20mm padding 时，
+   内容层的 padding 归零，由外层纸负责边距，避免双层 40mm。
+   打印时走 @page margin，内容层 padding 同样为 0，保持屏幕与打印 1:1。 */
+.a4-paper .a4-doc-content,
+.a4-paper .print-body-inner {
+  padding: 0 !important;
+}
+
+/* iframe 模式下：外层纸没有 padding，内容层自身负责 20mm，
+   此时不要去掉内容层的 padding（避免变成 0mm）。 */
+.a4-paper.iframe-a4-mode .a4-doc-content {
+  padding: 20mm !important;
 }

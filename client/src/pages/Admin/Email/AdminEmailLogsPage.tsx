@@ -34,6 +34,7 @@ import {
   Eye,
 } from 'lucide-react';
 import type { EmailLogItem } from '@shared/api.interface';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const STATUS_OPTIONS = [
   { value: '', label: '全部状态' },
@@ -126,7 +127,7 @@ const AdminEmailLogsPage: React.FC = () => {
   };
 
   const handleResend = async (id: string) => {
-    if (!confirm('确定要重新发送这封邮件吗？')) return;
+    if (!await showConfirm('确定要重新发送这封邮件吗？')) return;
     setResendingId(id);
     try {
       const result = await resendEmailLog(id);

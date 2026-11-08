@@ -17,5 +17,4 @@ export type { DiagnosisItem } from './DiagnosisSelect';
 export { DiagnosisDialog } from './DiagnosisDialog';
 export type { DiagnosisDialogItem } from './DiagnosisDialog';
 export { DiagnosisSelectField } from './DiagnosisSelectField';
-export type { DiagnosisDialogItem } from './DiagnosisSelectField';
 export { SurgerySelect } from './SurgerySelect';

@@ -23,11 +23,11 @@ export interface UserInfo {
   department: string;
   education: string;
   maritalStatus: string;
-  inpatientNo: string;
-  outpatientNo: string;
-  bedNo: string;
-  diagnosis: string;
-  patientId: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
+  bedNo?: string;
+  diagnosis?: string;
+  patientId?: string;
   isAnonymous: boolean;
   autoNext: boolean;
   enableReliability: boolean;

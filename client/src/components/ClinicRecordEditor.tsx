@@ -3,6 +3,7 @@ import type { ClinicRecord } from '@client/src/data/clinic';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import PagedA4Container from '@client/src/components/PagedA4Container';
 import './a4-stacking.css';
+import { Image } from '@client/src/components/ui/image';
 
 /**
  * 门诊病历编辑器（A4 纸面行内下划线风格）
@@ -723,7 +724,7 @@ const SigImage: React.FC<SigImageProps> = ({ src, name, height = 40, className =
     );
   }
   return (
-    <img
+    <Image
       src={src}
       alt={`${name}签名`}
       className={className}

@@ -19,6 +19,7 @@ import {
   xiangyaHeaderStyles,
   xiangyaWrapHtml,
 } from '@client/src/utils/xiangya-print';
+import { logger } from '@lark-apaas/client-toolkit';
 
 /** 判断传入内容是否为完整 HTML 文档 */
 function isFullDocument(html: string): boolean {

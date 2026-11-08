@@ -6,6 +6,9 @@ export interface DiagnosisEntry {
   name: string;
   chapter: string;
   level: string;
+  tab?: string;
+  category?: string;
+  isParent?: boolean;
 }
 
 interface RawDiagnosisItem {
