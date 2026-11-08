@@ -1,6 +1,6 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { fmtDate, fmtDateTime, fmtDateTimeFull, fmtAuto, fmtAutoSafe } from '@client/src/utils/date-format';
+import { fmtDateCn as fmtDate, fmtDateTimeCn as fmtDateTime } from '@client/src/utils/date-format';
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import type { DocRecord } from '@client/src/utils/doc-storage';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
@@ -91,6 +91,20 @@ export const getSectionEnglish = (name: string): string => {
   return directMatch ? SECTION_ENGLISH_MAP[directMatch] : '';
 };
 
+/** 剥去标题的序号前缀和括号包裹：一、/ 1. / （一）/ 【】等 */
+function stripTitlePrefix(name: string): string {
+  let s = name.trim();
+  // 去掉首尾【】
+  s = s.replace(/^【/, '').replace(/】$/, '').trim();
+  // 去掉中文数字序号：一、二、十、十一 等 + 顿号
+  s = s.replace(/^[一二三四五六七八九十百零两]+、/, '').trim();
+  // 去掉括号序号：（一）/ (一) / （1）/ (1)
+  s = s.replace(/^[（(][一二三四五六七八九十百\d]+[）)]\s*/, '').trim();
+  // 去掉阿拉伯数字序号：1. / 1、 / 1．
+  s = s.replace(/^\d+[.、．]\s*/, '').trim();
+  return s;
+}
+
 // ============================================================
 // 患者信息行 HTML 构建
 // ============================================================
@@ -119,7 +133,7 @@ export function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   } = opts;
   const dash = '—';
 
-  const formattedAdmissionDate = fmtAuto(patientAdmissionDate);
+  const formattedAdmissionDate = fmtDate(patientAdmissionDate);
 
   const fields: { label: string; value: string; isDate: boolean }[] = [
     { label: '姓名', value: patientName, isDate: false },
@@ -160,6 +174,13 @@ function buildSurgerySafetyPrint(
   template: DocTemplate,
   formData: Record<string, string | string[]>
 ): string {
+  const stripBraces = (v: string): string =>
+    v.replace(/^\{\{/, '').replace(/\}\}$/, '');
+  const safeVal = (key: string): string => {
+    const raw = formData[key];
+    const s = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    return stripBraces(s);
+  };
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
   for (const f of template.fields) {
@@ -189,13 +210,13 @@ function buildSurgerySafetyPrint(
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${safeVal(a.key)}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${safeVal(a.key)}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${safeVal(b.key)}</span></div></div>`);
       }
     }
     const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
+      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${safeVal(f.key)}</span></div>`
     ).join('');
     basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
   }
@@ -203,7 +224,7 @@ function buildSurgerySafetyPrint(
   const renderPhaseCol = (phase: { name: string; fields: DocField[] } | undefined, headerBg: string): string => {
     if (!phase) return '<div></div>';
     const rows = phase.fields.map((f) => {
-      const val = String(formData[f.key] || '');
+      const val = safeVal(f.key);
       const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
         <span style="flex:1;color:#000;">${f.label}</span>
@@ -222,7 +243,7 @@ function buildSurgerySafetyPrint(
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
   ].map((row) => `<tr style="border-bottom:1px solid #000;">
     <td style="padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
+    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${safeVal(key)}</td>`).join('')}
   </tr>`).join('');
 
   const signTable = `<div class="section-title">三方签名</div>
@@ -284,7 +305,11 @@ export function buildPrintSections(
   // 获取打印值：日期字段格式化（任何看起来像 ISO 日期的值都统一格式化，去除 T/Z）
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
-    const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    let val: string | string[] = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    if (typeof val === 'string') {
+      // 剥除值周围的 {{}} 双层花括号占位符
+      val = val.replace(/^\{\{/, '').replace(/\}\}$/, '');
+    }
     if (typeof val === 'string' && val) {
       // 值本身看起来是 ISO 日期（带 T 和 Z/T），强制格式化
       if (/^\d{4}-\d{2}-\d{2}T/.test(val)) {
@@ -319,11 +344,11 @@ export function buildPrintSections(
     return String(n);
   };
 
-  // 计算可见分节标题序号（跳过与模板同名的第一节）
+  // 计算可见分节标题序号（跳过与模板同名的第一节，剥去序号和括号后比较）
   const getVisibleSecIndex = (si: number): number => {
     let count = 0;
     for (let i = 0; i <= si; i++) {
-      const isFirstSame = i === 0 && sections[i].name === template.name;
+      const isFirstSame = i === 0 && stripTitlePrefix(sections[i].name) === stripTitlePrefix(template.name);
       if (!isFirstSame) count++;
     }
     return count;
@@ -383,9 +408,9 @@ export function buildPrintSections(
       }
       }
 
-      // 去掉序号前缀（一、二、1. 2、等）后再比较，避免"一、住院知情同意书"匹配不上
-      const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
-      const isFirstSameName = si === 0 && titleText === template.name.trim();
+      // 剥去序号前缀和【】括号后再比较，避免"一、住院知情同意书"/"【病程记录】"匹配不上
+      const titleText = stripTitlePrefix(section.name);
+      const isFirstSameName = si === 0 && titleText === stripTitlePrefix(template.name);
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${getSectionEnglish(titleText) ? `<div class="section-title-en">${getSectionEnglish(titleText)}</div>` : ''}`}
@@ -780,22 +805,18 @@ export function buildViewDocumentHtml(
       const names: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 第1行：标签 + 打印体姓名 + 紧跟其后的签名图
-      const namesHtml = names.length > 0
-        ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
-        : '';
-      const sigsHtml = names.length > 0
-        ? names.map((name) => {
-            const imgUrl = getSignatureByName(name, 'doctor');
-             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
-          }).join('')
-        : '';
+      // 只取第一位医师（避免数组全量渲染造成重复）
+      const firstDoctor = names[0] || '';
+      const imgUrl = firstDoctor ? getSignatureByName(firstDoctor, 'doctor') : '';
+      // 有签名图时只显示图，不显示打印体姓名；无图时显示空横线（不显示姓名文字）
+      const signValueHtml = imgUrl
+        ? `<span class="sign-img-wrap"><img src="${imgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none'"/></span>`
+        : `<span class="sign-img-wrap">&nbsp;</span>`;
       return `<div class="sign-block">
         <div class="sign-block-inner">
           <div class="sign-line-item">
             <span class="sign-label">${f.label}：</span>
-            <span class="sign-names">${namesHtml}</span>
-            ${sigsHtml}
+            ${signValueHtml}
           </div>
           <div class="sign-date-line">
             <span class="sign-date-label">日期：</span>
@@ -806,18 +827,15 @@ export function buildViewDocumentHtml(
     }).join('');
     signatureAreaHtml = signBlocksHtml;
   } else {
+    // 兜底分支：有签名图只显示签名图，不显示"医师签名：姓名"文字行；无图显示空横线
+    const signValueHtml = signatureImgUrl
+      ? `<span class="sign-img-wrap"><img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none'"/></span>`
+      : `<span class="sign-img-wrap">&nbsp;</span>`;
     signatureAreaHtml = `<div class="sign-block">
         <div class="sign-block-inner">
           <div class="sign-line-item">
             <span class="sign-label">医师签名：</span>
-            <span class="sign-names">
-              <span class="sign-name">${doctorName || ''}</span>
-            </span>
-            <span class="sign-img-wrap">
-              ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='flex';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:18px;color:#000;align-items:center;justify-content:center;width:100%;height:100%;">${doctorName || ''}</span>`
-                : ''}
-            </span>
+            ${signValueHtml}
           </div>
           <div class="sign-date-line">
             <span class="sign-date-label">日期：</span>

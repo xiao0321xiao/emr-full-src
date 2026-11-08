@@ -2,9 +2,9 @@ import './signature-block.css';
 import { Image } from '@client/src/components/ui/image';
 
 export interface SignatureBlockProps {
-  /** 医师姓名（无签名图时显示，有签名图时不显示） */
+  /** 医师姓名（仅用于签名图 alt 描述，无图时不显示文字） */
   doctorName?: string;
-  /** 电子签名图 URL，有则只显示签名图不显示打印体姓名 */
+  /** 电子签名图 URL，有则只显示签名图；无则显示空下划线占位 */
   signatureImg?: string;
   /** 日期字符串，已格式化 YYYY-MM-DD HH:mm */
   date?: string;
@@ -47,13 +47,16 @@ export function SignatureBlock({
           style={{ width: `${valueWidth}px` }}
         >
           {signatureImg ? (
-            <Image
+            <img
               src={signatureImg}
               alt="医师签名"
               className="sig-img"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
             />
           ) : (
-            <span className="sig-text">{doctorName || '\u00A0'}</span>
+            <span className="sig-text">&nbsp;</span>
           )}
         </span>
       </div>
@@ -91,8 +94,8 @@ export function buildSignatureBlockHtml(
   } = opts;
 
   const valueInner = signatureImg
-    ? `<img src="${signatureImg}" alt="医师签名" class="sig-img" />`
-    : `<span class="sig-text">${doctorName || '\u00A0'}</span>`;
+    ? `<img src="${signatureImg}" alt="医师签名" class="sig-img" onerror="this.style.display='none'" />`
+    : `<span class="sig-text">&nbsp;</span>`;
 
   return `
     <div class="sig-block ${alignRight ? 'sig-block-right' : ''}" style="font-size:${fontSize}px;">
@@ -148,6 +151,7 @@ export const SIGNATURE_BLOCK_CSS = `
     padding-bottom: 2px;
     height: 48px;
     box-sizing: border-box;
+    border-bottom: 1px solid #1e293b;
   }
   .sig-date-row .sig-value {
     border-bottom: 1px solid #1e293b;
@@ -175,7 +179,7 @@ export const SIGNATURE_BLOCK_CSS = `
   }
 `;
 
-/** 日期格式化：YYYY-MM-DD HH:mm（不带秒） */
+/** 签名日期格式化：YYYY年M月D日 HH:mm */
 export function formatSignatureDateTime(
   dateStr: string | Date | undefined | null,
 ): string {
@@ -189,5 +193,5 @@ export function formatSignatureDateTime(
     return '';
   }
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

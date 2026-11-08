@@ -3,7 +3,7 @@ import { X, Printer, Download, Image as ImageIcon, AlertTriangle } from 'lucide-
 import { Button } from '@client/src/components/ui/button';
 import { Switch } from '@client/src/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
-import { deriveWardFromDept } from '@client/src/utils/patient-info';
+import { fmtDateCn } from '@client/src/utils/date-format';
 import type { Patient } from '@client/src/data/patients';
 import type { HisInpatient } from '@shared/api.interface';
 import type { EmrDocumentItem } from './EmrPrintPage';
@@ -58,13 +58,11 @@ function calcHospitalDays(admissionDate?: string, dischargeDate?: string): strin
 function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
   if (inpatient) {
     const deptName = inpatient.currentDeptName || inpatient.admittingDeptName || '';
-    const ward = inpatient.ward || deriveWardFromDept(deptName);
-    const admissionDateStr = inpatient.admissionDate
-      ? inpatient.admissionDate.slice(0, 10)
-      : '';
-    const dischargeDateStr = inpatient.dischargeDate
-      ? inpatient.dischargeDate.slice(0, 10)
-      : '';
+    const ward = inpatient.ward || '';
+    const admissionDateRaw = inpatient.admissionDate || '';
+    const dischargeDateRaw = inpatient.dischargeDate || '';
+    const admissionDateStr = fmtDateCn(admissionDateRaw);
+    const dischargeDateStr = fmtDateCn(dischargeDateRaw);
     const ageStr = inpatient.age ? `${inpatient.age}岁` : '';
     return {
       name: inpatient.patientName || '',
@@ -78,13 +76,13 @@ function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
       admissionDate: admissionDateStr,
       dischargeDate: dischargeDateStr,
       diagnosis: inpatient.diagnosis || '',
-      hospitalDays: calcHospitalDays(admissionDateStr, dischargeDateStr),
+      hospitalDays: calcHospitalDays(admissionDateRaw, dischargeDateRaw),
       mainDiagnosisCode: '',
       attendingDoctor: '',
     };
   }
   // 兜底：用 patient mock 数据（仅在无 inpatient 时保留）
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const ward = patient?.ward || '';
   const inpatientNo = patient?.inpatientNo || patient?.patientNo || '';
   const hospitalDays = calcHospitalDays(patient?.admissionDate);
   return {
@@ -96,7 +94,7 @@ function getCoverFields(inpatient?: HisInpatient | null, patient?: Patient) {
     department: patient?.department || '',
     ward,
     bedNo: patient?.bedNo || '',
-    admissionDate: patient?.admissionDate || '',
+    admissionDate: patient?.admissionDate ? fmtDateCn(patient.admissionDate) : '',
     dischargeDate: '',
     diagnosis: patient?.diagnosis || '',
     hospitalDays,

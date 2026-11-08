@@ -19,7 +19,8 @@ import type {
   PrintHeaderOptions,
   ParsedDocData,
 } from './print-templates';
-import { getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { fmtDateCn } from '@client/src/utils/date-format';
 
 // ============================================================
 // 工具：将 HisOrder 转换为 OrderPrintItem
@@ -68,10 +69,10 @@ function buildPatientInfo(
   let gender = patient.gender || '';
   let ageStr = patient.age ? `${patient.age}岁` : '';
   let department = patient.department || '';
-  let ward = patient.ward || deriveWardFromDept(department);
+  let ward = patient.ward || '';
   let bedNo = patient.bedNo || '';
   let patientNo = patient.inpatientNo || patient.patientNo || '';
-  let admissionDate = patient.admissionDate || '';
+  let admissionDate = patient.admissionDate ? fmtDateCn(patient.admissionDate) : '';
 
   if (inpatient) {
     patientName = inpatient.patientName || patientName;
@@ -79,11 +80,11 @@ function buildPatientInfo(
     ageStr = inpatient.age ? `${inpatient.age}岁` : ageStr;
     const deptName = inpatient.currentDeptName || inpatient.admittingDeptName || department;
     department = deptName;
-    ward = inpatient.ward || deriveWardFromDept(deptName);
+    ward = inpatient.ward || '';
     bedNo = inpatient.bedNo || bedNo;
     patientNo = inpatient.inpatientNo || patientNo;
     admissionDate = inpatient.admissionDate
-      ? inpatient.admissionDate.slice(0, 10)
+      ? fmtDateCn(inpatient.admissionDate)
       : admissionDate;
   }
 

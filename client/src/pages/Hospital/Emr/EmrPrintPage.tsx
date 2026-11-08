@@ -19,7 +19,7 @@ import { Switch } from '@client/src/components/ui/switch';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
 import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
 import { buildMultiDocPrintHtml } from './utils/print-templates';
@@ -450,7 +450,7 @@ export default function EmrPrintPage() {
     end: '',
   });
 
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const ward = patient?.ward || '';
   const patientNo = patient?.patientNo || patient?.inpatientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
