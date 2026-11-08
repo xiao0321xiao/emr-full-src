@@ -539,15 +539,36 @@ const RoutesComponent = () => {
   // 路由切换：滚动回顶 + 清理残留的 dialog/drawer 等浮层
   React.useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
-    dialogs.forEach((d: HTMLDialogElement) => d.close());
-    const overlays = document.querySelectorAll<HTMLElement>('[data-radix-popper-content-wrapper], [role="dialog"]');
-    overlays.forEach((el: HTMLElement) => {
-      const closeBtn = el.querySelector<HTMLElement>('[aria-label="关闭"], [aria-label="Close"]');
-      if (closeBtn && el.getAttribute('data-state') === 'open') {
-        closeBtn.click();
-      }
+
+    // 关闭原生 <dialog>
+    const nativeDialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
+    nativeDialogs.forEach((d: HTMLDialogElement) => d.close());
+
+    // 关闭所有 Radix Dialog / Drawer / Popover 等浮层
+    // 通过派发 Escape 键事件触发 Radix 内置的关闭逻辑，一次性覆盖所有类型弹窗
+    const openDialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]');
+    if (openDialogs.length > 0) {
+      const escEvent = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        keyCode: 27,
+        which: 27,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(escEvent);
+    }
+
+    // 清除 Radix Popper 残留的内容层（含 DropdownMenu、Popover、Tooltip 等）
+    const poppers = document.querySelectorAll<HTMLElement>('[data-radix-popper-content-wrapper]');
+    poppers.forEach((el: HTMLElement) => {
+      el.removeAttribute('data-state');
+      el.style.display = 'none';
     });
+
+    // 恢复 body 滚动锁定（Radix Dialog 会给 body 加 overflow: hidden）
+    document.body.style.overflow = '';
+    document.body.style.pointerEvents = '';
   }, [location.pathname]);
 
   const errorFallback = (
@@ -578,7 +599,7 @@ const RoutesComponent = () => {
     <HisAuthProvider>
       <SiteGuard>
         <ErrorBoundary fallback={errorFallback} resetKeys={[location.pathname]}>
-        <Routes>
+        <Routes key={location.key}>
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />

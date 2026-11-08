@@ -50,6 +50,12 @@ export interface CreateAssessmentRequest {
   reliability: ReliabilityResult | null;
   durationMs: number;
   clinicRecordId?: string;
+  patientId?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
+  department?: string;
+  bedNo?: string;
+  diagnosis?: string;
 }
 
 export interface CreateAssessmentResponse {

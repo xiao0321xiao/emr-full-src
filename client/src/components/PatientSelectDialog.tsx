@@ -222,6 +222,17 @@ export default function PatientSelectDialog({
     setCreateOpen(true);
   };
 
+  // 打开录入弹窗时确保表单清空（防止上次录入残留）
+  useEffect(() => {
+    if (createOpen) {
+      setFormGender('男');
+      setFormAge('');
+      setFormInpatientNo('');
+      setFormOutpatientNo('');
+      // formName 由 openCreateDialog 从搜索词带入，此处不清空
+    }
+  }, [createOpen]);
+
   const handleCreate = useCallback(async () => {
     const name = formName.trim();
     if (!name) {
