@@ -46,7 +46,6 @@ import {
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { EmrA4Container, EmrDocumentHeader } from './components/EmrDocumentHeader';
-import type { Patient } from '@client/src/data/patients';
 
 interface OutpatientEmrRecord {
   id: string;
