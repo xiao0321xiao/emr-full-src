@@ -8,6 +8,7 @@ import {
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
+import { PatientService } from '../patient/patient.service';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
@@ -312,6 +313,7 @@ export class HisService implements OnModuleInit {
 
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly patientService: PatientService,
   ) {}
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
@@ -1672,6 +1674,23 @@ export class HisService implements OnModuleInit {
     if (safeBedId) {
       await this.db.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, safeBedId));
     }
+
+    // 同步到 patient_master 主索引（失败不阻塞主流程）
+    try {
+      await this.patientService.createPatient({
+        name: dto.patientName,
+        gender: dto.gender,
+        age: String(dto.age ?? ''),
+        phone: dto.phone,
+        idCard: dto.idCard,
+        inpatientNo,
+      });
+    } catch (syncErr: unknown) {
+      this.logger.warn(
+        `入院登记同步患者主索引失败（inpatientNo=${inpatientNo}）: ${(syncErr as Error).message}`,
+      );
+    }
+
     return { id: result.id, inpatientNo: result.inpatientNo };
   }
 
@@ -5350,6 +5369,38 @@ export class HisService implements OnModuleInit {
         diagnosis: request.preliminaryDiagnosis,
         clinicRecordId: safeUuid(request.clinicRecordId),
       });
+
+      // 从 his_patients 查更完整的患者信息用于 matchPatient
+      const [patientRow] = await tx
+        .select({
+          name: hisPatients.name,
+          gender: hisPatients.gender,
+          age: hisPatients.age,
+          phone: hisPatients.phone,
+          idCard: hisPatients.idCard,
+          patientNo: hisPatients.patientNo,
+        })
+        .from(hisPatients)
+        .where(eq(hisPatients.id, request.patientId))
+        .limit(1);
+
+      // 同步到 patient_master 主索引（事务内调用，失败抛异常让事务回滚；但同步失败不应该影响入院，此处单独 try/catch）
+      // 注意：patientService 使用独立的 db 连接，不在当前事务内，失败不影响 tx 提交
+      try {
+        await this.patientService.createPatient({
+          name: patientRow?.name || request.patientName,
+          gender: patientRow?.gender ?? request.gender ?? undefined,
+          age: patientRow?.age ?? request.age ?? undefined,
+          phone: patientRow?.phone ?? request.phone ?? undefined,
+          idCard: patientRow?.idCard ?? undefined,
+          outpatientNo: patientRow?.patientNo || undefined,
+          inpatientNo,
+        });
+      } catch (syncErr: unknown) {
+        this.logger.warn(
+          `入院申请确认同步患者主索引失败（inpatientNo=${inpatientNo}）: ${(syncErr as Error).message}`,
+        );
+      }
     });
   }
 
@@ -5505,6 +5556,71 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  /**
+   * 从 patient_master 反向同步到 his_patients
+   * 按 name + phone 查找，不存在则创建，存在则更新
+   */
+  async syncPatientFromMaster(dto: CreatePatientRequest): Promise<{ id: string; action: 'created' | 'updated' }> {
+    if (!dto.name || !dto.phone) {
+      throw new BadRequestException('同步患者缺少姓名或手机号');
+    }
+
+    const existing = await this.db
+      .select()
+      .from(hisPatients)
+      .where(and(eq(hisPatients.name, dto.name), eq(hisPatients.phone, dto.phone)))
+      .limit(1);
+
+    if (existing.length > 0) {
+      // 更新已有记录
+      const updateData: Partial<typeof hisPatients.$inferInsert> = {};
+      if (dto.gender !== undefined) updateData.gender = dto.gender;
+      if (dto.age !== undefined) updateData.age = dto.age;
+      if (dto.email !== undefined) updateData.email = dto.email || null;
+      if (dto.idCard !== undefined) updateData.idCard = dto.idCard;
+      if (dto.address !== undefined) updateData.address = dto.address;
+      if (dto.department !== undefined) updateData.department = dto.department;
+      if (dto.diagnosis !== undefined) updateData.diagnosis = dto.diagnosis;
+      if (dto.patientType !== undefined) updateData.patientType = dto.patientType;
+      if (dto.status !== undefined) updateData.status = dto.status;
+
+      if (Object.keys(updateData).length === 0) {
+        return { id: existing[0].id, action: 'updated' };
+      }
+
+      const [updated] = await this.db
+        .update(hisPatients)
+        .set(updateData)
+        .where(eq(hisPatients.id, existing[0].id))
+        .returning({ id: hisPatients.id });
+
+      return { id: updated.id, action: 'updated' };
+    }
+
+    // 新建记录
+    const patientNo = dto.patientNo || `MZ${Date.now()}`;
+    const [row] = await this.db
+      .insert(hisPatients)
+      .values({
+        patientNo,
+        name: dto.name,
+        gender: dto.gender,
+        age: dto.age,
+        birthDate: dto.birthDate || null,
+        phone: dto.phone,
+        email: dto.email || null,
+        idCard: dto.idCard,
+        address: dto.address,
+        department: dto.department,
+        diagnosis: dto.diagnosis,
+        patientType: dto.patientType ?? 'outpatient',
+        status: 'active',
+      })
+      .returning({ id: hisPatients.id });
+
+    return { id: row.id, action: 'created' };
+  }
+
   // 新增患者
   async createPatient(dto: CreatePatientRequest): Promise<PatientItem> {
     const patientNo = dto.patientNo || `MZ${Date.now()}`;
@@ -5536,6 +5652,23 @@ export class HisService implements OnModuleInit {
         status: 'active',
       })
       .returning();
+
+    // 同步到 patient_master 主索引（失败不阻塞主流程）
+    try {
+      await this.patientService.createPatient({
+        name: dto.name,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        email: dto.email,
+        idCard: dto.idCard,
+        outpatientNo: patientNo,
+      });
+    } catch (syncErr: unknown) {
+      this.logger.warn(
+        `同步患者主索引失败（patientNo=${patientNo}）: ${(syncErr as Error).message}`,
+      );
+    }
 
     return {
       id: row.id,
@@ -5585,6 +5718,28 @@ export class HisService implements OnModuleInit {
 
     if (!row) {
       throw new NotFoundException('患者不存在');
+    }
+
+    // 同步到 patient_master 主索引（失败不阻塞主流程）
+    // createPatient 内置 match + 合并逻辑，能正确处理更新合并
+    const syncFields = ['name', 'gender', 'age', 'phone', 'email', 'idCard', 'patientNo'];
+    const hasSyncField = syncFields.some((k: string) => k in updateData);
+    if (hasSyncField) {
+      try {
+        await this.patientService.createPatient({
+          name: row.name || '',
+          gender: row.gender ?? undefined,
+          age: row.age ?? undefined,
+          phone: row.phone ?? undefined,
+          email: row.email ?? undefined,
+          idCard: row.idCard ?? undefined,
+          outpatientNo: row.patientNo || undefined,
+        });
+      } catch (syncErr: unknown) {
+        this.logger.warn(
+          `更新时同步患者主索引失败（id=${id}）: ${(syncErr as Error).message}`,
+        );
+      }
     }
 
     return {

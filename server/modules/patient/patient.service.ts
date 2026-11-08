@@ -6,6 +6,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, ilike, or, and, sql, inArray } from 'drizzle-orm';
 import {
@@ -146,7 +147,15 @@ function getDocCategory(docId: string): string {
 export class PatientService {
   private readonly logger = new Logger(PatientService.name);
 
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly moduleRef: ModuleRef,
+  ) {}
+
+  private getHisService(): any {
+    const { HisService } = require('../his/his.service');
+    return this.moduleRef.get(HisService, { strict: false });
+  }
 
   async matchPatient(dto: PatientMatchRequest): Promise<PatientMatchResponse> {
     // 1. 身份证号精确匹配
@@ -265,6 +274,7 @@ export class PatientService {
         patch.inpatientNos = newInpatientNos;
       }
 
+      let resultPatient: PatientMaster = existing;
       if (Object.keys(patch).length > 0) {
         patch.updatedAt = new Date();
         const [updated] = await this.db
@@ -272,14 +282,18 @@ export class PatientService {
           .set(patch)
           .where(eq(patientMaster.patientKey, existing.patientKey))
           .returning();
-        return this.toPatientMaster(updated);
+        resultPatient = this.toPatientMaster(updated);
       }
 
-      return existing;
+      // 反向同步到 his_patients（失败不阻塞主流程）
+      this.syncToHisPatients(resultPatient, dto);
+
+      return resultPatient;
     }
 
     // 新建记录
     const patientKey = this.generatePatientKey();
+    let createdPatient: PatientMaster;
     try {
       const [row] = await this.db
         .insert(patientMaster)
@@ -296,19 +310,48 @@ export class PatientService {
           extra: null,
         })
         .returning();
-      return this.toPatientMaster(row);
+      createdPatient = this.toPatientMaster(row);
     } catch (error: unknown) {
       const code = extractPostgresErrorCode(error);
       if (code === '23505') {
         // 唯一冲突，重试一次匹配
         const retryResult = await this.matchPatient(dto);
         if (retryResult.matched && retryResult.patient) {
+          this.syncToHisPatients(retryResult.patient, dto);
           return retryResult.patient;
         }
         throw new ConflictException('患者主索引创建冲突');
       }
       throw error;
     }
+
+    // 反向同步到 his_patients（失败不阻塞主流程）
+    this.syncToHisPatients(createdPatient, dto);
+
+    return createdPatient;
+  }
+
+  private syncToHisPatients(patient: PatientMaster, dto: PatientCreateRequest): void {
+    void (async () => {
+      try {
+        const patientNo = patient.outpatientNos[0] || `MZ${Date.now()}`;
+        await this.getHisService().syncPatientFromMaster({
+          patientNo,
+          name: patient.name,
+          gender: patient.gender,
+          age: patient.age,
+          phone: patient.phone,
+          email: patient.email,
+          idCard: patient.idCard,
+          patientType: 'outpatient',
+          status: 'active',
+        });
+      } catch (syncErr: unknown) {
+        this.logger.warn(
+          `反向同步患者到 HIS 失败（patientKey=${patient.patientKey}）: ${(syncErr as Error).message}`,
+        );
+      }
+    })();
   }
 
   async updatePatientEmail(patientKey: string, email: string): Promise<PatientMaster> {
