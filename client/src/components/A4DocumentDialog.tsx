@@ -617,196 +617,136 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           </DialogHeader>
 
           {/* ===== 中部主体 ===== */}
-          <div className="flex-1 min-h-0 flex overflow-hidden">
-            {/* —— 左侧 A4 纸张画布 —— */}
-            <div className="a4-canvas flex-1 min-h-0">
-              <A4SinglePaper
-                paperPadding={paperPadding}
-                showPageNumber={showPageNumber}
-                paperWidthMm={paperWidthMm}
-                paperHeightMm={paperHeightMm}
-                iframeA4Mode={iframeA4Mode}
-                bareCanvas={true}
-                ref={paperRef}
-              >
-                {children}
-              </A4SinglePaper>
-            </div>
-
-            {/* —— 参考资料抽屉左侧拖拽条 —— */}
-            {effectiveShowReference && (
-              <div
-                ref={resizeRef}
-                className="flex-shrink-0 w-1 cursor-col-resize hover:bg-blue-400 transition-colors bg-slate-200 group relative"
-                title="拖拽调整宽度"
-              >
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <GripVertical className="w-3 h-3 text-slate-500" />
-                </div>
+          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+            <div className="flex items-start gap-6 p-4" style={{ minWidth: 'min-content' }}>
+              {/* —— 左侧 A4 纸张画布 —— */}
+              <div className="flex-shrink-0">
+                <A4SinglePaper
+                  paperPadding={paperPadding}
+                  showPageNumber={showPageNumber}
+                  paperWidthMm={paperWidthMm}
+                  paperHeightMm={paperHeightMm}
+                  iframeA4Mode={iframeA4Mode}
+                  bareCanvas={true}
+                  ref={paperRef}
+                >
+                  {children}
+                </A4SinglePaper>
               </div>
-            )}
 
-            {/* —— 右侧参考资料抽屉 —— */}
-            <div
-              className="flex-shrink-0 border-l-0 bg-white overflow-hidden transition-[width] duration-200 ease-in-out"
-              style={{ width: effectiveShowReference ? `${drawerWidth}px` : '0px' }}
-            >
-              <div
-                className="flex flex-col h-full"
-                style={{ width: `${drawerWidth}px`, flexShrink: 0 }}
-              >
-                {/* 面板头部 */}
-                <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 flex-shrink-0">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                    <BookOpen className="w-4 h-4" />
-                    参考资料 / 历史文书
+              {/* —— 右侧参考资料 A4 并排版 —— */}
+              {effectiveShowReference && (
+                <div className="flex-shrink-0 flex flex-col" style={{ width: '794px' }}>
+                  {/* 参考资料头部工具栏 */}
+                  <div className="flex items-center justify-between px-3 py-2 mb-2 bg-white rounded border border-slate-200">
+                    <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                      <BookOpen className="w-4 h-4" />
+                      参考资料 / 历史文书
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative w-48">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                        <Input
+                          value={searchKeyword}
+                          onChange={(e) => setSearchKeyword(e.target.value)}
+                          placeholder="搜索文书名..."
+                          className="h-7 pl-8 text-xs"
+                        />
+                      </div>
+                      <select
+                        value={activeType}
+                        onChange={(e) => setActiveType(e.target.value)}
+                        className="h-7 px-2 text-xs border border-slate-200 rounded bg-white text-slate-600"
+                      >
+                        {TYPE_TABS.map((tab) => (
+                          <option key={tab.key} value={tab.key}>{tab.label}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleToggleReference}
+                        className="p-1 rounded hover:bg-slate-100"
+                        aria-label="收起参考资料"
+                      >
+                        <X className="w-4 h-4 text-slate-500" />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleReference}
-                    className="p-1 rounded hover:bg-slate-100"
-                    aria-label="收起参考资料"
-                  >
-                    <X className="w-4 h-4 text-slate-500" />
-                  </button>
-                </div>
 
-                {/* 类型筛选 Tab */}
-                <div className="flex items-center gap-0.5 px-2 pt-2 pb-1 border-b border-slate-100 flex-shrink-0 overflow-x-auto">
-                  {TYPE_TABS.map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setActiveType(tab.key)}
-                      className={
-                        'px-2 py-1 text-xs rounded whitespace-nowrap transition-colors ' +
-                        (activeType === tab.key
-                          ? 'bg-blue-50 text-blue-700 font-medium'
-                          : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700')
-                      }
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* 搜索框 */}
-                <div className="px-3 py-2 flex-shrink-0">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    <Input
-                      value={searchKeyword}
-                      onChange={(e) => setSearchKeyword(e.target.value)}
-                      placeholder="搜索文书名..."
-                      className="h-8 pl-8 text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* 文书列表 */}
-                <div className="flex-1 min-h-0 overflow-y-auto px-2">
-                  {filteredDocs.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-10 text-slate-400">
-                      <BookOpen className="w-8 h-8 mb-2 opacity-40" />
-                      <div className="text-xs">
+                  {/* 文书列表（横向紧凑排列） */}
+                  <div className="mb-2 bg-white rounded border border-slate-200 max-h-28 overflow-y-auto">
+                    {filteredDocs.length === 0 ? (
+                      <div className="flex items-center justify-center py-4 text-slate-400 text-xs">
                         {referenceList.length === 0
                           ? '暂无该患者的历史文书记录'
                           : '未找到匹配的文书'}
                       </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-1 py-1">
-                      {filteredDocs.map((doc: ReferenceDoc) => (
-                        <div
-                          key={doc.id}
-                          className={
-                            'rounded transition-colors ' +
-                            (selectedDocId === doc.id
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'hover:bg-slate-50 text-slate-700')
-                          }
-                        >
+                    ) : (
+                      <div className="flex flex-wrap gap-1 p-1.5">
+                        {filteredDocs.map((doc: ReferenceDoc) => (
                           <button
+                            key={doc.id}
                             type="button"
                             onClick={() => setSelectedDocId(doc.id)}
-                            className="w-full text-left px-2.5 py-2"
+                            className={
+                              'px-2 py-1 text-xs rounded border transition-colors whitespace-nowrap ' +
+                              (selectedDocId === doc.id
+                                ? 'bg-blue-50 border-blue-300 text-blue-700 font-medium'
+                                : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600')
+                            }
                           >
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <div className="truncate font-medium text-xs flex-1">
-                                {doc.title}
-                              </div>
-                              <Badge
-                                variant="outline"
-                                className="flex-shrink-0 h-5 px-1.5 text-[10px] font-normal"
-                              >
-                                {doc.typeLabel}
-                              </Badge>
-                            </div>
-                            <div className="text-[10px] text-slate-400">
-                              {doc.date}
-                            </div>
+                            {doc.title}
+                            <span className="ml-1 text-[10px] text-slate-400">{doc.date}</span>
                           </button>
-                          {onViewReference && (
-                            <div className="px-2.5 pb-1.5 -mt-0.5">
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 右侧 A4 纸张展示选中文书 */}
+                  <div className="a4-canvas a4-canvas-inner-bare flex-shrink-0">
+                    <div
+                      className="a4-paper"
+                      style={{
+                        width: '794px',
+                        minHeight: '1123px',
+                        padding: '20mm',
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      {selectedDoc ? (
+                        <div className="h-full flex flex-col">
+                          <div className="text-center mb-4 pb-2 border-b border-slate-200">
+                            <h3 className="text-base font-bold tracking-wider">{selectedDoc.title}</h3>
+                            <div className="text-xs text-slate-400 mt-1">{selectedDoc.date}</div>
+                          </div>
+                          <div className="flex-1 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap overflow-auto">
+                            {selectedDoc.content ?? '（暂无内容）'}
+                          </div>
+                          {onInsertToCursor && (
+                            <div className="mt-3 pt-2 border-t border-slate-200 flex justify-end">
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                className="h-6 px-2 text-[10px] text-blue-600 hover:text-blue-700 hover:bg-blue-100/50 w-full"
-                                onClick={() => onViewReference(doc)}
+                                className="h-7 text-xs"
+                                style={{ backgroundColor: '#2b6cb0' }}
+                                onClick={handleInsertSelected}
                               >
-                                <BookOpen className="w-3 h-3 mr-1" />
-                                查看完整文书
+                                <Copy className="w-3.5 h-3.5 mr-1" />
+                                插入到光标处
                               </Button>
                             </div>
                           )}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 选中文书预览区 */}
-                {selectedDoc && (
-                  <div
-                    className="border-t border-slate-200 flex-shrink-0 flex flex-col"
-                    style={{ height: '45%' }}
-                  >
-                    <div className="px-3 py-1.5 text-xs font-medium text-slate-600 flex-shrink-0 bg-slate-50 flex items-center justify-between">
-                      <span className="truncate pr-2 flex items-center gap-1">
-                        <span className="inline-block w-1 h-3 bg-slate-300 rounded-full" />
-                        文本预览：{selectedDoc.title}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-1.5 text-[10px] text-slate-500 hover:text-slate-700 flex-shrink-0"
-                        onClick={handleCopyAll}
-                      >
-                        <Copy className="w-3 h-3 mr-0.5" />
-                        全选复制
-                      </Button>
-                    </div>
-                    <div
-                      ref={previewRef}
-                      className="flex-1 min-h-0 overflow-y-auto px-3 py-2 text-xs text-slate-600 leading-relaxed whitespace-pre-wrap select-text"
-                    >
-                      {selectedDoc.content ?? '（暂无内容）'}
-                    </div>
-                    <div className="px-3 py-2 border-t border-slate-200 flex-shrink-0">
-                      <Button
-                        size="sm"
-                        className="w-full h-7 text-xs"
-                        style={{ backgroundColor: '#2b6cb0' }}
-                        onClick={handleInsertSelected}
-                        disabled={!onInsertToCursor}
-                      >
-                        <Copy className="w-3.5 h-3.5 mr-1" />
-                        插入到光标处
-                      </Button>
+                      ) : (
+                        <div className="h-full flex flex-col items-center justify-center text-slate-400">
+                          <BookOpen className="w-10 h-10 mb-2 opacity-30" />
+                          <div className="text-sm">选择左侧文书以查看内容</div>
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
 

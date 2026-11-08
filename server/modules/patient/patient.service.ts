@@ -548,12 +548,36 @@ export class PatientService implements OnModuleInit {
     const patient = await this.getPatient(patientKey);
 
     // 1. 查询 doc_records 文书记录
+    // 按 patientKey 全等 OR 门诊号/住院号/姓名匹配，确保捞到该患者全部历史
+    const allPatientNos = [
+      ...(patient.outpatientNos || []),
+      ...(patient.inpatientNos || []),
+    ];
+    const namePattern = `%${patient.name}%`;
+
+    const identityOrs = [eq(docRecords.patientKey, patientKey)];
+
+    if (allPatientNos.length > 0) {
+      for (const no of allPatientNos) {
+        identityOrs.push(
+          sql`${docRecords.formData}->>'outpatientNo' = ${no}`,
+        );
+        identityOrs.push(
+          sql`${docRecords.formData}->>'inpatientNo' = ${no}`,
+        );
+        identityOrs.push(
+          sql`${docRecords.formData}->>'recordNo' = ${no}`,
+        );
+      }
+    }
+    identityOrs.push(ilike(docRecords.patientName, namePattern));
+
     const docRows = await this.db
       .select()
       .from(docRecords)
       .where(
         and(
-          eq(docRecords.patientKey, patientKey),
+          or(...identityOrs),
           sql`${docRecords.status} != 'draft'`,
           sql`${docRecords.formData} is not null`,
           sql`${docRecords.formData} != '{}'::jsonb`,
