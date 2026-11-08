@@ -2184,6 +2184,7 @@ export interface EmailLogItem {
   errorMessage?: string;
   messageId?: string;
   trigger?: 'auto' | 'manual';
+  attachments?: EmailAttachment[];
   createdAt: string;
 }
 

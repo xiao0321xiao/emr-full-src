@@ -617,7 +617,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           </DialogHeader>
 
           {/* ===== 中部主体 ===== */}
-          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+          <div className="flex-1 min-h-0 overflow-auto">
             <div className="flex items-start gap-6 p-4" style={{ minWidth: 'min-content' }}>
               {/* —— 左侧 A4 纸张画布 —— */}
               <div className="flex-shrink-0">

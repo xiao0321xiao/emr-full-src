@@ -32,6 +32,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  FileText,
 } from 'lucide-react';
 import type { EmailLogItem } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -167,6 +168,21 @@ const AdminEmailLogsPage: React.FC = () => {
     } catch (err: unknown) {
       logger.error('导出失败', err);
       toast.error('导出失败，请稍后重试');
+    }
+  };
+
+  const handleDownloadAttachment = (att: { filename: string; contentBase64: string }) => {
+    try {
+      const link = document.createElement('a');
+      link.href = `data:application/octet-stream;base64,${att.contentBase64}`;
+      link.download = att.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success('已开始下载');
+    } catch (err: unknown) {
+      logger.error('下载附件失败', err);
+      toast.error('下载失败，请稍后重试');
     }
   };
 
@@ -561,6 +577,35 @@ const AdminEmailLogsPage: React.FC = () => {
                     {detailLog.patientKey && (
                       <span className="text-gray-400 ml-2">({detailLog.patientKey})</span>
                     )}
+                  </div>
+                </div>
+              )}
+              {detailLog.attachments && detailLog.attachments.length > 0 && (
+                <div>
+                  <div className="text-[12px] text-gray-500 mb-2">附件 ({detailLog.attachments.length})</div>
+                  <div className="space-y-2">
+                    {detailLog.attachments.map((att, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-md border border-gray-200 bg-gray-50"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <FileText size={16} className="text-blue-500 flex-shrink-0" />
+                          <span className="text-[13px] text-gray-800 truncate">{att.filename}</span>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadAttachment(att)}
+                            className="h-7 px-2 text-xs"
+                          >
+                            <Download size={13} className="mr-1" />
+                            下载
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

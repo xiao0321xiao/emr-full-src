@@ -25,6 +25,7 @@ import {
   Loader2,
   Check,
   FileText,
+  Download,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -119,7 +120,24 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
   }, [open, docPreviewHtml]);
 
   const handleRemoveAttachment = (index: number) => {
-    setAttList((prev) => prev.filter((_, i) => i !== index));
+    const newList = [...attList];
+    newList.splice(index, 1);
+    setAttList(newList);
+  };
+
+  const handleDownloadAttachment = (att: EmailAttachmentItem) => {
+    try {
+      const link = document.createElement('a');
+      link.href = `data:application/octet-stream;base64,${att.contentBase64}`;
+      link.download = att.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success('已开始下载');
+    } catch (err: unknown) {
+      logger.error('下载附件失败', err);
+      toast.error('下载失败，请稍后重试');
+    }
   };
 
   const handleSend = async () => {
@@ -341,13 +359,22 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
                           <div className="text-xs text-slate-400">{att.size}</div>
                         )}
                       </div>
-                      <button
-                        onClick={() => handleRemoveAttachment(idx)}
-                        className="text-slate-400 hover:text-red-500 p-1"
-                        aria-label="移除附件"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          onClick={() => handleDownloadAttachment(att)}
+                          className="text-slate-400 hover:text-blue-500 p-1"
+                          aria-label="下载附件"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleRemoveAttachment(idx)}
+                          className="text-slate-400 hover:text-red-500 p-1"
+                          aria-label="移除附件"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

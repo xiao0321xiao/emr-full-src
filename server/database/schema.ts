@@ -269,6 +269,7 @@ export const emailSendLogs = pgTable("email_send_logs", {
   retryCount: integer("retry_count").notNull().default(0),
   ruleId: uuid("rule_id"),
   templateId: uuid("template_id"),
+  attachments: jsonb("attachments"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
