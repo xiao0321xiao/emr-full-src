@@ -1,7 +1,8 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
 import { clinicRecords, hisPatients } from '@server/database/schema';
+import { PatientService } from '../patient/patient.service';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -13,8 +14,11 @@ import type {
 
 @Injectable()
 export class ClinicService {
+  private readonly logger = new Logger(ClinicService.name);
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly patientService: PatientService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -511,6 +515,21 @@ export class ClinicService {
         userId,
       } as typeof clinicRecords.$inferInsert)
       .returning({ id: clinicRecords.id });
+
+    // 同步写入 patient_master 患者主索引
+    try {
+      await this.patientService.createPatient({
+        name: patientName,
+        gender: gender || undefined,
+        age: age || undefined,
+        phone: phone || undefined,
+        email: (dto as unknown as Record<string, unknown>).email as string | undefined,
+        outpatientNo: dto.recordNo || undefined,
+        idCard: (dto as unknown as Record<string, unknown>).idCard as string | undefined,
+      });
+    } catch (syncErr: unknown) {
+      this.logger.error('同步患者档案到 patient_master 失败', syncErr instanceof Error ? syncErr.stack : String(syncErr));
+    }
 
     // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
     try {

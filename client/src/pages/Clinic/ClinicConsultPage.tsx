@@ -7,6 +7,7 @@ import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospital
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { Image } from '@client/src/components/ui/image';
 import {
   Popover,
@@ -271,6 +272,50 @@ type FieldKey =
   | 'auxiliaryExam'
   | 'nonDrugTreatment'
   | 'healthEducation';
+
+const SigImgWithWhiteFallback: React.FC<{ url: string; name: string; height: number }> = ({
+  url,
+  name,
+  height,
+}) => {
+  const [error, setError] = React.useState(false);
+  React.useEffect(() => {
+    setError(false);
+  }, [url]);
+  if (error || !url) {
+    return (
+      <span
+        style={{
+          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
+          color: '#fff',
+          fontSize: `${height}px`,
+          lineHeight: 1,
+          display: 'inline-block',
+          verticalAlign: 'middle',
+          opacity: 0.9,
+        }}
+      >
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt={`${name} 签名`}
+      style={{
+        height: `${height}px`,
+        width: 'auto',
+        objectFit: 'contain',
+        verticalAlign: 'middle',
+        display: 'inline-block',
+        filter: 'brightness(0) invert(1)',
+        background: 'transparent',
+      }}
+      onError={() => setError(true)}
+    />
+  );
+};
 
 const ClinicConsultPage = () => {
   const { doctors, refresh: refreshDoctors } = useDoctors();
@@ -3573,7 +3618,7 @@ const ClinicConsultPage = () => {
 
                   {auxExamSearch.trim() ? (
                     // 搜索模式：跨大类平铺结果
-                    <div className="flex-1 overflow-y-auto -mx-1 px-1">
+                    <div className="-mx-1 px-1">
                       {(() => {
                          const q = auxExamSearch.trim().toLowerCase();
                          const matches: { item: AuxExamItem; categoryName: string }[] = [];
@@ -3630,8 +3675,8 @@ const ClinicConsultPage = () => {
                     </div>
                   ) : (
                     // 普通模式：分类 tab
-                    <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'} className="flex-1 flex flex-col">
-                      <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0] flex-shrink-0">
+                    <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'}>
+                      <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0]">
                         {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
                           <TabsTrigger
                             key={cat.key}
@@ -3643,9 +3688,9 @@ const ClinicConsultPage = () => {
                           </TabsTrigger>
                         ))}
                       </TabsList>
-                      <div className="flex-1 overflow-y-auto">
+                      <div>
                         {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                          <TabsContent key={cat.key} value={cat.key} className="mt-0 h-full">
+                          <TabsContent key={cat.key} value={cat.key} className="mt-0">
                            <div className="space-y-1.5">
                               {cat.items.map((item: AuxExamItem) => {
                                 const state = auxExamDraft[item.key];
@@ -3951,7 +3996,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
-                   <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                   <div className="space-y-1 border border-[#e2e8f0] rounded-[2px]">
                     {diseaseResults.map((d) => {
                       const isIcd = d.source === 'icd10' || d.source === 'icd11';
                       const isCustom = d.source === 'custom';
@@ -4050,7 +4095,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0">
                       <div className="space-y-0.5">
                         {DIAGNOSIS_CATEGORIES.map((cat) => {
                           const isExpanded = expandedDiagnosisCatKey === cat.key;
@@ -4111,7 +4156,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0">
                       <div className="space-y-0.5">
                         {generalDepartments.map((dept) => {
                           const isExpanded = expandedDiagnosisCatKey === dept.key;
@@ -4283,7 +4328,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {drugQuery.trim() && drugResults.length > 0 ? (
-                  <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                  <div className="space-y-1 border border-[#e2e8f0] rounded-[2px]">
                     {drugResults.map((m) => (
                       <button
                         key={m.key}
@@ -4346,7 +4391,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0">
                       <div className="space-y-0.5">
                         {medicationCategories.map((cat) => {
                           const isExpanded = expandedPsychDrugCatKey === cat.key;
@@ -4405,7 +4450,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0">
                       <div className="space-y-0.5">
                         {GENERAL_MED_CATEGORIES.map((catName) => {
                           const catMeds = GENERAL_MEDS_BY_CATEGORY[catName] ?? [];
@@ -5790,44 +5835,23 @@ const ClinicConsultPage = () => {
                       );
                     })}
                   </div>
-                  <div
-                    ref={virtualScrollRef}
-                    className="flex-1 overflow-y-auto px-5 py-3"
-                    onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-                  >
-                    <div style={{ height: totalHeight, position: 'relative' }}>
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: topOffset,
-                          left: 0,
-                          right: 0,
-                        }}
-                      >
-                        {visibleRows.map((row, rowIdx) => (
-                          <div
-                            key={startIndex + rowIdx}
-                            className="flex flex-wrap gap-1.5"
-                            style={{ height: ROW_HEIGHT - ROW_GAP }}
+                  <div className="px-5 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {filtered.map((scale) => {
+                        const active = assessmentDraft.includes(scale.key);
+                        return (
+                          <button
+                            key={scale.key}
+                            type="button"
+                            onClick={() => toggleAssessmentScale(scale.key)}
+                            className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            title={scale.name}
                           >
-                            {row.scales.map((scale) => {
-                              const active = assessmentDraft.includes(scale.key);
-                              return (
-                                <button
-                                  key={scale.key}
-                                  type="button"
-                                  onClick={() => toggleAssessmentScale(scale.key)}
-                                  className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                  title={scale.name}
-                                >
-                                  {scale.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
+                            {scale.name}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </>
@@ -6341,14 +6365,13 @@ const ClinicConsultPage = () => {
                       allowCreate
                     />
                   </div>
-                   {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
+                   {(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
                      <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <Image
-                         src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                         alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
+                       <DoctorSignatureDisplay
+                         doctorName={hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || ''}
+                         height={28}
                        />
-                     </div>
+                      </div>
                    )}
                 </div>
               </div>
@@ -6632,14 +6655,7 @@ const ClinicConsultPage = () => {
                          {name}
                        </span>
                        {showSig ? (
-                         <div className="relative">
-                           <Image
-                             src={sigUrl}
-                             alt={`${name} 签名`}
-                             className="h-6 w-auto object-contain"
-                             style={{ filter: 'brightness(0) invert(1)' }}
-                           />
-                         </div>
+                         <SigImgWithWhiteFallback url={sigUrl} name={name} height={24} />
                        ) : (
                          <span
                            className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"

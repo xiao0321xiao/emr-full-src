@@ -1,7 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { ClinicRecord } from '@client/src/data/clinic';
-import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import PagedA4Container from '@client/src/components/PagedA4Container';
 import './a4-stacking.css';
 
@@ -584,22 +583,21 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
                 {value.doctorName ? (
                   <div className="flex flex-col items-end">
                     {(() => {
-                      const sigUrl = getDoctorSignature(value.doctorName);
-                      const hasSig = Boolean(sigUrl);
                       const sigHidden = (value.signatureHidden || []).includes(value.doctorName);
-                      if (hasSig && !sigHidden) {
+                      if (sigHidden) {
+                        // 业务隐藏签名：显示宋体姓名（与纸面风格一致）
                         return (
-                          <Image
-                            src={sigUrl}
-                            alt={`${value.doctorName} 签名`}
-                            className="h-10 w-auto object-contain"
-                          />
+                          <span className="text-slate-800" style={PAPER_FONT}>
+                            {value.doctorName}
+                          </span>
                         );
                       }
+                      // 有签名图时展示图片，加载失败自动回退为楷体姓名（绝不出现破图）
                       return (
-                        <span className="text-slate-800" style={PAPER_FONT}>
-                          {value.doctorName}
-                        </span>
+                        <DoctorSignatureDisplay
+                          doctorName={value.doctorName}
+                          height={40}
+                        />
                       );
                     })()}
                   </div>
