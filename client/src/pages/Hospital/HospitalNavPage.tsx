@@ -26,10 +26,12 @@ import {
   ChevronRight,
   ClipboardList,
   Gauge,
+  Mail,
 } from 'lucide-react';
 import { Badge } from '@client/src/components/ui/badge';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
   Dialog,
@@ -94,7 +96,7 @@ const categories: CategorySection[] = [
     accent: 'border-l-blue-600',
     systems: [
       {
-        name: '乐康医院 HIS',
+        name: `${HOSPITAL_CN_NAME} HIS`,
         description: '住院/门诊/收费/药房 一体化医院信息管理',
         path: '/his',
         icon: <Building2 size={28} />,
@@ -226,6 +228,14 @@ const categories: CategorySection[] = [
         color: 'from-[#334155] to-[#475569]',
         iconBg: 'bg-slate-500/20',
       },
+      {
+        name: '邮箱管理',
+        description: '邮件配置、通知规则、模板、发送记录、收件人管理',
+        path: '/admin/email/config',
+        icon: <Mail size={28} />,
+        color: 'from-[#6d28d9] to-[#7c3aed]',
+        iconBg: 'bg-violet-500/20',
+      },
     ],
   },
   {
@@ -344,7 +354,7 @@ export default function HospitalNavPage() {
               </div>
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                  乐康医院
+                  {HOSPITAL_CN_NAME}
                 </h1>
                 <p className="text-blue-200 text-sm md:text-base mt-1">
                   数字化医院一站式工作台
@@ -537,7 +547,7 @@ export default function HospitalNavPage() {
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">
-          <p>乐康医院 · 数字化医院整体解决方案</p>
+          <p>{HOSPITAL_CN_NAME} · 数字化医院整体解决方案</p>
           <p className="mt-1">
             共 {categories.reduce((sum, c) => sum + c.systems.length, 0)} 个业务系统 · 全院一体化
           </p>

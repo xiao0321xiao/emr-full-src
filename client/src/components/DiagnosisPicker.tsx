@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { X, Search, Check, Loader2 } from 'lucide-react';
+import { X, Search, Check, Loader2, Plus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -20,8 +20,20 @@ import {
   type DiagnosisEntry,
 } from '@client/src/data/diagnosis-loader';
 
+type DiagnosisTab = 'psych' | 'general';
+
+const CUSTOM_DIAG_LS_KEY = 'emr-custom-diagnoses';
+
+interface CustomDiagnosisEntry extends DiagnosisEntry {
+  isCustom: true;
+}
+
 function getDiagnosisItemKey(item: DiagnosisEntry): string {
   return `${item.code}|${item.name}`;
+}
+
+function isCustomEntry(item: DiagnosisEntry): item is CustomDiagnosisEntry {
+  return (item as CustomDiagnosisEntry).isCustom === true;
 }
 
 export interface DiagnosisPickerProps {
@@ -46,20 +58,52 @@ export function DiagnosisPicker({
 }: DiagnosisPickerProps) {
   const [keyword, setKeyword] = useState('');
   const [activeChapter, setActiveChapter] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<DiagnosisTab>('psych');
   const [data, setData] = useState<DiagnosisEntry[]>([]);
+  const [customDiags, setCustomDiags] = useState<CustomDiagnosisEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [selected, setSelected] = useState<Map<string, DiagnosisEntry>>(new Map());
+  // 自定义诊断输入
+  const [customName, setCustomName] = useState('');
+  const [customCode, setCustomCode] = useState('');
+
+  // ===== 加载自定义诊断（localStorage）=====
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const raw = localStorage.getItem(CUSTOM_DIAG_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as CustomDiagnosisEntry[];
+        if (Array.isArray(parsed)) {
+          setCustomDiags(parsed.filter((d) => d && d.code && d.name));
+        }
+      }
+    } catch (err) {
+      logger.warn('读取自定义诊断失败', err);
+    }
+  }, [open]);
+
+  const saveCustomToStorage = useCallback((items: CustomDiagnosisEntry[]) => {
+    try {
+      localStorage.setItem(CUSTOM_DIAG_LS_KEY, JSON.stringify(items));
+    } catch (err) {
+      logger.warn('保存自定义诊断失败', err);
+    }
+  }, []);
 
   // 打开弹窗时重置状态、加载数据
   useEffect(() => {
     if (!open) return;
     setKeyword('');
     setActiveChapter('');
+    setActiveTab('psych');
     setError(null);
     setRetryKey(0);
     setSelected(new Map());
+    setCustomName('');
+    setCustomCode('');
     // 同步外部已选编码（多选模式下，按 code 匹配，同一 code 下的第一个条目作为已选）
     if (mode === 'multiple' && selectedCodes.length > 0) {
       const initial = new Map<string, DiagnosisEntry>();
@@ -121,32 +165,67 @@ export function DiagnosisPicker({
     };
   }, [open, retryKey]);
 
-  const chapterList = useMemo(() => getChapterList(data), [data]);
+  // ===== 合并数据：自定义诊断 + 加载的 ICD 数据 =====
+  const allData = useMemo<DiagnosisEntry[]>(() => {
+    return [...customDiags, ...data];
+  }, [customDiags, data]);
+
+  // ===== 按 tab 过滤 =====
+  const tabFilteredData = useMemo<DiagnosisEntry[]>(() => {
+    return allData.filter((item) => {
+      // 自定义诊断始终跟随当前 tab 匹配
+      if (isCustomEntry(item)) {
+        return item.tab === activeTab;
+      }
+      // 无 tab 字段（旧数据）默认显示在精神科
+      if (!item.tab) return activeTab === 'psych';
+      return item.tab === activeTab;
+    });
+  }, [allData, activeTab]);
+
+  const chapterList = useMemo(
+    () => getChapterList(tabFilteredData.filter((d) => !isCustomEntry(d))),
+    [tabFilteredData],
+  );
 
   // 过滤结果：关键词搜索 > 章节筛选
   const displayItems = useMemo<DiagnosisEntry[]>(() => {
-    if (data.length === 0) return [];
+    if (tabFilteredData.length === 0) return [];
+
+    // 自定义诊断单独处理（始终显示在顶部，搜索时也按名称/编码匹配）
+    const customItems = tabFilteredData.filter(isCustomEntry);
 
     if (keyword.trim()) {
-      return searchDiagnoses(data, keyword, RESULT_LIMIT);
+      const kw = keyword.trim().toLowerCase();
+      const customMatches = customItems.filter(
+        (item) =>
+          item.name.toLowerCase().includes(kw) ||
+          item.code.toLowerCase().includes(kw),
+      );
+      const standardItems = tabFilteredData.filter((d) => !isCustomEntry(d));
+      const searchResults = searchDiagnoses(standardItems, keyword, RESULT_LIMIT);
+      return [...customMatches, ...searchResults].slice(0, RESULT_LIMIT + customMatches.length);
     }
 
     if (activeChapter) {
-      return data
-        .filter((item) => item.chapter === activeChapter)
+      const chapterItems = tabFilteredData
+        .filter((item) => !isCustomEntry(item) && item.chapter === activeChapter)
         .slice(0, CHAPTER_RESULT_LIMIT);
+      // 章节浏览时，自定义诊断也显示在顶部
+      return [...customItems, ...chapterItems];
     }
 
     // 无筛选时显示第一条章节的内容（避免一次渲染太多）
     if (chapterList.length > 0) {
       const firstChapter = chapterList[0].chapter;
-      return data
-        .filter((item) => item.chapter === firstChapter)
+      const chapterItems = tabFilteredData
+        .filter((item) => !isCustomEntry(item) && item.chapter === firstChapter)
         .slice(0, CHAPTER_RESULT_LIMIT);
+      return [...customItems, ...chapterItems];
     }
 
-    return data.slice(0, CHAPTER_RESULT_LIMIT);
-  }, [data, keyword, activeChapter, chapterList]);
+    return [...customItems, ...tabFilteredData.slice(0, CHAPTER_RESULT_LIMIT)];
+  }, [tabFilteredData, keyword, activeChapter, chapterList]);
 
   // 无筛选时默认展示第一章
   useEffect(() => {
@@ -154,6 +233,11 @@ export function DiagnosisPicker({
       setActiveChapter(chapterList[0].chapter);
     }
   }, [keyword, activeChapter, chapterList]);
+
+  // 切换 tab 时重置章节选择
+  useEffect(() => {
+    setActiveChapter('');
+  }, [activeTab]);
 
   const handleToggleItem = useCallback(
     (item: DiagnosisEntry) => {
@@ -194,18 +278,62 @@ export function DiagnosisPicker({
     [mode, handleToggleItem, onSelect, onClose],
   );
 
+  // ===== 添加自定义诊断 =====
+  const handleAddCustom = useCallback(() => {
+    const name = customName.trim();
+    if (!name) return;
+    const code = customCode.trim() || 'CUSTOM';
+
+    const newCustom: CustomDiagnosisEntry = {
+      code,
+      name,
+      chapter: '自定义诊断',
+      level: '',
+      category: '自定义诊断',
+      tab: activeTab,
+      isParent: true,
+      isCustom: true,
+    };
+
+    const key = getDiagnosisItemKey(newCustom);
+    // 避免重复（同 code + name 视为同一条）
+    const exists = customDiags.some((d) => getDiagnosisItemKey(d) === key);
+    if (exists) {
+      // 已存在则直接选中
+      handleToggleItem(newCustom);
+    } else {
+      const next = [newCustom, ...customDiags];
+      setCustomDiags(next);
+      saveCustomToStorage(next);
+      handleToggleItem(newCustom);
+    }
+
+    setCustomName('');
+    setCustomCode('');
+  }, [customName, customCode, activeTab, customDiags, saveCustomToStorage, handleToggleItem]);
+
   const currentChapterItemsCount = activeChapter
     ? chapterList.find((c) => c.chapter === activeChapter)?.count ?? 0
     : 0;
 
+  const selectedCount = selected.size;
+
   return (
     <Dialog open={open} onOpenChange={(openVal) => !openVal && onClose()}>
       <DialogContent className="max-w-4xl w-[92vw] max-h-[85vh] min-h-[60vh] flex flex-col p-0 gap-0">
+        {/* ===== Header ===== */}
         <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-base font-semibold text-slate-800">
-              {title}
-            </DialogTitle>
+            <div className="flex items-center gap-3">
+              <DialogTitle className="text-base font-semibold text-slate-800">
+                {title}
+              </DialogTitle>
+              {mode === 'multiple' && selectedCount > 0 && (
+                <Badge variant="secondary" className="bg-blue-50 text-blue-600 text-xs">
+                  已选 {selectedCount} 项
+                </Badge>
+              )}
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -219,7 +347,7 @@ export function DiagnosisPicker({
           </div>
         </DialogHeader>
 
-        {/* 搜索框 */}
+        {/* ===== 搜索框 ===== */}
         <div className="px-5 py-3 border-b border-slate-100 flex-shrink-0">
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -232,7 +360,35 @@ export function DiagnosisPicker({
           </div>
         </div>
 
-        {/* 主体：左侧章节 + 右侧结果 */}
+        {/* ===== Tab 切换 ===== */}
+        <div className="px-5 py-2 border-b border-slate-100 flex-shrink-0">
+          <div className="inline-flex bg-slate-100 rounded-md p-0.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('psych')}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                activeTab === 'psych'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-800'
+              }`}
+            >
+              精神科
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('general')}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                activeTab === 'general'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-800'
+              }`}
+            >
+              全科
+            </button>
+          </div>
+        </div>
+
+        {/* ===== 主体：左侧章节 + 右侧结果 ===== */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
           {/* 左侧章节列表 */}
           {!keyword.trim() && (
@@ -274,7 +430,7 @@ export function DiagnosisPicker({
 
           {/* 右侧结果列表 */}
           <div className="flex-1 flex flex-col min-w-0">
-            <div className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
               <span>
                 {keyword.trim()
                   ? `搜索结果：共 ${Math.min(displayItems.length, RESULT_LIMIT)} 条${
@@ -288,12 +444,12 @@ export function DiagnosisPicker({
                       }`
                     : '结果'}
               </span>
-              {mode === 'multiple' && selected.size > 0 && (
-                <span className="text-blue-600">已选 {selected.size} 项</span>
+              {mode === 'multiple' && selectedCount > 0 && (
+                <span className="text-blue-600 font-medium">已选 {selectedCount} 项</span>
               )}
             </div>
 
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
               {loading && data.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                   <Loader2 size={28} className="animate-spin mb-3" />
@@ -319,25 +475,35 @@ export function DiagnosisPicker({
               ) : (
                 <div className="py-1">
                   {displayItems.map((item) => {
-                     const itemKey = getDiagnosisItemKey(item);
-                     const isSelected = selected.has(itemKey);
-                     return (
-                       <div
-                         key={itemKey}
+                    const itemKey = getDiagnosisItemKey(item);
+                    const isSelected = selected.has(itemKey);
+                    const isParent = item.isParent ?? false;
+                    const isCustom = isCustomEntry(item);
+
+                    return (
+                      <div
+                        key={itemKey}
                         onClick={() => handleRowClick(item)}
                         role={mode === 'single' ? 'button' : undefined}
                         tabIndex={mode === 'single' ? 0 : undefined}
                         onKeyDown={(e) => {
-                          if (mode === 'single' && (e.key === 'Enter' || e.key === ' ')) {
+                          if (
+                            mode === 'single' &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
                             e.preventDefault();
                             handleRowClick(item);
                           }
                         }}
                         className={`flex items-start gap-3 px-4 py-2.5 border-b border-slate-100 cursor-pointer transition-colors ${
+                          isParent && !isCustom
+                            ? 'bg-slate-50/70'
+                            : ''
+                        } ${
                           isSelected
-                            ? 'bg-blue-50/60'
+                            ? 'bg-blue-50'
                             : 'hover:bg-slate-50'
-                        }`}
+                        } ${!isParent && !isCustom ? 'pl-10' : ''}`}
                       >
                         {mode === 'multiple' && (
                           <Checkbox
@@ -349,14 +515,36 @@ export function DiagnosisPicker({
                           />
                         )}
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {isParent && !isCustom && (
+                              <span
+                                className="text-slate-400 text-xs flex-shrink-0"
+                                aria-hidden="true"
+                              >
+                                ▶
+                              </span>
+                            )}
                             <span className="text-xs font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded flex-shrink-0">
                               {item.code}
                             </span>
-                            <span className="text-sm font-medium text-slate-800 truncate">
+                            <span
+                              className={`truncate ${
+                                isParent || isCustom
+                                  ? 'text-sm font-semibold text-slate-900'
+                                  : 'text-sm font-medium text-slate-800'
+                              }`}
+                            >
                               {item.name}
                             </span>
-                            {item.level && (
+                            {isCustom && (
+                              <Badge
+                                variant="secondary"
+                                className="text-[10px] h-5 px-1.5 flex-shrink-0 bg-amber-50 text-amber-700 border-amber-200 border"
+                              >
+                                自定义
+                              </Badge>
+                            )}
+                            {item.level && !isCustom && (
                               <Badge
                                 variant="secondary"
                                 className="text-[10px] h-5 px-1.5 flex-shrink-0 bg-slate-100 text-slate-600"
@@ -378,7 +566,48 @@ export function DiagnosisPicker({
           </div>
         </div>
 
-        {/* 底部操作 */}
+        {/* ===== 自定义诊断区域 ===== */}
+        <div className="border-t border-slate-200 bg-slate-50/50 px-5 py-3 flex-shrink-0">
+          <div className="text-xs font-medium text-slate-500 mb-2">自定义诊断：</div>
+          <div className="flex items-center gap-2">
+            <Input
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="疾病名称（必填）"
+              className="flex-1 h-8 text-sm"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustom();
+                }
+              }}
+            />
+            <Input
+              value={customCode}
+              onChange={(e) => setCustomCode(e.target.value)}
+              placeholder="ICD 编码（选填）"
+              className="w-36 h-8 text-sm font-mono"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustom();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddCustom}
+              disabled={!customName.trim()}
+              className="h-8"
+            >
+              <Plus size={14} className="mr-1" />
+              添加
+            </Button>
+          </div>
+        </div>
+
+        {/* ===== 底部操作 ===== */}
         <DialogFooter className="px-5 py-3 border-t border-slate-200 flex-shrink-0">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             取消
@@ -387,9 +616,9 @@ export function DiagnosisPicker({
             type="button"
             size="sm"
             onClick={handleConfirm}
-            disabled={mode === 'multiple' && selected.size === 0}
+            disabled={mode === 'multiple' && selectedCount === 0}
           >
-            确认{mode === 'multiple' ? `（${selected.size}）` : ''}
+            确认{mode === 'multiple' && selectedCount > 0 ? `（${selectedCount}）` : ''}
           </Button>
         </DialogFooter>
       </DialogContent>

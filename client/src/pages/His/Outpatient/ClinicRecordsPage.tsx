@@ -59,6 +59,7 @@ import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
   getDiagnosisWithIcdDisplay,
@@ -2328,7 +2329,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          乐康医院
+                          {HOSPITAL_CN_NAME}
                         </div>
                         <div
                           style={{
@@ -2344,7 +2345,7 @@ ${printScript}
                             width: '100%',
                           }}
                         >
-                          LEKANG HOSPITAL
+                           {HOSPITAL_EN_NAME}
                         </div>
                       </div>
                     </div>

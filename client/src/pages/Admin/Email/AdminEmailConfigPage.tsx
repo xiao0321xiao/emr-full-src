@@ -15,6 +15,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Switch } from '@client/src/components/ui/switch';
 import { Button } from '@client/src/components/ui/button';
 import { Label } from '@client/src/components/ui/label';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import {
   Select,
   SelectTrigger,
@@ -562,7 +563,7 @@ const AdminEmailConfigPage: React.FC = () => {
                         ) =>
                           setConfig({ ...config, fromName: e.target.value })
                         }
-                        placeholder="乐康医院"
+                        placeholder={HOSPITAL_CN_NAME}
                         className="h-10"
                       />
                     </div>

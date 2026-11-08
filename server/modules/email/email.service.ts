@@ -50,7 +50,7 @@ const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_PORT = '465';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
-const HOSPITAL_NAME = '乐康医院';
+const HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_FROM_NAME = HOSPITAL_NAME;
 
 // app_settings 中的配置 key

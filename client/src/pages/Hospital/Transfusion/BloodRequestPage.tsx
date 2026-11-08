@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -516,8 +517,8 @@ export default function BloodRequestPage() {
   <div class="print-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
-      hospitalName: '乐康医院',
-      hospitalEn: "LEKANG HOSPITAL",
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
       title,
       titleEn,
       rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,

@@ -226,7 +226,6 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
       <div className="a4-paper padding-consent" style={paperContentStyle}>
         <PrintDocumentHeader
           title="手术费用清单"
-          hospitalEnName="LEKANG HOSPITAL"
           cnFontSize={24}
           enFontSize={13}
           cnLetterSpacing="2px"
@@ -510,7 +509,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                 letterSpacing: '0.05em',
               }}
             >
-              乐康
+              奶龙国第一
             </div>
             <div
               style={{
