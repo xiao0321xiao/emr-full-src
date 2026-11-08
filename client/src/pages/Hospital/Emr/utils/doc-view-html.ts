@@ -147,19 +147,16 @@ export function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   ];
   const cols = 4;
   const cells = fields.map((f) => {
-    const valueStyle = f.isDate
-      ? 'flex:1;min-width:0;border-bottom:1px solid #000;text-align:center;padding:0 4px;line-height:1.6;min-height:26px;font-size:14px;word-break:break-all;overflow-wrap:break-word;'
-      : 'flex:1;min-width:0;border-bottom:1px solid #000;text-align:center;padding:0 4px;line-height:1.6;min-height:26px;font-size:14px;word-break:break-all;overflow-wrap:break-word;';
     return `
-    <div style="display:flex;align-items:baseline;gap:2px;min-width:0;flex:1 1 calc(25% - 12px);padding:2px 0;">
-      <span style="flex-shrink:0;white-space:nowrap;font-size:14px;text-align:left;">${f.label}：</span>
-      <span style="${valueStyle}">${f.value || dash}</span>
+    <div style="display:flex;align-items:center;gap:2px;min-width:0;flex:1 1 calc(25% - 12px);border:1px solid #cbd5e1;background:#f8fafc;border-radius:2px;padding:4px 10px;box-sizing:border-box;">
+      <span style="flex-shrink:0;white-space:nowrap;font-size:13px;text-align:right;color:#64748b;width:4em;">${f.label}：</span>
+      <span style="flex:1;min-width:0;text-align:left;padding:0 4px 0 6px;line-height:1.6;font-size:13px;color:#0f172a;word-break:break-all;overflow-wrap:break-word;">${f.value || dash}</span>
     </div>
   `;
   }).join('');
   return `
-    <div style="margin-top:8px;width:100%;box-sizing:border-box;padding:0 2px;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;font-size:14px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
+    <div style="margin-top:8px;margin-bottom:8px;width:100%;box-sizing:border-box;padding:0 2px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;font-size:13px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
         ${cells}
       </div>
     </div>
@@ -530,13 +527,20 @@ export function buildViewDocumentHtml(
       font-size: 11px;
       font-weight: 400;
       color: #64748b;
-      letter-spacing: 0.5px;
+      letter-spacing: 0;
       margin-bottom: 6px;
       text-transform: uppercase;
       font-family: SimSun, 'Songti SC', serif;
       white-space: nowrap;
       page-break-before: avoid;
       break-before: avoid;
+      display: inline-block;
+      transform-origin: center center;
+    }
+    .section-title-en-wrap {
+      text-align: center;
+      line-height: 0;
+      overflow: visible;
     }
     .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; }
     .consent-doc .section-body + .section-title { margin-top: 14px; }
@@ -662,7 +666,7 @@ export function buildViewDocumentHtml(
       background: transparent;
       display: block;
     }
-    /* 两行签名布局：第1行 固定宽度标签 + 签名区（横线+姓名+签名图）；第2行 同宽标签 + 日期横线（左端对齐） */
+    /* 两行签名布局：第1行 固定宽度标签 + 签名区（姓名+签名图，无横线）；第2行 同宽标签 + 日期横线（左端对齐，value 等宽通栏） */
     .sign-block {
       margin-top: 36px;
       display: flex;
@@ -675,13 +679,13 @@ export function buildViewDocumentHtml(
     }
     .sign-block-inner {
       display: flex;
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-end;
       width: 100%;
       position: relative;
       z-index: 1;
-      gap: 40px;
+      gap: 4px;
     }
     .sign-line-item {
       display: flex;
@@ -691,6 +695,8 @@ export function buildViewDocumentHtml(
       font-family: SimSun, 'Songti SC', serif;
       color: #000;
       flex: 1;
+      min-height: 48px;
+      box-sizing: border-box;
     }
     .sign-label {
       width: 80px;
@@ -728,11 +734,12 @@ export function buildViewDocumentHtml(
       justify-content: center;
       height: 48px;
       flex: 1;
-      min-width: 180px;
+      min-width: 0;
       overflow: hidden;
       position: relative;
       padding-bottom: 2px;
       box-sizing: border-box;
+      border-bottom: none;
     }
     .sign-img {
       max-width: 140px;
@@ -767,7 +774,9 @@ export function buildViewDocumentHtml(
       font-family: SimSun, 'Songti SC', serif;
       color: #000;
       font-weight: normal;
-      flex-shrink: 0;
+      flex: 1;
+      min-height: 36px;
+      box-sizing: border-box;
     }
     .sign-date-label {
       width: 80px;
@@ -783,11 +792,11 @@ export function buildViewDocumentHtml(
       flex: 1;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
-      color: #000;
+      color: #1e293b;
       white-space: nowrap;
       font-weight: normal;
-      min-width: 180px;
-      border-bottom: 1px solid #000;
+      min-width: 0;
+      border-bottom: 1px solid #1e293b;
       padding-bottom: 2px;
       text-align: center;
     }
@@ -952,5 +961,43 @@ export function buildViewDocumentHtml(
       ${sections}
       ${signatureAreaHtml}
     </div>
+    <script>
+    (function() {
+      function fitSectionEn() {
+        var titles = document.querySelectorAll('.section-title');
+        for (var i = 0; i < titles.length; i++) {
+          var cn = titles[i];
+          var en = cn.nextElementSibling;
+          if (!en || !en.classList.contains('section-title-en')) continue;
+          en.style.transform = 'none';
+          var cnW = cn.getBoundingClientRect().width;
+          var enW = en.getBoundingClientRect().width;
+          if (enW <= 0 || cnW <= 0) continue;
+          if (Math.abs(enW - cnW) > 2) {
+            en.style.display = 'inline-block';
+            en.style.transform = 'scaleX(' + (cnW / enW) + ')';
+            en.style.transformOrigin = 'center center';
+            // 如果 en 不在包裹容器里，给它包一层以便居中
+            if (!en.parentNode || !en.parentNode.classList.contains('section-title-en-wrap')) {
+              var wrap = document.createElement('div');
+              wrap.className = 'section-title-en-wrap';
+              wrap.style.textAlign = cn.style.textAlign || 'center';
+              en.parentNode.insertBefore(wrap, en);
+              wrap.appendChild(en);
+            }
+          }
+        }
+      }
+      function run() { fitSectionEn(); }
+      if (document.readyState === 'complete') {
+        setTimeout(run, 0);
+      } else {
+        window.addEventListener('load', function () { setTimeout(run, 0); });
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { setTimeout(run, 0); }).catch(function(){});
+      }
+    })();
+    <\/script>
   `;
 }

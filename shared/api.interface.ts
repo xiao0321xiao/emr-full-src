@@ -2265,6 +2265,7 @@ export interface EmailConfigFullResponse {
   fromName: string;
   replyTo: string;
   ccAddress: string;
+  defaultTestRecipient?: string;
 }
 
 export interface UpdateEmailConfigFullRequest {
@@ -2319,6 +2320,21 @@ export interface UpdateEmailRecipientRequest {
   guardianEmail?: string;
 }
 
+export interface DeleteEmailRecipientResponse {
+  success: boolean;
+  id: string;
+}
+
+export interface BatchDeleteEmailRecipientsResponse {
+  success: boolean;
+  count: number;
+}
+
+export interface ClearTestRecipientsResponse {
+  success: boolean;
+  clearedCount: number;
+}
+
 export interface EmailRecipientImportItem {
   patientKey?: string;
   name?: string;
@@ -2331,6 +2347,25 @@ export interface EmailRecipientImportResponse {
   success: number;
   failed: number;
   errors: Array<{ row: number; message: string }>;
+}
+
+export interface EmailRecipientDeleteResponse {
+  success: boolean;
+  id: string;
+}
+
+export interface EmailRecipientBatchDeleteRequest {
+  ids: string[];
+}
+
+export interface EmailRecipientBatchDeleteResponse {
+  success: boolean;
+  count: number;
+}
+
+export interface ClearTestDataResponse {
+  success: boolean;
+  clearedCount: number;
 }
 
 // ========== HIS 入院申请 ==========

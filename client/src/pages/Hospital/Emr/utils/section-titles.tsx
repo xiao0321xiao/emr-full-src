@@ -295,8 +295,7 @@ export function BilingualTitle({
   const [ready, setReady] = useState(false);
   const MAX_EN_LS_PX = 2.4;
 
-  // level === 1：用 letter-spacing + 不超过 2.4px 上限，英文比中文窄时保持自然字距不拉伸
-  // level >= 2：英文与中文等宽——英文宽时 scaleX 压缩，英文窄时 scaleX 拉伸（差≤2px）
+  // 所有 level：英文与中文等宽——英文宽时 scaleX 压缩，英文窄时 scaleX 拉伸（差≤2px）
   useEffect(() => {
     if (!resolvedEn) {
       setEnLs(0);
@@ -326,26 +325,9 @@ export function BilingualTitle({
 
       const gapCount = resolvedEn.length - 1;
 
-      if (level === 1) {
-        if (enNativeWidth > cnWidth) {
-          // level 1 英文太宽 → scaleX 压缩
-          setEnLs(0);
-          setEnScaleX(cnWidth / enNativeWidth);
-        } else if (gapCount > 0) {
-          // level 1：英文比中文窄 → letter-spacing 补足，上限 2.4px
-          const neededLs = (cnWidth - enNativeWidth) / gapCount;
-          const finalLs = Math.min(neededLs, MAX_EN_LS_PX);
-          setEnLs(finalLs);
-          setEnScaleX(1); // 到上限仍不够宽也不拉伸
-        } else {
-          setEnLs(0);
-          setEnScaleX(1);
-        }
-      } else {
-        // level >= 2：英文与中文等宽（宽则压缩，窄则拉伸）
-        setEnLs(0);
-        setEnScaleX(cnWidth / enNativeWidth);
-      }
+      // 统一双向 scaleX：英文宽→压缩，英文窄→拉伸（所有 level 一致）
+      setEnLs(0);
+      setEnScaleX(cnWidth / enNativeWidth);
       setReady(true);
     };
 
@@ -677,41 +659,44 @@ export const EMR_SECTION_TITLE_CSS = `
   }
   .emr-patient-bar .emr-patient-row {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+    justify-content: flex-start;
+    align-items: stretch;
     width: 100%;
-    line-height: 1.7;
     gap: 12px;
     flex-wrap: wrap;
   }
   .emr-patient-bar .emr-patient-field {
     display: flex;
-    align-items: baseline;
+    flex-direction: column;
     flex: 1 1 calc(33.33% - 12px);
     min-width: 0;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 4px;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    gap: 2px;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
-    width: 4em;
-    min-width: 4em;
-    flex-shrink: 0;
-    text-align: right;
+    display: block;
+    font-size: 11px;
+    color: #64748b;
     white-space: nowrap;
-    font-size: 12.5px;
-    color: #000;
+    line-height: 1.4;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
-    flex: 1;
-    min-width: 0;
-    border-bottom: 1px solid #000;
-    padding: 0 4px 1px;
-    text-align: center;
+    display: block;
+    text-align: left;
     white-space: normal;
-    word-break: break-all;
+    word-break: break-word;
     overflow-wrap: break-word;
-    line-height: 1.6;
+    line-height: 1.5;
+    font-size: 13px;
+    color: #0f172a;
+    font-weight: 500;
   }
   .emr-patient-bar .emr-patient-row + .emr-patient-row {
-    margin-top: 8px;
+    margin-top: 12px;
   }
 `
 

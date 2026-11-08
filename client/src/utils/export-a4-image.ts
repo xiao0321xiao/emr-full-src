@@ -1,5 +1,6 @@
 import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
@@ -1291,6 +1292,7 @@ export async function exportA4PagedImages(
     }
 
     setProgress('导出完成');
+    toast.success(`导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } finally {
     restore();
@@ -1304,9 +1306,12 @@ export function exportSelectorAsImage(
   const node = document.querySelector<HTMLElement>(selector);
   if (!node) {
     logger.warn('导出图片：未找到元素', selector);
+    toast.error('导出失败：未找到目标元素');
     return;
   }
   exportA4PagedImages(node, options).catch((err: unknown) => {
     logger.error('导出图片失败', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    toast.error('导出图片失败：' + (msg || '未知错误'));
   });
 }

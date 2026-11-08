@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Put,
+  Delete,
   Body,
   Query,
   Param,
@@ -53,6 +54,10 @@ import type {
   EmailRecipientListResponse,
   UpdateEmailRecipientRequest,
   EmailRecipientImportResponse,
+  EmailRecipientDeleteResponse,
+  EmailRecipientBatchDeleteRequest,
+  EmailRecipientBatchDeleteResponse,
+  ClearTestDataResponse,
   EmailDocType,
 } from '@shared/api.interface';
 
@@ -161,9 +166,9 @@ class UpdateEmailConfigDto implements UpdateEmailConfigRequest {
 }
 
 class TestEmailDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  to!: string;
+  to?: string;
 }
 
 // ========== 增强版配置 ==========
@@ -429,6 +434,12 @@ class EmailRecipientImportDto {
   items!: EmailRecipientImportItemDto[];
 }
 
+class BatchDeleteRecipientDto implements EmailRecipientBatchDeleteRequest {
+  @IsArray()
+  @IsString({ each: true })
+  ids!: string[];
+}
+
 @Controller('api/email')
 export class EmailController {
   constructor(private readonly emailService: EmailService) {}
@@ -644,5 +655,27 @@ export class EmailController {
     @Body() dto: EmailRecipientImportDto,
   ): Promise<EmailRecipientImportResponse> {
     return this.emailService.importRecipients(dto.items);
+  }
+
+  @NeedLogin()
+  @Delete('recipients/:id')
+  async deleteRecipient(
+    @Param('id') id: string,
+  ): Promise<EmailRecipientDeleteResponse> {
+    return this.emailService.deleteRecipient(id);
+  }
+
+  @NeedLogin()
+  @Post('recipients/batch-delete')
+  async batchDeleteRecipients(
+    @Body() dto: BatchDeleteRecipientDto,
+  ): Promise<EmailRecipientBatchDeleteResponse> {
+    return this.emailService.batchDeleteRecipients(dto.ids);
+  }
+
+  @NeedLogin()
+  @Post('recipients/clear-test-data')
+  async clearTestData(): Promise<ClearTestDataResponse> {
+    return this.emailService.clearTestData();
   }
 }

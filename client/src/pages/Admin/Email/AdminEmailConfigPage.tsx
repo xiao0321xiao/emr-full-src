@@ -53,7 +53,7 @@ const AdminEmailConfigPage: React.FC = () => {
   const [stats, setStats] = useState<EmailLogStatsResponse | null>(null);
 
   // 测试邮件
-  const [testTo, setTestTo] = useState('');
+  const [testTo, setTestTo] = useState('leke2024@yeah.net');
   const [testResult, setTestResult] = useState<TestEmailResponse | null>(null);
 
   // 连通性测试
@@ -76,6 +76,9 @@ const AdminEmailConfigPage: React.FC = () => {
       ]);
       setConfig(configData);
       setStats(statsData);
+      if (configData.defaultTestRecipient) {
+        setTestTo(configData.defaultTestRecipient);
+      }
     } catch (err: unknown) {
       logger.error('加载邮件配置失败', err);
       const axiosErr = err as {

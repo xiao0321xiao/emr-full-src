@@ -280,7 +280,7 @@ ${EMR_SECTION_TITLE_CSS}
 .print-signature-col { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
 .print-sig-row { display: flex; align-items: flex-end; gap: 4px; }
 .print-sig-label { width: 84px; font-size: 14px; white-space: nowrap; flex-shrink: 0; color: #000; padding-bottom: 2px; }
-.print-sig-line { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
+.print-sig-line { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 6px; min-height: 40px; padding-bottom: 2px; overflow: visible; }
 .print-sig-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
 .print-sig-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
 .print-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
@@ -641,9 +641,10 @@ ${EMR_SECTION_TITLE_CSS}
           .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
           .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
           .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 13px !important; color: #000 !important; }
-          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
+          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: baseline !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: wrap !important; }
           .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
-          .emr-patient-bar span { white-space: nowrap !important; }
+          .emr-patient-bar .emr-patient-label { white-space: nowrap !important; }
+          .emr-patient-bar .emr-patient-value { white-space: normal !important; word-break: break-all !important; overflow-wrap: break-word !important; }
           .print-header-divider {
             border-bottom: 2px solid #000 !important;
             margin-bottom: 12px !important;
@@ -690,7 +691,6 @@ ${EMR_SECTION_TITLE_CSS}
             align-items: flex-end !important;
             gap: 6px !important;
             min-height: 40px !important;
-            border-bottom: 1px solid #000 !important;
             padding-bottom: 2px !important;
             overflow: visible !important;
           }

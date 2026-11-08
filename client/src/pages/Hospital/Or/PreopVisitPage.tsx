@@ -743,7 +743,7 @@ export default function PreopVisitPage() {
   .info-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: "SimSun", "宋体", serif; color: #000; table-layout: fixed; }
   .info-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; height: 28px; font-size: 12px; }
   .info-table .label-col { width: 18%; text-align: center; font-weight: normal; background: #fff; white-space: nowrap; }
-  .info-table .value-col { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info-table .value-col { text-align: left; word-break: break-all; overflow-wrap: break-word; white-space: normal; }
   .info-table .value-wrap { white-space: normal; }
   .info-table .value-top { vertical-align: top; padding-top: 6px; white-space: normal; }
   .section-title {

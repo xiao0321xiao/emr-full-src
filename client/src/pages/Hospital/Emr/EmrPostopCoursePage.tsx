@@ -683,9 +683,10 @@ img { max-width: 100%; }
           .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
           .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
           .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 12px !important; color: #475569 !important; }
-          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
+          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: baseline !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: wrap !important; }
           .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
-          .emr-patient-bar span { white-space: nowrap !important; }
+          .emr-patient-bar .emr-patient-label { white-space: nowrap !important; }
+          .emr-patient-bar .emr-patient-value { white-space: normal !important; word-break: break-all !important; overflow-wrap: break-word !important; }
           .print-signature-block {
             margin-top: 40px !important;
             padding-top: 16px !important;

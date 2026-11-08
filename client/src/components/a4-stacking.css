@@ -213,13 +213,13 @@
   break-inside: avoid;
 }
 
-.a4-paper table { table-layout: fixed; width: 100%; }
+.a4-paper table { table-layout: fixed; width: 100%; border-collapse: collapse; }
 .a4-paper table td,
 .a4-paper table th {
   word-break: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   box-sizing: border-box;
-  max-width: 0;
+  min-width: 0;
 }
 
 /* 标题避免出现在页尾 */

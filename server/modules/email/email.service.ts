@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, BadRequestException, NotFoundException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, and, or, desc, count, ilike, gte, lt, inArray, asc, sql, isNotNull, ne } from 'drizzle-orm';
@@ -52,6 +52,7 @@ const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_FROM_NAME = HOSPITAL_NAME;
+const DEFAULT_TEST_RECIPIENT = 'leke2024@yeah.net';
 
 // app_settings 中的配置 key
 const SETTING_SMTP_HOST = 'smtp_host';
@@ -314,8 +315,9 @@ export class EmailService implements OnModuleInit {
 
   /** 使用指定配置发送测试邮件（用于配置保存前验证） */
   async sendTestEmailWithConfig(to: string): Promise<SendEmailResponse> {
+    const recipient = to && to.trim() ? to.trim() : DEFAULT_TEST_RECIPIENT;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!to || !emailRegex.test(to)) {
+    if (!emailRegex.test(recipient)) {
       throw new BadRequestException('收件人邮箱格式不正确');
     }
 
@@ -325,7 +327,7 @@ export class EmailService implements OnModuleInit {
       this.initTransporter(dbConfig);
     }
 
-    return this.sendTestEmail(to);
+    return this.sendTestEmail(recipient);
   }
 
   async sendEmail(req: SendEmailRequest): Promise<SendEmailResponse> {
@@ -574,6 +576,7 @@ export class EmailService implements OnModuleInit {
       fromName,
       replyTo: dbReplyTo || '',
       ccAddress: dbCc || '',
+      defaultTestRecipient: DEFAULT_TEST_RECIPIENT,
     };
   }
 
@@ -1230,5 +1233,112 @@ export class EmailService implements OnModuleInit {
       failed,
       errors,
     };
+  }
+
+  // ========== 收件人删除 & 数据清理 ==========
+
+  async deleteRecipient(id: string): Promise<{ success: boolean; id: string }> {
+    // 先读取当前 extra
+    const rows = await this.db
+      .select({ extra: patientMaster.extra })
+      .from(patientMaster)
+      .where(eq(patientMaster.id, id))
+      .limit(1);
+    if (rows.length === 0) {
+      throw new NotFoundException('患者不存在');
+    }
+    const currentExtra = (rows[0].extra as Record<string, unknown> | null) || {};
+    const newExtra = { ...currentExtra, guardianEmail: null };
+
+    await this.db
+      .update(patientMaster)
+      .set({
+        email: null,
+        extra: newExtra,
+      })
+      .where(eq(patientMaster.id, id));
+
+    return { success: true, id };
+  }
+
+  async batchDeleteRecipients(ids: string[]): Promise<{ success: boolean; count: number }> {
+    if (ids.length === 0) {
+      return { success: true, count: 0 };
+    }
+
+    // 读取所有匹配记录的 extra
+    const rows = await this.db
+      .select({ id: patientMaster.id, extra: patientMaster.extra })
+      .from(patientMaster)
+      .where(inArray(patientMaster.id, ids));
+
+    if (rows.length === 0) {
+      return { success: true, count: 0 };
+    }
+
+    // 逐条更新（清空 email 和 guardianEmail）
+    let updatedCount = 0;
+    await this.db.transaction(async (tx) => {
+      for (const row of rows) {
+        const currentExtra = (row.extra as Record<string, unknown> | null) || {};
+        const newExtra = { ...currentExtra, guardianEmail: null };
+        const result = await tx
+          .update(patientMaster)
+          .set({
+            email: null,
+            extra: newExtra,
+          })
+          .where(eq(patientMaster.id, row.id));
+        updatedCount += result.length;
+      }
+    });
+
+    return { success: true, count: updatedCount || rows.length };
+  }
+
+  async clearTestData(): Promise<{ success: boolean; clearedCount: number }> {
+    // 测试域名 / 模式列表
+    const testPatterns = [
+      '%@example.com',
+      '%@test.com',
+      '%@mailinator.com',
+      '%@fake.%',
+      '%@mock.%',
+      '%nailongguodyrmyy%',
+    ];
+
+    // 构建 OR 条件
+    const emailConditions = testPatterns.map((pattern: string) =>
+      ilike(patientMaster.email, pattern),
+    );
+
+    // 先找出匹配的记录
+    const matchedRows = await this.db
+      .select({ id: patientMaster.id, extra: patientMaster.extra })
+      .from(patientMaster)
+      .where(or(...emailConditions));
+
+    if (matchedRows.length === 0) {
+      return { success: true, clearedCount: 0 };
+    }
+
+    // 逐条更新 email 和 guardianEmail
+    let clearedCount = 0;
+    await this.db.transaction(async (tx) => {
+      for (const row of matchedRows) {
+        const currentExtra = (row.extra as Record<string, unknown> | null) || {};
+        const newExtra = { ...currentExtra, guardianEmail: null };
+        const result = await tx
+          .update(patientMaster)
+          .set({
+            email: null,
+            extra: newExtra,
+          })
+          .where(eq(patientMaster.id, row.id));
+        clearedCount += result.length;
+      }
+    });
+
+    return { success: true, clearedCount: clearedCount || matchedRows.length };
   }
 }

@@ -2563,11 +2563,21 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <table
             style={{
               width: '100%',
+              tableLayout: 'fixed',
               borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '8px',
+              wordBreak: 'break-word',
             }}
           >
+            <colgroup>
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '28%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '18%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '16%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th
@@ -2577,7 +2587,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    width: '8%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   序号
@@ -2589,7 +2600,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'left',
                     fontWeight: 'bold',
-                    width: '28%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   因子名称
@@ -2601,7 +2613,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    width: '14%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   原始分
@@ -2613,7 +2626,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    width: '18%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   均分/标准分
@@ -2625,7 +2639,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    width: '16%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   参考常模
@@ -2637,7 +2652,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    width: '16%',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
                   }}
                 >
                   严重程度
@@ -2669,6 +2685,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         border: `1px solid ${BORDER_COLOR}`,
                         padding: '5px 4px',
                         textAlign: 'center',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {idx + 1}
@@ -2678,6 +2696,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         border: `1px solid ${BORDER_COLOR}`,
                         padding: '5px 6px',
                         textAlign: 'left',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {name}
@@ -2688,6 +2708,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
@@ -2698,6 +2720,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {factor?.norm !== undefined ||
@@ -2711,6 +2735,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         color: '#666',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {normText}
@@ -2722,6 +2748,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         textAlign: 'center',
                         color: sev.color,
                         fontWeight: 'bold',
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {sev.level}
