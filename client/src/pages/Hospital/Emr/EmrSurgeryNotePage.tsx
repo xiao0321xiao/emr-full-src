@@ -805,10 +805,12 @@ ${EMR_SECTION_TITLE_CSS}
               <span>性别：{patient?.gender || '＿＿＿'}</span>
               <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
               <span>科室：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <span>手术：{surgeryDisplayText || '＿＿＿'}</span>
               <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
+              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
+              <span>手术：{surgeryDisplayText || '＿＿＿'}</span>
             </div>
           </div>
 

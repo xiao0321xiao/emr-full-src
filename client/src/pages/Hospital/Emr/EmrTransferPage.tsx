@@ -154,6 +154,13 @@ export default function EmrTransferPage() {
   const [showNew, setShowNew] = useState(false);
   const [fromDept, setFromDept] = useState('');
   const [toDept, setToDept] = useState('');
+
+  // 打开新增转科时，从上下文患者自动带出转出科室
+  useEffect(() => {
+    if (showNew && !fromDept && patient?.department) {
+      setFromDept(patient.department);
+    }
+  }, [showNew, fromDept, patient]);
   const [fromDoctor, setFromDoctor] = useState('');
   const [toDoctor, setToDoctor] = useState('');
   const [admissionDiagnosis, setAdmissionDiagnosis] = useState('');
@@ -455,8 +462,18 @@ export default function EmrTransferPage() {
           </div>
 
           {/* 患者信息 */}
-          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8, textAlign: 'center' }}>
-            患者：{patient?.name || '＿＿＿'} · 床号：{patient?.bedNo || '＿＿＿'}
+          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>姓名：{patient?.name || '＿＿＿'}</span>
+              <span>性别：{patient?.gender || '＿＿＿'}</span>
+              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
+              <span>科室：{patient?.department || '＿＿＿'}</span>
+              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>住院号：{patient?.inpatientNo || patient?.patientNo || '＿＿＿'}</span>
+              <span>入院日期：{patient?.admissionDate || '＿＿＿'}</span>
+            </div>
           </div>
 
           {/* 基础信息 */}

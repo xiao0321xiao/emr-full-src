@@ -719,16 +719,20 @@ export default function EmrRoundsPage() {
               <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
               <span>科别：{patient?.department || '＿＿＿'}</span>
               <span>床号：{patient?.bedNo || '＿＿＿'}</span>
+              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-              <span style={{ whiteSpace: 'nowrap' }}>记录日期：</span>
-              <DateTimePicker
-                value={editorDate}
-                onChange={setEditorDate}
-                placeholder="选择日期时间"
-                className="w-56"
-                size="sm"
-              />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>记录日期：</span>
+                <DateTimePicker
+                  value={editorDate}
+                  onChange={setEditorDate}
+                  placeholder="选择日期时间"
+                  className="w-56"
+                  size="sm"
+                />
+              </span>
             </div>
           </div>
 

@@ -157,6 +157,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     const [emailDocHtml, setEmailDocHtml] = useState('');
     const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
     const [activeType, setActiveType] = useState<string>('all');
+    const [innerShowReference, setInnerShowReference] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const paperRef = useRef<HTMLDivElement>(null);
     const resizeRef = useRef<HTMLDivElement>(null);
@@ -191,7 +192,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
 
     // 拖拽调整宽度
     useEffect(() => {
-      if (!showReference) return;
+      if (!effectiveShowReference) return;
       const handle = resizeRef.current;
       if (!handle) return;
 
@@ -237,7 +238,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
         window.removeEventListener('mousemove', onMouseMove);
         window.removeEventListener('mouseup', onMouseUp);
       };
-    }, [showReference, drawerWidth]);
+    }, [effectiveShowReference, drawerWidth]);
 
     useImperativeHandle(ref, () => ({
       insertText: (text: string) => {
@@ -327,9 +328,15 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       }
     }, [patientName, patientEmail, documentType, title, recordNo, generateDocHtml]);
 
+    const effectiveShowReference = onShowReferenceChange
+      ? showReference
+      : innerShowReference;
+
     const handleToggleReference = () => {
       if (onShowReferenceChange) {
         onShowReferenceChange(!showReference);
+      } else {
+        setInnerShowReference((prev) => !prev);
       }
     };
 
@@ -528,12 +535,15 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     variant="ghost"
                     size="sm"
                     onClick={async () => {
-                      if (paperRef.current) {
-                        try {
-                          await exportImageFromDom(paperRef.current, printTitle);
-                        } catch {
-                          // toast already shown
-                        }
+                      if (!paperRef.current) {
+                        toast.warning('文档内容未就绪，请稍后再试');
+                        return;
+                      }
+                      try {
+                        await exportImageFromDom(paperRef.current, printTitle);
+                      } catch (e) {
+                        logger.error('默认导出图片失败', e);
+                        // toast 已在 exportImageFromDom 内部展示
                       }
                     }}
                     className="h-8 text-xs"
@@ -558,12 +568,15 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                     variant="ghost"
                     size="sm"
                     onClick={async () => {
-                      if (paperRef.current) {
-                        try {
-                          await exportPdfFromDom(paperRef.current, printTitle);
-                        } catch {
-                          // toast already shown
-                        }
+                      if (!paperRef.current) {
+                        toast.warning('文档内容未就绪，请稍后再试');
+                        return;
+                      }
+                      try {
+                        await exportPdfFromDom(paperRef.current, printTitle);
+                      } catch (e) {
+                        logger.error('默认导出 PDF 失败', e);
+                        // toast 已在 exportPdfFromDom 内部展示
                       }
                     }}
                     className="h-8 text-xs"
@@ -590,9 +603,9 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                   size="sm"
                   onClick={handleToggleReference}
                   className="h-8 text-xs"
-                  aria-label={showReference ? '收起参考资料' : '展开参考资料'}
+                  aria-label={effectiveShowReference ? '收起参考资料' : '展开参考资料'}
                 >
-                  {showReference ? (
+                  {effectiveShowReference ? (
                     <PanelRightClose className="w-4 h-4 mr-1" />
                   ) : (
                     <PanelRightOpen className="w-4 h-4 mr-1" />
@@ -621,7 +634,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
             </div>
 
             {/* —— 参考资料抽屉左侧拖拽条 —— */}
-            {showReference && (
+            {effectiveShowReference && (
               <div
                 ref={resizeRef}
                 className="flex-shrink-0 w-1 cursor-col-resize hover:bg-blue-400 transition-colors bg-slate-200 group relative"
@@ -636,7 +649,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
             {/* —— 右侧参考资料抽屉 —— */}
             <div
               className="flex-shrink-0 border-l-0 bg-white overflow-hidden transition-[width] duration-200 ease-in-out"
-              style={{ width: showReference ? `${drawerWidth}px` : '0px' }}
+              style={{ width: effectiveShowReference ? `${drawerWidth}px` : '0px' }}
             >
               <div
                 className="flex flex-col h-full"

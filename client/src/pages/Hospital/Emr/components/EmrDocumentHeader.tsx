@@ -75,7 +75,7 @@ export function EmrDocumentHeader({
   admissionDateLabel = '入院日期',
   admissionDateValue,
   titleEn: titleEnProp = '',
-  centered = true,
+  centered = false,
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
@@ -208,6 +208,7 @@ export function EmrDocumentHeader({
         fontWeight: 400,
         fontFamily: 'SimHei, 微软雅黑, 黑体, sans-serif',
         textAlign: 'left',
+        paddingLeft: '14px',
         color: '#000',
         lineHeight: 1.3,
       }}>

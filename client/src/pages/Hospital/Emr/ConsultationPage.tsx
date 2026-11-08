@@ -8,6 +8,8 @@ import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTi
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
+import { useEmrPatientSafe } from './EmrPatientContext';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -339,6 +341,7 @@ export default function ConsultationPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [selectedPatient, setSelectedPatient] = useState<PatientInfo | null>(null);
+  const [patient, setPatient] = useEmrPatientSafe();
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
 
@@ -515,6 +518,45 @@ export default function ConsultationPage() {
     setIsEditMode(false);
     setSelectedRecord(null);
     resetForm();
+    // 从全局患者上下文自动回填患者信息
+    if (patient) {
+      const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
+      const deptName = patient.department || '';
+      const matchedDept = deptName
+        ? EXTRA_DEPARTMENTS.find(
+            (d) =>
+              d.name === deptName ||
+              d.name.includes(deptName) ||
+              deptName.includes(d.name),
+          )
+        : null;
+      const ageStr = patient.age ? String(patient.age).replace(/\s*岁\s*/, '') : '';
+      setSelectedPatient({
+        id: patient.id,
+        name: patient.name,
+        gender: patient.gender || '-',
+        age: patient.age ? `${patient.age} 岁` : '-',
+        type: patient.patientType === '住院' || patient.patientType === 'inpatient' ? 'inpatient' : 'outpatient',
+        inpatientNo: patient.inpatientNo,
+        outpatientNo: patient.outpatientNo,
+        department: patient.department,
+        ward: patient.ward,
+        bedNo: patient.bedNo,
+        admissionDate: patient.admissionDate,
+        diagnosis: patient.diagnosis,
+      });
+      setForm((prev) => ({
+        ...prev,
+        patientName: patient.name,
+        patientGender: genderCode as 'male' | 'female' | 'other',
+        patientAge: ageStr,
+        fromDepartment: deptName || prev.fromDepartment,
+        diagnosis: patient.diagnosis || prev.diagnosis,
+      }));
+      if (matchedDept) {
+        setFromDeptId(matchedDept.id);
+      }
+    }
     setFormOpen(true);
   };
 
@@ -1141,46 +1183,25 @@ export default function ConsultationPage() {
       >
         <div className="space-y-4" style={{ fontSize: 14 }}>
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者信息 *</Label>
-              <div className="border border-slate-200 rounded-lg overflow-hidden">
-                <PatientSearchBar
-                  patient={selectedPatient}
-                  onSelect={handlePatientSelect}
-                  placeholder="点击搜索患者姓名 / 住院号 / 门诊号"
-                />
+              <Label className="text-sm text-slate-600 mb-1 block">患者信息</Label>
+              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                <div style={{ fontSize: '13px', lineHeight: 1.8, color: '#1a202c' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+                    <span>姓名：{selectedPatient?.name || patient?.name || '＿＿＿'}</span>
+                    <span>性别：{selectedPatient?.gender || (patient?.gender ? patient.gender : '＿＿＿')}</span>
+                    <span>年龄：{selectedPatient?.age || (patient?.age ? `${patient.age}岁` : '＿＿＿')}</span>
+                    <span>科室：{selectedPatient?.department || patient?.department || '＿＿＿'}</span>
+                    <span>床号：{selectedPatient?.bedNo || patient?.bedNo || '＿＿＿'}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', marginTop: '2px' }}>
+                    <span>{getPatientNoLabel(selectedPatient?.inpatientNo || selectedPatient?.outpatientNo || patient?.inpatientNo || patient?.patientNo || '')}：{selectedPatient?.inpatientNo || selectedPatient?.outpatientNo || patient?.inpatientNo || patient?.patientNo || '＿＿＿'}</span>
+                    <span>入院日期：{selectedPatient?.admissionDate || patient?.admissionDate || '＿＿＿'}</span>
+                  </div>
+                </div>
               </div>
-              {!isEditMode && (
-                <p className="text-xs text-slate-400 mt-1.5">
-                  选择患者后将自动回填性别、年龄、科室、诊断等信息
-                </p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">性别</Label>
-                <Select
-                  value={form.patientGender}
-                  onValueChange={(v) => setForm({ ...form, patientGender: v })}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="male">男</SelectItem>
-                    <SelectItem value="female">女</SelectItem>
-                    <SelectItem value="other">其他</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm text-slate-600 mb-1 block">年龄</Label>
-                <Input
-                  value={form.patientAge}
-                  onChange={(e) => setForm({ ...form, patientAge: e.target.value })}
-                  placeholder="岁"
-                  className="h-9"
-                />
-              </div>
+              <p className="text-xs text-slate-400 mt-1.5">
+                患者信息从主索引自动带出，不可编辑
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
