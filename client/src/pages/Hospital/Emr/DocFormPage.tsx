@@ -71,6 +71,8 @@ import { useDocTabsSafe } from './DocTabsContext';
 import '@client/src/components/a4-stacking.css';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { EmrDocumentHeader } from './components/EmrDocumentHeader';
+import { PagedA4Container } from '@client/src/components/PagedA4Container';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -3143,20 +3145,17 @@ export default function DocFormPage() {
           </div>
         ) : (
         <div className="a4-canvas flex-1 min-h-0 print:overflow-visible print:p-0">
-        <div
-          ref={printRef}
-          data-print-content
-          className="a4-paper paper-page mx-auto"
-          style={{
-            fontFamily: '"SimSun", "宋体", serif',
-            width: '210mm',
-            minHeight: '297mm',
-            padding: '48px 52px',
-            fontSize: '14px',
-            lineHeight: '1.8',
-            color: '#000',
-          }}
-        >
+        <div ref={printRef} data-print-content>
+          <PagedA4Container
+            bareMode
+            pageHeader={
+              <EmrDocumentHeader
+                title={template.name}
+                patient={contextPatient}
+              />
+            }
+          >
+            <div style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px', lineHeight: '1.8', color: '#000' }}>
           {template.id === 54 && (
             <Badge variant="destructive" className="absolute top-6 right-6 text-base px-3 py-1 font-bold">麻</Badge>
           )}
@@ -3169,23 +3168,6 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <HospitalHeader
-            hospitalName={hospitalName}
-            hospitalEnName={hospitalEnName}
-            title={template.name}
-            titleColor={template.id === 54 ? '#b91c1c' : template.id === 55 ? '#be185d' : '#000'}
-            showPatientInfo={template.id !== 9}
-            patientInfo={{
-              department: String(record.formData.department || record.formData.dept || ''),
-              ward: String(record.formData.ward || ''),
-              bedNo: String(record.formData.bedNo || ''),
-              inpatientNo: String(record.formData.inpatientNo || record.formData.patientNo || ''),
-              patientName: record.patientName || String(record.formData.patientName || ''),
-              gender: String(record.formData.gender || ''),
-              age: String(record.formData.age || ''),
-              admissionDate: String(record.formData.admissionDate || record.formData.visitDate || ''),
-            }}
-          />
               {template.id === 54 && (
                 <div className="text-red-600 font-medium text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   麻醉药品专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
@@ -3305,6 +3287,8 @@ export default function DocFormPage() {
                 </span>
               </div>
             </div>
+            </div>
+          </PagedA4Container>
         </div>
         </div>
         )}

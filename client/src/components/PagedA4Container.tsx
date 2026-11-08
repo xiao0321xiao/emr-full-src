@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, useCallback, ReactNode, Children, cloneElement } from 'react';
+import { useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import '@client/src/components/a4-stacking.css';
 
 const PAGE_HEIGHT_PX = 1123;
 const PADDING_MM = 20;
 const MM_TO_PX = 3.7795;
-const PADDING_PX = PADDING_MM * MM_TO_PX * 2; // 上下各 20mm
+const PADDING_PX = PADDING_MM * MM_TO_PX * 2;
 const FOOTER_HEIGHT = 28;
+const CONTENT_WIDTH = 794 - 2 * PADDING_MM * MM_TO_PX;
 
 interface PagedA4ContainerProps {
   children: ReactNode;
   className?: string;
   pageHeader?: ReactNode;
   showPageNumbers?: boolean;
+  bareMode?: boolean;
 }
 
 export function PagedA4Container({
@@ -19,6 +21,7 @@ export function PagedA4Container({
   className = '',
   pageHeader,
   showPageNumbers = true,
+  bareMode = false,
 }: PagedA4ContainerProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -47,76 +50,91 @@ export function PagedA4Container({
   const availableHeight = PAGE_HEIGHT_PX - PADDING_PX - headerHeight - (showPageNumbers ? FOOTER_HEIGHT : 0);
   const pageCount = Math.max(1, Math.ceil(contentHeight / Math.max(availableHeight, 1)));
 
-  return (
-    <div className={`a4-canvas ${className}`} style={{ gap: '24px' }}>
+  const measureNodes = (
+    <>
       <div
         ref={headerRef}
         style={{
           position: 'absolute',
           left: '-9999px',
           top: '-9999px',
-          width: `${794 - 2 * PADDING_MM * MM_TO_PX}px`,
+          width: `${CONTENT_WIDTH}px`,
           visibility: 'hidden',
           pointerEvents: 'none',
         }}
       >
         {pageHeader}
       </div>
-
       <div
         ref={contentRef}
         style={{
           position: 'absolute',
           left: '-9999px',
           top: '-9999px',
-          width: `${794 - 2 * PADDING_MM * MM_TO_PX}px`,
+          width: `${CONTENT_WIDTH}px`,
           visibility: 'hidden',
           pointerEvents: 'none',
         }}
       >
         {children}
       </div>
+    </>
+  );
 
-      {Array.from({ length: pageCount }, (_, pageIdx) => (
+  const papers = Array.from({ length: pageCount }, (_, pageIdx) => (
+    <div
+      key={pageIdx}
+      className="a4-paper"
+      style={{
+        width: '794px',
+        minHeight: `${PAGE_HEIGHT_PX}px`,
+        padding: '20mm',
+        boxSizing: 'border-box',
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
+      {pageHeader && <div style={{ flexShrink: 0 }}>{pageHeader}</div>}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          position: 'relative',
+        }}
+      >
         <div
-          key={pageIdx}
-          className="a4-paper"
           style={{
-            width: '794px',
-            minHeight: `${PAGE_HEIGHT_PX}px`,
-            padding: '20mm',
-            boxSizing: 'border-box',
-            position: 'relative',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
+            transform: `translateY(${-pageIdx * availableHeight}px)`,
+            width: '100%',
           }}
         >
-          {pageHeader && <div style={{ flexShrink: 0 }}>{pageHeader}</div>}
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflow: 'hidden',
-              position: 'relative',
-            }}
-          >
-            <div
-              style={{
-                transform: `translateY(${-pageIdx * availableHeight}px)`,
-                width: '100%',
-              }}
-            >
-              {children}
-            </div>
-          </div>
-          {showPageNumbers && (
-            <div className="a4-page-footer" style={{ flexShrink: 0 }}>
-              第 {pageIdx + 1} 页 / 共 {pageCount} 页
-            </div>
-          )}
+          {children}
         </div>
-      ))}
+      </div>
+      {showPageNumbers && (
+        <div className="a4-page-footer" style={{ flexShrink: 0 }}>
+          第 {pageIdx + 1} 页 / 共 {pageCount} 页
+        </div>
+      )}
+    </div>
+  ));
+
+  if (bareMode) {
+    return (
+      <div className={className} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '24px' }}>
+        {measureNodes}
+        {papers}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`a4-canvas ${className}`} style={{ gap: '24px' }}>
+      {measureNodes}
+      {papers}
     </div>
   );
 }

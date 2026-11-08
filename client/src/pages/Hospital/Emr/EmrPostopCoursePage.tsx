@@ -5,7 +5,6 @@ import type { DocRecord, DocRecordStatus } from '@shared/api.interface';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
-  FileText,
   User,
   BedDouble,
   Calendar,
@@ -26,11 +25,11 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
-  BilingualTitle,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
 } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -395,50 +394,45 @@ img { max-width: 100%; }
         </CardHeader>
       </Card>
 
-      {/* 术后首次病程记录内容 */}
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            术后首次病程记录
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {viewMode === 'view' ? (
-            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
-              <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+      {/* 术后首次病程记录内容（A4 分页堆叠） */}
+      {viewMode === 'view' ? (
+        <EmrA4Container
+          pageHeader={<EmrDocumentHeader title="术后首次病程记录" patient={patient} />}
+        >
+          <div
+            style={{
+              fontFamily: 'SimSun, 宋体, serif',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#1a202c',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          />
+          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+            <div className="text-right relative">
+              <SignatureSelect
+                role="doctor"
+                value={signingDoctor || undefined}
+                label="医师签名"
+                editable={false}
+                variant="text"
+              />
+              <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
             </div>
-          ) : (
-          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                   </div>
-                </div>
-              </div>
-                <div className="emr-patient-bar text-right text-xs text-slate-600">
-                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-                    <span>姓名：{patient?.name || ''}</span>
-                    <span>性别：{patient?.gender || ''}</span>
-                    <span>年龄：{patient?.age || ''}岁</span>
-                  </div>
-                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-                    <span>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
-                  </div>
-                </div>
-            </div>
-            <BilingualTitle level={1} cn="术后首次病程记录" />
+          </div>
+        </EmrA4Container>
+      ) : (
+        <EmrA4Container
+          pageHeader={<EmrDocumentHeader title="术后首次病程记录" patient={patient} />}
+        >
+          <div data-print-content>
             <div
-              className="text-sm text-slate-700 leading-relaxed font-sans"
-              style={{ fontFamily: 'SimSun, 宋体, serif' }}
+              style={{
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#1a202c',
+              }}
               dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
             />
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
@@ -462,9 +456,8 @@ img { max-width: 100%; }
               </div>
             </div>
           </div>
-          )}
-        </CardContent>
-      </Card>
+        </EmrA4Container>
+      )}
 
       {/* 编辑弹窗（A4 纸张样式） */}
       <A4DocumentDialog

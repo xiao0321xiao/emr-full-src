@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
-  FileText,
   User,
   BedDouble,
   Calendar,
@@ -14,7 +13,7 @@ import {
   Image as ImageIcon,
   X,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Card, CardContent, CardHeader } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
@@ -25,12 +24,13 @@ import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import '@client/src/components/a4-stacking.css';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrSignatureBlock,
   formatDateTime,
   getNowDateTimeString,
+  EmrDocumentHeader,
+  EmrA4Container,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -450,96 +450,11 @@ export default function EmrInpatientRecordPage() {
         </CardHeader>
       </Card>
 
-      {/* 住院病历内容 */}
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            住 院 病 历
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none border border-slate-200`} style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)' }}>
-            {/* 文书页眉（院徽+中英文院名+标题+横线，与打印态一致） */}
-            <div style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}>
-                <Image
-                  src={nailongEmblem}
-                  alt="院徽"
-                  style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                />
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', width: 380, flexShrink: 0 }}>
-                  <div
-                    style={{
-                      fontFamily: 'SimSun, 宋体, serif',
-                      fontSize: 22,
-                      fontWeight: 'bold',
-                      color: '#000',
-                      letterSpacing: '2px',
-                      lineHeight: 1.25,
-                      textAlign: 'justify',
-                      textAlignLast: 'justify',
-                      width: 380,
-                      whiteSpace: 'nowrap',
-                      height: 28,
-                    }}
-                  >
-                    奶龙国第一人民医院
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
-                      fontSize: 11,
-                      fontStyle: 'italic',
-                      color: '#000',
-                      letterSpacing: '0.5px',
-                      lineHeight: 1.25,
-                      marginTop: 2,
-                      textAlign: 'justify',
-                      textAlignLast: 'justify',
-                      textJustify: 'inter-word',
-                      width: 380,
-                      whiteSpace: 'nowrap',
-                      height: 15,
-                    }}
-                  >
-                    THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                  </div>
-                </div>
-              </div>
-              <div style={{ textAlign: 'center', marginTop: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 22, fontWeight: 'bold', letterSpacing: '0.15em', fontFamily: 'SimSun, 宋体, serif', color: '#000', lineHeight: 1.3 }}>
-                  住院病历首页
-                </span>
-              </div>
-              <div style={{ borderBottom: '1.5px solid #000', marginTop: 6, marginBottom: 10 }} />
-            </div>
-
-            {/* 患者信息栏（横线下方，两行横排分散对齐） */}
-            <div
-              className="mb-4"
-              style={{
-                width: '100%',
-                fontSize: '12.5px',
-                fontFamily: 'SimSun, 宋体, serif',
-                color: '#000',
-                padding: '0 2px',
-                boxSizing: 'border-box',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'nowrap' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>姓名：{patient?.name || '—'}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>性别：{patient?.gender || '—'}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>年龄：{patient?.age || ''}岁</span>
-                <span style={{ whiteSpace: 'nowrap' }}>科别：{patient?.department || '—'}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>病区：{deriveWardFromDept(patient?.department || '') || '—'}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>床号：{patient?.bedNo || '—'}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '2px', flexWrap: 'nowrap' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '—'}</span>
-                <span style={{ whiteSpace: 'nowrap' }}>入院日期：{formatDateTime(patient?.admissionDate) || '—'}</span>
-              </div>
-            </div>
+      {/* 住院病历内容（A4 分页堆叠） */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="住院病历首页" patient={patient} />}
+      >
+        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
             {isEditing ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-3 flex-wrap">
@@ -559,7 +474,7 @@ export default function EmrInpatientRecordPage() {
               />
               </div>
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+              <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
                 {content}
               </pre>
             )}
@@ -573,9 +488,8 @@ export default function EmrInpatientRecordPage() {
               dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
             />
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </EmrA4Container>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
