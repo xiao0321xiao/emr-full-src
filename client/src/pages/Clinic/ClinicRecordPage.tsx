@@ -25,8 +25,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -203,6 +202,10 @@ const ClinicRecordPage = () => {
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
   const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  // 屏显院名等宽：英文缩放到与中文同宽（用于 headerNode 中两处渲染）
+  const [enNameScale, setEnNameScale] = useState(1);
 
   const { doctors: doctorList } = useDoctors();
   const [loading, setLoading] = useState(true);
@@ -228,6 +231,49 @@ const ClinicRecordPage = () => {
     if (!doctorName) return false;
     return Boolean(signatureMap[doctorName]) || hasDoctorSignature(doctorName);
   };
+
+  // 院名等宽：测量中文宽度，按比例缩放英文
+  // headerNode 在两个位置渲染（屏显卡片 + printRef 隐藏容器），
+  // 从可见的 recordRef 容器中查询元素进行测量
+  useEffect(() => {
+    let rafId: number | null = null;
+    let cancelled = false;
+
+    const measure = (): void => {
+      if (cancelled) return;
+      const container = recordRef.current;
+      if (!container) return;
+      const cn = container.querySelector('h1.hospital-cn-name');
+      const en = container.querySelector('p.hospital-en-scale');
+      if (!cn || !en) return;
+      const cnWidth = (cn as HTMLElement).offsetWidth;
+      const enWidth = (en as HTMLElement).offsetWidth;
+      if (cnWidth > 0 && enWidth > 0) {
+        setEnNameScale(cnWidth / enWidth);
+      }
+    };
+
+    // 等首屏渲染完成，双 rAF 确保布局稳定
+    rafId = requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(measure);
+    });
+
+    // 字体加载完成后再测一次
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(measure).catch(() => {});
+    }
+
+    const handleResize = (): void => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(measure);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [loading, record]);
 
   useEffect(() => {
     if (!id) return;
@@ -1308,21 +1354,21 @@ const ClinicRecordPage = () => {
        })
        .filter((l) => l)
        .join('\n');
-      // 打印预览：二维码 scales 优先用 record.auxiliaryExamScales（原始开具顺序），再 fallback 文本反解析
-      const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
-      const printScaleKeys: string[] = recordWithScales.auxiliaryExamScales?.length
-        ? recordWithScales.auxiliaryExamScales
-        : extractScaleKeysFromText(record.auxiliaryExam || '');
+      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
+      const treatmentScaleKeys = psychItem?.details
+        ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details))
+        : [];
+      const allScaleKeys = Array.from(new Set([...treatmentScaleKeys, ...auxExamScaleKeys]));
       const allScalesCompleted =
-        printScaleKeys.length > 0 &&
-        printScaleKeys.filter((k) =>
+        allScaleKeys.length > 0 &&
+        allScaleKeys.filter((k) =>
           assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
-        ).length === printScaleKeys.length;
+        ).length === allScaleKeys.length;
       let auxExamQrHtml = '';
-      if (printScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
+      if (auxExamScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
        // 诊疗意见处没有心理测评二维码时，辅助检查的量表二维码放到诊疗意见区
        const auxBatchUrl = resolveAppUrl(
-         `/clinic/assessment-task?scales=${printScaleKeys.join(',')}`,
+         `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
        );
         const auxQrSvg = renderToStaticMarkup(
           <QRCodeSVG value={auxBatchUrl} size={200} level="Q" includeMargin={false} />,
@@ -1357,10 +1403,10 @@ const ClinicRecordPage = () => {
   <style>
       @page {
         size: A4 portrait;
-        margin: 15mm 18mm 15mm 18mm;
+        margin: 20mm;
       }
       @page :first {
-        margin: 15mm 18mm 15mm 18mm;
+        margin: 20mm;
       }
      * {
        box-sizing: border-box;
@@ -1379,6 +1425,9 @@ const ClinicRecordPage = () => {
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
+       word-break: break-all;
+       word-wrap: break-word;
+       overflow-wrap: break-word;
      }
     /* 抬头 */
     .record-header {
@@ -1413,13 +1462,16 @@ const ClinicRecordPage = () => {
       margin: 0;
     }
     .hospital-en {
+      display: inline-block;
       font-size: 10pt;
-      color: #4a5568;
+      color: #1a202c;
       letter-spacing: 0.12em;
       font-family: Georgia, serif;
       margin-top: 4px;
       line-height: 1.2;
       text-align: center;
+      transform-origin: center;
+      white-space: nowrap;
     }
     .header-qr {
       position: absolute;
@@ -1515,7 +1567,10 @@ const ClinicRecordPage = () => {
     .section-body {
       font-size: 10.5pt;
       color: #1a202c;
-      line-height: 1.35;
+      line-height: 1.6;
+      word-break: break-all;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
     }
     .indent-text {
       text-indent: 2em;
@@ -1705,6 +1760,9 @@ const ClinicRecordPage = () => {
     }
     .whitespace-pre-wrap {
       white-space: pre-wrap;
+      word-break: break-all;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
     }
      /* 二维码换行容器：确保在文字下方单独一行左对齐 */
      .qr-line-break {
@@ -1737,10 +1795,12 @@ const ClinicRecordPage = () => {
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
      <div class="hospital-row">
-       <img src="${new URL(hospitalEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
-      <div class="hospital-text">
-        <div class="hospital-name">${HOSPITAL_CN_NAME}</div>
-        <div class="hospital-en">${HOSPITAL_EN_NAME}</div>
+       <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
+        <div class="hospital-text" style="text-align: center;">
+        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div>
+          <span class="hospital-en" id="printHospitalEn">NAILONG FIRST PEOPLE'S HOSPITAL</span>
+        </div>
       </div>
     </div>
      <div class="record-title">门（急）诊病历</div>
@@ -1793,6 +1853,24 @@ const ClinicRecordPage = () => {
     printWin.document.write(htmlContent);
     printWin.document.close();
 
+    // 院名等宽：测量中文和英文宽度，用 scaleX 让英文与中文同宽
+    const syncHospitalEnWidth = (): void => {
+      try {
+        const doc = printWin.document;
+        const cnEl = doc.querySelector('.hospital-name') as HTMLElement | null;
+        const enEl = doc.getElementById('printHospitalEn') as HTMLElement | null;
+        if (cnEl && enEl) {
+          const cnWidth = cnEl.offsetWidth;
+          const enWidth = enEl.offsetWidth;
+          if (cnWidth > 0 && enWidth > 0) {
+            enEl.style.transform = `scaleX(${cnWidth / enWidth})`;
+          }
+        }
+      } catch (_e) {
+        // ignore
+      }
+    };
+
     // 等待内容和字体加载后打印
     const tryPrint = (): void => {
       if (printWin.closed) return;
@@ -1804,6 +1882,7 @@ const ClinicRecordPage = () => {
       } catch (_e) {
         return;
       }
+      syncHospitalEnWidth();
       try {
         printWin.focus();
         printWin.print();
@@ -1927,7 +2006,42 @@ const ClinicRecordPage = () => {
     } finally {
       setExporting(false);
     }
-  };;
+  };
+
+  const handleExportPdf = async (): Promise<void> => {
+    const node = printRef.current;
+    if (!node) return;
+    setExportingPdf(true);
+    setExportError(null);
+
+    try {
+      // printRef 本身是 display:none 的，先克隆并设为可见再导出
+      const clone = node.cloneNode(true) as HTMLDivElement;
+      clone.style.display = 'block';
+      clone.style.visibility = 'visible';
+      clone.style.position = 'fixed';
+      clone.style.left = '-9999px';
+      clone.style.top = '0';
+      clone.style.height = 'auto';
+      clone.style.overflow = 'visible';
+      clone.style.zIndex = '-1';
+      clone.style.pointerEvents = 'none';
+      document.body.appendChild(clone);
+
+      try {
+        const { exportPdfFromDom } = await import('@client/src/utils/print-pipeline');
+        await exportPdfFromDom(clone, '门诊病历记录');
+      } finally {
+        if (clone.parentNode) document.body.removeChild(clone);
+      }
+    } catch (e: unknown) {
+      logger.error('导出PDF失败', e);
+      const msg = e instanceof Error ? e.message : '导出PDF失败，请稍后重试';
+      setExportError(msg);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -1999,32 +2113,35 @@ const ClinicRecordPage = () => {
         <div className="flex items-center justify-center">
           <div className="flex items-center gap-3">
              <Image
-               src={hospitalEmblem}
+               src={nailongEmblem}
                alt="医院院徽"
                className="rounded-full object-cover"
                style={{ height: '70px', width: '70px' }}
              />
-            <div>
+            <div style={{ textAlign: 'center' }}>
               <h1
-                className="font-bold leading-tight"
+                className="font-bold leading-tight hospital-cn-name"
                 style={{
                   fontSize: '30px',
                   color: '#1a202c',
                 }}
               >
-                {HOSPITAL_CN_NAME}
+                奶龙国第一人民医院
               </h1>
               <p
-                className="leading-tight mt-1 whitespace-nowrap"
+                className="leading-tight mt-1 whitespace-nowrap hospital-en-scale"
                 style={{
                   fontSize: '12px',
-                  color: '#4a5568',
+                  color: '#1a202c',
                   letterSpacing: '0.14em',
                   fontFamily: 'Georgia, serif',
                   textAlign: 'center',
+                  transform: `scaleX(${enNameScale})`,
+                  transformOrigin: 'center',
+                  display: 'inline-block',
                 }}
               >
-                {HOSPITAL_EN_NAME}
+                NAILONG FIRST PEOPLE'S HOSPITAL
               </p>
             </div>
           </div>
@@ -2210,12 +2327,20 @@ const ClinicRecordPage = () => {
                 </button>
                 <button
                  onClick={handleExportImage}
-                 disabled={exporting}
-                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+                 disabled={exporting || exportingPdf}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors disabled:opacity-60"
                >
                  <Download className="w-4 h-4" />
                  {exporting ? '导出中...' : '导出图片'}
                </button>
+                <button
+                  onClick={handleExportPdf}
+                  disabled={exporting || exportingPdf}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+                >
+                  <Download className="w-4 h-4" />
+                  {exportingPdf ? '导出中...' : '导出PDF'}
+                </button>
              </div>
             {exportError && (
               <span className="text-xs text-[#c53030]">{exportError}</span>
@@ -2425,7 +2550,7 @@ const ClinicRecordPage = () => {
              top: 0,
              left: 0,
              width: '210mm',
-               padding: '17mm 18mm',
+               padding: '20mm 20mm',
              boxSizing: 'border-box',
              backgroundColor: '#ffffff',
              visibility: 'hidden',
