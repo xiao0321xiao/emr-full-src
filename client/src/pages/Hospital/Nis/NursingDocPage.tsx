@@ -598,7 +598,16 @@ export default function NursingDocPage() {
 <html><head><meta charset="utf-8">
 <title>${docType}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page {
+    size: A4 portrait;
+    margin: 0 0 15mm 0;
+    @bottom-center {
+      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+      font-size: 12px;
+      color: #64748b;
+      font-family: "SimSun", "宋体", serif;
+    }
+  }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; width: 210mm; box-sizing: border-box; }
   .a4-page { position: relative; width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; }
   ${PRINT_HEADER_CSS}

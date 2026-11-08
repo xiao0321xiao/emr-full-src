@@ -345,6 +345,13 @@ textarea {
     overflow: hidden !important;
   }
 
+  /* 6. 虚线、装饰分割线统一转为实线 */
+  [class*="dashed-border"],
+  [class*="dotted-border"],
+  [style*="dashed"] {
+    border-style: solid !important;
+  }
+
   /* ========== JS物理分页打印样式 ========== */
   /* 直接在真实DOM上加分页符，不使用克隆体 */
 

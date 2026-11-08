@@ -161,7 +161,16 @@ export default function NisVitalSignsPage() {
 <html><head><meta charset="utf-8">
 <title>体温单</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page {
+    size: A4 portrait;
+    margin: 0 0 15mm 0;
+    @bottom-center {
+      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+      font-size: 12px;
+      color: #64748b;
+      font-family: "SimSun", "宋体", serif;
+    }
+  }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }

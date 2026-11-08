@@ -735,7 +735,7 @@ export async function exportXiangyaImage(html: string, fileName: string): Promis
     position: fixed;
     left: -99999px;
     top: 0;
-    width: 755px;
+    width: 794px; /* A4 标准宽度 210mm ≈ 794px @ 96dpi，与 print-pipeline / a4-stacking 保持一致 */
     background: #fff;
     padding: 0;
     box-sizing: border-box;

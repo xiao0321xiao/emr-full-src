@@ -139,6 +139,7 @@ import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/component
 import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml, type ExamRequestPdfItem } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
 import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { sendEmail } from '@client/src/api/email';
 import type { SendEmailRequest, HospitalCertificate } from '@shared/api.interface';
 
@@ -2159,14 +2160,16 @@ export default function ClinicWorkstationPage() {
     // 空白模板 HTML：表头 + 标题 + 各字段横线 + 签名区
     const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
+    const templateHeaderHtml = buildPrintHeaderHtml({
+      emblemUrl: new URL(nailongEmblem, window.location.href).href,
+      hospitalName: '奶龙国第一人民医院',
+      hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+      title: '门诊病历',
+      titleLetterSpacing: '0.3em',
+    });
     exportContainer.innerHTML = `
-      <div style="text-align: center; margin-bottom: 20px;">
-        <div style="display: inline-block; text-align: center;">
-          <div style="font-size: 22px; font-weight: bold; letter-spacing: 2px; font-family: SimHei, 黑体, sans-serif; text-align: justify; text-align-last: justify; width: 230px;">奶龙国第一人民医院</div>
-          <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.04em; text-align: justify; text-align-last: justify; width: 230px; display: block;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
-        </div>
-        <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
-      </div>
+      <style>${PRINT_HEADER_CSS}</style>
+      ${templateHeaderHtml}
       <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
         <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
         <div>性别：<span style="${lineStyle} width: 50px;">&nbsp;</span></div>
@@ -2482,18 +2485,9 @@ export default function ClinicWorkstationPage() {
     }
     p { margin: 0; padding: 0; }
     p { orphans: 3; widows: 2; }
-    /* 页眉 */
-    .record-header { page-break-after: avoid; margin-bottom: 3mm; text-align: center; }
-    .header-top { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-bottom: 2mm; }
-    .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 18mm; height: 18mm; border-radius: 50%; object-fit: cover; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; width: 62mm; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; }
-    .hospital-name-en { font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; font-size: 8pt; color: #333; line-height: 1.2; margin-top: 1.5mm; letter-spacing: 0.06em; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-    .record-title-block { text-align: center; margin-top: 1mm; }
-    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #666; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; }
-    .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
+    ${PRINT_HEADER_CSS}
+    /* 页眉统一使用 print-header 样式，以下覆写页边距适配本模板 */
+    .print-header { page-break-after: avoid; margin-bottom: 3mm; }
     /* 患者信息表 */
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
@@ -2506,20 +2500,14 @@ export default function ClinicWorkstationPage() {
   </style>
 </head>
 <body>
-  <div class="record-header">
-    <div class="header-top">
-      <div class="emblem-block">
-        <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
-        <div class="hospital-names">
-          <div class="hospital-name-cn">奶龙国第一人民医院</div>
-          <div class="hospital-name-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
-        </div>
-      </div>
-      <div class="record-title-block">
-        <div class="record-title-cn">门 诊 病 历</div>
-      </div>
-    </div>
-    <div class="header-divider"></div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: '奶龙国第一人民医院',
+    hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+    title: '门诊病历',
+    titleLetterSpacing: '0.3em',
+    showDivider: true,
+  })}
     <table class="patient-info-table">
       <tbody>
         <tr>

@@ -28,6 +28,7 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { QRCodeSVG } from 'qrcode.react';
@@ -1379,72 +1380,7 @@ const ClinicRecordPage = () => {
        print-color-adjust: exact;
        background: #fff;
      }
-    /* 抬头 */
-    .record-header {
-      margin-bottom: 4px;
-      break-after: avoid;
-      page-break-after: avoid;
-      position: relative;
-    }
-    .hospital-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-    .hospital-logo {
-      height: 70px;
-      width: 70px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-    .hospital-text {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .hospital-name {
-      font-size: 24pt;
-      font-weight: bold;
-      color: #1a202c;
-      line-height: 1.2;
-      margin: 0;
-    }
-    .hospital-en {
-      font-size: 10pt;
-      color: #4a5568;
-      letter-spacing: 0.12em;
-      font-family: Georgia, serif;
-      margin-top: 4px;
-      line-height: 1.2;
-      text-align: center;
-    }
-    .header-qr {
-      position: absolute;
-      top: 0;
-      right: 0;
-      text-align: center;
-    }
-    .header-qr svg {
-      width: 70px;
-      height: 70px;
-      display: block;
-    }
-    .header-qr-text {
-      font-size: 8pt;
-      color: #4a5568;
-      margin-top: 2px;
-      letter-spacing: 0.05em;
-    }
-    .record-title {
-      text-align: center;
-      font-size: 18pt;
-      font-weight: bold;
-      letter-spacing: 0.3em;
-      color: #1a202c;
-      margin-top: 8px;
-    }
+    ${PRINT_HEADER_CSS}
     /* 患者信息 */
     .patient-row {
       display: flex;
@@ -1734,16 +1670,13 @@ const ClinicRecordPage = () => {
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   <div class="record-header">
-     <div class="hospital-row">
-       <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
-      <div class="hospital-text">
-        <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
-      </div>
-    </div>
-     <div class="record-title">门（急）诊病历</div>
-  </div>
+  ${buildPrintHeaderHtml({
+    emblemUrl: new URL(nailongEmblem, window.location.href).href,
+    hospitalName: '奶龙国第一人民医院',
+    hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+    title: '门诊病历',
+    titleLetterSpacing: '0.3em',
+  })}
 
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
