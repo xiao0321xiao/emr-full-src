@@ -39,6 +39,8 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 type PrescriptionStatus = '待审核' | '已审核' | '已发药' | '已退药';
 
@@ -80,6 +82,7 @@ export default function OutpatientPrescriptionPage() {
 
   // 处方表单
   const [formPatient, setFormPatient] = useState('');
+  const [formPatientObj, setFormPatientObj] = useState<Patient | null>(null);
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
   const [selectedDrugs, setSelectedDrugs] = useState<OrderFormData[]>([]);
@@ -111,14 +114,15 @@ export default function OutpatientPrescriptionPage() {
 
   const resetForm = () => {
     setFormPatient('');
+    setFormPatientObj(null);
     setFormDept('');
     setFormDoctor('');
     setSelectedDrugs([]);
   };
 
   const handleSubmit = () => {
-    if (!formPatient.trim()) {
-      toast.error('请输入患者姓名');
+    if (!formPatientObj) {
+      toast.error('请选择患者');
       return;
     }
     if (!formDept) {
@@ -133,7 +137,7 @@ export default function OutpatientPrescriptionPage() {
     const newRx: PrescriptionItem = {
       id: `rx_${Date.now()}`,
       prescriptionNo: `CF${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(prescriptions.length + 1).padStart(3, '0')}`,
-      patientName: formPatient.trim(),
+      patientName: formPatientObj.name,
       department: formDept,
       doctor: formDoctor || '乐医生',
       drugs: selectedDrugs.map((d) => d.contentText),
@@ -335,16 +339,54 @@ export default function OutpatientPrescriptionPage() {
             <DialogTitle className="text-lg font-semibold text-[#1a202c]">新建门诊处方</DialogTitle>
           </DialogHeader>
           <div className="px-6 py-4 border-b bg-slate-50 space-y-3">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="rx-patient" className="text-xs">患者姓名 *</Label>
-                <Input
-                  id="rx-patient"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
-                />
+            <div className="space-y-1.5">
+              <Label className="text-xs">选择患者 *</Label>
+              <PatientSelect
+                value={formPatient}
+                onChange={(patient: Patient) => {
+                  setFormPatient(patient.id);
+                  setFormPatientObj(patient);
+                  if (patient.department && !formDept) {
+                    setFormDept(patient.department);
+                  }
+                }}
+                placeholder="输入姓名、住院号或门诊号搜索患者"
+                patientType="all"
+              />
+            </div>
+            {formPatientObj && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100 text-xs">
+                <div>
+                  <span className="text-slate-500">性别：</span>
+                  <span className="text-slate-800 font-medium">{formPatientObj.gender || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">年龄：</span>
+                  <span className="text-slate-800 font-medium">{formPatientObj.age ? `${formPatientObj.age}岁` : '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">住院号：</span>
+                  <span className="text-slate-800 font-mono">{formPatientObj.inpatientNo || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">门诊号：</span>
+                  <span className="text-slate-800 font-mono">{formPatientObj.outpatientNo || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">科室：</span>
+                  <span className="text-slate-800 font-medium">{formPatientObj.department || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">床号：</span>
+                  <span className="text-slate-800 font-medium">{formPatientObj.bedNo || '-'}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">诊断：</span>
+                  <span className="text-slate-800">{formPatientObj.diagnosis || '-'}</span>
+                </div>
               </div>
+            )}
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="rx-dept" className="text-xs">科室 *</Label>
                 <Select value={formDept} onValueChange={setFormDept}>
@@ -357,6 +399,15 @@ export default function OutpatientPrescriptionPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rx-doctor" className="text-xs">医生</Label>
+                <Input
+                  id="rx-doctor"
+                  value={formDoctor}
+                  onChange={(e) => setFormDoctor(e.target.value)}
+                  placeholder="请输入医生姓名"
+                />
               </div>
             </div>
             <div className="flex items-center justify-between">
