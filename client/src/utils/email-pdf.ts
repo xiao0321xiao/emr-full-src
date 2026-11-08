@@ -40,6 +40,7 @@ export async function generatePdfBase64FromHtml(
   iframe.style.height = '1123px';
   iframe.style.opacity = '0';
   iframe.style.pointerEvents = 'none';
+  iframe.style.visibility = 'visible';
   iframe.sandbox.add('allow-same-origin');
 
   document.body.appendChild(iframe);

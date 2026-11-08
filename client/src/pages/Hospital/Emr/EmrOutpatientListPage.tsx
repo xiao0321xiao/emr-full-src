@@ -168,7 +168,7 @@ export default function EmrOutpatientListPage() {
         for (const r of localRecords) {
           if (!r.id || seenIds.has(r.id)) continue;
           seenIds.add(r.id);
-          merged.push(clinicRecordToEmr(r));
+          merged.push(clinicRecordToEmr(r as unknown as ClinicRecord));
         }
       } catch (err) {
         logger.warn('读取本地门诊病历失败', err);
@@ -180,7 +180,7 @@ export default function EmrOutpatientListPage() {
 
       // 同步患者到全局存储（后端 + 本地全部参与）
       try {
-        const allRecords: ClinicRecord[] = [...serverItems, ...getAllRecords()];
+        const allRecords: ClinicRecord[] = [...serverItems, ...(getAllRecords() as unknown as ClinicRecord[])];
         const synced = new Set<string>();
         for (const r of allRecords) {
           const cr = r as ClinicRecord;

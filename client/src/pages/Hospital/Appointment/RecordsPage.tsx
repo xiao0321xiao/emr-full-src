@@ -12,6 +12,7 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';

@@ -456,22 +456,17 @@ export async function exportPdfFromDom(
     const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
     if (imgHeight <= pageHeight) {
-      // 单页：内容不超过一页，直接贴在顶部
       pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
     } else {
-      // 多页：从顶部开始，每页 297mm，超出部分依次放入后续页
-      let remaining = imgHeight;
-      let offsetY = 0; // 图片在当前页的 Y 偏移（负值表示图片上移）
-
-      // 第一页
-      pdf.addImage(imgData, 'JPEG', 0, offsetY, imgWidth, imgHeight);
-      remaining -= pageHeight;
-
-      while (remaining > 0) {
-        offsetY -= pageHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, offsetY, imgWidth, imgHeight);
-        remaining -= pageHeight;
+      const totalPages = Math.ceil(imgHeight / pageHeight);
+      for (let i = 0; i < totalPages; i += 1) {
+        const yOffset = -i * pageHeight;
+        const remainingHeight = imgHeight - i * pageHeight;
+        if (remainingHeight < pageHeight * 0.05) {
+          continue;
+        }
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, yOffset, imgWidth, imgHeight);
       }
     }
 

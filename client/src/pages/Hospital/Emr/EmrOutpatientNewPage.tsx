@@ -19,7 +19,7 @@ import {
   updateClinicRecord,
 } from '@client/src/api/clinic';
 import { matchPatient } from '@client/src/api/patient';
-import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
+import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem, ClinicRecord as ApiClinicRecord } from '@shared/api.interface';
 import {
   FilePlus,
   User,
@@ -152,10 +152,10 @@ function extractRecordFromHtml(html: string, baseRecord: ClinicRecord): ClinicRe
     nonDrugTreatment: sectionMap['治疗方案'] || sectionMap['处置计划'] || sectionMap['诊疗意见'] || baseRecord.nonDrugTreatment || '',
   };
   
-  // 体格检查：如果有内容则存为字符串
+  // 体格检查：如果有内容则存到 physicalExam.notes
   const pe = sectionMap['体格检查'] || sectionMap['查体'] || '';
   if (pe) {
-    result.physicalExam = pe;
+    result.physicalExam = { ...baseRecord.physicalExam, notes: pe };
   }
   
   // 治疗方案：如果有内容则解析为数组
@@ -169,6 +169,32 @@ function extractRecordFromHtml(html: string, baseRecord: ClinicRecord): ClinicRe
   }
   
   return result;
+}
+
+/** 将本地 ClinicRecord 转换为打印函数可接受的共享类型格式（确保 prescriptions.drugName 存在） */
+function toPrintRecord(record: ClinicRecord): ApiClinicRecord {
+  const apiPrescriptions: ClinicPrescriptionItem[] = (record.prescriptions || []).map((p) => ({
+    drugKey: p.drugKey,
+    drugName: p.customName || p.drugName || p.drugKey,
+    form: p.form,
+    specLabel: p.specLabel,
+    manufacturer: p.manufacturer,
+    dosage: p.dosageAmount || p.dosage || undefined,
+    frequency: p.frequency,
+    timeOfDay: p.timing,
+    route: p.route,
+    usage: p.usage,
+    durationDays: p.durationDays ? Number(p.durationDays) : undefined,
+    quantity: p.quantity ? Number(p.quantity) : undefined,
+    dosageMode: p.dosageMode,
+    morningDosage: p.morningDosage,
+    noonDosage: p.noonDosage,
+    eveningDosage: p.eveningDosage,
+    bedtimeDosage: p.bedtimeDosage,
+    frequencyPreset: p.frequencyPreset,
+    remark: p.remark,
+  }));
+  return { ...record, prescriptions: apiPrescriptions } as unknown as ApiClinicRecord;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -236,6 +262,7 @@ export default function EmrOutpatientNewPage() {
     gender: '',
     age: '',
     phone: '',
+    email: '',
     idCard: '',
     address: '',
     department: '',
@@ -270,7 +297,7 @@ export default function EmrOutpatientNewPage() {
   const previewHtml = useMemo(() => {
     if (!selectedPatient) return '';
     const synced = extractRecordFromHtml(recordHtml, record);
-    return buildPrintHtml(synced);
+    return buildPrintHtml(toPrintRecord(synced));
   }, [selectedPatient, record, recordHtml]);
 
   // ========== 打印病历 ==========
@@ -280,7 +307,7 @@ export default function EmrOutpatientNewPage() {
       return;
     }
     const synced = extractRecordFromHtml(recordHtml, record);
-    printClinicRecord(synced);
+    printClinicRecord(toPrintRecord(synced));
   };
 
   // ========== 导出图片 ==========
@@ -291,7 +318,7 @@ export default function EmrOutpatientNewPage() {
     }
     setExporting(true);
     try {
-      await exportClinicRecordImage(extractRecordFromHtml(recordHtml, record));
+      await exportClinicRecordImage(toPrintRecord(extractRecordFromHtml(recordHtml, record)));
       toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('导出图片失败', e);

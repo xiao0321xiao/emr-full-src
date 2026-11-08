@@ -72,7 +72,7 @@ import {
   migrateSimpleToFlexible,
   migrateFlexibleToSimple,
   migrateSpecialtyExamsToAuxiliary,
-  type ClinicRecord,
+  type ClinicRecord as LocalClinicRecord,
   type DiagnosisItem,
   type PrescriptionItem,
   type AuxExamChecked,
@@ -280,7 +280,7 @@ const ClinicConsultPage = () => {
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
-  const [record, setRecord] = useState<ClinicRecord | null>(null);
+  const [record, setRecord] = useState<LocalClinicRecord | null>(null);
 
   // 文本框自动撑高：内容有多少框就多高，不出现滚动条；同时允许用户手动垂直拖拽拉大
   const pageRef = useRef<HTMLDivElement>(null);
@@ -911,7 +911,7 @@ const ClinicConsultPage = () => {
           try {
             const serverRecord = await getClinicRecord(editId);
             if (serverRecord && !cancelled) {
-              const localRecord: ClinicRecord = {
+              const localRecord: LocalClinicRecord = {
                 id: serverRecord.id,
                 recordNo: serverRecord.recordNo,
                 visitDate: serverRecord.visitDate,
@@ -2838,7 +2838,7 @@ const ClinicConsultPage = () => {
       } else {
         const result = await createClinicRecord(payload);
         const oldLocalId = record.id;
-        const updatedRecord: ClinicRecord = { ...record, id: result.id };
+        const updatedRecord: LocalClinicRecord = { ...record, id: result.id };
         saveRecord(updatedRecord);
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);

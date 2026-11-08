@@ -468,10 +468,10 @@ export default function OutpatientPrescriptionPage() {
       : hospitalEmblem;
 
     const source = isCreating
-      ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString() }
+      ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString(), remark: draft.remark }
       : detail
-        ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
-        : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString() };
+        ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt, remark: detail.remark }
+        : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString(), remark: '' };
 
     const printDate = source.createdAt ? fmtDate(source.createdAt) : '';
     const doctorName = source.prescribingDoctor || '乐可';

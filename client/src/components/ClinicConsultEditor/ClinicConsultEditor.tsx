@@ -20,6 +20,7 @@ import {
   FileText,
   Upload,
   Brain,
+  GripVertical,
 } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -64,6 +65,7 @@ import {
   decodeAuxExamScalesFromText,
   resolveComboKey,
 } from '@client/src/data/clinic';
+import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import {
@@ -708,7 +710,7 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
         if (!nameMatch && !icd10Match && !icd11Match && !aliasMatch) continue;
       }
       const isCustomSelected =
-        d.source === 'custom' &&
+        (d.source as 'combo' | 'general' | 'custom') === 'custom' &&
         selectedCustomNames.has(d.name.toLowerCase());
       results.push({
         key: d.key,
@@ -718,7 +720,7 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
         source: d.source as 'combo' | 'general' | 'custom',
         combo: d.source === 'combo' ? DIAGNOSIS_COMBO_OPTIONS[d.key] : undefined,
         selected: selected || isCustomSelected,
-        isCustom: d.source === 'custom',
+        isCustom: (d.source as 'combo' | 'general' | 'custom') === 'custom',
       });
     }
     // ICD-10 直接搜索（最多 10 条）
@@ -1345,7 +1347,9 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
   // 自定义药物添加
   const addCustomDrug = () => {
     if (!customDrugName.trim()) return;
+    const rand = Math.random().toString(36).slice(2, 8);
     const saved: CustomClinicDrug = {
+      key: `custom-drug-${rand}`,
       name: customDrugName.trim(),
       manufacturer: customDrugManufacturer.trim(),
       form: customDrugForm,
@@ -1354,11 +1358,11 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
       defaultFrequency: customDrugFrequency,
       defaultUsage: customDrugUsage,
       defaultRoute: customDrugRoute,
+      createdAt: Date.now(),
     };
     saveCustomClinicDrug(saved);
 
-    const rand = Math.random().toString(36).slice(2, 8);
-    const newKey = `custom-drug-${rand}`;
+    const newKey = saved.key;
     const item: PrescriptionItem = {
       drugKey: newKey,
       customName: saved.name,
@@ -2688,9 +2692,9 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
                   <div className="divide-y divide-[#f0f4f8]">
                     {DIAGNOSIS_CATEGORIES.map((cat) => {
                       const isExpanded = expandedDiagnosisCatKey === cat.key;
-                      const comboOptions = Object.values(DIAGNOSIS_COMBO_OPTIONS).filter(
-                        (c) => c.category === cat.key,
-                      );
+                      const comboOptions = cat.diseaseKeys
+                        .map((k) => DIAGNOSIS_COMBO_OPTIONS[k])
+                        .filter(Boolean);
                       return (
                         <div key={cat.key}>
                           <button
@@ -2708,15 +2712,17 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
                           </button>
                           {isExpanded && (
                             <div className="bg-[#f7fafc] border-t border-[#e2e8f0] px-5 py-2 space-y-1">
-                              {comboOptions.map((combo) => {
+                              {cat.diseaseKeys.map((comboKey) => {
+                                const combo = DIAGNOSIS_COMBO_OPTIONS[comboKey];
+                                if (!combo) return null;
                                 const selected = record.diagnoses.some(
-                                  (d: DiagnosisItem) => d.diseaseKey === combo.key,
+                                  (d: DiagnosisItem) => d.diseaseKey === comboKey,
                                 );
                                 return (
                                   <button
-                                    key={combo.key}
+                                    key={comboKey}
                                     type="button"
-                                    onClick={() => addDiagnosis(combo.key, 'combo', combo.baseName)}
+                                    onClick={() => addDiagnosis(comboKey, 'combo', combo.baseName)}
                                     disabled={selected}
                                     className={`w-full text-left px-3 py-1.5 text-sm rounded-[2px] transition-colors ${
                                       selected
@@ -2806,24 +2812,24 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
                             className="w-full flex items-center justify-between px-5 py-2.5 text-sm font-medium text-[#1a202c] hover:bg-[#f7fafc] transition-colors"
                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
                           >
-                            <span>{dept.name}（{dept.diseases?.length || 0}）</span>
+                            <span>{dept.name}（{dept.diseaseKeys?.length || 0}）</span>
                             {isExpanded ? (
                               <ChevronDown className="w-4 h-4 text-[#a0aec0]" />
                             ) : (
                               <ChevronRight className="w-4 h-4 text-[#a0aec0]" />
                             )}
                           </button>
-                          {isExpanded && dept.diseases && (
+                          {isExpanded && dept.diseaseKeys && (
                             <div className="bg-[#f7fafc] border-t border-[#e2e8f0] px-5 py-2 space-y-1">
-                              {dept.diseases.map((disease) => {
+                              {dept.diseaseKeys.map((diseaseKey) => {
                                 const selected = record.diagnoses.some(
-                                  (d: DiagnosisItem) => d.diseaseKey === disease.key,
+                                  (d: DiagnosisItem) => d.diseaseKey === diseaseKey,
                                 );
                                 return (
                                   <button
-                                    key={disease.key}
+                                    key={diseaseKey}
                                     type="button"
-                                    onClick={() => addDiagnosis(disease.key, 'general', disease.name)}
+                                    onClick={() => addDiagnosis(diseaseKey, 'general', getGeneralDiagnosis(diseaseKey)?.name || diseaseKey)}
                                     disabled={selected}
                                     className={`w-full text-left px-3 py-1.5 text-sm rounded-[2px] transition-colors ${
                                       selected
@@ -2832,9 +2838,9 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
                                     }`}
                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                   >
-                                    <div className="font-medium">{disease.name}</div>
-                                    {disease.icd10 && (
-                                      <div className="text-xs text-[#718096]">ICD-10: {disease.icd10}</div>
+                                    <div className="font-medium">{getGeneralDiagnosis(diseaseKey)?.name || diseaseKey}</div>
+                                    {getGeneralDiagnosis(diseaseKey)?.icd10 && (
+                                      <div className="text-xs text-[#718096]">ICD-10: {getGeneralDiagnosis(diseaseKey)?.icd10}</div>
                                     )}
                                   </button>
                                 );
@@ -3241,18 +3247,18 @@ export const ClinicConsultEditor: React.FC<ClinicConsultEditorProps> = ({
                   </div>
                 ) : (
                   <div className="divide-y divide-[#f0f4f8]">
-                    {GENERAL_MED_CATEGORIES.map((cat) => {
-                      const isExpanded = expandedDrugCatKey === cat.key;
-                      const catMeds = GENERAL_MEDS_BY_CATEGORY[cat.key] || [];
+                    {GENERAL_MED_CATEGORIES.map((cat: string) => {
+                      const isExpanded = expandedDrugCatKey === cat;
+                      const catMeds = GENERAL_MEDS_BY_CATEGORY[cat] || [];
                       return (
-                        <div key={cat.key}>
+                        <div key={cat}>
                           <button
                             type="button"
-                            onClick={() => setExpandedDrugCatKey(isExpanded ? null : cat.key)}
+                            onClick={() => setExpandedDrugCatKey(isExpanded ? null : cat)}
                             className="w-full flex items-center justify-between px-5 py-2.5 text-sm font-medium text-[#1a202c] hover:bg-[#f7fafc] transition-colors"
                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
                           >
-                            <span>{cat.name}（{catMeds.length}）</span>
+                            <span>{cat}（{catMeds.length}）</span>
                             {isExpanded ? (
                               <ChevronDown className="w-4 h-4 text-[#a0aec0]" />
                             ) : (

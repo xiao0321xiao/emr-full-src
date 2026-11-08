@@ -155,6 +155,7 @@ interface Patient {
   regNo: string;
   visitNo: string;
   phone?: string;
+  email?: string;
   diagnosis?: string;
   address?: string;
   idCard?: string;
@@ -1179,7 +1180,7 @@ export default function ClinicWorkstationPage() {
     if (!UUID_REGEX.test(record.id)) {
       try {
         const clinicId = selectedPatient.clinicRecordId;
-        saveHisOutpatientAsClinicRecord(record, clinicId);
+        saveHisOutpatientAsClinicRecord(record as unknown as Parameters<typeof saveHisOutpatientAsClinicRecord>[0], clinicId);
       } catch (e) {
         logger.error('同步病历到 LEKE 存储失败', e);
       }
@@ -1578,7 +1579,7 @@ export default function ClinicWorkstationPage() {
       setEmailSubject(subject);
       setEmailHtml(html);
 
-      const pdfFilename = `住院证_${selectedPatient.name}_${certData.certNo || '001'}.pdf`;
+      const pdfFilename = `住院证_${selectedPatient.name}_${certData.registrationNo || '001'}.pdf`;
       try {
         const pdfResult = await generatePdfBase64FromHtml({
           html: docHtml,
@@ -1843,7 +1844,7 @@ export default function ClinicWorkstationPage() {
       const draft = saveRegistrationAsClinicDraft({
         patientName: addPatient.name,
         gender,
-        age,
+        age: String(age),
         phone: addPatientPhone,
         email: addPatientEmail,
         department: dept,

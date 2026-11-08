@@ -25,6 +25,7 @@ export interface UnifiedTemplateField {
     | 'textarea'
     | 'radio'
     | 'doctor'
+    | 'nurse'
     | 'department'
     | 'drug'
     | 'surgery'

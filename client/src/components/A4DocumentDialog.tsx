@@ -190,6 +190,10 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       return 320;
     });
 
+    const effectiveShowReference = onShowReferenceChange
+      ? showReference
+      : innerShowReference;
+
     // 拖拽调整宽度
     useEffect(() => {
       if (!effectiveShowReference) return;
@@ -327,10 +331,6 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
         setEmailPreparing(false);
       }
     }, [patientName, patientEmail, documentType, title, recordNo, generateDocHtml]);
-
-    const effectiveShowReference = onShowReferenceChange
-      ? showReference
-      : innerShowReference;
 
     const handleToggleReference = () => {
       if (onShowReferenceChange) {

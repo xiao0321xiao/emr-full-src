@@ -244,7 +244,7 @@ export default function EmrAnesthesiaNotePage() {
           saveAnesthesiaRecord({
             ...found,
             status: 'pending-review',
-            content,
+            content: contentHtml,
             signingDoctor,
             surgeries: surgeries.filter((s: string) => s.trim()),
           });
@@ -465,7 +465,7 @@ img { max-width: 100%; }
             color: '#1a202c',
             margin: 0,
           }}
-        >{content}</pre>
+        >{contentHtml}</pre>
         <EmrSignatureBlock
           signingDoctor={signingDoctor}
           signatureImgSrc={
