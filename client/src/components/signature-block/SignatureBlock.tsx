@@ -35,7 +35,7 @@ export function SignatureBlock({
       className={`sig-block ${alignRight ? 'sig-block-right' : ''}`}
       style={{ fontSize: `${fontSize}px` }}
     >
-      <div className="sig-row">
+      <div className="sig-row sig-sign-row">
         <span
           className="sig-label"
           style={{ width: `${labelWidth}px` }}
@@ -99,7 +99,7 @@ export function buildSignatureBlockHtml(
 
   return `
     <div class="sig-block ${alignRight ? 'sig-block-right' : ''}" style="font-size:${fontSize}px;">
-      <div class="sig-row">
+      <div class="sig-row sig-sign-row">
         <span class="sig-label" style="width:${labelWidth}px;">${signLabel}：</span>
         <span class="sig-value" style="width:${valueWidth}px;">
           ${valueInner}
@@ -133,9 +133,14 @@ export const SIGNATURE_BLOCK_CSS = `
     align-items: flex-end;
     gap: 4px;
     line-height: 1.4;
+    min-height: 48px;
+    box-sizing: border-box;
   }
-  .sig-date-row {
-    /* 日期行与签名行行距一致 */
+  .sig-sign-row .sig-value,
+  .sig-date-row .sig-value {
+    width: 100% !important;
+    flex: 1;
+    min-width: 0;
   }
   .sig-label {
     flex-shrink: 0;
@@ -151,10 +156,13 @@ export const SIGNATURE_BLOCK_CSS = `
     padding-bottom: 2px;
     height: 48px;
     box-sizing: border-box;
-    border-bottom: 1px solid #1e293b;
   }
   .sig-date-row .sig-value {
     border-bottom: 1px solid #1e293b;
+    height: 36px;
+  }
+  .sig-sign-row .sig-value {
+    border-bottom: none;
   }
   .sig-text {
     line-height: 1.2;
@@ -167,6 +175,9 @@ export const SIGNATURE_BLOCK_CSS = `
   .sig-date-text {
     line-height: 1.2;
     padding-bottom: 2px;
+    white-space: nowrap;
+    text-align: center;
+    width: 100%;
   }
   .sig-img {
     max-width: 140px;

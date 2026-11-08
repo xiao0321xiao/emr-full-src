@@ -22,6 +22,9 @@ import type {
   UpdateEmailRecipientRequest,
   EmailRecipientImportItem,
   EmailRecipientImportResponse,
+  DeleteEmailRecipientResponse,
+  BatchDeleteEmailRecipientsResponse,
+  ClearTestRecipientsResponse,
 } from '@shared/api.interface';
 
 function getAuthHeaders(): Record<string, string> {
@@ -354,6 +357,53 @@ export async function importEmailRecipients(
     return response.data;
   } catch (error) {
     logger.error('导入收件人失败', error);
+    throw error;
+  }
+}
+
+export async function deleteEmailRecipient(
+  id: string,
+): Promise<DeleteEmailRecipientResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/email/recipients/${id}`,
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error(`删除收件人失败 id=${id}`, error);
+    throw error;
+  }
+}
+
+export async function batchDeleteEmailRecipients(
+  ids: string[],
+): Promise<BatchDeleteEmailRecipientsResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/email/recipients/batch-delete',
+      method: 'POST',
+      data: { ids },
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('批量删除收件人失败', error);
+    throw error;
+  }
+}
+
+export async function clearTestRecipients(): Promise<ClearTestRecipientsResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/email/recipients/clear-test',
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('清理测试收件人失败', error);
     throw error;
   }
 }

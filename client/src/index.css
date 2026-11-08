@@ -1916,7 +1916,7 @@ img[alt*="sig"] {
   text-align: center;
   vertical-align: middle;
   word-break: break-word;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .emr-table th {
   background-color: #f1f5f9;

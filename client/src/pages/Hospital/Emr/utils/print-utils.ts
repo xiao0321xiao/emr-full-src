@@ -756,6 +756,7 @@ export async function exportToPdf(
     ) => boolean | void | Promise<boolean | void>;
   },
 ): Promise<void> {
+  const { toast } = await import('sonner');
   const pageSelector = options?.pageSelector || '.a4-page';
   const scale = options?.scale || 2;
 
@@ -764,47 +765,58 @@ export async function exportToPdf(
   const pages = containerEl.querySelectorAll<HTMLElement>(pageSelector);
   if (pages.length === 0) return;
 
-  // 动态 import，首屏不加载
-  const [html2canvasModule, { default: jsPDF }] = await Promise.all([
-    import('html2canvas'),
-    import('jspdf'),
-  ]);
-  const html2canvas = html2canvasModule.default;
+  const loadingId = toast.loading('正在准备导出 PDF...');
 
-  const pdf = new jsPDF({
-    unit: 'mm',
-    format: 'a4',
-    orientation: 'portrait',
-  });
+  try {
+    // 动态 import，首屏不加载
+    const [html2canvasModule, { default: jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
+    const html2canvas = html2canvasModule.default;
 
-  const total = pages.length;
-
-  for (let i = 0; i < total; i += 1) {
-    const pageEl = pages[i];
-    const canvas = await html2canvas(pageEl, {
-      scale,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false,
+    const pdf = new jsPDF({
+      unit: 'mm',
+      format: 'a4',
+      orientation: 'portrait',
     });
 
-    // 调用方自定义钩子（白页检测等），返回 false 则中止
-    if (options?.onPageCaptured) {
-      const shouldContinue = await options.onPageCaptured(canvas, i, total);
-      if (shouldContinue === false) return;
+    const total = pages.length;
+
+    for (let i = 0; i < total; i += 1) {
+      const pageEl = pages[i];
+      toast.loading(`正在生成 PDF（第 ${i + 1}/${total} 页）...`, { id: loadingId });
+      const canvas = await html2canvas(pageEl, {
+        scale,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      });
+
+      // 调用方自定义钩子（白页检测等），返回 false 则中止
+      if (options?.onPageCaptured) {
+        const shouldContinue = await options.onPageCaptured(canvas, i, total);
+        if (shouldContinue === false) return;
+      }
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+      if (i > 0) {
+        pdf.addPage();
+      }
+      pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+
+      options?.onProgress?.(i + 1, total);
     }
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-    if (i > 0) {
-      pdf.addPage();
-    }
-    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
-
-    options?.onProgress?.(i + 1, total);
+    pdf.save(`${filename}.pdf`);
+    toast.success('PDF 已导出', { id: loadingId });
+  } catch (err: unknown) {
+    logger.error('exportToPdf 失败', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    toast.error('导出 PDF 失败：' + (msg || '未知错误'), { id: loadingId });
+    throw err;
   }
-
-  pdf.save(`${filename}.pdf`);
 }
 
 /**

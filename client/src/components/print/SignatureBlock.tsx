@@ -34,14 +34,26 @@ export function SignatureBlock({
   fontFamily = '"SimSun", "宋体", "Songti SC", serif',
 }: SignatureBlockProps) {
   const dateLabel = '日　　期：';
-  const lineStyle: React.CSSProperties = {
+  const signLineStyle: React.CSSProperties = {
     flex: 1,
-    borderBottom: '1px solid #000',
-    minHeight: 32,
+    minHeight: 36,
+    height: 36,
     display: 'flex',
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingBottom: 2,
+    boxSizing: 'border-box',
+  };
+  const dateLineStyle: React.CSSProperties = {
+    flex: 1,
+    borderBottom: '1px solid #1e293b',
+    minHeight: 36,
+    height: 36,
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    paddingBottom: 2,
+    boxSizing: 'border-box',
   };
 
   return (
@@ -81,7 +93,7 @@ export function SignatureBlock({
             >
               {item.label}：
             </span>
-            <div style={lineStyle}>
+            <div style={signLineStyle}>
               {item.signatureUrl ? (
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, justifyContent: 'center' }}>
                   <Image
@@ -149,10 +161,7 @@ export function SignatureBlock({
               {dateLabel}
             </span>
             <div
-              style={{
-                ...lineStyle,
-                minHeight: 26,
-              }}
+              style={dateLineStyle}
             >
               <span
                 style={{
@@ -205,11 +214,11 @@ export function buildSignatureBlockHtml(
 
   const buildCol = (item: { label: string; name?: string; signatureUrl?: string; date?: string }) => `
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;">
-      <div style="display:flex;align-items:flex-end;width:100%;">
+        <div style="display:flex;align-items:flex-end;width:100%;">
         <span style="flex-shrink:0;width:${labelWidth}px;white-space:nowrap;font-size:${fontSize}px;font-weight:normal;color:#000;font-family:'SimSun','宋体','Songti SC',serif;text-align:left;">
           ${item.label}：
         </span>
-        <div style="flex:1;border-bottom:1px solid #000;min-height:32px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
+        <div style="flex:1;min-height:36px;height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;box-sizing:border-box;">
           ${buildSigLineContent(item.name, item.signatureUrl)}
         </div>
       </div>
@@ -217,7 +226,7 @@ export function buildSignatureBlockHtml(
         <span style="flex-shrink:0;width:${labelWidth}px;white-space:nowrap;font-size:${fontSize}px;font-weight:normal;color:#000;font-family:'SimSun','宋体','Songti SC',serif;text-align:left;">
           ${dateLabel}
         </span>
-        <div style="flex:1;border-bottom:1px solid #000;min-height:26px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
+        <div style="flex:1;border-bottom:1px solid #1e293b;min-height:36px;height:36px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;box-sizing:border-box;">
           <span style="font-family:'SimSun','宋体','Songti SC',serif;font-size:${fontSize}px;color:#000;flex-shrink:0;white-space:nowrap;line-height:1.2;padding-bottom:2px;font-variant-numeric:tabular-nums;">
             ${item.date || ''}
           </span>

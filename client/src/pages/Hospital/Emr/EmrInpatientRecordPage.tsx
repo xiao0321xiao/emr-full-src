@@ -252,7 +252,7 @@ export default function EmrInpatientRecordPage() {
   .print-sign-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
   .print-sign-label { width: 84px; flex-shrink: 0; white-space: nowrap; padding-bottom: 2px; }
   .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; padding-bottom: 2px; }
-  .print-sign-line { flex: 1; min-width: 120px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; }
+  .print-sign-line { flex: 1; min-width: 120px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; padding-bottom: 2px; }
   .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-sign-date-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 6px; }

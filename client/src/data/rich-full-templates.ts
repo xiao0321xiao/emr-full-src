@@ -133,7 +133,7 @@ function normalizeTitleKey(text: string): string {
   return text.replace(/[\s\u3000]/g, '');
 }
 
-// 分节标题（上通栏横线 + 中文标题 + 英文副标题等长，左对齐顶格）
+// 分节标题（中文标题 + 英文副标题，居中，中英行等宽）
 function sectionTitle(text: string): string {
   const cnText = stripTitleNumber(text);
   const lookupKey = normalizeTitleKey(cnText);
@@ -141,14 +141,16 @@ function sectionTitle(text: string): string {
   const enText = SECTION_EN_MAP[cnText] || SECTION_EN_MAP[lookupKey] || '';
   if (enText) {
     return `
-<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
-  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;display:inline-block;">${cnText}</div>
-  <div class="emr-section-title-en" style="font-size:11px;font-weight:600;line-height:1.3;color:#475569;letter-spacing:0.08em;white-space:nowrap;text-transform:uppercase;margin-top:2px;display:inline-block;">${enText}</div>
+<div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
+  <div style="display:inline-flex;flex-direction:column;align-items:stretch;gap:2px;">
+    <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;text-align:center;">${cnText}</div>
+    <div class="emr-section-title-en" style="font-size:10px;font-weight:500;line-height:1.3;color:#000;letter-spacing:0.15em;white-space:nowrap;text-transform:uppercase;text-align:center;">${enText}</div>
+  </div>
 </div>`;
   }
   return `
-<div class="emr-section-title" style="margin:20px 0 10px 0;padding-top:8px;border-top:1px solid #000;color:#000;text-align:left;">
-  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;">${cnText}</div>
+<div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
+  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;text-align:center;">${cnText}</div>
 </div>`;
 }
 
@@ -165,6 +167,18 @@ function labeledLine(label: string, key: string, content: string): string {
   <span style="font-weight:bold;white-space:nowrap;flex-shrink:0;">${label}：</span>
   <span style="flex:1;min-width:0;">
     ${key ? field(key, label) : content}
+  </span>
+</div>`;
+}
+
+// 带标签的子字段行（标签左对齐顶部，内容可多行，用于section内的结构化子字段）
+function subFieldLine(label: string, key: string, placeholder = ''): string {
+  if (!label) return '';
+  return `
+<div style="display:flex;align-items:flex-start;gap:4px;line-height:1.8;margin:4px 0;">
+  <span style="font-weight:bold;white-space:nowrap;flex-shrink:0;">${label}：</span>
+  <span style="flex:1;min-width:0;">
+    ${key ? field(key, placeholder || label) : ''}
   </span>
 </div>`;
 }
@@ -314,26 +328,55 @@ ${labeledLine('陪同医师', 'accompanyingDoctor', '')}
     ]);
     const body = `
 ${sectionTitle('主　　诉')}
-${contentParagraph(field('chiefComplaint', '主诉'))}
+${subFieldLine('主要症状', 'chiefSymptom', '请输入主要症状')}
+${subFieldLine('持续时间', 'symptomDuration', '如：3天、2周、1个月')}
+${subFieldLine('诱　　因', 'symptomCause', '如：劳累后、受凉后、无明显诱因')}
 ${sectionTitle('现 病 史')}
-${contentParagraph(field('presentIllness', '现病史'))}
+${subFieldLine('起病情况', 'onsetSituation', '起病时间、诱因、缓急等')}
+${subFieldLine('主要症状', 'presentMainSymptom', '部位、性质、程度、持续时间等特点')}
+${subFieldLine('病情演变', 'diseaseProgression', '病情发展与变化过程、加重/缓解因素')}
+${subFieldLine('伴随症状', 'associatedSymptoms', '有无伴随症状及特点')}
+${subFieldLine('诊治经过', 'treatmentHistory', '外院检查结果、诊断、治疗及疗效')}
+${subFieldLine('一般情况', 'generalCondition', '饮食、睡眠、二便、体重变化')}
 ${sectionTitle('既 往 史')}
-${contentParagraph(field('pastHistory', '既往史'))}
+${subFieldLine('平素健康状况', 'pastHealth', '平素体健/体弱/患慢性病等')}
+${subFieldLine('疾病史', 'pastDiseases', '高血压、糖尿病、冠心病等慢性病史')}
+${subFieldLine('手术外伤史', 'surgeryHistory', '有无手术、外伤史及详情')}
+${subFieldLine('输血史', 'transfusionHistory', '有无输血史')}
+${subFieldLine('过敏史', 'allergyHistory', '食物、药物过敏史及具体反应')}
+${subFieldLine('预防接种史', 'vaccinationHistory', '预防接种情况')}
 ${sectionTitle('个 人 史')}
-${contentParagraph(field('personalHistory', '个人史'))}
+${subFieldLine('出生地/居住地', 'birthResidence', '出生地及长期居住地')}
+${subFieldLine('职业及工作', 'occupationHistory', '职业、工种、工作环境')}
+${subFieldLine('生活习惯', 'lifeHabits', '烟酒嗜好、饮食习惯、作息等')}
+${subFieldLine('冶游史', 'sexualHistory', '有无不洁性生活史')}
 ${sectionTitle('婚育史')}
 ${contentParagraph(field('maritalHistory', '婚育史'))}
 ${sectionTitle('月经史')}
 ${contentParagraph(field('menstrualHistory', '月经史'))}
 ${sectionTitle('家 族 史')}
-${contentParagraph(field('familyHistory', '家族史'))}
+${subFieldLine('父母健康', 'parentsHealth', '父母健康状况或死因')}
+${subFieldLine('兄弟姐妹', 'siblingsHealth', '兄弟姐妹健康状况')}
+${subFieldLine('遗传病史', 'familyDiseases', '家族中有无遗传性疾病、类似疾病')}
 ${sectionTitle('体格检查')}
 ${labeledLine('生命体征', 'vitalSigns', field('vitalSigns', '生命体征'))}
-${contentParagraph(field('generalExam', '一般检查'))}
+${subFieldLine('一般检查', 'generalExam', '发育、营养、神志、精神状态')}
+${subFieldLine('皮肤黏膜', 'skinExam', '皮肤黏膜情况')}
+${subFieldLine('淋巴结', 'lymphExam', '全身浅表淋巴结')}
+${subFieldLine('头部及其器官', 'headExam', '头颅、眼、耳、鼻、口咽')}
+${subFieldLine('颈部', 'neckExam', '柔软度、气管、甲状腺、颈静脉')}
+${subFieldLine('胸部肺脏', 'chestLungExam', '胸廓、肺脏视触叩听')}
+${subFieldLine('胸部心脏', 'chestHeartExam', '心前区、心尖搏动、心界、心率心律、杂音')}
+${subFieldLine('腹部', 'abdomenExam', '腹部视触叩听')}
+${subFieldLine('肛门直肠及外生殖器', 'analGenitalExam', '肛门直肠及外生殖器')}
+${subFieldLine('脊柱四肢', 'spineLimbExam', '脊柱、四肢、关节')}
+${subFieldLine('神经系统', 'neuroExam', '神志、颅神经、肌力肌张力、反射、病理征')}
 ${sectionTitle('专科检查')}
 ${contentParagraph(field('specialExam', '专科检查'))}
 ${sectionTitle('辅助检查')}
-${contentParagraph(field('auxiliaryExam', '辅助检查'))}
+${subFieldLine('实验室检查', 'labExamResults', '血、尿、便常规，生化等检查结果')}
+${subFieldLine('影像学检查', 'imagingResults', 'X线、CT、MRI、超声等结果')}
+${subFieldLine('其他检查', 'otherExamResults', '心电图、病理及其他特殊检查')}
 ${sectionTitle('初步诊断')}
 ${contentParagraph(field('preliminaryDiagnosis', '初步诊断'))}
 ${sectionTitle('诊断依据')}
@@ -341,7 +384,9 @@ ${contentParagraph(field('diagnosisBasis', '诊断依据'))}
 ${sectionTitle('鉴别诊断')}
 ${contentParagraph(field('differentialDiagnosis', '鉴别诊断'))}
 ${sectionTitle('诊疗计划')}
-${contentParagraph(field('treatmentPlan', '诊疗计划'))}
+${subFieldLine('进一步检查', 'furtherExam', '拟行的进一步检查项目')}
+${subFieldLine('治疗方案', 'treatmentPlan', '治疗原则、用药方案等')}
+${subFieldLine('护理级别', 'nursingLevel', '护理等级及观察要点')}
 `;
     const signature = signatureBlock(
       [['经治医师', 'doctorName']],
@@ -1444,39 +1489,62 @@ ${contentParagraph('3. 住院期间请遵守医院各项规章制度')}
     ]);
     const body = `
 ${sectionTitle('主 诉')}
-${contentParagraph(field('chiefComplaint', '主诉'))}
+${subFieldLine('主要症状', 'chiefSymptom', '请输入主要症状')}
+${subFieldLine('持续时间', 'symptomDuration', '如：3天、2周、1个月')}
+${subFieldLine('诱  因', 'symptomCause', '如：劳累后、受凉后、无明显诱因')}
 ${sectionTitle('现病史')}
-${contentParagraph(field('presentIllness', '现病史'))}
+${subFieldLine('起病情况', 'onsetSituation', '起病时间、诱因、缓急等')}
+${subFieldLine('主要症状', 'presentMainSymptom', '部位、性质、程度、持续时间等特点')}
+${subFieldLine('病情演变', 'diseaseProgression', '病情发展与变化过程、加重/缓解因素')}
+${subFieldLine('伴随症状', 'associatedSymptoms', '有无伴随症状及特点')}
+${subFieldLine('诊治经过', 'treatmentHistory', '外院检查结果、诊断、治疗及疗效')}
+${subFieldLine('一般情况', 'generalCondition', '饮食、睡眠、二便、体重变化')}
 ${sectionTitle('既往史')}
-${contentParagraph(field('pastHistory', '既往史：平素健康状况、疾病史、手术外伤史、输血史、过敏史、预防接种史等'))}
-${sectionTitle('个人史及家族史')}
-${contentParagraph(field('personalHistory', '个人史：出生地、居留地、生活习惯、职业及工作条件、冶游史等'))}
-${contentParagraph(field('familyHistory', '家族史：父母、兄弟姐妹健康状况，家族中有无类似疾病、遗传病史等'))}
+${subFieldLine('平素健康状况', 'pastHealth', '平素体健/体弱/患慢性病等')}
+${subFieldLine('疾病史', 'pastDiseases', '高血压、糖尿病、冠心病等慢性病史')}
+${subFieldLine('手术外伤史', 'surgeryHistory', '有无手术、外伤史及详情')}
+${subFieldLine('输血史', 'transfusionHistory', '有无输血史')}
+${subFieldLine('过敏史', 'allergyHistory', '食物、药物过敏史及具体反应')}
+${subFieldLine('预防接种史', 'vaccinationHistory', '预防接种情况')}
+${sectionTitle('个人史')}
+${subFieldLine('出生地/居住地', 'birthResidence', '出生地及长期居住地')}
+${subFieldLine('职业及工作', 'occupationHistory', '职业、工种、工作环境')}
+${subFieldLine('生活习惯', 'lifeHabits', '烟酒嗜好、饮食习惯、作息等')}
+${subFieldLine('冶游史', 'sexualHistory', '有无不洁性生活史')}
+${sectionTitle('家族史')}
+${subFieldLine('父母健康', 'parentsHealth', '父母健康状况或死因')}
+${subFieldLine('兄弟姐妹', 'siblingsHealth', '兄弟姐妹健康状况')}
+${subFieldLine('遗传病史', 'familyDiseases', '家族中有无遗传性疾病、类似疾病')}
 ${sectionTitle('体格检查')}
 <div style="line-height:2;margin:4px 0;">
-  <div>一般状况：${field('generalExam', '体温、脉搏、呼吸、血压、身高、体重、一般状态')}</div>
+  <div>生命体征：${field('vitalSigns', 'T、P、R、BP')}</div>
+  <div>一般状况：${field('generalExam', '发育、营养、神志、精神状态')}</div>
   <div>皮肤黏膜：${field('skinExam', '皮肤黏膜情况')}</div>
-  <div>淋巴结：${field('lymphExam', '全身浅表淋巴结情况')}</div>
-  <div>头部及其器官：${field('headExam', '头颅、眼、耳、鼻、口咽等')}</div>
-  <div>颈部：${field('neckExam', '颈部柔软度、气管位置、甲状腺、颈静脉等')}</div>
+  <div>淋巴结：${field('lymphExam', '全身浅表淋巴结')}</div>
+  <div>头部及其器官：${field('headExam', '头颅、眼、耳、鼻、口咽')}</div>
+  <div>颈部：${field('neckExam', '柔软度、气管、甲状腺、颈静脉')}</div>
   <div>胸部：</div>
   <div style="padding-left:2em;">肺脏：${field('chestLungExam', '胸廓、肺脏视触叩听')}</div>
   <div style="padding-left:2em;">心脏：${field('chestHeartExam', '心前区、心尖搏动、心界、心率心律、杂音')}</div>
   <div>腹部：${field('abdomenExam', '腹部视触叩听')}</div>
   <div>肛门直肠及外生殖器：${field('analGenitalExam', '肛门直肠及外生殖器')}</div>
-  <div>脊柱四肢：${field('spineLimbExam', '脊柱、四肢、关节情况')}</div>
-  <div>神经系统：${field('neuroExam', '神志、精神状态、颅神经、肌力肌张力、反射、病理征等')}</div>
+  <div>脊柱四肢：${field('spineLimbExam', '脊柱、四肢、关节')}</div>
+  <div>神经系统：${field('neuroExam', '神志、颅神经、肌力肌张力、反射、病理征')}</div>
 </div>
 ${sectionTitle('辅助检查')}
-${contentParagraph(field('auxiliaryExam', '辅助检查结果（如三大常规、生化、影像、心电图等）'))}
+${subFieldLine('实验室检查', 'labExamResults', '血、尿、便常规，生化等检查结果')}
+${subFieldLine('影像学检查', 'imagingResults', 'X线、CT、MRI、超声等结果')}
+${subFieldLine('其他检查', 'otherExamResults', '心电图、病理及其他特殊检查')}
 ${sectionTitle('初步诊断')}
-${contentParagraph(field('preliminaryDiagnosis', '初步诊断及诊断依据'))}
+${contentParagraph(field('preliminaryDiagnosis', '初步诊断'))}
 ${sectionTitle('诊断依据')}
 ${contentParagraph(field('diagnosisBasis', '诊断依据'))}
 ${sectionTitle('鉴别诊断')}
 ${contentParagraph(field('differentialDiagnosis', '鉴别诊断'))}
 ${sectionTitle('诊疗计划')}
-${contentParagraph(field('treatmentPlan', '诊疗计划：进一步检查、治疗方案、护理级别等'))}
+${subFieldLine('进一步检查', 'furtherExam', '拟行的进一步检查项目')}
+${subFieldLine('治疗方案', 'treatmentPlan', '治疗原则、用药方案等')}
+${subFieldLine('护理级别', 'nursingLevel', '护理等级及观察要点')}
 `;
     const signature = signatureBlock([
       ['医师签名', 'doctorSignature'],

@@ -132,8 +132,8 @@ export const PRINT_HEADER_CSS = `
     line-height: 1.2;
     margin-top: 2px;
     text-align: left;
-    width: 100%;
-    display: block;
+    width: auto;
+    display: inline-block;
     height: 15px;
     white-space: nowrap !important;
     overflow: visible !important;
@@ -175,7 +175,13 @@ export const PRINT_HEADER_CSS = `
     margin-bottom: 8px;
     line-height: 1.3;
     white-space: nowrap;
-    display: block;
+    display: inline-block;
+    transform-origin: center center;
+  }
+  .print-title-en-wrap {
+    text-align: center;
+    line-height: 0;
+    overflow: visible;
   }
   .print-title-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 13px; color: #333; text-align: right; white-space: nowrap; }
   .print-header-divider {
@@ -293,16 +299,94 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const emblemMarginTop = 0;
 
   const titleEnHtml = titleEn
-    ? `<div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:0;font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;text-align:center;">${titleEn}</div>`
+    ? `<div class="print-title-en-wrap" style="text-align:center;line-height:0;overflow:visible;"><div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:0;font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;text-align:center;display:inline-block;transform-origin:center center;">${titleEn}</div></div>`
     : '';
 
   const dividerHtml = showDivider
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  // 已禁用 matchWidth 动态等宽：中英文标题各自居中，保持自然字距，
-  // 不再用 letter-spacing / scaleX 强行凑等宽。autoLsScript 固定为空串。
-  const autoLsScript = '';
+  // 动态等宽脚本：测量每个 .hospital-en 与其上方的 .hospital-cn 宽度，
+  // 以及 .print-title-en 与其上方的 .print-title 宽度，
+  // 英文宽→scaleX 压缩，英文窄→scaleX 拉伸，差≤2px视为一致。
+  // 多触发源去重 + 双 rAF 确保布局稳定，兼容 iframe / 打印预览 / 导出场景。
+  const autoLsScript = autoLetterSpacing ? `<script>
+(function() {
+  var scheduled = false;
+  function fitHospitalEn() {
+    var blocks = document.querySelectorAll('.hospital-block');
+    for (var i = 0; i < blocks.length; i++) {
+      var cn = blocks[i].querySelector('.hospital-cn');
+      var en = blocks[i].querySelector('.hospital-en');
+      if (!cn || !en) continue;
+      en.style.transform = 'none';
+      en.style.display = 'inline-block';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      if (Math.abs(enW - cnW) > 2) {
+        en.style.transform = 'scaleX(' + (cnW / enW) + ')';
+        en.style.transformOrigin = 'left center';
+      }
+    }
+  }
+  function fitTitleEn() {
+    var rows = document.querySelectorAll('.print-title-row');
+    for (var i = 0; i < rows.length; i++) {
+      var cn = rows[i].querySelector('.print-title');
+      var parent = rows[i].parentElement;
+      if (!parent) continue;
+      var en = parent.querySelector('.print-title-en');
+      if (!cn || !en) continue;
+      en.style.transform = 'none';
+      en.style.display = 'inline-block';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      if (Math.abs(enW - cnW) > 2) {
+        en.style.transform = 'scaleX(' + (cnW / enW) + ')';
+        en.style.transformOrigin = 'center center';
+      }
+    }
+  }
+  function fitAll() {
+    fitHospitalEn();
+    fitTitleEn();
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    // 双 rAF 确保布局与首帧渲染完成后再测量
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        scheduled = false;
+        try { fitAll(); } catch (e) { /* 等宽失败不影响打印 */ }
+      });
+    });
+  }
+  // DOM 解析完成（早于 load）
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    schedule();
+  } else {
+    document.addEventListener('DOMContentLoaded', schedule);
+  }
+  // 所有资源加载完成（图片/字体等）
+  if (document.readyState === 'complete') {
+    schedule();
+  } else {
+    window.addEventListener('load', schedule);
+  }
+  // 字体就绪后再测一次（字体加载可能改变宽度）
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(schedule).catch(function(){});
+  }
+  // 窗口尺寸变化时重测（打印缩放 / iframe 尺寸变更）
+  window.addEventListener('resize', function () {
+    clearTimeout(window.__printHeaderFitTimer);
+    window.__printHeaderFitTimer = setTimeout(schedule, 150);
+  });
+})();
+<\script>` : '';
 
 
   return `

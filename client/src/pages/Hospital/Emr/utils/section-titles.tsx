@@ -62,6 +62,9 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '影像学检查': 'IMAGING EXAMINATION',
   '初步诊断': 'PRELIMINARY DIAGNOSIS',
   '诊断': 'DIAGNOSIS',
+  '主要诊断': 'PRIMARY DIAGNOSIS',
+  '目前生命体征': 'CURRENT VITAL SIGNS',
+  '主要治疗措施': 'MAIN TREATMENT MEASURES',
   '入院诊断': 'ADMISSION DIAGNOSIS',
   '出院诊断': 'DISCHARGE DIAGNOSIS',
   '诊疗计划': 'TREATMENT PLAN',
@@ -83,6 +86,7 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '转出记录': 'TRANSFER OUT NOTE',
   '病情信息': 'CONDITION INFORMATION',
   '病情告知': 'CONDITION NOTIFICATION',
+  '家属知情意见': 'FAMILY INFORMED OPINION',
   '签字确认': 'SIGNATURE CONFIRMATION',
   '医师信息': 'PHYSICIAN INFORMATION',
   '替代方案': 'ALTERNATIVES',
@@ -295,8 +299,7 @@ export function BilingualTitle({
   const [ready, setReady] = useState(false);
   const MAX_EN_LS_PX = 2.4;
 
-  // level === 1：用 letter-spacing + 不超过 2.4px 上限，英文比中文窄时保持自然字距不拉伸
-  // level >= 2：英文与中文等宽——英文宽时 scaleX 压缩，英文窄时 scaleX 拉伸（差≤2px）
+  // 所有 level：英文与中文等宽——英文宽时 scaleX 压缩，英文窄时 scaleX 拉伸（差≤2px）
   useEffect(() => {
     if (!resolvedEn) {
       setEnLs(0);
@@ -326,26 +329,9 @@ export function BilingualTitle({
 
       const gapCount = resolvedEn.length - 1;
 
-      if (level === 1) {
-        if (enNativeWidth > cnWidth) {
-          // level 1 英文太宽 → scaleX 压缩
-          setEnLs(0);
-          setEnScaleX(cnWidth / enNativeWidth);
-        } else if (gapCount > 0) {
-          // level 1：英文比中文窄 → letter-spacing 补足，上限 2.4px
-          const neededLs = (cnWidth - enNativeWidth) / gapCount;
-          const finalLs = Math.min(neededLs, MAX_EN_LS_PX);
-          setEnLs(finalLs);
-          setEnScaleX(1); // 到上限仍不够宽也不拉伸
-        } else {
-          setEnLs(0);
-          setEnScaleX(1);
-        }
-      } else {
-        // level >= 2：英文与中文等宽（宽则压缩，窄则拉伸）
-        setEnLs(0);
-        setEnScaleX(cnWidth / enNativeWidth);
-      }
+      // 统一双向 scaleX：英文宽→压缩，英文窄→拉伸（所有 level 一致）
+      setEnLs(0);
+      setEnScaleX(cnWidth / enNativeWidth);
       setReady(true);
     };
 
@@ -483,8 +469,10 @@ export function buildBilingualTitleHtml(
 
   return `
 <div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
-  ${en ? `<div class="emr-bilingual-title-en-wrap" style="display:flex;justify-content:${textAlign === 'center' ? 'center' : 'flex-start'};line-height:0;overflow:visible;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
+  <div style="display:inline-flex;flex-direction:column;align-items:stretch;gap:2px;">
+    <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;text-align:${textAlign};font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+    ${en ? `<div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${level === 2 ? '0.18em' : '0'};line-height:${style.enLineHeight};color:#1a202c;white-space:nowrap;text-align:${textAlign};text-transform:uppercase;font-style:normal;">${escapeHtml(en)}</div>` : ''}
+  </div>
 </div>`;
 }
 
@@ -653,11 +641,12 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
   .emr-bilingual-title-en {
-    color: #64748b;
+    color: inherit;
     white-space: nowrap;
     font-style: normal !important;
     text-transform: uppercase;
     font-weight: 400;
+    opacity: 0.75;
   }
   .emr-paragraph {
     margin: 0;
@@ -665,6 +654,8 @@ export const EMR_SECTION_TITLE_CSS = `
     line-height: 1.8;
     color: #1a202c;
     white-space: normal;
+    word-break: break-all;
+    overflow-wrap: anywhere;
   }
   /* ===== 患者信息栏统一间距 =====
      横线 → 第一行 8px
@@ -674,44 +665,48 @@ export const EMR_SECTION_TITLE_CSS = `
   .emr-patient-bar {
     margin-top: 8px;
     margin-bottom: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px 10px;
+    width: 100%;
+    box-sizing: border-box;
   }
   .emr-patient-bar .emr-patient-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    width: 100%;
-    line-height: 1.7;
-    gap: 12px;
-    flex-wrap: wrap;
+    display: contents;
   }
   .emr-patient-bar .emr-patient-field {
     display: flex;
-    align-items: baseline;
-    flex: 1 1 calc(33.33% - 12px);
+    flex-direction: row;
+    align-items: center;
     min-width: 0;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 4px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    gap: 6px;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
-    width: 4em;
-    min-width: 4em;
     flex-shrink: 0;
-    text-align: right;
+    font-size: 12px;
+    color: #64748b;
     white-space: nowrap;
-    font-size: 12.5px;
-    color: #000;
+    line-height: 1.5;
+    width: auto;
+    text-align: left;
+    font-weight: 500;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
     flex: 1;
     min-width: 0;
-    border-bottom: 1px solid #000;
-    padding: 0 4px 1px;
-    text-align: center;
+    text-align: left;
     white-space: normal;
     word-break: break-all;
-    overflow-wrap: break-word;
-    line-height: 1.6;
-  }
-  .emr-patient-bar .emr-patient-row + .emr-patient-row {
-    margin-top: 8px;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    font-size: 13px;
+    color: #0f172a;
+    font-weight: 500;
   }
 `
 

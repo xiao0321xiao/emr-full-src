@@ -361,6 +361,11 @@ import HisLoginPage from './pages/His/LoginPage';
 import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 import UnderConstructionPage from './pages/His/UnderConstructionPage';
 import PortalPage from './pages/Portal/PortalPage';
+import CodeEntryPage from './pages/AssessmentCode/CodeEntryPage';
+import CodeVerifyPage from './pages/AssessmentCode/CodeVerifyPage';
+import CodeAssessmentPage from './pages/AssessmentCode/CodeAssessmentPage';
+import CodeReportPage from './pages/AssessmentCode/CodeReportPage';
+import AssessmentCodeManagePage from './pages/AssessmentCode/AssessmentCodeManagePage';
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/$/, title: '心理测评助手' },
@@ -601,6 +606,10 @@ const RoutesComponent = () => {
         <ErrorBoundary fallback={errorFallback} resetKeys={[location.pathname]}>
         <Routes key={location.key}>
       <Route path="portal" element={<PortalPage />} />
+      <Route path="assessment-code" element={<CodeEntryPage />} />
+      <Route path="assessment-code/:code/verify" element={<CodeVerifyPage />} />
+      <Route path="assessment-code/:code/assess" element={<CodeAssessmentPage />} />
+      <Route path="assessment-code/:code/report/:recordId" element={<CodeReportPage />} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="assessment-home" element={<HomePage />} />
@@ -1068,6 +1077,7 @@ const RoutesComponent = () => {
             <Route path="docs/:docId" element={<DocFormPage />} />
             <Route path="docs/:docId/new" element={<DocFormPage />} />
             <Route path="docs/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="assessment-codes" element={<AssessmentCodeManagePage />} />
           </Route>
           <Route path="physical-exam" element={<PhysicalExamLayout />}>
             <Route index element={<Navigate to="docs" replace />} />

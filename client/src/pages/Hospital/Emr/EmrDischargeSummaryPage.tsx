@@ -133,7 +133,7 @@ export default function EmrDischargeSummaryPage() {
   .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; }
   .print-signature-label { width: 84px; font-size: 14px; color: #1e293b; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; }
-  .print-signature-line { flex: 1; min-width: 160px; display: flex; align-items: flex-end; justify-content: center; height: 40px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; gap: 6px; }
+  .print-signature-line { flex: 1; min-width: 160px; display: flex; align-items: flex-end; justify-content: center; height: 40px; padding-bottom: 2px; gap: 6px; }
   .print-signature-img { display: flex; justify-content: center; align-items: flex-end; height: 40px; overflow: hidden; flex-shrink: 0; }
   .print-signature-img img { max-width: 120px; max-height: 40px; width: auto; height: 100%; object-fit: contain; background: transparent; }
   .print-signature-date-row { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }

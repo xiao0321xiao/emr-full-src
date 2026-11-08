@@ -8,16 +8,21 @@ import {
   getEmailRecipients,
   updateEmailRecipient,
   importEmailRecipients,
+  deleteEmailRecipient,
+  batchDeleteEmailRecipients,
+  clearTestRecipients,
 } from '@client/src/api/email-management';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
@@ -32,6 +37,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Upload,
+  Trash2,
+  UserPlus,
+  DatabaseZap,
 } from 'lucide-react';
 import type { EmailRecipientItem } from '@shared/api.interface';
 
@@ -63,6 +71,30 @@ const AdminEmailRecipientsPage: React.FC = () => {
   const [importText, setImportText] = useState('');
   const [importing, setImporting] = useState(false);
 
+  // 单条删除确认
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingName, setDeletingName] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  // 批量选择
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+
+  // 从患者选择弹窗
+  const [patientDialogOpen, setPatientDialogOpen] = useState(false);
+  const [patientSearch, setPatientSearch] = useState('');
+  const [patientList, setPatientList] = useState<EmailRecipientItem[]>([]);
+  const [patientLoading, setPatientLoading] = useState(false);
+  const [patientSelectedIds, setPatientSelectedIds] = useState<Set<string>>(new Set());
+  const [batchEmail, setBatchEmail] = useState('');
+  const [patientSaving, setPatientSaving] = useState(false);
+
+  // 清理测试数据确认
+  const [clearTestDialogOpen, setClearTestDialogOpen] = useState(false);
+  const [clearingTest, setClearingTest] = useState(false);
+
   const fetchRecipients = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -76,6 +108,8 @@ const AdminEmailRecipientsPage: React.FC = () => {
       const result = await getEmailRecipients(params);
       setRecipients(result.items);
       setTotal(result.total);
+      // 清空已选（翻页后）
+      setSelectedIds(new Set());
     } catch (err: unknown) {
       logger.error('加载收件人失败', err);
       const axiosErr = err as {
@@ -189,6 +223,192 @@ const AdminEmailRecipientsPage: React.FC = () => {
     }
   };
 
+  // 单条删除
+  const handleDeleteClick = (item: EmailRecipientItem) => {
+    setDeletingId(item.id);
+    setDeletingName(item.name);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingId) return;
+    setDeleting(true);
+    try {
+      await deleteEmailRecipient(deletingId);
+      toast.success('删除成功');
+      setDeleteDialogOpen(false);
+      setDeletingId(null);
+      setDeletingName('');
+      void fetchRecipients();
+    } catch (err: unknown) {
+      logger.error('删除收件人失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '删除失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // 批量选择
+  const allSelected = recipients.length > 0 && selectedIds.size === recipients.length;
+  const someSelected = selectedIds.size > 0 && selectedIds.size < recipients.length;
+
+  const handleToggleAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedIds(new Set(recipients.map((r) => r.id)));
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const handleToggleOne = (id: string, checked: boolean) => {
+    const next = new Set(selectedIds);
+    if (checked) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    setSelectedIds(next);
+  };
+
+  const handleBatchDelete = () => {
+    if (selectedIds.size === 0) return;
+    setBatchDeleteDialogOpen(true);
+  };
+
+  const handleBatchDeleteConfirm = async () => {
+    if (selectedIds.size === 0) return;
+    const ids = Array.from(selectedIds);
+    setBatchDeleting(true);
+    try {
+      const result = await batchDeleteEmailRecipients(ids);
+      toast.success(`已删除 ${result.count} 条`);
+      setBatchDeleteDialogOpen(false);
+      setSelectedIds(new Set());
+      void fetchRecipients();
+    } catch (err: unknown) {
+      logger.error('批量删除收件人失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '批量删除失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
+  // 从患者选择弹窗
+  const searchPatientsForDialog = useCallback(async () => {
+    setPatientLoading(true);
+    try {
+      const result = await getEmailRecipients({
+        page: 1,
+        pageSize: 50,
+        keyword: patientSearch.trim() || undefined,
+      });
+      setPatientList(result.items);
+    } catch (err: unknown) {
+      logger.error('搜索患者失败', err);
+      toast.error('搜索失败，请稍后重试');
+    } finally {
+      setPatientLoading(false);
+    }
+  }, [patientSearch]);
+
+  const openPatientDialog = () => {
+    setPatientSearch('');
+    setPatientList([]);
+    setPatientSelectedIds(new Set());
+    setBatchEmail('');
+    setPatientDialogOpen(true);
+    setTimeout(() => void searchPatientsForDialog(), 0);
+  };
+
+  const handlePatientSearch = () => {
+    void searchPatientsForDialog();
+  };
+
+  const handleTogglePatient = (id: string, checked: boolean) => {
+    const next = new Set(patientSelectedIds);
+    if (checked) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    setPatientSelectedIds(next);
+  };
+
+  const handleAddFromPatients = async () => {
+    if (patientSelectedIds.size === 0) {
+      toast.error('请至少选择一位患者');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (batchEmail.trim() && !emailRegex.test(batchEmail.trim())) {
+      toast.error('邮箱格式不正确');
+      return;
+    }
+
+    const ids = Array.from(patientSelectedIds);
+    setPatientSaving(true);
+    try {
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const id of ids) {
+        try {
+          await updateEmailRecipient(id, {
+            email: batchEmail.trim() || undefined,
+          });
+          successCount += 1;
+        } catch (e: unknown) {
+          failCount += 1;
+          logger.warn(`更新患者邮箱失败 id=${id}`, e);
+        }
+      }
+
+      if (failCount === 0) {
+        toast.success(`已更新 ${successCount} 位患者的邮箱信息`);
+      } else {
+        toast.success(`完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      }
+      setPatientDialogOpen(false);
+      void fetchRecipients();
+    } catch (err: unknown) {
+      logger.error('从患者添加失败', err);
+      toast.error('操作失败，请稍后重试');
+    } finally {
+      setPatientSaving(false);
+    }
+  };
+
+  // 清理测试数据
+  const handleClearTest = async () => {
+    setClearingTest(true);
+    try {
+      const result = await clearTestRecipients();
+      toast.success(`已清理 ${result.clearedCount} 条测试数据`);
+      setClearTestDialogOpen(false);
+      void fetchRecipients();
+    } catch (err: unknown) {
+      logger.error('清理测试数据失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '清理失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setClearingTest(false);
+    }
+  };
+
   const totalPages = Math.ceil(total / pageSize);
 
   if (!isAdmin) return null;
@@ -217,7 +437,19 @@ const AdminEmailRecipientsPage: React.FC = () => {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={() => setClearTestDialogOpen(true)}
+                style={{ color: '#c53030', borderColor: '#feb2b2' }}
+              >
+                <DatabaseZap className="w-4 h-4 mr-2" />
+                清理测试数据
+              </Button>
+              <Button variant="outline" onClick={openPatientDialog}>
+                <UserPlus className="w-4 h-4 mr-2" />
+                从患者选择
+              </Button>
               <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
                 <Upload className="w-4 h-4 mr-2" />
                 批量导入
@@ -274,6 +506,30 @@ const AdminEmailRecipientsPage: React.FC = () => {
             </div>
           </div>
 
+          {/* 批量操作条 */}
+          {selectedIds.size > 0 && (
+            <div
+              className="bg-white rounded-lg p-3 mb-4 flex items-center justify-between"
+              style={{
+                boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                borderLeft: '3px solid #3182ce',
+              }}
+            >
+              <span className="text-[14px] text-gray-700">
+                已选中 <strong>{selectedIds.size}</strong> 条
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBatchDelete}
+                style={{ color: '#c53030', borderColor: '#feb2b2' }}
+              >
+                <Trash2 className="w-4 h-4 mr-1" />
+                批量删除
+              </Button>
+            </div>
+          )}
+
           {/* 统计 */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             <div
@@ -325,6 +581,15 @@ const AdminEmailRecipientsPage: React.FC = () => {
                         className="border-b border-gray-200"
                         style={{ backgroundColor: '#f7fafc' }}
                       >
+                        <th className="px-4 py-3 w-[40px]">
+                          <Checkbox
+                            checked={allSelected}
+                            onCheckedChange={(checked: boolean | 'indeterminate') =>
+                              handleToggleAll(checked === true)
+                            }
+                            aria-label="全选"
+                          />
+                        </th>
                         <th className="text-left px-4 py-3 text-[13px] font-medium text-gray-600">
                           患者姓名
                         </th>
@@ -343,7 +608,7 @@ const AdminEmailRecipientsPage: React.FC = () => {
                         <th className="text-left px-4 py-3 text-[13px] font-medium text-gray-600 w-[130px]">
                           编号
                         </th>
-                        <th className="text-center px-4 py-3 text-[13px] font-medium text-gray-600 w-[100px]">
+                        <th className="text-center px-4 py-3 text-[13px] font-medium text-gray-600 w-[160px]">
                           操作
                         </th>
                       </tr>
@@ -354,6 +619,15 @@ const AdminEmailRecipientsPage: React.FC = () => {
                           key={item.id}
                           className="border-b border-gray-100 hover:bg-gray-50"
                         >
+                          <td className="px-4 py-3">
+                            <Checkbox
+                              checked={selectedIds.has(item.id)}
+                              onCheckedChange={(checked: boolean | 'indeterminate') =>
+                                handleToggleOne(item.id, checked === true)
+                              }
+                              aria-label={`选择 ${item.name}`}
+                            />
+                          </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               <div
@@ -396,26 +670,55 @@ const AdminEmailRecipientsPage: React.FC = () => {
                           <td className="px-4 py-3 text-[12px] text-gray-500">
                             <div>{item.patientKey}</div>
                           </td>
-                          <td className="px-4 py-3 text-center">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleEdit(item)}
-                            >
-                              <Edit3 className="w-4 h-4 mr-1" />
-                              编辑
-                            </Button>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEdit(item)}
+                              >
+                                <Edit3 className="w-4 h-4 mr-1" />
+                                编辑
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteClick(item)}
+                                style={{ color: '#c53030' }}
+                              >
+                                <Trash2 className="w-4 h-4 mr-1" />
+                                删除
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
                       {recipients.length === 0 && (
                         <tr>
                           <td
-                            colSpan={7}
-                            className="text-center py-12 text-gray-400"
+                            colSpan={8}
+                            className="text-center py-16 text-gray-400"
                           >
                             <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                            <p>暂无收件人记录</p>
+                            <p className="mb-4">暂无收件人，可添加或从患者选择</p>
+                            <div className="flex items-center justify-center gap-3">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={openPatientDialog}
+                              >
+                                <UserPlus className="w-4 h-4 mr-1" />
+                                从患者选择
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setImportDialogOpen(true)}
+                              >
+                                <Upload className="w-4 h-4 mr-1" />
+                                批量导入
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       )}
@@ -542,6 +845,243 @@ const AdminEmailRecipientsPage: React.FC = () => {
               {importing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               <Upload className="w-4 h-4 mr-2" />
               开始导入
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 单条删除确认弹窗 */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>删除收件人</DialogTitle>
+            <DialogDescription>
+              确定要删除此收件人吗？删除后将清空该患者的邮箱信息，患者档案保留。
+            </DialogDescription>
+          </DialogHeader>
+          {deletingName && (
+            <div className="py-2">
+              <p className="text-[14px] text-gray-600">
+                患者姓名：<strong className="text-gray-800">{deletingName}</strong>
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={deleting}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleDeleteConfirm}
+              disabled={deleting}
+              style={{ backgroundColor: '#c53030' }}
+              className="hover:opacity-90"
+            >
+              {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Trash2 className="w-4 h-4 mr-1" />
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量删除确认弹窗 */}
+      <Dialog open={batchDeleteDialogOpen} onOpenChange={setBatchDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量删除</DialogTitle>
+            <DialogDescription>
+              确定要删除选中的 <strong>{selectedIds.size}</strong> 条收件人吗？
+              删除后将清空这些患者的邮箱信息，患者档案保留。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setBatchDeleteDialogOpen(false)}
+              disabled={batchDeleting}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleBatchDeleteConfirm}
+              disabled={batchDeleting}
+              style={{ backgroundColor: '#c53030' }}
+              className="hover:opacity-90"
+            >
+              {batchDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Trash2 className="w-4 h-4 mr-1" />
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 从患者选择弹窗 */}
+      <Dialog open={patientDialogOpen} onOpenChange={setPatientDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>从患者库添加收件人</DialogTitle>
+            <DialogDescription>
+              搜索并选择患者，可批量设置邮箱。已在收件人列表中的患者也可以通过此入口快速设置邮箱。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Input
+                  placeholder="搜索患者姓名/编号..."
+                  value={patientSearch}
+                  onChange={(e) => setPatientSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handlePatientSearch()}
+                  className="pl-9"
+                />
+              </div>
+              <Button onClick={handlePatientSearch} disabled={patientLoading}>
+                {patientLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4 mr-1" />
+                )}
+                搜索
+              </Button>
+            </div>
+
+            <div className="border border-gray-200 rounded-lg overflow-hidden max-h-[300px] overflow-y-auto">
+              {patientLoading && patientList.length === 0 ? (
+                <div className="py-8 text-center text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" style={{ color: '#3182ce' }} />
+                  <span className="text-[13px]">加载中...</span>
+                </div>
+              ) : patientList.length === 0 ? (
+                <div className="py-8 text-center text-gray-400">
+                  <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <span className="text-[13px]">暂无匹配的患者</span>
+                </div>
+              ) : (
+                <table className="w-full">
+                  <thead className="sticky top-0 bg-gray-50">
+                    <tr className="border-b border-gray-200">
+                      <th className="px-3 py-2 w-[40px]"></th>
+                      <th className="text-left px-3 py-2 text-[12px] font-medium text-gray-600">姓名</th>
+                      <th className="text-left px-3 py-2 text-[12px] font-medium text-gray-600 w-[60px]">性别</th>
+                      <th className="text-left px-3 py-2 text-[12px] font-medium text-gray-600 w-[60px]">年龄</th>
+                      <th className="text-left px-3 py-2 text-[12px] font-medium text-gray-600 w-[120px]">编号</th>
+                      <th className="text-left px-3 py-2 text-[12px] font-medium text-gray-600">邮箱状态</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {patientList.map((item: EmailRecipientItem) => (
+                      <tr
+                        key={item.id}
+                        className="border-b border-gray-100 hover:bg-gray-50"
+                      >
+                        <td className="px-3 py-2">
+                          <Checkbox
+                            checked={patientSelectedIds.has(item.id)}
+                            onCheckedChange={(checked: boolean | 'indeterminate') =>
+                              handleTogglePatient(item.id, checked === true)
+                            }
+                            aria-label={`选择 ${item.name}`}
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-[13px] font-medium text-gray-800">
+                          {item.name}
+                        </td>
+                        <td className="px-3 py-2 text-[12px] text-gray-600">
+                          {item.gender || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-[12px] text-gray-600">
+                          {item.age || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-[11px] text-gray-500">
+                          {item.patientKey}
+                        </td>
+                        <td className="px-3 py-2 text-[12px]">
+                          {item.email ? (
+                            <span className="text-green-600 truncate max-w-[120px] inline-block align-bottom">
+                              {item.email}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">未配置</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="batch-email" className="text-[13px] text-gray-600">
+                批量设置邮箱（可选）
+              </Label>
+              <Input
+                id="batch-email"
+                type="email"
+                value={batchEmail}
+                onChange={(e) => setBatchEmail(e.target.value)}
+                placeholder="填写后将为所有选中患者设置同一个邮箱，留空则保持不变"
+              />
+              <p className="text-[12px] text-gray-400">
+                已选择 {patientSelectedIds.size} 位患者
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPatientDialogOpen(false)}
+              disabled={patientSaving}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleAddFromPatients}
+              disabled={patientSaving || patientSelectedIds.size === 0}
+            >
+              {patientSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <UserPlus className="w-4 h-4 mr-1" />
+              确认添加/设置
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 清理测试数据确认弹窗 */}
+      <Dialog open={clearTestDialogOpen} onOpenChange={setClearTestDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>清理测试数据</DialogTitle>
+            <DialogDescription>
+              确定要清空所有测试邮箱数据吗？将清除所有 example.com / test.com 等测试域名的邮箱。
+              患者档案保留，仅清空邮箱字段。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setClearTestDialogOpen(false)}
+              disabled={clearingTest}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleClearTest}
+              disabled={clearingTest}
+              style={{ backgroundColor: '#c53030' }}
+              className="hover:opacity-90"
+            >
+              {clearingTest && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <DatabaseZap className="w-4 h-4 mr-1" />
+              确认清理
             </Button>
           </DialogFooter>
         </DialogContent>

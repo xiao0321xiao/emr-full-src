@@ -214,7 +214,7 @@ export function EmrDocumentHeader({
         {title}
       </div>
 
-      {/* ===== 患者信息栏（两排 flex justify-between，12.5px 宋体，字段等宽自动换行） ===== */}
+      {/* ===== 患者信息栏（方块式，两行均匀分布） ===== */}
       <div className="emr-patient-bar" style={{
         width: '100%',
         fontSize: '12.5px',
@@ -222,46 +222,48 @@ export function EmrDocumentHeader({
         color: '#000',
         padding: '0 2px',
         boxSizing: 'border-box',
+        marginTop: '8px',
+        marginBottom: '8px',
       }}>
-        <div className="emr-patient-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', lineHeight: '1.7', gap: '12px', flexWrap: 'wrap' }}>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>姓名：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{patient?.name || dash}</span>
+        <div className="emr-patient-row" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'stretch', width: '100%', gap: '12px', flexWrap: 'wrap' }}>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>姓名</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{patient?.name || dash}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>性别：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{patient?.gender || dash}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>性别</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{patient?.gender || dash}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>年龄：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{patient?.age ? `${patient.age}岁` : dash}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>年龄</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{patient?.age ? `${patient.age}岁` : dash}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>科别：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{dept}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>科别</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{dept}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>病区：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{wardDisplay}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>病区</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{wardDisplay}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>床号：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{bedNo}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>床号</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{bedNo}</span>
           </div>
         </div>
-        <div className="emr-patient-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', lineHeight: '1.7', gap: '12px', marginTop: '8px', flexWrap: 'wrap' }}>
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>{patientNoLabel}：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{patientNo}</span>
+        <div className="emr-patient-row" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'stretch', width: '100%', gap: '12px', marginTop: '12px', flexWrap: 'wrap' }}>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>{patientNoLabel}</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{patientNo}</span>
           </div>
           {extraRightInfo && (
-            <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-              <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{extraRightInfo}</span>
+            <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+              <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{extraRightInfo}</span>
             </div>
           )}
-          <div className="emr-patient-field" style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
-            <span className="emr-patient-label" style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>{admissionDateLabel}：</span>
-            <span className="emr-patient-value" style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #000', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word', lineHeight: 1.6 }}>{admitDate}</span>
+          <div className="emr-patient-field" style={{ display: 'flex', flexDirection: 'column', flex: '1 1 calc(33.33% - 12px)', minWidth: 0, border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '8px 12px', boxSizing: 'border-box', gap: '2px' }}>
+            <span className="emr-patient-label" style={{ display: 'block', fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap', lineHeight: 1.4 }}>{admissionDateLabel}</span>
+            <span className="emr-patient-value" style={{ display: 'block', textAlign: 'left', whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.5, color: '#0f172a', fontSize: '13px', fontWeight: 500 }}>{admitDate}</span>
           </div>
         </div>
       </div>
