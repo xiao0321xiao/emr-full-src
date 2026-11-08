@@ -14,6 +14,7 @@ import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurre
 import PatientSelectDialog from '@client/src/components/PatientSelectDialog';
 import type { PatientInfo } from '@client/src/services/patient-service';
 import type { ScaleConfig } from '@client/src/data/scales';
+import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 
 export interface UserInfo {
   userName: string;
@@ -51,6 +52,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [patientDialogOpen, setPatientDialogOpen] = useState(false);
   const userProfile = useCurrentUserProfile();
+  const { isAdmin } = useAdminAuth();
 
   // 标记是否已从外部 userInfo 填充过字段（避免用户删除后被回填）
   const paddedFromExternalRef = useRef(false);
@@ -200,10 +202,22 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
     (e: React.FormEvent) => {
       e.preventDefault();
       if (validate()) {
-        onStart(formData);
+        if (isAdmin) {
+          onStart(formData);
+        } else {
+          onStart({
+            ...formData,
+            inpatientNo: '',
+            outpatientNo: '',
+            department: '',
+            bedNo: '',
+            diagnosis: '',
+            patientId: '',
+          });
+        }
       }
     },
-    [validate, formData, onStart],
+    [validate, formData, onStart, isAdmin],
   );
 
   const handleAnonymousChange = useCallback((checked: boolean) => {
@@ -236,7 +250,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
           <h2 className="text-lg font-semibold text-gray-900">
             患者信息
           </h2>
-          {!readOnly && (
+          {!readOnly && isAdmin && (
             <Button
               type="button"
               variant="outline"
@@ -250,7 +264,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
           )}
         </div>
 
-        {hasPatient && !readOnly && (
+        {hasPatient && !readOnly && isAdmin && (
           <div className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-700 flex items-center gap-2">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500" />
             已选择患者，信息已自动填充，可手动修改
@@ -343,112 +357,116 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
              </div>
            </div>
 
-            {/* 住院号 + 门诊号 并排 */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  住院号
-                </label>
-                {readOnly ? (
-                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                    {formData.inpatientNo || '-'}
-                  </div>
-                ) : (
-                  <Input
-                    type="text"
-                    value={formData.inpatientNo}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, inpatientNo: e.target.value }))
-                    }
-                    placeholder="请输入住院号"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  门诊号
-                </label>
-                {readOnly ? (
-                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                    {formData.outpatientNo || '-'}
-                  </div>
-                ) : (
-                  <Input
-                    type="text"
-                    value={formData.outpatientNo}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, outpatientNo: e.target.value }))
-                    }
-                    placeholder="请输入门诊号"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* 科室 + 床号 并排 */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  科室
-                </label>
-                {readOnly ? (
-                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                    {formData.department || '-'}
-                  </div>
-                ) : (
-                  <Input
-                    type="text"
-                    value={formData.department}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, department: e.target.value }))
-                    }
-                    placeholder="请输入科室"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  床号
-                </label>
-                {readOnly ? (
-                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                    {formData.bedNo || '-'}
-                  </div>
-                ) : (
-                  <Input
-                    type="text"
-                    value={formData.bedNo}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, bedNo: e.target.value }))
-                    }
-                    placeholder="请输入床号"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* 诊断 */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                诊断
-              </label>
-              {readOnly ? (
-                <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                  {formData.diagnosis || '-'}
+          {isAdmin && (
+            <>
+              {/* 住院号 + 门诊号 并排 */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    住院号
+                  </label>
+                  {readOnly ? (
+                    <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                      {formData.inpatientNo || '-'}
+                    </div>
+                  ) : (
+                    <Input
+                      type="text"
+                      value={formData.inpatientNo}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, inpatientNo: e.target.value }))
+                      }
+                      placeholder="请输入住院号"
+                    />
+                  )}
                 </div>
-              ) : (
-                <Input
-                  type="text"
-                  value={formData.diagnosis}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, diagnosis: e.target.value }))
-                  }
-                  placeholder="请输入诊断"
-                />
-              )}
-            </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    门诊号
+                  </label>
+                  {readOnly ? (
+                    <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                      {formData.outpatientNo || '-'}
+                    </div>
+                  ) : (
+                    <Input
+                      type="text"
+                      value={formData.outpatientNo}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, outpatientNo: e.target.value }))
+                      }
+                      placeholder="请输入门诊号"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* 科室 + 床号 并排 */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    科室
+                  </label>
+                  {readOnly ? (
+                    <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                      {formData.department || '-'}
+                    </div>
+                  ) : (
+                    <Input
+                      type="text"
+                      value={formData.department}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, department: e.target.value }))
+                      }
+                      placeholder="请输入科室"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    床号
+                  </label>
+                  {readOnly ? (
+                    <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                      {formData.bedNo || '-'}
+                    </div>
+                  ) : (
+                    <Input
+                      type="text"
+                      value={formData.bedNo}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, bedNo: e.target.value }))
+                      }
+                      placeholder="请输入床号"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* 诊断 */}
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  诊断
+                </label>
+                {readOnly ? (
+                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                    {formData.diagnosis || '-'}
+                  </div>
+                ) : (
+                  <Input
+                    type="text"
+                    value={formData.diagnosis}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, diagnosis: e.target.value }))
+                    }
+                    placeholder="请输入诊断"
+                  />
+                )}
+              </div>
+            </>
+          )}
 
             {/* 文化程度 + 婚姻状况 并排 */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -608,11 +626,12 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
         </form>
       </div>
       {/* 患者选择弹窗 */}
-      {!readOnly && (
+      {!readOnly && isAdmin && (
         <PatientSelectDialog
           open={patientDialogOpen}
           onOpenChange={setPatientDialogOpen}
           onSelect={handlePatientSelect}
+          defaultTab="all"
         />
       )}
     </div>
