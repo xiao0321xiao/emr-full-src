@@ -3099,3 +3099,109 @@ export const PATIENT_TYPE_LABELS: Record<PatientType, string> = {
   inpatient: '住院',
 };
 
+// ========== 测评码 ==========
+
+export const ASSESSMENT_CODE_TYPES = ['single', 'batch'] as const;
+export type AssessmentCodeType = (typeof ASSESSMENT_CODE_TYPES)[number];
+export const isAssessmentCodeType = (v: string): v is AssessmentCodeType =>
+  (ASSESSMENT_CODE_TYPES as readonly string[]).includes(v);
+export const ASSESSMENT_CODE_TYPE_LABELS: Record<AssessmentCodeType, string> = {
+  single: '专属码',
+  batch: '批次码',
+};
+
+export const ASSESSMENT_CODE_STATUSES = ['active', 'used', 'expired', 'voided'] as const;
+export type AssessmentCodeStatus = (typeof ASSESSMENT_CODE_STATUSES)[number];
+export const isAssessmentCodeStatus = (v: string): v is AssessmentCodeStatus =>
+  (ASSESSMENT_CODE_STATUSES as readonly string[]).includes(v);
+export const ASSESSMENT_CODE_STATUS_LABELS: Record<AssessmentCodeStatus, string> = {
+  active: '未使用',
+  used: '已使用',
+  expired: '已过期',
+  voided: '已作废',
+};
+
+export interface AssessmentCodeRecord {
+  id: string;
+  code: string;
+  type: AssessmentCodeType;
+  batchId?: string;
+  patientKey?: string;
+  patientName?: string;
+  scaleKey: string;
+  scaleName: string;
+  status: AssessmentCodeStatus;
+  expiresAt: string;
+  usedAt?: string;
+  assessmentId?: string;
+  createdByName?: string;
+  remark?: string;
+  createdAt: string;
+}
+
+export interface CreateSingleCodeRequest {
+  patientKey: string;
+  patientName: string;
+  scaleKey: string;
+  scaleName: string;
+  expiresAt: string;
+  remark?: string;
+}
+
+export interface CreateBatchCodeRequest {
+  batchName: string;
+  count: number;
+  scaleKey: string;
+  scaleName: string;
+  expiresAt: string;
+  remark?: string;
+}
+
+export interface VerifyAssessmentCodeRequest {
+  code: string;
+}
+
+export interface VerifyAssessmentCodeResponse {
+  valid: boolean;
+  code: string;
+  type: AssessmentCodeType;
+  scaleKey: string;
+  scaleName: string;
+  patientKey?: string;
+  patientName?: string;
+  expiresAt: string;
+  reason?: string;
+}
+
+export interface UseAssessmentCodeRequest {
+  code: string;
+  assessmentId: string;
+  patientKey?: string;
+  patientName?: string;
+}
+
+export interface AssessmentCodeListParams {
+  page?: number;
+  pageSize?: number;
+  status?: AssessmentCodeStatus;
+  type?: AssessmentCodeType;
+  keyword?: string;
+  batchId?: string;
+}
+
+export interface AssessmentCodeListResponse {
+  items: AssessmentCodeRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface VoidAssessmentCodeRequest {
+  id: string;
+}
+
+export interface RenewAssessmentCodeRequest {
+  id: string;
+  expiresAt: string;
+}
+

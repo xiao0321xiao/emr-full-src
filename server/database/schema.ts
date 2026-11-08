@@ -117,6 +117,39 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const assessmentCodes = pgTable("assessment_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: varchar("code", { length: 32 }).notNull().unique(),
+  type: varchar("type", { length: 16 }).notNull().default('single'),
+  batchId: varchar("batch_id", { length: 64 }),
+  patientKey: varchar("patient_key", { length: 64 }),
+  patientName: varchar("patient_name", { length: 100 }),
+  scaleKey: varchar("scale_key", { length: 64 }).notNull(),
+  scaleName: varchar("scale_name", { length: 100 }).notNull(),
+  status: varchar("status", { length: 16 }).notNull().default('active'),
+  expiresAt: customTimestamptz("expires_at", { precision: 3 }).notNull(),
+  usedAt: customTimestamptz("used_at", { precision: 3 }),
+  assessmentId: uuid("assessment_id"),
+  createdByName: varchar("created_by_name", { length: 100 }),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("assessment_codes_code_key").on(table.code),
+  index("idx_assessment_codes_code").on(table.code),
+  index("idx_assessment_codes_patient_key").on(table.patientKey),
+  index("idx_assessment_codes_batch_id").on(table.batchId),
+  index("idx_assessment_codes_status").on(table.status),
+]);
+
 export const emailTemplates = pgTable("email_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
   docType: varchar("doc_type", { length: 50 }).notNull().unique(),
@@ -1599,6 +1632,7 @@ export const adminSessionsTable = adminSessions;
 export const announcementsTable = announcements;
 export const appSettingsTable = appSettings;
 export const appUsersTable = appUsers;
+export const assessmentCodesTable = assessmentCodes;
 export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;

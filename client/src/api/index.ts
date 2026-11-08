@@ -671,3 +671,91 @@ export * as his from './his';
 export * as emrDocs from './emr-docs';
 export * as email from './email';
 export * as patient from './patient';
+
+// ========== 测评码 ==========
+
+export async function verifyAssessmentCode(
+  code: string,
+): Promise<import('@shared/api.interface').VerifyAssessmentCodeResponse> {
+  const response = await axiosForBackend({
+    url: '/api/assessment-codes/verify',
+    method: 'POST',
+    data: { code },
+  });
+  return response.data;
+}
+
+export async function useAssessmentCode(
+  code: string,
+  assessmentId: string,
+  patientKey?: string,
+  patientName?: string,
+): Promise<{ success: boolean }> {
+  const response = await axiosForBackend({
+    url: '/api/assessment-codes/use',
+    method: 'POST',
+    data: { code, assessmentId, patientKey, patientName },
+  });
+  return response.data;
+}
+
+export async function getAssessmentCodeDetail(id: string): Promise<import('@shared/api.interface').AssessmentCodeRecord> {
+  const response = await axiosForBackend({
+    url: `/api/assessment-codes/${id}`,
+    method: 'GET',
+  });
+  return response.data;
+}
+
+export async function listAssessmentCodes(
+  params: import('@shared/api.interface').AssessmentCodeListParams,
+): Promise<import('@shared/api.interface').AssessmentCodeListResponse> {
+  const response = await axiosForBackend({
+    url: '/api/assessment-codes',
+    method: 'GET',
+    params,
+  });
+  return response.data;
+}
+
+export async function createSingleAssessmentCode(
+  data: import('@shared/api.interface').CreateSingleCodeRequest,
+): Promise<import('@shared/api.interface').AssessmentCodeRecord> {
+  const response = await axiosForBackend({
+    url: '/api/assessment-codes/single',
+    method: 'POST',
+    data,
+  });
+  return response.data;
+}
+
+export async function createBatchAssessmentCode(
+  data: import('@shared/api.interface').CreateBatchCodeRequest,
+): Promise<{ batchId: string; count: number; codes: import('@shared/api.interface').AssessmentCodeRecord[] }> {
+  const response = await axiosForBackend({
+    url: '/api/assessment-codes/batch',
+    method: 'POST',
+    data,
+  });
+  return response.data;
+}
+
+export async function voidAssessmentCode(id: string): Promise<import('@shared/api.interface').AssessmentCodeRecord> {
+  const response = await axiosForBackend({
+    url: `/api/assessment-codes/${id}/void`,
+    method: 'PATCH',
+  });
+  return response.data;
+}
+
+export async function renewAssessmentCode(
+  id: string,
+  expiresAt: string,
+): Promise<import('@shared/api.interface').AssessmentCodeRecord> {
+  const response = await axiosForBackend({
+    url: `/api/assessment-codes/${id}/renew`,
+    method: 'PATCH',
+    data: { id, expiresAt },
+  });
+  return response.data;
+}

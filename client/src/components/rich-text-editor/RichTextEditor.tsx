@@ -487,6 +487,269 @@ function convertFontTagsToSpans(root: HTMLElement | null) {
   });
 }
 
+/* ========= 锚定结构标题 ========= */
+
+const ANCHOR_TITLE_KEYWORDS = [
+  '主诉', '现病史', '既往史', '个人史', '家族史', '婚育史', '月经史', '生育史',
+  '过敏史', '用药史', '体格检查', '专科情况', '专科检查', '辅助检查', '病例特点',
+  '拟诊讨论', '病程记录', '查房记录', '护理记录', '病情告知', '病历摘要',
+  '治疗经过', '诊疗经过', '出院情况', '出院医嘱', '手术经过', '会诊意见',
+  '健康教育', '护理评估', '护理计划', '讨论意见', '交班小结', '阶段小结',
+  '康复计划', '用药指导', '饮食指导', '一般检查', '系统检查', '鉴别诊断',
+  '诊疗计划', '治疗计划', '处理意见', '评估', '医嘱', '报告', '死亡',
+  '会诊', '转科', '交接班', '随访', '营养', '疼痛', '患者目前病情',
+  '目前病情', '目前诊断', '主要症状', '体征', '辅助检查结果', '拒绝原因',
+  '患者声明', '患者意见', '转科原因', '营养评估', '疼痛评估', '质控',
+  '培训记录', '会议记录', '工作总结', '申请', '处方', '同意书', '门诊诊断',
+  '诊断', '初步诊断', '诊断依据', '出院诊断', '影像检查报告', '化验检查结果',
+  '其他检查资料', '在线评估所见', '疗效评估', '患者提供资料', '目前用药',
+  '病程/症状持续时间', '既往诊断',
+] as const;
+
+const ANCHOR_TITLE_SET = new Set<string>(ANCHOR_TITLE_KEYWORDS);
+
+/** 去除标题可能的编号前缀（"一、" "1." "（一）" "1、" 等） */
+function stripNumberPrefix(text: string): string {
+  return text
+    .replace(/^[\s\u3000]*[（(]?[一二三四五六七八九十百千零〇两]+[）)][、.．\s]*/, '')
+    .replace(/^[\s\u3000]*\d+[、.．\s]+/, '')
+    .replace(/^[\s\u3000]*[①-⑳⒜-⒵⑴-⒇]/, '')
+    .replace(/^[\s\u3000]*[一二三四五六七八九十]+[、.．\s]+/, '')
+    .trim();
+}
+
+/** 判断元素是否为锚定标题 */
+function isAnchorTitleElement(el: HTMLElement): boolean {
+  return el.getAttribute('data-anchor-title') === 'true';
+}
+
+/** 判断 h1/h2/h3 的纯文本是否匹配锚定关键词 */
+function getAnchorTitleText(el: HTMLElement): string {
+  const cnEl = el.querySelector('.emr-section-title-cn');
+  const text = ((cnEl?.textContent || el.textContent) || '').trim();
+  return stripNumberPrefix(text);
+}
+
+function shouldBeAnchorTitle(el: HTMLElement): boolean {
+  const tag = el.tagName;
+  const isSectionDiv = tag === 'DIV' && el.classList.contains('emr-section-title');
+  if (tag !== 'H1' && tag !== 'H2' && tag !== 'H3' && !isSectionDiv) return false;
+  const stripped = getAnchorTitleText(el);
+  if (!stripped) return false;
+  return ANCHOR_TITLE_SET.has(stripped);
+}
+
+/** 将符合条件的 h1/h2/h3 标记为锚定标题 */
+function processAnchorTitles(editorEl: HTMLElement | null): void {
+  if (!editorEl) return;
+  const headings = editorEl.querySelectorAll('h1, h2, h3, .emr-section-title');
+  headings.forEach((heading) => {
+    const el = heading as HTMLElement;
+    if (shouldBeAnchorTitle(el)) {
+      if (!isAnchorTitleElement(el)) {
+        el.setAttribute('contenteditable', 'false');
+        el.setAttribute('data-anchor-title', 'true');
+        el.classList.add('anchor-title');
+      }
+    }
+  });
+  // 确保每个锚定标题后面至少跟着一个可编辑段落
+  ensureBodyAfterAnchorTitles(editorEl);
+}
+
+/** 确保每个锚定标题后面都有可编辑的正文块 */
+function ensureBodyAfterAnchorTitles(editorEl: HTMLElement): void {
+  const anchors = editorEl.querySelectorAll('[data-anchor-title="true"]');
+  for (let i = anchors.length - 1; i >= 0; i--) {
+    const anchor = anchors[i] as HTMLElement;
+    const next = anchor.nextElementSibling as HTMLElement | null;
+    // 如果下一个元素不存在，或者也是锚定标题，则插入空段落
+    if (!next || isAnchorTitleElement(next)) {
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      anchor.parentNode?.insertBefore(p, next);
+    }
+  }
+}
+
+/** 获取元素前一个非空兄弟（跳过空文本节点等） */
+function getPrevElementSibling(el: HTMLElement): HTMLElement | null {
+  let prev: Element | null = el.previousElementSibling;
+  while (prev && prev.nodeType !== 1) prev = prev.previousElementSibling;
+  return prev as HTMLElement | null;
+}
+
+/** 获取元素后一个非空兄弟 */
+function getNextElementSibling(el: HTMLElement): HTMLElement | null {
+  let next: Element | null = el.nextElementSibling;
+  while (next && next.nodeType !== 1) next = next.nextElementSibling;
+  return next as HTMLElement | null;
+}
+
+/** 判断选区中是否包含锚定标题 */
+function selectionContainsAnchorTitle(range: Range, editorEl: HTMLElement | null = null): boolean {
+  const ancestor = range.commonAncestorContainer;
+  const container = ancestor.nodeType === 1
+    ? (ancestor as HTMLElement)
+    : ancestor.parentElement;
+  if (!container) return false;
+  // 先快速检查：如果公共祖先里都没有锚定标题，直接返回 false
+  const anchors = container.querySelectorAll('[data-anchor-title="true"]');
+  if (anchors.length === 0) return false;
+  // 再精确检查：是否有锚定标题与选区相交
+  for (let i = 0; i < anchors.length; i++) {
+    if (range.intersectsNode(anchors[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 删除选区内容但保留所有锚定标题元素 */
+function deleteSelectionPreservingAnchors(editorEl: HTMLElement, range: Range): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+
+  // 找到选区覆盖的所有顶层块级元素（editor 的直接子元素）
+  const topChildren = Array.from(editorEl.children) as HTMLElement[];
+  const blocksInRange: HTMLElement[] = [];
+  let hasAnchorInRange = false;
+  for (const child of topChildren) {
+    if (range.intersectsNode(child)) {
+      blocksInRange.push(child);
+      if (isAnchorTitleElement(child)) {
+        hasAnchorInRange = true;
+      }
+    }
+  }
+
+  // 没有锚定标题在选区范围内，直接删除
+  if (!hasAnchorInRange) {
+    range.deleteContents();
+    return;
+  }
+
+  const startContainer = range.startContainer;
+  const startOffset = range.startOffset;
+  const endContainer = range.endContainer;
+  const endOffset = range.endOffset;
+
+  // 对每个块进行处理（从后往前删除，避免索引偏移问题）
+  for (let i = blocksInRange.length - 1; i >= 0; i--) {
+    const block = blocksInRange[i];
+    if (isAnchorTitleElement(block)) {
+      // 锚定标题，跳过不删
+      continue;
+    }
+    const isFirst = i === 0;
+    const isLast = i === blocksInRange.length - 1;
+
+    if (isFirst && isLast) {
+      // 选区在同一个块内，部分删除
+      const innerRange = document.createRange();
+      innerRange.selectNodeContents(block);
+      innerRange.setStart(startContainer, startOffset);
+      innerRange.setEnd(endContainer, endOffset);
+      innerRange.deleteContents();
+    } else if (isFirst) {
+      // 第一个块，从选区起点删到块尾
+      const innerRange = document.createRange();
+      innerRange.selectNodeContents(block);
+      innerRange.setStart(startContainer, startOffset);
+      innerRange.deleteContents();
+    } else if (isLast) {
+      // 最后一个块，从块首删到选区终点
+      const innerRange = document.createRange();
+      innerRange.selectNodeContents(block);
+      innerRange.setEnd(endContainer, endOffset);
+      innerRange.deleteContents();
+    } else {
+      // 中间非锚定块，整个删除
+      block.parentNode?.removeChild(block);
+    }
+  }
+
+  // 确保每个锚定标题后仍有正文块
+  ensureBodyAfterAnchorTitles(editorEl);
+
+  // 将光标移到第一个非空块的起始位置
+  const newRange = document.createRange();
+  let targetBlock: HTMLElement | null = null;
+  for (const block of blocksInRange) {
+    if (isAnchorTitleElement(block)) {
+      // 锚定标题，光标移到它后面的正文块
+      const next = block.nextElementSibling as HTMLElement | null;
+      if (next && !isAnchorTitleElement(next)) {
+        targetBlock = next;
+        break;
+      }
+    } else {
+      targetBlock = block;
+      break;
+    }
+  }
+  if (targetBlock) {
+    newRange.selectNodeContents(targetBlock);
+    newRange.collapse(true);
+  }
+  sel.removeAllRanges();
+  if (targetBlock) {
+    sel.addRange(newRange);
+  }
+}
+
+/** 获取光标前紧邻的块元素（前一个顶层兄弟） */
+function getBlockBeforeCursor(editorEl: HTMLElement): HTMLElement | null {
+  const block = getCurrentBlock(editorEl);
+  if (!block) return null;
+  return getPrevElementSibling(block);
+}
+
+/** 获取光标后紧邻的块元素 */
+function getBlockAfterCursor(editorEl: HTMLElement): HTMLElement | null {
+  const block = getCurrentBlock(editorEl);
+  if (!block) return null;
+  return getNextElementSibling(block);
+}
+
+/** 判断光标是否在当前块的起始位置 */
+function isCursorAtBlockStart(editorEl: HTMLElement): boolean {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return false;
+  if (!sel.isCollapsed) return false;
+  const range = sel.getRangeAt(0);
+  // 如果 startOffset 是 0 且在块级元素的第一个文本节点或元素开头
+  const block = getCurrentBlock(editorEl);
+  if (!block) return false;
+  // 简单判断：range 的 startContainer 是 block 本身且 offset 为 0
+  if (range.startContainer === block && range.startOffset === 0) return true;
+  // 或者 startContainer 是 block 的第一个子节点且 offset 为 0
+  let node: Node | null = range.startContainer;
+  while (node && node !== block && node.previousSibling === null) {
+    node = node.parentNode;
+  }
+  return node === block;
+}
+
+/** 判断光标是否在当前块的末尾位置 */
+function isCursorAtBlockEnd(editorEl: HTMLElement): boolean {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return false;
+  if (!sel.isCollapsed) return false;
+  const range = sel.getRangeAt(0);
+  const block = getCurrentBlock(editorEl);
+  if (!block) return false;
+  if (range.startContainer === block && range.startOffset === block.childNodes.length) return true;
+  let node: Node | null = range.startContainer;
+  while (node && node !== block && node.nextSibling === null) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (range.startOffset !== (node as Text).length) return false;
+    }
+    node = node.parentNode;
+  }
+  return node === block;
+}
+
 /* ========= Hook: 下拉菜单外点关闭 ========= */
 
 function useDropdownMenu() {
@@ -929,7 +1192,9 @@ export default function RichTextEditor({
       editorRef.current.innerHTML = value;
       updateCounts();
     }
-    historyRef.current = [value || ''];
+    // 处理锚定结构标题
+    processAnchorTitles(editorRef.current);
+    historyRef.current = [editorRef.current?.innerHTML || value || ''];
     historyIndexRef.current = 0;
 
     // 监听外部自定义事件，允许父组件通过 dispatchEvent 触发打印/导出
@@ -961,7 +1226,9 @@ export default function RichTextEditor({
       isProgrammaticChangeRef.current = true;
       editorRef.current.innerHTML = value;
       updateCounts();
-      historyRef.current = [value || ''];
+      // 处理锚定结构标题
+      processAnchorTitles(editorRef.current);
+      historyRef.current = [editorRef.current.innerHTML || ''];
       historyIndexRef.current = 0;
       setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     }
@@ -1241,6 +1508,8 @@ export default function RichTextEditor({
   const emitChange = useCallback(() => {
     if (!editorRef.current) return;
     convertFontTagsToSpans(editorRef.current);
+    // 处理锚定结构标题（标记 + 确保正文占位）
+    processAnchorTitles(editorRef.current);
     const html = editorRef.current.innerHTML;
     pushHistory(html);
     onChange(html);
@@ -1750,6 +2019,108 @@ export default function RichTextEditor({
     if (e.key === 'Escape' && formatBrushActive) {
       e.preventDefault();
       exitFormatBrush();
+    }
+
+    // ==== 锚定标题保护：阻止删除锚定标题 ====
+    if (!editorRef.current) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+
+    // 情况1：有选区，选区包含锚定标题 → 自定义删除，保留锚定标题
+    if (!sel.isCollapsed && (e.key === 'Backspace' || e.key === 'Delete')) {
+      if (selectionContainsAnchorTitle(range)) {
+        e.preventDefault();
+        deleteSelectionPreservingAnchors(editorRef.current, range);
+        handleInput();
+        return;
+      }
+    }
+
+    // 情况2：光标在块首按 Backspace，且前一个块是锚定标题 → 阻止
+    if (e.key === 'Backspace' && sel.isCollapsed) {
+      const block = getCurrentBlock(editorRef.current);
+      if (block && isCursorAtBlockStart(editorRef.current)) {
+        const prevBlock = getPrevElementSibling(block);
+        if (prevBlock && isAnchorTitleElement(prevBlock)) {
+          e.preventDefault();
+          // 将光标移到锚定标题前的可编辑块末尾（如果有）
+          const prevPrev = getPrevElementSibling(prevBlock);
+          if (prevPrev && !isAnchorTitleElement(prevPrev)) {
+            const newRange = document.createRange();
+            newRange.selectNodeContents(prevPrev);
+            newRange.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          }
+          return;
+        }
+      }
+      // 另一种情况：光标在锚定标题内部（虽然 contenteditable=false，但光标可能通过某些方式进入）
+      const anchorEl = (range.startContainer as HTMLElement).closest?.('[data-anchor-title="true"]');
+      if (anchorEl) {
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // 情况3：光标在块尾按 Delete，且后一个块是锚定标题 → 阻止
+    if (e.key === 'Delete' && sel.isCollapsed) {
+      const block = getCurrentBlock(editorRef.current);
+      if (block && isCursorAtBlockEnd(editorRef.current)) {
+        const nextBlock = getNextElementSibling(block);
+        if (nextBlock && isAnchorTitleElement(nextBlock)) {
+          e.preventDefault();
+          // 将光标移到锚定标题后的可编辑块开头
+          const nextNext = getNextElementSibling(nextBlock);
+          if (nextNext && !isAnchorTitleElement(nextNext)) {
+            const newRange = document.createRange();
+            newRange.selectNodeContents(nextNext);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          }
+          return;
+        }
+      }
+      // 光标在锚定标题内部
+      const anchorEl = (range.startContainer as HTMLElement).closest?.('[data-anchor-title="true"]');
+      if (anchorEl) {
+        e.preventDefault();
+        return;
+      }
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    // 粘贴后需要重新扫描锚定标题（保留已有的 data-anchor-title 属性）
+    // 浏览器默认粘贴 HTML 会保留属性，我们只需要在粘贴后调用 processAnchorTitles
+    // 使用 setTimeout 确保粘贴已完成
+    setTimeout(() => {
+      if (editorRef.current) {
+        processAnchorTitles(editorRef.current);
+        handleInput();
+      }
+    }, 0);
+  };
+
+  const handleCut = (e: React.ClipboardEvent) => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editorRef.current) return;
+    const range = sel.getRangeAt(0);
+    if (!sel.isCollapsed && selectionContainsAnchorTitle(range)) {
+      e.preventDefault();
+      // 复制选区内容到剪贴板
+      const content = range.cloneContents();
+      const tempDiv = document.createElement('div');
+      tempDiv.appendChild(content);
+      const html = tempDiv.innerHTML;
+      const text = tempDiv.textContent || '';
+      e.clipboardData.setData('text/html', html);
+      e.clipboardData.setData('text/plain', text);
+      // 删除选区内容但保留锚定标题
+      deleteSelectionPreservingAnchors(editorRef.current, range);
+      handleInput();
     }
   };
 
@@ -2980,6 +3351,22 @@ export default function RichTextEditor({
           margin-bottom: 6px;
           line-height: 1.4;
         }
+        /* 锚定结构标题：不可编辑，显示为固定标题样式 */
+        .rich-editor-wrapper .anchor-title {
+          cursor: default;
+          user-select: none;
+          -webkit-user-select: none;
+          position: relative;
+          padding: 4px 8px;
+          margin-top: 16px;
+          margin-bottom: 8px;
+          background-color: #f0f7ff;
+          border-left: 3px solid #2b6cb0;
+          border-radius: 0 4px 4px 0;
+          color: #1a365d;
+          font-weight: 600;
+          pointer-events: none;
+        }
         /* 页眉页脚编辑区 */
         /* 搜索高亮 */
         .rich-editor-wrapper [contenteditable]::highlight(search-results) {
@@ -3956,6 +4343,8 @@ export default function RichTextEditor({
                     onBlur={handleInput}
                     onClick={handleEditorClick}
                     onKeyDown={handleEditorKeyDown}
+                    onPaste={handlePaste}
+                    onCut={handleCut}
                     onMouseDown={handleTableColResizeMouseDown}
                     data-placeholder={placeholder}
                     className={`outline-none flex-1 ${showEditorMarks ? 'show-marks' : ''}`}
