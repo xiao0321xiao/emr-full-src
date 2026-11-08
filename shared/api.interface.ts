@@ -115,6 +115,9 @@ export interface DocRecord {
   qcComment?: string;
   qcReviewer?: string;
   qcReviewedAt?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
   createdAt: string;
   updatedAt: string;
   createdBy?: string;
@@ -174,6 +177,9 @@ export interface UpdateDocRecordRequest {
   qcComment?: string;
   qcReviewer?: string;
   qcReviewedAt?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
 }
 
 export interface EmrQcListParams {
@@ -193,6 +199,11 @@ export interface EmrQcListResponse {
 
 export interface EmrQcApproveRequest {
   comment?: string;
+  qcScore?: number;
+  qcLevel?: string;
+  qcSuggestions?: string;
+  qcDoctor?: string;
+  qcTime?: string;
 }
 
 export interface EmrQcRejectRequest {

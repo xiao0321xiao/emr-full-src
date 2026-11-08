@@ -1190,6 +1190,7 @@ export default function DocFormPage() {
   // patientKey 模式下按 docCategory 分组的折叠状态
   const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useState<Record<string, boolean>>({
     '住院文书': false,
+    '病程记录': false,
     '门诊文书': false,
     '知情同意书': false,
     '申请单据': false,
@@ -1207,9 +1208,19 @@ export default function DocFormPage() {
   const [historyPreviewHtml, setHistoryPreviewHtml] = useState<string>('');
   const [historyPreviewLoading, setHistoryPreviewLoading] = useState<boolean>(false);
   const [historyPreviewError, setHistoryPreviewError] = useState<string>('');
+  // 历史文书 A4 全屏查看弹窗
+  const [historyViewOpen, setHistoryViewOpen] = useState<boolean>(false);
+  const [historyViewItemId, setHistoryViewItemId] = useState<string | null>(null);
+  const [historyViewHtml, setHistoryViewHtml] = useState<string>('');
+  const [historyViewLoading, setHistoryViewLoading] = useState<boolean>(false);
+  const [historyViewTitle, setHistoryViewTitle] = useState<string>('');
   // 历史文书 formData 缓存（用于列表摘要）
   const [historyFormDataCache, setHistoryFormDataCache] = useState<
     Map<string, Record<string, string | string[]>>
+  >(new Map());
+  // 病程记录内容缓存（用于列表摘要，避免重复请求）
+  const [progressContentCache, setProgressContentCache] = useState<
+    Map<string, { content: string; doctorName?: string; noteTime?: string; title?: string }>
   >(new Map());
   // 查看弹窗内参考资料抽屉
   const [showViewReference, setShowViewReference] = useState(false);
@@ -2322,6 +2333,7 @@ export default function DocFormPage() {
   // patientKey 模式下按 docCategory 分组，分组顺序固定
   const CATEGORY_ORDER = [
     '住院文书',
+    '病程记录',
     '门诊文书',
     '知情同意书',
     '申请单据',
@@ -2331,6 +2343,7 @@ export default function DocFormPage() {
   type CategoryKey = (typeof CATEGORY_ORDER)[number];
   const CATEGORY_LABELS: Record<CategoryKey, string> = {
     '住院文书': '住院文书',
+    '病程记录': '病程记录',
     '门诊文书': '门诊文书',
     '知情同意书': '知情同意书',
     '申请单据': '申请单据',
@@ -2352,12 +2365,17 @@ export default function DocFormPage() {
   /**
    * 根据 docCategory 归一化到固定分组
    */
-  function normalizeCategory(docCategory: string, docName: string): string {
+  function normalizeCategory(docCategory: string, docName: string, itemId?: string): string {
     const cat = docCategory?.trim() || '';
     const name = docName?.trim() || '';
-    if (!cat && !name) return '其他';
+    if (!cat && !name && !itemId) return '其他';
+    // id 以 progress- 开头的：一律归为病程记录
+    if (itemId?.startsWith('progress-')) return '病程记录';
     // 精确匹配优先级最高
     if (CATEGORY_ORDER.includes(cat as CategoryKey)) return cat;
+    // 名称包含病程相关关键词：归为病程记录
+    if (/病程记录|病程|查房记录|抢救记录|讨论记录|交接班|转科记录|出院记录|死亡记录/.test(name)) return '病程记录';
+    if (/病程|查房|抢救|讨论|交班|转科|出院|死亡/.test(cat)) return '病程记录';
     // 模糊匹配
     if (/住院/.test(cat) && !/住院证/.test(cat)) return '住院文书';
     if (/门诊|急诊/.test(cat)) return '门诊文书';
@@ -2438,7 +2456,7 @@ export default function DocFormPage() {
           // keep original
         }
 
-        const groupKey = normalizeCategory(item.docCategory, item.docName);
+        const groupKey = normalizeCategory(item.docCategory, item.docName, item.id);
 
         // patientKey 模式：后端返回的记录均非 draft，有 updatedAt / pageCount / doctorName
         // 结合状态 + 页数 + 医师信息判断是否有实质内容
@@ -2653,6 +2671,17 @@ export default function DocFormPage() {
             </head><body>${bodyInner}</body></html>
           `;
           setHistoryPreviewHtml(html);
+          // 缓存病程记录内容，用于列表摘要展示
+          setProgressContentCache((prev) => {
+            const next = new Map(prev);
+            next.set(item.id, {
+              content: detail.content || '',
+              doctorName: detail.doctorName,
+              noteTime: detail.noteTime,
+              title: detail.title,
+            });
+            return next;
+          });
         })
         .catch((err) => {
           if (cancelled) return;
@@ -2911,6 +2940,201 @@ export default function DocFormPage() {
       content: h.content,
     }));
   }, [allHistoryFlat]);
+
+  // 历史文书「查看」全屏 A4 弹窗加载
+  useEffect(() => {
+    if (!historyViewOpen || !historyViewItemId) {
+      setHistoryViewHtml('');
+      return;
+    }
+    const item = allHistoryFlat.find((h) => h.id === historyViewItemId);
+    if (!item) {
+      setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#94a3b8;">未找到该文书</div>');
+      return;
+    }
+    setHistoryViewTitle(item.name);
+    setHistoryViewLoading(true);
+
+    // 病程记录：调详情接口
+    if (item.id.startsWith('progress-')) {
+      let cancelled = false;
+      getProgressNoteDetail(item.id)
+        .then((detail) => {
+          if (cancelled || !detail) {
+            setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载失败，暂无病程详情</div>');
+            return;
+          }
+          const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+          const titleEn: string = SECTION_EN_MAP[detail.title] || '';
+          const patientNoLabel: string = getPatientNoLabel(detail.inpatientNo);
+          const bodyHtml: string = `<div style="white-space:pre-wrap;font-family:SimSun,'宋体',serif;line-height:1.9;font-size:14px;">${detail.content || ''}</div>`;
+          const bodyInner = buildEmrDocPrintHtml({
+            emblemUrl,
+            hospitalName,
+            hospitalEn: hospitalEnName,
+            title: detail.title || '病程记录',
+            titleEn,
+            patientName: detail.patientName || '',
+            gender: detail.gender || '',
+            age: detail.age || '',
+            department: detail.department || '',
+            ward: detail.ward || '',
+            bedNo: detail.bedNo || '',
+            patientNo: detail.inpatientNo || '',
+            patientNoLabel,
+            admissionDate: detail.admissionDate || '',
+            bodyHtml,
+            doctorName: detail.doctorName || '',
+            signDate: detail.noteTime || '',
+          });
+          const html: string = `
+            <!DOCTYPE html>
+            <html><head><meta charset="utf-8"/>
+            <style>
+              ${PRINT_HEADER_CSS}
+              ${EMR_SECTION_TITLE_CSS}
+              ${SIGNATURE_BLOCK_CSS}
+              * { box-sizing: border-box; margin: 0; padding: 0; }
+              html, body { background: #fff; }
+              body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; color: #1a202c; line-height: 1.8; }
+              .print-body { font-size: 14px; line-height: 1.9; color: #1a202c; margin-top: 14px; }
+            </style>
+            </head><body>${bodyInner}</body></html>
+          `;
+          setHistoryViewHtml(html);
+          // 缓存病程记录内容，用于列表摘要展示
+          setProgressContentCache((prev) => {
+            const next = new Map(prev);
+            next.set(historyViewItemId || item.id, {
+              content: detail.content || '',
+              doctorName: detail.doctorName,
+              noteTime: detail.noteTime,
+              title: detail.title,
+            });
+            return next;
+          });
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          logger.error('加载病程记录详情失败', err);
+          setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载失败，请稍后重试</div>');
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryViewLoading(false);
+        });
+      return () => { cancelled = true; };
+    }
+
+    // patientKey 模式：从 docRecords 加载
+    if (item.isPatientKeyMode && item.docId) {
+      let cancelled = false;
+      getDocRecord(item.id)
+        .then((doc) => {
+          if (cancelled || !doc) {
+            setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载失败</div>');
+            return;
+          }
+          const tpl = docTemplates.find((t) => t.id === Number(item.docId));
+          if (tpl && doc.formData) {
+            const html = buildViewDocumentHtml(
+              tpl,
+              doc.formData,
+              doc.doctorName || '',
+              doc.doctorSigned || false,
+              hospitalName,
+              hospitalEnName,
+            );
+            setHistoryViewHtml(html);
+          } else if (doc.formData && Object.keys(doc.formData).length > 0) {
+            // 无模板时结构化渲染
+            const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+            const fd = doc.formData as Record<string, string | string[]>;
+            const bodyHtml = buildStructuredBodyFromFormData(fd);
+            const html = buildHistoryPreviewHtml(
+              doc.docName || item.name,
+              bodyHtml,
+              emblemUrl,
+              hospitalName,
+              hospitalEnName,
+              {
+                patientName: String(fd.patientName || ''),
+                gender: String(fd.gender || ''),
+                age: Array.isArray(fd.age) ? fd.age.join('') : String(fd.age || ''),
+                department: String(fd.department || fd.dept || ''),
+                ward: String(fd.ward || ''),
+                bedNo: String(fd.bedNo || ''),
+                patientNo: String(fd.inpatientNo || fd.patientNo || fd.mrNo || ''),
+                admissionDate: String(fd.admissionDate || ''),
+              },
+            );
+            setHistoryViewHtml(html);
+          } else {
+            setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#94a3b8;">该文书暂无内容</div>');
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          logger.error('加载历史文书详情失败', err);
+          setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载失败，请稍后重试</div>');
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryViewLoading(false);
+        });
+      return () => { cancelled = true; };
+    }
+
+    // 旧模式：templateId 的文书
+    if (!item.isPatientKeyMode && item.templateId && item.templateId > 0) {
+      let cancelled = false;
+      getDocRecord(item.id)
+        .then((doc) => {
+          if (cancelled) return;
+          const tpl = docTemplates.find((t) => t.id === Number(item.templateId));
+          if (doc && tpl && doc.formData) {
+            const html = buildViewDocumentHtml(
+              tpl,
+              doc.formData,
+              doc.doctorName || '',
+              doc.doctorSigned || false,
+              hospitalName,
+              hospitalEnName,
+            );
+            setHistoryViewHtml(html);
+          } else {
+            setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#94a3b8;">暂不支持该文书类型预览</div>');
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setHistoryViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载失败，请稍后重试</div>');
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryViewLoading(false);
+        });
+      return () => { cancelled = true; };
+    }
+
+    // 兜底：纯文本内容预览
+    setHistoryViewHtml(`
+      <!DOCTYPE html>
+      <html><head><meta charset="utf-8"/>
+      <style>
+        body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; line-height: 1.8; }
+        .title { text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 20px; }
+        .content { white-space: pre-wrap; }
+      </style>
+      </head><body>
+        <div class="title">${item.name}</div>
+        <div class="content">${item.content || '（暂无内容）'}</div>
+      </body></html>
+    `);
+    setHistoryViewLoading(false);
+  }, [historyViewOpen, historyViewItemId, allHistoryFlat, hospitalName, hospitalEnName, hospitalEmblem]);
+
+  const handleHistoryView = useCallback((item: ExtendedHistoryItem) => {
+    setHistoryViewItemId(item.id);
+    setHistoryViewOpen(true);
+  }, []);
 
   // 历史文书复制全文
   const handleCopyHistoryItem = useCallback(async (item: PatientHistoryItem) => {
@@ -4146,24 +4370,39 @@ export default function DocFormPage() {
                       <div className="border-t border-slate-100">
                         <div className="space-y-1 py-1 px-1">
                           {groupItems.map((item: ExtendedHistoryItem) => (
-                            <button
+                            <div
                               key={item.id}
-                              type="button"
-                              onClick={() => setSelectedHistoryId(
-                                selectedHistoryId === item.id ? null : item.id
-                              )}
                               className={
-                                'w-full text-left px-2.5 py-2 rounded border transition-colors block ' +
+                                'rounded border transition-colors block ' +
                                 (selectedHistoryId === item.id
                                   ? 'border-blue-300 bg-blue-50/50'
                                   : 'border-transparent hover:border-slate-200 hover:bg-slate-50')
                               }
                             >
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <div className="truncate font-medium text-xs flex-1 text-slate-700">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedHistoryId(
+                                  selectedHistoryId === item.id ? null : item.id
+                                )}
+                                className="w-full text-left px-2.5 py-2 block"
+                              >
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <div className="truncate font-medium text-xs flex-1 text-slate-700 min-w-0">
                                   {item.name}
                                 </div>
                                 <div className="flex items-center gap-1 flex-shrink-0">
+                                  <button
+                                    type="button"
+                                    className="p-1 rounded hover:bg-blue-100 text-slate-400 hover:text-blue-600 transition-colors"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleHistoryView(item);
+                                    }}
+                                    title="查看完整文书"
+                                    aria-label="查看完整文书"
+                                  >
+                                    <Eye size={12} />
+                                  </button>
                                   {item.hasContent ? (
                                     <Badge
                                       className="h-5 px-1.5 text-[10px] font-normal bg-green-50 text-green-600 border-green-200"
@@ -4195,12 +4434,24 @@ export default function DocFormPage() {
                                   <span>{item.date}</span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-slate-500 mt-1 line-clamp-2">
-                                {item.isPatientKeyMode
+                              <div className="text-[10px] text-slate-500 mt-1">
+                                {item.id.startsWith('progress-')
+                                  ? (() => {
+                                      const cached = progressContentCache.get(item.id);
+                                      if (cached && cached.content) {
+                                        return cached.content.slice(0, 80) + (cached.content.length > 80 ? '...' : '');
+                                      }
+                                      // 未加载时展示医师和时间
+                                      const parts: string[] = [];
+                                      if (item.doctorName) parts.push(`医师：${item.doctorName}`);
+                                      parts.push(item.date);
+                                      return parts.join(' | ');
+                                    })()
+                                  : item.isPatientKeyMode
                                   ? (() => {
                                       const cachedFd = historyFormDataCache.get(item.id);
                                       if (cachedFd) {
-                                        const summary = extractFormDataSummary(cachedFd, 60);
+                                        const summary = extractFormDataSummary(cachedFd, 80);
                                         if (summary) return summary;
                                       }
                                       // 未加载详情时，展示病历号 + 医师等可用信息
@@ -4211,9 +4462,10 @@ export default function DocFormPage() {
                                       // 最兜底：显示状态
                                       return STATUS_LABELS[(item.status as DocRecord['status']) || 'saved'] || '已记录';
                                     })()
-                                  : item.content?.slice(0, 60) || '（暂无内容）'}
+                                  : item.content?.slice(0, 80) || '（暂无内容）'}
                               </div>
-                            </button>
+                              </button>
+                            </div>
                           ))}
                         </div>
                       </div>
@@ -4448,6 +4700,89 @@ export default function DocFormPage() {
             ref={a4ContentRef}
             style={{ width: '100%' }}
           />
+        )}
+      </A4DocumentDialog>
+
+      {/* 历史文书 A4 全屏查看弹窗 */}
+      <A4DocumentDialog
+        open={historyViewOpen}
+        onOpenChange={setHistoryViewOpen}
+        title={historyViewTitle || '文书查看'}
+        contentId="history-view-dialog"
+        showToolbar={true}
+        showCloseButton={true}
+        printTitle={historyViewTitle || '文书查看'}
+        paperWidthMm={210}
+        paperHeightMm={297}
+        showReference={false}
+        showSendToPatient={false}
+        generateDocHtml={async () => {
+          return historyViewHtml;
+        }}
+        footerActions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (historyViewItemId) {
+                  const item = allHistoryFlat.find((h) => h.id === historyViewItemId);
+                  if (item) handleInsertFromHistory(item);
+                }
+                setHistoryViewOpen(false);
+              }}
+              className="gap-1 h-8 text-xs"
+            >
+              <Copy size={12} />
+              插入到光标
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setHistoryViewOpen(false)}
+              className="gap-1 h-8 text-xs"
+              style={{ backgroundColor: '#2b6cb0' }}
+            >
+              <X size={12} />
+              关闭
+            </Button>
+          </>
+        }
+      >
+        {historyViewLoading ? (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>加载中...</div>
+        ) : historyViewHtml ? (
+          <iframe
+            title="history-full-view"
+            srcDoc={historyViewHtml}
+            style={{
+              width: '100%',
+              minHeight: '800px',
+              border: 'none',
+              display: 'block',
+            }}
+            onLoad={(e) => {
+              const iframe = e.currentTarget;
+              try {
+                const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                if (doc) {
+                  const body = doc.body;
+                  const html = doc.documentElement;
+                  const h = Math.max(
+                    body.scrollHeight,
+                    body.offsetHeight,
+                    html.clientHeight,
+                    html.scrollHeight,
+                    html.offsetHeight,
+                  );
+                  if (h > 0) iframe.style.height = `${h + 40}px`;
+                }
+              } catch {
+                // ignore
+              }
+            }}
+          />
+        ) : (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>暂无内容</div>
         )}
       </A4DocumentDialog>
     </div>

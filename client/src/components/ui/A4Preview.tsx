@@ -1,29 +1,22 @@
+// @deprecated 死代码 — 全站零引用
+// 原用途：A4 纸张预览容器
+// 现状：A4DocumentDialog 是主渲染器（全站 25+ 引用），本组件从未被任何页面/组件导入
+// 保留文件用于历史参考，如确认不再需要可直接删除
+// 最后确认：2026-11-08，全库 grep 仅本文件自身引用
+
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import '@client/src/components/a4-stacking.css';
 
 /**
+ * @deprecated A4DocumentDialog 已成为统一的 A4 预览弹窗入口，本组件不再使用
+ *
  * A4 纸张预览容器
  * 全站统一规范（见 a4-stacking.css）：
  * - 外层灰底 #e5e7eb + 可滚动
  * - A4 纸张：794px × 1123px + 白色背景 + 标准阴影 + 四边 20mm 内边距
  * - 内容不裁切，保持真实比例
- *
- * ### 配套打印样式类（屏幕预览与打印一致）
- * | 类名 | 用途 | 说明 |
- * |---|---|---|
- * | `.print-table` | 统一表格 | 1px 边框、`table-layout: fixed`、表头居中不折行、单元格 padding 统一 |
- * | `.print-input` | 统一输入框 | 1px 边框、统一 padding、文字垂直居中、不压线 |
- * | `.print-input-textarea` | 多行输入框 | 配合 `.print-input-group` 实现同类字段等高 |
- * | `.print-input-group` | 输入框组 | 组内所有 `.print-input-textarea` 等高 |
- * | `.print-label` | 标签 | 单行不折行（`white-space: nowrap`），冒号用中文全角「：」 |
- * | `.print-label-row` | 标签+值行 | 标签与值基线对齐，框不高于标签 |
- * | `.print-value` | 值占位 | flex:1 自适应宽度 |
- * | `.print-value-underline` | 下划线值 | 带下划线的填写位样式 |
- *
- * 注意：标签末尾冒号统一用中文全角「：」，不要用半角「:」
  */
-
 interface A4PreviewProps {
   children: ReactNode;
   className?: string;

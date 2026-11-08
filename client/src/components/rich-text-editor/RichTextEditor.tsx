@@ -1703,6 +1703,14 @@ export default function RichTextEditor({
         top = rect.bottom + 4;
       }
       setFieldPopoverPos({ top, left, positionAbove } as { top: number; left: number; positionAbove?: boolean });
+      // 打开字段浮窗前保存当前编辑器选区，防止浮层交互后丢失光标位置
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && editorRef.current) {
+        const range = sel.getRangeAt(0);
+        if (editorRef.current.contains(range.commonAncestorContainer)) {
+          savedEditorRangeRef.current = range.cloneRange();
+        }
+      }
       setFieldDialogOpen(true);
       return;
     }
@@ -1957,21 +1965,40 @@ export default function RichTextEditor({
     };
   }, [fieldDialogOpen]);
 
+  const savedEditorRangeRef = useRef<Range | null>(null);
+
   const insertPhraseAtCursor = (phrase: string) => {
-    const ta = document.getElementById('field-textarea') as HTMLTextAreaElement | null;
-    if (!ta) {
-      setActiveFieldValue((prev) => prev + phrase);
+    // 优先：富文本编辑器光标处插入
+    if (editorRef.current && editorRef.current.isContentEditable) {
+      editorRef.current.focus();
+      const sel = window.getSelection();
+      // 如果保存过选区且当前没有有效选区，恢复保存的选区
+      if ((!sel || sel.rangeCount === 0) && savedEditorRangeRef.current) {
+        sel?.removeAllRanges();
+        sel?.addRange(savedEditorRangeRef.current);
+      }
+      insertHtmlAtCursor(phrase, editorRef.current);
+      handleInput();
       return;
     }
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const newValue = activeFieldValue.slice(0, start) + phrase + activeFieldValue.slice(end);
-    setActiveFieldValue(newValue);
-    setTimeout(() => {
-      ta.focus();
-      const pos = start + phrase.length;
-      ta.setSelectionRange(pos, pos);
-    }, 0);
+
+    // 兜底：字段手动输入的 textarea
+    const ta = document.getElementById('field-textarea') as HTMLTextAreaElement | null;
+    if (ta && document.activeElement === ta) {
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const newValue = activeFieldValue.slice(0, start) + phrase + activeFieldValue.slice(end);
+      setActiveFieldValue(newValue);
+      setTimeout(() => {
+        ta.focus();
+        const pos = start + phrase.length;
+        ta.setSelectionRange(pos, pos);
+      }, 0);
+      return;
+    }
+
+    // 最兜底：追加到字段值末尾
+    setActiveFieldValue((prev) => prev + phrase);
   };
 
   /* ==== 表格操作 ==== */
@@ -4736,9 +4763,21 @@ export default function RichTextEditor({
                         key={phrase}
                         type="button"
                         className="px-2 py-1 text-xs bg-slate-100 text-slate-600 rounded-full hover:bg-blue-100 hover:text-blue-600 transition-colors"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          // 点击前保存当前编辑器选区，防止失焦丢失光标位置
+                          const sel = window.getSelection();
+                          if (sel && sel.rangeCount > 0 && editorRef.current) {
+                            const range = sel.getRangeAt(0);
+                            if (editorRef.current.contains(range.commonAncestorContainer)) {
+                              savedEditorRangeRef.current = range.cloneRange();
+                            }
+                          }
+                        }}
                         onClick={() => {
-                          setActiveFieldValue(phrase);
-                          handleFieldConfirm();
+                          insertPhraseAtCursor(phrase);
+                          // 插入后关闭字段浮层
+                          closeFieldPopover();
                         }}
                       >
                         {phrase}

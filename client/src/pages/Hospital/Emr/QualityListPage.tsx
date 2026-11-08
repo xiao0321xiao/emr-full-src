@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck, ChevronLeft, ChevronRight, Search, BookOpen } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -67,6 +67,29 @@ interface QualityRecord {
 }
 
 const QC_STORAGE_KEY = 'emr_quality_records';
+const QC_ITEM_STORAGE_PREFIX = 'emr_quality_';
+
+function qcItemStorageKey(id: string): string {
+  return `${QC_ITEM_STORAGE_PREFIX}${id}`;
+}
+
+function loadQcItem(id: string): Partial<QualityRecord> | null {
+  try {
+    const raw = localStorage.getItem(qcItemStorageKey(id));
+    if (raw) return JSON.parse(raw) as Partial<QualityRecord>;
+  } catch (e) {
+    logger.warn('读取单条质控数据失败', e);
+  }
+  return null;
+}
+
+function saveQcItem(id: string, data: Partial<QualityRecord>): void {
+  try {
+    localStorage.setItem(qcItemStorageKey(id), JSON.stringify(data));
+  } catch (e) {
+    logger.error('保存单条质控数据失败', e);
+  }
+}
 
 function loadQualityRecords(): QualityRecord[] {
   const results: QualityRecord[] = [];
@@ -175,11 +198,12 @@ function mapDocRecordToQuality(doc: DocRecord): QualityRecord {
         ? formData.chiefComplaint
         : '';
 
-  return {
+  // 合并后端返回的质控字段
+  const baseRecord: QualityRecord = {
     id: doc.id,
     patientName: doc.patientName || '未知患者',
     department: department || '—',
-    score: 0,
+    score: doc.qcScore ?? 0,
     doctor: doc.doctorName || '',
     time: doc.updatedAt ? doc.updatedAt.slice(0, 10) : '',
     status: statusMap[doc.qcStatus] ?? '待质控',
@@ -187,8 +211,23 @@ function mapDocRecordToQuality(doc: DocRecord): QualityRecord {
     qcOpinion: doc.qcComment,
     qcDoctor: doc.qcReviewer,
     qcTime: doc.qcReviewedAt ? doc.qcReviewedAt.slice(0, 10) : undefined,
+    qcLevel: (doc.qcLevel as QualityRecord['qcLevel']) || undefined,
+    suggestions: doc.qcSuggestions,
     source: 'emr',
   };
+
+  // 后端字段不全时，用 localStorage 兜底回显
+  const local = loadQcItem(doc.id);
+  if (local) {
+    if (!baseRecord.score && local.score !== undefined) baseRecord.score = local.score;
+    if (!baseRecord.qcLevel && local.qcLevel) baseRecord.qcLevel = local.qcLevel;
+    if (!baseRecord.qcOpinion && local.qcOpinion) baseRecord.qcOpinion = local.qcOpinion;
+    if (!baseRecord.suggestions && local.suggestions) baseRecord.suggestions = local.suggestions;
+    if (!baseRecord.qcDoctor && local.qcDoctor) baseRecord.qcDoctor = local.qcDoctor;
+    if (!baseRecord.qcTime && local.qcTime) baseRecord.qcTime = local.qcTime;
+  }
+
+  return baseRecord;
 }
 
 
@@ -246,6 +285,11 @@ export default function QualityListPage() {
   const [editIssues, setEditIssues] = useState('');
   const [editSuggestions, setEditSuggestions] = useState('');
   const [viewMode, setViewMode] = useState(false);
+  const [docViewOpen, setDocViewOpen] = useState(false);
+  const [docViewId, setDocViewId] = useState<string | null>(null);
+  const [docViewHtml, setDocViewHtml] = useState('');
+  const [docViewLoading, setDocViewLoading] = useState(false);
+  const [qcSuggestions, setQcSuggestions] = useState('');
 
   /** 从后端拉取质控列表，失败降级到 localStorage */
   const fetchRecords = useCallback(async () => {
@@ -336,8 +380,10 @@ export default function QualityListPage() {
     const record = records.find((r) => r.id === id);
     if (!record) return;
     setCurrentQcId(id);
-    setQcLevel('甲级');
-    setQcOpinion('');
+    // 回显已有质控数据
+    setQcLevel(record.qcLevel || '甲级');
+    setQcOpinion(record.qcOpinion || record.content || '');
+    setQcSuggestions(record.suggestions || '');
     setQcScore(record.score > 0 ? record.score : 95);
     setQcDialogOpen(true);
   };
@@ -345,24 +391,60 @@ export default function QualityListPage() {
   const handleQcSubmit = async () => {
     if (!currentQcId) return;
     const now = fmtDate(new Date());
+    const nowDateTime = fmtDateTime(new Date());
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
-      : (qcScore < 75 ? qcScore : 70);
+        : (qcScore < 75 ? qcScore : 70);
 
     const rec = records.find((r) => r.id === currentQcId);
+    const finalSuggestions = qcSuggestions || (qcLevel === '甲级'
+      ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
+      : qcLevel === '乙级'
+        ? '病历存在一定缺陷，建议补充完善相关内容。'
+        : '病历存在较严重缺陷，需重新书写并再次提交质控。');
 
     if (rec?.source === 'emr') {
-      // EMR 来源：调用后端 approve 接口
+      // EMR 来源：调用后端 approve 接口，提交完整质控字段
       try {
-        await approveQcRecord(currentQcId, { comment: qcOpinion || undefined });
+        await approveQcRecord(currentQcId, {
+          comment: qcOpinion || undefined,
+          qcScore: score,
+          qcLevel,
+          qcSuggestions: finalSuggestions,
+          qcTime: nowDateTime,
+        });
+        // 同时写入 localStorage 兜底，保证后端字段不全时也能回显
+        saveQcItem(currentQcId, {
+          score,
+          qcLevel,
+          qcOpinion,
+          suggestions: finalSuggestions,
+          qcDoctor: rec.qcDoctor || '质控医师',
+          qcTime: now,
+        });
         toast.success(`质控完成，评定为${qcLevel}`);
         setQcDialogOpen(false);
         setCurrentQcId(null);
         void fetchRecords();
       } catch (error) {
         const errMsg = error instanceof Error ? error.message : '质控失败，请稍后重试';
-        toast.error(errMsg);
-        logger.error('EMR 质控提交失败', error);
+        // 后端失败时也本地保存，避免数据丢失
+        saveQcItem(currentQcId, {
+          score,
+          qcLevel,
+          qcOpinion,
+          suggestions: finalSuggestions,
+          qcDoctor: rec.qcDoctor || '质控医师',
+          qcTime: now,
+        });
+        // 本地同步更新列表显示
+        setRecords((prev) =>
+          prev.map((r) => r.id === currentQcId
+            ? { ...r, score, qcLevel, qcOpinion, suggestions: finalSuggestions, qcTime: now }
+            : r)
+        );
+        toast.warning(`${errMsg}（已本地保存）`);
+        logger.error('EMR 质控提交失败，已本地保存', error);
       }
       return;
     }
@@ -380,11 +462,7 @@ export default function QualityListPage() {
               qcTime: now,
               score,
               content: qcOpinion || r.content,
-              suggestions: qcLevel === '甲级'
-                ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
-                : qcLevel === '乙级'
-                  ? '病历存在一定缺陷，建议补充完善相关内容。'
-                  : '病历存在较严重缺陷，需重新书写并再次提交质控。',
+              suggestions: finalSuggestions,
             }
           : r
       );
@@ -641,6 +719,77 @@ export default function QualityListPage() {
     setViewOpen(true);
   };
 
+  /** 打开文书全文预览（A4 版式） */
+  const openDocView = (record: QualityRecord) => {
+    setDocViewId(record.id);
+    setDocViewLoading(true);
+    setDocViewHtml('');
+    setDocViewOpen(true);
+
+    // 异步生成文书 HTML
+    void Promise.resolve().then(() => {
+      try {
+
+        // 用 record 已有字段构造 A4 版式文书预览（带医院抬头 + 患者信息 + 病历内容）
+        const esc = (s: string): string =>
+          s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const emblemUrl = typeof window !== 'undefined'
+          ? new URL(hospitalEmblem, window.location.href).href
+          : hospitalEmblem;
+
+        // 尝试用 record 已有字段构造 A4 版式文书预览
+        const html = `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>病历文书预览</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; }
+  ${PRINT_HEADER_CSS}
+  .doc-title { text-align: center; font-size: 22px; font-weight: bold; margin: 20px 0 24px 0; letter-spacing: 0.15em; }
+  .doc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; background: #f8fafc; padding: 12px 16px; border-radius: 4px; margin-bottom: 24px; font-size: 13px; }
+  .doc-meta-item { color: #475569; }
+  .doc-meta-item strong { color: #1e293b; margin-right: 4px; font-weight: normal; }
+  .doc-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 18px 0 8px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
+  .doc-section-body { font-size: 14px; line-height: 2; color: #334155; white-space: pre-wrap; word-wrap: break-word; padding: 14px 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 60px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style></head><body>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    title: '病历文书',
+    titleLetterSpacing: '0.15em',
+    showDivider: true,
+    dividerWidth: '1px',
+    rightContentHtml: `<div style="text-align:right;font-size:12px;color:#475569;line-height:1.8;"><div>病历号：${record.id}</div></div>`,
+  })}
+  <div class="doc-title">${record.source === 'emr' ? '电子病历文书' : '门诊病历'}</div>
+  <div class="doc-meta">
+    <div class="doc-meta-item"><strong>患者姓名：</strong>${esc(record.patientName)}</div>
+    <div class="doc-meta-item"><strong>科室：</strong>${esc(record.department)}</div>
+    <div class="doc-meta-item"><strong>经治医师：</strong>${esc(record.doctor)}</div>
+    <div class="doc-meta-item"><strong>日期：</strong>${esc(record.time)}</div>
+    ${record.gender ? `<div class="doc-meta-item"><strong>性别：</strong>${esc(String(record.gender))}</div>` : ''}
+    ${record.age ? `<div class="doc-meta-item"><strong>年龄：</strong>${esc(String(record.age))}</div>` : ''}
+    ${record.recordNo ? `<div class="doc-meta-item"><strong>病历号：</strong>${esc(record.recordNo)}</div>` : ''}
+  </div>
+  <div class="doc-section-title">主诉 / 病历内容</div>
+  <div class="doc-section-body">${esc(record.content || '（暂无文书内容）')}</div>
+  ${record.diagnosis ? `<div class="doc-section-title">诊断</div><div class="doc-section-body">${esc(String(record.diagnosis))}</div>` : ''}
+  ${record.issues ? `<div class="doc-section-title">质控 - 存在问题</div><div class="doc-section-body" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;">${esc(record.issues)}</div>` : ''}
+  ${record.suggestions ? `<div class="doc-section-title">质控 - 改进建议</div><div class="doc-section-body" style="background:#ecfdf5;border-color:#6ee7b7;color:#065f46;">${esc(record.suggestions)}</div>` : ''}
+</body></html>`;
+
+        setDocViewHtml(html);
+        setDocViewLoading(false);
+      } catch (e) {
+        logger.error('生成文书预览失败', e);
+        setDocViewHtml('<html><body style="padding:40px;text-align:center;color:#94a3b8;">文书预览加载失败</body></html>');
+        setDocViewLoading(false);
+      }
+    });
+  };
+
   const handleEdit = (id: string) => {
     const record = records.find((r) => r.id === id);
     if (!record) return;
@@ -791,6 +940,16 @@ export default function QualityListPage() {
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" />
                         查看
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                        onClick={() => openDocView(row)}
+                        title="查看完整文书内容"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 mr-1" />
+                        查看文书
                       </Button>
                       {(row.status === '待质控' || row.status === '已退回' || row.status === '质控中') && (
                         <Button
@@ -1066,13 +1225,37 @@ export default function QualityListPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="qc-opinion">质控意见</Label>
+              <Label htmlFor="qc-opinion">存在问题 / 质控意见</Label>
               <Textarea
                 id="qc-opinion"
                 value={qcOpinion}
                 onChange={(e) => setQcOpinion(e.target.value)}
-                placeholder="请输入质控意见..."
-                className="min-h-[120px] text-sm"
+                onBlur={() => {
+                  // 逐项保存：失焦时本地存储
+                  if (currentQcId) {
+                    const existing = loadQcItem(currentQcId) || {};
+                    saveQcItem(currentQcId, { ...existing, qcOpinion });
+                  }
+                }}
+                placeholder="请输入存在的问题及质控意见..."
+                className="min-h-[100px] text-sm"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="qc-suggestions">改进建议</Label>
+              <Textarea
+                id="qc-suggestions"
+                value={qcSuggestions}
+                onChange={(e) => setQcSuggestions(e.target.value)}
+                onBlur={() => {
+                  // 逐项保存：失焦时本地存储
+                  if (currentQcId) {
+                    const existing = loadQcItem(currentQcId) || {};
+                    saveQcItem(currentQcId, { ...existing, suggestions: qcSuggestions });
+                  }
+                }}
+                placeholder="请输入改进建议（留空将根据评级自动生成）..."
+                className="min-h-[80px] text-sm"
               />
             </div>
           </div>
@@ -1166,6 +1349,62 @@ export default function QualityListPage() {
           </div>
         </div>
       )}
+
+      {/* 查看文书全文 Dialog（A4 版式） */}
+      <Dialog
+        open={docViewOpen}
+        onOpenChange={(open) => {
+          setDocViewOpen(open);
+          if (!open) {
+            setDocViewId(null);
+            setDocViewHtml('');
+          }
+        }}
+      >
+        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0">
+          <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
+            <DialogTitle className="text-base flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-indigo-500" />
+              文书全文预览
+              {docViewId && (
+                <span className="text-xs font-normal text-slate-400 ml-2">
+                  病历号：{docViewId}
+                </span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {docViewLoading ? (
+            <div className="flex-1 flex items-center justify-center py-20">
+              <div className="text-slate-400 text-sm">加载中...</div>
+            </div>
+          ) : (
+            <div className="a4-canvas flex-1 min-h-0 overflow-auto bg-slate-100">
+              <div
+                className="a4-paper med-document"
+                style={{ padding: 0, overflow: 'hidden' }}
+              >
+                <iframe
+                  title="文书全文预览"
+                  srcDoc={docViewHtml}
+                  style={{
+                    width: '100%',
+                    height: '1123px',
+                    border: 'none',
+                    background: '#fff',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <div className="px-5 py-3 border-t border-slate-200 flex justify-end flex-shrink-0 bg-white">
+            <Button variant="outline" size="sm" onClick={() => setDocViewOpen(false)}>
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
