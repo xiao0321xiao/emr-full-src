@@ -93,6 +93,8 @@ export interface A4DocumentDialogProps {
   onEmailSent?: () => void;
   // 内容是自带 A4 分页样式的 iframe 时，去掉外层纸的 padding/背景/阴影
   iframeA4Mode?: boolean;
+  // 弹窗是否可拖动（按标题栏拖动）
+  draggable?: boolean;
 }
 
 export interface A4DocumentDialogRef {
@@ -137,6 +139,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       generateDocHtml,
       onEmailSent,
       iframeA4Mode = false,
+      draggable = false,
     } = props;
 
     const [searchKeyword, setSearchKeyword] = useState('');
@@ -151,6 +154,19 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     const previewRef = useRef<HTMLDivElement>(null);
     const paperRef = useRef<HTMLDivElement>(null);
     const resizeRef = useRef<HTMLDivElement>(null);
+
+    // 弹窗拖动状态
+    const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+    const dragStartRef = useRef({
+      x: 0,
+      y: 0,
+      startX: 0,
+      startY: 0,
+      dialogW: 0,
+      dialogH: 0,
+    });
+    const dialogContentRef = useRef<HTMLDivElement | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
 
     // 抽屉宽度（带 localStorage 持久化）
     const WIDTH_STORAGE_KEY = 'emr-history-panel-width';
@@ -344,14 +360,77 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       }
     }, [selectedDoc]);
 
-    // 打开弹窗时清空选中与搜索
+    // 打开弹窗时清空选中与搜索 + 重置拖动位置
     useEffect(() => {
       if (!open) {
         setSelectedDocId(null);
         setSearchKeyword('');
         setActiveType('all');
+        setDragOffset({ x: 0, y: 0 });
       }
     }, [open]);
+
+    // 标题栏拖动开始
+    const handleHeaderMouseDown = (e: React.MouseEvent) => {
+      if (!draggable) return;
+      // 点击在按钮/输入框等交互元素上不触发拖动
+      const target = e.target as HTMLElement;
+      if (target.closest('button, input, textarea, select, a')) return;
+
+      e.preventDefault();
+      // 通过事件目标找到 dialog-content 元素（DialogContent 不是 forwardRef，不能直接挂 ref）
+      const dialogEl = (e.currentTarget as HTMLElement).closest(
+        '[data-slot="dialog-content"]',
+      ) as HTMLElement | null;
+      const rect = dialogEl?.getBoundingClientRect();
+      dialogContentRef.current = dialogEl as HTMLDivElement | null;
+      dragStartRef.current = {
+        x: dragOffset.x,
+        y: dragOffset.y,
+        startX: e.clientX,
+        startY: e.clientY,
+        dialogW: rect?.width ?? 0,
+        dialogH: rect?.height ?? 0,
+      };
+      setIsDragging(true);
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.body.style.userSelect = 'none';
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const dx = e.clientX - dragStartRef.current.startX;
+      const dy = e.clientY - dragStartRef.current.startY;
+
+      // 限制在视口范围内（至少保留 80px 在可视区内）
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const minVisible = 80;
+      const halfW = dragStartRef.current.dialogW / 2;
+      const halfH = dragStartRef.current.dialogH / 2;
+
+      let nextX = dragStartRef.current.x + dx;
+      let nextY = dragStartRef.current.y + dy;
+
+      // 水平边界：弹窗至少 minVisible 在屏幕内
+      const maxX = halfW - minVisible;
+      const minX = -(halfW - minVisible);
+      nextX = Math.min(maxX, Math.max(minX, nextX));
+
+      // 垂直边界
+      const maxY = halfH - minVisible;
+      const minY = -(halfH - minVisible);
+      nextY = Math.min(maxY, Math.max(minY, nextY));
+
+      setDragOffset({ x: nextX, y: nextY });
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.userSelect = '';
+    };
 
     return (
       <>
@@ -365,10 +444,18 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
             maxHeight: 'calc(100vh - 80px)',
             height: 'auto',
             borderRadius: '8px',
+            transform: `translate(calc(-50% + ${dragOffset.x}px), calc(-50% + ${dragOffset.y}px))`,
+            transition: isDragging ? 'none' : undefined,
           }}
         >
           {/* ===== 顶部标题栏 ===== */}
-          <DialogHeader className="px-5 pt-3 pb-2 border-b border-slate-200 flex-shrink-0 flex flex-row items-center justify-between">
+          <DialogHeader
+            className={
+              'px-5 pt-3 pb-2 border-b border-slate-200 flex-shrink-0 flex flex-row items-center justify-between ' +
+              (draggable ? 'cursor-grab active:cursor-grabbing select-none' : '')
+            }
+            onMouseDown={handleHeaderMouseDown}
+          >
             <DialogTitle className="text-base font-medium flex items-center gap-2 m-0">
               {title}
               {titleBadge && <span className="ml-2">{titleBadge}</span>}
@@ -514,6 +601,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                 paperWidthMm={paperWidthMm}
                 paperHeightMm={paperHeightMm}
                 iframeA4Mode={iframeA4Mode}
+                bareCanvas={true}
                 ref={paperRef}
               >
                 {children}
@@ -786,6 +874,8 @@ interface A4SinglePaperProps {
   paperWidthMm?: number;
   paperHeightMm?: number;
   iframeA4Mode?: boolean;
+  // 外层画布裸模式：去掉自身滚动和内边距，让外层容器负责滚动（避免双滚动条）
+  bareCanvas?: boolean;
 }
 
 const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
@@ -797,6 +887,7 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
       paperWidthMm = 210,
       paperHeightMm = 297,
       iframeA4Mode = false,
+      bareCanvas = false,
     },
     ref,
   ) {
@@ -824,7 +915,11 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
     return (
       <div
         ref={containerRef}
-        className={iframeA4Mode ? 'a4-canvas a4-canvas-inner-bare' : 'a4-canvas'}
+        className={
+          iframeA4Mode || bareCanvas
+            ? 'a4-canvas a4-canvas-inner-bare'
+            : 'a4-canvas'
+        }
       >
         <div
           ref={ref}

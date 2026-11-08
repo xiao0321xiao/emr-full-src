@@ -3288,7 +3288,7 @@ export default function DocFormPage() {
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
-    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; border-top: 1px solid #000; text-align: left; color: #000; }
+    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: left; color: #000; }
     .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; white-space: nowrap; display: inline-block; }
     .emr-section-title-en { font-size: 11px; font-weight: 600; line-height: 1.3; color: #475569; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; margin-top: 2px; display: inline-block; }
   `;
@@ -4078,37 +4078,32 @@ export default function DocFormPage() {
                     )}
                     {renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
                     template.id === 9 ? (
-                      <div style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>姓名：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.patientName || String(record.formData.patientName || '—')}</span>
-                          </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>性别：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.gender || '—')}</span>
-                          </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>年龄：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? `${Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age}岁` : '—'}</span>
-                          </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>科别：</span>
-                            <span style={{ minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.department || record.formData.dept || '—')}</span>
-                          </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>床号：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.bedNo || '—')}</span>
-                          </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>住院号：</span>
-                            <span style={{ minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.inpatientNo || record.formData.patientNo || '—')}</span>
-                          </span>
+                      <div style={{ width: '100%', maxWidth: '100%', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: '6px', columnGap: '12px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>姓名：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{record.patientName || String(record.formData.patientName || '—')}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>性别：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{String(record.formData.gender || '—')}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>年龄：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{record.formData.age ? `${Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age}岁` : '—'}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>科别：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{String(record.formData.department || record.formData.dept || '—')}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>床号：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{String(record.formData.bedNo || '—')}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', flex: '1 1 calc(33.33% - 12px)', minWidth: 0 }}>
+                            <span style={{ width: '4em', minWidth: '4em', flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>住院号：</span>
+                            <span style={{ flex: 1, minWidth: 0, borderBottom: '1px solid #94a3b8', padding: '0 4px 1px', textAlign: 'center', whiteSpace: 'normal', wordBreak: 'break-all', overflowWrap: 'break-word' }}>{String(record.formData.inpatientNo || record.formData.patientNo || '—')}</span>
+                          </div>
                         </div>
                       </div>
                     ) : undefined,
@@ -4711,6 +4706,7 @@ export default function DocFormPage() {
         contentId="history-view-dialog"
         showToolbar={true}
         showCloseButton={true}
+        draggable={true}
         printTitle={historyViewTitle || '文书查看'}
         paperWidthMm={210}
         paperHeightMm={297}

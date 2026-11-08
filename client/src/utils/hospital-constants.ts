@@ -23,9 +23,13 @@ export const HEADER_TITLE_EN_FONT_SIZE = 11;
 
 /**
  * 院徽尺寸与中文院名字号的比例（emblemSize = round(cnFontSize * EMBLEM_SIZE_RATIO)）
- * 中文行高 ≈ 字号 × 1.25；院徽直径 ≈ 行高 × HOSPITAL_EMBLEM_SIZE_RATIO(1.024) ≈ 字号 × 1.28
+ * 院徽直径 ≈ 中文+英文两行整体高度的 90%
+ * 中文行高 ≈ 字号 × 1.2；英文行高 ≈ enFontSize × 1.25 + gap ≈ 字号 × 0.33 × 1.25 + 2
+ * 整体约 字号 × 1.2 + 字号 × 0.4 ≈ 字号 × 1.6
+ * 取 2.0 作为默认比例，配合 HEADER_CN_FONT_SIZE=36 → ≈ 72px
+ * 屏幕端（cnFontSize=22）→ ≈ 44px，与两行文字整体高度相当
  */
-export const EMBLEM_SIZE_RATIO = 1.28;
+export const EMBLEM_SIZE_RATIO = 2.0;
 
 /**
  * 院徽直径 = 中文院名行高 × 院徽尺寸比

@@ -97,9 +97,8 @@ export const PRINT_HEADER_CSS = `
     flex-shrink: 0;
     display: block;
     background: transparent;
-    max-width: 100%;
-    max-height: 100%;
     overflow: visible;
+    border-radius: 50%;
   }
   .hospital-block {
     display: flex;
@@ -186,12 +185,14 @@ export const PRINT_HEADER_CSS = `
   /* ===== 信息栏等宽分散对齐标签 ===== */
   .info-label {
     display: inline-block;
-    width: auto;
-    min-width: auto;
+    width: 4em;
+    min-width: 4em;
     white-space: nowrap;
     vertical-align: baseline;
     flex-shrink: 0;
-    text-align: left;
+    text-align: right;
+    font-size: 12px;
+    color: #000;
   }
   .info-value {
     flex: 1;
@@ -199,16 +200,18 @@ export const PRINT_HEADER_CSS = `
     border-bottom: 1px solid #000;
     text-align: center;
     vertical-align: baseline;
-    padding-bottom: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    padding: 0 4px 1px;
+    white-space: normal;
+    word-break: break-all;
+    overflow-wrap: break-word;
     line-height: 1.6;
+    font-size: 12px;
+    color: #000;
   }
   .info-field {
     display: flex;
     align-items: baseline;
-    flex: 1;
+    flex: 1 1 calc(33.33% - 12px);
     min-width: 0;
   }
   .info-row {
@@ -217,6 +220,7 @@ export const PRINT_HEADER_CSS = `
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 4px 16px;
+    width: 100%;
   }
   /* ===== 签名区等宽分散对齐标签 ===== */
   .sig-label-justified {

@@ -142,7 +142,7 @@ function MedicalRecordCover({
             <Image
               src={hospitalEmblem}
               alt="院徽"
-              style={{ width: 67, height: 67, borderRadius: '50%', objectFit: 'cover' }}
+              style={{ width: 54, height: 54, borderRadius: '50%', objectFit: 'contain', background: 'transparent' }}
             />
             <div className="text-center">
               <div

@@ -463,7 +463,9 @@ textarea {
   #report-content,
   #report-content *,
   [data-print-content],
-  [data-print-content] * {
+  [data-print-content] *,
+  .emr-print-view-mode,
+  .emr-print-view-mode * {
     visibility: visible !important;
   }
 
