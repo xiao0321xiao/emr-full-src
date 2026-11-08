@@ -297,6 +297,7 @@ export function EmrA4Container({
       <PagedA4Container
         className={className}
         pageHeader={pageHeader}
+        headerFirstPageOnly
         showPageNumbers={showPageNumbers}
       >
         {children}

@@ -15,6 +15,7 @@
 
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { formatAge } from '@client/src/utils/format-age';
 
 /** 英文副标题 / 英文院名字体：Palatino 斜体 */
 export const XIANGYA_EN_FONT = "Palatino, 'Palatino Linotype', 'Book Antiqua', serif";
@@ -481,7 +482,7 @@ export function xiangyaPatientInfoHtml(params: {
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">年龄：</span>
-        <span class="xy-patient-value print-value">${age ? age + '岁' : ''}</span>
+        <span class="xy-patient-value print-value">${age ? formatAge(age, '') : ''}</span>
       </div>
     </div>
     <div class="xy-patient-row print-label-row">

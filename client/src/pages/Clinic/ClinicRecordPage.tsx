@@ -22,6 +22,7 @@ import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
@@ -194,6 +195,7 @@ const ClinicRecordPage = () => {
   const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean } | null;
   // 屏幕端病历卡片容器（用于展示）
   const recordRef = useRef<HTMLDivElement>(null);
+  const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
@@ -1027,7 +1029,7 @@ const ClinicRecordPage = () => {
   const handlePrint = () => {
     if (!record) return;
     try {
-      printClinicRecord(record, assessmentResults, signatureVisible);
+      printClinicRecord(record as unknown as Parameters<typeof printClinicRecord>[0], assessmentResults, signatureVisible);
     } catch (err: unknown) {
       logger.error('打印病历失败', err);
       toast.error('打印失败');
@@ -1039,7 +1041,7 @@ const ClinicRecordPage = () => {
     setExporting(true);
     setExportError(null);
     try {
-      await exportClinicRecordImage(record, assessmentResults, signatureVisible);
+      await exportClinicRecordImage(record as unknown as Parameters<typeof exportClinicRecordImage>[0], assessmentResults, signatureVisible);
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
@@ -1054,7 +1056,7 @@ const ClinicRecordPage = () => {
     setExportingPdf(true);
     setExportError(null);
     try {
-      await exportClinicRecordPdf(record, assessmentResults, signatureVisible);
+      await exportClinicRecordPdf(record as unknown as Parameters<typeof exportClinicRecordPdf>[0], assessmentResults, signatureVisible);
     } catch (e: unknown) {
       logger.error('导出PDF失败', e);
       const msg = e instanceof Error ? e.message : '导出PDF失败，请稍后重试';

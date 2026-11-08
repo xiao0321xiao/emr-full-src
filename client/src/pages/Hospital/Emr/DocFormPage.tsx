@@ -4357,6 +4357,7 @@ export default function DocFormPage() {
         <div ref={printRef} data-print-content>
           <PagedA4Container
             bareMode
+            headerFirstPageOnly
             pageHeader={
               <EmrDocumentHeader
                 title={template.name}

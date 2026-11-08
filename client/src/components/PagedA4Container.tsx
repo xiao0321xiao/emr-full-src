@@ -7,6 +7,7 @@ const MM_TO_PX = 3.7795;
 const PADDING_PX = PADDING_MM * MM_TO_PX * 2;
 const FOOTER_HEIGHT = 28;
 const CONTENT_WIDTH = 794 - 2 * PADDING_MM * MM_TO_PX;
+const MIN_CONTENT_LINE_PX = 24;
 
 interface PagedA4ContainerProps {
   children: ReactNode;
@@ -14,6 +15,12 @@ interface PagedA4ContainerProps {
   pageHeader?: ReactNode;
   showPageNumbers?: boolean;
   bareMode?: boolean;
+  /**
+   * 页眉是否仅在第一页显示。
+   * - true：首页显示页眉，后续页不显示（Word "首页不同" 风格）
+   * - false（默认）：每页都显示页眉
+   */
+  headerFirstPageOnly?: boolean;
 }
 
 export function PagedA4Container({
@@ -22,6 +29,7 @@ export function PagedA4Container({
   pageHeader,
   showPageNumbers = true,
   bareMode = false,
+  headerFirstPageOnly = false,
 }: PagedA4ContainerProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -47,15 +55,38 @@ export function PagedA4Container({
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
-  const availableHeight = PAGE_HEIGHT_PX - PADDING_PX - headerHeight - (showPageNumbers ? FOOTER_HEIGHT : 0);
-  const safeAvailable = Math.max(availableHeight, 1);
-  const rawPageCount = contentHeight > 0 ? Math.ceil(contentHeight / safeAvailable) : 1;
-  const lastPageHeight = contentHeight > 0
-    ? contentHeight - (rawPageCount - 1) * safeAvailable
-    : 0;
-  // 最后一页内容不足可用高度的 5% 时视为空白页，并入上一页
-  const isLastPageNearEmpty = rawPageCount > 1 && lastPageHeight < safeAvailable * 0.05;
-  const pageCount = isLastPageNearEmpty ? rawPageCount - 1 : Math.max(1, rawPageCount);
+  const hasHeader = !!pageHeader;
+  const effectiveHeaderFirstOnly = hasHeader && headerFirstPageOnly;
+
+  const firstPageContentHeight = hasHeader
+    ? PAGE_HEIGHT_PX - PADDING_PX - headerHeight - (showPageNumbers ? FOOTER_HEIGHT : 0)
+    : PAGE_HEIGHT_PX - PADDING_PX - (showPageNumbers ? FOOTER_HEIGHT : 0);
+
+  const restPageContentHeight = effectiveHeaderFirstOnly
+    ? PAGE_HEIGHT_PX - PADDING_PX - (showPageNumbers ? FOOTER_HEIGHT : 0)
+    : firstPageContentHeight;
+
+  const safeFirst = Math.max(firstPageContentHeight, 1);
+  const safeRest = Math.max(restPageContentHeight, 1);
+
+  let pageCount: number;
+  if (contentHeight <= 0) {
+    pageCount = 1;
+  } else if (contentHeight <= safeFirst) {
+    pageCount = 1;
+  } else {
+    const remaining = contentHeight - safeFirst;
+    const restPages = Math.ceil(remaining / safeRest);
+    const rawTotal = 1 + restPages;
+    const lastPageHeight = remaining - (restPages - 1) * safeRest;
+    const isLastPageNearEmpty = lastPageHeight < MIN_CONTENT_LINE_PX;
+    pageCount = isLastPageNearEmpty ? rawTotal - 1 : rawTotal;
+  }
+
+  const getPageOffset = (pageIdx: number): number => {
+    if (pageIdx <= 0) return 0;
+    return safeFirst + (pageIdx - 1) * safeRest;
+  };
 
   const measureNodes = (
     <>
@@ -88,46 +119,51 @@ export function PagedA4Container({
     </>
   );
 
-  const papers = Array.from({ length: pageCount }, (_, pageIdx) => (
-    <div
-      key={pageIdx}
-      className="a4-paper"
-      style={{
-        width: '794px',
-        minHeight: `${PAGE_HEIGHT_PX}px`,
-        padding: '20mm',
-        boxSizing: 'border-box',
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
-    >
-      {pageHeader && <div style={{ flexShrink: 0 }}>{pageHeader}</div>}
+  const papers = Array.from({ length: pageCount }, (_, pageIdx) => {
+    const showHeader = hasHeader && (pageIdx === 0 || !headerFirstPageOnly);
+    const offsetBefore = getPageOffset(pageIdx);
+
+    return (
       <div
+        key={pageIdx}
+        className="a4-paper"
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'hidden',
+          width: '794px',
+          minHeight: `${PAGE_HEIGHT_PX}px`,
+          padding: '20mm',
+          boxSizing: 'border-box',
           position: 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
         }}
       >
+        {showHeader && <div style={{ flexShrink: 0 }}>{pageHeader}</div>}
         <div
           style={{
-            transform: `translateY(${-pageIdx * availableHeight}px)`,
-            width: '100%',
+            flex: 1,
+            minHeight: 0,
+            overflow: 'hidden',
+            position: 'relative',
           }}
         >
-          {children}
+          <div
+            style={{
+              transform: `translateY(${-offsetBefore}px)`,
+              width: '100%',
+            }}
+          >
+            {children}
+          </div>
         </div>
+        {showPageNumbers && (
+          <div className="a4-page-footer" style={{ flexShrink: 0 }}>
+            第 {pageIdx + 1} 页 / 共 {pageCount} 页
+          </div>
+        )}
       </div>
-      {showPageNumbers && (
-        <div className="a4-page-footer" style={{ flexShrink: 0 }}>
-          第 {pageIdx + 1} 页 / 共 {pageCount} 页
-        </div>
-      )}
-    </div>
-  ));
+    );
+  });
 
   if (bareMode) {
     return (
