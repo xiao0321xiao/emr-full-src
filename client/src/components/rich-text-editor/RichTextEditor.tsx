@@ -3279,6 +3279,22 @@ export default function RichTextEditor({
       />
       <style>{`
         .rich-editor-wrapper { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .rich-editor-wrapper .paper-page {
+          word-break: break-word;
+          overflow-wrap: anywhere;
+        }
+        .rich-editor-wrapper .paper-page p,
+        .rich-editor-wrapper .paper-page div,
+        .rich-editor-wrapper .paper-page span,
+        .rich-editor-wrapper .paper-page h1,
+        .rich-editor-wrapper .paper-page h2,
+        .rich-editor-wrapper .paper-page h3,
+        .rich-editor-wrapper .paper-page h4,
+        .rich-editor-wrapper .paper-page li,
+        .rich-editor-wrapper .paper-page blockquote {
+          word-break: break-word;
+          overflow-wrap: anywhere;
+        }
         .rich-editor-wrapper [contenteditable] table { table-layout: fixed; width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 14px; line-height: 1.6; color: #000; }
         .rich-editor-wrapper [contenteditable] th,
         .rich-editor-wrapper [contenteditable] td {
@@ -3287,7 +3303,7 @@ export default function RichTextEditor({
           text-align: center;
           vertical-align: middle;
           word-break: break-word;
-          overflow-wrap: break-word;
+          overflow-wrap: anywhere;
           position: relative;
         }
         .rich-editor-wrapper [contenteditable] td:hover::after,
@@ -3313,8 +3329,20 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
         .rich-editor-wrapper [contenteditable] {
           word-break: break-word;
-          overflow-wrap: break-word;
+          overflow-wrap: anywhere;
           box-sizing: border-box;
+        }
+        .rich-editor-wrapper [contenteditable] p,
+        .rich-editor-wrapper [contenteditable] div,
+        .rich-editor-wrapper [contenteditable] span,
+        .rich-editor-wrapper [contenteditable] h1,
+        .rich-editor-wrapper [contenteditable] h2,
+        .rich-editor-wrapper [contenteditable] h3,
+        .rich-editor-wrapper [contenteditable] h4,
+        .rich-editor-wrapper [contenteditable] li,
+        .rich-editor-wrapper [contenteditable] blockquote {
+          word-break: break-word;
+          overflow-wrap: anywhere;
         }
         .rich-editor-wrapper .show-marks > p::after,
         .rich-editor-wrapper .show-marks > div::after,
@@ -3526,6 +3554,18 @@ export default function RichTextEditor({
             box-sizing: border-box !important;
             overflow: hidden !important;
           }
+          .paper-page p,
+          .paper-page div,
+          .paper-page span,
+          .paper-page h1,
+          .paper-page h2,
+          .paper-page h3,
+          .paper-page h4,
+          .paper-page li,
+          .paper-page blockquote {
+            word-break: break-word !important;
+            overflow-wrap: anywhere !important;
+          }
           @page { size: A4 portrait; }
 
           .paper-page:last-child {
@@ -3562,7 +3602,7 @@ export default function RichTextEditor({
             text-align: center;
             vertical-align: middle;
             word-break: break-word;
-            overflow-wrap: break-word;
+            overflow-wrap: anywhere !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
