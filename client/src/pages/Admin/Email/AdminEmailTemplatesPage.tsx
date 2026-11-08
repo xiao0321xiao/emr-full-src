@@ -41,6 +41,7 @@ import {
   EMAIL_DOC_TYPE_LABELS,
   EMAIL_TEMPLATE_VARIABLES,
 } from '@shared/api.interface';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const AdminEmailTemplatesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -141,7 +142,7 @@ const AdminEmailTemplatesPage: React.FC = () => {
   };
 
   const handleReset = async (id: string) => {
-    if (!confirm('确定要重置为默认模板吗？当前修改将丢失。')) return;
+    if (!await showConfirm('确定要重置为默认模板吗？当前修改将丢失。')) return;
     try {
       await resetEmailTemplate(id);
       toast.success('已重置为默认模板');

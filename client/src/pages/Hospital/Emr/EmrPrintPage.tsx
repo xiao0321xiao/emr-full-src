@@ -37,6 +37,7 @@ import type { HisInpatient, HisOrder, HisVitalSign, HisNursingRecord } from '@sh
 export interface EmrDocumentItem {
   id: string;
   name: string;
+  title?: string;
   type: string;
   group: EmrDocumentGroup;
   storageKey: string;

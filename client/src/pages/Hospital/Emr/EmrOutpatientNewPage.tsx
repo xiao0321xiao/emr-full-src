@@ -406,7 +406,7 @@ export default function EmrOutpatientNewPage() {
     }
     if (lines.length > 0) {
       const newText = lines.join('\n');
-      setFormData((prev) => ({
+      setRecord((prev) => ({
         ...prev,
         auxiliaryExam: prev.auxiliaryExam
           ? prev.auxiliaryExam + (prev.auxiliaryExam.endsWith('\n') ? '' : '\n') + newText

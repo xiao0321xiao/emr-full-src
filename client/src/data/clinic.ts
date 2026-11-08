@@ -131,6 +131,7 @@ export interface PhysicalExam {
 
 export interface PrescriptionItem {
   drugKey: string;
+  drugName?: string;
   customName?: string;
   form?: string;
   specLabel?: string;
@@ -157,13 +158,15 @@ export interface PrescriptionItem {
 
 export interface DiagnosisItem {
   diseaseKey: string;
+  displayName?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
   course?: string;
   specifiers?: string[];
-  customName?: string;
+  icd10?: string;
   customIcd10?: string;
+  customName?: string;
   isSuspected?: boolean;
 }
 
@@ -551,7 +554,8 @@ export type TreatmentPlanType =
   | 'nursing'
   | 'assessment'
   | 'exam'
-  | 'general';
+  | 'general'
+  | 'other';
 
 export const TREATMENT_PLAN_TABS: { key: TreatmentPlanType; label: string }[] = [
   { key: 'drug', label: '药物治疗' },
@@ -1277,7 +1281,9 @@ function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
-  visitDate: string;
+  patientId?: string;
+  patientKey?: string;
+  visitDate?: string;
   department: string;
   departments: string[];
   patientName: string;
@@ -1308,7 +1314,11 @@ export interface ClinicRecord {
   healthEducation: string;
   doctorName: string;
   signatureHidden: string[];
+  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcComment?: string;
+  status?: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface RegistrationForm {

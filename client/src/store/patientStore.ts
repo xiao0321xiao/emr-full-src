@@ -38,7 +38,7 @@ function notifyListeners(patients: Patient[]): void {
 }
 
 /** 将后端 PatientItem 适配为前端 Patient 类型 */
-function adaptPatient(item: { id: string; patientNo: string; name: string; gender?: string; age?: string; phone?: string; idCard?: string; address?: string; department?: string; diagnosis?: string; patientType?: string; status?: string; createdAt?: string; outpatientNo?: string; inpatientNo?: string; bedNo?: string; admissionDate?: string }): Patient {
+function adaptPatient(item: { id: string; patientNo: string; name: string; gender?: string; age?: string; phone?: string; email?: string; idCard?: string; address?: string; department?: string; diagnosis?: string; patientType?: string; status?: string; createdAt?: string; outpatientNo?: string; inpatientNo?: string; bedNo?: string; admissionDate?: string }): Patient {
   return {
     id: item.id,
     patientNo: item.patientNo,

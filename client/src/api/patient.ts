@@ -57,6 +57,23 @@ export async function getPatient(patientKey: string): Promise<PatientMaster> {
   }
 }
 
+export async function listPatients(params: { limit?: number; offset?: number } = {}): Promise<PatientMaster[]> {
+  try {
+    const searchParams = new URLSearchParams();
+    if (params.limit !== undefined) searchParams.set('limit', String(params.limit));
+    if (params.offset !== undefined) searchParams.set('offset', String(params.offset));
+    const qs = searchParams.toString();
+    const response = await axiosForBackend({
+      url: `/api/patients/list${qs ? `?${qs}` : ''}`,
+      method: 'GET',
+    });
+    return response.data.items || response.data || [];
+  } catch (error) {
+    logger.error('获取患者列表失败', error);
+    throw error;
+  }
+}
+
 export async function searchPatients(keyword: string): Promise<PatientMaster[]> {
   try {
     const response = await axiosForBackend({

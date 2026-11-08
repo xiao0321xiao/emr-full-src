@@ -154,6 +154,27 @@ const AdminSettingsPage: React.FC = () => {
     }
   }, [navigate]);
 
+  const fetchAdminUsers = useCallback(async () => {
+    setAdminUsersLoading(true);
+    try {
+      const result = await adminListAdminUsers(adminUsersPage, 20);
+      setAdminUsers(result.items);
+      setAdminUsersTotal(result.total);
+    } catch (err: unknown) {
+      logger.error('加载管理员账号列表失败', err);
+      const axiosErr = err as {
+        response?: { status?: number; data?: { error?: { message?: string } } };
+      };
+      if (axiosErr.response?.status === 401) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      toast.error(axiosErr.response?.data?.error?.message || '加载失败');
+    } finally {
+      setAdminUsersLoading(false);
+    }
+  }, [adminUsersPage, navigate]);
+
   useEffect(() => {
     if (!isAdmin) {
       navigate('/admin/login', { replace: true });
@@ -185,27 +206,6 @@ const AdminSettingsPage: React.FC = () => {
       setSaving(false);
     }
   };
-
-  const fetchAdminUsers = useCallback(async () => {
-    setAdminUsersLoading(true);
-    try {
-      const result = await adminListAdminUsers(adminUsersPage, 20);
-      setAdminUsers(result.items);
-      setAdminUsersTotal(result.total);
-    } catch (err: unknown) {
-      logger.error('加载管理员账号列表失败', err);
-      const axiosErr = err as {
-        response?: { status?: number; data?: { error?: { message?: string } } };
-      };
-      if (axiosErr.response?.status === 401) {
-        navigate('/admin/login', { replace: true });
-        return;
-      }
-      toast.error(axiosErr.response?.data?.error?.message || '加载失败');
-    } finally {
-      setAdminUsersLoading(false);
-    }
-  }, [adminUsersPage, navigate]);
 
   useEffect(() => {
     try {

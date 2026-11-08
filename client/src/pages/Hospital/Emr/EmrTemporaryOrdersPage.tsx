@@ -48,6 +48,7 @@ import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { Image } from '@client/src/components/ui/image';
 
 
 interface TempOrder {
@@ -551,7 +552,7 @@ export default function EmrTemporaryOrdersPage() {
       <div className="max-w-4xl mx-auto" data-print-content>
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
-            <img
+            <Image
               src={hospitalEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"

@@ -37,6 +37,7 @@ import { useEmrPatient } from './EmrPatientContext';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import A4Stack from '@client/src/components/A4Stack';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import { SECTION_EN_MAP } from './utils/section-titles';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：

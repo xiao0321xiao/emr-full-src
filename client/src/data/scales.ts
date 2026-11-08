@@ -27,12 +27,17 @@ export interface ScoreRule {
 }
 
 export interface ScaleItemOption {
-  score: number;
-  desc: string;
+  score?: number;
+  desc?: string;
+  label?: string;
+  text?: string;
+  value?: number;
 }
 
 export interface ScaleItem {
+  id?: string;
   name?: string;
+  text?: string;
   desc?: string;
   options?: ScaleItemOption[];
 }
@@ -70,6 +75,7 @@ export interface ScaleConfig {
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'kinsey' | 'via' | 'default';
   items?: ScaleItem[];
+  itemOptions?: ScaleItemOption[];
   multiSelect?: number[];
   scoring?: Record<string, EpqScoringFactor>;
   norms?: EpqNorms;

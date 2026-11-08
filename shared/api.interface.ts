@@ -680,7 +680,8 @@ export interface ClinicPhysicalExam {
 
 export interface ClinicDiagnosisItem {
   diseaseKey: string;
-  displayName: string;
+  displayName?: string;
+  name?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
@@ -688,6 +689,8 @@ export interface ClinicDiagnosisItem {
   specifiers?: string[];
   icd10?: string;
   icd11?: string;
+  customIcd10?: string;
+  customName?: string;
   isSuspected?: boolean;
 }
 
@@ -732,6 +735,7 @@ export interface ClinicPrescriptionItem {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  patientId?: string;
   patientKey?: string;
   patientName: string;
   gender: string;
@@ -745,32 +749,36 @@ export interface ClinicRecord {
   ethnicity?: string;
   nativePlace?: string;
   address?: string;
-  department: string;
-  departments: string[];
-  visitDate: string;
-  chiefComplaint: string;
-  presentIllness: string;
-  pastHistory: string;
-  personalHistory: string;
-  familyHistory: string;
-  physicalExam: ClinicPhysicalExam;
-  auxiliaryExam: string;
+  department?: string;
+  departments?: string[];
+  visitDate?: string;
+  chiefComplaint?: string;
+  presentIllness?: string;
+  pastHistory?: string;
+  personalHistory?: string;
+  familyHistory?: string;
+  physicalExam?: ClinicPhysicalExam;
+  auxiliaryExam?: string;
   auxiliaryExamScales?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
-  diagnoses: ClinicDiagnosisItem[];
+  diagnoses?: ClinicDiagnosisItem[];
   preliminaryDiagnoses?: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
-  treatmentPlan: ClinicTreatmentItem[];
-  nonDrugTreatment: string;
-  healthEducation: string;
-  prescriptions: ClinicPrescriptionItem[];
-  doctorName: string;
-  signatureHidden: string[];
+  treatmentPlan?: ClinicTreatmentItem[];
+  nonDrugTreatment?: string;
+  healthEducation?: string;
+  prescriptions?: ClinicPrescriptionItem[];
+  doctorName?: string;
+  signatureHidden?: string[];
   qcStatus?: 'pending' | 'approved' | 'rejected';
   qcComment?: string;
-  userId: string;
-  createdAt: string;
-  updatedAt: string;
+  qcReviewedAt?: string;
+  qcReviewer?: string;
+  userId?: string;
+  status?: string;
+  doctorSigned?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CreateClinicRecordRequest {
@@ -1923,6 +1931,7 @@ export interface PatientSearchItem {
   diagnosis?: string;
   patientType: string;
   status: string;
+  createdAt?: string;
 }
 
 export interface PatientSearchResponse {

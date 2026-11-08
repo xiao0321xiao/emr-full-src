@@ -395,11 +395,19 @@ export default function OutpatientEmrPage() {
           const results = await patientApi.searchPatients(trimmed);
           apiResults = (results || []).map((p) => ({
             id: p.patientKey,
+            patientNo: p.patientKey,
             name: p.name,
-            gender: p.gender,
+            gender: p.gender ?? '',
             age: p.age ?? '',
             department: '',
             patientKey: p.patientKey,
+            phone: p.phone ?? '',
+            idCard: p.idCard ?? '',
+            address: '' ,  // PatientMaster 无 address 字段，留空
+            diagnosis: '',
+            patientType: 'outpatient',
+            email: p.email,
+            createdAt: p.createdAt,
           } as Patient));
           // 同步 API 结果到全局存储
           for (const p of apiResults) {
