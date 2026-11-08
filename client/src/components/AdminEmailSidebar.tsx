@@ -17,27 +17,27 @@ interface MenuItem {
 
 const MENU_ITEMS: MenuItem[] = [
   {
-    to: '/his/email/config',
+    to: '/hospital/email/config',
     label: '邮件配置',
     icon: <Mail className="w-4 h-4" />,
   },
   {
-    to: '/his/email/rules',
+    to: '/hospital/email/rules',
     label: '通知规则',
     icon: <Settings className="w-4 h-4" />,
   },
   {
-    to: '/his/email/templates',
+    to: '/hospital/email/templates',
     label: '邮件模板',
     icon: <FileText className="w-4 h-4" />,
   },
   {
-    to: '/his/email/logs',
+    to: '/hospital/email/logs',
     label: '发送记录',
     icon: <BarChart3 className="w-4 h-4" />,
   },
   {
-    to: '/his/email/recipients',
+    to: '/hospital/email/recipients',
     label: '收件人管理',
     icon: <Users className="w-4 h-4" />,
   },
@@ -67,7 +67,7 @@ const AdminEmailSidebar: React.FC = () => {
         </div>
         <div>
           <h2 className="text-[15px] font-semibold text-gray-800 leading-tight">
-            邮箱管理
+            邮件管理
           </h2>
           <p className="text-[11px] text-gray-400 mt-0.5">Email Management</p>
         </div>
@@ -103,7 +103,7 @@ const AdminEmailSidebar: React.FC = () => {
       {/* 底部返回 */}
       <div className="border-t border-gray-100 p-3">
         <button
-          onClick={() => navigate('/his')}
+          onClick={() => navigate('/hospital')}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[14px] text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-all"
         >
           <ArrowLeft className="w-4 h-4 flex-shrink-0" />

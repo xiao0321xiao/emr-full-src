@@ -32,6 +32,7 @@ import {
 } from './components/EmrDocumentHeader';
 import { SignatureBlock } from '@client/src/components/SignatureBlock';
 import * as hisApi from '@client/src/api/his';
+import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   EMR_SECTION_TITLE_CSS,
@@ -123,31 +124,103 @@ export default function EmrAdmissionNotePage() {
         setIsEditing(false);
       }
 
-      // localStorage 为空且是住院患者 → 从后端加载 admission 记录
-      if (!hasLocal && patient.inpatientNo && patient.patientType !== '门诊') {
-        setLoadingBackend(true);
+      // localStorage 为空 → 优先从云端 doc_records 恢复（文书中心数据），再降级到 HIS
+      if (!hasLocal) {
+        let cloudRestored = false;
         try {
-          const allNotes = await hisApi.listProgressNotes(patient.id);
-          const admissionNote = allNotes.find((n) => n.noteType === 'admission');
-          if (admissionNote && !cancelled) {
-            const raw = admissionNote.content || '';
-            setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
-            setSigningDoctor(admissionNote.doctorName || '乐可');
-            setStatus('completed');
-            setIsEditing(false);
+          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 12 });
+          const cloudItems = cloudRes.items || [];
+          if (cloudItems.length > 0) {
+            // 取最新一条
+            const latest = cloudItems.sort(
+              (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+            )[0];
+            const fd = latest.formData || {};
+            // 从 formData 拼接正文内容（优先用 richContent，否则拼接各字段）
+            const richContent = fd.richContent;
+            let contentText = '';
+            if (richContent && typeof richContent === 'string' && richContent.trim()) {
+              contentText = richContent;
+            } else {
+              // 从结构化字段拼接纯文本
+              const sections: string[] = [];
+              const chief = fd.chiefSymptom ? `【主诉】
+${fd.chiefSymptom}${fd.symptomDuration ? `（${fd.symptomDuration}）` : ''}${fd.symptomCause ? `
+诱因：${fd.symptomCause}` : ''}` : '';
+              if (chief) sections.push(chief);
+              const present = [fd.onsetSituation, fd.presentMainSymptom, fd.diseaseProgression, fd.associatedSymptoms, fd.treatmentHistory, fd.generalCondition]
+                .filter(Boolean)
+                .join('\n');
+              if (present) sections.push(`【现病史】\n${present}`);
+              const past = [fd.pastHealth && `平素健康状况：${fd.pastHealth}`, fd.pastDiseases && `疾病史：${fd.pastDiseases}`, fd.surgeryHistory && `手术外伤史：${fd.surgeryHistory}`, fd.transfusionHistory && `输血史：${fd.transfusionHistory}`, fd.allergyHistory && `过敏史：${fd.allergyHistory}`]
+                .filter(Boolean)
+                .join('\n');
+              if (past) sections.push(`【既往史】\n${past}`);
+              const personal = [fd.personalHistory, fd.maritalHistory, fd.menstrualHistory]
+                .filter(Boolean)
+                .join('\n');
+              if (personal) sections.push(`【个人史】\n${personal}`);
+              if (fd.familyHistory) sections.push(`【家族史】\n${fd.familyHistory}`);
+              if (fd.physicalExam || fd.auxiliaryExam) {
+                if (fd.physicalExam) sections.push(`【体格检查】\n${fd.physicalExam}`);
+                if (fd.auxiliaryExam) sections.push(`【辅助检查】\n${fd.auxiliaryExam}`);
+              }
+              if (fd.preliminaryDiagnosis) sections.push(`【初步诊断】\n${fd.preliminaryDiagnosis}`);
+              if (fd.diagnosisBasis) sections.push(`【诊断依据】\n${fd.diagnosisBasis}`);
+              if (fd.differentialDiagnosis) sections.push(`【鉴别诊断】\n${fd.differentialDiagnosis}`);
+              if (fd.treatmentPlan) sections.push(`【诊疗计划】\n${fd.treatmentPlan}`);
+              contentText = sections.length > 0 ? sections.join('\n\n') : '';
+            }
+            if (contentText && !cancelled) {
+              const html = isHtml(contentText) ? contentText : plainTextToHtml(contentText);
+              setContentHtml(html);
+              setSigningDoctor(latest.doctorName || '');
+              setStatus(
+                latest.status === 'pending_review' || latest.status === 'qc_pending'
+                  ? 'pending-review'
+                  : latest.status === 'qc_done' || latest.status === 'saved'
+                    ? 'completed'
+                    : 'draft'
+              );
+              setIsEditing(false);
+              cloudRestored = true;
+              logger.debug(`从云端恢复入院记录 patientId=${patient.id} recordId=${latest.id}`);
+            }
           }
-        } catch (err) {
-          logger.warn('从后端加载入院记录失败', err);
-
-        } finally {
-          if (!cancelled) setLoadingBackend(false);
+        } catch (cloudErr) {
+          logger.warn('从云端 doc_records 恢复入院记录失败', cloudErr);
         }
-      } else if (!hasLocal) {
-        // 无本地记录且后端无数据时，使用空白模板
-        if (!cancelled) {
-          setContentHtml(plainTextToHtml(BLANK_ADMISSION_TEMPLATE));
-          setSigningDoctor('');
-          setStatus('draft');
+
+        // 云端也没有，且是住院患者 → 从 HIS 后端加载 admission 记录
+        if (!cloudRestored && patient.inpatientNo && patient.patientType !== '门诊') {
+          setLoadingBackend(true);
+          try {
+            const allNotes = await hisApi.listProgressNotes(patient.id);
+            const admissionNote = allNotes.find((n) => n.noteType === 'admission');
+            if (admissionNote && !cancelled) {
+              const raw = admissionNote.content || '';
+              setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
+              setSigningDoctor(admissionNote.doctorName || '乐可');
+              setStatus('completed');
+              setIsEditing(false);
+            }
+          } catch (err) {
+            logger.warn('从后端加载入院记录失败', err);
+          } finally {
+            if (!cancelled) setLoadingBackend(false);
+          }
+        }
+
+        // 云端和 HIS 都没有数据时，使用空白模板
+        if (!cancelled && !hasLocal) {
+          // 检查是否已经通过云端或 HIS 恢复了数据（contentHtml 不再是初始空值且有实际内容）
+          // 这里只在完全没有恢复到任何数据时设置空白模板
+          // 由于 setContentHtml 是异步的，我们通过 hasLocal/cloudRestored 标志判断
+          if (!cloudRestored) {
+            setContentHtml(plainTextToHtml(BLANK_ADMISSION_TEMPLATE));
+            setSigningDoctor('');
+            setStatus('draft');
+          }
         }
       }
     };

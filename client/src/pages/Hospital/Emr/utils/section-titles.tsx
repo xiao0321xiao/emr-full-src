@@ -95,6 +95,31 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '自费项目明细': 'SELF-PAY ITEM DETAILS',
   '患者/家属意见': 'PATIENT/FAMILY OPINION',
 
+  // 二级标题（首次病程记录 / 旧版病历）
+  '病例特点': 'CASE CHARACTERISTICS',
+  '诊断依据': 'DIAGNOSTIC BASIS',
+  '鉴别诊断': 'DIFFERENTIAL DIAGNOSIS',
+  '诊断及鉴别诊断': 'DIAGNOSIS AND DIFFERENTIAL DIAGNOSIS',
+
+  // 二级标题（日常病程记录）
+  '病情观察': 'PATIENT CONDITION',
+  '病情变化': 'CONDITION CHANGE',
+  '诊疗措施': 'TREATMENT MEASURES',
+  '诊疗经过': 'TREATMENT COURSE',
+  '上级医师意见': 'SUPERVISOR OPINION',
+  '上级医师查房意见': 'SENIOR PHYSICIAN WARD ROUND OPINION',
+  '注意事项': 'PRECAUTIONS',
+  '下一步计划': 'NEXT STEPS',
+  '今日诊疗': 'TODAY\'S TREATMENT',
+  '医师意见': 'PHYSICIAN\'S OPINION',
+
+  // 二级标题（术后病程 / 其他病程子节）
+  '手术经过': 'OPERATION COURSE',
+  '术后处理': 'POSTOPERATIVE MANAGEMENT',
+  '术后观察': 'POSTOPERATIVE OBSERVATION',
+  '交班小结': 'SHIFT HANDOVER SUMMARY',
+  '接班小结': 'SHIFT TAKEOVER SUMMARY',
+
   // 一级标题（量表报告）
   '症状自评量表 SCL-90': 'SYMPTOM CHECKLIST 90',
   'SCL-90 症状自评量表': 'SYMPTOM CHECKLIST 90',
@@ -633,7 +658,15 @@ export function renderEmrSectionsReact(text: string): (React.ReactElement | stri
 // ============================================================
 
 export const EMR_SECTION_TITLE_CSS = `
+  /* 二级标题居中：中文 + 英文两行，整体居中，等宽
+     注：inline-flex 容器在外层 text-align:center 下会水平居中，
+     子元素 align-items:stretch 使两行宽度一致 */
   .emr-bilingual-title {
+    text-align: center;
+  }
+  .emr-bilingual-title.level-3,
+  .emr-bilingual-title.level-4,
+  .emr-bilingual-title.level-5 {
     text-align: left;
   }
   .emr-bilingual-title-cn {

@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"访问 /his/email/templates，预期页面不是 NotFound（不显示「页面不存在」文案），且能看到邮件模板相关内容"},
+  {"id":2,"priority":"p0","description":"访问 /his/email/config，预期页面不是 NotFound，能看到邮件配置相关内容"},
+  {"id":3,"priority":"p0","description":"访问 /his/email/rules，预期页面不是 NotFound，能看到通知规则相关内容"},
+  {"id":4,"priority":"p0","description":"访问 /his/email/logs，预期页面不是 NotFound，能看到发送记录相关内容"},
+  {"id":5,"priority":"p0","description":"访问 /his/email/recipients，预期页面不是 NotFound，能看到收件人相关内容"}
+]}

@@ -27,6 +27,8 @@ import {
   EMR_SECTION_TITLE_CSS,
   BilingualTitle,
   SECTION_EN_MAP,
+  renderEmrSectionsHtml,
+  extractSectionTitle,
 } from './utils/section-titles';
 import {
   EmrDocumentHeader,
@@ -35,6 +37,7 @@ import {
   formatDateTime,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
+import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface CourseNote {
@@ -119,34 +122,96 @@ export default function EmrFirstCoursePage() {
         setStatus(localStatus);
       }
 
-      // localStorage 为空且是住院患者 → 从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
-        setLoadingBackend(true);
+      // localStorage 为空 → 优先从云端 doc_records 恢复，再降级到 HIS
+      if (localNotes.length === 0) {
+        let cloudRestored = false;
         try {
-          const allNotes = await hisApi.listProgressNotes(patient.id);
-          const fcNotes: CourseNote[] = allNotes
-            .filter((n) => n.noteType === 'first_progress')
-            .map((n) => ({
-              id: n.id,
-              date: n.noteTime,
-              doctor: n.doctorName || '',
-              type: n.title || '首次病程记录',
-              content: n.content,
-              signatureTime: n.noteTime,
-            }));
-          fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-          if (!cancelled) {
-            const converted = fcNotes.map((n: CourseNote) => ({
-              ...n,
-              content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
-            }));
-            setNotes(converted);
-            setStatus(fcNotes.length > 0 ? 'completed' : 'draft');
+          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 16 });
+          const cloudItems = cloudRes.items || [];
+          if (cloudItems.length > 0) {
+            const fcNotes: CourseNote[] = cloudItems.map((item) => {
+              const fd = item.formData || {};
+              const richContent = fd.richContent;
+              let content = '';
+              if (richContent && typeof richContent === 'string' && richContent.trim()) {
+                content = richContent;
+              } else {
+                // 从结构化字段拼接
+                const parts: string[] = [];
+                if (fd.caseSummary) parts.push(`病例特点：${fd.caseSummary}`);
+                if (fd.diagnosisBasis) parts.push(`诊断依据：${fd.diagnosisBasis}`);
+                if (fd.differentialDiagnosis) parts.push(`鉴别诊断：${fd.differentialDiagnosis}`);
+                if (fd.treatmentPlan) parts.push(`诊疗计划：${fd.treatmentPlan}`);
+                // 其他 textarea 字段
+                for (const [k, v] of Object.entries(fd)) {
+                  if (v && typeof v === 'string' && v.length > 20 &&
+                    !['richContent', 'patientName', 'gender', 'age', 'inpatientNo',
+                      'department', 'bedNo', 'recordDateTime', 'recorder',
+                      'doctorSignature', 'caseSummary', 'diagnosisBasis',
+                      'differentialDiagnosis', 'treatmentPlan'].includes(k)) {
+                    parts.push(`${k}：${v}`);
+                  }
+                }
+                content = parts.length > 0 ? parts.join('\n\n') : '';
+              }
+              const recordDateRaw = fd.recordDateTime || item.updatedAt || item.createdAt;
+              const recordDate = Array.isArray(recordDateRaw) ? recordDateRaw[0] : recordDateRaw;
+              const doctorRaw = item.doctorName || fd.recorder || '';
+              const doctor = Array.isArray(doctorRaw) ? doctorRaw[0] : doctorRaw;
+              return {
+                id: item.id,
+                date: recordDate,
+                doctor,
+                type: item.docName || '首次病程记录',
+                content,
+                signatureTime: item.updatedAt,
+              };
+            });
+            fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+            if (!cancelled && fcNotes.length > 0) {
+              const converted = fcNotes.map((n: CourseNote) => ({
+                ...n,
+                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+              }));
+              setNotes(converted);
+              setStatus('completed');
+              cloudRestored = true;
+              logger.debug(`从云端恢复首次病程记录 patientId=${patient.id} count=${fcNotes.length}`);
+            }
           }
-        } catch (err) {
-          logger.warn('从后端加载首次病程记录失败', err);
-        } finally {
-          if (!cancelled) setLoadingBackend(false);
+        } catch (cloudErr) {
+          logger.warn('从云端 doc_records 恢复首次病程记录失败', cloudErr);
+        }
+
+        // 云端也没有，且是住院患者 → 从 HIS 后端加载
+        if (!cloudRestored && patient.inpatientNo && patient.patientType !== '门诊') {
+          setLoadingBackend(true);
+          try {
+            const allNotes = await hisApi.listProgressNotes(patient.id);
+            const fcNotes: CourseNote[] = allNotes
+              .filter((n) => n.noteType === 'first_progress')
+              .map((n) => ({
+                id: n.id,
+                date: n.noteTime,
+                doctor: n.doctorName || '',
+                type: n.title || '首次病程记录',
+                content: n.content,
+                signatureTime: n.noteTime,
+              }));
+            fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+            if (!cancelled) {
+              const converted = fcNotes.map((n: CourseNote) => ({
+                ...n,
+                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+              }));
+              setNotes(converted);
+              setStatus(fcNotes.length > 0 ? 'completed' : 'draft');
+            }
+          } catch (err) {
+            logger.warn('从后端加载首次病程记录失败', err);
+          } finally {
+            if (!cancelled) setLoadingBackend(false);
+          }
         }
       }
 
@@ -249,13 +314,23 @@ export default function EmrFirstCoursePage() {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
           const sigDateFormatted = formatDateTime(sigDate);
-          return `
-            <div class="print-note-item">
-              <div class="print-note-meta">
-                <span>第 ${idx + 1} 次</span>
-                <span>${formatDateTime(note.date)}</span>
-              </div>
-              <div class="print-note-content">${note.content}</div>
+          const rawContent = note.content || '';
+          // 首条记录：若首行是与文书同名的标题则跳过，避免与页眉重复
+          const contentToRender = (() => {
+            if (idx !== 0) return rawContent;
+            const lines = rawContent.split('\n');
+            if (lines.length === 0) return rawContent;
+            const firstTitle = extractSectionTitle(lines[0]);
+            if (firstTitle && firstTitle.replace(/^[一二三四五六七八九十]+、/, '').replace(/^\d+[.、]\s*/, '').trim() === '首次病程记录') {
+              return lines.slice(1).join('\n');
+            }
+            return rawContent;
+          })();
+          const contentHtml = renderEmrSectionsHtml(contentToRender);
+          const hasSignatureInContent = /医师签名|医生签名|签名：/.test(note.content || '');
+          const signatureBlock = hasSignatureInContent
+            ? ''
+            : `
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -268,7 +343,12 @@ export default function EmrFirstCoursePage() {
                     <span class="print-note-date-val">${sigDateFormatted}</span>
                   </div>
                 </div>
-              </div>
+              </div>`;
+          // 首次病程记录：无序号、无 meta 行，正文直接衔接页眉
+          return `
+            <div class="print-note-item note-first-course">
+              <div class="print-note-content">${contentHtml}</div>
+              ${signatureBlock}
             </div>
           `;
         }).join('');
@@ -292,6 +372,8 @@ export default function EmrFirstCoursePage() {
   .print-note-content p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
+  .print-note-item.note-first-course { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .print-note-item.note-first-course .print-note-content { margin-top: 0; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
   .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 220px; }

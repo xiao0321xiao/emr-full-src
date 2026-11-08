@@ -1075,6 +1075,8 @@ export default function RichTextEditor({
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const isProgrammaticChangeRef = useRef(false);
+  const lastExternalValueRef = useRef<string>('');
+  const isComposingRef = useRef(false);
 
   const togglePageNumber = useCallback(() => {
     const next = !pageNumberEnabled;
@@ -1201,6 +1203,7 @@ export default function RichTextEditor({
     processAnchorTitles(editorRef.current);
     historyRef.current = [editorRef.current?.innerHTML || value || ''];
     historyIndexRef.current = 0;
+    lastExternalValueRef.current = value;
 
     // 监听外部自定义事件，允许父组件通过 dispatchEvent 触发打印/导出
     const handleEditorPrint = (): void => {
@@ -1226,17 +1229,39 @@ export default function RichTextEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 仅当 value 是外部驱动变化（不是用户输入产生的回传）时才写入编辑器
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      isProgrammaticChangeRef.current = true;
-      editorRef.current.innerHTML = value;
-      updateCounts();
-      // 处理锚定结构标题
-      processAnchorTitles(editorRef.current);
-      historyRef.current = [editorRef.current.innerHTML || ''];
-      historyIndexRef.current = 0;
-      setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
+    if (!editorRef.current) return;
+    // composition 期间跳过，避免打断中文输入
+    if (isComposingRef.current) return;
+    // value 与上次外部写入值相同，跳过（用户输入触发的 onChange 回传不会导致重写）
+    if (value === lastExternalValueRef.current) return;
+    // 内容无实质差异也跳过
+    if (editorRef.current.innerHTML === value) return;
+    const editor = editorRef.current;
+    // 保存选区（如果在编辑器内）
+    const sel = window.getSelection();
+    let range: Range | null = null;
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0).cloneRange();
     }
+    isProgrammaticChangeRef.current = true;
+    editor.innerHTML = value;
+    lastExternalValueRef.current = value;
+    updateCounts();
+    processAnchorTitles(editor);
+    historyRef.current = [editor.innerHTML || ''];
+    historyIndexRef.current = 0;
+    // 恢复选区（如果之前有）
+    if (range) {
+      try {
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      } catch {
+        // 内容变化后选区可能无效，忽略
+      }
+    }
+    setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
@@ -1517,14 +1542,34 @@ export default function RichTextEditor({
     processAnchorTitles(editorRef.current);
     const html = editorRef.current.innerHTML;
     pushHistory(html);
+    lastExternalValueRef.current = html;
     onChange(html);
     updateCounts();
     setLastModified(new Date());
   }, [onChange, updateCounts, pushHistory]);
 
   const handleInput = useCallback(() => {
+    // composition 期间不触发 onChange，等 compositionend 统一处理
+    if (isComposingRef.current) return;
     emitChange();
   }, [emitChange]);
+
+  const handleCompositionStart = useCallback(() => {
+    isComposingRef.current = true;
+  }, []);
+
+  const handleCompositionEnd = useCallback(() => {
+    isComposingRef.current = false;
+    if (editorRef.current) {
+      const html = editorRef.current.innerHTML;
+      lastExternalValueRef.current = html;
+      pushHistory(html);
+      onChange?.(html);
+      updateCounts();
+      setLastModified(new Date());
+      processAnchorTitles(editorRef.current);
+    }
+  }, [onChange, updateCounts, pushHistory]);
 
   const focusEditor = useCallback(() => {
     editorRef.current?.focus();
@@ -1749,8 +1794,10 @@ export default function RichTextEditor({
     if (historyIndexRef.current > 0) {
       historyIndexRef.current -= 1;
       isProgrammaticChangeRef.current = true;
-      editorRef.current.innerHTML = historyRef.current[historyIndexRef.current] || '';
-      onChange(editorRef.current.innerHTML);
+      const html = historyRef.current[historyIndexRef.current] || '';
+      editorRef.current.innerHTML = html;
+      lastExternalValueRef.current = html;
+      onChange(html);
       updateCounts();
       setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     } else {
@@ -1764,8 +1811,10 @@ export default function RichTextEditor({
     if (historyIndexRef.current < historyRef.current.length - 1) {
       historyIndexRef.current += 1;
       isProgrammaticChangeRef.current = true;
-      editorRef.current.innerHTML = historyRef.current[historyIndexRef.current] || '';
-      onChange(editorRef.current.innerHTML);
+      const html = historyRef.current[historyIndexRef.current] || '';
+      editorRef.current.innerHTML = html;
+      lastExternalValueRef.current = html;
+      onChange(html);
       updateCounts();
       setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     } else {
@@ -2768,8 +2817,12 @@ export default function RichTextEditor({
     if (!findText || !editorRef.current) return;
     const content = editorRef.current.innerHTML;
     const regex = new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-    editorRef.current.innerHTML = content.replace(regex, replaceText);
+    const newHtml = content.replace(regex, replaceText);
+    isProgrammaticChangeRef.current = true;
+    editorRef.current.innerHTML = newHtml;
+    lastExternalValueRef.current = newHtml;
     handleInput();
+    setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
     logger.info('全部替换完成');
   };
 
@@ -3016,8 +3069,15 @@ export default function RichTextEditor({
       items: [
         { label: '新建', icon: FileText, onClick: async () => {
           if (await showConfirm('确定新建文档？当前内容将被清空。')) {
+            if (editorRef.current) {
+              isProgrammaticChangeRef.current = true;
+              editorRef.current.innerHTML = '<p><br></p>';
+              lastExternalValueRef.current = '<p><br></p>';
+            }
             onChange('');
-            if (editorRef.current) editorRef.current.innerHTML = '<p><br></p>';
+            historyRef.current = ['<p><br></p>'];
+            historyIndexRef.current = 0;
+            setTimeout(() => { isProgrammaticChangeRef.current = false; }, 0);
           }
         }},
         { label: '保存', icon: Save, onClick: () => { handleInput(); if (onSave) onSave(); else window.dispatchEvent(new CustomEvent('editor-save')); }, shortcut: 'Ctrl+S' },
@@ -4497,6 +4557,8 @@ export default function RichTextEditor({
                     suppressContentEditableWarning
                     onInput={handleInput}
                     onBlur={handleInput}
+                    onCompositionStart={handleCompositionStart}
+                    onCompositionEnd={handleCompositionEnd}
                     onClick={handleEditorClick}
                     onKeyDown={handleEditorKeyDown}
                     onPaste={handlePaste}

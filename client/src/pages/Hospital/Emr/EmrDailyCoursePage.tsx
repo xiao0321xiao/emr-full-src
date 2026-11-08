@@ -45,6 +45,7 @@ import {
   EMR_SECTION_TITLE_CSS,
   BilingualTitle,
   SECTION_EN_MAP,
+  renderEmrSectionsHtml,
 } from './utils/section-titles';
 import {
   EmrDocumentHeader,
@@ -53,6 +54,7 @@ import {
   formatDateTime,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
+import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DailyCourseNote {
@@ -173,40 +175,108 @@ export default function EmrDailyCoursePage() {
         setSigningDoctor(localSigningDoctor);
       }
 
-      // 2. 如果 localStorage 为空且是住院患者，从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
-        setLoadingBackend(true);
+      // 2. 如果 localStorage 为空，优先从云端 doc_records 恢复，再降级到 HIS
+      if (localNotes.length === 0) {
+        let cloudRestored = false;
         try {
-          const allNotes = await hisApi.listProgressNotes(patient.id);
-          const dailyNotes: DailyCourseNote[] = allNotes
-            .filter((n) => {
-              // 入院记录、知情同意书不显示在病程列表
-              return n.noteType !== 'admission' && n.noteType !== 'consent_admission';
-            })
-            .map((n) => {
-              const type = noteTypeFromBackend(n.noteType, n.title) || '病程记录';
+          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 17 });
+          const cloudItems = cloudRes.items || [];
+          if (cloudItems.length > 0) {
+            const dailyNotes: DailyCourseNote[] = cloudItems.map((item) => {
+              const fd = item.formData || {};
+              const richContent = fd.richContent;
+              let content = '';
+              if (richContent && typeof richContent === 'string' && richContent.trim()) {
+                content = richContent;
+              } else {
+                // 从结构化字段拼接
+                const parts: string[] = [];
+                if (fd.conditionChange) parts.push(`病情变化：${fd.conditionChange}`);
+                if (fd.symptomSignChange) parts.push(`症状体征变化：${fd.symptomSignChange}`);
+                if (fd.auxiliaryResults) parts.push(`辅助检查结果：${fd.auxiliaryResults}`);
+                if (fd.superiorDoctorOpinion) parts.push(`上级医师意见：${fd.superiorDoctorOpinion}`);
+                if (fd.treatmentOperation) parts.push(`诊疗操作：${fd.treatmentOperation}`);
+                if (fd.treatmentAdjustment) parts.push(`治疗调整：${fd.treatmentAdjustment}`);
+                if (fd.diagnosisThought) parts.push(`诊断思路：${fd.diagnosisThought}`);
+                if (fd.nextStep) parts.push(`下一步计划：${fd.nextStep}`);
+                // 其他长文本字段
+                for (const [k, v] of Object.entries(fd)) {
+                  if (v && typeof v === 'string' && v.length > 15 &&
+                    !['richContent', 'patientName', 'gender', 'age', 'inpatientNo',
+                      'department', 'bedNo', 'recordDateTime', 'recorder',
+                      'doctorSignature', 'conditionChange', 'symptomSignChange',
+                      'auxiliaryResults', 'superiorDoctorOpinion',
+                      'treatmentOperation', 'treatmentAdjustment',
+                      'diagnosisThought', 'nextStep'].includes(k)) {
+                    parts.push(`${k}：${v}`);
+                  }
+                }
+                content = parts.length > 0 ? parts.join('\n\n') : '';
+              }
+              const dateRaw = fd.recordDateTime || item.updatedAt || item.createdAt;
+              const noteDate = Array.isArray(dateRaw) ? dateRaw[0] : dateRaw;
+              const doctorRaw = item.doctorName || fd.recorder || '';
+              const doctor = Array.isArray(doctorRaw) ? doctorRaw[0] : doctorRaw;
+              const noteType = noteTypeFromTitle(item.docName || '病程记录') || '病程记录';
               return {
-                id: n.id,
-                date: n.noteTime,
-                doctor: n.doctorName || '',
-                type,
-                content: n.content,
-                signatureTime: n.noteTime,
+                id: item.id,
+                date: noteDate,
+                doctor,
+                type: noteType,
+                content,
+                signatureTime: item.updatedAt,
               };
             });
-          // 按时间正序展示（最早在前）
-          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-          if (!cancelled) {
-            const converted = dailyNotes.map((n: DailyCourseNote) => ({
-              ...n,
-              content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
-            }));
-            setNotes(converted);
+            dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            if (!cancelled && dailyNotes.length > 0) {
+              const converted = dailyNotes.map((n: DailyCourseNote) => ({
+                ...n,
+                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+              }));
+              setNotes(converted);
+              cloudRestored = true;
+              logger.debug(`从云端恢复日常病程记录 patientId=${patient.id} count=${dailyNotes.length}`);
+            }
           }
-        } catch (err) {
-          logger.warn('从后端加载日常病程记录失败', err);
-        } finally {
-          if (!cancelled) setLoadingBackend(false);
+        } catch (cloudErr) {
+          logger.warn('从云端 doc_records 恢复日常病程记录失败', cloudErr);
+        }
+
+        // 云端也没有，且是住院患者 → 从 HIS 后端加载
+        if (!cloudRestored && patient.inpatientNo && patient.patientType !== '门诊') {
+          setLoadingBackend(true);
+          try {
+            const allNotes = await hisApi.listProgressNotes(patient.id);
+            const dailyNotes: DailyCourseNote[] = allNotes
+              .filter((n) => {
+                // 入院记录、知情同意书不显示在病程列表
+                return n.noteType !== 'admission' && n.noteType !== 'consent_admission';
+              })
+              .map((n) => {
+                const type = noteTypeFromBackend(n.noteType, n.title) || '病程记录';
+                return {
+                  id: n.id,
+                  date: n.noteTime,
+                  doctor: n.doctorName || '',
+                  type,
+                  content: n.content,
+                  signatureTime: n.noteTime,
+                };
+              });
+            // 按时间正序展示（最早在前）
+            dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            if (!cancelled) {
+              const converted = dailyNotes.map((n: DailyCourseNote) => ({
+                ...n,
+                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+              }));
+              setNotes(converted);
+            }
+          } catch (err) {
+            logger.warn('从后端加载日常病程记录失败', err);
+          } finally {
+            if (!cancelled) setLoadingBackend(false);
+          }
         }
       }
 
@@ -380,18 +450,16 @@ export default function EmrDailyCoursePage() {
     );
     const notesHtml = sortedNotes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
-      : sortedNotes.map((note: DailyCourseNote, idx: number) => {
+      : sortedNotes.map((note: DailyCourseNote) => {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
           const sigDateFormatted = formatDateTime(sigDate);
-          return `
-            <div class="print-note-item">
-              <div class="print-note-meta">
-                <span>第 ${idx + 1} 条</span>
-                <span>${note.type}</span>
-                <span>${formatDateTime(note.date)}</span>
-              </div>
-              <div class="print-note-content">${note.content}</div>
+          const noteDate = formatDateTime(note.date);
+          const contentHtml = renderEmrSectionsHtml(note.content || '');
+          const hasSignatureInContent = /医师签名|医生签名|签名：/.test(note.content || '');
+          const signatureBlock = hasSignatureInContent
+            ? ''
+            : `
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -406,7 +474,12 @@ export default function EmrDailyCoursePage() {
                     <span class="print-note-date-val">${sigDateFormatted}</span>
                   </div>
                 </div>
-              </div>
+              </div>`;
+          return `
+            <div class="print-note-item note-daily-course">
+              <div class="print-note-date">${noteDate}</div>
+              <div class="print-note-content">${contentHtml}</div>
+              ${signatureBlock}
             </div>
           `;
         }).join('');
@@ -433,6 +506,9 @@ export default function EmrDailyCoursePage() {
   .print-note-content p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
+  .print-note-item.note-daily-course { margin-bottom: 18px; padding-bottom: 12px; }
+  .print-note-item.note-daily-course:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .print-note-date { font-size: 14px; font-weight: 600; color: #1a202c; font-family: "SimSun", "宋体", "Songti SC", serif; margin-bottom: 6px; line-height: 1.6; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
   .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 260px; }

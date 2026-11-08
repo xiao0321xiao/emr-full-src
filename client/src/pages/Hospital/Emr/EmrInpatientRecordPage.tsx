@@ -34,6 +34,7 @@ import {
   EmrA4Container,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
+import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import A4Stack from '@client/src/components/A4Stack';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -168,7 +169,7 @@ export default function EmrInpatientRecordPage() {
 
   const STORAGE_KEY = 'emr_inpatient_record';
 
-  // 切换患者时从 localStorage 加载
+  // 切换患者时从 localStorage 加载，为空时从云端 doc_records 恢复
   useEffect(() => {
     if (!patient) {
       setContentHtml('<p><br></p>');
@@ -176,30 +177,109 @@ export default function EmrInpatientRecordPage() {
       setIsEditing(false);
       return;
     }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const data = JSON.parse(saved);
-        const raw = data.content || BLANK_INPATIENT_RECORD_TEMPLATE;
-        const html = isHtml(raw) ? raw : plainTextToHtml(raw);
-        setContentHtml(html);
-        setSigningDoctor(data.signingDoctor || '');
-        setRecordDate(data.recordDate || extractRecordDate(htmlToPlainText(html)) || getNowDateTime());
-        setStatus(data.status || 'draft');
-      } else {
+
+    let cancelled = false;
+    let hasLocal = false;
+
+    const loadData = async () => {
+      // 1. 先从 localStorage 读取
+      try {
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const data = JSON.parse(saved);
+          const raw = data.content || BLANK_INPATIENT_RECORD_TEMPLATE;
+          const html = isHtml(raw) ? raw : plainTextToHtml(raw);
+          if (!cancelled) {
+            setContentHtml(html);
+            setSigningDoctor(data.signingDoctor || '');
+            setRecordDate(data.recordDate || extractRecordDate(htmlToPlainText(html)) || getNowDateTime());
+            setStatus(data.status || 'draft');
+          }
+          hasLocal = true;
+        }
+      } catch {
+        hasLocal = false;
+      }
+
+      if (!cancelled) setIsEditing(false);
+
+      // 2. localStorage 为空 → 从云端 doc_records 恢复（文书中心数据）
+      if (!hasLocal && !cancelled) {
+        try {
+          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 11 });
+          const cloudItems = cloudRes.items || [];
+          if (cloudItems.length > 0) {
+            const latest = cloudItems.sort(
+              (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+            )[0];
+            const fd = latest.formData || {};
+            const richContent = fd.richContent;
+            let contentText = '';
+            if (richContent && typeof richContent === 'string' && richContent.trim()) {
+              contentText = richContent;
+            } else {
+              // 从结构化字段拼接（住院病案首页字段较多，优先用 richContent）
+              const parts: string[] = [];
+              // 基本信息
+              const basicInfo = [
+                fd.patientName && `姓名：${fd.patientName}`,
+                fd.gender && `性别：${fd.gender}`,
+                fd.age && `年龄：${fd.age}岁`,
+                fd.inpatientNo && `住院号：${fd.inpatientNo}`,
+                fd.department && `科室：${fd.department}`,
+                fd.bedNo && `床号：${fd.bedNo}`,
+              ].filter(Boolean);
+              if (basicInfo.length > 0) parts.push(`【基本信息】\n${basicInfo.join('\n')}`);
+              // 诊断
+              if (fd.mainDiagnosis) parts.push(`【主要诊断】\n${fd.mainDiagnosis}`);
+              if (fd.secondaryDiagnosis) parts.push(`【其他诊断】\n${fd.secondaryDiagnosis}`);
+              // 其他字段直接展开
+              const otherFields = Object.entries(fd)
+                .filter(([k, v]) =>
+                  v && typeof v === 'string' && v.trim() &&
+                  !['richContent', 'patientName', 'gender', 'age', 'inpatientNo',
+                    'department', 'bedNo', 'mainDiagnosis', 'secondaryDiagnosis',
+                    'doctorName', 'doctorSignature', 'patientId'].includes(k)
+                )
+                .map(([k, v]) => `${k}：${v}`)
+                .join('\n');
+              if (otherFields) parts.push(`【其他】\n${otherFields}`);
+              contentText = parts.length > 0 ? parts.join('\n\n') : '';
+            }
+            if (contentText && !cancelled) {
+              const html = isHtml(contentText) ? contentText : plainTextToHtml(contentText);
+              setContentHtml(html);
+              setSigningDoctor(latest.doctorName || '');
+              setRecordDate(extractRecordDate(htmlToPlainText(html)) || latest.updatedAt || getNowDateTime());
+              setStatus(
+                latest.status === 'pending_review' || latest.status === 'qc_pending'
+                  ? 'pending-review'
+                  : latest.status === 'qc_done' || latest.status === 'saved'
+                    ? 'completed'
+                    : 'draft'
+              );
+              setIsEditing(false);
+              logger.debug(`从云端恢复住院病历 patientId=${patient.id} recordId=${latest.id}`);
+              hasLocal = true;
+            }
+          }
+        } catch (cloudErr) {
+          logger.warn('从云端 doc_records 恢复住院病历失败', cloudErr);
+        }
+      }
+
+      // 3. 仍无数据时使用空白模板
+      if (!hasLocal && !cancelled) {
         setContentHtml(plainTextToHtml(BLANK_INPATIENT_RECORD_TEMPLATE));
         setSigningDoctor('');
         setRecordDate(getNowDateTime());
         setStatus('draft');
       }
-      setIsEditing(false);
-    } catch {
-      setContentHtml(plainTextToHtml(BLANK_INPATIENT_RECORD_TEMPLATE));
-      setSigningDoctor('');
-      setRecordDate('');
-      setStatus('draft');
-    }
+    };
+
+    loadData();
+    return () => { cancelled = true; };
   }, [patient]);
 
   const replaceRecordDateInContent = (html: string, date: string): string => {
